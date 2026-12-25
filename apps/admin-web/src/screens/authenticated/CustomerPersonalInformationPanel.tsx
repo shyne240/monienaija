@@ -178,9 +178,8 @@ function messageFor(error: unknown): string {
   if (status === 401) return 'You have been signed out. Sign in again.';
   if (status === 403) return 'Your role cannot do this.';
   if (status === 400) return 'Something you typed is not correct. Check it and try again.';
-  if (status === 404) return 'The requested customer data is no longer available.';
-  if (status === 409)
-    return 'A conflicting record already exists. Refresh the customer data and review it.';
+  if (status === 404) return 'This is not available any more.';
+  if (status === 409) return 'There is one like it already. Refresh and check.';
   return 'We could not confirm it. Refresh and check before you try again.';
 }
 
@@ -781,7 +780,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       })
       .catch(() => {
         if (!active) return;
-        setError('Authorized personal-information sections could not be loaded.');
+        setError('The details could not be loaded.');
         setLoading(false);
       });
     return () => {
@@ -864,11 +863,11 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       legalNameChanged &&
       !normalizeCustomerText(profileForm.legalName)
     ) {
-      validationErrors.legalName = 'A business legal name cannot be cleared.';
+      validationErrors.legalName = 'A business must keep its legal name.';
     }
     setFieldErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) {
-      setError('Correct the highlighted profile fields before saving.');
+      setError('Correct the boxes marked above first.');
       return;
     }
 
@@ -912,7 +911,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     if (Object.keys(body).length === 0) {
       setProfileEditing(false);
       setFieldErrors({});
-      setNotice('No profile changes were needed.');
+      setNotice('You did not change anything.');
       setError(null);
       return;
     }
@@ -968,7 +967,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     };
     const original = addressId ? addresses?.find((address) => address.id === addressId) : undefined;
     if (addressId && !original) {
-      setError('The address could not be reloaded. Refresh the customer data before editing it.');
+      setError('The address could not be loaded again. Refresh first.');
       return;
     }
     const allValidationErrors = validateAddressFields(normalizedForm);
@@ -1008,12 +1007,11 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           address.id !== addressId &&
           addressSignature(address) === addressSignature(normalizedForm),
       );
-      if (duplicate)
-        validationErrors.lineOne = 'An identical address of this type is already recorded.';
+      if (duplicate) validationErrors.lineOne = 'The customer already has this address.';
     }
     setFieldErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) {
-      setError('Correct the highlighted address fields before saving.');
+      setError('Correct the boxes marked above first.');
       return;
     }
     const alpha2Country = normalizeIsoCountryCode(normalizedForm.country);
@@ -1054,7 +1052,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       setAddressForm(null);
       setAddressId(null);
       setFieldErrors({});
-      setNotice('No address changes were needed.');
+      setNotice('You did not change anything.');
       setError(null);
       return;
     }
@@ -1082,9 +1080,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       setAddressForm(null);
       setAddressId(null);
       setFieldErrors({});
-      setNotice(
-        'Address correction saved. Primary designation is enforced across this customer’s addresses.',
-      );
+      setNotice('The address is saved.');
       setSavedSection('address');
       refresh();
     } catch (saveError) {
@@ -1113,7 +1109,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       : {};
     setFieldErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) {
-      setError('Correct the highlighted contact field before saving.');
+      setError('Correct the box marked above first.');
       return;
     }
 
@@ -1130,7 +1126,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     if (original && !hasValueInput && isPrimaryUnchanged) {
       setContactForm(null);
       setFieldErrors({});
-      setNotice('No contact changes were needed.');
+      setNotice('You did not change anything.');
       setError(null);
       return;
     }
@@ -1160,9 +1156,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         throw new Error('We could not confirm the phone or email was saved');
       setContactForm(null);
       setFieldErrors({});
-      setNotice(
-        'Contact correction saved. Leave an existing value blank to retain it; replacing a phone clears its prior verification proof.',
-      );
+      setNotice('Saved. A new phone number has to be confirmed again.');
       setSavedSection('contact');
       refresh();
     } catch (saveError) {
@@ -1179,7 +1173,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
   const requestOtp = async (contact: ContactRecord) => {
     if (!canWriteContacts || busyRef.current || editorActive || uncertain) return;
     if (contact.type !== 'PHONE') {
-      setError('Phone verification applies to phone contacts only.');
+      setError('Only a phone can be confirmed.');
       return;
     }
     if (!contact.value) {
@@ -1188,7 +1182,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     }
     const normalized = normalizePhoneNumber(contact.value, getPhoneCountry(contact.value));
     if (!normalized.valid || !normalized.e164 || normalized.country !== 'NG') {
-      setError('The current OTP flow supports valid Nigerian phone numbers only.');
+      setError('Codes go to Nigerian numbers only.');
       return;
     }
     busyRef.current = true;
@@ -1202,16 +1196,14 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       });
       if (!mounted.current) return;
       if (!validOtpRequestReceipt(receipt, normalized.e164))
-        throw new Error('Unconfirmed OTP request');
+        throw new Error('The code may not have been sent');
       setSavedSection(null);
       setVerifyContactId(contact.id);
       setVerifyPhoneValue(normalized.e164);
       setOtpRequested(true);
       setOtpCode('');
       setVerificationToken('');
-      setNotice(
-        'OTP request accepted; delivery is not confirmed. Enter the one-time code if received.',
-      );
+      setNotice('Code sent. Ask the customer for it and type it here.');
     } catch (otpError) {
       if (!mounted.current) return;
       setFieldErrors(fieldErrorsFrom(otpError));
@@ -1229,7 +1221,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       return;
     const normalized = normalizePhoneNumber(verifyPhoneValue, 'NG');
     if (!normalized.valid || !normalized.e164 || normalized.country !== 'NG') {
-      setError('The existing OTP flow can verify Nigerian phone numbers only.');
+      setError('Only Nigerian numbers can be confirmed.');
       return;
     }
     busyRef.current = true;
@@ -1248,7 +1240,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         if (!mounted.current) return;
         const proof = validOtpVerificationReceipt(result, normalized.e164);
         if (!proof) {
-          throw new Error('Verification token unavailable');
+          throw new Error('The check could not be finished');
         }
         token = proof;
         setVerificationToken(token);
@@ -1326,14 +1318,14 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       (original?.issuedAt || original?.expiresAt)
     ) {
       validationErrors.type =
-        'Remove existing issue and expiry dates in a separate correction before switching to BVN or NIN.';
+        'Remove the issue and expiry dates first, then change it to BVN or NIN.';
     }
     if (!getIdentityDocumentTypes(customerType).some((type) => type === identityForm.type)) {
-      validationErrors.type = 'Choose a document type supported for this customer type.';
+      validationErrors.type = 'Choose a document that fits this kind of customer.';
     }
     setFieldErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) {
-      setError('Correct the highlighted identity-document fields before saving.');
+      setError('Correct the boxes marked above first.');
       return;
     }
 
@@ -1363,7 +1355,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     if (Object.keys(body).length === 0) {
       setIdentityForm(null);
       setFieldErrors({});
-      setNotice('No identity-document changes were needed.');
+      setNotice('You did not change anything.');
       setError(null);
       return;
     }
@@ -1477,12 +1469,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     );
   };
 
-  if (loading)
-    return (
-      <div className="cm-panel cm-loading-panel">
-        Loading authorized personal-information sections…
-      </div>
-    );
+  if (loading) return <div className="cm-panel cm-loading-panel">Loading…</div>;
 
   const profileChanges: Array<[string, string, string | null]> = (
     [
@@ -1518,7 +1505,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
 
   return (
     <div className="cm-personal-grid cm-personal-grid--c03">
-      <nav className="cm-section-nav cm-card-wide" aria-label="Personal information sections">
+      <nav className="cm-section-nav cm-card-wide" aria-label="Customer details">
         <a href="#c360-profile">Profile</a>
         <a href="#c360-contacts">Contacts</a>
         <a href="#c360-addresses">Addresses</a>
@@ -1529,13 +1516,13 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         <section
           className="cm-card cm-card-wide cm-saved-layout"
           style={{ gridColumn: '1 / -1' }}
-          aria-label="Customer information saved"
+          aria-label="Saved"
         >
           <div className="cm-saved-main">
             <div className="cm-card-heading">
               <div>
-                <p className="cm-eyebrow">CUSTOMER INFORMATION SAVED</p>
-                <h2>Saved information</h2>
+                <p className="cm-eyebrow">SAVED</p>
+                <h2>Saved</h2>
               </div>
             </div>
             <dl className="cm-detail-grid">
@@ -1551,17 +1538,17 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 </dd>
               </div>
               <div>
-                <dt>Changed section</dt>
+                <dt>What changed</dt>
                 <dd>{savedSection}</dd>
               </div>
               <div>
-                <dt>Verification status</dt>
+                <dt>Phone confirmed</dt>
                 <dd>What was saved</dd>
               </div>
             </dl>
             <p className="cm-policy-note cm-policy-note--saved" role="note">
-              <strong>Reopen the saved section.</strong> Saving this does not change their KYC level
-              or account status.
+              <strong>Open it again.</strong> Saving this does not change their KYC level or account
+              status.
             </p>
             <div className="cm-actions-row">
               <button
@@ -1579,7 +1566,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   document.getElementById(target)?.scrollIntoView?.({ block: 'start' });
                 }}
               >
-                Reopen{' '}
+                Open{' '}
                 {savedSection === 'address'
                   ? 'addresses'
                   : savedSection === 'contact'
@@ -1593,13 +1580,13 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 type="button"
                 onClick={() => setSavedSection(null)}
               >
-                Dismiss saved confirmation
+                Close
               </button>
             </div>
           </div>
-          <aside className="cm-card cm-saved-aside" aria-label="Partial and uncertain writes">
-            <p className="cm-eyebrow">PARTIAL AND UNCERTAIN WRITES</p>
-            <h3>Partial and uncertain writes</h3>
+          <aside className="cm-card cm-saved-aside" aria-label="Not sure it saved">
+            <p className="cm-eyebrow">NOT SURE IT SAVED</p>
+            <h3>Not sure it saved</h3>
             <p>If only part of it was saved, check what is there before you try again.</p>
           </aside>
         </section>
@@ -1620,10 +1607,10 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         {editorActive && !uncertain && (
           <div className="cm-personal-draft-banner cm-card-wide" role="status">
             <div>
-              <strong>Draft in progress</strong>
+              <strong>Not finished</strong>
               <p>Finish or clear what you are doing first. Leaving this customer clears it.</p>
             </div>
-            {draftTarget && <a href={`#${draftTarget}`}>Return to draft</a>}
+            {draftTarget && <a href={`#${draftTarget}`}>Go back to it</a>}
           </div>
         )}
         {uncertain && (
@@ -1631,7 +1618,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
             className="cm-card cm-card-wide cm-policy-notice cm-policy-notice-warning"
             aria-labelledby="c360-review-title"
           >
-            <h2 id="c360-review-title">Review an unconfirmed or conflicting action</h2>
+            <h2 id="c360-review-title">Check what happened first</h2>
             <p>
               The {uncertain} may have gone through, so nothing more can be done here. Refresh and
               check first. We cannot tell whether a code was delivered.
@@ -1645,17 +1632,17 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               disabled={busy || loading}
               onClick={() => refresh(true)}
             >
-              Refresh personal records for review
+              Refresh the details
             </button>
             {reviewLoaded && (
               <div>
                 <p>
-                  Current {uncertain === 'otp' ? 'contact' : uncertain} records loaded. Look at the
-                  one you need.
+                  Now {uncertain === 'otp' ? 'contact' : uncertain} details loaded. Look at the one
+                  you need.
                 </p>
                 {uncertain === 'profile' && profile && (
                   <p>
-                    Current profile: {profile.displayName} ·{' '}
+                    Name now: {profile.displayName} ·{' '}
                     {profile.legalName || 'No legal name recorded'} ·{' '}
                     {profile.firstName || 'No first name'} ·{' '}
                     {profile.middleName || 'No middle name'} · {profile.lastName || 'No last name'}{' '}
@@ -1675,13 +1662,11 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                     setNotice('Thank you. Check what is saved now before you start again.');
                   }}
                 >
-                  I reviewed the records; discard draft and unlock
+                  I have checked. Start again
                 </button>
               </div>
             )}
-            {!reviewLoaded && (
-              <p>Review remains locked until the relevant records load successfully.</p>
-            )}
+            {!reviewLoaded && <p>You can go on when the details have loaded.</p>}
           </section>
         )}
         {discardSection && (
@@ -1696,10 +1681,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
             >
               <h2 id="c360-discard-title">Discard {discardSection} draft?</h2>
               <p>
-                Unsaved changes and any one-time proof in this workspace will be lost.
-                {uncertain
-                  ? ' The earlier action may already have occurred; discarding does not unlock further writes.'
-                  : ''}
+                What you typed will be lost.
+                {uncertain ? 'It may already have been saved. Leaving does not undo it.' : ''}
               </p>
               <button
                 type="button"
@@ -1713,7 +1696,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 className="cm-button cm-button-danger"
                 onClick={() => discardEditor(discardSection)}
               >
-                Discard draft
+                Leave
               </button>
             </section>
           </div>
@@ -1745,14 +1728,12 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   setProfileEditing(true);
                 }}
               >
-                Review profile change
+                Check before you save
               </button>
             )}
           </div>
           {!canViewProfile ? (
-            <p className="cm-muted">
-              Profile fields are restricted to authorized customer viewers.
-            </p>
+            <p className="cm-muted">Your role cannot see these details.</p>
           ) : profileEditing && profileReviewRoute ? (
             <form
               id="c360-profile-review"
@@ -1762,16 +1743,14 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               aria-labelledby="c360-profile-review-title"
             >
               <div className="cm-personal-editor__heading">
-                <p className="cm-eyebrow">CUSTOMER PROFILE REVIEW</p>
-                <h2 id="c360-profile-review-title">Review customer profile changes</h2>
-                <p>
-                  Nothing is saved until you choose Save profile. Your draft is kept if you go back.
-                </p>
+                <p className="cm-eyebrow">CHECK</p>
+                <h2 id="c360-profile-review-title">Check the changes</h2>
+                <p>Nothing is saved until you press Save.</p>
               </div>
               <section className="cm-before-after" aria-label="What will change">
-                <p className="cm-eyebrow">BEFORE AND AFTER</p>
+                <p className="cm-eyebrow">NOW AND NEW</p>
                 {profileChanges.length === 0 ? (
-                  <p className="cm-muted">No changes to save. Go back and edit the draft.</p>
+                  <p className="cm-muted">You did not change anything. Go back and edit.</p>
                 ) : (
                   <table className="cm-table">
                     <caption className="cm-sr-only">Saved now, and new</caption>
@@ -1794,19 +1773,14 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   </table>
                 )}
               </section>
-              <aside className="cm-card cm-effect-aside" aria-label="Effect of this profile save">
+              <aside className="cm-card cm-effect-aside" aria-label="What this does">
                 <p className="cm-policy-note" role="note">
-                  <strong>Profile update only.</strong> This does not change their KYC level,
-                  account status or class.
+                  <strong>It changes only these details.</strong> This does not change their KYC
+                  level, account status or class.
                 </p>
               </aside>
-              <p
-                className="cm-muted"
-                data-testid="c04-reason-unavailable"
-                aria-label="Reason for this change"
-              >
-                Reason for this change is unavailable: the profile update contract does not record a
-                reason, so none is saved with this change.
+              <p className="cm-muted" data-testid="c04-reason-unavailable" aria-label="Reason">
+                No reason is kept with this change.
               </p>
               <div className="cm-actions-row">
                 <button
@@ -1816,7 +1790,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                     busy || Boolean(uncertain) || !canWriteProfile || profileChanges.length === 0
                   }
                 >
-                  {busy ? 'Saving…' : 'Save profile'}
+                  {busy ? 'Saving…' : 'Save'}
                 </button>
                 <button
                   className="cm-button cm-button-secondary"
@@ -1824,7 +1798,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   onClick={leaveProfileReview}
                   disabled={busy}
                 >
-                  Back to draft
+                  Back
                 </button>
                 <button
                   className="cm-button cm-button-secondary"
@@ -1844,9 +1818,9 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               onSubmit={saveProfile}
             >
               <div className="cm-personal-editor__heading">
-                <p className="cm-eyebrow">PROFILE DRAFT</p>
-                <h3>Update personal information</h3>
-                <p>Changes remain local until saved.</p>
+                <p className="cm-eyebrow">NOT SAVED YET</p>
+                <h3>Change details</h3>
+                <p>Nothing is saved yet.</p>
               </div>
               <div className="cm-wizard-field-grid">
                 <label htmlFor="c360-display-name">
@@ -1870,9 +1844,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 <label htmlFor="c360-legal-name">
                   Legal name{' '}
                   {customerType === 'BUSINESS' && !profile ? (
-                    <span className="cm-required-indicator">
-                      Required for a new business profile
-                    </span>
+                    <span className="cm-required-indicator">Needed for a business</span>
                   ) : (
                     <span className="cm-optional-indicator">Optional</span>
                   )}
@@ -1974,22 +1946,19 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               </div>
               {customerType === 'BUSINESS' && (
                 <p className="cm-form-help">
-                  Individual name, date-of-birth, and nationality fields are not edited on a
-                  business profile. Existing legacy values are left unchanged.
+                  For a business, only the business name is changed here.
                 </p>
               )}
               {!canWriteProfile && (
-                <p className="cm-muted">
-                  This role may view but cannot correct profile information.
-                </p>
+                <p className="cm-muted">Your role can look but not change these.</p>
               )}
               {/* C04 — confirm exactly what will be saved: saved vs proposed per field, plus the
                 frame's effect statement. Derived from the form and the loaded profile, never
                 from a guess about server-side consequences. The frame's right-hand card states
                 the effect and the re-read requirement before saving. */}
               <div className="cm-review-layout">
-                <section className="cm-before-after" aria-label="Before and after">
-                  <p className="cm-eyebrow">BEFORE AND AFTER</p>
+                <section className="cm-before-after" aria-label="Now and new">
+                  <p className="cm-eyebrow">NOW AND NEW</p>
                   {profileChanges.length === 0 ? (
                     <p className="cm-muted">No changes to save yet.</p>
                   ) : (
@@ -2013,34 +1982,33 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                     </table>
                   )}
                 </section>
-                <aside className="cm-card cm-effect-aside" aria-label="Effect of this action">
-                  <p className="cm-eyebrow">EFFECT OF THIS ACTION</p>
-                  <h3>Effect of this action</h3>
+                <aside className="cm-card cm-effect-aside" aria-label="What this does">
+                  <p className="cm-eyebrow">WHAT THIS DOES</p>
+                  <h3>What this does</h3>
                   <p className="cm-policy-note" role="note">
-                    <strong>Profile update only.</strong> This does not change their KYC level,
-                    account status or class.
+                    <strong>It changes only these details.</strong> This does not change their KYC
+                    level, account status or class.
                   </p>
                   <dl className="cm-detail-grid">
                     <div>
-                      <dt>Selected customer</dt>
+                      <dt>This customer</dt>
                       <dd>
                         {customerReference
                           ? maskCustomerReference(customerReference)
-                          : profile?.displayName || profile?.legalName || 'Current customer'}
+                          : profile?.displayName || profile?.legalName || 'This customer'}
                       </dd>
                     </div>
                     <div>
                       <dt>Version now</dt>
-                      <dd>Re-read before save</dd>
+                      <dd>Checked again before saving</dd>
                     </div>
                   </dl>
                 </aside>
               </div>
-              <p className="cm-policy-note" role="note" aria-label="Unsaved local draft">
-                <strong>Unsaved local draft.</strong> Changing a field does not save automatically.
-                Leaving prompts before discarding current edits.
+              <p className="cm-policy-note" role="note" aria-label="Not saved yet">
+                <strong>Not saved yet.</strong> Press Save to keep your changes.
               </p>
-              <dl className="cm-detail-grid" aria-label="Current saved name">
+              <dl className="cm-detail-grid" aria-label="Name now">
                 <div>
                   <dt>Before</dt>
                   <dd>{profile?.displayName || profile?.legalName || 'Not recorded'}</dd>
@@ -2063,7 +2031,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   type="submit"
                   disabled={busy || Boolean(uncertain) || !canWriteProfile}
                 >
-                  {busy ? 'Saving…' : 'Save profile'}
+                  {busy ? 'Saving…' : 'Save'}
                 </button>
                 <button
                   className="cm-button cm-button-secondary"
@@ -2071,7 +2039,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   onClick={enterProfileReview}
                   disabled={busy || profileChanges.length === 0}
                 >
-                  Review changes
+                  Check the changes
                 </button>
                 <button
                   className="cm-button cm-button-secondary"
@@ -2115,13 +2083,13 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               </div>
             </dl>
           ) : profileStatus === 404 ? (
-            <p className="cm-empty-state">No profile is recorded yet.</p>
+            <p className="cm-empty-state">No details yet.</p>
           ) : (
-            <p className="cm-muted">Profile information could not be loaded.</p>
+            <p className="cm-muted">The details could not be loaded.</p>
           )}
           {!canWriteProfile && canViewProfile && (
             <p className="cm-muted">
-              Profile corrections require <code>“Register a customer”</code>.
+              To change these your role needs <code>“Register a customer”</code>.
             </p>
           )}
         </article>
@@ -2129,7 +2097,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         <article id="c360-contacts" className="cm-card">
           <div className="cm-card-heading">
             <div>
-              <p className="cm-eyebrow">CONTACT METHODS</p>
+              <p className="cm-eyebrow">PHONES AND EMAIL</p>
               <h2>Phones and email</h2>
             </div>
             <div className="cm-editor-actions">
@@ -2140,15 +2108,13 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   aria-pressed={showContactValues}
                   onClick={() => setShowContactValues((value) => !value)}
                 >
-                  {showContactValues ? 'Mask values' : 'Show values'}
+                  {showContactValues ? 'Hide' : 'Show'}
                 </button>
               ) : null}
             </div>
           </div>
           {!canViewContacts ? (
-            <p className="cm-muted">
-              Contact details are restricted to authorized contact-method viewers.
-            </p>
+            <p className="cm-muted">Your role cannot see phones and email.</p>
           ) : contacts?.length ? (
             <ul className="cm-record-list">
               {contacts.map((contact) => (
@@ -2157,7 +2123,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                     <strong>{plainWords(contact.type)}</strong>
                     <span className="cm-secondary-line">
                       {contact.isPrimary ? 'Primary' : 'Additional'} ·{' '}
-                      {contact.verifiedAt ? 'Verified' : 'Not verified'}
+                      {contact.verifiedAt ? 'Verified' : 'Not confirmed'}
                     </span>
                     <span className="cm-managed-value">
                       {showContactValues && contact.value
@@ -2182,7 +2148,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                       verifyContactId !== contact.id &&
                       (!contact.value ? (
                         <span className="cm-secondary-line">
-                          Phone value is masked; OTP cannot be requested from this view.
+                          The number is hidden, so a code cannot be sent.
                         </span>
                       ) : getPhoneCountry(contact.value) === 'NG' ? (
                         <button
@@ -2191,10 +2157,10 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                           onClick={() => void requestOtp(contact)}
                           disabled={busy || editorActive || Boolean(uncertain)}
                         >
-                          Verify phone
+                          Confirm phone
                         </button>
                       ) : (
-                        <span className="cm-secondary-line">Current OTP flow is Nigeria-only</span>
+                        <span className="cm-secondary-line">Nigerian numbers only</span>
                       ))}
                   </div>
                   {canWriteContacts && verifyContactId === contact.id && otpRequested && (
@@ -2207,8 +2173,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                       {/* C27 — the challenge flow never fabricates proof; the final state is the
                         server's verification result, not a UI inference. */}
                       <p className="cm-policy-note" role="note">
-                        <strong>No fabricated proof.</strong> If the code is wrong or has expired,
-                        the phone stays unconfirmed. You can send another.
+                        <strong>Ask the customer for the code.</strong> If the code is wrong or has
+                        expired, the phone stays unconfirmed. You can send another.
                       </p>
                       <label htmlFor="c360-otp-code">
                         One-time code
@@ -2229,11 +2195,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                         type="submit"
                         disabled={busy || Boolean(uncertain) || otpCode.length < 4}
                       >
-                        {busy
-                          ? 'Verifying…'
-                          : verificationToken
-                            ? 'Retry verification save'
-                            : 'Verify phone'}
+                        {busy ? 'Verifying…' : verificationToken ? 'Try again' : 'Confirm phone'}
                       </button>
                       <button
                         type="button"
@@ -2241,7 +2203,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                         disabled={busy}
                         onClick={() => setDiscardSection('otp')}
                       >
-                        Cancel verification
+                        Cancel
                       </button>
                     </form>
                   )}
@@ -2251,16 +2213,16 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           ) : contactStatus === 404 || contacts?.length === 0 ? (
             <p className="cm-empty-state">No phone number or email is recorded.</p>
           ) : (
-            <p className="cm-muted">Contact information could not be loaded.</p>
+            <p className="cm-muted">The phones and email could not be loaded.</p>
           )}
           {/* C03 — recording a contact is not proof of ownership or verification. */}
-          <p className="cm-policy-note" role="note" aria-label="Contact ownership is separate">
-            <strong>Contact ownership is separate.</strong> Recording a contact does not prove
-            ownership or complete phone verification.
+          <p className="cm-policy-note" role="note" aria-label="About the phone number">
+            <strong>About the phone number.</strong> Saving a number does not prove it is theirs.
+            They still have to give the code.
           </p>
           {canViewContacts && !canWriteContacts && (
             <p className="cm-muted">
-              Contact corrections require <code>“Register a customer”</code>.
+              To change these your role needs <code>“Register a customer”</code>.
             </p>
           )}
           {contactForm && canWriteContacts && (
@@ -2270,7 +2232,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               noValidate
               onSubmit={saveContact}
             >
-              <h3>{contactForm.id ? 'Edit contact method' : 'Add contact method'}</h3>
+              <h3>{contactForm.id ? 'Change phone or email' : 'Add phone or email'}</h3>
               <div className="cm-wizard-field-grid">
                 <label htmlFor="c360-contact-type">
                   Type
@@ -2304,14 +2266,14 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                     helpText={
                       contactForm.id
                         ? 'The saved number is hidden. Leave this empty to keep it. If you type a new number it has to be confirmed again. Nigerian numbers only.'
-                        : 'The existing OTP flow is Nigerian-phone only; an international phone can be recorded but not verified through this flow.'
+                        : 'You can save a foreign number, but it cannot be confirmed.'
                     }
                   />
                 ) : (
                   <label htmlFor="c360-contact-email">
                     Email address{' '}
                     {contactForm.id && (
-                      <span className="cm-optional-indicator">Leave blank to retain current</span>
+                      <span className="cm-optional-indicator">Leave empty to keep it</span>
                     )}
                     <input
                       id="c360-contact-email"
@@ -2342,13 +2304,13 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                       setContactForm({ ...contactForm, isPrimary: event.target.checked })
                     }
                   />{' '}
-                  Mark as primary
+                  Main one
                 </label>
               </div>
               {/* C24 — storing a contact method is not claiming ownership verification. */}
               <p className="cm-policy-note" role="note">
-                <strong>Ownership is separate.</strong> A phone is confirmed only after the customer
-                gives the right code.
+                <strong>Confirming.</strong> A phone is confirmed only after the customer gives the
+                right code.
               </p>
               <div className="cm-actions-row">
                 <button
@@ -2356,7 +2318,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   type="submit"
                   disabled={busy || Boolean(uncertain)}
                 >
-                  {busy ? 'Saving…' : 'Save contact'}
+                  {busy ? 'Saving…' : 'Save'}
                 </button>
                 <button
                   className="cm-button cm-button-secondary"
@@ -2376,20 +2338,18 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           <div className="cm-card-heading">
             <div>
               <p className="cm-eyebrow">ADDRESSES</p>
-              <h2>Residential and mailing addresses</h2>
+              <h2>Addresses</h2>
             </div>
           </div>
           {!canViewAddress ? (
-            <p className="cm-muted">
-              Address details are restricted to authorized address viewers.
-            </p>
+            <p className="cm-muted">Your role cannot see addresses.</p>
           ) : addresses?.length ? (
             <div className="cm-address-grid">
               {addresses.map((address) => (
                 <div className="cm-address-item" key={address.id}>
                   <div className="cm-address-title">
                     <strong>{plainWords(address.type)}</strong>
-                    {address.isPrimary && <span className="cm-chip">Primary</span>}
+                    {address.isPrimary && <span className="cm-chip">Main</span>}
                     {canWriteAddress && (
                       <button
                         className="cm-text-button"
@@ -2414,13 +2374,13 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               ))}
             </div>
           ) : addressStatus === 404 || addresses?.length === 0 ? (
-            <p className="cm-empty-state">No address is recorded.</p>
+            <p className="cm-empty-state">No address yet.</p>
           ) : (
-            <p className="cm-muted">Address information could not be loaded.</p>
+            <p className="cm-muted">The addresses could not be loaded.</p>
           )}
           {canViewAddress && !canWriteAddress && (
             <p className="cm-muted">
-              Address corrections require <code>“Register a customer”</code>.
+              To change these your role needs <code>“Register a customer”</code>.
             </p>
           )}
           {addressForm && canWriteAddress && (
@@ -2433,7 +2393,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               <h3>{addressId ? 'Edit address' : 'Add address'}</h3>
               <div className="cm-wizard-field-grid">
                 <label htmlFor="c360-address-type">
-                  Address type
+                  Kind of address
                   <select
                     id="c360-address-type"
                     value={addressForm.type}
@@ -2445,7 +2405,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   >
                     <option value="RESIDENTIAL">Residential</option>
                     <option value="BUSINESS">Business</option>
-                    <option value="MAILING">Mailing</option>
+                    <option value="MAILING">Post</option>
                   </select>
                   <CustomerFieldError id="c360-address-type-error" message={fieldErrors.type} />
                 </label>
@@ -2499,7 +2459,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   <CustomerFieldError id="c360-address-city-error" message={fieldErrors.city} />
                 </label>
                 <label htmlFor="c360-address-state">
-                  State / province
+                  State
                   <input
                     id="c360-address-state"
                     value={addressForm.state}
@@ -2545,18 +2505,13 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                       setAddressForm({ ...addressForm, isPrimary: event.target.checked })
                     }
                   />{' '}
-                  Mark as primary
+                  Main one
                 </label>
               </div>
-              <p className="cm-form-help">
-                Equivalent duplicate addresses of the same type are rejected. Postal-code validation
-                uses the selected country’s rule where available.
-              </p>
+              <p className="cm-form-help">The same address cannot be saved twice.</p>
               {/* C25 — residential/mailing data does not itself establish Proof of Address. */}
               <p className="cm-policy-note" role="note">
-                <strong>Save data only.</strong> Residential and mailing data does not itself
-                establish Proof of Address; no documentary review or physical visit is approved by
-                saving this address.
+                <strong>This only saves it.</strong> It does not count as proof of address.
               </p>
               <div className="cm-actions-row">
                 <button
@@ -2564,7 +2519,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   type="submit"
                   disabled={busy || Boolean(uncertain)}
                 >
-                  {busy ? 'Saving…' : 'Save address'}
+                  {busy ? 'Saving…' : 'Save'}
                 </button>
                 <button
                   className="cm-button cm-button-secondary"
@@ -2583,7 +2538,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           <div className="cm-card-heading">
             <div>
               <p className="cm-eyebrow">IDENTITY DOCUMENTS</p>
-              <h2>Supported identity metadata</h2>
+              <h2>ID documents</h2>
             </div>
             {canWriteIdentity && (
               <button
@@ -2598,7 +2553,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           </div>
           {!canViewIdentity ? (
             <p className="cm-muted">
-              Identity data is restricted to roles with <code>“See ID documents”</code>.
+              To see these your role needs <code>“See ID documents”</code>.
             </p>
           ) : identityDocuments?.length ? (
             <ul className="cm-record-list">
@@ -2639,13 +2594,13 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               ))}
             </ul>
           ) : identityStatus === 404 || identityDocuments?.length === 0 ? (
-            <p className="cm-empty-state">No identity document is recorded.</p>
+            <p className="cm-empty-state">No ID document yet.</p>
           ) : (
             <p className="cm-muted">ID documents could not be loaded.</p>
           )}
           {canViewIdentity && !canWriteIdentity && (
             <p className="cm-muted">
-              Identity corrections require <code>“Review KYC”</code>.
+              To change these your role needs <code>“Review KYC”</code>.
             </p>
           )}
           {identityForm && canWriteIdentity && (
@@ -2655,7 +2610,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               noValidate
               onSubmit={saveIdentity}
             >
-              <h3>{identityForm.id ? 'Correct identity metadata' : 'Add identity metadata'}</h3>
+              <h3>{identityForm.id ? 'Change the document' : 'Add a document'}</h3>
               <div className="cm-wizard-field-grid">
                 <label htmlFor="c360-identity-type">
                   Document type
@@ -2695,7 +2650,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 <label htmlFor="c360-document-number">
                   Document number{' '}
                   {identityForm.id ? (
-                    <span className="cm-optional-indicator">Leave blank to keep current</span>
+                    <span className="cm-optional-indicator">Leave empty to keep it</span>
                   ) : (
                     <span className="cm-required-indicator">Required</span>
                   )}
@@ -2778,20 +2733,17 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               </p>
               {/* C26 — identity metadata is not verification and is handled at field level. */}
               <p className="cm-policy-note" role="note">
-                <strong>Metadata is not verification.</strong> Saving this is not a BVN or NIN
-                check. That is done separately.
+                <strong>Saving is not checking.</strong> Saving this is not a BVN or NIN check. That
+                is done separately.
               </p>
-              <dl
-                className="cm-detail-grid cm-sensitive-handling"
-                aria-label="Sensitive data handling"
-              >
+              <dl className="cm-detail-grid cm-sensitive-handling" aria-label="How it is protected">
                 <div>
-                  <dt>Read / edit</dt>
-                  <dd>Current field-level authority</dd>
+                  <dt>See and change</dt>
+                  <dd>As your role allows</dd>
                 </div>
                 <div>
-                  <dt>Evidence export</dt>
-                  <dd>Always redacted</dd>
+                  <dt>Copies</dt>
+                  <dd>Numbers always hidden</dd>
                 </div>
                 <div>
                   <dt>Verification</dt>
@@ -2804,7 +2756,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   type="submit"
                   disabled={busy || Boolean(uncertain)}
                 >
-                  {busy ? 'Saving…' : 'Save identity details'}
+                  {busy ? 'Saving…' : 'Save'}
                 </button>
                 <button
                   className="cm-button cm-button-secondary"
@@ -2827,9 +2779,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       {/* C03 — the approved frame's bottom action row; each action is the same guarded handler
           as its card-header button, duplicated here for the frame's footer placement. */}
       <div className="cm-card cm-card-wide cm-c03-action-row">
-        <p className="cm-muted-copy">
-          Design preview · no request is sent until an action is saved.
-        </p>
+        <p className="cm-muted-copy">Nothing is saved until you press Save.</p>
         <div className="cm-actions-row">
           {canViewProfile && canWriteProfile && !profileEditing && (
             <button
@@ -2882,7 +2832,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               onClick={() => startIdentityEdit()}
               disabled={editorActive || Boolean(uncertain) || busy || !identityDocuments}
             >
-              Add identity metadata
+              Add a document
             </button>
           )}
         </div>
@@ -2895,12 +2845,10 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       >
         <div className="cm-card-header">
           <div>
-            <h4>Communication &amp; account preferences</h4>
-            <p className="cm-card-subtitle">
-              Customer-controlled notification, security alert, language, and theme settings.
-            </p>
+            <h4>What the customer chose</h4>
+            <p className="cm-card-subtitle">Messages, security alerts, language and look.</p>
           </div>
-          <span className="cm-badge">Restricted</span>
+          <span className="cm-badge">Private</span>
         </div>
 
         <p className="cm-muted-copy" data-testid="customer-preferences-restricted">

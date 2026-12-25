@@ -247,6 +247,9 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
 
   const others = status.otherActiveRestrictions;
 
+  // Nothing blocks this customer, so there is nothing here to fix.
+  if (!status.restrictionActive && transactionAccess?.outcome === 'ALLOWED') return null;
+
   return (
     <article className="cm-card cm-card-wide" data-testid="c360-config-recovery">
       <div className="cm-card-heading">

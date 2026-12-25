@@ -14,7 +14,6 @@ import { CustomerMobileOverview } from './CustomerMobileOverview';
 import { CustomerProofOfAddressPanel } from './CustomerProofOfAddressPanel';
 import { CustomerInstitutionPanel } from './CustomerInstitutionPanel';
 import { CustomerAllowancePanel } from './CustomerAllowancePanel';
-import { CustomerTier3ReadinessPanel } from './CustomerTier3ReadinessPanel';
 import {
   CONFIGURATION_REVIEW_REMEDY,
   CustomerRegistrationReviewPanel,
@@ -209,9 +208,9 @@ function formatDateTime(value: string | Date | null | undefined): string {
 function formatMinorAmount(amountMinor: string | number, currency: string): string {
   // Unsafe numeric payloads have already lost precision and cannot be displayed as exact.
   if (typeof amountMinor === 'number' && !Number.isSafeInteger(amountMinor))
-    return 'Amount unavailable';
+    return 'Amount not known';
   const value = String(amountMinor);
-  if (!/^-?\d+$/.test(value) || !currency) return 'Amount unavailable';
+  if (!/^-?\d+$/.test(value) || !currency) return 'Amount not known';
   return formatFinancialAmount(value, currency);
 }
 
@@ -1304,13 +1303,19 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     if (requestTab(tabs[next])) document.getElementById(tabIds[next])?.focus();
   };
 
+  const isWorking =
+    customer.status === 'ACTIVE' &&
+    registrationReview !== null &&
+    transactionAccess(registrationReview).outcome === 'ALLOWED';
+
   /** C02 "Next action" summary card: one plain-language next step, never an inferred tier. */
   const nextActionLabel = (review: RegistrationReview | null): string => {
-    if (!review) return 'Review account';
+    if (!review) return 'Checking…';
+    if (isWorking) return 'Nothing to do';
     if (review.requirements.some((requirement) => requirement.state !== 'MET')) {
       return 'Finish the registration';
     }
-    return review.activatable ? 'See institution link' : 'No action pending';
+    return review.activatable ? 'See the institution link' : 'Nothing to do';
   };
 
   const availableStatusActions = useMemo(() => {
@@ -1421,8 +1426,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               (status === 400
                 ? 'The account was not opened, because this status cannot be changed that way. Check the status above. Nothing changed.'
                 : status === 401 || status === 403 || status === 404
-                  ? 'The account was not opened. Your role cannot do this, or the customer is no longer available. Nothing changed.'
-                  : 'The customer status change could not be confirmed. Return to the directory, refresh and review the customer record before any later action. This safeguard is local to this workspace.')),
+                  ? 'The account was not opened. Your role cannot do this, or you can no longer see this customer. Nothing changed.'
+                  : 'We could not confirm the change. Go back to the list, refresh and check this customer first.')),
       );
       // A refusal is still the moment the review panel most needs to be truthful: a refusal is
       // frequently caused by configuration the review already reports, and the reload proves the
@@ -1453,7 +1458,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       setActionError(null);
     } catch {
       if (mounted.current)
-        setActionError('Customer status review could not be loaded. Actions remain locked.');
+        setActionError('The status could not be loaded, so you cannot change it now.');
     } finally {
       statusReviewLock.current = false;
       if (mounted.current) setStatusReviewBusy(false);
@@ -1494,7 +1499,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           <h1>{customerName}</h1>
           {!recorded && (
             <p className="cm-subtitle" data-testid="c360-name-not-recorded">
-              No name recorded for this customer; identified by their reference.
+              This customer has no name yet.
             </p>
           )}
           {customer.legalName &&
@@ -1514,7 +1519,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
         </div>
       </header>
 
-      <div className="cm-tabs" role="tablist" aria-label="Customer 360 sections">
+      <div className="cm-tabs" role="tablist" aria-label="Customer pages">
         <button
           id="customer-overview-tab"
           className={`cm-tab ${activeTab === 'overview' ? 'is-active' : ''}`}
@@ -1614,11 +1619,11 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
         </div>
       )}
       {recordedChange && (
-        <section className="cm-card cm-recorded-change" aria-label="Customer change recorded">
+        <section className="cm-card cm-recorded-change" aria-label="Saved">
           <div className="cm-card-heading">
             <div>
-              <p className="cm-eyebrow">CUSTOMER CHANGE RECORDED</p>
-              <h2>Recorded change</h2>
+              <p className="cm-eyebrow">SAVED</p>
+              <h2>What changed</h2>
             </div>
           </div>
           <dl className="cm-detail-grid">
@@ -1630,18 +1635,18 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               </dd>
             </div>
             <div>
-              <dt>Changed item</dt>
+              <dt>What changed</dt>
               <dd>
                 Account status: {plainWords(recordedChange.previousStatus)} →{' '}
                 {plainWords(recordedChange.nextStatus)}
               </dd>
             </div>
             <div>
-              <dt>Recorded at</dt>
+              <dt>When</dt>
               <dd>{formatDateTime(recordedChange.recordedAt)}</dd>
             </div>
             <div>
-              <dt>Actor</dt>
+              <dt>Who</dt>
               <dd>
                 <PersonName id={recordedChange.actor} />
               </dd>
@@ -1681,26 +1686,24 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   });
               }}
             >
-              {verifyState === 'checking' ? 'Refreshing…' : 'Refresh and verify'}
+              {verifyState === 'checking' ? 'Refreshing…' : 'Refresh and check'}
             </button>
             <button
               className="cm-button cm-button-secondary"
               type="button"
               onClick={() => setRecordedChange(null)}
             >
-              Dismiss recorded change
+              Close
             </button>
           </div>
           {verifyState === 'confirmed' && (
             <p className="cm-muted" role="status">
-              Reopened record shows {plainWords(recordedChange.nextStatus)}. This page is up to
-              date.
+              The page now shows {plainWords(recordedChange.nextStatus)}. This page is up to date.
             </p>
           )}
           {verifyState === 'unavailable' && (
             <p className="cm-muted" role="status">
-              The reopened record could not be confirmed. Refresh the customer and review its status
-              before any later action.
+              We could not confirm it. Refresh and check the status first.
             </p>
           )}
         </section>
@@ -1755,8 +1758,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           className="cm-workspace-content"
         >
           {customer.status === 'DRAFT' && (
-            <p className="cm-policy-note" role="note" aria-label="Saved registration draft">
-              <strong>Saved draft.</strong> This registration is not finished. Finish the steps
+            <p className="cm-policy-note" role="note" aria-label="Not finished">
+              <strong>Not finished.</strong> This registration is not finished. Finish the steps
               below before the account can open.
             </p>
           )}
@@ -1770,11 +1773,11 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               <p className="cm-secondary-line">Account</p>
             </div>
             <div className="cm-summary-card">
-              <p className="cm-eyebrow">KYC ASSESSMENT</p>
+              <p className="cm-eyebrow">KYC</p>
               <p className="cm-summary-value">
                 {customer.status === 'DRAFT' &&
                 (customer.kycStatus === 'PENDING' || !customer.kycStatus)
-                  ? 'Not assessed'
+                  ? 'Not checked'
                   : customer.kycStatus
                     ? `${plainWords(customer.kycLevel)} · ${plainWords(customer.kycStatus)}`
                     : 'Unavailable'}
@@ -1782,7 +1785,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               <p className="cm-secondary-line">KYC</p>
             </div>
             <div className="cm-summary-card">
-              <p className="cm-eyebrow">NEXT ACTION</p>
+              <p className="cm-eyebrow">NEXT</p>
               <p className="cm-summary-value">
                 {awaitingOverview ? 'Checking…' : nextActionLabel(registrationReview)}
               </p>
@@ -1830,7 +1833,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           )}
 
           {customer.status === 'DRAFT' && (
-            <h2 className="cm-draft-detail-heading">Registration and what is still needed</h2>
+            <h2 className="cm-draft-detail-heading">What is still needed</h2>
           )}
 
           {/* M01 — the approved mobile (390px) composition, rendered only below 720px. */}
@@ -1840,9 +1843,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               customerStatus={customer.status}
               phoneLine={
                 phone?.activationGate?.verifiedPrimaryPhone
-                  ? 'Verified · redacted'
+                  ? 'Confirmed'
                   : primaryPhone || customer.primaryContact?.maskedValue
-                    ? 'Not verified · redacted'
+                    ? 'Not confirmed'
                     : hasFunction('customer.view')
                       ? 'Not recorded'
                       : 'Restricted'
@@ -1851,25 +1854,24 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 awaitingOverview
                   ? 'Checking…'
                   : customer.status === 'ACTIVE'
-                    ? 'Profile review pending'
+                    ? 'Details need checking'
                     : readiness?.status === 'READY'
                       ? 'Ready to open'
-                      : 'Profile review pending'
+                      : 'Details need checking'
               }
               nextServicingTitle={
-                awaitingOverview
-                  ? 'Checking next servicing task'
-                  : nextActionLabel(registrationReview)
+                awaitingOverview ? 'Checking…' : nextActionLabel(registrationReview)
               }
               nextServicingDetail={
                 awaitingOverview
-                  ? 'The registration review is still loading.'
+                  ? 'Loading…'
                   : eligibility?.status === 'ELIGIBLE'
-                    ? 'Eligibility is recorded; the next action is a servicing step, not a tier upgrade.'
-                    : 'Institution KYC remains pending. The active customer account does not grant financial eligibility at this institution.'
+                    ? 'This is about service, not the KYC level.'
+                    : 'Their KYC at this institution is still waiting. They cannot hold money there yet.'
               }
               showReviewEnrolment={
-                !awaitingOverview && nextActionLabel(registrationReview) === 'See institution link'
+                !awaitingOverview &&
+                nextActionLabel(registrationReview) === 'See the institution link'
               }
               onReviewEnrolment={() => requestTab('institutions')}
               walletCurrency={walletItems[0]?.currency ?? null}
@@ -1881,13 +1883,13 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     : !walletsAvailable
                       ? 'Unavailable'
                       : walletItems.length === 0
-                        ? 'No wallet recorded'
+                        ? 'No wallet'
                         : visibleOverview?.balances[walletItems[0].id]?.value
                           ? formatMinorAmount(
                               visibleOverview.balances[walletItems[0].id].value!.balanceMinor,
                               visibleOverview.balances[walletItems[0].id].value!.currency,
                             )
-                          : 'Balance unavailable'
+                          : 'Balance not known'
               }
               latestTransaction={
                 transactionItems.length > 0
@@ -1904,11 +1906,11 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               }
               transactionsNote={
                 !hasFunction('customer.view_transactions')
-                  ? 'Transaction history is restricted to authorized transaction viewers.'
+                  ? 'Your role cannot see transactions.'
                   : awaitingOverview
-                    ? 'Loading recent transactions…'
+                    ? 'Loading…'
                     : !transactionsAvailable
-                      ? 'Recent transactions are unavailable.'
+                      ? 'The latest transactions could not be loaded.'
                       : null
               }
               onOpenActivity={() => requestTab('activity')}
@@ -1923,8 +1925,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               <article className="cm-card cm-card-wide">
                 <div className="cm-card-heading">
                   <div>
-                    <p className="cm-eyebrow">CUSTOMER SUMMARY</p>
-                    <h2>Profile overview</h2>
+                    <p className="cm-eyebrow">CUSTOMER</p>
+                    <h2>Details</h2>
                   </div>
                   <span className={`cm-status cm-status-${customer.status.toLowerCase()}`}>
                     {CUSTOMER_STATUSES[customer.status] ?? plainWords(customer.status)}
@@ -1956,7 +1958,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     <dd>{plainWords(customer.kycStatus)}</dd>
                   </div>
                   <div>
-                    <dt>Primary contact</dt>
+                    <dt>Phone or email</dt>
                     <dd>
                       {primaryPhone?.maskedValue ??
                         customer.primaryContact?.maskedValue ??
@@ -2031,25 +2033,23 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     )}
                   </div>
                   {!hasFunction('customer.view_transactions') ? (
-                    <p className="cm-muted">
-                      Transaction history is restricted to authorized transaction viewers.
-                    </p>
+                    <p className="cm-muted">Your role cannot see transactions.</p>
                   ) : awaitingOverview ? (
-                    <p className="cm-muted">Loading recent transactions…</p>
+                    <p className="cm-muted">Loading…</p>
                   ) : !transactionsAvailable ? (
                     <p className="cm-muted" role="status">
-                      Recent transactions are unavailable.
+                      The latest transactions could not be loaded.
                     </p>
                   ) : transactionItems.length === 0 ? (
-                    <p className="cm-empty-state">No recent transactions are available.</p>
+                    <p className="cm-empty-state">No transactions yet.</p>
                   ) : (
                     <div className="cm-activity-table-wrap">
                       <table className="cm-activity-table">
                         <thead>
                           <tr>
                             <th scope="col">Reference</th>
-                            <th scope="col">Type / amount</th>
-                            <th scope="col">State</th>
+                            <th scope="col">What / amount</th>
+                            <th scope="col">Status</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2085,11 +2085,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             </div>
 
             <div className="cm-overview-column cm-overview-column--aside">
-              <div
-                className="cm-card cm-overview-panel"
-                role="group"
-                aria-label="Readiness and operating decision"
-              >
+              <div className="cm-card cm-overview-panel" role="group" aria-label="Can they use it">
                 <div className="cm-card-heading">
                   <div>
                     <h2>Can this customer use MonieNaija?</h2>
@@ -2098,12 +2094,12 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 <article className="cm-card">
                   <div className="cm-card-heading">
                     <div>
-                      <p className="cm-eyebrow">ONBOARDING</p>
+                      <p className="cm-eyebrow">REGISTRATION</p>
                       <h3>Registration</h3>
                     </div>
                   </div>
                   {awaitingOverview ? (
-                    <p className="cm-muted">Loading readiness…</p>
+                    <p className="cm-muted">Loading…</p>
                   ) : readiness ? (
                     <>
                       {/*
@@ -2133,7 +2129,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                         {customer.status === 'ACTIVE'
                           ? 'Account is open'
                           : readiness.status === 'READY'
-                            ? 'Ready for staff activation'
+                            ? 'Ready to open'
                             : 'Not open yet'}
                       </p>
                       <p className="cm-supporting-text" data-testid="b02-readiness-detail">
@@ -2161,21 +2157,21 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                       <details className="cm-muted">
                         <summary>For the technical team</summary>
                         <p className="cm-supporting-text" data-testid="b02-readiness-counts">
-                          Onboarding workflow (
+                          Registration step (
                           {plainWords(readiness.onboardingStatus) ?? 'Not started'}):{' '}
                           <strong>
-                            {readiness.missing.length} outstanding onboarding task
+                            {readiness.missing.length} thing left to do
                             {readiness.missing.length === 1 ? '' : 's'}
                           </strong>
                           {' · '}
-                          Readiness requirements:{' '}
+                          What is needed:{' '}
                           <strong>
                             {readiness.missing.length === 0 && customerSteps.length === 0
                               ? 'all met'
-                              : `${customerSteps.length === 0 ? (customer.status === 'ACTIVE' ? 'none outstanding' : 'none open') : `${customerSteps.length} open in the customer's own app`}, ${
+                              : `${customerSteps.length === 0 ? (customer.status === 'ACTIVE' ? 'none outstanding' : 'none open') : `${customerSteps.length} to do in the customer’s app`}, ${
                                   customer.status === 'ACTIVE'
                                     ? 'activation is complete'
-                                    : `${staffBlockingCount} blocking staff activation`
+                                    : `${staffBlockingCount} to do here`
                                 }`}
                           </strong>
                         </p>
@@ -2187,8 +2183,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   ) : (
                     <p className="cm-muted">
                       {hasFunction('customer.view')
-                        ? 'Readiness summary is unavailable.'
-                        : 'Readiness is restricted.'}
+                        ? 'This could not be loaded.'
+                        : 'Your role cannot see this.'}
                     </p>
                   )}
                 </article>
@@ -2196,26 +2192,26 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 <article className="cm-card" data-testid="c360-operating-decision">
                   <div className="cm-card-heading">
                     <div>
-                      <p className="cm-eyebrow">ELIGIBILITY</p>
+                      <p className="cm-eyebrow">TRANSACTIONS</p>
                       <h3>Transactions</h3>
                     </div>
                   </div>
                   {awaitingOverview ? (
-                    <p className="cm-muted">Loading eligibility…</p>
+                    <p className="cm-muted">Loading…</p>
                   ) : eligibility?.status ? (
                     <>
                       <p className="cm-large-value" data-testid="c360-operating-decision-status">
                         {eligibility.status === 'ELIGIBLE' ? 'Allowed' : 'Not allowed'}
                       </p>
                       <p className="cm-muted">
-                        Updated {formatDateTime(eligibility.statusChangedAt)}
+                        Changed {formatDateTime(eligibility.statusChangedAt)}
                       </p>
                       <p className="cm-muted" data-testid="c360-operating-decision-source">
                         Decided by staff. Each transaction is still checked when it is made.
                       </p>
                       <details className="cm-muted" data-testid="c360-operating-decision-details">
                         <summary>For the technical team</summary>
-                        <p>Recorded decision code: {plainWords(eligibility.status)}</p>
+                        <p>Code: {plainWords(eligibility.status)}</p>
                         <p>
                           Changed at:{' '}
                           {eligibility.statusChangedAt
@@ -2232,7 +2228,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                       ) : null}
                     </>
                   ) : visibleOverview?.eligibility.status === 404 ? (
-                    <p className="cm-muted">{'Eligibility summary is unavailable.'}</p>
+                    <p className="cm-muted">{'This could not be loaded.'}</p>
                   ) : operatingRefusal ? (
                     // No `customer_eligibilities` row, yet the projection refuses the customer: the
                     // refusal comes from a restriction or lifecycle state, and it is the one thing on
@@ -2251,8 +2247,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                       </p>
                       <details className="cm-muted" data-testid="c360-operating-decision-details">
                         <summary>For the technical team</summary>
-                        <p>Operating status code: {plainWords(operatingDecision?.status)}</p>
-                        <p>Eligibility decision recorded: no</p>
+                        <p>Code: {plainWords(operatingDecision?.status)}</p>
+                        <p>Decided by staff: no</p>
                       </details>
                       <p className="cm-muted" data-testid="c360-operating-decision-block">
                         The customer cannot make transactions until it is removed.
@@ -2285,12 +2281,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                       </p>
                       <details className="cm-muted" data-testid="c360-operating-decision-details">
                         <summary>For the technical team</summary>
-                        <p>
-                          Operating status code:{' '}
-                          {plainWords(operatingDecision?.status) ?? 'unknown'}
-                        </p>
-                        <p>Eligibility decision recorded: no</p>
-                        <p>Active restrictions: {blockingRestrictions.join(', ') || 'none'}</p>
+                        <p>Code: {plainWords(operatingDecision?.status) ?? 'unknown'}</p>
+                        <p>Decided by staff: no</p>
+                        <p>Blocks now: {blockingRestrictions.join(', ') || 'none'}</p>
                       </details>
                       {blockingRestrictions.length > 0 ? (
                         // The decision really is absent, but a restriction is refusing the customer's
@@ -2316,7 +2309,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                                 } ${CONFIGURATION_REVIEW_REMEDY}`
                               : 'Ask the team that added the restriction.'
                             : 'You do not need to do anything.'
-                          : `Next action: none available to you. ${
+                          : `There is nothing you can do here. ${
                               blockingRestrictions.includes('CONFIGURATION_REVIEW')
                                 ? // The operator cannot run the recheck, but the control exists and the
                                   // permission it needs is a specific, findable one. Saying only "none
@@ -2364,17 +2357,15 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     </div>
                   </div>
                   {!hasFunction('customer.view_wallets') ? (
-                    <p className="cm-muted">
-                      Wallet balances are restricted to authorized wallet viewers.
-                    </p>
+                    <p className="cm-muted">Your role cannot see wallets.</p>
                   ) : awaitingOverview ? (
-                    <p className="cm-muted">Loading balances…</p>
+                    <p className="cm-muted">Loading…</p>
                   ) : !walletsAvailable ? (
                     <p className="cm-muted" role="status">
-                      Wallet balance is unavailable.
+                      The balance could not be loaded.
                     </p>
                   ) : walletItems.length === 0 ? (
-                    <p className="cm-muted">No wallet is recorded for this customer.</p>
+                    <p className="cm-muted">No wallet yet.</p>
                   ) : (
                     <dl className="cm-detail-grid cm-wallet-context-rows">
                       {walletItems.map((wallet) => (
@@ -2386,7 +2377,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                                   visibleOverview.balances[wallet.id].value!.balanceMinor,
                                   visibleOverview.balances[wallet.id].value!.currency,
                                 )
-                              : 'Balance unavailable'}
+                              : 'Balance not known'}
                           </dd>
                         </div>
                       ))}
@@ -2408,11 +2399,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 <p className="cm-supporting-text">
                   KYC now: <strong>{plainWords(customer.kycStatus)}</strong>
                 </p>
-                {!hasFunction('kyc.view') && (
-                  <p className="cm-muted">
-                    Assessment details are restricted to authorized KYC roles.
-                  </p>
-                )}
+                {!hasFunction('kyc.view') && <p className="cm-muted">Your role cannot see KYC.</p>}
                 {onNavigate && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
                     {(hasFunction('kyc.view') ||
@@ -2451,7 +2438,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                         type="button"
                         onClick={() => onNavigate('support', customer.id)}
                       >
-                        Support tickets →
+                        Support cases →
                       </button>
                     )}
                   </div>
@@ -2501,17 +2488,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 />
               )}
 
-              <CustomerTier3ReadinessPanel
-                customerType={customer.type}
-                customerStatus={customer.status}
-                phoneVerified={phone ? Boolean(phone.activationGate?.verifiedPrimaryPhone) : null}
-                kycLevel={customer.kycLevel}
-                kycStatus={customer.kycStatus}
-                financialEligibility={eligibility?.status ?? null}
-                signalsLoading={awaitingOverview}
-              />
-
-              {hasFunction('customer.view') && (
+              {/* Once the account works there is nothing left to finish, so the checklist goes away. */}
+              {hasFunction('customer.view') && !isWorking && (
                 <CustomerRegistrationReviewPanel
                   review={registrationReview}
                   loading={awaitingOverview}
@@ -2520,9 +2498,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal
                   }
                   error={
-                    !awaitingOverview && !registrationReview
-                      ? 'Registration review is unavailable for this customer.'
-                      : null
+                    !awaitingOverview && !registrationReview ? 'This could not be loaded.' : null
                   }
                 />
               )}
@@ -2594,19 +2570,15 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 )}
               </div>
               {!hasFunction('customer.view_wallets') ? (
-                <p className="cm-muted">
-                  Wallet information is restricted to authorized wallet viewers.
-                </p>
+                <p className="cm-muted">Your role cannot see wallets.</p>
               ) : awaitingOverview ? (
-                <p className="cm-muted">Loading balances…</p>
+                <p className="cm-muted">Loading…</p>
               ) : !walletsAvailable ? (
                 <p className="cm-muted" role="status">
-                  Wallet information is unavailable.
+                  The wallets could not be loaded.
                 </p>
               ) : walletItems.length === 0 ? (
-                <p className="cm-empty-state">
-                  No financial wallets are recorded for this customer.
-                </p>
+                <p className="cm-empty-state">No wallets yet.</p>
               ) : (
                 <div className="cm-wallet-grid">
                   {walletItems.map((wallet) => {
@@ -2623,7 +2595,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                                 balanceResult.value.balanceMinor,
                                 balanceResult.value.currency,
                               )
-                            : 'Balance unavailable'}
+                            : 'Balance not known'}
                         </strong>
                         {balanceResult?.value && <span className="cm-secondary-line">Balance</span>}
                         <button
@@ -2652,8 +2624,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               </div>
               <p className="cm-muted">This is the customer’s own money, not a loan.</p>
               <p className="cm-muted">
-                Available or reserved amounts are shown only when the service supplies them. A
-                missing value is <strong>unavailable, not ₦0.00</strong>.
+                If an amount is missing, it is not known. It does not mean <strong>₦0.00</strong>.
               </p>
             </article>
           </div>
@@ -2683,17 +2654,15 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 )}
               </div>
               {!hasFunction('customer.view_transactions') ? (
-                <p className="cm-muted">
-                  Transaction history is restricted to authorized transaction viewers.
-                </p>
+                <p className="cm-muted">Your role cannot see transactions.</p>
               ) : awaitingOverview ? (
-                <p className="cm-muted">Loading recent transactions…</p>
+                <p className="cm-muted">Loading…</p>
               ) : !transactionsAvailable ? (
                 <p className="cm-muted" role="status">
-                  Recent transactions are unavailable.
+                  The latest transactions could not be loaded.
                 </p>
               ) : transactionItems.length === 0 ? (
-                <p className="cm-empty-state">No recent transactions are available.</p>
+                <p className="cm-empty-state">No transactions yet.</p>
               ) : (
                 <>
                   <div className="cm-activity-toolbar">
@@ -2728,8 +2697,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                         )}
                       </select>
                     </label>
-                    <span className="cm-activity-page" aria-label="Loaded page">
-                      Current page · 1
+                    <span className="cm-activity-page" aria-label="This page">
+                      This page · 1
                     </span>
                   </div>
                   {visibleActivityItems.length === 0 ? (
@@ -2744,7 +2713,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                             <th scope="col">Reference / time</th>
                             <th scope="col">Type</th>
                             <th scope="col">Amount</th>
-                            <th scope="col">State</th>
+                            <th scope="col">Status</th>
                             <th scope="col">
                               <span className="cm-visually-hidden">Action</span>
                             </th>
@@ -2761,7 +2730,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                                 </span>
                                 {safeCounterpartyLabel(transaction.counterparty) && (
                                   <span className="cm-secondary-line">
-                                    Counterparty: {safeCounterpartyLabel(transaction.counterparty)}
+                                    With: {safeCounterpartyLabel(transaction.counterparty)}
                                   </span>
                                 )}
                               </td>
@@ -2831,12 +2800,12 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   <dd>{CUSTOMER_STATUSES[customer.status] ?? plainWords(customer.status)}</dd>
                 </div>
                 <div>
-                  <dt>Phone verification</dt>
+                  <dt>Phone confirmed</dt>
                   <dd>
                     {phone?.activationGate?.verifiedPrimaryPhone
                       ? 'Verified'
                       : phone
-                        ? 'Not verified'
+                        ? 'Not confirmed'
                         : hasFunction('customer.view')
                           ? 'Unavailable'
                           : 'Restricted'}
@@ -2944,7 +2913,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                         visibleOverview.balances[selectedWallet.id].value!.balanceMinor,
                         visibleOverview.balances[selectedWallet.id].value!.currency,
                       )
-                    : 'Balance unavailable'}
+                    : 'Balance not known'}
                 </dd>
               </dl>
               <WalletStatementPanel
@@ -2976,8 +2945,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               ?
             </h2>
             <p>
-              What you typed will be cleared, including any code. Something may already have been
-              saved, so check before you try again.
+              What you typed will be lost. Something may already have been saved, so check before
+              you try again.
             </p>
             <div className="cm-actions-row">
               <button
@@ -2999,7 +2968,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   else setActiveTab(destination);
                 }}
               >
-                Discard and leave
+                Leave
               </button>
             </div>
           </section>
@@ -3018,12 +2987,12 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             <p className="cm-eyebrow">CHANGE OF STATUS</p>
             <h2 id="cm-confirm-title">
               {pendingStatus === 'SUSPENDED'
-                ? 'Review account suspension'
+                ? 'Suspend this account?'
                 : pendingStatus === 'CLOSED'
-                  ? 'Review customer closure'
+                  ? 'Close this account?'
                   : customer.status === 'SUSPENDED'
-                    ? 'Review account reactivation'
-                    : 'Review account activation'}
+                    ? 'Open this account again?'
+                    : 'Open this account?'}
             </h2>
             <p>
               Change <strong>{customerName}</strong> from {plainWords(customer.status)} to{' '}
@@ -3039,18 +3008,18 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             <div className="cm-confirm-effect" data-testid="cm-lifecycle-effect">
               <dl>
                 <div>
-                  <dt>Current status</dt>
+                  <dt>Status now</dt>
                   <dd>{CUSTOMER_STATUSES[customer.status] ?? plainWords(customer.status)}</dd>
                 </div>
                 <div>
-                  <dt>Requested status</dt>
+                  <dt>New status</dt>
                   <dd>{CUSTOMER_STATUSES[pendingStatus] ?? plainWords(pendingStatus)}</dd>
                 </div>
               </dl>
               <p className="cm-confirm-note">
-                <strong>Confirm the consequence.</strong>{' '}
+                <strong>What this does.</strong>{' '}
                 {pendingStatus === 'SUSPENDED'
-                  ? 'Suspension restricts what this customer can do until the account is reactivated. It is not a refund, reversal or deletion.'
+                  ? 'The customer cannot use the account until you open it again. No money is returned or undone.'
                   : pendingStatus === 'CLOSED'
                     ? 'Closing an account does not return money, undo payments or delete anything.'
                     : pendingStatus === 'ACTIVE'
@@ -3067,7 +3036,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 {phone && !phone.activationGate.verifiedPrimaryPhone && (
                   <strong data-testid="b02-confirm-phone-missing">
                     {' '}
-                    This customer has no verified primary phone yet, so activation will be refused.
+                    This customer has no confirmed phone yet, so the account cannot be opened.
                   </strong>
                 )}
                 {registrationReview && !registrationReview.activatable && (
@@ -3101,7 +3070,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 disabled={isUpdatingStatus || statusUnconfirmed}
                 onClick={confirmStatusChange}
               >
-                {isUpdatingStatus ? 'Updating…' : 'Confirm change'}
+                {isUpdatingStatus ? 'Updating…' : 'Yes, do it'}
               </button>
             </div>
           </section>
@@ -3190,11 +3159,11 @@ const notificationOutcomeLabel = (outcome: string): string => {
   const labels: Record<string, string> = {
     PENDING: 'Pending',
     SIMULATED: 'Simulated',
-    PROVIDER_ACCEPTED: 'Provider accepted',
+    PROVIDER_ACCEPTED: 'Sent',
     FAILED: 'Failed',
     SKIPPED: 'Not sent',
     UNKNOWN: 'Not known',
-    DEAD: 'Stopped after retries',
+    DEAD: 'Stopped trying',
   };
   return labels[outcome] ?? outcome.replace(/_/g, ' ');
 };
@@ -3342,7 +3311,7 @@ const CustomerNotificationPanel: React.FC<{
 
   const endpoint = `/internal/customers/${encodeURIComponent(customer.id)}/notifications`;
   const customerName =
-    customer.displayName?.trim() || customer.legalName?.trim() || 'Selected customer';
+    customer.displayName?.trim() || customer.legalName?.trim() || 'This customer';
 
   const loadWorkspace = useCallback(async () => {
     if (!canViewHistory) {
@@ -3356,11 +3325,11 @@ const CustomerNotificationPanel: React.FC<{
     try {
       const data = await ApiClient.get<unknown>(endpoint);
       if (!validCustomerNotificationWorkspace(data, customer.id)) {
-        throw new Error('The notification history did not match this customer.');
+        throw new Error('The list did not match this customer. Refresh.');
       }
       setWorkspace(data);
     } catch {
-      setPageError('Notification availability and history could not be loaded.');
+      setPageError('The messages could not be loaded.');
       setWorkspace(null);
     } finally {
       setLoading(false);
@@ -3380,13 +3349,11 @@ const CustomerNotificationPanel: React.FC<{
         message: draft,
       });
       if (!validCustomerNotificationPreview(created, customer.id, draft, workspace)) {
-        throw new Error('The message preview could not be verified for this customer.');
+        throw new Error('The message could not be checked for this customer.');
       }
       setPreview(created);
     } catch (error) {
-      setActionError(
-        error instanceof Error ? error.message : 'The message preview could not be created.',
-      );
+      setActionError(error instanceof Error ? error.message : 'The message could not be prepared.');
     } finally {
       setBusy(false);
     }
@@ -3406,7 +3373,7 @@ const CustomerNotificationPanel: React.FC<{
       // An unverified receipt is not a saved send record; the preview is
       // kept so the duplicate-safe retry path remains available.
       if (!validCustomerNotificationSendResult(sent, customer.id, preview)) {
-        throw new Error('The send result could not be verified for this customer.');
+        throw new Error('We could not confirm it was sent to this customer.');
       }
       setResult(sent);
       setPreview(null);
@@ -3416,8 +3383,8 @@ const CustomerNotificationPanel: React.FC<{
     } catch (error) {
       setActionError(
         error instanceof Error
-          ? `${error.message} You can retry this same preview; confirmation is duplicate-safe.`
-          : 'The send could not be confirmed. Retrying the same preview will not create a second delivery.',
+          ? `${error.message} You can press send again. It will not be sent twice.`
+          : 'We could not confirm it. You can press send again. It will not be sent twice.',
       );
     } finally {
       setBusy(false);
@@ -3430,7 +3397,7 @@ const CustomerNotificationPanel: React.FC<{
       : result.outcome === 'PROVIDER_ACCEPTED'
         ? 'The SMS company accepted it. We cannot tell yet if the phone received it.'
         : result.outcome === 'FAILED'
-          ? 'The provider reported a failed delivery. Check this history before taking another action.'
+          ? 'The company said it failed. Check the list below before you do anything else.'
           : result.outcome === 'UNKNOWN'
             ? 'We do not know if it was delivered. Do not send another until you have checked.'
             : `Delivery: ${notificationOutcomeLabel(result.outcome)}.`
@@ -3444,13 +3411,11 @@ const CustomerNotificationPanel: React.FC<{
     >
       <div className="cm-card-heading">
         <div>
-          <p className="cm-eyebrow">CUSTOMER COMMUNICATION</p>
-          <h2 id={`c360-notifications-title-${customer.id}`}>Notifications</h2>
+          <p className="cm-eyebrow">MESSAGES</p>
+          <h2 id={`c360-notifications-title-${customer.id}`}>Messages</h2>
         </div>
         {workspace?.sms.deliveryMode === 'SIMULATED' ? (
-          <span className="cm-notification-mode cm-notification-mode-simulated">
-            Simulation only
-          </span>
+          <span className="cm-notification-mode cm-notification-mode-simulated">Test only</span>
         ) : workspace?.sms.deliveryMode === 'PROVIDER' ? (
           <span className="cm-notification-mode cm-notification-mode-provider">SMS provider</span>
         ) : null}
@@ -3458,12 +3423,10 @@ const CustomerNotificationPanel: React.FC<{
 
       {!canViewHistory ? (
         <p className="cm-notification-permission-note" role="note">
-          Notification availability and history are restricted to authorized roles.
+          Your role cannot see messages.
         </p>
       ) : null}
-      {canViewHistory && loading ? (
-        <p className="cm-muted">Loading notification availability…</p>
-      ) : null}
+      {canViewHistory && loading ? <p className="cm-muted">Loading…</p> : null}
       {canViewHistory && pageError ? (
         <p className="cm-notification-error" role="alert">
           {pageError}
@@ -3471,39 +3434,38 @@ const CustomerNotificationPanel: React.FC<{
       ) : null}
       {canViewHistory && workspace ? (
         <>
-          <div className="cm-notification-channels" aria-label="Available notification channels">
+          <div className="cm-notification-channels" aria-label="Ways to reach them">
             <div className="cm-notification-channel">
-              <span>SMS text message</span>
+              <span>SMS</span>
               <strong>
                 {workspace.sms.available
                   ? workspace.sms.simulated
-                    ? 'Ready · simulated'
-                    : 'Ready · provider'
+                    ? 'Ready (test)'
+                    : 'Ready'
                   : 'Unavailable'}
               </strong>
               {workspace.sms.destinationMasked ? (
-                <small>Verified phone {workspace.sms.destinationMasked}</small>
+                <small>Confirmed phone {workspace.sms.destinationMasked}</small>
               ) : null}
               {!workspace.sms.available && workspace.sms.reason ? (
                 <small>{workspace.sms.reason}</small>
               ) : null}
             </div>
             <div className="cm-notification-channel is-unavailable">
-              <span>Phone push</span>
-              <strong>Unavailable</strong>
+              <span>Phone notification</span>
+              <strong>Not available</strong>
               <small>{workspace.push.reason}</small>
             </div>
             <div className="cm-notification-channel is-unavailable">
-              <span>In-app inbox</span>
-              <strong>Unavailable</strong>
+              <span>In the app</span>
+              <strong>Not available</strong>
               <small>{workspace.inApp.reason}</small>
             </div>
           </div>
 
           {!workspace.canSend ? (
             <p className="cm-notification-permission-note">
-              Your role can view notification history but does not have the one-to-one customer send
-              permission.
+              Your role can see messages but not send them.
             </p>
           ) : null}
 
@@ -3522,17 +3484,17 @@ const CustomerNotificationPanel: React.FC<{
           {result ? (
             <section
               className="cm-notification-saved-send"
-              aria-label="Saved send record"
+              aria-label="Saved"
               data-testid="customer-saved-send-card"
             >
-              <h3>Saved send record</h3>
+              <h3>Saved</h3>
               <dl className="cm-notification-saved-send-list">
                 <dt>Result</dt>
                 <dd data-testid="customer-saved-send-outcome">
                   {notificationOutcomeLabel(result.outcome)}
                 </dd>
-                <dt>Mode</dt>
-                <dd>{result.simulated ? 'Simulated (console)' : 'Provider'}</dd>
+                <dt>How</dt>
+                <dd>{result.simulated ? 'Test only' : 'Provider'}</dd>
                 <dt>Reached the phone</dt>
                 <dd>{result.handsetReceipt === 'DELIVERED' ? 'Confirmed' : 'Not confirmed'}</dd>
                 <dt>Saved at</dt>
@@ -3540,7 +3502,7 @@ const CustomerNotificationPanel: React.FC<{
               </dl>
               <p className="cm-notification-simulation-note">
                 {result.simulated
-                  ? 'Simulated delivery · no handset message was sent.'
+                  ? 'This was a test. No phone received it.'
                   : 'Accepted does not prove that the phone received it.'}
               </p>
               <button
@@ -3550,7 +3512,7 @@ const CustomerNotificationPanel: React.FC<{
                 onClick={() => void loadWorkspace()}
                 data-testid="customer-saved-send-reopen"
               >
-                Reopen from history
+                Open from the list
               </button>
               <details>
                 <summary>More details</summary>
@@ -3581,7 +3543,7 @@ const CustomerNotificationPanel: React.FC<{
                 setComposing(true);
               }}
             >
-              Send notification
+              Send a message
             </button>
           ) : null}
 
@@ -3589,7 +3551,7 @@ const CustomerNotificationPanel: React.FC<{
             <div className="cm-notification-composer" data-testid="customer-notification-composer">
               <h3>Send to {customerName}</h3>
               <p className="cm-muted">
-                SMS · {workspace.sms.destinationMasked ?? 'verified destination unavailable'} · one
+                SMS · {workspace.sms.destinationMasked ?? 'verified destination unavailable'} · this
                 customer only
               </p>
               <label htmlFor={`customer-notification-message-${customer.id}`}>Message</label>
@@ -3604,8 +3566,7 @@ const CustomerNotificationPanel: React.FC<{
               />
               <div className="cm-notification-composer-meta">
                 <small id={`customer-notification-guidance-${customer.id}`}>
-                  1–1,000 characters. Links, email addresses, and long numeric codes are not
-                  allowed.
+                  Up to 1,000 letters. No links, emails or long numbers.
                 </small>
                 <small>{draft.length} / 1,000</small>
               </div>
@@ -3628,7 +3589,7 @@ const CustomerNotificationPanel: React.FC<{
                   disabled={busy || !draft.trim() || !workspace.sms.available || !workspace.canSend}
                   onClick={() => void createPreview()}
                 >
-                  {busy ? 'Preparing preview…' : 'Preview message'}
+                  {busy ? 'Preparing…' : 'Check the message'}
                 </button>
               </div>
             </div>
@@ -3637,8 +3598,8 @@ const CustomerNotificationPanel: React.FC<{
           {preview ? (
             <div className="cm-notification-preview" data-testid="customer-notification-preview">
               <div>
-                <p className="cm-eyebrow">REVIEW BEFORE SENDING</p>
-                <h3>Confirm this exact message</h3>
+                <p className="cm-eyebrow">CHECK BEFORE YOU SEND</p>
+                <h3>Is this right?</h3>
               </div>
               <dl>
                 <div>
@@ -3648,8 +3609,8 @@ const CustomerNotificationPanel: React.FC<{
                   </dd>
                 </div>
                 <div>
-                  <dt>Channel</dt>
-                  <dd>SMS text message</dd>
+                  <dt>Sent by</dt>
+                  <dd>SMS</dd>
                 </div>
               </dl>
               <blockquote>{preview.message}</blockquote>
@@ -3661,8 +3622,8 @@ const CustomerNotificationPanel: React.FC<{
                 }
               >
                 {preview.simulated
-                  ? 'SIMULATED DELIVERY — console only. No message will be sent to a handset.'
-                  : 'REAL SMS — confirming sends this exact message to the customer’s verified phone.'}
+                  ? 'TEST ONLY. No phone will receive it.'
+                  : 'This SMS will really go to the customer’s phone.'}
               </p>
               <p className="cm-muted">Accepted does not prove that the phone received it.</p>
               <div className="cm-actions-row">
@@ -3672,7 +3633,7 @@ const CustomerNotificationPanel: React.FC<{
                   disabled={busy}
                   onClick={() => setPreview(null)}
                 >
-                  Back to edit
+                  Back
                 </button>
                 <button
                   type="button"
@@ -3680,7 +3641,7 @@ const CustomerNotificationPanel: React.FC<{
                   disabled={busy}
                   onClick={() => void confirmPreview()}
                 >
-                  {busy ? 'Confirming…' : 'Confirm and send'}
+                  {busy ? 'Confirming…' : 'Send it'}
                 </button>
               </div>
             </div>
@@ -3689,8 +3650,8 @@ const CustomerNotificationPanel: React.FC<{
           <div className="cm-notification-history" data-testid="customer-notification-history">
             <div className="cm-notification-history-heading">
               <div>
-                <p className="cm-eyebrow">RECORDED ACTIVITY</p>
-                <h3>Notification history</h3>
+                <p className="cm-eyebrow">MESSAGES</p>
+                <h3>Messages sent</h3>
               </div>
               <button
                 type="button"
@@ -3698,13 +3659,11 @@ const CustomerNotificationPanel: React.FC<{
                 disabled={loading}
                 onClick={() => void loadWorkspace()}
               >
-                Refresh history
+                Refresh
               </button>
             </div>
             {workspace.history.data.length === 0 ? (
-              <p className="cm-empty-state">
-                No staff notifications have been recorded for this customer.
-              </p>
+              <p className="cm-empty-state">No messages from staff yet.</p>
             ) : (
               <div className="cm-notification-history-list">
                 {workspace.history.data.map((item) => (
@@ -3726,7 +3685,7 @@ const CustomerNotificationPanel: React.FC<{
                     </div>
                     {item.simulated ? (
                       <p className="cm-notification-simulation-note">
-                        Simulated delivery · no handset message was sent.
+                        This was a test. No phone received it.
                       </p>
                     ) : null}
                     <p className="cm-notification-history-message">{item.message}</p>

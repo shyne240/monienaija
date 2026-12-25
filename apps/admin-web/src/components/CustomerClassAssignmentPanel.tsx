@@ -133,7 +133,7 @@ function fromTierDefault(effective: Effective): boolean {
  */
 function actionNote(effective: Effective | null): string {
   if (!effective) {
-    return 'This customer needs a class before they can send money.';
+    return 'They use the fees and limits for everyone. Give a class only if they need different ones.';
   }
   if (fromTierDefault(effective)) {
     return 'Nothing to do. Their KYC level already gives them a class. Change it only if they need a different one.';
@@ -387,13 +387,9 @@ export const CustomerClassAssignmentPanel: React.FC<{
                   </div>
                   <div>
                     <dt>Limits</dt>
-                    <dd>Not set up · please check</dd>
+                    <dd>Use the limits that apply</dd>
                   </div>
                 </dl>
-                <p className="cm-policy-note cm-policy-note-warning" role="note">
-                  <strong>No default limits or fees.</strong> Do not make up a value. A class does
-                  not replace KYC, account status or the services that are switched on.
-                </p>
               </div>
               {validation.length > 0 ? (
                 <ValidationState

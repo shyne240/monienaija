@@ -25,9 +25,17 @@ const WINDOWED_DIMENSIONS = new Set([
   'YEARLY_COUNT',
 ]);
 
+/** "In one day", "Transfers in one month". */
+function windowName(period: string, kind: string): string {
+  const span =
+    { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }[period.toUpperCase()] ??
+    period.toLowerCase();
+  return kind.toUpperCase() === 'COUNT' ? `Transfers in one ${span}` : `Most in one ${span}`;
+}
+
 function windowDimensionLabel(dimension: string): string {
   const [period, kind] = dimension.split('_');
-  return `${period?.toLowerCase()} ${kind?.toLowerCase()} limit`;
+  return windowName(period ?? '', kind ?? '');
 }
 
 function resetLabel(value: string): string {
@@ -253,12 +261,10 @@ const ProductCard: React.FC<{ product: StaffCustomerLimitProduct }> = ({ product
         <span
           className={`mn-customer-allowance__badge ${product.configured ? 'is-configured' : 'is-unconfigured'}`}
         >
-          {product.configured ? 'Configured' : 'No limit set'}
+          {product.configured ? 'Limit set' : 'No limit set'}
         </span>
       </header>
-      {!product.configured ? (
-        <p className="mn-customer-allowance__empty">No limit set.</p>
-      ) : (
+      {!product.configured ? null : (
         <>
           <dl className="mn-customer-allowance__limits">
             <Metric
@@ -281,9 +287,7 @@ const ProductCard: React.FC<{ product: StaffCustomerLimitProduct }> = ({ product
               {product.windows.map((window) => (
                 <div className="mn-customer-allowance__window" key={window.dimension}>
                   <div className="mn-customer-allowance__window-title">
-                    <strong>
-                      {window.period.toLowerCase()} {window.kind.toLowerCase()} limit
-                    </strong>
+                    <strong>{windowName(window.period, window.kind)}</strong>
                     <span>{windowAmount(window)}</span>
                   </div>
                   <p>{usedAmount(window)}</p>

@@ -840,9 +840,6 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               {displayName(previewCustomer).slice(0, 1).toUpperCase()}
             </span>
             <h2>{displayName(previewCustomer)}</h2>
-            <p className="one-customer-detail__reference">
-              {maskCustomerReference(previewCustomer.reference) || 'Reference unavailable'}
-            </p>
             <div className="one-customer-detail__section">Overview</div>
             <dl>
               <div>
