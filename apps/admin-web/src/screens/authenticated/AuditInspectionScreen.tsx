@@ -20,6 +20,8 @@ import {
 } from '../../services/arena4-operations-api';
 import { useAuthStore } from '../../store/auth-store';
 import './arena4-operations.css';
+import { ACTIVITY_KINDS, activityPerson, activityWords } from '../../utils/activity-words';
+import { plainWords } from '../../utils/plain-words';
 import { lagosDateTime } from '../../utils/display-time';
 
 /**
@@ -32,23 +34,34 @@ import { lagosDateTime } from '../../utils/display-time';
  */
 
 const AUDIT_COLUMNS: StructuredColumn[] = [
-  { key: 'occurredAt', label: 'Timestamp' },
-  { key: 'actor', label: 'Actor' },
-  { key: 'action', label: 'Action' },
-  { key: 'entityType', label: 'Resource type' },
-  { key: 'entityId', label: 'Resource ID' },
-  { key: 'outcome', label: 'Outcome' },
-  { key: 'institutionId', label: 'Institution' },
+  { key: 'occurredAt', label: 'When' },
+  {
+    key: 'actor',
+    label: 'Who',
+    render: (value, row) => activityPerson(String(value ?? ''), row.actorName as string | null),
+  },
+  {
+    key: 'action',
+    label: 'What happened',
+    render: (value, row) => activityWords(String(row.entityType ?? ''), String(value ?? '')),
+  },
+  {
+    key: 'aboutName',
+    label: 'Customer',
+    render: (value) => (typeof value === 'string' && value ? value : '—'),
+  },
 ];
 
 const OUTCOME_OPTIONS = [
-  { value: '', label: 'All outcomes' },
-  { value: 'ALLOWED', label: 'Allowed (authorization decision)' },
-  { value: 'DENIED', label: 'Denied (authorization decision)' },
-  { value: 'RECORDED', label: 'Recorded (business/security event)' },
+  { value: '', label: 'Any result' },
+  { value: 'ALLOWED', label: 'Allowed' },
+  { value: 'DENIED', label: 'Refused' },
+  { value: 'RECORDED', label: 'Recorded' },
 ];
 
 interface Filters {
+  person: string;
+  pageViews: boolean;
   actor: string;
   action: string;
   entityType: string;
@@ -61,6 +74,8 @@ interface Filters {
 }
 
 const emptyFilters = (): Filters => ({
+  person: '',
+  pageViews: false,
   actor: '',
   action: '',
   entityType: '',
@@ -94,7 +109,11 @@ const rangeFor = (hours: number): { from: string; to: string } => {
  * delivery and receipt reads do it — a response echoed from a different query is not an answer to
  * this one, and a row without an id or timestamp cannot be opened or aged.
  */
-const isVerifiedAuditPage = (value: unknown, limit: number): value is AuditInspectionPage => {
+const isVerifiedAuditPage = (
+  value: unknown,
+  limit: number,
+  pageNumber: number,
+): value is AuditInspectionPage => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const candidate = value as Record<string, unknown>;
   if (!Array.isArray(candidate.data)) return false;
@@ -104,7 +123,7 @@ const isVerifiedAuditPage = (value: unknown, limit: number): value is AuditInspe
     candidate.total < 0
   )
     return false;
-  if (candidate.page !== 1 || candidate.limit !== limit) return false;
+  if (candidate.page !== pageNumber || candidate.limit !== limit) return false;
   if (typeof candidate.totalPages !== 'number' || !Number.isSafeInteger(candidate.totalPages))
     return false;
   if (candidate.data.length > limit) return false;
@@ -167,7 +186,7 @@ const AuditInspectionWorkspace: React.FC = () => {
   const listSequence = useRef(0);
   const detailSequence = useRef(0);
 
-  const load = useCallback(async (criteria: Filters) => {
+  const load = useCallback(async (criteria: Filters, pageNumber = 1) => {
     const sequence = listSequence.current + 1;
     listSequence.current = sequence;
     // A new search invalidates what is on screen *before* its own request is sent: previous rows
@@ -190,11 +209,14 @@ const AuditInspectionWorkspace: React.FC = () => {
         institutionId: criteria.institutionId,
         from: criteria.from ? new Date(criteria.from).toISOString() : undefined,
         to: criteria.to ? new Date(criteria.to).toISOString() : undefined,
-        page: 1,
+        person: criteria.person.trim() || undefined,
+        // Page views stay out of the list until asked for, or until refusals or views are searched.
+        actionsOnly: criteria.pageViews || criteria.outcome ? undefined : 'true',
+        page: pageNumber,
         limit: PAGE_LIMIT,
       });
       if (listSequence.current !== sequence) return;
-      if (!isVerifiedAuditPage(next, PAGE_LIMIT)) {
+      if (!isVerifiedAuditPage(next, PAGE_LIMIT, pageNumber)) {
         // Stated separately from a transport failure on purpose: "the request worked and the answer is
         // unreadable" and "the request did not work" send the operator to different places.
         setError(
@@ -247,26 +269,22 @@ const AuditInspectionWorkspace: React.FC = () => {
     }
   };
 
+  const nameOf = (id: string) => page?.data.find((row) => row.actor === id)?.actorName;
+
   return (
     <section className="a4-ops" aria-label="Operational audit inspection">
       <PageHeader
-        breadcrumb={['Administration', 'Audit inspection']}
-        title="Audit inspection"
-        description="Authorized inspection of actor, action, resource, timestamp, outcome, institution scope and approval history."
+        breadcrumb={['Settings', 'Activity log']}
+        title="Activity log"
+        description="Who did what, and when."
       />
-
-      <p className="a4-ops__notice" data-testid="a4-audit-privacy-notice">
-        Privacy is enforced server-side: customer-preference and compliance-case records and
-        provider-secret audit metadata are excluded by default, and credential-shaped identifiers
-        are masked. This workspace cannot request those categories.
-      </p>
 
       {error ? (
         <ErrorState
-          title="Unable to load audit records"
+          title="The activity log could not be loaded"
           description={error}
           onRetry={() => void load(applied)}
-          retryLabel="Load audit records again"
+          retryLabel="Try again"
         />
       ) : null}
 
@@ -277,65 +295,31 @@ const AuditInspectionWorkspace: React.FC = () => {
           setApplied({ ...filters });
         }}
       >
-        <Field label="Actor" htmlFor="a4-audit-actor">
+        <Field label="Person" htmlFor="a4-audit-person">
           <input
-            id="a4-audit-actor"
-            value={filters.actor}
-            onChange={(event) => setFilters({ ...filters, actor: event.target.value })}
+            id="a4-audit-person"
+            type="search"
+            value={filters.person}
+            placeholder="Phone number, customer or staff name"
+            onChange={(event) => setFilters({ ...filters, person: event.target.value })}
           />
         </Field>
-        <Field label="Action" htmlFor="a4-audit-action">
-          <input
-            id="a4-audit-action"
-            value={filters.action}
-            onChange={(event) => setFilters({ ...filters, action: event.target.value })}
-          />
-        </Field>
-        <Field label="Resource type" htmlFor="a4-audit-entity-type">
-          <input
-            id="a4-audit-entity-type"
-            value={filters.entityType}
-            placeholder="e.g. AUTHORIZATION_DECISION"
-            onChange={(event) =>
-              setFilters({ ...filters, entityType: event.target.value.toUpperCase() })
-            }
-          />
-        </Field>
-        <Field label="Resource ID" htmlFor="a4-audit-entity-id">
-          <input
-            id="a4-audit-entity-id"
-            value={filters.entityId}
-            placeholder="e.g. a customer, agent or assignment id"
-            onChange={(event) => setFilters({ ...filters, entityId: event.target.value })}
-          />
-        </Field>
-        <Field label="Correlation ID" htmlFor="a4-audit-correlation-id">
-          <input
-            id="a4-audit-correlation-id"
-            value={filters.correlationId}
-            placeholder="from an action receipt or a delivery record"
-            onChange={(event) => setFilters({ ...filters, correlationId: event.target.value })}
-          />
-        </Field>
-        <Field label="Outcome" htmlFor="a4-audit-outcome">
+        <Field label="Kind of activity" htmlFor="a4-audit-kind">
           <select
-            id="a4-audit-outcome"
-            value={filters.outcome}
-            onChange={(event) => setFilters({ ...filters, outcome: event.target.value })}
+            id="a4-audit-kind"
+            value={
+              ACTIVITY_KINDS.some((kind) => kind.value === filters.entityType)
+                ? filters.entityType
+                : ''
+            }
+            onChange={(event) => setFilters({ ...filters, entityType: event.target.value })}
           >
-            {OUTCOME_OPTIONS.map((option) => (
-              <option key={option.value || 'ALL'} value={option.value}>
-                {option.label}
+            {ACTIVITY_KINDS.map((kind) => (
+              <option key={kind.value || 'ALL'} value={kind.value}>
+                {kind.label}
               </option>
             ))}
           </select>
-        </Field>
-        <Field label="Institution ID" htmlFor="a4-audit-institution">
-          <input
-            id="a4-audit-institution"
-            value={filters.institutionId}
-            onChange={(event) => setFilters({ ...filters, institutionId: event.target.value })}
-          />
         </Field>
         <Field label="From" htmlFor="a4-audit-from">
           <input
@@ -354,7 +338,7 @@ const AuditInspectionWorkspace: React.FC = () => {
           />
         </Field>
         <fieldset className="a4-ops__ranges">
-          <legend>Time window</legend>
+          <legend>Quick dates</legend>
           <Button
             type="button"
             size="sm"
@@ -374,25 +358,86 @@ const AuditInspectionWorkspace: React.FC = () => {
             size="sm"
             onClick={() => setFilters({ ...filters, from: '', to: '' })}
           >
-            No window
+            Any time
           </Button>
         </fieldset>
+        <label className="a4-ops__check">
+          <input
+            type="checkbox"
+            checked={filters.pageViews}
+            onChange={(event) => setFilters({ ...filters, pageViews: event.target.checked })}
+          />
+          Also show every page staff opened
+        </label>
+        <details className="mn-more a4-ops__more">
+          <summary>More filters</summary>
+          <div className="a4-ops__filters">
+            <Field label="Who (system ID)" htmlFor="a4-audit-actor">
+              <input
+                id="a4-audit-actor"
+                value={filters.actor}
+                onChange={(event) => setFilters({ ...filters, actor: event.target.value })}
+              />
+            </Field>
+            <Field label="Event code" htmlFor="a4-audit-action">
+              <input
+                id="a4-audit-action"
+                value={filters.action}
+                onChange={(event) => setFilters({ ...filters, action: event.target.value })}
+              />
+            </Field>
+            <Field label="Record type code" htmlFor="a4-audit-entity-type">
+              <input
+                id="a4-audit-entity-type"
+                value={filters.entityType}
+                placeholder="e.g. AUTHORIZATION_DECISION"
+                onChange={(event) =>
+                  setFilters({ ...filters, entityType: event.target.value.toUpperCase() })
+                }
+              />
+            </Field>
+            <Field label="Record ID" htmlFor="a4-audit-entity-id">
+              <input
+                id="a4-audit-entity-id"
+                value={filters.entityId}
+                placeholder="Optional"
+                onChange={(event) => setFilters({ ...filters, entityId: event.target.value })}
+              />
+            </Field>
+            <Field label="Request ID" htmlFor="a4-audit-correlation-id">
+              <input
+                id="a4-audit-correlation-id"
+                value={filters.correlationId}
+                placeholder="Optional"
+                onChange={(event) => setFilters({ ...filters, correlationId: event.target.value })}
+              />
+            </Field>
+            <Field label="Result" htmlFor="a4-audit-outcome">
+              <select
+                id="a4-audit-outcome"
+                value={filters.outcome}
+                onChange={(event) => setFilters({ ...filters, outcome: event.target.value })}
+              >
+                {OUTCOME_OPTIONS.map((option) => (
+                  <option key={option.value || 'ALL'} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Institution (system ID)" htmlFor="a4-audit-institution">
+              <input
+                id="a4-audit-institution"
+                value={filters.institutionId}
+                onChange={(event) => setFilters({ ...filters, institutionId: event.target.value })}
+              />
+            </Field>
+          </div>
+        </details>
         <Button type="submit" variant="primary" disabled={loading}>
-          Search audit records
+          Search
         </Button>
       </form>
-
-      <p className="a4-ops__muted" data-testid="a4-audit-applied-filters">
-        Applied: {applied.actor || 'any actor'} · {applied.action || 'any action'} ·{' '}
-        {applied.entityType || 'any resource type'} ·{' '}
-        {applied.entityId ? `resource ${applied.entityId}` : 'any resource id'} ·{' '}
-        {applied.correlationId ? `correlation ${applied.correlationId}` : 'any correlation'} ·{' '}
-        {applied.outcome || 'any outcome'} ·{' '}
-        {applied.from || applied.to
-          ? `${applied.from ? lagosDateTime(applied.from) : 'beginning'} → ${applied.to ? lagosDateTime(applied.to) : 'now'}`
-          : 'no time window'}
-        {applied.institutionId ? ` · institution ${applied.institutionId}` : ''}
-      </p>
 
       {loading ? (
         <div data-testid="a4-audit-loading">
@@ -406,8 +451,8 @@ const AuditInspectionWorkspace: React.FC = () => {
         >
           {page.data.length === 0 ? (
             <EmptyState
-              title="No audit records match these filters."
-              description="The audit read succeeded and returned no records for the applied filters above. Missing records do not prove that no action occurred."
+              title="Nothing found. Try other dates or a different person."
+              description=""
             />
           ) : (
             <StructuredRecordTable
@@ -419,15 +464,33 @@ const AuditInspectionWorkspace: React.FC = () => {
               }}
             />
           )}
-          <p className="a4-ops__muted">
-            Showing {page.data.length} of {page.total} record{page.total === 1 ? '' : 's'} · page{' '}
-            {page.page} of {page.totalPages || 1} · access mode {page.accessMode}
-          </p>
-          <p className="a4-ops__muted">Excluded by default: {page.excludedCategories.join(', ')}</p>
+          <div className="a4-ops__pagination">
+            <p className="a4-ops__muted">
+              {page.total} found · Page {page.page} of {page.totalPages || 1}
+            </p>
+            <div className="a4-ops__pagination-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={loading || page.page <= 1}
+                onClick={() => void load(applied, page.page - 1)}
+              >
+                Previous
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={loading || page.page >= page.totalPages}
+                onClick={() => void load(applied, page.page + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
         </section>
       ) : error ? null : (
         <p className="a4-ops__muted" data-testid="a4-audit-no-results">
-          No audit records are displayed. Run a search to load records.
+          Press Search to see activity.
         </p>
       )}
 
@@ -443,27 +506,30 @@ const AuditInspectionWorkspace: React.FC = () => {
           data-testid="a4-audit-detail"
           data-event-id={detail.event.id}
         >
-          <h3>
-            {detail.event.entityType} · {detail.event.action}{' '}
-            <span className="a4-ops__pill">{String(detail.event['outcome'] ?? 'RECORDED')}</span>
-          </h3>
-          <StructuredKeyValueList data={detail.event} />
+          <h3>{activityWords(detail.event.entityType, detail.event.action)}</h3>
+          <p>
+            {lagosDateTime(String(detail.event.occurredAt))} ·{' '}
+            {activityPerson(
+              detail.event.actor,
+              page?.data.find((row) => row.id === detail.event.id)?.actorName,
+            )}
+          </p>
+          <details className="mn-more">
+            <summary>Full technical record</summary>
+            <StructuredKeyValueList data={detail.event} />
+          </details>
 
           <div>
-            <h4>Approval history</h4>
+            <h4>Approvals</h4>
             {detail.approvalHistory.length === 0 ? (
-              <p className="a4-ops__muted">
-                No maker/checker record is linked to this event by id, resource or approval
-                reference.
-              </p>
+              <p className="a4-ops__muted">No approval was needed or recorded.</p>
             ) : (
               <table className="a4-ops__table">
                 <thead>
                   <tr>
-                    <th scope="col">Approval</th>
                     <th scope="col">Action</th>
                     <th scope="col">Status</th>
-                    <th scope="col">Requester</th>
+                    <th scope="col">Asked by</th>
                     <th scope="col">Approved by</th>
                     <th scope="col">Requested</th>
                   </tr>
@@ -471,11 +537,19 @@ const AuditInspectionWorkspace: React.FC = () => {
                 <tbody>
                   {detail.approvalHistory.map((approval) => (
                     <tr key={approval.id}>
-                      <td>{approval.id}</td>
-                      <td>{approval.actionType}</td>
-                      <td>{approval.status}</td>
-                      <td>{approval.requesterPrincipalId}</td>
-                      <td>{approval.approvedBy ?? '—'}</td>
+                      <td>{plainWords(approval.actionType)}</td>
+                      <td>{plainWords(approval.status)}</td>
+                      <td>
+                        {activityPerson(
+                          approval.requesterPrincipalId,
+                          nameOf(approval.requesterPrincipalId),
+                        )}
+                      </td>
+                      <td>
+                        {approval.approvedBy
+                          ? activityPerson(approval.approvedBy, nameOf(approval.approvedBy))
+                          : '—'}
+                      </td>
                       <td>{lagosDateTime(approval.requestedAt)}</td>
                     </tr>
                   ))}
@@ -485,15 +559,14 @@ const AuditInspectionWorkspace: React.FC = () => {
           </div>
 
           <div>
-            <h4>Related events (same correlation)</h4>
+            <h4>What else happened with it</h4>
             {detail.relatedEvents.length === 0 ? (
-              <p className="a4-ops__muted">No related events.</p>
+              <p className="a4-ops__muted">Nothing else.</p>
             ) : (
               <ul>
                 {detail.relatedEvents.map((event) => (
                   <li key={event.id}>
-                    {lagosDateTime(event.occurredAt)} · {event.actor} · {event.action} ·{' '}
-                    {event.outcome}
+                    {lagosDateTime(event.occurredAt)} · {plainWords(event.action)}
                   </li>
                 ))}
               </ul>

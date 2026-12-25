@@ -24,6 +24,7 @@ import {
 import { useAuthStore } from '../../store/auth-store';
 import './arena4-operations.css';
 import { lagosDateTime } from '../../utils/display-time';
+import { plainWords } from '../../utils/plain-words';
 
 /**
  * ARENA 4 — Notification Operations.
@@ -258,15 +259,13 @@ const NotificationOperationsWorkspace: React.FC<{
   return (
     <section className="a4-ops" aria-label="Notification operations">
       <PageHeader
-        breadcrumb={['Administration', 'Notification operations']}
-        title="Notification operations"
-        description="Read-only delivery status, failure diagnostics and retry history over the existing notification infrastructure."
+        breadcrumb={['Settings', 'Message delivery']}
+        title="Message delivery"
+        description="Did our SMS, emails and app messages arrive?"
       />
 
       <p className="a4-ops__notice" data-testid="a4-notification-readonly-notice">
-        This surface is read-only. Manual retry is not part of the approved V1 notification
-        deliveries policy, so no retry request is available or issued. Recovery is the worker's
-        bounded automatic retry.
+        Messages that fail are sent again automatically.
       </p>
 
       <form
@@ -285,12 +284,12 @@ const NotificationOperationsWorkspace: React.FC<{
           >
             {STATUS_OPTIONS.map((option) => (
               <option key={option || 'ALL'} value={option}>
-                {option || 'All statuses'}
+                {option ? plainWords(option) : 'Any status'}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Channel" htmlFor="a4-notification-channel">
+        <Field label="Sent by" htmlFor="a4-notification-channel">
           <select
             id="a4-notification-channel"
             value={filters.channel}
@@ -298,12 +297,12 @@ const NotificationOperationsWorkspace: React.FC<{
           >
             {CHANNEL_OPTIONS.map((option) => (
               <option key={option || 'ALL'} value={option}>
-                {option || 'All channels'}
+                {option === 'EMAIL' ? 'Email' : option === 'PUSH' ? 'App message' : option || 'Any'}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Search event, key or aggregate" htmlFor="a4-notification-search">
+        <Field label="Find a message" htmlFor="a4-notification-search">
           <input
             id="a4-notification-search"
             type="search"
@@ -311,7 +310,7 @@ const NotificationOperationsWorkspace: React.FC<{
             onChange={(event) => setFilters({ ...filters, search: event.target.value })}
           />
         </Field>
-        <Field label="Created from" htmlFor="a4-notification-from">
+        <Field label="From" htmlFor="a4-notification-from">
           <input
             id="a4-notification-from"
             type="datetime-local"
@@ -319,7 +318,7 @@ const NotificationOperationsWorkspace: React.FC<{
             onChange={(event) => setFilters({ ...filters, from: event.target.value })}
           />
         </Field>
-        <Field label="Created to" htmlFor="a4-notification-to">
+        <Field label="To" htmlFor="a4-notification-to">
           <input
             id="a4-notification-to"
             type="datetime-local"
@@ -332,7 +331,7 @@ const NotificationOperationsWorkspace: React.FC<{
           />
         </Field>
         <Button type="submit" variant="primary" disabled={loading}>
-          Apply filters
+          Search
         </Button>
       </form>
 
@@ -344,9 +343,8 @@ const NotificationOperationsWorkspace: React.FC<{
          * while the aggregate cards are window-wide and were not narrowed with it.
          */
         <p className="a4-ops__muted" data-testid="a4-prefilter-note">
-          Opened with Status = {initialFilters.status} already applied, from the record you came
-          from. Clear it above to see the whole window — note that the summary counts beside it are
-          window-wide and are not narrowed by this filter.
+          Showing only {plainWords(initialFilters.status).toLowerCase()} messages. Clear the status
+          above to see all.
         </p>
       ) : null}
 
@@ -390,48 +388,41 @@ const NotificationOperationsWorkspace: React.FC<{
       ) : summary ? (
         <>
           <p className="a4-ops__muted" data-testid="a4-summary-generated-at">
-            Aggregates computed{' '}
-            {summary.generatedAt ? lagosDateTime(summary.generatedAt) : 'without a reported time'} ·
-            window {summary.window.hours}h from {lagosDateTime(summary.window.from)}
-            {summary.window.to ? ` to ${lagosDateTime(summary.window.to)}` : ''} · these counts are
-            for the summary window only and do not describe the filtered table below.
+            The last {summary.window.hours} hours
+            {summary.generatedAt ? `, checked ${lagosDateTime(summary.generatedAt)}` : ''}
           </p>
 
           <div className="a4-ops__grid">
             <div className="a4-ops__card">
-              <h3>Deliveries (last 24h)</h3>
+              <h3>Messages sent</h3>
               <p className="a4-ops__metric">{summary.totals.deliveries.toLocaleString()}</p>
               <p className="a4-ops__muted">
                 {summary.totals.byStatus
                   .filter((row) => row.count > 0)
-                  .map((row) => `${row.status} ${row.count}`)
-                  .join(' · ') || 'No deliveries recorded in this window'}
+                  .map((row) => `${plainWords(row.status)} ${row.count}`)
+                  .join(' · ') || 'No messages in the last 24 hours'}
               </p>
             </div>
             <div className="a4-ops__card">
-              <h3>Retry backlog</h3>
+              <h3>Waiting to be sent again</h3>
               <p className="a4-ops__metric">{summary.retryBacklog.failedAwaitingRetry}</p>
               <p className="a4-ops__muted">
-                Pending {summary.retryBacklog.pending} · Dead {summary.retryBacklog.dead} · Unknown{' '}
-                {summary.retryBacklog.unknown}
+                Pending {summary.retryBacklog.pending} · Gave up {summary.retryBacklog.dead} · Not
+                known {summary.retryBacklog.unknown}
               </p>
               <p className="a4-ops__muted">
-                Next scheduled retry:{' '}
+                Next try:{' '}
                 {summary.retryBacklog.nextScheduledRetryAt
                   ? lagosDateTime(summary.retryBacklog.nextScheduledRetryAt)
-                  : 'none scheduled'}
+                  : 'none planned'}
               </p>
             </div>
             <div className="a4-ops__card">
-              <h3>Channels</h3>
-              <p className="a4-ops__muted" data-testid="a4-notification-provider-scope">
-                Projection: {summary.provider.projectionScope}
-              </p>
+              <h3>Ways we send</h3>
               <ul>
                 {summary.provider.channels.map((channel) => (
                   <li key={channel.channel}>
-                    {channel.channel}: {channel.available ? 'available' : 'unavailable'}
-                    {channel.provider ? ` (${channel.provider})` : ''}
+                    {channel.channel}: {channel.available ? 'working' : 'not set up'}
                   </li>
                 ))}
               </ul>
@@ -439,32 +430,14 @@ const NotificationOperationsWorkspace: React.FC<{
           </div>
 
           <div className="a4-ops__card">
-            <h3>Outbox consumer checkpoints</h3>
-            {(summary.outboxReceipts ?? []).length === 0 ? (
-              <p className="a4-ops__muted" data-testid="a4-outbox-receipts-unavailable">
-                The delivery summary did not return consumer checkpoint counts. Absence here means
-                the figure was not provided, not that no receipts exist.
-              </p>
-            ) : (
-              <ul>
-                {(summary.outboxReceipts ?? []).map((row) => (
-                  <li key={row.status}>
-                    {row.status}: {row.count}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="a4-ops__card">
-            <h3>Failure diagnostics</h3>
+            <h3>Why messages failed</h3>
             {summary.failureDiagnostics.length === 0 ? (
-              <p className="a4-ops__muted">No sanitized failure codes in this window.</p>
+              <p className="a4-ops__muted">No failed messages.</p>
             ) : (
               <table className="a4-ops__table">
                 <thead>
                   <tr>
-                    <th scope="col">Error code</th>
+                    <th scope="col">Reason</th>
                     <th scope="col">Count</th>
                     <th scope="col">Last seen</th>
                   </tr>
@@ -472,7 +445,7 @@ const NotificationOperationsWorkspace: React.FC<{
                 <tbody>
                   {summary.failureDiagnostics.map((row) => (
                     <tr key={row.errorCode}>
-                      <td>{row.errorCode}</td>
+                      <td>{plainWords(row.errorCode)}</td>
                       <td>{row.count}</td>
                       <td>{row.lastSeenAt ? lagosDateTime(row.lastSeenAt) : '—'}</td>
                     </tr>
@@ -496,8 +469,8 @@ const NotificationOperationsWorkspace: React.FC<{
         <>
           {deliveries.data.length === 0 ? (
             <EmptyState
-              title="No deliveries match these filters."
-              description="The delivery read succeeded and returned no records for the applied filters."
+              title="No messages found."
+              description="Try other dates, or clear the search."
               appliedFilters={
                 [
                   applied.status && `Status: ${applied.status}`,
@@ -518,7 +491,7 @@ const NotificationOperationsWorkspace: React.FC<{
             />
           )}
           <p className="a4-ops__muted">
-            {`${deliveries.total} matching deliveries · page ${deliveries.page} of ${deliveries.totalPages || 1}`}
+            {`${deliveries.total} found · Page ${deliveries.page} of ${deliveries.totalPages || 1}`}
           </p>
         </>
       ) : null}
@@ -531,198 +504,209 @@ const NotificationOperationsWorkspace: React.FC<{
       {detail ? (
         <section className="a4-ops__detail" aria-label="Notification delivery detail">
           <h3>
-            Delivery {detail.delivery.id}{' '}
-            <span className="a4-ops__pill">{detail.delivery.status}</span>
+            Message <span className="a4-ops__pill">{plainWords(detail.delivery.status)}</span>
           </h3>
-          <StructuredKeyValueList data={detail.delivery} />
+          <p>
+            {detail.delivery.status === 'SENT'
+              ? 'The message was sent.'
+              : detail.delivery.status === 'FAILED'
+                ? 'It failed and will be tried again.'
+                : detail.delivery.status === 'DEAD'
+                  ? 'It failed too many times, so we stopped trying.'
+                  : 'It has not been confirmed as sent yet.'}
+          </p>
+          <details className="mn-more">
+            <summary>Full technical record</summary>
+            <StructuredKeyValueList data={detail.delivery} />
 
-          <div>
-            <h4>Delivery trace</h4>
-            <p className="a4-ops__muted">
-              Each step below is read from the store that owns it, at the time stated. A step that
-              could not be read is labelled as unread rather than as healthy.
-            </p>
-            {relatedEvent && providerReceipts ? (
-              <ol className="a4-ops__trace" data-testid="a4-delivery-trace">
-                <li>
-                  <strong>Event raised</strong>
-                  {relatedEvent.availability === 'FOUND' ? (
-                    <>
-                      <span>
-                        Outbox event {relatedEvent.id} · {relatedEvent.eventType} · status{' '}
-                        {relatedEvent.status} · {relatedEvent.attempts} delivery attempt(s) by the
-                        publisher
-                        {relatedEvent.eventHasError
-                          ? ' · the event row records an error string (its text stays behind outbox.view)'
-                          : ''}
-                      </span>
-                      <span className="a4-ops__muted">
-                        occurred {formatStamp(relatedEvent.occurredAt)} · published{' '}
-                        {formatStamp(relatedEvent.publishedAt)}
-                      </span>
-                    </>
-                  ) : (
-                    <span data-testid="a4-trace-event-not-read">
-                      {relatedEvent.availability === 'NOT_FOUND'
-                        ? 'No upstream outbox event is addressable from this delivery.'
-                        : 'The upstream outbox event could not be read by this surface.'}{' '}
-                      {relatedEvent.reason} — this is not evidence about the event&rsquo;s health.
-                    </span>
-                  )}
-                  <span className="a4-ops__muted">
-                    Checked {formatStamp(relatedEvent.checkedAt)} · source {relatedEvent.source}
-                  </span>
-                </li>
-                <li>
-                  <strong>Event consumed by the notification worker</strong>
-                  {relatedEvent.receipt ? (
-                    <span>
-                      Consumer receipt {relatedEvent.receipt.status}
-                      {relatedEvent.receipt.reason
-                        ? ` · reason ${relatedEvent.receipt.reason}`
-                        : ''}
-                      {relatedEvent.receipt.status !== 'MATERIALIZED'
-                        ? ' · no delivery row was created by this event for this consumer, so a "missing delivery" finding here is explained by suppression or quarantine, not by a lost message'
-                        : ''}
-                      {` · ${relatedEvent.receipt.attempts} processing attempt(s) · next attempt ${formatStamp(relatedEvent.receipt.nextAttemptAt)} · updated ${formatStamp(relatedEvent.receipt.updatedAt)}`}
-                    </span>
-                  ) : (
-                    <span data-testid="a4-trace-receipt-absent">
-                      {relatedEvent.availability === 'FOUND'
-                        ? 'No consumer receipt row exists for this event, so the materialization decision was never recorded.'
-                        : 'No consumer receipt could be read because the event itself was not available to this surface.'}
-                    </span>
-                  )}
-                </li>
-                <li>
-                  <strong>Delivery outcome</strong>
-                  <span>
-                    {detail.delivery.status} · {detail.delivery.channel} ·{' '}
-                    {detail.delivery.recipientType} {detail.delivery.recipientId} ·{' '}
-                    {detail.delivery.attempts} attempt(s) · errorCode{' '}
-                    {detail.delivery.errorCode ?? 'none recorded'} · failedAt{' '}
-                    {formatStamp(detail.delivery.failedAt)} · nextAttemptAt{' '}
-                    {formatStamp(detail.delivery.nextAttemptAt)}
-                  </span>
-                </li>
-                <li>
-                  <strong>Provider-reported outcome</strong>
-                  {providerReceipts.availability === 'AVAILABLE' ? (
-                    <ul>
-                      {providerReceipts.items.map((receipt) => (
-                        <li key={receipt.id} data-testid="a4-provider-receipt">
-                          {receipt.kind} · verification {receipt.verification} ·{' '}
-                          {receipt.providerCode ?? 'no recognized provider classification'} ·
-                          provider time {formatStamp(receipt.occurredAt)} · received{' '}
-                          {formatStamp(receipt.receivedAt)}
-                        </li>
-                      ))}
-                      {providerReceipts.returned >= providerReceipts.limit ? (
-                        <li className="a4-ops__muted">
-                          Showing the {providerReceipts.limit} most recent receipts for this
-                          delivery.
-                        </li>
-                      ) : null}
-                    </ul>
-                  ) : (
-                    <span data-testid="a4-provider-receipts-none">
-                      {providerReceipts.availability === 'NONE_RECORDED'
-                        ? 'The provider reported nothing about this message.'
-                        : 'Provider receipts could not be read by this surface.'}{' '}
-                      {providerReceipts.reason ?? ''} Absence of a provider receipt is not evidence
-                      of delivery or of failure.
-                    </span>
-                  )}
-                  <span className="a4-ops__muted">
-                    Checked {formatStamp(providerReceipts.checkedAt)} · source{' '}
-                    {providerReceipts.source}
-                  </span>
-                </li>
-                <li>
-                  <strong>Channel availability now</strong>
-                  <span>
-                    {detail.provider.channel}:{' '}
-                    {detail.provider.available ? 'available' : 'unavailable'}
-                    {detail.provider.provider ? ` (${detail.provider.provider})` : ''} · projection{' '}
-                    {detail.provider.projectionScope}
-                  </span>
-                </li>
-              </ol>
-            ) : (
-              <p className="a4-ops__muted" data-testid="a4-delivery-trace-unavailable">
-                This delivery record was returned without a trace projection, so the upstream event,
-                the consumer receipt and the provider receipts cannot be confirmed from this
-                surface. Nothing here should be read as &ldquo;the event was fine&rdquo;.
-              </p>
-            )}
-            {onOpenAuditSearch && detail.delivery.correlationId ? (
-              <Button
-                size="sm"
-                data-testid="open-audit-from-delivery"
-                onClick={() => onOpenAuditSearch(String(detail.delivery.correlationId))}
-              >
-                Trace this request in audit events →
-              </Button>
-            ) : null}
-            {detail.delivery.correlationId ? (
+            <div>
+              <h4>Delivery trace</h4>
               <p className="a4-ops__muted">
-                Correlation identifier (sanitized by the server): {detail.delivery.correlationId}
+                Each step below is read from the store that owns it, at the time stated. A step that
+                could not be read is labelled as unread rather than as healthy.
               </p>
-            ) : null}
-          </div>
+              {relatedEvent && providerReceipts ? (
+                <ol className="a4-ops__trace" data-testid="a4-delivery-trace">
+                  <li>
+                    <strong>Event raised</strong>
+                    {relatedEvent.availability === 'FOUND' ? (
+                      <>
+                        <span>
+                          Outbox event {relatedEvent.id} · {relatedEvent.eventType} · status{' '}
+                          {relatedEvent.status} · {relatedEvent.attempts} delivery attempt(s) by the
+                          publisher
+                          {relatedEvent.eventHasError
+                            ? ' · the event row records an error string (its text stays behind outbox.view)'
+                            : ''}
+                        </span>
+                        <span className="a4-ops__muted">
+                          occurred {formatStamp(relatedEvent.occurredAt)} · published{' '}
+                          {formatStamp(relatedEvent.publishedAt)}
+                        </span>
+                      </>
+                    ) : (
+                      <span data-testid="a4-trace-event-not-read">
+                        {relatedEvent.availability === 'NOT_FOUND'
+                          ? 'No upstream outbox event is addressable from this delivery.'
+                          : 'The upstream outbox event could not be read by this surface.'}{' '}
+                        {relatedEvent.reason} — this is not evidence about the event&rsquo;s health.
+                      </span>
+                    )}
+                    <span className="a4-ops__muted">
+                      Checked {formatStamp(relatedEvent.checkedAt)} · source {relatedEvent.source}
+                    </span>
+                  </li>
+                  <li>
+                    <strong>Event consumed by the notification worker</strong>
+                    {relatedEvent.receipt ? (
+                      <span>
+                        Consumer receipt {relatedEvent.receipt.status}
+                        {relatedEvent.receipt.reason
+                          ? ` · reason ${relatedEvent.receipt.reason}`
+                          : ''}
+                        {relatedEvent.receipt.status !== 'MATERIALIZED'
+                          ? ' · no delivery row was created by this event for this consumer, so a "missing delivery" finding here is explained by suppression or quarantine, not by a lost message'
+                          : ''}
+                        {` · ${relatedEvent.receipt.attempts} processing attempt(s) · next attempt ${formatStamp(relatedEvent.receipt.nextAttemptAt)} · updated ${formatStamp(relatedEvent.receipt.updatedAt)}`}
+                      </span>
+                    ) : (
+                      <span data-testid="a4-trace-receipt-absent">
+                        {relatedEvent.availability === 'FOUND'
+                          ? 'No consumer receipt row exists for this event, so the materialization decision was never recorded.'
+                          : 'No consumer receipt could be read because the event itself was not available to this surface.'}
+                      </span>
+                    )}
+                  </li>
+                  <li>
+                    <strong>Delivery outcome</strong>
+                    <span>
+                      {detail.delivery.status} · {detail.delivery.channel} ·{' '}
+                      {detail.delivery.recipientType} {detail.delivery.recipientId} ·{' '}
+                      {detail.delivery.attempts} attempt(s) · errorCode{' '}
+                      {detail.delivery.errorCode ?? 'none recorded'} · failedAt{' '}
+                      {formatStamp(detail.delivery.failedAt)} · nextAttemptAt{' '}
+                      {formatStamp(detail.delivery.nextAttemptAt)}
+                    </span>
+                  </li>
+                  <li>
+                    <strong>Provider-reported outcome</strong>
+                    {providerReceipts.availability === 'AVAILABLE' ? (
+                      <ul>
+                        {providerReceipts.items.map((receipt) => (
+                          <li key={receipt.id} data-testid="a4-provider-receipt">
+                            {receipt.kind} · verification {receipt.verification} ·{' '}
+                            {receipt.providerCode ?? 'no recognized provider classification'} ·
+                            provider time {formatStamp(receipt.occurredAt)} · received{' '}
+                            {formatStamp(receipt.receivedAt)}
+                          </li>
+                        ))}
+                        {providerReceipts.returned >= providerReceipts.limit ? (
+                          <li className="a4-ops__muted">
+                            Showing the {providerReceipts.limit} most recent receipts for this
+                            delivery.
+                          </li>
+                        ) : null}
+                      </ul>
+                    ) : (
+                      <span data-testid="a4-provider-receipts-none">
+                        {providerReceipts.availability === 'NONE_RECORDED'
+                          ? 'The provider reported nothing about this message.'
+                          : 'Provider receipts could not be read by this surface.'}{' '}
+                        {providerReceipts.reason ?? ''} Absence of a provider receipt is not
+                        evidence of delivery or of failure.
+                      </span>
+                    )}
+                    <span className="a4-ops__muted">
+                      Checked {formatStamp(providerReceipts.checkedAt)} · source{' '}
+                      {providerReceipts.source}
+                    </span>
+                  </li>
+                  <li>
+                    <strong>Channel availability now</strong>
+                    <span>
+                      {detail.provider.channel}:{' '}
+                      {detail.provider.available ? 'available' : 'unavailable'}
+                      {detail.provider.provider ? ` (${detail.provider.provider})` : ''} ·
+                      projection {detail.provider.projectionScope}
+                    </span>
+                  </li>
+                </ol>
+              ) : (
+                <p className="a4-ops__muted" data-testid="a4-delivery-trace-unavailable">
+                  This delivery record was returned without a trace projection, so the upstream
+                  event, the consumer receipt and the provider receipts cannot be confirmed from
+                  this surface. Nothing here should be read as &ldquo;the event was fine&rdquo;.
+                </p>
+              )}
+              {onOpenAuditSearch && detail.delivery.correlationId ? (
+                <Button
+                  size="sm"
+                  data-testid="open-audit-from-delivery"
+                  onClick={() => onOpenAuditSearch(String(detail.delivery.correlationId))}
+                >
+                  Trace this request in audit events →
+                </Button>
+              ) : null}
+              {detail.delivery.correlationId ? (
+                <p className="a4-ops__muted">
+                  Correlation identifier (sanitized by the server): {detail.delivery.correlationId}
+                </p>
+              ) : null}
+            </div>
 
-          <div>
-            <h4>Idempotency</h4>
-            <p className="a4-ops__muted">
-              Unique on {detail.idempotency.uniqueOn}; materialization{' '}
-              {detail.idempotency.materialization}. Event key: {detail.idempotency.eventKey}
-            </p>
-          </div>
-          <div>
-            <h4>Retry history</h4>
-            <table className="a4-ops__table">
-              <thead>
-                <tr>
-                  <th scope="col">Attempt</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Reason</th>
-                  <th scope="col">Claimed</th>
-                  <th scope="col">Finished</th>
-                </tr>
-              </thead>
-              <tbody>
-                {detail.attempts.map((attempt) => (
-                  <tr key={attempt.attemptNumber}>
-                    <td>{attempt.attemptNumber}</td>
-                    <td>{attempt.status}</td>
-                    <td>{attempt.reason ?? '—'}</td>
-                    <td>{attempt.claimedAt ? lagosDateTime(attempt.claimedAt) : '—'}</td>
-                    <td>{attempt.finishedAt ? lagosDateTime(attempt.finishedAt) : '—'}</td>
-                  </tr>
-                ))}
-                {detail.attempts.length === 0 ? (
+            <div>
+              <h4>Idempotency</h4>
+              <p className="a4-ops__muted">
+                Unique on {detail.idempotency.uniqueOn}; materialization{' '}
+                {detail.idempotency.materialization}. Event key: {detail.idempotency.eventKey}
+              </p>
+            </div>
+            <div>
+              <h4>Retry history</h4>
+              <table className="a4-ops__table">
+                <thead>
                   <tr>
-                    <td colSpan={5}>No attempt evidence recorded.</td>
+                    <th scope="col">Attempt</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Reason</th>
+                    <th scope="col">Claimed</th>
+                    <th scope="col">Finished</th>
                   </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-          <div>
-            <h4>Automatic retry</h4>
-            <p className="a4-ops__muted">
-              State: {detail.retry.automaticRetryState}. Manual retry supported:{' '}
-              {detail.retry.manualRetrySupported ? 'yes' : 'no'}.
-            </p>
-            <p className="a4-ops__muted">
-              {detail.retry.automaticRetry.maxAttempts !== null
-                ? `Bounded automatic retry: ${detail.retry.automaticRetry.maxAttempts} attempts, ${detail.retry.automaticRetry.baseDelaySeconds}s base delay.`
-                : 'Retry tuning requires the notification.provider.view function.'}
-            </p>
-            <p className="a4-ops__muted">
-              Policy reference: {detail.retry.manualRetryPolicyReference}
-            </p>
-          </div>
+                </thead>
+                <tbody>
+                  {detail.attempts.map((attempt) => (
+                    <tr key={attempt.attemptNumber}>
+                      <td>{attempt.attemptNumber}</td>
+                      <td>{attempt.status}</td>
+                      <td>{attempt.reason ?? '—'}</td>
+                      <td>{attempt.claimedAt ? lagosDateTime(attempt.claimedAt) : '—'}</td>
+                      <td>{attempt.finishedAt ? lagosDateTime(attempt.finishedAt) : '—'}</td>
+                    </tr>
+                  ))}
+                  {detail.attempts.length === 0 ? (
+                    <tr>
+                      <td colSpan={5}>No attempt evidence recorded.</td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <h4>Automatic retry</h4>
+              <p className="a4-ops__muted">
+                State: {detail.retry.automaticRetryState}. Manual retry supported:{' '}
+                {detail.retry.manualRetrySupported ? 'yes' : 'no'}.
+              </p>
+              <p className="a4-ops__muted">
+                {detail.retry.automaticRetry.maxAttempts !== null
+                  ? `Bounded automatic retry: ${detail.retry.automaticRetry.maxAttempts} attempts, ${detail.retry.automaticRetry.baseDelaySeconds}s base delay.`
+                  : 'Retry tuning requires the notification.provider.view function.'}
+              </p>
+              <p className="a4-ops__muted">
+                Policy reference: {detail.retry.manualRetryPolicyReference}
+              </p>
+            </div>
+          </details>
         </section>
       ) : null}
     </section>

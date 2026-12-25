@@ -61,7 +61,7 @@
   color: #132b25;
   background: #fff;
 }
-.commercial-authoring__field input[type="checkbox"] {
+.commercial-authoring__field input[type='checkbox'] {
   width: 20px;
   min-height: 20px;
 }
@@ -84,7 +84,7 @@
   color: #52655f;
   margin: 0;
 }
-.commercial-authoring__field [aria-invalid="true"] {
+.commercial-authoring__field [aria-invalid='true'] {
   border-color: #b43c32;
   background: #fffafa;
 }

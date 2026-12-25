@@ -23,35 +23,13 @@ interface AudienceRow {
 const ROWS: readonly AudienceRow[] = [
   {
     audience: 'Customer',
-    state: 'Existing customer-send flow with scope',
-    control: 'Open a customer in Customer 360 to preview and confirm one message',
+    state: 'Ready',
+    control: 'Open the customer’s page and choose Send a message',
     enabled: true,
   },
-  {
-    audience: 'Agent',
-    state: 'Push client/source integration open',
-    control: 'Not enabled',
-    enabled: false,
-  },
-  {
-    audience: 'Staff',
-    state: 'WebAuthn registration closed pending implementation',
-    control: 'Not enabled',
-    enabled: false,
-  },
-  {
-    audience: 'Groups / bulk',
-    state: 'Disabled · no approved audience model',
-    control: 'Not enabled',
-    enabled: false,
-  },
-];
-
-const PRESERVES: readonly [string, string][] = [
-  ['Custom message', 'Authorized individual send only'],
-  ['Templates', 'Governed event templates'],
-  ['Consent', 'Per-recipient/channel rules'],
-  ['Security payload', 'Generic lock-screen-safe content'],
+  { audience: 'Agent', state: 'Not ready', control: 'Needs the agent app first', enabled: false },
+  { audience: 'Staff', state: 'Not ready', control: 'Not built yet', enabled: false },
+  { audience: 'Many people at once', state: 'Not ready', control: 'Not built yet', enabled: false },
 ];
 
 export const NotificationAudienceStatus: React.FC = () => (
@@ -60,27 +38,27 @@ export const NotificationAudienceStatus: React.FC = () => (
     data-testid="notif-panel-audiences"
     role="region"
     aria-label="Customer, Agent and staff messaging"
-    style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }}
+    style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1fr)' }}
   >
     <section
       aria-label="Delivery and authority status"
       style={{ border: '1px solid #dde7e2', borderRadius: 8, padding: 16, background: '#fff' }}
     >
-      <h3 style={{ margin: '0 0 4px', fontSize: 18 }}>Delivery and authority status</h3>
+      <h3 style={{ margin: '0 0 4px', fontSize: 18 }}>Who can we message?</h3>
       <p style={{ margin: '0 0 12px', color: '#4b5b55', fontSize: 13 }}>
-        The target audience is a requirement, not a claim that all channels are integrated.
+        One person at a time for now.
       </p>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
         <thead>
           <tr style={{ background: '#f0f5f2', textAlign: 'left' }}>
             <th scope="col" style={{ padding: '8px 10px' }}>
-              Audience
+              Who
             </th>
             <th scope="col" style={{ padding: '8px 10px' }}>
-              Design / contract state
+              State
             </th>
             <th scope="col" style={{ padding: '8px 10px' }}>
-              Control
+              How
             </th>
           </tr>
         </thead>
@@ -100,49 +78,6 @@ export const NotificationAudienceStatus: React.FC = () => (
           ))}
         </tbody>
       </table>
-      <div
-        role="note"
-        style={{
-          marginTop: 14,
-          padding: 12,
-          background: '#fdf7e2',
-          border: '1px solid #e8d9a0',
-          borderRadius: 6,
-          fontSize: 13,
-        }}
-      >
-        <strong>No capability grant in the design.</strong> Agent and staff send functions, staff
-        registration and bulk remain disabled until their approved implementations and acceptance
-        exist.
-      </div>
     </section>
-    <aside
-      aria-label="What this preserves"
-      style={{
-        border: '1px solid #dde7e2',
-        borderRadius: 8,
-        padding: 16,
-        background: '#fff',
-        alignSelf: 'start',
-      }}
-    >
-      <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>What this preserves</h3>
-      <dl
-        style={{
-          margin: 0,
-          display: 'grid',
-          gridTemplateColumns: 'auto 1fr',
-          gap: '8px 12px',
-          fontSize: 13,
-        }}
-      >
-        {PRESERVES.map(([k, v]) => (
-          <React.Fragment key={k}>
-            <dt style={{ color: '#6b7a74' }}>{k}</dt>
-            <dd style={{ margin: 0, fontWeight: 600, textAlign: 'right' }}>{v}</dd>
-          </React.Fragment>
-        ))}
-      </dl>
-    </aside>
   </div>
 );

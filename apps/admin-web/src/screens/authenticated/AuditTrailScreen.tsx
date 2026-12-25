@@ -280,20 +280,11 @@ const AuditTrailWorkspace: React.FC<{
   return (
     <div className="mn-audit">
       <PageHeader
-        breadcrumb={['Administration', 'Audit & Security Events']}
-        eyebrow="System administration"
-        title="Audit & Security Events"
-        description="Search read-only audit records by entity, type or correlation identifier."
+        breadcrumb={['Settings', 'Activity log']}
+        title="Activity log"
+        description="Who did what, and when."
       />
-      <div className="mn-audit__boundary" role="note">
-        <strong>Read-only oversight</strong>
-        <span>
-          Results are subject to server-side access restrictions and show up to the {SEARCH_LIMIT}{' '}
-          most recent matching events. This is not a complete event count or a paginated history.
-          Missing records do not prove that no action occurred; access restrictions, historical gaps
-          or late commits may affect results.
-        </span>
-      </div>
+
       <section className="mn-audit__panel" aria-labelledby="audit-search-heading">
         <div className="mn-audit__heading">
           <div>

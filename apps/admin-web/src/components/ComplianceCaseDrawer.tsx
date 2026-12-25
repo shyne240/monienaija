@@ -396,7 +396,7 @@ export function ComplianceCaseDrawer({
                 className="compliance-case-detail"
                 onClick={() => onNavigateToCustomer(activeRecord.customerId)}
               >
-                Open Customer 360°
+                Open customer
               </button>
             )}
             {onNavigateToKycReview && (

@@ -12,6 +12,10 @@ import {
 } from '../../services/arena4-operations-api';
 import { useAuthStore } from '../../store/auth-store';
 import { RoleDefinitionsPanel } from '../../components/RoleDefinitionsPanel';
+import { RecordPicker } from '../../components/RecordPicker';
+import { plainWords } from '../../utils/plain-words';
+import { ApprovedRequestPicker } from '../../components/ApprovedRequestPicker';
+import { lagosDateTime } from '../../utils/display-time';
 
 type RoleDomain = 'finance' | 'operational';
 type RoleAction = 'assign' | 'revoke';
@@ -374,7 +378,7 @@ const RoleWorkspace: React.FC<{
     setSuccessDetails(null);
     const trimmedTarget = targetPrincipalId.trim();
     if (!trimmedTarget) {
-      setError('Target Principal ID is required');
+      setError('Choose the person first');
       return;
     }
     if (trimmedTarget === principalId) {
@@ -528,7 +532,7 @@ const RoleWorkspace: React.FC<{
     return (
       <div className="mn-operational mn-role-workspace role-redesign" style={styles.container}>
         <PageHeader
-          breadcrumb={['Administration', 'Role governance']}
+          breadcrumb={['Staff', 'Staff roles']}
           eyebrow="Workforce and governance"
           title="Role definition review"
           description="This session cannot change role assignments. It can review role definitions that await an independent decision."
@@ -547,7 +551,7 @@ const RoleWorkspace: React.FC<{
 
   const title =
     canManageFinanceRoles && canManageOperationalRoles
-      ? 'Workforce Role Governance'
+      ? 'Staff roles'
       : canManageOperationalRoles
         ? 'Operational Role Assignments'
         : 'Finance Role Assignments';
@@ -555,10 +559,10 @@ const RoleWorkspace: React.FC<{
   return (
     <div className="mn-operational mn-role-workspace role-redesign" style={styles.container}>
       <PageHeader
-        breadcrumb={['Administration', 'Role governance']}
+        breadcrumb={['Staff', 'Staff roles']}
         eyebrow="Workforce and governance"
         title={title}
-        description="Prepare a governed role change. The target's current roles, effective permissions and institution scope are read from the authorized workforce directory before the change is sent."
+        description="Give a person a role, or take one away. A second person approves finance roles."
       />
 
       {uncertainRole && (
@@ -582,14 +586,7 @@ const RoleWorkspace: React.FC<{
           </button>
         </div>
       )}
-      <div className="role-redesign__boundary" role="note">
-        <strong>Governed access change</strong>
-        <span>
-          Look up the target first: its current roles, effective permissions and institution scope
-          come from the authorized workforce directory. Self changes are prohibited and the server
-          remains the authority on every grant or revocation.
-        </span>
-      </div>
+
       <RoleDefinitionsPanel
         canDefine={canDefineRoles}
         canDecide={canDecideDefinitions}
@@ -597,9 +594,8 @@ const RoleWorkspace: React.FC<{
       />
       <div className="role-redesign__workspace">
         <section className="role-redesign__selectors" aria-label="Role change context">
-          <p className="role-redesign__eyebrow">SELECT CONTEXT</p>
-          <h2>Role and action</h2>
-          <p>Choose an available role domain and action before entering the effective window.</p>
+          <h2>What do you want to do?</h2>
+          <p></p>
           {canManageFinanceRoles && canManageOperationalRoles && (
             <div style={styles.tabHeader} aria-label="Role governance domain">
               <button
@@ -609,7 +605,7 @@ const RoleWorkspace: React.FC<{
                 style={domain === 'finance' ? styles.activeTabBtn : styles.tabBtn}
                 onClick={() => changeDomain('finance')}
               >
-                Finance Roles
+                Finance roles
               </button>
               <button
                 type="button"
@@ -618,7 +614,7 @@ const RoleWorkspace: React.FC<{
                 style={domain === 'operational' ? styles.activeTabBtn : styles.tabBtn}
                 onClick={() => changeDomain('operational')}
               >
-                Operational Roles
+                Other roles
               </button>
             </div>
           )}
@@ -636,7 +632,7 @@ const RoleWorkspace: React.FC<{
                   setSuccess(false);
                 }}
               >
-                {domain === 'finance' ? 'Assign Finance Role' : 'Assign Operational Role'}
+                {domain === 'finance' ? 'Give a role' : 'Give a role'}
               </button>
             )}
             {canRevoke && (
@@ -651,80 +647,51 @@ const RoleWorkspace: React.FC<{
                   setSuccess(false);
                 }}
               >
-                {domain === 'finance' ? 'Revoke Finance Role' : 'Revoke Operational Role'}
+                {domain === 'finance' ? 'Take a role away' : 'Take a role away'}
               </button>
             )}
           </div>
 
           <div className="role-redesign__draft-summary" aria-label="Local role change draft">
-            <p className="role-redesign__eyebrow">
-              {uncertainRole
-                ? 'OUTCOME UNCONFIRMED · REVIEW REQUIRED'
-                : isLoading
-                  ? 'SUBMISSION IN PROGRESS'
-                  : 'LOCAL DRAFT · NOT SUBMITTED'}
-            </p>
-            <h3>Change at a glance</h3>
+            <h3>Your change</h3>
             <dl>
               <div>
-                <dt>Domain</dt>
-                <dd>{domain === 'finance' ? 'Finance' : 'Operational'}</dd>
-              </div>
-              <div>
-                <dt>Action</dt>
-                <dd>{action === 'assign' ? 'Assign' : 'Revoke'}</dd>
+                <dt>What</dt>
+                <dd>{action === 'assign' ? 'Give a role' : 'Take a role away'}</dd>
               </div>
               <div>
                 <dt>Role</dt>
-                <dd>
-                  <code>{effectiveRole}</code>
-                </dd>
+                <dd>{plainWords(effectiveRole)}</dd>
               </div>
               <div>
-                <dt>Target staff member</dt>
+                <dt>Person</dt>
                 <dd>
                   {verifiedIdentity?.displayName &&
                   verifiedIdentity.displayName !== targetPrincipalId.trim() ? (
                     <>
-                      <strong>{verifiedIdentity.displayName}</strong>{' '}
-                      <code>{targetPrincipalId.trim()}</code>
+                      <strong>{verifiedIdentity.displayName}</strong>
                     </>
                   ) : targetPrincipalId.trim() ? (
-                    <code>{targetPrincipalId.trim()}</code>
+                    'Chosen'
                   ) : (
-                    'Not entered'
+                    'Not chosen'
                   )}
                 </dd>
               </div>
               <div>
-                <dt>Effective window</dt>
-                <dd>
-                  {effectiveFrom && effectiveTo
-                    ? 'Entered · review UTC before sending'
-                    : 'Not complete'}
-                </dd>
+                <dt>Dates</dt>
+                <dd>{effectiveFrom && effectiveTo ? 'Chosen' : 'Not chosen'}</dd>
               </div>
             </dl>
-            <p>
-              This is your draft, not a current assignment or an approval. Verify the target
-              independently.
-            </p>
           </div>
         </section>
         <section className="role-redesign__form-panel" aria-label="Role change details">
           {domain === 'operational' && (
-            <div style={styles.infoBox}>
-              Only the six existing operational role keys are selectable. The API and database guard
-              reject Finance roles and <code>SUPER_ADMIN</code> on this path. Operational assignment
-              uses its existing direct-execute policy; no finance approval IDs are sent.
-            </div>
+            <div style={styles.infoBox}>These roles take effect at once.</div>
           )}
           {domain === 'finance' && (
             <div style={styles.infoBox}>
-              Finance role changes use the existing governed workflow: an independent{' '}
-              <code>FINANCE_CONTROLLER</code> checks the request in Approvals, and the backend
-              requires the resulting approval IDs for the current assignment state. This form does
-              not create or infer approvals.
+              A finance controller must approve this before it takes effect.
             </div>
           )}
 
@@ -754,44 +721,33 @@ const RoleWorkspace: React.FC<{
           )}
 
           <div style={styles.card}>
-            <p className="role-redesign__eyebrow">CHANGE DETAILS</p>
             <h2 style={styles.cardTitle}>
               {action === 'assign'
                 ? `Create ${domain === 'finance' ? 'Finance' : 'Operational'} Role Assignment`
                 : `Revoke ${domain === 'finance' ? 'Finance' : 'Operational'} Role Assignment`}
             </h2>
-            <p className="role-redesign__form-help">
-              Enter the effective window in your local time; the review shows the UTC values sent to
-              the service.
-            </p>
+            <p className="role-redesign__form-help">Choose the person, the role and the dates.</p>
             <form onSubmit={handleRoleAction} style={styles.form}>
               <div className="role-redesign__form-section">
                 <div className="role-redesign__section-title">
                   <span>01</span>
                   <div>
-                    <h3>Staff member and entitlement</h3>
-                    <p>
-                      Select the role for the staff member chosen from the Workforce directory, or
-                      look up an in-scope identifier without copying UUIDs for routine work.
-                    </p>
+                    <h3>The person and the role</h3>
                   </div>
                 </div>
                 <div style={styles.inputGroup}>
-                  <label style={styles.label} htmlFor="role-target-principal">
-                    Target Principal ID (e.g. issuer:subject)
-                  </label>
-                  <input
+                  <RecordPicker
+                    kind="staff"
                     id="role-target-principal"
-                    type="text"
-                    style={styles.input}
-                    placeholder="Prefilled when opened from Workforce directory"
                     value={targetPrincipalId}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setTargetPrincipalId(value);
-                      if (value.trim() !== identity.id) {
+                    selectedLabel={
+                      identity.id === targetPrincipalId ? identity.detail?.displayName : undefined
+                    }
+                    onChange={(id) => {
+                      setTargetPrincipalId(id);
+                      if (id !== identity.id)
                         setIdentity({ id: '', loading: false, detail: null, problem: '' });
-                      }
+                      if (id) void loadIdentity(id);
                     }}
                     disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
                   />
@@ -803,7 +759,7 @@ const RoleWorkspace: React.FC<{
                       onClick={() => void loadIdentity(targetPrincipalId.trim())}
                       data-testid="role-lookup-access"
                     >
-                      {identity.loading ? 'Reading identity…' : 'Look up current access'}
+                      {identity.loading ? 'Loading…' : 'See their roles now'}
                     </button>
                     {onOpenDirectory ? (
                       <button
@@ -813,18 +769,13 @@ const RoleWorkspace: React.FC<{
                         onClick={onOpenDirectory}
                         data-testid="role-back-to-directory"
                       >
-                        Return to Workforce directory
+                        Back to all staff
                       </button>
-                    ) : null}
-                    {initialTargetPrincipalId?.trim() === targetPrincipalId.trim() &&
-                    targetPrincipalId.trim() ? (
-                      <span style={styles.lookupHint}>Prefilled from the workforce directory.</span>
                     ) : null}
                   </div>
                   {identity.loading ? (
                     <p style={styles.lookupMuted} data-testid="role-target-identity-loading">
-                      Reading roles, effective permissions, institution restrictions and sessions
-                      from the workforce directory…
+                      Loading their roles…
                     </p>
                   ) : null}
                   {identity.problem ? (
@@ -843,43 +794,32 @@ const RoleWorkspace: React.FC<{
                         verifiedIdentity.displayName !== verifiedIdentity.principalId ? (
                           <>
                             <strong>{verifiedIdentity.displayName}</strong> ·{' '}
-                            {verifiedIdentity.accountStatus}
-                            {verifiedIdentity.readOnlyPrincipal ? ' · read-only principal' : ''}
+                            {plainWords(verifiedIdentity.accountStatus)}
+                            {verifiedIdentity.readOnlyPrincipal ? ' · can look, cannot change' : ''}
                           </>
                         ) : (
                           <>
-                            Verified target · {verifiedIdentity.accountStatus}
-                            {verifiedIdentity.readOnlyPrincipal ? ' · read-only principal' : ''}
+                            This person · {plainWords(verifiedIdentity.accountStatus)}
+                            {verifiedIdentity.readOnlyPrincipal ? ' · can look, cannot change' : ''}
                           </>
                         )}
                       </p>
-                      {verifiedIdentity.displayName &&
-                      verifiedIdentity.displayName !== verifiedIdentity.principalId ? (
-                        <p style={styles.lookupMuted}>
-                          Verified staff member · System identifier:{' '}
-                          <code>{verifiedIdentity.principalId}</code>
-                        </p>
-                      ) : null}
                       <dl style={styles.identityGrid}>
                         <div>
                           <dt style={styles.identityDt}>Current roles</dt>
                           <dd style={styles.identityDd}>
                             {verifiedIdentity.roles.length === 0
-                              ? 'No catalogue role assignment'
+                              ? 'No role yet'
                               : verifiedIdentity.roles
-                                  .map((role) => `${role.roleKey} (${role.status})`)
+                                  .map(
+                                    (role) =>
+                                      `${plainWords(role.roleKey)} (${plainWords(role.status).toLowerCase()})`,
+                                  )
                                   .join(', ')}
                           </dd>
                         </div>
                         <div>
-                          <dt style={styles.identityDt}>Effective permissions</dt>
-                          <dd style={styles.identityDd}>
-                            {verifiedIdentity.effectivePermissions.length} total ·{' '}
-                            {verifiedIdentity.administrativeAuthorizations.length} administrative
-                          </dd>
-                        </div>
-                        <div>
-                          <dt style={styles.identityDt}>Institution restrictions</dt>
+                          <dt style={styles.identityDt}>Institution</dt>
                           <dd style={styles.identityDd}>
                             {verifiedIdentity.institutionScope.mode === 'INSTITUTIONS'
                               ? verifiedIdentity.institutionScope.active
@@ -888,14 +828,14 @@ const RoleWorkspace: React.FC<{
                                       institution.institutionName ?? institution.institutionId,
                                   )
                                   .join(', ')
-                              : 'Not scoped to any institution'}
+                              : 'All of MonieNaija'}
                             {verifiedIdentity.institutionScope.revokedCount > 0
                               ? ` · ${verifiedIdentity.institutionScope.revokedCount} revoked in history`
                               : ''}
                           </dd>
                         </div>
                         <div>
-                          <dt style={styles.identityDt}>Active sessions</dt>
+                          <dt style={styles.identityDt}>Signed in now</dt>
                           <dd style={styles.identityDd}>
                             {
                               verifiedIdentity.sessions.filter(
@@ -916,7 +856,7 @@ const RoleWorkspace: React.FC<{
 
                 <div style={styles.inputGroup}>
                   <label style={styles.label} htmlFor="role-key">
-                    Select Role Entitlement
+                    Role
                   </label>
                   <select
                     id="role-key"
@@ -927,18 +867,23 @@ const RoleWorkspace: React.FC<{
                   >
                     {roleOptions.map((option) => (
                       <option key={option} value={option}>
-                        {option}
+                        {plainWords(option)}
                         {domain === 'finance'
-                          ? ` (${option === 'FINANCE_PREPARER' ? 'Maker' : option === 'FINANCE_CONTROLLER' ? 'Checker' : 'Read-only'})`
+                          ? option === 'FINANCE_PREPARER'
+                            ? ' (starts money requests)'
+                            : option === 'FINANCE_CONTROLLER'
+                              ? ' (approves money requests)'
+                              : ' (can look, cannot change)'
                           : ''}
                       </option>
                     ))}
                   </select>
                 </div>
                 {domain === 'finance' && (
-                  <div style={styles.inputGroup}>
+                  <details className="mn-more">
+                    <summary>Use a role you made yourself</summary>
                     <label style={styles.label} htmlFor="role-custom-key">
-                      Custom role key (optional — for an applied configurable role)
+                      Role code
                     </label>
                     <input
                       id="role-custom-key"
@@ -950,24 +895,23 @@ const RoleWorkspace: React.FC<{
                       disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
                     />
                     <p style={styles.hint ?? undefined}>
-                      Overrides the selection above. The role must already be applied in the role
-                      definition catalogue and still needs an independent approval.
+                      Used instead of the role above. It must already be approved.
                     </p>
-                  </div>
+                  </details>
                 )}
               </div>
               <div className="role-redesign__form-section">
                 <div className="role-redesign__section-title">
                   <span>02</span>
                   <div>
-                    <h3>Effective window</h3>
-                    <p>Enter both dates in local time. The confirmation uses UTC.</p>
+                    <h3>Dates</h3>
+                    <p>When the role starts and ends.</p>
                   </div>
                 </div>
                 <div style={styles.grid}>
                   <div style={styles.inputGroup}>
                     <label style={styles.label} htmlFor="role-effective-from">
-                      Effective From
+                      Starts
                     </label>
                     <input
                       id="role-effective-from"
@@ -980,7 +924,7 @@ const RoleWorkspace: React.FC<{
                   </div>
                   <div style={styles.inputGroup}>
                     <label style={styles.label} htmlFor="role-effective-to">
-                      Effective To
+                      Ends
                     </label>
                     <input
                       id="role-effective-to"
@@ -998,26 +942,12 @@ const RoleWorkspace: React.FC<{
                   <div className="role-redesign__section-title">
                     <span>03</span>
                     <div>
-                      <h3>Related approvals</h3>
+                      <h3>Approval</h3>
                       <p>
-                        Provide existing approval identifiers when required by the governed
-                        workflow.
+                        First ask for approval. When a finance controller has approved it in
+                        Approvals, come back and press the green button.
                       </p>
                     </div>
-                  </div>
-                  <div style={styles.inputGroup}>
-                    <label style={styles.label} htmlFor="role-approval-ids">
-                      Related Maker-Checker Approval IDs (comma separated, when required)
-                    </label>
-                    <input
-                      id="role-approval-ids"
-                      type="text"
-                      style={styles.input}
-                      placeholder="e.g. UUID-1, UUID-2"
-                      value={approvalIds}
-                      onChange={(event) => setApprovalIds(event.target.value)}
-                      disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
-                    />
                   </div>
                   <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
                     <Button
@@ -1041,7 +971,7 @@ const RoleWorkspace: React.FC<{
                           !Number.isFinite(end.getTime()) ||
                           end <= start
                         ) {
-                          setError('Enter a valid effective window before requesting an approval.');
+                          setError('Choose a start date and a later end date first.');
                           return;
                         }
                         setApprovalBusy(true);
@@ -1052,12 +982,11 @@ const RoleWorkspace: React.FC<{
                             roleKey: effectiveRole,
                             effectiveFrom: start.toISOString(),
                             effectiveTo: end.toISOString(),
-                            reason:
-                              'Prepared from Admin Web role governance for an independent checker.',
+                            reason: 'Role change asked for in Admin Web.',
                           });
                           setApprovalIds(prepared.approvalId);
                           setApprovalNotice(
-                            `Approval ${prepared.approvalId} prepared (${prepared.action}) for ${prepared.resourceId}. An independent checker must decide it before this change can be applied.`,
+                            'Sent. A finance controller must approve it in Approvals. Then come back here and press the green button.',
                           );
                         } catch (requestError) {
                           setError(
@@ -1071,12 +1000,15 @@ const RoleWorkspace: React.FC<{
                         }
                       }}
                     >
-                      {approvalBusy ? 'Preparing approval…' : 'Prepare approval on the server'}
+                      {approvalBusy ? 'Asking…' : 'Ask for approval'}
                     </Button>
-                    <span style={styles.mutedText ?? undefined}>
-                      The server computes the fingerprint the assignment will verify.
-                    </span>
                   </div>
+                  <ApprovedRequestPicker
+                    actionType={action === 'assign' ? 'FINANCE_ROLE_ASSIGN' : 'FINANCE_ROLE_REVOKE'}
+                    value={approvalIds}
+                    onChange={setApprovalIds}
+                    disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
+                  />
                   {approvalNotice ? (
                     <p
                       style={styles.lookupProblem}
@@ -1103,10 +1035,10 @@ const RoleWorkspace: React.FC<{
                 style={styles.submitBtn}
               >
                 {isLoading
-                  ? 'Executing Request…'
+                  ? 'Saving…'
                   : action === 'assign'
-                    ? 'Commit Role Assignment'
-                    : 'Execute Revocation'}
+                    ? 'Give this role'
+                    : 'Take this role away'}
               </button>
             </form>
           </div>
@@ -1123,14 +1055,10 @@ const RoleWorkspace: React.FC<{
             tabIndex={-1}
             className="role-redesign__dialog"
           >
-            <p className="role-redesign__eyebrow">REVIEW ACCESS CHANGE</p>
             <h2 id="role-review-title">
-              Confirm role {pendingReview.action === 'assign' ? 'assignment' : 'revocation'}
+              {pendingReview.action === 'assign' ? 'Give this role?' : 'Take this role away?'}
             </h2>
-            <p id="role-review-description">
-              Review the principal, entitlement and effective window before sending this{' '}
-              {pendingReview.domain} role change.
-            </p>
+            <p id="role-review-description">Check the person, the role and the dates.</p>
             <dl>
               <div>
                 <dt>Target staff member</dt>
@@ -1138,8 +1066,7 @@ const RoleWorkspace: React.FC<{
                   {verifiedIdentity?.displayName &&
                   verifiedIdentity.displayName !== pendingReview.target ? (
                     <>
-                      <strong>{verifiedIdentity.displayName}</strong>{' '}
-                      <code>{pendingReview.target}</code>
+                      <strong>{verifiedIdentity.displayName}</strong>
                     </>
                   ) : (
                     <code>{pendingReview.target}</code>
@@ -1147,39 +1074,36 @@ const RoleWorkspace: React.FC<{
                 </dd>
               </div>
               <div>
-                <dt>Role entitlement</dt>
-                <dd>
-                  <code>{pendingReview.role}</code>
-                </dd>
+                <dt>Role</dt>
+                <dd>{plainWords(pendingReview.role)}</dd>
               </div>
               <div>
-                <dt>Target&apos;s current roles (verified)</dt>
+                <dt>Their roles now</dt>
                 <dd>
                   {verifiedIdentity
                     ? verifiedIdentity.roles.length
                       ? verifiedIdentity.roles
-                          .map((role) => `${role.roleKey} (${role.status})`)
+                          .map(
+                            (role) =>
+                              `${plainWords(role.roleKey)} (${plainWords(role.status).toLowerCase()})`,
+                          )
                           .join(', ')
-                      : 'No catalogue role assignment'
-                    : 'Not verified in this form'}
+                      : 'No role yet'
+                    : 'Not loaded'}
                 </dd>
               </div>
               <div>
-                <dt>Effective from (UTC)</dt>
-                <dd>{pendingReview.from}</dd>
+                <dt>Starts</dt>
+                <dd>{lagosDateTime(pendingReview.from)}</dd>
               </div>
               <div>
-                <dt>Effective to (UTC)</dt>
-                <dd>{pendingReview.to}</dd>
+                <dt>Ends</dt>
+                <dd>{lagosDateTime(pendingReview.to)}</dd>
               </div>
               {pendingReview.domain === 'finance' && (
                 <div>
-                  <dt>Approval IDs</dt>
-                  <dd>
-                    {pendingReview.approvals.length
-                      ? pendingReview.approvals.join(', ')
-                      : 'Not provided'}
-                  </dd>
+                  <dt>Approval</dt>
+                  <dd>{pendingReview.approvals.length ? 'Attached' : 'Not provided'}</dd>
                 </div>
               )}
             </dl>
@@ -1192,7 +1116,7 @@ const RoleWorkspace: React.FC<{
                 disabled={isLoading}
                 onClick={() => void confirmRoleAction()}
               >
-                {isLoading ? 'Executing Request…' : 'Confirm role change'}
+                {isLoading ? 'Saving…' : 'Yes, do it'}
               </Button>
             </div>
           </section>

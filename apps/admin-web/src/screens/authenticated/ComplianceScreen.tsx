@@ -24,6 +24,7 @@ import {
 } from '../../design-system/workflow-states';
 import { lagosDateTime } from '../../utils/display-time';
 import { RecordPicker } from '../../components/RecordPicker';
+import { plainWords } from '../../utils/plain-words';
 
 interface ComplianceScreenProps {
   initialCustomerId?: string;
@@ -489,7 +490,7 @@ const ComplianceWorkspace: React.FC<
   const approvalHint = !canViewKyc
     ? 'This session cannot read the dossier. Review evidence through an authorized source before requesting approval.'
     : approvalUnavailable
-      ? `Approval unavailable: ${decisions?.approvalBlockedReason || 'load the evidence dossier for this customer to verify eligibility.'}`
+      ? `You cannot approve yet: ${decisions?.approvalBlockedReason || 'open the customer’s documents first.'}`
       : `Eligible tier: ${eligibleLevel}. The server rechecks current policy and trusted evidence on confirmation.`;
 
   const loadCustomerKycDossier = async (targetCustomerId: string) => {
@@ -679,7 +680,7 @@ const ComplianceWorkspace: React.FC<
   ) => {
     const id = requestedCustomerId.trim();
     if (!id) {
-      setLookupValidation(['Enter a customer UUID']);
+      setLookupValidation(['Choose a customer first']);
       return;
     }
     setLookupValidation([]);
@@ -971,7 +972,7 @@ const ComplianceWorkspace: React.FC<
       setDecisionDirty(false);
       setKycReason('');
       setCompletedDecision({ id: decision.id, level: decision.level, status: decision.status });
-      setAssessMsg('KYC assessment submitted.');
+      setAssessMsg('Decision saved.');
       if (canViewKyc) await fetchForCustomer(decision.id, liveWorkspace || Boolean(kycDossier));
       if (canLoadTierReviewQueue) void refreshReviewQueue();
       if (liveWorkspace || opQueueLoaded) void loadOperationalKycQueue();
@@ -1043,19 +1044,13 @@ const ComplianceWorkspace: React.FC<
       */}
       <PageHeader
         breadcrumb={
-          mode === 'cases'
-            ? ['Risk & compliance', 'Compliance cases']
-            : ['Risk & compliance', 'KYC reviews']
+          mode === 'cases' ? ['KYC and risk', 'Compliance cases'] : ['KYC and risk', 'KYC reviews']
         }
-        title={mode === 'cases' ? 'Compliance case lookup' : 'KYC assessment review'}
+        title={mode === 'cases' ? 'Compliance cases' : 'KYC reviews'}
         description={
           mode === 'cases'
-            ? initialCustomerId
-              ? 'Review this customer’s returned non-FRAUD compliance cases. Open the institution-scoped triage queue when broader review is needed.'
-              : 'Triage the non-FRAUD compliance case queue, open new cases, or look up compliance cases for a customer.'
-            : initialCustomerId
-              ? 'Review this customer’s assessment separately from account lifecycle. Open the institution-scoped review queues when broader triage is needed.'
-              : 'Open a customer from the scoped directory; assessment state is not account lifecycle.'
+            ? 'Cases that need a compliance officer. Open one, or start a new case for a customer.'
+            : 'Customers whose identity checks need a decision.'
         }
       />
 
@@ -1066,12 +1061,12 @@ const ComplianceWorkspace: React.FC<
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
             {onNavigateToKycProviders && hasFn('kyc.provider.view') && (
               <Button variant="secondary" onClick={onNavigateToKycProviders}>
-                KYC Provider Governance →
+                ID check providers
               </Button>
             )}
             {onNavigateToKycTierPolicies && hasFn('kyc.policy.view') && (
               <Button variant="secondary" onClick={onNavigateToKycTierPolicies}>
-                KYC Tier Policy Governance →
+                KYC level rules
               </Button>
             )}
             {onNavigateToComplianceCases && canManageCases && (
@@ -1079,7 +1074,7 @@ const ComplianceWorkspace: React.FC<
                 variant="secondary"
                 onClick={() => onNavigateToComplianceCases(customerId.trim() || undefined)}
               >
-                Compliance Cases →
+                Compliance cases
               </Button>
             )}
           </div>
@@ -1091,9 +1086,7 @@ const ComplianceWorkspace: React.FC<
           open={initialCustomerId ? undefined : true}
         >
           <summary>
-            {initialCustomerId
-              ? 'Open the operational KYC review queues'
-              : 'Operational KYC review queues'}
+            {initialCustomerId ? 'Show all customers waiting' : 'Customers waiting for review'}
           </summary>
           {canUseOperationalKycWorkspace && (
             <section
@@ -1103,30 +1096,22 @@ const ComplianceWorkspace: React.FC<
             >
               <div className="compliance-workspace__heading">
                 <div>
-                  <p className="compliance-workspace__eyebrow">OPERATIONAL WORKSPACE</p>
-                  <h2 id="operational-kyc-queue-heading">Operational KYC customer queue</h2>
-                  <p>
-                    Institution-scoped customer KYC queue with tier progression, verification
-                    status, manual holds, and proof-of-address state.
-                  </p>
+                  <h2 id="operational-kyc-queue-heading">Customers waiting for review</h2>
+                  <p>Open a customer to check their documents and decide.</p>
                 </div>
                 <Button
                   variant="secondary"
                   onClick={() => void loadOperationalKycQueue()}
                   disabled={opQueueLoading}
                 >
-                  {opQueueLoading
-                    ? 'Loading operational queue…'
-                    : opQueueLoaded
-                      ? 'Refresh operational queue'
-                      : 'Load operational KYC queue'}
+                  {opQueueLoading ? 'Loading…' : opQueueLoaded ? 'Refresh' : 'Load customers'}
                 </Button>
               </div>
 
               {opQueueCounts && (
                 <div style={kpiGridStyle} data-testid="operational-kyc-kpis">
                   <div style={kpiCardStyle}>
-                    <span>Actionable</span>
+                    <span>Need a decision</span>
                     <strong>
                       {(opQueueCounts as any).actionable ?? (opQueueCounts as any).total ?? 0}
                     </strong>
@@ -1150,7 +1135,7 @@ const ComplianceWorkspace: React.FC<
                     <strong>{opQueueCounts.approved ?? 0}</strong>
                   </div>
                   <div style={kpiCardStyle}>
-                    <span>Manual / Auto Holds</span>
+                    <span>On hold</span>
                     <strong>
                       {(opQueueCounts as any).tierReviewHolds ??
                         (opQueueCounts as any).manualHolds ??
@@ -1162,7 +1147,7 @@ const ComplianceWorkspace: React.FC<
 
               <div style={filterBarStyle}>
                 <label style={inlineFilterLabel}>
-                  Queue slice
+                  Show
                   <select
                     aria-label="Operational KYC status filter"
                     value={opQueueStatus}
@@ -1173,16 +1158,16 @@ const ComplianceWorkspace: React.FC<
                       void loadOperationalKycQueue({ status: next, page: 1 });
                     }}
                   >
-                    <option value="ACTIONABLE">Actionable (Pending / Rejected / Holds)</option>
-                    <option value="PENDING">Pending reviews</option>
-                    <option value="REJECTED">Rejected reviews</option>
+                    <option value="ACTIONABLE">Need a decision</option>
+                    <option value="PENDING">Waiting</option>
+                    <option value="REJECTED">Rejected</option>
                     <option value="NOT_STARTED">Not started</option>
-                    <option value="APPROVED">Approved customers</option>
+                    <option value="APPROVED">Approved</option>
                     <option value="ALL">All customers</option>
                   </select>
                 </label>
                 <label style={inlineFilterLabel}>
-                  Tier
+                  KYC level
                   <select
                     aria-label="Operational KYC tier filter"
                     value={opQueueLevel}
@@ -1193,7 +1178,7 @@ const ComplianceWorkspace: React.FC<
                       void loadOperationalKycQueue({ level: next, page: 1 });
                     }}
                   >
-                    <option value="ALL">All tiers</option>
+                    <option value="ALL">All levels</option>
                     <option value="NONE">Tier 0 (None)</option>
                     <option value="LEVEL_1">Tier 1</option>
                     <option value="LEVEL_2">Tier 2</option>
@@ -1206,7 +1191,7 @@ const ComplianceWorkspace: React.FC<
                     aria-label="Search operational KYC queue"
                     value={opQueueSearch}
                     onChange={(e) => setOpQueueSearch(e.target.value)}
-                    placeholder="Name, reference, or UUID"
+                    placeholder="Phone number or name"
                   />
                 </label>
                 <button
@@ -1218,7 +1203,7 @@ const ComplianceWorkspace: React.FC<
                     void loadOperationalKycQueue({ page: 1 });
                   }}
                 >
-                  Apply filter
+                  Search
                 </button>
               </div>
 
@@ -1232,13 +1217,8 @@ const ComplianceWorkspace: React.FC<
               )}
               {opQueueLoaded && !opQueueError && opQueueItems.length === 0 && (
                 <EmptyState
-                  title="No customers match the selected operational KYC queue filter."
-                  description="The operational KYC queue read succeeded and returned no customers."
-                  appliedFilters={[
-                    `Queue slice: ${opQueueStatus}`,
-                    `Tier: ${opQueueLevel}`,
-                    opQueueSearch.trim() ? `Search: ${opQueueSearch.trim()}` : 'Search: none',
-                  ]}
+                  title="Nobody is waiting"
+                  description="There are no customers in this list right now."
                 />
               )}
               {opQueueItems.length > 0 && !opQueueError && (
@@ -1354,19 +1334,15 @@ const ComplianceWorkspace: React.FC<
             >
               <div className="compliance-workspace__heading">
                 <div>
-                  <p className="compliance-workspace__eyebrow">AUTOMATED TIER REVIEW</p>
-                  <h2 id="kyc-tier-review-queue-heading">KYC review queue</h2>
-                  <p>
-                    This queue contains customer IDs and machine reason codes only. Provider
-                    evidence and identity values are not included.
-                  </p>
+                  <h2 id="kyc-tier-review-queue-heading">Held by the automatic checks</h2>
+                  <p>The system could not decide on these customers by itself.</p>
                 </div>
                 <Button
                   variant="secondary"
                   onClick={() => void refreshReviewQueue()}
                   disabled={reviewQueueLoading}
                 >
-                  {reviewQueueLoading ? 'Loading queue…' : 'Refresh review queue'}
+                  {reviewQueueLoading ? 'Loading queue…' : 'Refresh'}
                 </Button>
               </div>
               {reviewQueueLoading ? (
@@ -1381,8 +1357,8 @@ const ComplianceWorkspace: React.FC<
               ) : null}
               {reviewQueueLoaded && !reviewQueueError && reviewQueue.length === 0 ? (
                 <EmptyState
-                  title="No current KYC tier items are awaiting review."
-                  description="The KYC review queue read succeeded and returned no items."
+                  title="Nothing on hold"
+                  description="The automatic checks have not held anyone."
                 />
               ) : null}
               {reviewQueue.length > 0 && !reviewQueueError ? (
@@ -1436,11 +1412,7 @@ const ComplianceWorkspace: React.FC<
           className="compliance-workspace__queue-disclosure"
           open={initialCustomerId ? undefined : true}
         >
-          <summary>
-            {initialCustomerId
-              ? 'Open the compliance case triage queue'
-              : 'Compliance case triage queue'}
-          </summary>
+          <summary>{initialCustomerId ? 'Show all cases' : 'All cases'}</summary>
           <section
             className="compliance-workspace__panel"
             aria-labelledby="compliance-case-queue-heading"
@@ -1448,12 +1420,8 @@ const ComplianceWorkspace: React.FC<
           >
             <div className="compliance-workspace__heading">
               <div>
-                <p className="compliance-workspace__eyebrow">COMPLIANCE CASE QUEUE</p>
-                <h2 id="compliance-case-queue-heading">Non-FRAUD compliance case queue</h2>
-                <p>
-                  Institution-scoped triage queue across AML, KYC, Sanctions, PEP, Document, Account
-                  Review, and Manual Review cases.
-                </p>
+                <h2 id="compliance-case-queue-heading">All cases</h2>
+                <p>Money laundering, sanctions, document and account reviews.</p>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {canMutateCases && (
@@ -1468,7 +1436,7 @@ const ComplianceWorkspace: React.FC<
                       setCreateCaseMsg('');
                     }}
                   >
-                    {showCreateCase ? 'Close new case form' : '+ Open compliance case'}
+                    {showCreateCase ? 'Close new case form' : 'New case'}
                   </Button>
                 )}
                 <Button
@@ -1479,7 +1447,7 @@ const ComplianceWorkspace: React.FC<
                   {queueCasesLoading
                     ? 'Loading queue…'
                     : queueCasesLoaded
-                      ? 'Refresh case queue'
+                      ? 'Refresh'
                       : 'Load compliance queue'}
                 </Button>
               </div>
@@ -1587,7 +1555,7 @@ const ComplianceWorkspace: React.FC<
             {queueCounts && (
               <div style={kpiGridStyle} data-testid="compliance-case-kpis">
                 <div style={kpiCardStyle}>
-                  <span>Total Cases</span>
+                  <span>All cases</span>
                   <strong>{queueCounts.total}</strong>
                 </div>
                 <div style={kpiCardStyle}>
@@ -1599,7 +1567,7 @@ const ComplianceWorkspace: React.FC<
                   <strong>{queueCounts.open}</strong>
                 </div>
                 <div style={kpiCardStyle}>
-                  <span>Under Review</span>
+                  <span>Being reviewed</span>
                   <strong>{queueCounts.underReview}</strong>
                 </div>
                 <div style={kpiCardStyle}>
@@ -1607,7 +1575,7 @@ const ComplianceWorkspace: React.FC<
                   <strong>{queueCounts.unassigned}</strong>
                 </div>
                 <div style={kpiCardStyle}>
-                  <span>Critical / High</span>
+                  <span>Urgent</span>
                   <strong>{queueCounts.criticalOrHigh}</strong>
                 </div>
               </div>
@@ -1615,7 +1583,7 @@ const ComplianceWorkspace: React.FC<
 
             <div style={filterBarStyle}>
               <label style={inlineFilterLabel}>
-                Queue status
+                Status
                 <select
                   aria-label="Compliance queue status"
                   value={queueStatusFilter}
@@ -1637,7 +1605,7 @@ const ComplianceWorkspace: React.FC<
                 </select>
               </label>
               <label style={inlineFilterLabel}>
-                Queue severity
+                Severity
                 <select
                   aria-label="Compliance queue severity"
                   value={queueSeverityFilter}
@@ -1656,7 +1624,7 @@ const ComplianceWorkspace: React.FC<
                 </select>
               </label>
               <label style={inlineFilterLabel}>
-                Queue category
+                Type
                 <select
                   aria-label="Compliance queue category"
                   value={queueCategoryFilter}
@@ -1667,7 +1635,7 @@ const ComplianceWorkspace: React.FC<
                     void loadComplianceCaseQueue({ category: next, page: 1 });
                   }}
                 >
-                  <option value="ALL">All non-FRAUD</option>
+                  <option value="ALL">All types</option>
                   {NON_FRAUD_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
@@ -1693,12 +1661,12 @@ const ComplianceWorkspace: React.FC<
                 </select>
               </label>
               <label style={inlineFilterLabel}>
-                Search queue
+                Find a case
                 <input
                   aria-label="Search compliance queue"
                   value={queueSearch}
                   onChange={(e) => setQueueSearch(e.target.value)}
-                  placeholder="Case #, customer ref or UUID"
+                  placeholder="Case number, phone or name"
                 />
               </label>
               <button
@@ -1710,7 +1678,7 @@ const ComplianceWorkspace: React.FC<
                   void loadComplianceCaseQueue({ page: 1 });
                 }}
               >
-                Filter queue
+                Search
               </button>
             </div>
 
@@ -1723,9 +1691,7 @@ const ComplianceWorkspace: React.FC<
               </div>
             )}
             {queueCasesLoaded && !queueCasesError && queueCases.length === 0 && (
-              <div className="compliance-workspace__state">
-                No compliance cases match the active queue filters.
-              </div>
+              <div className="compliance-workspace__state">No cases here right now.</div>
             )}
             {queueCases.length > 0 && !queueCasesError && (
               <>
@@ -1878,22 +1844,12 @@ const ComplianceWorkspace: React.FC<
           )}
         </div>
       )}
-      <div className="compliance-workspace__boundary" role="note">
-        <strong>
-          {mode === 'cases' ? 'Authorized case categories' : 'Customer-scoped assessment'}
-        </strong>
-        <span>
-          {mode === 'cases'
-            ? 'The server returns cases in categories authorized by your active role grants. This view excludes FRAUD and filters the returned records locally.'
-            : 'Assessment visibility and decisions are governed by separate function grants. A lookup does not itself change customer status.'}
-        </span>
-      </div>
+
       <section className="compliance-workspace__panel" aria-labelledby="compliance-search-heading">
         <div className="compliance-workspace__heading">
           <div>
-            <p className="compliance-workspace__eyebrow">CUSTOMER LOOKUP</p>
             <h2 id="compliance-search-heading">Find a customer</h2>
-            <p>Use a customer UUID to load this workspace.</p>
+            <p>Search by phone number or name.</p>
           </div>
         </div>
         <form
@@ -1926,7 +1882,7 @@ const ComplianceWorkspace: React.FC<
                 disabled={kycDossierLoading || assessing || Boolean(pendingDecision)}
                 onClick={() => void loadCustomerKycDossier(customerId.trim())}
               >
-                {kycDossierLoading ? 'Loading dossier…' : 'Load KYC evidence dossier'}
+                {kycDossierLoading ? 'Loading…' : 'Show documents'}
               </Button>
             )}
           {CUSTOMER_UUID.test(customerId.trim()) && onNavigateToCustomer && (
@@ -1935,39 +1891,33 @@ const ComplianceWorkspace: React.FC<
               variant="secondary"
               onClick={() => onNavigateToCustomer(customerId.trim())}
             >
-              Open Customer 360°
+              Open the customer
             </Button>
           )}
         </form>
         {lookupValidation.length > 0 && (
           <ValidationState
             issues={lookupValidation.map((message) => ({
-              field: 'Customer UUID',
+              field: 'Customer',
               message,
               fieldId: 'compliance-customer-id',
             }))}
           />
         )}
         {initialCustomerId && (
-          <p className="compliance-workspace__hint">
-            Customer context carried from Customer 360°; the customer ID is passed to the scoped
-            lookup endpoint.
-          </p>
+          <p className="compliance-workspace__hint">Opened from the customer’s page.</p>
         )}
       </section>
       <section className="compliance-workspace__panel" aria-labelledby="compliance-results-heading">
         <div className="compliance-workspace__heading">
           <div>
-            <p className="compliance-workspace__eyebrow">
-              {mode === 'cases' ? 'AUTHORIZED RECORDS' : 'CURRENT RECORD'}
-            </p>
             <h2 id="compliance-results-heading">
-              {mode === 'cases' ? 'Compliance cases' : 'KYC assessment'}
+              {mode === 'cases' ? 'Compliance cases' : 'KYC level now'}
             </h2>
             <p>
               {mode === 'cases'
-                ? 'Category selection filters the records returned for this customer.'
-                : 'The current assessment is shown when you have permission to view it.'}
+                ? 'Cases for the customer chosen above.'
+                : 'The customer’s KYC level and status now.'}
             </p>
           </div>
           {mode === 'cases' && searched && !error && (
@@ -1983,7 +1933,7 @@ const ComplianceWorkspace: React.FC<
         )}
         {loading && <LoadingState label="Loading customer records…" rows={3} />}
         {!loading && !error && !searched && (mode === 'cases' || canViewKyc) && (
-          <div className="compliance-workspace__state">Search for a customer to view records.</div>
+          <div className="compliance-workspace__state">Choose a customer above.</div>
         )}
         {mode === 'kyc' && !canViewKyc && (
           <div className="compliance-workspace__state">
@@ -1998,7 +1948,7 @@ const ComplianceWorkspace: React.FC<
             <div>
               <span>Assessment</span>
               <strong>
-                KYC: Level {kyc.level} — Status {kyc.status}
+                {plainWords(kyc.level)} · {plainWords(kyc.status)}
               </strong>
             </div>
             <div>
@@ -2007,15 +1957,12 @@ const ComplianceWorkspace: React.FC<
             </div>
             <div>
               <span>Reason</span>
-              <strong>{kyc.reason || 'Not recorded'}</strong>
+              <strong>{kyc.reason ? plainWords(kyc.reason) : 'Not recorded'}</strong>
             </div>
           </div>
         )}
         {mode === 'kyc' && canViewKyc && !loading && searched && !error && !kyc && (
-          <EmptyState
-            title="No KYC assessment found for this customer."
-            description="The KYC assessment read succeeded and returned no assessment for this customer."
-          />
+          <EmptyState title="This customer has not been checked yet." description="" />
         )}
 
         {mode === 'kyc' && kycDossierError && (
@@ -2408,7 +2355,7 @@ const ComplianceWorkspace: React.FC<
                     setSelectedCase(null);
                   }}
                 >
-                  <option value="ALL">All non-FRAUD compliance cases</option>
+                  <option value="ALL">All types compliance cases</option>
                   <option value="AML">AML</option>
                   <option value="KYC">KYC</option>
                   <option value="SANCTIONS">SANCTIONS</option>
@@ -2467,28 +2414,24 @@ const ComplianceWorkspace: React.FC<
               !loading &&
               searched &&
               !error && (
-                <div className="compliance-workspace__state">
-                  No compliance cases match this customer and category filter.
-                </div>
+                <div className="compliance-workspace__state">No cases for this customer.</div>
               )
             )}
           </>
         )}
       </section>
-      {mode === 'kyc' && canSubmitKyc && (
+      {mode === 'kyc' && canSubmitKyc && Boolean(customerId.trim()) && (
         <section className="compliance-workspace__panel" aria-labelledby="kyc-decision-heading">
           <div className="compliance-workspace__heading">
             <div>
-              <p className="compliance-workspace__eyebrow">REVIEW DECISION</p>
-              <h2 id="kyc-decision-heading">Submit KYC assessment decision</h2>
-              <p>
-                Available statuses reflect your function grants. Confirm the customer and decision
-                before submitting.
-              </p>
+              <h2 id="kyc-decision-heading">Make a decision</h2>
+              <p>Check the customer’s documents before you decide.</p>
             </div>
           </div>
           <p className="compliance-workspace__target">
-            Decision customer: <code>{customerId.trim() || 'Enter a customer UUID above'}</code>
+            {customerId.trim()
+              ? 'For the customer chosen above.'
+              : 'Choose a customer above first.'}
           </p>
           {hasFn('kyc.approve') && (
             <p role="note" id="kyc-approval-guidance">
@@ -2514,11 +2457,11 @@ const ComplianceWorkspace: React.FC<
                 }}
               >
                 <option value="NONE" disabled={kycStatus === 'APPROVED'}>
-                  NONE
+                  No level
                 </option>
-                <option value="LEVEL_1">LEVEL_1</option>
-                <option value="LEVEL_2">LEVEL_2</option>
-                <option value="LEVEL_3">LEVEL_3</option>
+                <option value="LEVEL_1">Level 1</option>
+                <option value="LEVEL_2">Level 2</option>
+                <option value="LEVEL_3">Level 3</option>
               </select>
             </label>
             <label>
@@ -2549,13 +2492,13 @@ const ComplianceWorkspace: React.FC<
                     value={status}
                     disabled={status === 'APPROVED' && approvalUnavailable}
                   >
-                    {status}
+                    {plainWords(status)}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Assessment reason (optional)
+              Reason (optional)
               <input
                 disabled={
                   assessing ||
@@ -2570,14 +2513,14 @@ const ComplianceWorkspace: React.FC<
                 }}
                 placeholder={
                   kycStatus === 'PENDING' || kycStatus === 'REJECTED'
-                    ? 'MANUAL_REVIEW, IDENTITY_CONFLICT, or EVIDENCE_REVOKED'
+                    ? 'Choose one below, or type it'
                     : 'Reason (optional)'
                 }
               />
             </label>
             {(kycStatus === 'PENDING' || kycStatus === 'REJECTED') && (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: 11, color: '#64748B' }}>Governed hold reason:</span>
+                <span style={{ fontSize: 11, color: '#64748B' }}>Reason:</span>
                 {GOVERNED_HOLD_REASONS.map((code) => (
                   <button
                     key={code}
@@ -2594,7 +2537,7 @@ const ComplianceWorkspace: React.FC<
                       setDecisionDirty(true);
                     }}
                   >
-                    {code}
+                    {plainWords(code)}
                   </button>
                 ))}
               </div>
@@ -2614,7 +2557,7 @@ const ComplianceWorkspace: React.FC<
                   !customerId.trim()
                 }
               >
-                {assessing ? 'Submitting…' : 'Submit Assessment'}
+                {assessing ? 'Saving…' : 'Save decision'}
               </Button>
             </div>
           </form>

@@ -4,11 +4,7 @@
  * The risk this pins: a checker approves what they were shown. If the table renders "₦0.00" for an
  * unconfigured field, or "50" for a 0.50% rate, they approve something different from the payload.
  */
-import {
-  formatCommercialValue,
-  isChanged,
-  type DiffRow,
-} from './CommercialProposalDiff';
+import { formatCommercialValue, isChanged, type DiffRow } from './CommercialProposalDiff';
 
 const row = (over: Partial<DiffRow>): DiffRow => ({
   label: 'Field',
@@ -60,12 +56,16 @@ describe('formatCommercialValue — rate', () => {
 describe('formatCommercialValue — instant', () => {
   it('renders an ISO instant in WAT as the frame does', () => {
     // "14 Dec 2026 · 09:00" WAT is 08:00 UTC.
-    expect(formatCommercialValue('2026-12-14T08:00:00.000Z', 'instant')).toBe('14 Dec 2026 · 09:00 WAT');
+    expect(formatCommercialValue('2026-12-14T08:00:00.000Z', 'instant')).toBe(
+      '14 Dec 2026 · 09:00 WAT',
+    );
   });
 
   it('crosses the date boundary correctly rather than reusing UTC', () => {
     // 23:30 UTC is 00:30 WAT the NEXT day.
-    expect(formatCommercialValue('2026-12-14T23:30:00.000Z', 'instant')).toBe('15 Dec 2026 · 00:30 WAT');
+    expect(formatCommercialValue('2026-12-14T23:30:00.000Z', 'instant')).toBe(
+      '15 Dec 2026 · 00:30 WAT',
+    );
   });
 
   it('does not invent an instant when none is configured', () => {

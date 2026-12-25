@@ -445,9 +445,9 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
       */}
       <PageHeader
         className="mn-dir-header"
-        breadcrumb={['Customers', 'Customer directory']}
-        title="Customer directory"
-        description="Find the customer, then continue with their full servicing context."
+        breadcrumb={['Customers', 'All customers']}
+        title="Customers"
+        description="Find a customer by phone number or name, then open their page."
         actions={
           canCreateCustomer ? (
             <Button
@@ -512,11 +512,11 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                   maxLength={120}
                   value={searchInput}
                   onChange={(event) => setSearchInput(event.target.value)}
-                  placeholder="Name, reference or authorized contact"
+                  placeholder="Phone number or name"
                   aria-label="Search customers"
                 />
               </Field>
-              <Field label="Lifecycle status" htmlFor="mn-dir-status" className="mn-dir-filter">
+              <Field label="Account" htmlFor="mn-dir-status" className="mn-dir-filter">
                 <select
                   id="mn-dir-status"
                   className="mn-select"
@@ -526,10 +526,10 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     setPage(1);
                   }}
                 >
-                  <option value="">All lifecycle states</option>
+                  <option value="">All accounts</option>
                   {CUSTOMER_STATUSES.map((option) => (
                     <option key={option} value={option}>
-                      {option}
+                      {plainWords(option)}
                     </option>
                   ))}
                 </select>
@@ -544,10 +544,10 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     setPage(1);
                   }}
                 >
-                  <option value="">All KYC states</option>
+                  <option value="">Any</option>
                   {KYC_STATUSES.map((option) => (
                     <option key={option} value={option}>
-                      {option}
+                      {plainWords(option)}
                     </option>
                   ))}
                 </select>
@@ -569,7 +569,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     <option value="">All types</option>
                     {CUSTOMER_TYPES.map((option) => (
                       <option key={option} value={option}>
-                        {option}
+                        {plainWords(option)}
                       </option>
                     ))}
                   </select>
@@ -587,7 +587,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     <option value="">All levels</option>
                     {KYC_LEVELS.map((option) => (
                       <option key={option} value={option}>
-                        {option}
+                        {plainWords(option)}
                       </option>
                     ))}
                   </select>
@@ -614,7 +614,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
 
           {error && hasRows && (
             <ErrorState
-              title="Customer records unconfirmed"
+              title="The list may be out of date"
               description={`${error} Previously loaded records are still shown below and may be out of date.`}
               onRetry={retry}
               retryLabel="Retry"
@@ -626,7 +626,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
             </Alert>
           )}
 
-          <h2 className="mn-dir-card-title">Customers in your scope</h2>
+          <h2 className="mn-dir-card-title">All customers</h2>
           <div className="mn-dir-meta">
             <span className="mn-dir-meta__count" role="status" aria-live="polite">
               {countLabel}
@@ -654,7 +654,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     Customer
                   </th>
                   <th scope="col" className="mn-dir-table__head-cell">
-                    Account / KYC
+                    Account and KYC
                   </th>
                   <th scope="col" className="mn-dir-table__head-cell">
                     Contact
@@ -669,7 +669,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                   <tr>
                     <td colSpan={4} className="mn-dir-table__empty">
                       <ErrorState
-                        title="Customer records unavailable"
+                        title="Customers could not be loaded"
                         description={
                           error ||
                           'The directory could not be read. This is a failure to load, not an empty result.'
@@ -688,8 +688,8 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     <tr>
                       <td colSpan={4} className="mn-dir-table__empty">
                         <EmptyState
-                          title="No customer records match these search criteria."
-                          description="The search completed successfully and returned no customers."
+                          title="No customer found"
+                          description="Check the number or spelling, or clear the search."
                           appliedFilters={appliedFilterLabels}
                           action={
                             activeFilterCount > 0 ? (
@@ -729,12 +729,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                             Legal name: {customer.legalName}
                           </span>
                         )}
-                        <span className="mn-dir-table__secondary">
-                          <span className="mn-dir-table__reference">
-                            {maskCustomerReference(customer.reference) || 'Reference unavailable'}
-                          </span>{' '}
-                          · {plainWords(customer.type)}
-                        </span>
+                        <span className="mn-dir-table__secondary">{plainWords(customer.type)}</span>
                       </td>
                       <td className="mn-dir-table__cell">
                         <StatusBadge tone={customerStatus.tone} shape={customerStatus.shape}>
@@ -780,9 +775,9 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                                 ? 'Wait for current results before opening a customer.'
                                 : undefined
                           }
-                          aria-label={`Open Customer 360° for ${displayName(customer)}`}
+                          aria-label={`Open customer for ${displayName(customer)}`}
                         >
-                          Open Customer 360
+                          Open customer
                         </Button>
                       </td>
                     </tr>
@@ -920,7 +915,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                 setPreviewCustomer(null);
               }}
             >
-              Open Customer 360°
+              Open customer
             </Button>
           </WorkspaceDrawer>
         )}

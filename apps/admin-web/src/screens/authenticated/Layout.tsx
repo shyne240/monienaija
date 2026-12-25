@@ -402,7 +402,7 @@ export const Layout: React.FC = () => {
         { key: 'dashboard' as View, label: 'Dashboard', visible: true },
         {
           key: 'dashboardSettings' as View,
-          label: 'Dashboard Settings',
+          label: 'Dashboard settings',
           visible: isVisible('dashboardSettings'),
         },
       ],
@@ -414,11 +414,6 @@ export const Layout: React.FC = () => {
       title: 'Customers',
       items: [
         { key: 'customers' as View, label: 'Customers', visible: isVisible('customers') },
-        {
-          key: 'customerSearch' as View,
-          label: 'Find a record',
-          visible: isVisible('customerSearch'),
-        },
         {
           key: 'customerClasses' as View,
           label: 'Customer classes',
@@ -432,13 +427,13 @@ export const Layout: React.FC = () => {
       // uses Support all day. Recorded as a deliberate deviation in the crosswalk.
       id: 'support',
       title: 'Support',
-      items: [{ key: 'support' as View, label: 'Support Inbox', visible: isVisible('support') }],
+      items: [{ key: 'support' as View, label: 'Support inbox', visible: isVisible('support') }],
     },
     {
       id: 'agents',
       title: 'Agents',
       items: [
-        { key: 'agents' as View, label: 'Agents & network', visible: isVisible('agents') },
+        { key: 'agents' as View, label: 'Agents', visible: isVisible('agents') },
         { key: 'agentClasses' as View, label: 'Agent classes', visible: isVisible('agentClasses') },
       ],
     },
@@ -448,7 +443,7 @@ export const Layout: React.FC = () => {
       items: [
         {
           key: 'institutions' as View,
-          label: 'Institution directory',
+          label: 'Institutions',
           visible: isVisible('institutions'),
         },
       ],
@@ -456,9 +451,7 @@ export const Layout: React.FC = () => {
     {
       id: 'money',
       title: 'Transactions',
-      items: [
-        { key: 'transfers' as View, label: 'Transaction History', visible: isVisible('transfers') },
-      ],
+      items: [{ key: 'transfers' as View, label: 'Transactions', visible: isVisible('transfers') }],
     },
     {
       id: 'finance',
@@ -466,37 +459,37 @@ export const Layout: React.FC = () => {
       items: [
         {
           key: 'ledgerExplorer' as View,
-          label: 'Ledger & reversals',
+          label: 'Accounting records',
           visible: isVisible('ledgerExplorer'),
         },
         {
           key: 'reconciliation' as View,
-          label: 'Reconciliation',
+          label: 'Money checks',
           visible: isVisible('reconciliation'),
         },
         {
           key: 'platformFunds' as View,
-          label: 'Platform funds vs. bank',
+          label: 'Bank balance check',
           visible: isVisible('platformFunds'),
         },
         {
           key: 'bankingOperations' as View,
-          label: 'Banking operations',
+          label: 'Bank transfers',
           visible: isVisible('bankingOperations'),
         },
       ],
     },
     {
       id: 'commercial',
-      title: 'Products & pricing',
+      title: 'Pricing',
       items: [
-        { key: 'feeRules' as View, label: 'Fee rules', visible: isVisible('feeRules') },
+        { key: 'feeRules' as View, label: 'Fees', visible: isVisible('feeRules') },
         {
           key: 'commissionRules' as View,
-          label: 'Commission rules',
+          label: 'Commissions',
           visible: isVisible('commissionRules'),
         },
-        { key: 'rewardRules' as View, label: 'Reward rules', visible: isVisible('rewardRules') },
+        { key: 'rewardRules' as View, label: 'Rewards', visible: isVisible('rewardRules') },
         {
           key: 'productCatalogue' as View,
           label: 'Products',
@@ -504,25 +497,29 @@ export const Layout: React.FC = () => {
         },
         {
           key: 'limitCatalogue' as View,
-          label: 'Limit catalogue',
+          label: 'Limits',
           visible: isVisible('limitCatalogue'),
         },
         {
           key: 'limitAssignments' as View,
-          label: 'Limit assignments',
+          label: 'Who has which limit',
           visible: isVisible('limitAssignments'),
         },
       ],
     },
     {
       id: 'compliance',
-      title: 'Risk & compliance',
+      title: 'KYC and risk',
       items: [
         { key: 'kycQueue' as View, label: 'KYC reviews', visible: isVisible('kycQueue') },
-        { key: 'kycProviders' as View, label: 'KYC providers', visible: isVisible('kycProviders') },
+        {
+          key: 'kycProviders' as View,
+          label: 'ID check providers',
+          visible: isVisible('kycProviders'),
+        },
         {
           key: 'kycTierPolicies' as View,
-          label: 'KYC tier policies',
+          label: 'KYC level rules',
           visible: isVisible('kycTierPolicies'),
         },
         {
@@ -534,49 +531,60 @@ export const Layout: React.FC = () => {
       ],
     },
     {
-      id: 'platform',
-      title: 'Administration',
+      // The approved screens keep people and their access apart from system settings.
+      id: 'staff',
+      title: 'Staff',
       items: [
         {
-          key: 'bankingCredentials' as View,
-          label: 'Monnify credentials',
-          visible: isVisible('bankingCredentials'),
-        },
-        {
-          key: 'workforceAccess' as View,
-          label: 'Workforce access',
-          visible: isVisible('workforceAccess'),
-        },
-        {
-          key: 'roleGovernance' as View,
-          label: 'Role governance',
-          visible: isVisible('roleGovernance'),
-        },
-        {
-          key: 'superAdminRecovery' as View,
-          label: 'Admin recovery',
-          visible: isVisible('superAdminRecovery'),
-        },
-        {
-          key: 'notifications' as View,
-          label: 'Notifications',
-          visible: isVisible('notifications'),
-        },
-        { key: 'systemHealth' as View, label: 'System health', visible: isVisible('systemHealth') },
-        { key: 'auditEvents' as View, label: 'Audit events', visible: isVisible('auditEvents') },
-        {
-          key: 'notificationOperations' as View,
-          label: 'Notification operations',
-          visible: isVisible('notificationOperations'),
-        },
-        {
           key: 'workforceDirectory' as View,
-          label: 'Workforce directory',
+          label: 'All staff',
           visible: isVisible('workforceDirectory'),
         },
         {
+          key: 'roleGovernance' as View,
+          label: 'Staff roles',
+          visible: isVisible('roleGovernance'),
+        },
+        {
+          key: 'workforceAccess' as View,
+          label: 'Support staff',
+          visible: isVisible('workforceAccess'),
+        },
+        {
+          key: 'superAdminRecovery' as View,
+          label: 'Owner recovery',
+          visible: isVisible('superAdminRecovery'),
+        },
+      ],
+    },
+    {
+      id: 'platform',
+      title: 'Settings',
+      items: [
+        {
+          key: 'bankingCredentials' as View,
+          label: 'Monnify connection',
+          visible: isVisible('bankingCredentials'),
+        },
+        {
+          key: 'notifications' as View,
+          label: 'Messages',
+          visible: isVisible('notifications'),
+        },
+        { key: 'systemHealth' as View, label: 'System health', visible: isVisible('systemHealth') },
+        {
+          key: 'auditEvents' as View,
+          label: 'Activity log',
+          visible: isVisible('auditEvents') && !isVisible('auditInspection'),
+        },
+        {
+          key: 'notificationOperations' as View,
+          label: 'Message delivery',
+          visible: isVisible('notificationOperations'),
+        },
+        {
           key: 'auditInspection' as View,
-          label: 'Audit inspection',
+          label: 'Activity log',
           visible: isVisible('auditInspection'),
         },
       ],
@@ -595,6 +603,7 @@ export const Layout: React.FC = () => {
     'commercial',
     'compliance',
     'support',
+    'staff',
     'platform',
   ];
   const railRank = (id: string) =>
@@ -955,7 +964,7 @@ export const Layout: React.FC = () => {
                   : undefined
               }
             />
-            {!navContext.customerId && (
+            {navContext.agentId && !navContext.customerId && (
               <div
                 style={{
                   padding: '0 clamp(16px, 3vw, 32px) clamp(16px, 3vw, 32px)',
@@ -1334,8 +1343,8 @@ export const Layout: React.FC = () => {
             {renderNavGroups('rail')}
           </nav>
           <div className="one-nav-note">
-            <strong>Configured access</strong>
-            <span>{roleName} view. You see only what your functions and institutions allow.</span>
+            <strong>Signed in as</strong>
+            <span>{roleName}. The menu shows only what your role can use.</span>
           </div>
         </div>
         {sidebarCollapsed && (

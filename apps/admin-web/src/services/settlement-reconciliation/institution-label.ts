@@ -36,7 +36,9 @@ function clean(value: string | null | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-export function institutionLabel(source: InstitutionLabelSource | null | undefined): InstitutionLabel {
+export function institutionLabel(
+  source: InstitutionLabelSource | null | undefined,
+): InstitutionLabel {
   const code = clean(source?.code);
   const displayName = clean(source?.displayName);
   const legalName = clean(source?.legalName);

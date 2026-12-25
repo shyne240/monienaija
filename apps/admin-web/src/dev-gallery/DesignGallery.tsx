@@ -58,10 +58,10 @@ export const DesignGallery: React.FC = () => {
         <p className="gallery__eyebrow">MonieNaija One · internal reference</p>
         <h1 className="gallery__title">Shared foundation gallery</h1>
         <p className="gallery__lead">
-          Development-only rendering of the shared workflow states and value primitives. This
-          page is not part of the operator shell and is not reachable in a production build. It
-          is here so the distinction between an empty read, a failed read and an unconfigured
-          value can be inspected side by side rather than argued about in review.
+          Development-only rendering of the shared workflow states and value primitives. This page
+          is not part of the operator shell and is not reachable in a production build. It is here
+          so the distinction between an empty read, a failed read and an unconfigured value can be
+          inspected side by side rather than argued about in review.
         </p>
       </header>
 
@@ -86,7 +86,11 @@ export const DesignGallery: React.FC = () => {
           title="No customers match this search"
           description="The search completed and found no matching records in the institutions you are assigned to."
           appliedFilters={['Status: Active', 'KYC: Verified', 'Search: “ada”']}
-          action={<Button variant="secondary" size="sm">Clear filters</Button>}
+          action={
+            <Button variant="secondary" size="sm">
+              Clear filters
+            </Button>
+          }
         />
       </Frame>
 

@@ -37,7 +37,9 @@ describe('controlled test-send error classification', () => {
     expect(
       classifyTestSendError({ status: 429, message: 'NOTIFICATION_TEST_RATE_LIMITED' }).kind,
     ).toBe('REFUSED_BEFORE_DISPATCH');
-    expect(classifyTestSendError({ status: 429, message: 'Too many requests' }).kind).toBe('UNCERTAIN');
+    expect(classifyTestSendError({ status: 429, message: 'Too many requests' }).kind).toBe(
+      'UNCERTAIN',
+    );
   });
 
   it('keeps a generic 500 uncertain, because a failed reservation cannot be proven from the response', () => {

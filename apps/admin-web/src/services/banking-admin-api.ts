@@ -126,12 +126,7 @@ export const BankingAdminApi = {
     ),
 
   /** Independent approval. The server refuses a self-approval; this client does not pre-empt that. */
-  decide: (
-    institutionId: string,
-    proposalId: string,
-    approve: boolean,
-    idempotencyKey: string,
-  ) =>
+  decide: (institutionId: string, proposalId: string, approve: boolean, idempotencyKey: string) =>
     ApiClient.post<{ proposalId: string; state: string }>(
       `/internal/banking/governance/${encodeURIComponent(institutionId)}/proposals/${encodeURIComponent(proposalId)}/decide`,
       { approve },

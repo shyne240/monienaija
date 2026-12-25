@@ -175,14 +175,34 @@
 }
 
 /* P18 approved side card: compact label/value rows (presentation only; statements unchanged). */
-.commercial-authoring__after-rows { margin: 0; display: grid; gap: 0; }
-.commercial-authoring__after-rows > div {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
-  padding: 10px 0; border-bottom: 1px solid #e8eee9;
+.commercial-authoring__after-rows {
+  margin: 0;
+  display: grid;
+  gap: 0;
 }
-.commercial-authoring__after-rows dt { color: #5b6b64; font-size: 14px; }
-.commercial-authoring__after-rows dd { margin: 0; font-weight: 700; text-align: right; font-size: 14px; }
-.commercial-authoring__after-note { font-size: 13px; color: #5b6b64; margin-top: 12px; }
+.commercial-authoring__after-rows > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e8eee9;
+}
+.commercial-authoring__after-rows dt {
+  color: #5b6b64;
+  font-size: 14px;
+}
+.commercial-authoring__after-rows dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  font-size: 14px;
+}
+.commercial-authoring__after-note {
+  font-size: 13px;
+  color: #5b6b64;
+  margin-top: 12px;
+}
 
 /* Inline limit profile page (approved P16): full-width two-column composition on the Limit catalogue. */
 .limit-profile-page__form {

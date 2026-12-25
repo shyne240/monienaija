@@ -48,7 +48,9 @@ describe('parseDeliveryDetail', () => {
   it('rejects a body that does not match the contract', () => {
     expect(parseDeliveryDetail({ ...base, attempts: undefined })).toBeNull();
     expect(parseDeliveryDetail({ ...base, retry: {} })).toBeNull();
-    expect(parseDeliveryDetail({ ...base, attempts: [{ attemptNumber: 'x', status: 'FAILED' }] })).toBeNull();
+    expect(
+      parseDeliveryDetail({ ...base, attempts: [{ attemptNumber: 'x', status: 'FAILED' }] }),
+    ).toBeNull();
     expect(parseDeliveryDetail(null)).toBeNull();
   });
 });

@@ -97,10 +97,7 @@ export interface JournalSearchResponse {
 }
 
 export type ReversalNextAction =
-  | 'REQUEST_REVERSAL'
-  | 'AWAIT_APPROVAL'
-  | 'EXECUTE_REVERSAL'
-  | 'NONE';
+  'REQUEST_REVERSAL' | 'AWAIT_APPROVAL' | 'EXECUTE_REVERSAL' | 'NONE';
 
 export interface ReversalEligibility {
   journalId: string;
@@ -146,9 +143,7 @@ export interface TransactionJournalLink {
 }
 
 export type ReconciliationCheckSource =
-  | 'INTERNAL_LEDGER'
-  | 'EXTERNAL_PROVIDER'
-  | 'EXTERNAL_STATEMENT';
+  'INTERNAL_LEDGER' | 'EXTERNAL_PROVIDER' | 'EXTERNAL_STATEMENT';
 
 export interface ReconciliationSource {
   source: ReconciliationCheckSource;

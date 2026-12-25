@@ -2242,7 +2242,7 @@ const CustomerRegistrationWorkspace = forwardRef<
               type="button"
               onClick={() => requestExit('customer')}
             >
-              Open Customer 360°
+              Open customer
             </button>
           )}
           <button className="cm-button cm-button-secondary" type="button" onClick={finishLater}>

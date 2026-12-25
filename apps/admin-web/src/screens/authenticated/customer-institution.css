@@ -18,7 +18,9 @@
   letter-spacing: 0.08em;
   color: var(--cm-muted, #52655f);
 }
-.cm-institution-panel__table code { overflow-wrap: anywhere; }
+.cm-institution-panel__table code {
+  overflow-wrap: anywhere;
+}
 
 .cm-institution-panel__name {
   display: block;

@@ -21,6 +21,7 @@ import {
 } from '../../design-system/workflow-states';
 import './arena4-operations.css';
 import { lagosDate, lagosDateTime } from '../../utils/display-time';
+import { plainWords } from '../../utils/plain-words';
 
 /**
  * ARENA 4 — Workforce Administration visibility (read-only).
@@ -31,6 +32,26 @@ import { lagosDate, lagosDateTime } from '../../utils/display-time';
  * ADMINISTRATOR direct-execute routes in the existing Workforce and Role Governance workspaces.
  */
 
+/** Roles that exist in MonieNaija; the list only narrows the search. */
+const STAFF_ROLES = [
+  'SUPER_ADMIN',
+  'ADMINISTRATOR',
+  'FINANCE_PREPARER',
+  'FINANCE_CONTROLLER',
+  'FINANCE_AUDITOR',
+  'OPERATIONS',
+  'COMPLIANCE',
+  'RISK_FRAUD',
+  'CUSTOMER_SERVICE',
+  'AGENT_NETWORK_MANAGER',
+  'TREASURY',
+];
+const STATUS_WORDS: Record<string, string> = {
+  ACTIVE: 'Yes',
+  DISABLED: 'No, switched off',
+  NO_CURRENT_GRANT: 'No role right now',
+  NO_CATALOGUE_GRANT: 'No role yet',
+};
 const DIRECTORY_COLUMNS: StructuredColumn[] = [
   {
     key: 'principalId',
@@ -49,39 +70,43 @@ const DIRECTORY_COLUMNS: StructuredColumn[] = [
       );
     },
   },
-  { key: 'principalType', label: 'Type' },
-  { key: 'accountStatus', label: 'Account status' },
   {
     key: 'roles',
     label: 'Roles',
     render: (value) =>
       Array.isArray(value) && value.length > 0
-        ? value.map((role) => (role as { roleKey?: string }).roleKey ?? '—').join(', ')
+        ? value
+            .map((role) => (role as { roleKey?: string }).roleKey ?? '')
+            .map(plainWords)
+            .join(', ')
         : '—',
   },
   {
     key: 'institutionScope',
-    label: 'Institution scope',
+    label: 'Institution',
     render: (value) => {
       const scope = value as WorkforceDirectoryPage['data'][number]['institutionScope'] | undefined;
       if (!scope) return '—';
       return scope.mode === 'INSTITUTIONS'
         ? `${scope.active.length} institution${scope.active.length === 1 ? '' : 's'}`
-        : 'No active assignment';
+        : 'All of MonieNaija';
     },
   },
-  { key: 'permissionCount', label: 'Permissions' },
-  { key: 'privilegedPermissionCount', label: 'Privileged' },
-  { key: 'activeSessionCount', label: 'Active sessions' },
+  {
+    key: 'accountStatus',
+    label: 'Can sign in',
+    render: (value) => STATUS_WORDS[String(value)] ?? plainWords(String(value)),
+  },
+  { key: 'activeSessionCount', label: 'Signed in now' },
   { key: 'lastSeenAt', label: 'Last seen' },
 ];
 
 const STATUS_OPTIONS = [
-  { value: '', label: 'All account states' },
+  { value: '', label: 'Everyone' },
   { value: 'ACTIVE', label: 'Active' },
   { value: 'DISABLED', label: 'Disabled' },
-  { value: 'NO_CURRENT_GRANT', label: 'No current grant' },
-  { value: 'NO_CATALOGUE_GRANT', label: 'No catalogue grant' },
+  { value: 'NO_CURRENT_GRANT', label: 'No role right now' },
+  { value: 'NO_CATALOGUE_GRANT', label: 'No role yet' },
 ];
 
 const GOVERN_FUNCTIONS = [
@@ -222,17 +247,15 @@ const WorkforceDirectoryWorkspace: React.FC<{
   return (
     <section className="a4-ops" aria-label="Workforce directory">
       <PageHeader
-        breadcrumb={['Administration', 'Workforce directory']}
-        title="Workforce directory"
-        description="Read-only visibility of workforce users, roles, effective permissions, institution restrictions and account status."
+        breadcrumb={['Staff', 'All staff']}
+        title="All staff"
+        description="Everyone who can sign in here, and what they are allowed to do."
       />
 
       <p className="a4-ops__notice" data-testid="a4-workforce-readonly-notice">
-        Read-only. This workspace cannot grant, revoke or elevate any role or function. Supported
-        access changes are handed to Role governance, where the existing server-side maker/checker
-        and ADMINISTRATOR direct-execute controls still decide them.
+        To change what someone can do, open Staff roles.
         {canGovern && onGovernAccess
-          ? ' Open an identity below to continue a governed change with its current roles already in view.'
+          ? ' You can also pick someone below and change their role.'
           : ''}
       </p>
 
@@ -243,11 +266,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
           setApplied((prev) => ({ ...prev, search, roleKey, status, page: 1 }));
         }}
       >
-        <Field
-          label="Search staff member"
-          htmlFor="a4-workforce-search"
-          hint="Search by staff name, email, or username — no need to copy an ID."
-        >
+        <Field label="Find a person" htmlFor="a4-workforce-search" hint="">
           <input
             id="a4-workforce-search"
             type="search"
@@ -256,15 +275,21 @@ const WorkforceDirectoryWorkspace: React.FC<{
             onChange={(event) => setSearch(event.target.value)}
           />
         </Field>
-        <Field label="Role key" htmlFor="a4-workforce-role">
-          <input
+        <Field label="Role" htmlFor="a4-workforce-role">
+          <select
             id="a4-workforce-role"
             value={roleKey}
-            placeholder="e.g. FINANCE_AUDITOR"
-            onChange={(event) => setRoleKey(event.target.value.toUpperCase())}
-          />
+            onChange={(event) => setRoleKey(event.target.value)}
+          >
+            <option value="">Any role</option>
+            {STAFF_ROLES.map((role) => (
+              <option key={role} value={role}>
+                {plainWords(role)}
+              </option>
+            ))}
+          </select>
         </Field>
-        <Field label="Account status" htmlFor="a4-workforce-status">
+        <Field label="Sign-in" htmlFor="a4-workforce-status">
           <select
             id="a4-workforce-status"
             value={status}
@@ -277,23 +302,8 @@ const WorkforceDirectoryWorkspace: React.FC<{
             ))}
           </select>
         </Field>
-        <Field label="Rows per page" htmlFor="a4-workforce-limit">
-          <select
-            id="a4-workforce-limit"
-            value={String(applied.limit)}
-            onChange={(event) => {
-              const nextLimit = Number(event.target.value) || 20;
-              setApplied((prev) => ({ ...prev, page: 1, limit: nextLimit }));
-            }}
-          >
-            <option value="5">5</option>
-            <option value="10">10</option>
-            <option value="20">20</option>
-            <option value="50">50</option>
-          </select>
-        </Field>
         <Button type="submit" variant="primary" disabled={loading}>
-          Apply filters
+          Search
         </Button>
         <Button
           type="button"
@@ -311,13 +321,13 @@ const WorkforceDirectoryWorkspace: React.FC<{
         ) : null}
       </form>
 
-      {loading ? <LoadingState label="Loading workforce directory…" rows={5} /> : null}
+      {loading ? <LoadingState label="Loading staff…" rows={5} /> : null}
 
       {!loading && error ? (
         <div data-testid="a4-workforce-read-error">
           <ErrorState
-            title="Unable to load the workforce directory"
-            description={`${error} Check your connection or sign in again if your session expired, then retry. This failed read is not an empty directory.`}
+            title="The staff list could not be loaded"
+            description={`${error} Check your connection, then try again.`}
             onRetry={() => void load(applied)}
             retryLabel="Retry"
           />
@@ -327,8 +337,8 @@ const WorkforceDirectoryWorkspace: React.FC<{
       {!loading && !error && page && page.total === 0 && !hasActiveFilters ? (
         <div data-testid="a4-workforce-empty-directory">
           <EmptyState
-            title="No staff records visible in your scope"
-            description="The directory read succeeded and returned no staff members in your scope. If your institution assignment has not been granted or was recently revoked, ask a platform administrator to assign or restore your institution scope, then refresh this page."
+            title="No staff to show"
+            description="Your login may not cover any institution yet. Ask the owner."
             action={
               <Button type="button" variant="secondary" onClick={() => void load(applied)}>
                 Refresh
@@ -341,8 +351,8 @@ const WorkforceDirectoryWorkspace: React.FC<{
       {!loading && !error && page && page.total === 0 && hasActiveFilters ? (
         <div data-testid="a4-workforce-no-matches">
           <EmptyState
-            title="No matching staff members"
-            description="The directory read succeeded and no staff members in your scope match the current search or filter criteria. Clear your filters to view everyone in your scope, or ask a platform administrator if you expected staff from another institution."
+            title="Nobody matches"
+            description="Try another name, or clear the search."
             action={
               <Button type="button" variant="secondary" onClick={clearFilters}>
                 Clear filters
@@ -364,8 +374,8 @@ const WorkforceDirectoryWorkspace: React.FC<{
           />
           <div className="a4-ops__pagination">
             <p className="a4-ops__muted" data-testid="a4-workforce-pagination-summary">
-              {page.total} principal{page.total === 1 ? '' : 's'} · page {page.page} of{' '}
-              {page.totalPages || 1} · access mode {page.accessMode}
+              {page.total} {page.total === 1 ? 'person' : 'people'} · Page {page.page} of{' '}
+              {page.totalPages || 1}
             </p>
             <div className="a4-ops__pagination-actions">
               <Button
@@ -419,13 +429,8 @@ const WorkforceDirectoryWorkspace: React.FC<{
             {detail.displayName && detail.displayName !== detail.principalId
               ? detail.displayName
               : detail.principalId}{' '}
-            <span className="a4-ops__pill">{detail.accountStatus}</span>
+            <span className="a4-ops__pill">{plainWords(detail.accountStatus)}</span>
           </h3>
-          {detail.displayName && detail.displayName !== detail.principalId ? (
-            <p className="a4-ops__muted">
-              System identifier: <code>{detail.principalId}</code>
-            </p>
-          ) : null}
           <div
             style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}
           >
@@ -435,7 +440,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
                 onClick={() => onGovernAccess(detail.principalId)}
                 data-testid="a4-govern-access"
               >
-                Govern access changes
+                Change their role
               </Button>
             ) : null}
             <Button
@@ -448,23 +453,19 @@ const WorkforceDirectoryWorkspace: React.FC<{
             </Button>
           </div>
           {!canGovern || !onGovernAccess ? (
-            <p className="a4-ops__muted">
-              Viewing only: changing access requires a role-assignment function
-              (workforce.role.assign, workforce.role.assign_operational, workforce.role.revoke or
-              workforce.role.revoke_operational) plus the authorized initiator role.
-            </p>
+            <p className="a4-ops__muted">Only the owner can change roles.</p>
           ) : null}
           <div className="a4-ops__grid">
             <div className="a4-ops__card">
               <h3>Roles</h3>
               {detail.roles.length === 0 ? (
-                <p className="a4-ops__muted">No catalogue role assignments.</p>
+                <p className="a4-ops__muted">No role yet.</p>
               ) : (
                 <ul>
                   {detail.roles.map((role) => (
                     <li key={`${role.roleKey}-${role.status}`}>
-                      {role.roleKey} — {role.status}
-                      {role.readOnly ? ' (read-only role)' : ''}
+                      {plainWords(role.roleKey)} — {plainWords(role.status).toLowerCase()}
+                      {role.readOnly ? ' (can look, cannot change)' : ''}
                       {role.effectiveFrom && role.effectiveTo
                         ? ` · ${lagosDate(role.effectiveFrom)} → ${lagosDate(role.effectiveTo)}`
                         : ''}
@@ -474,14 +475,12 @@ const WorkforceDirectoryWorkspace: React.FC<{
               )}
             </div>
             <div className="a4-ops__card">
-              <h3>Institution restrictions</h3>
+              <h3>Institution</h3>
               <p className="a4-ops__muted">
                 {detail.institutionScope.mode === 'INSTITUTIONS'
-                  ? 'Scoped to assigned institutions'
-                  : 'No active institution assignment'}
-                {detail.institutionScope.platformFunctionGranted
-                  ? ' · holds the platform attribution function'
-                  : ''}
+                  ? 'Only these:'
+                  : 'Not limited to one institution'}
+                {detail.institutionScope.platformFunctionGranted ? '' : ''}
               </p>
               <ul>
                 {detail.institutionScope.active.map((assignment) => (
@@ -498,14 +497,14 @@ const WorkforceDirectoryWorkspace: React.FC<{
               ) : null}
             </div>
             <div className="a4-ops__card">
-              <h3>Sessions</h3>
+              <h3>Sign-ins</h3>
               {detail.sessions.length === 0 ? (
-                <p className="a4-ops__muted">No recorded sessions.</p>
+                <p className="a4-ops__muted">Never signed in.</p>
               ) : (
                 <ul>
                   {detail.sessions.map((session) => (
                     <li key={session.id}>
-                      {session.status} · {session.assuranceLevel ?? 'assurance unknown'} · last seen{' '}
+                      {plainWords(session.status)} · last seen{' '}
                       {session.lastSeenAt ? lagosDateTime(session.lastSeenAt) : '—'}
                     </li>
                   ))}
@@ -514,40 +513,43 @@ const WorkforceDirectoryWorkspace: React.FC<{
             </div>
           </div>
 
-          <div>
-            <h4>Effective permissions ({detail.effectivePermissions.length})</h4>
-            <table className="a4-ops__table">
-              <thead>
-                <tr>
-                  <th scope="col">Function</th>
-                  <th scope="col">Access</th>
-                  <th scope="col">Domain</th>
-                  <th scope="col">Sensitivity</th>
-                </tr>
-              </thead>
-              <tbody>
-                {detail.effectivePermissions.map((permission) => (
-                  <tr key={`${permission.functionCode}-${permission.accessType}`}>
-                    <td>{permission.functionCode}</td>
-                    <td>{permission.accessType}</td>
-                    <td>{permission.domain}</td>
-                    <td>{permission.sensitivity}</td>
+          <details className="mn-more">
+            <summary>Everything this person can do ({detail.effectivePermissions.length})</summary>
+            <div>
+              <h4>What they can do ({detail.effectivePermissions.length})</h4>
+              <table className="a4-ops__table">
+                <thead>
+                  <tr>
+                    <th scope="col">Function</th>
+                    <th scope="col">Access</th>
+                    <th scope="col">Domain</th>
+                    <th scope="col">Sensitivity</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {detail.effectivePermissions.map((permission) => (
+                    <tr key={`${permission.functionCode}-${permission.accessType}`}>
+                      <td>{permission.functionCode}</td>
+                      <td>{permission.accessType}</td>
+                      <td>{permission.domain}</td>
+                      <td>{permission.sensitivity}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-          <div>
-            <h4>Administrative authorizations</h4>
-            <StructuredKeyValueList
-              data={{
-                count: detail.administrativeAuthorizations.length,
-                functions: detail.administrativeAuthorizations.map((item) => item.functionCode),
-                boundary: detail.boundaries.note,
-              }}
-            />
-          </div>
+            <div>
+              <h4>Sensitive permissions</h4>
+              <StructuredKeyValueList
+                data={{
+                  count: detail.administrativeAuthorizations.length,
+                  functions: detail.administrativeAuthorizations.map((item) => item.functionCode),
+                  boundary: detail.boundaries.note,
+                }}
+              />
+            </div>
+          </details>
         </section>
       ) : null}
     </section>

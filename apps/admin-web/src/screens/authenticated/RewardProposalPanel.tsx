@@ -172,7 +172,7 @@ const ProposalCard: React.FC<{
  * Arena 15 — reward proposal tracking.
  *
  * Two question-shaped lists over one read model:
- *   - "Your reward proposals" answers the maker's question after a reload or a new sign-in:
+ *   - "Your requests" answers the maker's question after a reload or a new sign-in:
  *     which proposal did I raise, where is it now, and which rule did it produce?
  *   - "Reward approval queue" answers the controller's: what is waiting for a decision, what has
  *     been approved but not applied, and what is already applied (with the exact rule + version).
@@ -324,16 +324,11 @@ export const RewardProposalPanel: React.FC<{
     <section className="reward-proposal" aria-labelledby="reward-proposal-heading">
       <div className="commercial-registry__heading">
         <div>
-          <p className="commercial-kicker">PROPOSAL TRACKING</p>
-          <h2 id="reward-proposal-heading">Reward proposals</h2>
-          <p>
-            Every reward rule change is a proposal until a Finance Controller approves it and an
-            authorised controller applies it. This list is the record of that journey; the registry
-            below only ever shows rules that have actually been saved.
-          </p>
+          <h2 id="reward-proposal-heading">Changes waiting for approval</h2>
+          <p>Reward changes you asked for, and whether they were approved. </p>
         </div>
         <Button size="sm" onClick={() => void load()} disabled={loading}>
-          {loading ? 'Refreshing…' : 'Refresh proposals'}
+          {loading ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>
 
@@ -376,10 +371,7 @@ export const RewardProposalPanel: React.FC<{
 
       <div className="reward-proposal__section">
         <h3>Your reward proposals</h3>
-        <p className="reward-proposal__section-note">
-          Scoped by the API to proposals you requested from this workforce identity. Another
-          preparer&rsquo;s proposals are not readable here.
-        </p>
+        <p className="reward-proposal__section-note">Only your own requests show here.</p>
         {loading && own === null && !ownError ? (
           <LoadingState label="Loading your proposals…" rows={3} />
         ) : ownError ? (
@@ -394,10 +386,7 @@ export const RewardProposalPanel: React.FC<{
             />
           )
         ) : own && own.length === 0 ? (
-          <EmptyState
-            title="You have no reward proposals yet"
-            description="The proposal read completed successfully. Use New reward rule to draft one."
-          />
+          <EmptyState title="No requests yet" description="Press New reward rule to make one." />
         ) : (
           <div className="reward-proposal__list">
             {(own ?? []).map((proposal) => (

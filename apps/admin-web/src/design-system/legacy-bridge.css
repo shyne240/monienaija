@@ -180,9 +180,9 @@
 .mn-shell
   .mn-shell__content
   :where(
-    input:not([type='checkbox']):not([type='radio']):not([type='file']):not(
-        [type='range']
-      ):not([type='color']):not([type='hidden']):not([class*='mn-']),
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not(
+        [type='color']
+      ):not([type='hidden']):not([class*='mn-']),
     select:not([class*='mn-']),
     textarea:not([class*='mn-'])
   ) {
@@ -202,9 +202,7 @@
   min-height: 80px;
 }
 
-.mn-shell
-  .mn-shell__content
-  :where(input, select, textarea)::placeholder {
+.mn-shell .mn-shell__content :where(input, select, textarea)::placeholder {
   color: var(--mn-text-muted);
 }
 
@@ -220,18 +218,14 @@
   outline-offset: 1px;
 }
 
-.mn-shell
-  .mn-shell__content
-  :where(input, select, textarea):disabled {
+.mn-shell .mn-shell__content :where(input, select, textarea):disabled {
   border-color: var(--mn-border-subtle);
   background: var(--mn-surface-sunken);
   color: var(--mn-text-muted);
   cursor: not-allowed;
 }
 
-.mn-shell
-  .mn-shell__content
-  :where(input[type='checkbox'], input[type='radio']) {
+.mn-shell .mn-shell__content :where(input[type='checkbox'], input[type='radio']) {
   accent-color: var(--mn-action-primary);
 }
 
@@ -243,9 +237,9 @@
 .mn-shell
   .mn-shell__content
   :where(
-    button:not([class*='mn-']):not([class*='one-']):not([role='tab']):not(
-        [class*='icon']
-      ):not([class*='toggle']):not([class*='close']):not([class*='link']),
+    button:not([class*='mn-']):not([class*='one-']):not([role='tab']):not([class*='icon']):not(
+        [class*='toggle']
+      ):not([class*='close']):not([class*='link']),
     input[type='button'],
     input[type='submit']
   ) {
@@ -309,9 +303,7 @@
   color: var(--mn-action-danger);
 }
 
-.mn-shell
-  .mn-shell__content
-  :where(button:not([class*='mn-'])):focus-visible {
+.mn-shell .mn-shell__content :where(button:not([class*='mn-'])):focus-visible {
   outline: 2px solid var(--mn-focus-ring);
   outline-offset: 2px;
 }
@@ -383,10 +375,7 @@
 
 .mn-shell
   .mn-shell__content
-  :where(
-    [class*='badge'][class*='info'],
-    [class*='chip'][class*='info']
-  ) {
+  :where([class*='badge'][class*='info'], [class*='chip'][class*='info']) {
   background: var(--mn-status-info-bg);
   color: var(--mn-status-info);
 }
@@ -430,9 +419,7 @@
   color: var(--mn-selected-text);
 }
 
-.mn-shell
-  .mn-shell__content
-  :where([role='tab'][aria-selected='true']) {
+.mn-shell .mn-shell__content :where([role='tab'][aria-selected='true']) {
   border-bottom-color: var(--mn-selected-indicator);
   color: var(--mn-selected-text);
 }
@@ -454,15 +441,11 @@
 .mn-shell
   :where(
     [role='dialog']:not([class*='mn-']),
-    [class*='modal']:not([class*='backdrop']):not([class*='__']):not(
-        [class*='mn-']
-      ),
-    [class*='dialog']:not([class*='backdrop']):not([class*='__']):not(
-        [class*='mn-']
-      ),
-    [class*='drawer']:not([class*='backdrop']):not([class*='__']):not(
-        [class*='mn-']
-      ):not([class*='one-'])
+    [class*='modal']:not([class*='backdrop']):not([class*='__']):not([class*='mn-']),
+    [class*='dialog']:not([class*='backdrop']):not([class*='__']):not([class*='mn-']),
+    [class*='drawer']:not([class*='backdrop']):not([class*='__']):not([class*='mn-']):not(
+        [class*='one-']
+      )
   ) {
   border: 1px solid var(--mn-border-subtle);
   border-radius: var(--mn-dialog-radius);

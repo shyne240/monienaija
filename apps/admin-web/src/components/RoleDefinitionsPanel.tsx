@@ -220,11 +220,7 @@ type PendingDecisionReview = {
  * they can never read as progress.
  */
 export type RoleDefinitionReceiptStage =
-  | 'recorded'
-  | 'approved'
-  | 'applied'
-  | 'rejected'
-  | 'failed';
+  'recorded' | 'approved' | 'applied' | 'rejected' | 'failed';
 
 export type RoleDefinitionReceipt = {
   stage: RoleDefinitionReceiptStage;
@@ -603,8 +599,7 @@ export const RoleDefinitionsPanel: React.FC<{
         <div>
           <h2 style={styles.title}>Roles &amp; configured functions</h2>
           <p style={styles.muted}>
-            Define a role from the function catalogue, have it approved by an independent checker,
-            then apply it. Applying a definition does not grant it to anyone.
+            See or change what a role is allowed to do. A second person approves every change.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -614,7 +609,7 @@ export const RoleDefinitionsPanel: React.FC<{
             onClick={() => setOpen((current) => !current)}
             data-testid="rd-open"
           >
-            {open ? 'Hide configurable roles' : 'Open configurable roles'}
+            {open ? 'Hide configurable roles' : 'Open roles'}
           </Button>
           {open ? (
             <Button type="button" variant="secondary" onClick={() => void reload()} disabled={busy}>
@@ -645,12 +640,7 @@ export const RoleDefinitionsPanel: React.FC<{
         </p>
       ) : null}
 
-      {!open ? (
-        <p style={styles.muted} data-testid="rd-closed">
-          Configurable roles are closed. Opening the workspace loads the function catalogue and the
-          current definitions; nothing is requested until you open it.
-        </p>
-      ) : null}
+      {!open ? <p style={styles.muted} data-testid="rd-closed"></p> : null}
       {open && canDefine ? (
         <form style={styles.form} onSubmit={submit} data-testid="role-definition-form">
           <div style={styles.row}>

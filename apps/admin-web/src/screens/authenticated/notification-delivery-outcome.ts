@@ -11,11 +11,7 @@
  */
 
 export type DeliveryStatusClass =
-  | 'ACCEPTED'
-  | 'FAILED'
-  | 'UNKNOWN'
-  | 'TERMINAL_UNCONFIRMED'
-  | 'NOT_ATTEMPTED';
+  'ACCEPTED' | 'FAILED' | 'UNKNOWN' | 'TERMINAL_UNCONFIRMED' | 'NOT_ATTEMPTED';
 
 export interface DeliveryOutcomeView {
   status: string;

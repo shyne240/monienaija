@@ -5,11 +5,13 @@ import { WorkspaceDrawer, WorkspaceFilterTabs } from '../../design-system/Worksp
 import './reconciliation-workspace.css';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
-import { formatMinorUnits } from '../../utils/financial-display';
+import { formatFinancialAmount } from '../../utils/financial-display';
 import { ReconciliationBreaksPanel } from './ReconciliationBreaksPanel';
 import { SettlementReportReconciliationPanel } from './SettlementReportReconciliationPanel';
 import { lagosDateTime } from '../../utils/display-time';
 import { RecordPicker } from '../../components/RecordPicker';
+import { plainWords } from '../../utils/plain-words';
+import { shortReference } from '../../utils/short-reference';
 
 interface ReconciliationCheck {
   name: string;
@@ -217,6 +219,64 @@ const validFinance = (r: any) =>
       ),
   );
 
+const CHECK_WORDS: Record<string, { title: string; ok: string; look: string }> = {
+  wallet_balances_ledger_derived: {
+    title: 'Wallet balances',
+    ok: 'Every balance matches its records, and none is below zero.',
+    look: 'A wallet balance does not match its records.',
+  },
+  wallet_liability_account_ownership: {
+    title: 'Wallet owners',
+    ok: 'Every wallet has one account in the books.',
+    look: 'A wallet has no account, or more than one, in the books.',
+  },
+  journal_balance_integrity: {
+    title: 'Entries balance',
+    ok: 'Money out equals money in on every entry.',
+    look: 'An entry does not balance.',
+  },
+  orphan_ledger_entries: {
+    title: 'Loose lines',
+    ok: 'Every line belongs to an entry.',
+    look: 'A line does not belong to any entry.',
+  },
+  journal_line_account_integrity: {
+    title: 'Accounts exist',
+    ok: 'Every line points to a real account.',
+    look: 'A line points to an account that does not exist.',
+  },
+  completed_payment_journal_integrity: {
+    title: 'Finished payments',
+    ok: 'Every finished payment is in the books.',
+    look: 'A finished payment is not in the books.',
+  },
+  failed_transfer_attempts: {
+    title: 'Failed transfers',
+    ok: 'No failed transfers.',
+    look: 'Some transfers failed. No money moved. See them in Transactions.',
+  },
+  currency_consistency: {
+    title: 'Currency',
+    ok: 'Everything is in the right currency.',
+    look: 'Something is recorded in the wrong currency.',
+  },
+  accounting_unit_consistency: {
+    title: 'Units',
+    ok: 'Every amount uses the same unit.',
+    look: 'An amount uses a different unit.',
+  },
+  verified_inbound_unresolved: {
+    title: 'Money received from banks',
+    ok: 'Everything received has been added to a wallet.',
+    look: 'Money was received but not added to a wallet yet.',
+  },
+  customer_financial_account_binding_integrity: {
+    title: 'Customer account links',
+    ok: 'Every wallet is linked to its customer account record.',
+    look: 'Some wallets are not linked to a customer account record.',
+  },
+};
+
 export const ReconciliationObservabilityScreen: React.FC<{
   /** Open a ledger journal record from an internal reconciliation break. */
   onOpenJournal?: (journalId: string) => void;
@@ -411,17 +471,15 @@ const ReconciliationWorkspace: React.FC<{
   return (
     <div className="mn-operational mn-reconciliation" style={styles.container}>
       <PageHeader
-        breadcrumb={['Finance', 'Independent Reconciliation & Breaks Desk']}
-        eyebrow="Finance and ledger"
-        title="Independent Reconciliation & Breaks Desk"
-        description="Review reported ledger balance conservation, trial balances and reconciliation breaks."
+        breadcrumb={['Finance', 'Money checks']}
+        title="Money checks"
+        description="Check that every wallet and account adds up, and look into anything that does not."
       />
 
       <div style={styles.gapWarning}>
-        <span style={styles.gapTitle}>Internal verification boundaries</span>
+        <span style={styles.gapTitle}>This checks our own books</span>
         <p style={styles.gapText}>
-          These reports check internal ledger and wallet relationships. They do not compare external
-          bank statements or establish settlement with an external provider.
+          It does not compare them with a bank statement. Use Bank balance check for that.
         </p>
       </div>
 
@@ -429,13 +487,11 @@ const ReconciliationWorkspace: React.FC<{
         label="Reconciliation workspaces"
         value={activeTab}
         options={[
-          { value: 'runs', label: 'Run Verification Audits' },
-          { value: 'trial-balance', label: 'General Trial Balance' },
-          { value: 'finance', label: 'Finance Verification & Activity' },
-          { value: 'evidence', label: 'External Evidence & Breaks' },
-          ...(canViewLedger
-            ? [{ value: 'settlement-reports', label: 'Provider Settlement Reports' }]
-            : []),
+          { value: 'runs', label: 'Run a check' },
+          { value: 'trial-balance', label: 'All balances' },
+          { value: 'finance', label: 'Account activity' },
+          { value: 'evidence', label: 'Differences found' },
+          ...(canViewLedger ? [{ value: 'settlement-reports', label: 'Provider reports' }] : []),
         ]}
         onChange={(value) => {
           setSelectedBreak(null);
@@ -460,16 +516,15 @@ const ReconciliationWorkspace: React.FC<{
 
       {activeTab === 'runs' ? (
         <div className="mn-reconciliation__workspace" style={styles.content}>
-          <p className="mn-reconciliation__eyebrow">INTERNAL MATCHING</p>
-          <h2>Verification checks</h2>
-          <p>Generate a point-in-time report of internal checks and binding discrepancies.</p>
+          <h2>Do the books add up?</h2>
+          <p>Add up every wallet and account and show anything that does not match.</p>
           <div style={styles.actionRow}>
             <button
               disabled={runLoading}
               onClick={handleRunReconciliation}
               style={styles.actionBtn}
             >
-              {runLoading ? 'Running Verification...' : 'Execute In-House Reconciliation Match'}
+              {runLoading ? 'Checking…' : 'Run the check now'}
             </button>
           </div>
 
@@ -481,65 +536,53 @@ const ReconciliationWorkspace: React.FC<{
 
           {report && (
             <div style={styles.resultsGrid}>
-              {/* Report Summary */}
-              <div style={styles.summaryCard}>
-                <h4 style={styles.cardTitle}>Run Result Summary</h4>
-                <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Status Outcome:</span>
-                  <span style={report.status === 'PASS' ? styles.passStatus : styles.failStatus}>
-                    {report.status}
-                  </span>
-                </div>
-                <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Audited At:</span>
-                  <span style={styles.metaValue}>{lagosDateTime(report.generatedAt)}</span>
-                </div>
-                <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Bindings Checked:</span>
-                  <span style={styles.metaValue}>{report.binding.summary.bindingsChecked}</span>
-                </div>
-                <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Binding Discrepancies:</span>
-                  <span
-                    style={
-                      report.binding.summary.discrepancies > 0
-                        ? styles.discrepancyCount
-                        : styles.metaValue
-                    }
-                  >
-                    {report.binding.summary.discrepancies}
-                  </span>
-                </div>
+              <div style={styles.summaryCard} role="status">
+                <h3 className="mn-money-result" data-status={report.status}>
+                  {report.status === 'PASS'
+                    ? 'Yes. The books add up.'
+                    : report.status === 'WARNING'
+                      ? 'The books add up. Some things need a look.'
+                      : 'No. Something does not add up.'}
+                </h3>
+                <p>Checked {lagosDateTime(report.generatedAt)}</p>
               </div>
-
-              {/* Checks Checklist */}
               <div style={styles.checksCard}>
-                <h4 style={styles.cardTitle}>System Postings Integrity Checks</h4>
-                <div style={styles.checksList}>
-                  {report.checks.map((c) => (
-                    <div key={c.name} style={styles.checkItem}>
-                      <div className="mn-reconciliation__check-header" style={styles.checkHeader}>
-                        <span className="mn-reconciliation__check-name" style={styles.checkName}>
-                          {c.name}
-                        </span>
+                <h4 style={styles.cardTitle}>What was checked</h4>
+                <ul className="mn-money-checks">
+                  {[...report.checks]
+                    .sort((a, b) => Number(a.status === 'PASS') - Number(b.status === 'PASS'))
+                    .map((c) => (
+                      <li key={c.name}>
+                        <div>
+                          <strong>
+                            {CHECK_WORDS[c.name]?.title ?? plainWords(c.name.toUpperCase())}
+                          </strong>
+                          <span>
+                            {c.status === 'PASS'
+                              ? (CHECK_WORDS[c.name]?.ok ?? c.message)
+                              : (CHECK_WORDS[c.name]?.look ?? c.message)}
+                            {c.status !== 'PASS' && /\b(\d+)\b/.test(c.message)
+                              ? ` (${/\b(\d+)\b/.exec(c.message)![1]} found)`
+                              : ''}
+                          </span>
+                        </div>
                         <span style={c.status === 'PASS' ? styles.passBadge : styles.failBadge}>
-                          {c.status}
+                          {c.status === 'PASS'
+                            ? 'Good'
+                            : c.status === 'WARNING'
+                              ? 'Look'
+                              : 'Problem'}
                         </span>
-                      </div>
-                      <p style={styles.checkMsg}>{c.message}</p>
-                    </div>
-                  ))}
-                </div>
+                      </li>
+                    ))}
+                </ul>
               </div>
 
               {/* Binding Breaks / Discrepancies */}
               <div className="mn-reconciliation__breaks" style={styles.breaksCard}>
-                <h4 style={styles.cardTitle}>Binding Breaks & Discrepancies</h4>
+                <h4 style={styles.cardTitle}>Wallets to look at</h4>
                 {report.binding.discrepancies.length === 0 ? (
-                  <p style={styles.emptyText}>
-                    No binding discrepancies were returned. This does not establish that the books
-                    are balanced; review the reported check statuses and trial balance.
-                  </p>
+                  <p style={styles.emptyText}>Every wallet is linked correctly.</p>
                 ) : (
                   <ScrollRegion
                     label="Binding discrepancies"
@@ -548,28 +591,28 @@ const ReconciliationWorkspace: React.FC<{
                     <table className="mn-reconciliation__breaks-table">
                       <thead>
                         <tr>
-                          <th scope="col">Type</th>
-                          <th scope="col">Severity</th>
-                          <th scope="col">Message</th>
-                          <th scope="col">Owner</th>
+                          <th scope="col">What was found</th>
+                          <th scope="col">How serious</th>
                           <th scope="col">Details</th>
                         </tr>
                       </thead>
                       <tbody>
                         {report.binding.discrepancies.map((d) => (
                           <tr key={d.key}>
-                            <td>{d.type}</td>
+                            <td>
+                              {d.type === 'UNBOUND_FINANCIAL_WALLET'
+                                ? 'A wallet is not linked to a customer account record'
+                                : d.message}
+                            </td>
                             <td>
                               <span
                                 style={
                                   d.severity === 'ERROR' ? styles.errorBadge : styles.warnBadge
                                 }
                               >
-                                {d.severity}
+                                {d.severity === 'ERROR' ? 'Problem' : 'Look'}
                               </span>
                             </td>
-                            <td>{d.message}</td>
-                            <td>{d.owner}</td>
                             <td>
                               <button
                                 type="button"
@@ -592,8 +635,7 @@ const ReconciliationWorkspace: React.FC<{
         </div>
       ) : activeTab === 'trial-balance' ? (
         <div className="mn-reconciliation__workspace" style={styles.content}>
-          <p className="mn-reconciliation__eyebrow">LEDGER TOTALS</p>
-          <h2>Trial balance</h2>
+          <h2>All balances</h2>
           {tbError && (
             <div style={styles.errorBox} role="alert">
               {tbError}
@@ -601,58 +643,54 @@ const ReconciliationWorkspace: React.FC<{
           )}
 
           {tbLoading ? (
-            <p style={styles.loadingText}>Fetching Trial Balance...</p>
+            <p style={styles.loadingText}>Loading…</p>
           ) : (
             tbReport && (
               <div style={styles.tbContainer}>
                 <div style={styles.tbSummary}>
                   <div style={styles.metaRow}>
-                    <span style={styles.metaLabel}>Trial Balance Integrity:</span>
+                    <span style={styles.metaLabel}>Do they match?</span>
                     <span style={tbReport.balanced ? styles.passStatus : styles.failStatus}>
-                      {tbReport.balanced ? 'REPORTED BALANCED' : 'UNBALANCED DISCREPANCY'}
+                      {tbReport.balanced ? 'Yes' : 'No'}
                     </span>
                   </div>
                   <div style={styles.metaRow}>
-                    <span style={styles.metaLabel}>Generated At:</span>
+                    <span style={styles.metaLabel}>Checked:</span>
                     <span style={styles.metaValue}>{lagosDateTime(tbReport.generatedAt)}</span>
                   </div>
                 </div>
 
                 <p>
-                  Reported trial balance compares internal debit and credit totals; it is not
-                  external settlement confirmation.
-                  {tbReport.dimensions.length === 0 &&
-                    ' No dimensions were returned, so this does not establish activity.'}
+                  Money in and money out should be the same.
+                  {tbReport.dimensions.length === 0 && ' Nothing has been recorded yet.'}
                 </p>
-                <h4 style={styles.sectionTitle}>Balance Conservation by Dimension</h4>
+                <h4 style={styles.sectionTitle}>By currency</h4>
                 <div style={styles.dimensionsGrid}>
                   {tbReport.dimensions.map((dim) => (
                     <div key={`${dim.currency}:${dim.accountingUnit}`} style={styles.dimensionCard}>
                       <div style={styles.dimHeader}>
-                        <span style={styles.dimName}>
-                          {dim.currency} / {dim.accountingUnit}
-                        </span>
+                        <span style={styles.dimName}>{dim.currency}</span>
                         <span style={dim.balanced ? styles.passBadge : styles.failBadge}>
-                          {dim.balanced ? 'BALANCED' : 'BREAK'}
+                          {dim.balanced ? 'Match' : 'Do not match'}
                         </span>
                       </div>
                       <div style={styles.metaRow}>
-                        <span style={styles.metaLabel}>Total Debits:</span>
+                        <span style={styles.metaLabel}>Total out (debit):</span>
                         <span style={styles.metaValue}>
-                          {formatMinorUnits(dim.totalDebitsMinor, dim.currency)}
+                          {formatFinancialAmount(dim.totalDebitsMinor, dim.currency)}
                         </span>
                       </div>
                       <div style={styles.metaRow}>
-                        <span style={styles.metaLabel}>Total Credits:</span>
+                        <span style={styles.metaLabel}>Total in (credit):</span>
                         <span style={styles.metaValue}>
-                          {formatMinorUnits(dim.totalCreditsMinor, dim.currency)}
+                          {formatFinancialAmount(dim.totalCreditsMinor, dim.currency)}
                         </span>
                       </div>
                     </div>
                   ))}
                 </div>
 
-                <h4 style={styles.sectionTitle}>Chart of Accounts Trial Balance</h4>
+                <h4 style={styles.sectionTitle}>Every account</h4>
                 <div
                   style={styles.tableWrapper}
                   role="region"
@@ -665,27 +703,27 @@ const ReconciliationWorkspace: React.FC<{
                         <th style={styles.th}>Code</th>
                         <th style={styles.th}>Account Name</th>
                         <th style={styles.th}>Type</th>
-                        <th style={styles.th}>Currency / accounting unit</th>
-                        <th style={styles.th}>Total Debits</th>
-                        <th style={styles.th}>Total Credits</th>
-                        <th style={styles.th}>Closing Balance</th>
+                        <th style={styles.th}>Currency</th>
+                        <th style={styles.th}>Debit</th>
+                        <th style={styles.th}>Credit</th>
+                        <th style={styles.th}>Balance</th>
                         <th style={styles.th}>Activity</th>
                       </tr>
                     </thead>
                     <tbody>
                       {tbReport.rows.map((r) => (
                         <tr key={r.accountId} style={styles.tableRow}>
-                          <td style={styles.tdCode}>{r.accountCode}</td>
-                          <td style={styles.td}>{r.accountName}</td>
-                          <td style={styles.td}>{r.accountType}</td>
+                          <td style={styles.tdCode} title={r.accountCode}>
+                            {shortReference(r.accountCode)}
+                          </td>
+                          <td style={styles.td}>{shortReference(r.accountName)}</td>
+                          <td style={styles.td}>{plainWords(r.accountType)}</td>
+                          <td style={styles.td}>{r.currency}</td>
                           <td style={styles.td}>
-                            {r.currency} / {r.accountingUnit}
+                            {formatFinancialAmount(r.totalDebitsMinor, r.currency)}
                           </td>
                           <td style={styles.td}>
-                            {formatMinorUnits(r.totalDebitsMinor, r.currency)}
-                          </td>
-                          <td style={styles.td}>
-                            {formatMinorUnits(r.totalCreditsMinor, r.currency)}
+                            {formatFinancialAmount(r.totalCreditsMinor, r.currency)}
                           </td>
                           <td
                             style={{
@@ -694,7 +732,7 @@ const ReconciliationWorkspace: React.FC<{
                               color: 'var(--mn-action-primary, #0b624a)',
                             }}
                           >
-                            {formatMinorUnits(r.balanceMinor, r.currency)}
+                            {formatFinancialAmount(r.balanceMinor, r.currency)}
                           </td>
                           <td style={styles.td}>
                             <button
@@ -738,7 +776,6 @@ const ReconciliationWorkspace: React.FC<{
         />
       ) : (
         <div className="mn-reconciliation__workspace" style={styles.content}>
-          <p className="mn-reconciliation__eyebrow">FINANCE SIGNALS</p>
           <h2>Finance verification and activity</h2>
           <div style={styles.actionRow}>
             <button
@@ -813,7 +850,7 @@ const ReconciliationWorkspace: React.FC<{
                       ASSET ({item.currency}/{item.accountingUnit}):
                     </span>
                     <span style={styles.metaValue}>
-                      {formatMinorUnits(item.totalBalanceMinor, item.currency)}
+                      {formatFinancialAmount(item.totalBalanceMinor, item.currency)}
                     </span>
                   </div>
                 ))}
@@ -827,7 +864,7 @@ const ReconciliationWorkspace: React.FC<{
                       LIABILITY ({item.currency}/{item.accountingUnit}):
                     </span>
                     <span style={styles.metaValue}>
-                      {formatMinorUnits(item.totalBalanceMinor, item.currency)}
+                      {formatFinancialAmount(item.totalBalanceMinor, item.currency)}
                     </span>
                   </div>
                 ))}
@@ -837,7 +874,7 @@ const ReconciliationWorkspace: React.FC<{
 
           <div style={{ ...styles.summaryCard, marginTop: 20 }}>
             <h4 ref={activityHeading} tabIndex={-1} style={styles.cardTitle}>
-              Account Activity Inspector
+              Look at one account
             </h4>
             <div
               style={{
@@ -865,7 +902,7 @@ const ReconciliationWorkspace: React.FC<{
                 onClick={() => void handleInspectAccountActivity()}
                 style={styles.actionBtn}
               >
-                {activityLoading ? 'Loading Activity...' : 'Load Account Activity'}
+                {activityLoading ? 'Loading…' : 'Show activity'}
               </button>
             </div>
             {activityError && (
@@ -875,7 +912,7 @@ const ReconciliationWorkspace: React.FC<{
             )}
             {accountActivityRows &&
               (accountActivityRows.length === 0 ? (
-                <p style={styles.emptyText}>No ledger activity returned for this account.</p>
+                <p style={styles.emptyText}>Nothing has happened on this account yet.</p>
               ) : (
                 <div
                   style={styles.tableWrapper}
@@ -906,13 +943,13 @@ const ReconciliationWorkspace: React.FC<{
                             {row.currency} / {row.accountingUnit}
                           </td>
                           <td style={styles.td}>
-                            {formatMinorUnits(row.totalDebitsMinor, row.currency)}
+                            {formatFinancialAmount(row.totalDebitsMinor, row.currency)}
                           </td>
                           <td style={styles.td}>
-                            {formatMinorUnits(row.totalCreditsMinor, row.currency)}
+                            {formatFinancialAmount(row.totalCreditsMinor, row.currency)}
                           </td>
                           <td style={styles.td}>
-                            {formatMinorUnits(row.balanceMinor, row.currency)}
+                            {formatFinancialAmount(row.balanceMinor, row.currency)}
                           </td>
                           <td style={styles.td}>
                             {row.lastActivityAt ? lagosDateTime(row.lastActivityAt) : '—'}
@@ -934,7 +971,6 @@ const ReconciliationWorkspace: React.FC<{
         >
           <header className="mn-reconciliation__drawer-header">
             <div>
-              <p className="mn-reconciliation__eyebrow">INTERNAL VERIFICATION</p>
               <h2>Binding discrepancy</h2>
             </div>
             <button
@@ -1100,7 +1136,7 @@ const styles = {
   },
   resultsGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+    gridTemplateColumns: 'minmax(0, 1fr)',
     gap: '20px',
   },
   summaryCard: {

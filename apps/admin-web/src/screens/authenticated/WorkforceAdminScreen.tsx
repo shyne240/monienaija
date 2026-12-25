@@ -21,6 +21,8 @@ import {
   StructuredColumn,
   StructuredRecordTable,
 } from '../../components/StructuredData';
+import { plainWords } from '../../utils/plain-words';
+import { RecordPicker } from '../../components/RecordPicker';
 
 interface WorkforceOverview {
   activeWorkforceHeadcount?: number;
@@ -81,8 +83,8 @@ export const isSingleTokenInput = (value: string): boolean =>
   value.trim().length > 0 && !hasControlOrSpace(value.trim());
 
 const ROLE_COLUMNS: StructuredColumn[] = [
-  { key: 'roleKey', label: 'Role' },
-  { key: 'count', label: 'Active assignments' },
+  { key: 'roleKey', label: 'Role', render: (value) => plainWords(String(value ?? '')) },
+  { key: 'count', label: 'People' },
 ];
 
 export const WorkforceAdminScreen: React.FC<{
@@ -156,6 +158,7 @@ const WorkforceWorkspace: React.FC<{
   const [createErr, setCreateErr] = useState('');
   const [createLoading, setCreateLoading] = useState(false);
   const [disableUserId, setDisableUserId] = useState('');
+  const [disableName, setDisableName] = useState('');
   const [disableReason, setDisableReason] = useState('');
   const [disableRes, setDisableRes] = useState('');
   const [disableErr, setDisableErr] = useState('');
@@ -247,7 +250,7 @@ const WorkforceWorkspace: React.FC<{
     setCreateRes('');
     setCreateErr('');
     if (!createUsername.trim()) {
-      setCreateErr('Support username is required.');
+      setCreateErr('Enter their email first.');
       return;
     }
     if (!isSingleTokenInput(createUsername)) {
@@ -305,7 +308,7 @@ const WorkforceWorkspace: React.FC<{
     setDisableRes('');
     setDisableErr('');
     if (!disableUserId.trim()) {
-      setDisableErr('Support user ID is required.');
+      setDisableErr('Choose the person first.');
       return;
     }
     if (!isSingleTokenInput(disableUserId)) {
@@ -390,18 +393,15 @@ const WorkforceWorkspace: React.FC<{
   return (
     <div className="mn-operational mn-workforce workforce-redesign" style={wrap}>
       <PageHeader
-        breadcrumb={['Administration', 'Workforce access']}
-        eyebrow="Workforce and governance"
-        title="Workforce Overview & Support Provisioning"
-        description="Review the workforce summary and manage SUPPORT identities according to your function grants."
+        breadcrumb={['Staff', 'Support staff']}
+        title="Support staff"
+        description="Create and switch off logins for the support team."
       />
       {onOpenDirectory && (canViewOverview || canCreateSupportUser) ? (
-        <p className="workforce-redesign__directory-link">
-          To find a specific workforce identity, its current roles, effective permissions and
-          institution restrictions, open the read-only workforce directory.{' '}
-          <Button variant="secondary" onClick={onOpenDirectory}>
-            Open workforce directory
-          </Button>
+        <p>
+          <button type="button" className="mn-btn mn-btn--secondary" onClick={onOpenDirectory}>
+            See all staff
+          </button>
         </p>
       ) : null}
       {uncertain && (
@@ -422,17 +422,11 @@ const WorkforceWorkspace: React.FC<{
           }
         />
       )}
-      <div className="workforce-redesign__boundary" role="note">
-        <strong>Access controls</strong>
-        <span>
-          Workforce metrics are read-only. SUPPORT provisioning and disabling are separate
-          permission-gated actions; no enable action is available here.
-        </span>
-      </div>
+
       <nav className="workforce-redesign__nav" aria-label="Workforce workspace sections">
         {canViewOverview && <a href="#workforce-overview">Overview</a>}
-        {canCreateSupportUser && <a href="#workforce-provision">Provision SUPPORT</a>}
-        {canSuspendSupportUser && <a href="#workforce-disable">Disable SUPPORT</a>}
+        {canCreateSupportUser && <a href="#workforce-provision">Add someone</a>}
+        {canSuspendSupportUser && <a href="#workforce-disable">Switch off a login</a>}
       </nav>
       {canViewOverview && (
         <section
@@ -442,9 +436,8 @@ const WorkforceWorkspace: React.FC<{
         >
           <div className="workforce-redesign__heading">
             <div>
-              <p className="workforce-redesign__eyebrow">READ-ONLY SUMMARY</p>
-              <h2>Workforce Overview</h2>
-              <p>Current workforce dashboard figures returned by the service.</p>
+              <h2>Staff at a glance</h2>
+              <p>Numbers right now.</p>
             </div>
             <Button size="sm" onClick={() => void fetchOverview()} disabled={loading}>
               {loading ? 'Loading…' : 'Refresh'}
@@ -463,24 +456,20 @@ const WorkforceWorkspace: React.FC<{
             <>
               <div className="workforce-redesign__stats">
                 <div>
-                  <span>Active workforce headcount</span>
+                  <span>Staff</span>
                   <strong>{overview.activeWorkforceHeadcount ?? 'Not returned'}</strong>
                 </div>
                 <div>
-                  <span>Active sessions</span>
+                  <span>Signed in now</span>
                   <strong>{overview.activeSessionCount ?? 'Not returned'}</strong>
                 </div>
               </div>
               <div className="workforce-redesign__distribution-heading">
                 <div>
-                  <h3 className="workforce-redesign__subheading">Active role distribution</h3>
-                  <p>
-                    Filter the role totals returned by this overview. Counts are assignments, not a
-                    workforce directory.
-                  </p>
+                  <h3 className="workforce-redesign__subheading">Staff in each role</h3>
                 </div>
                 <label>
-                  Search returned roles
+                  Find a role
                   <input
                     value={roleSearch}
                     onChange={(event) => setRoleSearch(event.target.value)}
@@ -490,7 +479,7 @@ const WorkforceWorkspace: React.FC<{
                 </label>
               </div>
               <p className="workforce-redesign__result-count" role="status">
-                {roleRows.length} of {overview.roleDistribution?.length ?? 0} returned roles shown
+                {roleRows.length} of {overview.roleDistribution?.length ?? 0} shown
               </p>
               {overview.activeWorkforceHeadcount === undefined ||
               overview.activeSessionCount === undefined ? (
@@ -528,16 +517,12 @@ const WorkforceWorkspace: React.FC<{
           <section
             id="workforce-provision"
             className="workforce-redesign__panel"
-            aria-label="Provision SUPPORT workforce user"
+            aria-label="Add a support person"
           >
             <div className="workforce-redesign__heading">
               <div>
-                <p className="workforce-redesign__eyebrow">PROVISIONING</p>
-                <h2>Provision SUPPORT workforce user</h2>
-                <p>
-                  Creates a SUPPORT-type identity. The temporary password is shown once and must be
-                  delivered out-of-band.
-                </p>
+                <h2>Add a support person</h2>
+                <p>The first password is shown once. Give it to them in person or by phone.</p>
               </div>
             </div>
             {createUsername.trim() && !createRes ? (
@@ -545,7 +530,7 @@ const WorkforceWorkspace: React.FC<{
             ) : null}
             <form onSubmit={handleCreate} className="workforce-redesign__form">
               <label>
-                Support username or email
+                Their email
                 <input
                   disabled={
                     workforceBusy ||
@@ -555,7 +540,7 @@ const WorkforceWorkspace: React.FC<{
                   }
                   value={createUsername}
                   onChange={(event) => setCreateUsername(event.target.value)}
-                  placeholder="Support username or email"
+                  placeholder="name@monienaija.com.ng"
                 />
               </label>
               <Button
@@ -569,35 +554,27 @@ const WorkforceWorkspace: React.FC<{
                   !createUsername.trim()
                 }
               >
-                {createLoading ? 'Creating…' : 'Create SUPPORT User'}
+                {createLoading ? 'Creating…' : 'Create login'}
               </Button>
             </form>
             {createRes && (
               <div className="workforce-redesign__credential" role="status">
-                <strong>One-time credential</strong>
+                <strong>First password</strong>
                 <p>{createRes}</p>
-                <p>
-                  There is no credential retrieval flow. Dismiss only after recording it securely.
-                </p>
+                <p>It will not be shown again. Pass it on before you close this.</p>
                 <Button
                   size="sm"
                   onClick={() => {
-                    if (
-                      window.confirm(
-                        'Dismiss this one-time credential? It may not be retrievable again.',
-                      )
-                    )
+                    if (window.confirm('Close this? The password will not be shown again.'))
                       setCreateRes('');
                   }}
                 >
-                  Dismiss credential
+                  I have passed it on
                 </Button>
               </div>
             )}
-            {createErr === 'Support username is required.' ? (
-              <ValidationState
-                issues={[{ field: 'Support username or email', message: createErr }]}
-              />
+            {createErr === 'Enter their email first.' ? (
+              <ValidationState issues={[{ field: 'Their email', message: createErr }]} />
             ) : createErr ? (
               <div
                 className="workforce-redesign__state workforce-redesign__state--error"
@@ -606,46 +583,40 @@ const WorkforceWorkspace: React.FC<{
                 {createErr}
               </div>
             ) : null}
-            <p className="workforce-redesign__hint">
-              SUPPORT cannot self-provision; the backend requires <code>workforce.user.create</code>
-              .
-            </p>
           </section>
         )}
         {canSuspendSupportUser && (
           <section
             id="workforce-disable"
             className="workforce-redesign__panel"
-            aria-label="Disable SUPPORT workforce user"
+            aria-label="Switch off a support login"
           >
             <div className="workforce-redesign__heading">
               <div>
-                <p className="workforce-redesign__eyebrow">ACCESS CONTROL</p>
-                <h2>Disable SUPPORT workforce user</h2>
-                <p>
-                  Use the ID returned during provisioning or from an authorized workforce record.
-                  There is no workforce-user list route here.
-                </p>
+                <h2>Switch off a login</h2>
+                <p>Find the person, then switch off their login.</p>
               </div>
             </div>
             {(disableUserId.trim() || disableReason.trim()) && !pendingDisable ? (
               <UnsavedState description="Disable details entered but not yet submitted." />
             ) : null}
             <form onSubmit={handleDisable} className="workforce-redesign__form">
-              <label>
-                Support user ID
-                <input
-                  disabled={
-                    workforceBusy ||
-                    Boolean(uncertain) ||
-                    Boolean(createRes) ||
-                    Boolean(pendingDisable)
-                  }
-                  value={disableUserId}
-                  onChange={(event) => setDisableUserId(event.target.value)}
-                  placeholder="SUPPORT user ID"
-                />
-              </label>
+              <RecordPicker
+                kind="staff"
+                id="disable-support-person"
+                label="Support person"
+                value={disableUserId}
+                onChange={(id, option) => {
+                  setDisableUserId(id);
+                  setDisableName(option ? option.title : '');
+                }}
+                disabled={
+                  workforceBusy ||
+                  Boolean(uncertain) ||
+                  Boolean(createRes) ||
+                  Boolean(pendingDisable)
+                }
+              />
               <label>
                 Reason (optional)
                 <input
@@ -657,7 +628,7 @@ const WorkforceWorkspace: React.FC<{
                   }
                   value={disableReason}
                   onChange={(event) => setDisableReason(event.target.value)}
-                  placeholder="Reason for disabling access"
+                  placeholder="For example, left the company"
                 />
               </label>
               <Button
@@ -672,7 +643,7 @@ const WorkforceWorkspace: React.FC<{
                   !disableUserId.trim()
                 }
               >
-                {disableLoading ? 'Disabling…' : 'Disable SUPPORT User'}
+                {disableLoading ? 'Switching off…' : 'Switch off login'}
               </Button>
             </form>
             {disableRes && (
@@ -683,8 +654,8 @@ const WorkforceWorkspace: React.FC<{
                 {disableRes}
               </div>
             )}
-            {disableErr === 'Support user ID is required.' ? (
-              <ValidationState issues={[{ field: 'Support user ID', message: disableErr }]} />
+            {disableErr === 'Choose the person first.' ? (
+              <ValidationState issues={[{ field: 'Support person', message: disableErr }]} />
             ) : disableErr ? (
               <div
                 className="workforce-redesign__state workforce-redesign__state--error"
@@ -693,10 +664,6 @@ const WorkforceWorkspace: React.FC<{
                 {disableErr}
               </div>
             ) : null}
-            <p className="workforce-redesign__hint">
-              No enable action is shown: the existing enable endpoint has no matching catalogue
-              function. The screen does not add a guessed permission.
-            </p>
           </section>
         )}
       </div>
@@ -711,18 +678,15 @@ const WorkforceWorkspace: React.FC<{
             tabIndex={-1}
             className="workforce-redesign__dialog"
           >
-            <p className="workforce-redesign__eyebrow">REVIEW ACCESS CHANGE</p>
-            <h2 id="disable-support-title">Disable SUPPORT user?</h2>
+            <h2 id="disable-support-title">Switch off this login?</h2>
             <p id="disable-support-description">
-              This disables the selected SUPPORT user. No enable action is available in this
-              console. Review the identity before confirming.
+              They will be signed out and cannot sign in again. It cannot be switched back on from
+              here.
             </p>
             <dl>
               <div>
-                <dt>Support user ID</dt>
-                <dd>
-                  <code>{pendingDisable.id}</code>
-                </dd>
+                <dt>Support person</dt>
+                <dd>{disableName || pendingDisable.id}</dd>
               </div>
               <div>
                 <dt>Reason</dt>
@@ -738,7 +702,7 @@ const WorkforceWorkspace: React.FC<{
                 onClick={() => void confirmDisable()}
                 disabled={disableLoading}
               >
-                {disableLoading ? 'Disabling…' : 'Confirm disable'}
+                {disableLoading ? 'Switching off…' : 'Yes, switch it off'}
               </Button>
             </div>
           </section>

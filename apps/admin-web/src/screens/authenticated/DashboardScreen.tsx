@@ -96,6 +96,9 @@ function validDashboard(value: unknown): value is ResolvedDashboard {
   );
 }
 
+const isAboutLogin = (widget: { widgetKey: string }) =>
+  /identity|entitlement|session/.test(widget.widgetKey);
+
 export const DashboardScreen: React.FC<DashboardScreenProps> = (props) => {
   const { principal, sessionId } = useAuthStore();
   if (!principal) return null;
@@ -173,9 +176,8 @@ const DashboardWorkspace: React.FC<DashboardScreenProps> = ({
       <header className="one-dashboard-header">
         <div>
           <h1>Welcome back, {role}</h1>
-          <p>Here's what's happening across your authorized workspace.</p>
+          <p>Here is what is happening at MonieNaija today.</p>
         </div>
-        <span>Operations overview</span>
       </header>
       {loading && (
         <div className="one-dashboard-state" role="status">
@@ -199,8 +201,8 @@ const DashboardWorkspace: React.FC<DashboardScreenProps> = ({
           )}
           {has('transaction-summary') && (
             <OneSummaryCards
-              canAgents={has('agent-lifecycle-summary') && principal.scopes.includes('agent.view')}
-              agentNotConfigured={!isPlaced('agent-lifecycle-summary')}
+              canAgents={principal.scopes.includes('agent.view')}
+              agentNotConfigured={false}
               canCustomers={principal.scopes.includes('customer.view')}
             />
           )}
@@ -270,17 +272,28 @@ const DashboardWorkspace: React.FC<DashboardScreenProps> = ({
             )}
           </div>
           {remainingWidgets
-            .filter((widget) => widget.widgetKey !== 'notification-delivery-exceptions')
+            .filter(
+              (widget) =>
+                widget.widgetKey !== 'notification-delivery-exceptions' && !isAboutLogin(widget),
+            )
             .map((widget) => (
               <div className="one-dashboard-widget" key={widget.widgetKey}>
                 <WidgetRenderer widget={widget} onOpenView={openView} canOpenView={canOpenView} />
               </div>
             ))}
+          {remainingWidgets.some(isAboutLogin) && (
+            <details className="mn-more">
+              <summary>About your login</summary>
+              {remainingWidgets.filter(isAboutLogin).map((widget) => (
+                <div className="one-dashboard-widget" key={widget.widgetKey}>
+                  <WidgetRenderer widget={widget} onOpenView={openView} canOpenView={canOpenView} />
+                </div>
+              ))}
+            </details>
+          )}
           {!dashboard.widgets.length && (
             <p className="one-dashboard-state">
-              No widgets are configured for your current dashboard template. Your session still has
-              its own identity and entitlement tiles available; ask a dashboard administrator to
-              assign a template for operational data.
+              Nothing has been put on your dashboard yet. Ask the owner to choose what you see.
             </p>
           )}
         </>

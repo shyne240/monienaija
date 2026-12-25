@@ -240,6 +240,8 @@ export interface AuditInspectionPage {
   data: Array<{
     id: string;
     actor: string;
+    actorName?: string | null;
+    aboutName?: string | null;
     action: string;
     entityType: string;
     entityId: string;
@@ -702,6 +704,8 @@ export const Arena4OperationsApi = {
     from?: string;
     to?: string;
     page?: number;
+    person?: string;
+    actionsOnly?: string;
     limit?: number;
   }): Promise<AuditInspectionPage> {
     return ApiClient.get<AuditInspectionPage>(

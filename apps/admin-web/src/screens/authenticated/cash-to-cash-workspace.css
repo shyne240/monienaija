@@ -1,66 +1,330 @@
-.mn-c2c { color: var(--mn-text-primary); }
-.mn-c2c__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.mn-c2c__hint { color: var(--mn-text-secondary); font-size: 13px; }
-.mn-c2c :is(button, input, select) { min-height: 40px; min-width: 0; }
-.mn-c2c :is(code, dd, [role="alert"], [role="status"]) { overflow-wrap: anywhere; }
-.mn-c2c dt { font-size: 12px; font-weight: 650; color: var(--mn-text-secondary); }
-.mn-c2c dd { margin: 4px 0 0; }
-.mn-c2c table th, .mn-c2c table td { padding: 9px 10px; border-bottom: 1px solid var(--mn-border-subtle); vertical-align: top; text-align: left; }
-.mn-c2c table th { color: var(--mn-text-secondary); background: var(--mn-surface-sunken); }
-@media (max-width: 600px) { .mn-c2c form label { flex: 1 1 100%; } }
-.mn-c2c__investigation { margin-top:20px; padding:clamp(16px,2.5vw,24px); background:#fff; border:1px solid #d7e5da; border-radius:14px; box-shadow:0 4px 20px #183b2810; }
-.mn-c2c__section-header { padding-bottom:12px; border-bottom:1px solid #e1ebe4; }
-.mn-c2c__section-header p { margin:0 0 5px; color:#386b53; font-size:11px; font-weight:800; letter-spacing:.1em; }
-.mn-c2c__section-header h2 { margin:0 0 5px; color:#103a2b; font-size:20px; }
-.mn-c2c__section-header span { color:#496157; font-size:13px; }
-.mn-c2c__applied { color:#355849; padding:10px 12px; background:#f0f7f2; border-radius:8px; font-size:13px; overflow-wrap:anywhere; }
-.mn-c2c__receipt { box-shadow:0 4px 20px #183b2810; }
-.mn-c2c__receipt h3:focus-visible { outline:2px solid var(--mn-focus-ring); outline-offset:3px; }
+.mn-c2c {
+  color: var(--mn-text-primary);
+}
+.mn-c2c__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mn-c2c__hint {
+  color: var(--mn-text-secondary);
+  font-size: 13px;
+}
+.mn-c2c :is(button, input, select) {
+  min-height: 40px;
+  min-width: 0;
+}
+.mn-c2c :is(code, dd, [role='alert'], [role='status']) {
+  overflow-wrap: anywhere;
+}
+.mn-c2c dt {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--mn-text-secondary);
+}
+.mn-c2c dd {
+  margin: 4px 0 0;
+}
+.mn-c2c table th,
+.mn-c2c table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--mn-border-subtle);
+  vertical-align: top;
+  text-align: left;
+}
+.mn-c2c table th {
+  color: var(--mn-text-secondary);
+  background: var(--mn-surface-sunken);
+}
+@media (max-width: 600px) {
+  .mn-c2c form label {
+    flex: 1 1 100%;
+  }
+}
+.mn-c2c__investigation {
+  margin-top: 20px;
+  padding: clamp(16px, 2.5vw, 24px);
+  background: #fff;
+  border: 1px solid #d7e5da;
+  border-radius: 14px;
+  box-shadow: 0 4px 20px #183b2810;
+}
+.mn-c2c__section-header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e1ebe4;
+}
+.mn-c2c__section-header p {
+  margin: 0 0 5px;
+  color: #386b53;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.mn-c2c__section-header h2 {
+  margin: 0 0 5px;
+  color: #103a2b;
+  font-size: 20px;
+}
+.mn-c2c__section-header span {
+  color: #496157;
+  font-size: 13px;
+}
+.mn-c2c__applied {
+  color: #355849;
+  padding: 10px 12px;
+  background: #f0f7f2;
+  border-radius: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.mn-c2c__receipt {
+  box-shadow: 0 4px 20px #183b2810;
+}
+.mn-c2c__receipt h3:focus-visible {
+  outline: 2px solid var(--mn-focus-ring);
+  outline-offset: 3px;
+}
 /* Directory-aligned status selection and a contextual receipt surface. */
-.mn-c2c__investigation { padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
-.mn-c2c__section-header { border:0; }
-.mn-c2c__investigation .one-workspace-filter-tabs { margin:10px 0 16px; }
-.mn-c2c__investigation form { padding:0!important; border:0!important; background:transparent!important; }
-.mn-c2c [aria-label="Cash-to-cash transfers"] th:last-child,.mn-c2c [aria-label="Cash-to-cash transfers"] td:last-child { position:sticky; right:0; z-index:1; box-shadow:-3px 0 6px #18382b0d; }
-.mn-c2c [aria-label="Cash-to-cash transfers"] td:last-child { background:#fff; }
-.mn-c2c__receipt { box-shadow:none; overflow-wrap:anywhere; }
-.mn-c2c__receipt dl { grid-template-columns:minmax(0,1fr)!important; }
-.mn-c2c__receipt dl>div { padding:10px 12px; border-bottom:1px solid #e4ece6; }
-.mn-c2c__receipt button:focus-visible { outline:3px solid #2179bf; outline-offset:2px; }
-@media(max-width:600px){.mn-c2c__receipt{padding:20px!important}}
-.mn-c2c__receipt-header { position:sticky; top:-24px; z-index:2; background:#fff; padding:12px 0; }
-.mn-c2c__receipt-header button { flex:none; white-space:nowrap; }
-.mn-c2c__receipt [aria-label="Journal lines"] table { min-width:450px; }
-@media(max-width:600px){.mn-c2c__receipt-header{top:-20px}}
+.mn-c2c__investigation {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mn-c2c__section-header {
+  border: 0;
+}
+.mn-c2c__investigation .one-workspace-filter-tabs {
+  margin: 10px 0 16px;
+}
+.mn-c2c__investigation form {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.mn-c2c [aria-label='Cash-to-cash transfers'] th:last-child,
+.mn-c2c [aria-label='Cash-to-cash transfers'] td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  box-shadow: -3px 0 6px #18382b0d;
+}
+.mn-c2c [aria-label='Cash-to-cash transfers'] td:last-child {
+  background: #fff;
+}
+.mn-c2c__receipt {
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.mn-c2c__receipt dl {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.mn-c2c__receipt dl > div {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e4ece6;
+}
+.mn-c2c__receipt button:focus-visible {
+  outline: 3px solid #2179bf;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .mn-c2c__receipt {
+    padding: 20px !important;
+  }
+}
+.mn-c2c__receipt-header {
+  position: sticky;
+  top: -24px;
+  z-index: 2;
+  background: #fff;
+  padding: 12px 0;
+}
+.mn-c2c__receipt-header button {
+  flex: none;
+  white-space: nowrap;
+}
+.mn-c2c__receipt [aria-label='Journal lines'] table {
+  min-width: 450px;
+}
+@media (max-width: 600px) {
+  .mn-c2c__receipt-header {
+    top: -20px;
+  }
+}
 
 /* F05 — KPI strip, transfers card and the investigation-only note. */
-.mn-c2c__kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:14px; margin:18px 0 14px; }
-.mn-c2c__kpi { background:#fff; border:1px solid #d7e5da; border-radius:12px; padding:16px 18px; display:flex; flex-direction:column; gap:6px; box-shadow:0 2px 12px #183b280a; }
-.mn-c2c__kpi-label { font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#386b53; }
-.mn-c2c__kpi-value { font-size:24px; font-weight:800; color:#103a2b; line-height:1.1; }
-.mn-c2c__kpi-sub { font-size:12px; color:#52655f; }
-.mn-c2c__kpi-note { margin:0 0 12px; padding:10px 12px; border:1px solid #e6c27a; border-radius:8px; background:#fff6e0; color:#6f4600; font-size:13px; }
-.mn-c2c__kpi-details { margin:0 0 14px; }
-.mn-c2c__kpi-details summary { cursor:pointer; font-size:13px; font-weight:700; color:#386b53; }
-.mn-c2c__transfers { background:#fff; border:1px solid #d7e5da; border-radius:12px; padding:18px 20px; box-shadow:0 2px 12px #183b280a; }
-.mn-c2c__transfers-title { margin:0 0 12px; font-size:16px; color:#103a2b; }
-.mn-c2c__investigation-note { margin-top:14px; padding:12px 14px; border-radius:8px; background:#eef4fb; border:1px solid #b9d2ec; color:#1d3f60; font-size:13px; line-height:1.5; }
-.mn-c2c__investigation-note p { margin:4px 0 0; font-size:12px; }
-.mn-c2c__beneficiary { display:block; margin-top:2px; font-size:11px; color:#52655f; }
+.mn-c2c__kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+  margin: 18px 0 14px;
+}
+.mn-c2c__kpi {
+  background: #fff;
+  border: 1px solid #d7e5da;
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 2px 12px #183b280a;
+}
+.mn-c2c__kpi-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #386b53;
+}
+.mn-c2c__kpi-value {
+  font-size: 24px;
+  font-weight: 800;
+  color: #103a2b;
+  line-height: 1.1;
+}
+.mn-c2c__kpi-sub {
+  font-size: 12px;
+  color: #52655f;
+}
+.mn-c2c__kpi-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #e6c27a;
+  border-radius: 8px;
+  background: #fff6e0;
+  color: #6f4600;
+  font-size: 13px;
+}
+.mn-c2c__kpi-details {
+  margin: 0 0 14px;
+}
+.mn-c2c__kpi-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: #386b53;
+}
+.mn-c2c__transfers {
+  background: #fff;
+  border: 1px solid #d7e5da;
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-shadow: 0 2px 12px #183b280a;
+}
+.mn-c2c__transfers-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: #103a2b;
+}
+.mn-c2c__investigation-note {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #eef4fb;
+  border: 1px solid #b9d2ec;
+  color: #1d3f60;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mn-c2c__investigation-note p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.mn-c2c__beneficiary {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #52655f;
+}
 
 /* F06 — receipt drawer composition. */
-.mn-c2c__receipt-eyebrow { margin:0 0 4px; font-size:11px; font-weight:800; letter-spacing:.09em; color:#386b53; }
-.mn-c2c__receipt-lede { margin:6px 0 0; font-size:13px; color:#52655f; }
-.mn-c2c__receipt-body { display:grid; gap:14px; margin-top:14px; }
-.mn-c2c__receipt-card { border:1px solid #d7e5da; border-radius:12px; padding:6px 16px; background:#fff; }
-.mn-c2c__receipt-rows { display:grid !important; grid-template-columns:minmax(0,1fr) !important; gap:0 !important; margin:0 !important; }
-.mn-c2c__receipt-rows > div { display:flex; justify-content:space-between; gap:16px; padding:10px 0 !important; border-bottom:1px solid #e4ece6 !important; }
-.mn-c2c__receipt-rows > div:last-child { border-bottom:0 !important; }
-.mn-c2c__receipt-rows dt { font-size:12px; color:#52655f; }
-.mn-c2c__receipt-rows dd { margin:0 !important; text-align:right; font-size:13px; color:#132b25; overflow-wrap:anywhere; }
-.mn-c2c__receipt-tech { font-size:11px; color:#52655f; }
-.mn-c2c__never { display:inline-block; padding:1px 8px; border-radius:999px; background:#f0f7f2; color:#386b53; font-size:11px; font-weight:600; }
-.mn-c2c__receipt-aside { border:1px solid #e6c27a; border-radius:12px; padding:12px 14px; background:#fffaf0; color:#6f4600; font-size:12px; line-height:1.5; }
-.mn-c2c__receipt-aside p { margin:4px 0 0; }
-.mn-c2c__receipt-footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; padding-top:12px; border-top:1px solid #e4ece6; }
-.mn-c2c__receipt-footer-note { font-size:12px; color:#52655f; }
+.mn-c2c__receipt-eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #386b53;
+}
+.mn-c2c__receipt-lede {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #52655f;
+}
+.mn-c2c__receipt-body {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+.mn-c2c__receipt-card {
+  border: 1px solid #d7e5da;
+  border-radius: 12px;
+  padding: 6px 16px;
+  background: #fff;
+}
+.mn-c2c__receipt-rows {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  margin: 0 !important;
+}
+.mn-c2c__receipt-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0 !important;
+  border-bottom: 1px solid #e4ece6 !important;
+}
+.mn-c2c__receipt-rows > div:last-child {
+  border-bottom: 0 !important;
+}
+.mn-c2c__receipt-rows dt {
+  font-size: 12px;
+  color: #52655f;
+}
+.mn-c2c__receipt-rows dd {
+  margin: 0 !important;
+  text-align: right;
+  font-size: 13px;
+  color: #132b25;
+  overflow-wrap: anywhere;
+}
+.mn-c2c__receipt-tech {
+  font-size: 11px;
+  color: #52655f;
+}
+.mn-c2c__never {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f0f7f2;
+  color: #386b53;
+  font-size: 11px;
+  font-weight: 600;
+}
+.mn-c2c__receipt-aside {
+  border: 1px solid #e6c27a;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #fffaf0;
+  color: #6f4600;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mn-c2c__receipt-aside p {
+  margin: 4px 0 0;
+}
+.mn-c2c__receipt-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #e4ece6;
+}
+.mn-c2c__receipt-footer-note {
+  font-size: 12px;
+  color: #52655f;
+}

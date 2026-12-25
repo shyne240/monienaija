@@ -1007,10 +1007,10 @@ async function fetchTemplatePage(
     Array.isArray(res) ||
     Boolean(
       res &&
-        typeof res === 'object' &&
-        ['data', 'items', 'templates'].some((key) =>
-          Array.isArray((res as Record<string, unknown>)[key]),
-        ),
+      typeof res === 'object' &&
+      ['data', 'items', 'templates'].some((key) =>
+        Array.isArray((res as Record<string, unknown>)[key]),
+      ),
     );
   if (!validList) throw new Error('Template registry returned an invalid list.');
   // An envelope that carries its own identity must echo the requested

@@ -12,19 +12,10 @@ import { ApiClient } from './api-client';
  */
 
 export type InstitutionStatus =
-  | 'REGISTERED'
-  | 'EVIDENCE_SUBMITTED'
-  | 'APPROVED'
-  | 'SUSPENDED'
-  | 'CLOSED';
+  'REGISTERED' | 'EVIDENCE_SUBMITTED' | 'APPROVED' | 'SUSPENDED' | 'CLOSED';
 
 export type InstitutionType =
-  | 'MMO'
-  | 'COMMERCIAL_BANK'
-  | 'MICROFINANCE_BANK'
-  | 'PAYMENT_SERVICE_BANK'
-  | 'PSP'
-  | 'PARTNER';
+  'MMO' | 'COMMERCIAL_BANK' | 'MICROFINANCE_BANK' | 'PAYMENT_SERVICE_BANK' | 'PSP' | 'PARTNER';
 
 export type AffiliationStatus = 'ACTIVE' | 'SUSPENDED' | 'TERMINATED';
 export type AffiliationChangeKind = 'ASSIGN' | 'TRANSFER' | 'SUSPEND' | 'REACTIVATE' | 'TERMINATE';

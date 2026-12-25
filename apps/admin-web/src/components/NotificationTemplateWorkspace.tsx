@@ -22,6 +22,7 @@ import {
   NotificationMutationOutcome,
 } from '../services/notification-management-api';
 import { lagosDateTime } from '../utils/display-time';
+import { plainWords } from '../utils/plain-words';
 
 interface NotificationTemplateWorkspaceProps {
   channel: ManagedNotificationChannel;
@@ -661,20 +662,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       data-testid={`template-workspace-${channel.toLowerCase()}`}
     >
       <header className="mn-template-intro">
-        <p className="mn-template-kicker">TEMPLATE GOVERNANCE · {channel}</p>
-        <h2>{channel === 'SMS' ? 'SMS templates' : 'Email templates'}</h2>
-        <p>
-          Choose an event, prepare a draft with approved variables, then review its preview and
-          version history. Proposals require approval before taking effect. Drafts are local to this
-          notification workspace while switching tabs; leaving the workspace or session discards
-          them.
-        </p>
-        <nav aria-label={`${channel} template workspace sections`}>
-          <a href={`#template-editor-${channel}`}>Editor</a>
-          <a href={`#template-variables-${channel}`}>Variables</a>
-          <a href={`#template-preview-${channel}`}>Preview</a>
-          <a href={`#template-history-${channel}`}>Version history</a>
-        </nav>
+        <h2>{channel === 'SMS' ? 'What our SMS messages say' : 'What our emails say'}</h2>
+        <p>Pick a message, change the words, check how it looks, then send it for approval.</p>
       </header>
       {templatesReadError && (
         <div role="alert" style={styles.blockedBanner}>
@@ -720,12 +709,11 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
         className="mn-template-context"
         aria-label={`${channel} event context`}
       >
-        <p className="mn-template-kicker">01 · SELECT AN EVENT</p>
-        <h3>Template context</h3>
+        <h3>1. Pick a message</h3>
         <div style={styles.selectorRow}>
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <label htmlFor={`template-event-select-${channel}`} style={styles.label}>
-              Notification Event ({channel} Channel · Locale <code>en-NG</code>)
+              Message
             </label>
             <select
               ref={eventSelectRef}
@@ -749,21 +737,21 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             >
               {events.map((item) => (
                 <option key={item.eventType} value={item.eventType}>
-                  {item.eventType} [{item.deliveryClass}
-                  {!item.templateEditable ? ' — LOCKED CODE TEMPLATE' : ''}]
+                  {item.description}
+                  {!item.templateEditable ? ' (cannot be changed)' : ''}
                 </option>
               ))}
             </select>
           </div>
           {selectedEvent && (
             <div style={styles.eventMetaPills}>
-              <span style={styles.metaPill}>Category: {selectedEvent.category}</span>
-              <span style={styles.metaPill}>Class: {selectedEvent.deliveryClass}</span>
-              <span style={styles.metaPill}>Recipient: {selectedEvent.recipientTarget}</span>
               <span style={styles.metaPill}>
-                Active {channel}:{' '}
+                Goes to: {plainWords(selectedEvent.recipientTarget)}
+              </span>
+              <span style={styles.metaPill}>
+                In use:{' '}
                 {activeVersionConfirmed && activeVersion
-                  ? `v${activeVersion.version} (DB)`
+                  ? `version ${activeVersion.version}`
                   : templatesReadPending
                     ? 'Loading registry…'
                     : 'Not confirmed'}
@@ -771,7 +759,6 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             </div>
           )}
         </div>
-        {selectedEvent && <p style={styles.eventDescription}>{selectedEvent.description}</p>}
         {pendingEventType && (
           <div
             className="mn-template-switch-prompt"
@@ -915,13 +902,9 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           aria-label={`${channel} template editor`}
           tabIndex={-1}
         >
-          <p className="mn-template-kicker">02 · COMPOSE</p>
-          <h3 style={styles.sectionTitle}>
-            {channel === 'SMS' ? 'SMS Template Editor' : 'Email Template Editor (Subject & Body)'}
-          </h3>
+          <h3 style={styles.sectionTitle}>2. Change the words</h3>
           <p style={styles.helperText}>
-            Drafting does not change the active template. A confirmed active version and an approved
-            proposal are required.
+            Customers keep getting the old words until someone approves the new ones.
           </p>
 
           <form onSubmit={handleSubmitTemplate} noValidate>
@@ -929,7 +912,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               <div style={styles.fieldGroup}>
                 <div style={styles.labelRow}>
                   <label htmlFor="email-template-subject" style={styles.label}>
-                    Email Subject Line <span style={{ color: '#DC2626' }}>*</span>
+                    Subject <span style={{ color: '#DC2626' }}>*</span>
                   </label>
                   <span
                     style={{
@@ -940,7 +923,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                           : 'var(--mn-text-secondary, #52655f)',
                     }}
                   >
-                    {subject.length} / {EMAIL_SUBJECT_MAX_LENGTH} chars
+                    {subject.length} / {EMAIL_SUBJECT_MAX_LENGTH} letters
                   </span>
                 </div>
                 <input
@@ -965,8 +948,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             <div style={styles.fieldGroup}>
               <div style={styles.labelRow}>
                 <label htmlFor={`template-body-${channel}`} style={styles.label}>
-                  {channel === 'SMS' ? 'SMS Message Body' : 'Email Message Body'}{' '}
-                  <span style={{ color: '#DC2626' }}>*</span>
+                  Message <span style={{ color: '#DC2626' }}>*</span>
                 </label>
                 <span
                   style={{
@@ -976,8 +958,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   }}
                   data-testid="template-char-counter"
                 >
-                  {body.length} / {maxBodyLength} chars
-                  {channel === 'SMS' ? ` · Est. ${estimateSmsSegments(body)} SMS segment(s)` : ''}
+                  {body.length} / {maxBodyLength} letters
+                  {channel === 'SMS' ? ` · counts as ${estimateSmsSegments(body)} SMS` : ''}
                 </span>
               </div>
               <textarea
@@ -1007,11 +989,11 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               <span
                 style={{ fontSize: 12, fontWeight: 600, color: 'var(--mn-text-primary, #132b25)' }}
               >
-                Referenced tokens ({detectedTokens.length}):
+                Filled in for each customer:
               </span>
               {detectedTokens.length === 0 ? (
                 <span style={{ fontSize: 12, color: 'var(--mn-text-secondary, #52655f)' }}>
-                  No variables referenced
+                  Nothing
                 </span>
               ) : (
                 <div style={styles.tokenChipRow}>
@@ -1032,7 +1014,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
 
             <div style={styles.fieldGroup}>
               <label htmlFor={`template-summary-${channel}`} style={styles.label}>
-                Reason (audit) <span style={{ color: '#DC2626' }}>*</span>
+                Why <span style={{ color: '#DC2626' }}>*</span>
               </label>
               <input
                 id={`template-summary-${channel}`}
@@ -1040,7 +1022,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 data-testid="template-change-summary-input"
                 type="text"
                 style={styles.input}
-                placeholder="Describe why this template version is being proposed (min 10 chars)…"
+                placeholder="For example, make it shorter"
                 value={changeSummary}
                 onChange={(e) => {
                   hasUserEditedRef.current = true;
@@ -1137,7 +1119,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   ? 'Submitting…'
                   : templatesRegistryBlocked
                     ? `Validate & Submit ${channel} Version (Backend BLOCKED)`
-                    : `Submit ${channel} Template Version for Approval`}
+                    : 'Send for approval'}
               </button>
             </div>
           </form>
@@ -1156,8 +1138,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           >
             <div style={styles.labelRow}>
               <div>
-                <p className="mn-template-kicker">04 · INSPECT</p>
-                <h3 style={styles.sectionTitle}>Safe Template Preview (Representative Data)</h3>
+                <h3 style={styles.sectionTitle}>3. How it will look</h3>
               </div>
               <button
                 type="button"
@@ -1170,64 +1151,15 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 }
                 onClick={() => void handleServerPreview()}
               >
-                {isPreviewLoading ? 'Previewing…' : 'Verify via Server Preview'}
+                {isPreviewLoading ? 'Previewing…' : 'Check again'}
               </button>
             </div>
-            <p style={styles.helperText}>
-              Uses representative non-secret sample values only. Never sends an SMS/Email and never
-              writes to <code>outbox_events</code> or <code>notification_deliveries</code>.
-            </p>
-
-            {/* N03 summary: recorded facts only. Preview never sends; the active version is shown
-                only when it is confirmed; variables are the event's approved list. */}
-            <dl
-              data-testid="template-preview-summary"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'max-content 1fr',
-                gap: '6px 12px',
-                margin: '0 0 12px',
-                fontSize: 12,
-              }}
-            >
-              <dt style={{ color: 'var(--mn-text-secondary, #52655f)' }}>Preview</dt>
-              <dd style={{ margin: 0, fontWeight: 600 }}>Does not send</dd>
-              <dt style={{ color: 'var(--mn-text-secondary, #52655f)' }}>Active version</dt>
-              <dd
-                style={{ margin: 0, fontWeight: 600 }}
-                data-testid="template-preview-active-version"
-              >
-                {activeVersionConfirmed && activeVersion
-                  ? `v${activeVersion.version}`
-                  : 'Not confirmed'}
-              </dd>
-              <dt style={{ color: 'var(--mn-text-secondary, #52655f)' }}>Allowed variables</dt>
-              <dd
-                style={{ margin: 0, fontWeight: 600 }}
-                data-testid="template-preview-allowed-variables"
-              >
-                {selectedEvent && selectedEvent.approvedVariables.length > 0
-                  ? selectedEvent.approvedVariables.map((v) => v.name).join(' · ')
-                  : 'None recorded'}
-              </dd>
-            </dl>
+            <p style={styles.helperText}>An example with made-up details. Nothing is sent.</p>
 
             {/* Editable Whitelisted Sample Overrides (Client-Side Only) */}
             {selectedEvent && selectedEvent.approvedVariables.length > 0 && (
-              <div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    color: 'var(--mn-text-secondary, #52655f)',
-                    marginBottom: 6,
-                  }}
-                  data-testid="sample-override-scope-hint"
-                >
-                  <strong>Local Sample Overrides (Client-Side):</strong> Custom values below update
-                  the local whitelist preview. Authoritative Server Preview (
-                  <code>POST /internal/notifications/templates/preview</code>) renders fixed
-                  server-side registry samples only.
-                </div>
+              <details className="mn-more">
+                <summary>Try other details</summary>
                 <div style={styles.sampleGrid}>
                   {selectedEvent.approvedVariables.map((variable) => (
                     <div key={variable.name}>
@@ -1258,7 +1190,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                     </div>
                   ))}
                 </div>
-              </div>
+              </details>
             )}
 
             {previewBlockedMessage && (
@@ -1349,10 +1281,10 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 <div style={styles.previewBadgeRow}>
                   <span style={styles.previewSourceBadge}>
                     {serverPreview
-                      ? 'Authoritative Server-Rendered Preview (Fixed Registry Samples)'
+                      ? 'Checked example'
                       : hasCustomSampleOverrides
-                        ? 'Local Safe Whitelist Preview (Custom Sample Overrides)'
-                        : 'Local Safe Whitelist Preview'}
+                        ? 'Your example'
+                        : 'Example'}
                   </span>
                   <span style={{ fontSize: 11, color: 'var(--mn-text-secondary, #52655f)' }}>
                     {displayedPreview.characterCount} chars
@@ -1487,13 +1419,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
         aria-label="Approved variable browser"
         data-testid="approved-variable-browser"
       >
-        <p className="mn-template-kicker">03 · APPROVED VARIABLES</p>
-        <h3 style={styles.sectionTitle}>Variable browser &amp; insertion</h3>
-        <p style={styles.helperText}>
-          Secrets (<code>OTP</code>, <code>PIN</code>, <code>password</code>,{' '}
-          <code>transferCode</code>, provider keys, internal ledger IDs) are excluded by
-          construction and cannot be registered or inserted.
-        </p>
+        <h3 style={styles.sectionTitle}>Details you can add</h3>
+        <p style={styles.helperText}>Press a button to put a customer’s detail into the message.</p>
 
         {!selectedEvent || selectedEvent.approvedVariables.length === 0 ? (
           <div style={styles.emptyBox}>
@@ -1511,9 +1438,6 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               >
                 <div style={styles.variableHeader}>
                   <code style={styles.variableToken}>{`{{${variable.name}}}`}</code>
-                  <span style={{ fontSize: 11, color: 'var(--mn-text-secondary, #52655f)' }}>
-                    Resolver: <code>{variable.sourceSummary}</code>
-                  </span>
                 </div>
                 <p
                   style={{
@@ -1565,7 +1489,6 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       >
         <div style={styles.labelRow}>
           <div>
-            <p className="mn-template-kicker">05 · VERSION RECORD</p>
             <h3 style={styles.sectionTitle}>
               {channel} Template Version {activeVersionConfirmed ? 'History' : 'References'} (
               {matchingVersions.length})
@@ -2035,7 +1958,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   buttonRow: { display: 'flex', gap: 10 },
   primaryBtn: {
-    background: 'var(--mn-text-primary, #132b25)',
+    background: 'var(--mn-action-primary, #0b624a)',
     color: '#FFFFFF',
     border: 'none',
     borderRadius: 8,

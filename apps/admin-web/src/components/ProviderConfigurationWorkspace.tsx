@@ -136,30 +136,30 @@ function matchesProposalReceipt(
   const baseUrl = payload.baseUrl ? payload.baseUrl.trim().replace(/\/+$/, '').toLowerCase() : null;
   return Boolean(
     created &&
-      typeof created.id === 'string' &&
-      created.id.trim() &&
-      created.channel === payload.channel &&
-      created.status === 'REQUESTED' &&
-      created.expectedVersion === payload.expectedVersion &&
-      created.proposedProvider === payload.provider &&
-      created.proposedEnabled === payload.enabled &&
-      created.credentialAction === payload.credentialAction &&
-      created.reason === payload.reason &&
-      created.proposerPrincipalId === principalId &&
-      typeof created.approvalId === 'string' &&
-      created.approvalId.trim() &&
-      typeof created.createdAt === 'string' &&
-      !Number.isNaN(Date.parse(created.createdAt)) &&
-      created.proposedBaseUrl === baseUrl &&
-      created.proposedRequestTimeoutMs === payload.requestTimeoutMs &&
-      (payload.channel === 'SMS'
-        ? created.proposedSenderId === (payload.senderId ?? null)
-        : created.proposedFromEmail === (payload.fromEmail?.toLowerCase() ?? null) &&
-          created.proposedFromName === (payload.fromName ?? null) &&
-          created.proposedReplyToEmail === (payload.replyToEmail?.toLowerCase() ?? null) &&
-          created.proposedDomainAuthentication?.spfConfigured === payload.spfConfigured &&
-          created.proposedDomainAuthentication?.dkimConfigured === payload.dkimConfigured &&
-          created.proposedDomainAuthentication?.dmarcConfigured === payload.dmarcConfigured),
+    typeof created.id === 'string' &&
+    created.id.trim() &&
+    created.channel === payload.channel &&
+    created.status === 'REQUESTED' &&
+    created.expectedVersion === payload.expectedVersion &&
+    created.proposedProvider === payload.provider &&
+    created.proposedEnabled === payload.enabled &&
+    created.credentialAction === payload.credentialAction &&
+    created.reason === payload.reason &&
+    created.proposerPrincipalId === principalId &&
+    typeof created.approvalId === 'string' &&
+    created.approvalId.trim() &&
+    typeof created.createdAt === 'string' &&
+    !Number.isNaN(Date.parse(created.createdAt)) &&
+    created.proposedBaseUrl === baseUrl &&
+    created.proposedRequestTimeoutMs === payload.requestTimeoutMs &&
+    (payload.channel === 'SMS'
+      ? created.proposedSenderId === (payload.senderId ?? null)
+      : created.proposedFromEmail === (payload.fromEmail?.toLowerCase() ?? null) &&
+        created.proposedFromName === (payload.fromName ?? null) &&
+        created.proposedReplyToEmail === (payload.replyToEmail?.toLowerCase() ?? null) &&
+        created.proposedDomainAuthentication?.spfConfigured === payload.spfConfigured &&
+        created.proposedDomainAuthentication?.dkimConfigured === payload.dkimConfigured &&
+        created.proposedDomainAuthentication?.dmarcConfigured === payload.dmarcConfigured),
   );
 }
 
@@ -208,7 +208,9 @@ const ProviderProposalReviewCard: React.FC<{
   proposals: ProviderConfigProposal[];
   currentPrincipalId: string | null;
 }> = ({ proposals, currentPrincipalId }) => {
-  const ordered = [...proposals].sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+  const ordered = [...proposals].sort((a, b) =>
+    String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')),
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = ordered.find((item) => item.id === selectedId) ?? ordered[0];
   if (!selected) return null;
@@ -216,7 +218,9 @@ const ProviderProposalReviewCard: React.FC<{
   const when = (value: string | null | undefined): string | null => {
     if (!value) return null;
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : `${date.toISOString().replace('T', ' ').slice(0, 16)} UTC`;
+    return Number.isNaN(date.getTime())
+      ? value
+      : `${date.toISOString().replace('T', ' ').slice(0, 16)} UTC`;
   };
   const statusLabel =
     selected.status === 'REQUESTED'
@@ -227,18 +231,30 @@ const ProviderProposalReviewCard: React.FC<{
           ? 'Rejected'
           : 'Activated';
   const rowStyle = { padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: 12 } as const;
-  const labelStyle = { display: 'inline-block', width: 170, fontWeight: 700, color: '#334155' } as const;
+  const labelStyle = {
+    display: 'inline-block',
+    width: 170,
+    fontWeight: 700,
+    color: '#334155',
+  } as const;
   return (
     <section
       data-testid="provider-proposal-review-card"
       aria-label="Provider proposal review"
-      style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 20, marginBottom: 16 }}
+      style={{
+        background: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: 12,
+        padding: 20,
+        marginBottom: 16,
+      }}
     >
       <p style={{ fontSize: 11, letterSpacing: '0.08em', color: '#475569', margin: 0 }}>
         PROVIDER PROPOSAL REVIEW · READ-ONLY
       </p>
       <h3 style={{ margin: '4px 0 8px', fontSize: 16 }}>
-        {selected.channel} proposal · <span data-testid="provider-review-status">{statusLabel}</span>
+        {selected.channel} proposal ·{' '}
+        <span data-testid="provider-review-status">{statusLabel}</span>
       </h3>
       <label htmlFor="provider-review-select" style={{ fontSize: 12, color: '#475569' }}>
         Returned proposal{' '}
@@ -259,8 +275,8 @@ const ProviderProposalReviewCard: React.FC<{
       <div style={{ marginTop: 8 }}>
         <div style={rowStyle}>
           <span style={labelStyle}>Proposed change</span>
-          {selected.proposedProvider} · {selected.proposedEnabled ? 'ENABLED' : 'DISABLED'} · base version{' '}
-          {selected.expectedVersion}
+          {selected.proposedProvider} · {selected.proposedEnabled ? 'ENABLED' : 'DISABLED'} · base
+          version {selected.expectedVersion}
         </div>
         <div style={rowStyle}>
           <span style={labelStyle}>Sender / from</span>
@@ -272,21 +288,33 @@ const ProviderProposalReviewCard: React.FC<{
           <span style={labelStyle}>Credential</span>
           {selected.credentialAction}
           {selected.proposedKeyFingerprint ? (
-            <span> · key fingerprint <code>{selected.proposedKeyFingerprint}</code></span>
+            <span>
+              {' '}
+              · key fingerprint <code>{selected.proposedKeyFingerprint}</code>
+            </span>
           ) : null}
         </div>
         <div style={rowStyle}>
           <span style={labelStyle}>Requested</span>
           {when(selected.createdAt)}
-          <RecordedActor role="Requested" principalId={selected.proposerPrincipalId} currentPrincipalId={currentPrincipalId} />
+          <RecordedActor
+            role="Requested"
+            principalId={selected.proposerPrincipalId}
+            currentPrincipalId={currentPrincipalId}
+          />
         </div>
         <div style={rowStyle}>
           <span style={labelStyle}>Decision</span>
           {selected.decidedAt ? (
             <>
-              {selected.status === 'REJECTED' ? 'Rejected' : 'Approved'} at {when(selected.decidedAt)}
+              {selected.status === 'REJECTED' ? 'Rejected' : 'Approved'} at{' '}
+              {when(selected.decidedAt)}
               {selected.decidedBy ? (
-                <RecordedActor role="Decided" principalId={selected.decidedBy} currentPrincipalId={currentPrincipalId} />
+                <RecordedActor
+                  role="Decided"
+                  principalId={selected.decidedBy}
+                  currentPrincipalId={currentPrincipalId}
+                />
               ) : null}
             </>
           ) : (
@@ -299,7 +327,11 @@ const ProviderProposalReviewCard: React.FC<{
             <>
               Activated at {when(selected.activatedAt)}
               {selected.activatedBy ? (
-                <RecordedActor role="Activated" principalId={selected.activatedBy} currentPrincipalId={currentPrincipalId} />
+                <RecordedActor
+                  role="Activated"
+                  principalId={selected.activatedBy}
+                  currentPrincipalId={currentPrincipalId}
+                />
               ) : null}
             </>
           ) : (
@@ -321,13 +353,21 @@ const ProviderProposalReviewCard: React.FC<{
         </div>
       </div>
       <p style={{ fontSize: 12, marginTop: 8 }}>
-        <a href="#provider-proposals" data-testid="provider-review-reopen">Open in proposal queue</a>
+        <a href="#provider-proposals" data-testid="provider-review-reopen">
+          Open in proposal queue
+        </a>
       </p>
       <details data-testid="provider-review-diagnostics" style={{ fontSize: 11, color: '#475569' }}>
         <summary style={{ cursor: 'pointer' }}>Diagnostics</summary>
-        <div>Proposal reference: <code>{selected.id}</code></div>
-        <div>Approval reference: <code>{selected.approvalId}</code></div>
-        <div>Action fingerprint: <code>{selected.actionFingerprint}</code></div>
+        <div>
+          Proposal reference: <code>{selected.id}</code>
+        </div>
+        <div>
+          Approval reference: <code>{selected.approvalId}</code>
+        </div>
+        <div>
+          Action fingerprint: <code>{selected.actionFingerprint}</code>
+        </div>
       </details>
     </section>
   );
@@ -440,12 +480,12 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
   const [queueChannel, setQueueChannel] = useState('ALL');
   const queueFilteringLocked = Boolean(
     providerReview ||
-      probeReview ||
-      providerActionBusy ||
-      probeBusy ||
-      queueBusyId ||
-      loading ||
-      Object.values(decisionComments).some((comment) => comment.trim()),
+    probeReview ||
+    providerActionBusy ||
+    probeBusy ||
+    queueBusyId ||
+    loading ||
+    Object.values(decisionComments).some((comment) => comment.trim()),
   );
   useEffect(() => {
     if (queueFilteringLocked) setQueueChannel('ALL');

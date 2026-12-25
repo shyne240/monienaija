@@ -201,3 +201,186 @@
     font-size: 25px;
   }
 }
+
+/* ---- Accounting records: the open entry sits full width above the account list ---- */
+.mn-shell__content .mn-ledger > div:has(> [aria-label='Chart of accounts']) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.mn-shell__content .mn-ledger__panel,
+.mn-shell__content .mn-support-redesign__queue {
+  box-sizing: border-box;
+  width: auto;
+  margin: 0 0 16px;
+  padding: 20px !important;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: 12px !important;
+  background: var(--mn-surface-raised) !important;
+  box-shadow: none !important;
+}
+.mn-shell__content .mn-ledger h2,
+.mn-shell__content .mn-ledger h3 {
+  color: var(--mn-text-primary) !important;
+}
+.mn-case-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #cfe3d6;
+  border-radius: 10px;
+  background: #e9f4ec;
+}
+.mn-case-card small {
+  display: block;
+  margin-top: 2px;
+  color: var(--mn-text-secondary);
+}
+
+/* Folded extras: advanced tools stay available without crowding the page. */
+.mn-shell__content .mn-more,
+.mn-shell__content .commercial-more {
+  margin: 12px 0;
+}
+.mn-shell__content .mn-more > summary,
+.mn-shell__content .commercial-more > summary,
+.mn-shell__content .kyc-policy-either > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--mn-green-700, #0f6b3f);
+  padding: 8px 0;
+}
+.mn-shell__content .kyc-policy-ticks {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.mn-shell__content .kyc-policy-ticks legend {
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.mn-shell__content .kyc-policy-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  padding-top: 8px;
+}
+.mn-shell__content .kyc-policy-summary ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.mn-shell__content .mn-approved-pick {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+.mn-shell__content .mn-approved-pick label {
+  font-weight: 600;
+  font-size: 13px;
+}
+.mn-shell__content .mn-approved-pick__row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mn-shell__content .mn-approved-pick select {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.mn-shell__content .a4-ops__check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.mn-shell__content .a4-ops__check input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+}
+.mn-shell__content .a4-ops__more {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.mn-shell__content .cm-class-toolbar label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.mn-shell__content .cm-class-layout {
+  display: block;
+}
+.mn-shell__content .cm-level-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-top: 16px;
+}
+.mn-shell__content .cm-level-form label,
+.mn-shell__content .cm-new-class label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.mn-shell__content .cm-new-class {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+}
+.mn-shell__content .cm-class-catalogue-config {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.mn-shell__content .cm-classes {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.mn-shell__content .cm-classes > section,
+.mn-shell__content .cm-classes .cm-new-class {
+  margin: 0;
+}
+.mn-money-result {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+.mn-money-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mn-money-checks li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--mn-border-subtle, #dde7e2);
+}
+.mn-money-checks li:first-child {
+  border-top: 0;
+}
+.mn-money-checks li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.mn-money-checks li > div span {
+  color: var(--mn-text-secondary, #52655f);
+  font-size: 14px;
+}

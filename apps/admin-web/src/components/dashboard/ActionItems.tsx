@@ -25,16 +25,16 @@ function KycItems({ onNavigate }: { onNavigate: Props['onNavigate'] }) {
     <div className="one-action-item">
       <span aria-hidden="true">◇</span>
       <button type="button" onClick={() => onNavigate('kycQueue')}>
-        KYC assessments
+        KYC reviews
       </button>
       <span>
         {loading
           ? 'Loading…'
           : error
             ? 'Unavailable'
-            : data?.byStatus?.length
-              ? data.byStatus.map((row) => `${row.status}: ${row.count}`).join(', ')
-              : 'No assessments'}
+            : `${(data?.byStatus ?? [])
+                .filter((row) => ['PENDING', 'MANUAL_REVIEW', 'IN_PROGRESS'].includes(row.status))
+                .reduce((sum, row) => sum + row.count, 0)} waiting`}
       </span>
     </div>
   );
@@ -62,30 +62,29 @@ function SupportItems({ onNavigate }: { onNavigate: Props['onNavigate'] }) {
     <div className="one-action-item">
       <span aria-hidden="true">♧</span>
       <button type="button" onClick={() => onNavigate('support')}>
-        Open support tickets
+        Support cases
       </button>
-      <span>{loading ? 'Loading…' : error ? 'Unavailable' : data}</span>
+      <span>{loading ? 'Loading…' : error ? 'Unavailable' : `${data} open`}</span>
     </div>
   );
 }
-/**
- * The approvals row deliberately shows no number.
- *
- * A count of pending approvals has no registered widget source in this release, and inventing one by
- * scraping the inbox page would report a page length as though it were a queue total. So the row says
- * plainly that the count is not published, and keeps the navigation that *is* useful — reading the
- * queue in the inbox, where the server states its own pagination. An unexplained "Count unavailable"
- * reads like a load failure; this states which fact is missing and where to get it.
- */
 function ApprovalsItems({ onNavigate }: { onNavigate: Props['onNavigate'] }) {
+  const { data, loading, error } = useWidgetData<number>(async () => {
+    const response = (await ApiClient.get(
+      '/internal/a2/workforce/approvals?status=REQUESTED&limit=1&offset=0',
+    )) as { total?: unknown } | null;
+    if (!response || !Number.isSafeInteger(response.total) || (response.total as number) < 0)
+      throw new Error('Invalid approvals total');
+    return response.total as number;
+  }, []);
   return (
     <div className="one-action-item" data-testid="action-item-approvals">
       <span aria-hidden="true">⇄</span>
       <button type="button" onClick={() => onNavigate('approvalsInbox')}>
-        Approvals awaiting review
+        Approvals
       </button>
       <span data-testid="action-item-approvals-count">
-        Count not published — open the inbox to read the queue
+        {loading ? 'Loading…' : error ? 'Open to see' : `${data} waiting`}
       </span>
     </div>
   );
@@ -101,7 +100,7 @@ export const ActionItems: React.FC<Props> = ({
   canAgentOnboarding,
 }) => (
   <section className="one-action-queue" aria-label="Action items">
-    <h2>Action Items</h2>
+    <h2>Waiting for you</h2>
     {canKyc && <KycItems onNavigate={onNavigate} />}
     {canSupport && <SupportItems onNavigate={onNavigate} />}
     {canApprovals && <ApprovalsItems onNavigate={onNavigate} />}
@@ -109,7 +108,7 @@ export const ActionItems: React.FC<Props> = ({
       <div className="one-action-item">
         <span aria-hidden="true">♙</span>
         <button type="button" onClick={() => onAgents()}>
-          Agent network
+          Agents
         </button>
         <span>Open →</span>
       </div>
@@ -118,7 +117,7 @@ export const ActionItems: React.FC<Props> = ({
       <div className="one-action-item">
         <span aria-hidden="true">♙</span>
         <button type="button" onClick={() => onAgents({ openApplications: true })}>
-          Agent onboarding
+          Agent applications
         </button>
         <span>Review →</span>
       </div>
@@ -126,8 +125,6 @@ export const ActionItems: React.FC<Props> = ({
     {!canKyc &&
       !canSupport &&
       !canApprovals &&
-      !(onAgents && (canAgentNetwork || canAgentOnboarding)) && (
-        <p>No action sources are available to this session.</p>
-      )}
+      !(onAgents && (canAgentNetwork || canAgentOnboarding)) && <p>Nothing for your role.</p>}
   </section>
 );

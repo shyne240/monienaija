@@ -55,10 +55,22 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.mn-platform-funds__chip--draft { background: #eef2f0; color: #3d544b; }
-.mn-platform-funds__chip--submitted { background: #fff4d6; color: #8c5600; }
-.mn-platform-funds__chip--approved { background: #e3f4ea; color: #0b6e4f; }
-.mn-platform-funds__chip--rejected { background: #fde3e1; color: #b3261e; }
+.mn-platform-funds__chip--draft {
+  background: #eef2f0;
+  color: #3d544b;
+}
+.mn-platform-funds__chip--submitted {
+  background: #fff4d6;
+  color: #8c5600;
+}
+.mn-platform-funds__chip--approved {
+  background: #e3f4ea;
+  color: #0b6e4f;
+}
+.mn-platform-funds__chip--rejected {
+  background: #fde3e1;
+  color: #b3261e;
+}
 .mn-platform-funds__tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

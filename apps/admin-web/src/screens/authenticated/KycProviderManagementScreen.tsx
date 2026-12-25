@@ -20,6 +20,7 @@ import {
 } from '../../services/kyc-governance-api';
 import './kyc-governance.css';
 import { lagosDateTime } from '../../utils/display-time';
+import { plainWords } from '../../utils/plain-words';
 
 interface Props {
   onGuardChange?: (guarded: boolean, busy: boolean) => void;
@@ -62,14 +63,14 @@ const CANDIDATE_CAPABILITIES: Record<
   PREMBLY: ['BVN', 'NIN'],
 };
 const CAPABILITY_LABELS: Record<KycProviderCapability, string> = {
-  BVN: 'BVN identity-number check',
-  NIN: 'NIN identity-number check',
-  ADDRESS_VERIFICATION: 'Address verification (candidate; review workflow disabled)',
-  ENHANCED_DUE_DILIGENCE: 'Enhanced due diligence (candidate; not tier evidence)',
+  BVN: 'BVN check',
+  NIN: 'NIN check',
+  ADDRESS_VERIFICATION: 'Address check',
+  ENHANCED_DUE_DILIGENCE: 'Extra checks for high-risk customers',
 };
 
 const ROUTE_OPTIONS: readonly { value: KycProviderCode | ''; label: string }[] = [
-  { value: '', label: 'Not routed' },
+  { value: '', label: 'No one' },
   { value: 'MONNIFY', label: 'Monnify (candidate, not dispatch-ready)' },
   { value: 'DOJAH', label: 'Dojah (candidate, not dispatch-ready)' },
   { value: 'PREMBLY', label: 'Prembly (candidate, not dispatch-ready)' },
@@ -393,21 +394,20 @@ const KycProviderManagementWorkspace: React.FC<
   return (
     <main className="kyc-governance-screen">
       <PageHeader
-        breadcrumb={['Risk & compliance', 'KYC provider management']}
-        eyebrow="Risk & compliance · provider governance"
-        title="KYC provider management"
-        description="Review fail-closed provider readiness and propose non-secret routing changes. Provider approval does not grant access, establish contract terms, or make an unavailable provider dispatch-ready."
+        breadcrumb={['KYC and risk', 'ID check providers']}
+        title="ID check providers"
+        description="The companies that check BVN, NIN and addresses for us. None is live until its contract and keys are in place."
       />
       {(onNavigateToKycReviews || onNavigateToTierPolicies) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
           {onNavigateToKycReviews && (
             <Button variant="secondary" onClick={onNavigateToKycReviews}>
-              ← Operational KYC Reviews
+              KYC reviews
             </Button>
           )}
           {onNavigateToTierPolicies && (
             <Button variant="secondary" onClick={onNavigateToTierPolicies}>
-              KYC Tier Policies →
+              KYC level rules
             </Button>
           )}
         </div>
@@ -423,13 +423,9 @@ const KycProviderManagementWorkspace: React.FC<
             {notice}
           </Alert>
         )}
-        <Alert tone="warning" title="Routing approval is not provider readiness">
-          The routing editor never accepts or exposes provider secrets. Prembly credentials are
-          managed separately below with encrypted, write-only, maker/checker governance. A routing
-          proposal cannot satisfy contract-review, credential, adapter, capability or live-call
-          release gates. Address verification and enhanced due diligence have no active evidence or
-          tier-transition workflow here. Synthetic verification is test-only and is never customer
-          evidence.
+        <Alert tone="warning" title="Not connected yet">
+          Choosing a provider here does not connect it. It still needs a signed contract, approved
+          keys and a test.
         </Alert>
       </div>
       {!workspace || !draft ? (
@@ -450,63 +446,11 @@ const KycProviderManagementWorkspace: React.FC<
         </section>
       ) : (
         <>
-          <details className="kyc-governance-disclosure">
-            <summary>Provider responsibilities and routing paths</summary>
-            <section
-              className="kyc-governance-card"
-              aria-labelledby="kyc-provider-role-summary-heading"
-            >
-              <div className="kyc-governance-card__heading">
-                <div>
-                  <h2 id="kyc-provider-role-summary-heading">Provider roles &amp; routing paths</h2>
-                  <p>
-                    Governed routing applies consistently across customer registration KYC sessions
-                    and post-claim customer BVN/NIN verification.
-                  </p>
-                </div>
-              </div>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                  gap: 12,
-                  fontSize: 13,
-                }}
-              >
-                <div>
-                  <strong>MONNIFY — Identity (BVN / NIN)</strong>
-                  <p style={{ margin: '4px 0 0', color: '#475569' }}>
-                    Candidate primary or fallback for BVN and NIN verification; gated by{' '}
-                    <code>MONNIFY_VERIFICATION_ENABLED</code> and runtime API credentials.
-                  </p>
-                </div>
-                <div>
-                  <strong>DOJAH — Identity &amp; Address Assurance</strong>
-                  <p style={{ margin: '4px 0 0', color: '#475569' }}>
-                    Candidate for BVN/NIN plus the sole configured route holder for{' '}
-                    <code>ADDRESS_VERIFICATION</code> and enhanced assurance; assurance adapter
-                    fails closed until contract and live-call gates are enabled.
-                  </p>
-                </div>
-                <div>
-                  <strong>PREMBLY — Governed BVN / NIN Adapter</strong>
-                  <p style={{ margin: '4px 0 0', color: '#475569' }}>
-                    Documented BVN Basic and NIN Basic adapter backed by maker-checker AES-256-GCM
-                    credentials below (<code>kyc_provider_credentials</code>) and environment
-                    release gates.
-                  </p>
-                </div>
-              </div>
-            </section>
-          </details>
           <section className="kyc-governance-card" aria-labelledby="kyc-provider-readiness-heading">
             <div className="kyc-governance-card__heading">
               <div>
-                <h2 id="kyc-provider-readiness-heading">Provider readiness</h2>
-                <p>
-                  Published routing version {workspace.version}. Readiness is independent from
-                  governance approval.
-                </p>
+                <h2 id="kyc-provider-readiness-heading">Providers</h2>
+                <p>A provider can be used only when it shows Ready.</p>
               </div>
               <Button
                 size="sm"
@@ -524,7 +468,7 @@ const KycProviderManagementWorkspace: React.FC<
                   <div className="kyc-provider-status__title">
                     <h3>
                       {item.code === 'SYNTHETIC'
-                        ? 'Synthetic fixture'
+                        ? 'Test provider'
                         : item.code === 'DOJAH'
                           ? 'Dojah'
                           : item.code === 'PREMBLY'
@@ -532,36 +476,22 @@ const KycProviderManagementWorkspace: React.FC<
                             : 'Monnify'}
                     </h3>
                     <StatusBadge tone={item.ready ? 'success' : 'warning'}>
-                      {item.ready
-                        ? 'Ready in this environment'
-                        : item.testOnly
-                          ? 'Test only'
-                          : 'Not dispatch-ready'}
+                      {item.ready ? 'Ready for testing' : item.testOnly ? 'Test only' : 'Not ready'}
                     </StatusBadge>
                   </div>
-                  <p>Candidate capabilities: {item.candidateCapabilities.join(', ') || 'none'}.</p>
-                  <p>
-                    Confirmed capabilities for this account:{' '}
-                    {item.confirmedCapabilities.join(', ') || 'none'}.
-                  </p>
                   <ul aria-label={`${item.code} capability readiness`}>
                     {item.capabilities.map((capability) => (
                       <li key={capability.code}>
                         {CAPABILITY_LABELS[capability.code]}:{' '}
-                        {capability.ready ? 'ready' : 'not ready'}
-                        {capability.confirmed ? ' · contract confirmed' : ' · unconfirmed'}
+                        {capability.ready
+                          ? 'ready'
+                          : capability.confirmed
+                            ? 'agreed, not connected'
+                            : 'not agreed yet'}
                       </li>
                     ))}
                   </ul>
-                  <p>
-                    {item.code === 'MONNIFY'
-                      ? 'Public documentation is not entitlement evidence. Account access, endpoint selection, and negotiated terms still require confirmation.'
-                      : item.code === 'DOJAH'
-                        ? 'Public documentation is not endpoint entitlement or account approval. BVN full-record Basic/Advance access is not assumed; the documented BVN Validate and Advanced NIN products still require account confirmation.'
-                        : item.code === 'PREMBLY'
-                          ? 'Prembly Basic verification returns provider identity fields used only for server-side matching. Sandbox test keys never satisfy the production key, release, contract-review, or live-call gates.'
-                          : 'Synthetic responses are not identity evidence and cannot establish a customer tier.'}
-                  </p>
+                  {item.testOnly && <p>For testing only. Never used for real customers.</p>}
                 </article>
               ))}
             </div>
@@ -570,17 +500,20 @@ const KycProviderManagementWorkspace: React.FC<
           <section className="kyc-governance-card" aria-labelledby="kyc-provider-draft-heading">
             <div className="kyc-governance-card__heading">
               <div>
-                <h2 id="kyc-provider-draft-heading">Routing proposal</h2>
-                <p>Maker proposals are version-bound and require a different MFA checker.</p>
+                <h2 id="kyc-provider-draft-heading">Choose who checks what</h2>
+                <p>
+                  Tick what each company may do, then pick the first choice and the backup. A second
+                  person approves it.
+                </p>
               </div>
               <StatusBadge tone={dirty ? 'warning' : 'neutral'}>
                 {dirty ? 'Unsaved changes' : 'No unsaved changes'}
               </StatusBadge>
             </div>
             <div className="kyc-provider-form-grid">
-              {CANDIDATE_PROVIDERS.map(({ code, name, readiness }) => (
+              {CANDIDATE_PROVIDERS.map(({ code, name }) => (
                 <fieldset className="kyc-provider-fieldset" key={code}>
-                  <legend>{name} candidate</legend>
+                  <legend>{name}</legend>
                   <label className="kyc-governance-check">
                     <input
                       type="checkbox"
@@ -593,7 +526,7 @@ const KycProviderManagementWorkspace: React.FC<
                         }))
                       }
                     />
-                    Allow in governed routing configuration (does not activate dispatch)
+                    Allow this company
                   </label>
                   <div className="kyc-governance-checks">
                     {CANDIDATE_CAPABILITIES[code].map((capability) => (
@@ -621,30 +554,20 @@ const KycProviderManagementWorkspace: React.FC<
                       </label>
                     ))}
                   </div>
-                  <p className="kyc-governance-muted">
-                    {readiness} Remove every route referencing a capability before removing it.
-                    These candidate operations do not establish provider entitlement or activate
-                    customer evidence and tier transitions.
-                  </p>
                 </fieldset>
               ))}
               <fieldset className="kyc-provider-fieldset">
-                <legend>Synthetic fixture</legend>
-                <p>
-                  Enabled: {draft.providers.SYNTHETIC.enabled ? 'yes' : 'no'} · Capabilities:{' '}
-                  {draft.providers.SYNTHETIC.capabilities.join(', ') || 'none'}
-                </p>
-                <p className="kyc-governance-muted">
-                  Read-only here. Test-only; never select it as customer verification evidence.
-                </p>
+                <legend>Test provider</legend>
+
+                <p className="kyc-governance-muted">For testing only.</p>
               </fieldset>
               {KYC_PROVIDER_CAPABILITIES.map((kind) => (
                 <fieldset className="kyc-provider-fieldset" key={kind}>
-                  <legend>{CAPABILITY_LABELS[kind]} route</legend>
+                  <legend>{CAPABILITY_LABELS[kind]}</legend>
                   {(['primary', 'fallback'] as const).map((field) => (
                     <Field
                       key={field}
-                      label={`${field === 'primary' ? 'Primary' : 'Fallback'} provider`}
+                      label={field === 'primary' ? 'First choice' : 'Backup'}
                       htmlFor={`kyc-provider-${kind}-${field}`}
                     >
                       <select
@@ -684,7 +607,7 @@ const KycProviderManagementWorkspace: React.FC<
                   ))}
                 </fieldset>
               ))}
-              <Field label="Proposal reason" htmlFor="kyc-provider-reason">
+              <Field label="Why" htmlFor="kyc-provider-reason">
                 <select
                   id="kyc-provider-reason"
                   className="mn-select"
@@ -693,8 +616,8 @@ const KycProviderManagementWorkspace: React.FC<
                   onChange={(event) => setReason(event.target.value as typeof reason)}
                 >
                   <option value="INITIAL_SETUP">Initial setup</option>
-                  <option value="ROUTING_CHANGE">Routing change</option>
-                  <option value="PROVIDER_DISABLE">Provider disable</option>
+                  <option value="ROUTING_CHANGE">Change who checks what</option>
+                  <option value="PROVIDER_DISABLE">Stop using a company</option>
                 </select>
               </Field>
             </div>
@@ -704,7 +627,7 @@ const KycProviderManagementWorkspace: React.FC<
                 onClick={resetDraft}
                 disabled={!dirty || busy || retryPending}
               >
-                Discard draft
+                Undo changes
               </Button>
               {pendingProposal.current && (
                 <Button
@@ -720,12 +643,10 @@ const KycProviderManagementWorkspace: React.FC<
                 onClick={() => void submitProposal()}
                 disabled={!canPropose || !dirty || busy || retryPending}
               >
-                {busy ? 'Submitting…' : 'Submit proposal'}
+                {busy ? 'Submitting…' : 'Send for approval'}
               </Button>
               {!canPropose && (
-                <span className="kyc-governance-muted">
-                  Proposal action requires an MFA SUPER_ADMIN session with kyc.provider.propose.
-                </span>
+                <span className="kyc-governance-muted">Only the owner can change this.</span>
               )}
             </div>
           </section>
@@ -733,8 +654,8 @@ const KycProviderManagementWorkspace: React.FC<
           <section className="kyc-governance-card" aria-labelledby="kyc-provider-proposals-heading">
             <div className="kyc-governance-card__heading">
               <div>
-                <h2 id="kyc-provider-proposals-heading">Change proposals</h2>
-                <p>Approval/rejection is single-use. A proposal cannot be checked by its maker.</p>
+                <h2 id="kyc-provider-proposals-heading">Changes waiting for approval</h2>
+                <p>The person who asked cannot approve it.</p>
               </div>
             </div>
             {proposalsError || proposals === null ? (
@@ -745,18 +666,13 @@ const KycProviderManagementWorkspace: React.FC<
                 retryLabel="Reload provider proposals"
               />
             ) : proposals.length === 0 ? (
-              <EmptyState
-                title="No provider proposals."
-                description="The proposals read succeeded and returned no provider change proposals."
-              />
+              <EmptyState title="No changes waiting." description="" />
             ) : (
               <div className="kyc-governance-list">
                 {proposals.map((proposal) => (
                   <article className="kyc-governance-list-item" key={proposal.id}>
                     <div className="kyc-governance-list-item__heading">
-                      <strong>
-                        Version {proposal.expected_version} · {proposal.reason_code}
-                      </strong>
+                      <strong>{plainWords(proposal.reason_code)}</strong>
                       <StatusBadge
                         tone={
                           proposal.state === 'REQUESTED'
@@ -766,7 +682,7 @@ const KycProviderManagementWorkspace: React.FC<
                               : 'neutral'
                         }
                       >
-                        {proposal.state}
+                        {plainWords(proposal.state)}
                       </StatusBadge>
                     </div>
                     <dl>

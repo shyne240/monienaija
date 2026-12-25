@@ -621,7 +621,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
     setClassResult('');
     setClassResultErr('');
     if (!agentClassId.trim() || !classProfileCode.trim()) {
-      setClassResultErr('Agent Class UUID and limit profile code are required');
+      setClassResultErr('Choose a class and a limit profile.');
       return;
     }
     const normalizedCode = classProfileCode.trim().toUpperCase();
@@ -691,7 +691,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
     const segmentCode =
       policySubjectType === 'SEGMENT' ? policySegmentCode.trim().toUpperCase() : null;
     if (policySubjectType === 'CUSTOMER' && !subjectId) {
-      setPolicyResultErr('Customer UUID is required for CUSTOMER assignments.');
+      setPolicyResultErr('Choose a customer first.');
       return;
     }
     if (
@@ -855,10 +855,9 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
   return (
     <div className="mn-operational mn-limit-assignment limit-redesign" style={wrap}>
       <PageHeader
-        breadcrumb={['Products & pricing', 'Limit Assignments']}
-        eyebrow="Commercial administration"
-        title="Limit Assignments"
-        description="Review assignments and read-only usage or reservation diagnostics."
+        breadcrumb={['Pricing', 'Who has which limit']}
+        title="Who has which limit"
+        description="Give a limit profile to an agent, a class or a customer, and see who has what."
       />
       {!canWrite && (
         <p role="note">This session is read-only; assignment actions are unavailable.</p>
@@ -902,35 +901,23 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
           )}
         </div>
       )}
-      <div className="limit-redesign__boundary" role="note">
-        <strong>Scope and permissions</strong>
-        <span>
-          Assignments require their respective functions. Usage and reservations are read-only
-          diagnostics; profile definitions are managed in Limit Catalogue.
-        </span>
-      </div>
+
       {(canReadAssignments || (!initialCustomerId && (canAssignAgent || canModifyLimits))) && (
         <nav className="limit-redesign__nav" aria-label="Limit workspace sections">
-          {canReadAssignments && <a href={`#${instanceId}-assignments`}>Assignments</a>}
+          {canReadAssignments && <a href={`#${instanceId}-assignments`}>Limits given out</a>}
           {!initialCustomerId && (canAssignAgent || canModifyLimits) && (
-            <a href={`#${instanceId}-manage`}>Manage assignments</a>
-          )}
-          {canViewDiagnostics && (
-            <>
-              <a href={`#${instanceId}-usage`}>Usage diagnostics</a>
-              <a href={`#${instanceId}-reservations`}>Reservation diagnostics</a>
-            </>
+            <a href={`#${instanceId}-manage`}>Give someone a limit</a>
           )}
         </nav>
       )}
       {initialCustomerId && (
         <div style={note}>
-          Showing assignments for customer <code>{initialCustomerId}</code>.
+          Showing limits for the customer you opened.
           {onBackToCustomer && (
             <>
               {' '}
               <button type="button" onClick={onBackToCustomer} style={smallLink}>
-                Back to Customer 360°
+                Back to the customer
               </button>
             </>
           )}
@@ -954,12 +941,8 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         >
           <div className="limit-redesign__heading">
             <div>
-              <p className="limit-redesign__eyebrow">ASSIGNMENT REGISTER</p>
-              <h2 id={`${instanceId}-assignments-title`}>Existing assignments</h2>
-              <p>
-                Review profile, subject, effective date and version. Available actions depend on
-                your grants.
-              </p>
+              <h2 id={`${instanceId}-assignments-title`}>Limits given out</h2>
+              <p>Who has a limit, and since when.</p>
             </div>
           </div>
           {toggleMessage && (
@@ -993,7 +976,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
               style={filterGrid}
             >
               <label style={fieldLabel}>
-                Assignment subject type
+                Applies to
                 <select
                   aria-label="Assignment subject type"
                   value={assignmentFilters.subjectType}
@@ -1002,12 +985,12 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   }
                   style={input}
                 >
-                  <option value="">All subjects</option>
-                  <option value="AGENT">AGENT</option>
-                  <option value="AGENT_CLASS">AGENT_CLASS</option>
-                  <option value="CUSTOMER">CUSTOMER</option>
-                  <option value="SEGMENT">SEGMENT</option>
-                  <option value="GLOBAL">GLOBAL</option>
+                  <option value="">Everyone</option>
+                  <option value="AGENT">One agent</option>
+                  <option value="AGENT_CLASS">An agent class</option>
+                  <option value="CUSTOMER">One customer</option>
+                  <option value="SEGMENT">A customer class</option>
+                  <option value="GLOBAL">All customers</option>
                 </select>
               </label>
               {assignmentFilters.subjectType === 'AGENT' ||
@@ -1026,23 +1009,15 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   onChange={(id) => setAssignmentFilters((cur) => ({ ...cur, subjectId: id }))}
                 />
               ) : null}
+              <RecordPicker
+                kind="limitProfile"
+                value={assignmentFilters.limitProfileCode}
+                onChange={(code) =>
+                  setAssignmentFilters((cur) => ({ ...cur, limitProfileCode: code }))
+                }
+              />
               <label style={fieldLabel}>
-                Assignment profile code
-                <input
-                  aria-label="Assignment profile code"
-                  value={assignmentFilters.limitProfileCode}
-                  onChange={(event) =>
-                    setAssignmentFilters((cur) => ({
-                      ...cur,
-                      limitProfileCode: event.target.value,
-                    }))
-                  }
-                  placeholder="e.g. AGENT_STANDARD"
-                  style={input}
-                />
-              </label>
-              <label style={fieldLabel}>
-                Assignment active state
+                Status
                 <select
                   aria-label="Assignment active state"
                   value={assignmentFilters.isActive}
@@ -1051,14 +1026,14 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   }
                   style={input}
                 >
-                  <option value="">All states</option>
+                  <option value="">All</option>
                   <option value="true">Active only</option>
                   <option value="false">Inactive only</option>
                 </select>
               </label>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button type="submit" style={btn} disabled={loading}>
-                  Filter assignments
+                  Search
                 </button>
                 <button
                   type="button"
@@ -1090,7 +1065,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
           ) : error ? null : !assignmentsSearched ? (
             <div style={empty}>Apply filters to load assignments.</div>
           ) : assignments.length === 0 ? (
-            <div style={empty}>No matching limit assignments.</div>
+            <div style={empty}>Nobody has been given a limit yet.</div>
           ) : (
             <ScrollRegion label="Limit assignments" hint="Scroll horizontally to see all columns.">
               <table className="mn-data-table limit-redesign__table" style={table}>
@@ -1193,7 +1168,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   void fetchAssignments(appliedAssignmentFilters, assignmentPage.page - 1)
                 }
               >
-                Previous assignments
+                Previous
               </button>
               <button
                 type="button"
@@ -1203,7 +1178,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   void fetchAssignments(appliedAssignmentFilters, assignmentPage.page + 1)
                 }
               >
-                Next assignments
+                Next
               </button>
             </div>
           )}
@@ -1227,9 +1202,8 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         >
           <div className="limit-redesign__heading">
             <div>
-              <p className="limit-redesign__eyebrow">PERMISSION-GATED ACTIONS</p>
-              <h2 id={`${instanceId}-manage-title`}>Manage assignments</h2>
-              <p>Assign profiles only to the subjects permitted by your function grants.</p>
+              <h2 id={`${instanceId}-manage-title`}>Give someone a limit</h2>
+              <p>Choose who, then choose the limit profile.</p>
             </div>
           </div>
           <div className="limit-redesign__manage-grid">
@@ -1238,10 +1212,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                 className="limit-redesign__action-card"
                 aria-label="Assign Limit Profile to Agent"
               >
-                <h3>Assign Limit Profile to Agent</h3>
-                <p>
-                  Requires <code>agent.assign_limit</code>.
-                </p>
+                <h3>One agent</h3>
                 <form onSubmit={handleAssign} className="limit-redesign__action-form">
                   <RecordPicker
                     kind="agent"
@@ -1249,16 +1220,12 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     value={agentId}
                     onChange={(id) => setAgentId(id)}
                   />
-                  <label>
-                    Agent limit profile code
-                    <input
-                      aria-label="Agent limit profile code"
-                      disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
-                      value={profileCode}
-                      onChange={(event) => setProfileCode(event.target.value)}
-                      placeholder="Profile code (e.g. AGENT_STANDARD)"
-                    />
-                  </label>
+                  <RecordPicker
+                    kind="limitProfile"
+                    disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
+                    value={profileCode}
+                    onChange={(code) => setProfileCode(code)}
+                  />
                   <button
                     type="submit"
                     style={btn}
@@ -1286,59 +1253,22 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
               >
                 <div className="limit-redesign__action-heading">
                   <div>
-                    <h3>
-                      Assign Limit Profile to Agent Class (<code>AGENT_CLASS</code>)
-                    </h3>
-                    <p>
-                      Requires <code>limit.modify</code>.
-                    </p>
+                    <h3>An agent class</h3>
                   </div>
-                  {canViewAgentClasses && (
-                    <button
-                      type="button"
-                      style={smallLink}
-                      disabled={classOptionsLoading}
-                      onClick={() => void loadAgentClassesCatalog()}
-                    >
-                      {classOptionsLoading ? 'Loading classes…' : 'Load Agent classes'}
-                    </button>
-                  )}
                 </div>
                 <form onSubmit={handleAssignAgentClass} className="limit-redesign__action-form">
-                  {classOptions.length > 0 && (
-                    <label>
-                      Select Agent class
-                      <select
-                        aria-label="Select Agent class"
-                        disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
-                        value={agentClassId}
-                        onChange={(event) => setAgentClassId(event.target.value)}
-                      >
-                        <option value="">Select Agent class…</option>
-                        {classOptions.map((cls) => (
-                          <option key={cls.id} value={cls.id}>
-                            {cls.name} ({cls.code})
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
                   <RecordPicker
                     kind="agentClass"
                     disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
                     value={agentClassId}
                     onChange={(id) => setAgentClassId(id)}
                   />
-                  <label>
-                    Agent class limit profile code
-                    <input
-                      aria-label="Agent class limit profile code"
-                      disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
-                      value={classProfileCode}
-                      onChange={(event) => setClassProfileCode(event.target.value)}
-                      placeholder="Profile code (e.g. AGENT_CLASS_STANDARD)"
-                    />
-                  </label>
+                  <RecordPicker
+                    kind="limitProfile"
+                    disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
+                    value={classProfileCode}
+                    onChange={(code) => setClassProfileCode(code)}
+                  />
                   <button
                     type="submit"
                     style={btn}
@@ -1364,17 +1294,10 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                 className="limit-redesign__action-card"
                 aria-label="Assign Limit Profile to Customer, Segment, or Global"
               >
-                <h3>
-                  Assign Limit Profile to Customer, Segment, or Global (<code>CUSTOMER</code> /{' '}
-                  <code>SEGMENT</code> / <code>GLOBAL</code>)
-                </h3>
-                <p>
-                  Requires <code>limit.modify</code>. Supports customer-class segments, individual
-                  customer overrides, and global fallback with precedence and effective windows.
-                </p>
+                <h3>Customers</h3>
                 <form onSubmit={handleAssignPolicySubject} className="limit-redesign__action-form">
                   <label>
-                    Policy subject type
+                    Who
                     <select
                       aria-label="Policy subject type"
                       disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
@@ -1385,9 +1308,9 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                         )
                       }
                     >
-                      <option value="SEGMENT">SEGMENT (Customer class)</option>
-                      <option value="CUSTOMER">CUSTOMER</option>
-                      <option value="GLOBAL">GLOBAL</option>
+                      <option value="SEGMENT">A customer class</option>
+                      <option value="CUSTOMER">One customer</option>
+                      <option value="GLOBAL">All customers</option>
                     </select>
                   </label>
                   {policySubjectType === 'CUSTOMER' && (
@@ -1400,7 +1323,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   )}
                   {policySubjectType === 'SEGMENT' && (
                     <label>
-                      Segment code
+                      Customer class
                       <input
                         aria-label="Segment code"
                         disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
@@ -1410,18 +1333,14 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                       />
                     </label>
                   )}
+                  <RecordPicker
+                    kind="limitProfile"
+                    disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
+                    value={policyProfileCode}
+                    onChange={(code) => setPolicyProfileCode(code)}
+                  />
                   <label>
-                    Policy limit profile code
-                    <input
-                      aria-label="Policy limit profile code"
-                      disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
-                      value={policyProfileCode}
-                      onChange={(event) => setPolicyProfileCode(event.target.value)}
-                      placeholder="Profile code (e.g. CUSTOMER_PREMIUM)"
-                    />
-                  </label>
-                  <label>
-                    Assignment precedence (optional)
+                    Priority (optional)
                     <input
                       aria-label="Assignment precedence"
                       type="number"
@@ -1477,292 +1396,281 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
 
       {canViewDiagnostics ? (
         <>
-          <div style={diagnosticNotice}>
-            {initialCustomerId && (
-              <>
-                Diagnostics are scoped to customer <code>{initialCustomerId}</code> in this
-                workspace.{' '}
-              </>
-            )}
-            Diagnostics are read-only. The service requires <code>limit.view</code> and an allowed
-            workforce principal type. Stale reservations are flagged for investigation only: age is
-            not proof of an orphan, and this screen cannot release reservations.
-          </div>
-          <section
-            className="limit-redesign__panel limit-redesign__diagnostic"
-            id={`${instanceId}-usage`}
-            tabIndex={-1}
-            aria-label="Limit usage diagnostics"
-          >
-            <p className="limit-redesign__eyebrow">READ-ONLY DIAGNOSTICS</p>
-            <h2>Usage Diagnostics</h2>
-            <p style={sectionHelp}>
-              Inspect recorded and reserved usage by principal, profile, product, and window.
-            </p>
-            <form
-              onChangeCapture={() => {
-                generations.current.usage++;
-                setUsageLoading(false);
-                setUsageResult(null);
-                setUsageError('');
-              }}
-              onSubmit={(event) => {
-                event.preventDefault();
-                void loadUsages(1);
-              }}
-              style={filterGrid}
+          <details className="mn-more">
+            <summary>Limits used so far, and money on hold</summary>
+            <section
+              className="limit-redesign__panel limit-redesign__diagnostic"
+              id={`${instanceId}-usage`}
+              tabIndex={-1}
+              aria-label="Limit usage diagnostics"
             >
-              {textFilter('Profile code', usageFilters.limitProfileCode, (value) =>
-                setUsageFilters((current) => ({ ...current, limitProfileCode: value })),
+              <h2>Limits used so far</h2>
+              <p style={sectionHelp}>How much of a limit has been used.</p>
+              <form
+                onChangeCapture={() => {
+                  generations.current.usage++;
+                  setUsageLoading(false);
+                  setUsageResult(null);
+                  setUsageError('');
+                }}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void loadUsages(1);
+                }}
+                style={filterGrid}
+              >
+                {textFilter('Profile code', usageFilters.limitProfileCode, (value) =>
+                  setUsageFilters((current) => ({ ...current, limitProfileCode: value })),
+                )}
+                {textFilter(
+                  'Principal type',
+                  usageFilters.principalType,
+                  (value) => setUsageFilters((current) => ({ ...current, principalType: value })),
+                  Boolean(initialCustomerId),
+                )}
+                {textFilter(
+                  'Principal ID',
+                  usageFilters.principalId,
+                  (value) => setUsageFilters((current) => ({ ...current, principalId: value })),
+                  Boolean(initialCustomerId),
+                )}
+                {textFilter('Product', usageFilters.product, (value) =>
+                  setUsageFilters((current) => ({ ...current, product: value })),
+                )}
+                {textFilter('Dimension', usageFilters.dimension, (value) =>
+                  setUsageFilters((current) => ({ ...current, dimension: value })),
+                )}
+                {textFilter('Currency', usageFilters.currency, (value) =>
+                  setUsageFilters((current) => ({ ...current, currency: value })),
+                )}
+                {textFilter('Window key', usageFilters.windowKey, (value) =>
+                  setUsageFilters((current) => ({ ...current, windowKey: value })),
+                )}
+                {textFilter('Window type', usageFilters.windowType, (value) =>
+                  setUsageFilters((current) => ({ ...current, windowType: value })),
+                )}
+                {textFilter('Window from (ISO-8601)', usageFilters.windowFrom, (value) =>
+                  setUsageFilters((current) => ({ ...current, windowFrom: value })),
+                )}
+                {textFilter('Window to (ISO-8601)', usageFilters.windowTo, (value) =>
+                  setUsageFilters((current) => ({ ...current, windowTo: value })),
+                )}
+                <button type="submit" style={btn} disabled={usageLoading}>
+                  {usageLoading ? 'Loading…' : 'Search usage'}
+                </button>
+              </form>
+              {usageError && (
+                <div style={errBox} role="alert">
+                  {usageError}
+                </div>
               )}
-              {textFilter(
-                'Principal type',
-                usageFilters.principalType,
-                (value) => setUsageFilters((current) => ({ ...current, principalType: value })),
-                Boolean(initialCustomerId),
+              {usageLoading ? (
+                <div style={loadingBox} role="status">
+                  Loading usage diagnostics…
+                </div>
+              ) : !usageResult && !usageError ? (
+                <div className="limit-redesign__initial">
+                  Choose filters and search to load usage diagnostics.
+                </div>
+              ) : (
+                usageResult && (
+                  <>
+                    <div style={resultSummary}>
+                      Total {usageResult.total} · Page {usageResult.page}
+                      {usageResult.totalPages > 0
+                        ? ` of ${usageResult.totalPages}`
+                        : ' (no results)'}
+                    </div>
+                    <StructuredRecordTable
+                      rows={usageResult.data}
+                      columns={USAGE_COLUMNS}
+                      emptyMessage="No usage rows match these filters."
+                    />
+                    <div style={pager}>
+                      <button
+                        type="button"
+                        style={smallLink}
+                        aria-label="Previous usage page"
+                        disabled={usageResult.page <= 1 || usageLoading}
+                        onClick={() => void loadUsages(usageResult.page - 1)}
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        style={smallLink}
+                        aria-label="Next usage page"
+                        disabled={usageResult.page >= usageResult.totalPages || usageLoading}
+                        onClick={() => void loadUsages(usageResult.page + 1)}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </>
+                )
               )}
-              {textFilter(
-                'Principal ID',
-                usageFilters.principalId,
-                (value) => setUsageFilters((current) => ({ ...current, principalId: value })),
-                Boolean(initialCustomerId),
-              )}
-              {textFilter('Product', usageFilters.product, (value) =>
-                setUsageFilters((current) => ({ ...current, product: value })),
-              )}
-              {textFilter('Dimension', usageFilters.dimension, (value) =>
-                setUsageFilters((current) => ({ ...current, dimension: value })),
-              )}
-              {textFilter('Currency', usageFilters.currency, (value) =>
-                setUsageFilters((current) => ({ ...current, currency: value })),
-              )}
-              {textFilter('Window key', usageFilters.windowKey, (value) =>
-                setUsageFilters((current) => ({ ...current, windowKey: value })),
-              )}
-              {textFilter('Window type', usageFilters.windowType, (value) =>
-                setUsageFilters((current) => ({ ...current, windowType: value })),
-              )}
-              {textFilter('Window from (ISO-8601)', usageFilters.windowFrom, (value) =>
-                setUsageFilters((current) => ({ ...current, windowFrom: value })),
-              )}
-              {textFilter('Window to (ISO-8601)', usageFilters.windowTo, (value) =>
-                setUsageFilters((current) => ({ ...current, windowTo: value })),
-              )}
-              <button type="submit" style={btn} disabled={usageLoading}>
-                {usageLoading ? 'Loading…' : 'Search usage'}
-              </button>
-            </form>
-            {usageError && (
-              <div style={errBox} role="alert">
-                {usageError}
-              </div>
-            )}
-            {usageLoading ? (
-              <div style={loadingBox} role="status">
-                Loading usage diagnostics…
-              </div>
-            ) : !usageResult && !usageError ? (
-              <div className="limit-redesign__initial">
-                Choose filters and search to load usage diagnostics.
-              </div>
-            ) : (
-              usageResult && (
-                <>
-                  <div style={resultSummary}>
-                    Total {usageResult.total} · Page {usageResult.page}
-                    {usageResult.totalPages > 0 ? ` of ${usageResult.totalPages}` : ' (no results)'}
-                  </div>
-                  <StructuredRecordTable
-                    rows={usageResult.data}
-                    columns={USAGE_COLUMNS}
-                    emptyMessage="No usage rows match these filters."
-                  />
-                  <div style={pager}>
-                    <button
-                      type="button"
-                      style={smallLink}
-                      aria-label="Previous usage page"
-                      disabled={usageResult.page <= 1 || usageLoading}
-                      onClick={() => void loadUsages(usageResult.page - 1)}
-                    >
-                      Previous
-                    </button>
-                    <button
-                      type="button"
-                      style={smallLink}
-                      aria-label="Next usage page"
-                      disabled={usageResult.page >= usageResult.totalPages || usageLoading}
-                      onClick={() => void loadUsages(usageResult.page + 1)}
-                    >
-                      Next
-                    </button>
-                  </div>
-                </>
-              )
-            )}
-          </section>
+            </section>
 
-          <section
-            className="limit-redesign__panel limit-redesign__diagnostic"
-            id={`${instanceId}-reservations`}
-            tabIndex={-1}
-            aria-label="Limit reservation diagnostics"
-          >
-            <p className="limit-redesign__eyebrow">READ-ONLY DIAGNOSTICS</p>
-            <h2>Reservation Diagnostics</h2>
-            <p style={sectionHelp}>
-              Read reservation status, age, and correlation references. No recovery mutation is
-              offered here.
-            </p>
-            <form
-              onChangeCapture={() => {
-                generations.current.reservations++;
-                setReservationLoading(false);
-                setReservationResult(null);
-                setReservationError('');
-              }}
-              onSubmit={(event) => {
-                event.preventDefault();
-                void loadReservations(1);
-              }}
-              style={filterGrid}
+            <section
+              className="limit-redesign__panel limit-redesign__diagnostic"
+              id={`${instanceId}-reservations`}
+              tabIndex={-1}
+              aria-label="Limit reservation diagnostics"
             >
-              <label style={fieldLabel}>
-                Status
-                <select
-                  value={reservationFilters.status}
-                  onChange={(event) =>
-                    setReservationFilters((current) => ({ ...current, status: event.target.value }))
-                  }
-                  style={input}
-                >
-                  <option value="">All statuses</option>
-                  <option value="RESERVED">RESERVED</option>
-                  <option value="COMMITTED">COMMITTED</option>
-                  <option value="RELEASED">RELEASED</option>
-                </select>
-              </label>
-              <label style={fieldLabel}>
-                Stale only
-                <select
-                  value={reservationFilters.stale}
-                  onChange={(event) =>
-                    setReservationFilters((current) => ({ ...current, stale: event.target.value }))
-                  }
-                  style={input}
-                >
-                  <option value="">All reservations</option>
-                  <option value="true">Stale only</option>
-                </select>
-              </label>
-              {textFilter('Profile code', reservationFilters.limitProfileCode, (value) =>
-                setReservationFilters((current) => ({ ...current, limitProfileCode: value })),
+              <h2>Money on hold</h2>
+              <p style={sectionHelp}>Payments that have started but not finished.</p>
+              <form
+                onChangeCapture={() => {
+                  generations.current.reservations++;
+                  setReservationLoading(false);
+                  setReservationResult(null);
+                  setReservationError('');
+                }}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void loadReservations(1);
+                }}
+                style={filterGrid}
+              >
+                <label style={fieldLabel}>
+                  Status
+                  <select
+                    value={reservationFilters.status}
+                    onChange={(event) =>
+                      setReservationFilters((current) => ({
+                        ...current,
+                        status: event.target.value,
+                      }))
+                    }
+                    style={input}
+                  >
+                    <option value="">All statuses</option>
+                    <option value="RESERVED">RESERVED</option>
+                    <option value="COMMITTED">COMMITTED</option>
+                    <option value="RELEASED">RELEASED</option>
+                  </select>
+                </label>
+                <label style={fieldLabel}>
+                  Stale only
+                  <select
+                    value={reservationFilters.stale}
+                    onChange={(event) =>
+                      setReservationFilters((current) => ({
+                        ...current,
+                        stale: event.target.value,
+                      }))
+                    }
+                    style={input}
+                  >
+                    <option value="">All reservations</option>
+                    <option value="true">Stale only</option>
+                  </select>
+                </label>
+                {textFilter('Profile code', reservationFilters.limitProfileCode, (value) =>
+                  setReservationFilters((current) => ({ ...current, limitProfileCode: value })),
+                )}
+                {textFilter(
+                  'Principal type',
+                  reservationFilters.principalType,
+                  (value) =>
+                    setReservationFilters((current) => ({ ...current, principalType: value })),
+                  Boolean(initialCustomerId),
+                )}
+                {textFilter(
+                  'Principal ID',
+                  reservationFilters.principalId,
+                  (value) =>
+                    setReservationFilters((current) => ({ ...current, principalId: value })),
+                  Boolean(initialCustomerId),
+                )}
+                {textFilter('Product', reservationFilters.product, (value) =>
+                  setReservationFilters((current) => ({ ...current, product: value })),
+                )}
+                {textFilter('Dimension', reservationFilters.dimension, (value) =>
+                  setReservationFilters((current) => ({ ...current, dimension: value })),
+                )}
+                {textFilter('Currency', reservationFilters.currency, (value) =>
+                  setReservationFilters((current) => ({ ...current, currency: value })),
+                )}
+                {textFilter('Window key', reservationFilters.windowKey, (value) =>
+                  setReservationFilters((current) => ({ ...current, windowKey: value })),
+                )}
+                {textFilter('Idempotency key', reservationFilters.idempotencyKey, (value) =>
+                  setReservationFilters((current) => ({ ...current, idempotencyKey: value })),
+                )}
+                {textFilter('Correlation ID', reservationFilters.correlationId, (value) =>
+                  setReservationFilters((current) => ({ ...current, correlationId: value })),
+                )}
+                {textFilter('Reserved from (ISO-8601)', reservationFilters.reservedFrom, (value) =>
+                  setReservationFilters((current) => ({ ...current, reservedFrom: value })),
+                )}
+                {textFilter('Reserved to (ISO-8601)', reservationFilters.reservedTo, (value) =>
+                  setReservationFilters((current) => ({ ...current, reservedTo: value })),
+                )}
+                <button type="submit" style={btn} disabled={reservationLoading}>
+                  {reservationLoading ? 'Loading…' : 'Search reservations'}
+                </button>
+              </form>
+              {reservationError && (
+                <div style={errBox} role="alert">
+                  {reservationError}
+                </div>
               )}
-              {textFilter(
-                'Principal type',
-                reservationFilters.principalType,
-                (value) =>
-                  setReservationFilters((current) => ({ ...current, principalType: value })),
-                Boolean(initialCustomerId),
+              {reservationLoading ? (
+                <div style={loadingBox} role="status">
+                  Loading reservation diagnostics…
+                </div>
+              ) : !reservationResult && !reservationError ? (
+                <div className="limit-redesign__initial">
+                  Choose filters and search to load reservation diagnostics.
+                </div>
+              ) : (
+                reservationResult && (
+                  <>
+                    <div style={resultSummary}>
+                      Total {reservationResult.total} · Page {reservationResult.page}
+                      {reservationResult.totalPages > 0
+                        ? ` of ${reservationResult.totalPages}`
+                        : ' (no results)'}
+                      {reservationResult.staleThresholdMinutes !== undefined && (
+                        <> · Stale threshold {reservationResult.staleThresholdMinutes} min</>
+                      )}
+                    </div>
+                    <StructuredRecordTable
+                      rows={reservationResult.data}
+                      columns={RESERVATION_COLUMNS}
+                      emptyMessage="No reservations match these filters."
+                    />
+                    <div style={pager}>
+                      <button
+                        type="button"
+                        style={smallLink}
+                        aria-label="Previous reservations page"
+                        disabled={reservationResult.page <= 1 || reservationLoading}
+                        onClick={() => void loadReservations(reservationResult.page - 1)}
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        style={smallLink}
+                        aria-label="Next reservations page"
+                        disabled={
+                          reservationResult.page >= reservationResult.totalPages ||
+                          reservationLoading
+                        }
+                        onClick={() => void loadReservations(reservationResult.page + 1)}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </>
+                )
               )}
-              {textFilter(
-                'Principal ID',
-                reservationFilters.principalId,
-                (value) => setReservationFilters((current) => ({ ...current, principalId: value })),
-                Boolean(initialCustomerId),
-              )}
-              {textFilter('Product', reservationFilters.product, (value) =>
-                setReservationFilters((current) => ({ ...current, product: value })),
-              )}
-              {textFilter('Dimension', reservationFilters.dimension, (value) =>
-                setReservationFilters((current) => ({ ...current, dimension: value })),
-              )}
-              {textFilter('Currency', reservationFilters.currency, (value) =>
-                setReservationFilters((current) => ({ ...current, currency: value })),
-              )}
-              {textFilter('Window key', reservationFilters.windowKey, (value) =>
-                setReservationFilters((current) => ({ ...current, windowKey: value })),
-              )}
-              {textFilter('Idempotency key', reservationFilters.idempotencyKey, (value) =>
-                setReservationFilters((current) => ({ ...current, idempotencyKey: value })),
-              )}
-              {textFilter('Correlation ID', reservationFilters.correlationId, (value) =>
-                setReservationFilters((current) => ({ ...current, correlationId: value })),
-              )}
-              {textFilter('Reserved from (ISO-8601)', reservationFilters.reservedFrom, (value) =>
-                setReservationFilters((current) => ({ ...current, reservedFrom: value })),
-              )}
-              {textFilter('Reserved to (ISO-8601)', reservationFilters.reservedTo, (value) =>
-                setReservationFilters((current) => ({ ...current, reservedTo: value })),
-              )}
-              <button type="submit" style={btn} disabled={reservationLoading}>
-                {reservationLoading ? 'Loading…' : 'Search reservations'}
-              </button>
-            </form>
-            {reservationError && (
-              <div style={errBox} role="alert">
-                {reservationError}
-              </div>
-            )}
-            {reservationLoading ? (
-              <div style={loadingBox} role="status">
-                Loading reservation diagnostics…
-              </div>
-            ) : !reservationResult && !reservationError ? (
-              <div className="limit-redesign__initial">
-                Choose filters and search to load reservation diagnostics.
-              </div>
-            ) : (
-              reservationResult && (
-                <>
-                  <div style={resultSummary}>
-                    Total {reservationResult.total} · Page {reservationResult.page}
-                    {reservationResult.totalPages > 0
-                      ? ` of ${reservationResult.totalPages}`
-                      : ' (no results)'}
-                    {reservationResult.staleThresholdMinutes !== undefined && (
-                      <> · Stale threshold {reservationResult.staleThresholdMinutes} min</>
-                    )}
-                  </div>
-                  <StructuredRecordTable
-                    rows={reservationResult.data}
-                    columns={RESERVATION_COLUMNS}
-                    emptyMessage="No reservations match these filters."
-                  />
-                  <div style={pager}>
-                    <button
-                      type="button"
-                      style={smallLink}
-                      aria-label="Previous reservations page"
-                      disabled={reservationResult.page <= 1 || reservationLoading}
-                      onClick={() => void loadReservations(reservationResult.page - 1)}
-                    >
-                      Previous
-                    </button>
-                    <button
-                      type="button"
-                      style={smallLink}
-                      aria-label="Next reservations page"
-                      disabled={
-                        reservationResult.page >= reservationResult.totalPages || reservationLoading
-                      }
-                      onClick={() => void loadReservations(reservationResult.page + 1)}
-                    >
-                      Next
-                    </button>
-                  </div>
-                </>
-              )
-            )}
-          </section>
+            </section>
+          </details>
         </>
-      ) : (
-        <div style={note}>
-          Usage and reservation diagnostics are shown only to principals with{' '}
-          <code>limit.view</code>. The assignment and agent-profile actions above use their separate
-          functions.
-        </div>
-      )}
+      ) : null}
       {selectedAssignment && canReadAssignments && (
         <WorkspaceDrawer
           label="Limit assignment details"
@@ -1771,7 +1679,6 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         >
           <header>
             <div>
-              <p className="limit-redesign__eyebrow">ASSIGNMENT RECORD</p>
               <h2>{selectedAssignment.limitProfileCode}</h2>
             </div>
             <button
@@ -1783,10 +1690,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
             </button>
           </header>
           <div className="limit-redesign__drawer-body">
-            <p>
-              Read-only details for the returned assignment. This is not a usage or reservation
-              balance.
-            </p>
+            <p>Who this limit was given to, and when.</p>
             <dl>
               <dt>Assignment ID</dt>
               <dd>{selectedAssignment.id}</dd>
@@ -1819,10 +1723,6 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
           </div>
         </WorkspaceDrawer>
       )}
-      <div style={note}>
-        See Commercial → Limit Catalogue for profile definitions. Usage and reservation reads are
-        diagnostics only; no limits or financial state are changed by these panels.
-      </div>
     </div>
   );
 };

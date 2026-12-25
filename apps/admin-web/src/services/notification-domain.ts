@@ -5,21 +5,11 @@ export type NotificationConfigurationTarget = 'EVENT' | ManagedNotificationChann
 export type RuntimeNotificationChannel = 'SMS' | 'EMAIL' | 'PUSH';
 export type NotificationDeliveryClass = 'SECURITY' | 'TRANSACTIONAL' | 'INFORMATIONAL';
 export type NotificationEventCategory =
-  | 'SECURITY'
-  | 'FUNDING'
-  | 'TRANSFER'
-  | 'SUPPORT'
-  | 'CASH_TO_CASH'
-  | 'AGENT_LIFECYCLE';
+  'SECURITY' | 'FUNDING' | 'TRANSFER' | 'SUPPORT' | 'CASH_TO_CASH' | 'AGENT_LIFECYCLE';
 export type NotificationRecipientTarget =
-  | 'CUSTOMER'
-  | 'AGENT'
-  | 'CUSTOMER_AND_AGENT'
-  | 'BENEFICIARY_PHONE';
+  'CUSTOMER' | 'AGENT' | 'CUSTOMER_AND_AGENT' | 'BENEFICIARY_PHONE';
 export type NotificationRuntimeTriggerState =
-  | 'LIVE_OUTBOX'
-  | 'DIRECT_PROVIDER_BYPASS'
-  | 'UNWIRED_OUTBOX';
+  'LIVE_OUTBOX' | 'DIRECT_PROVIDER_BYPASS' | 'UNWIRED_OUTBOX';
 
 export interface ApprovedTemplateVariable {
   name: string;
@@ -87,13 +77,7 @@ export interface NotificationChangeRequestRecord {
   channel: NotificationConfigurationTarget | 'MULTI';
   summary: string;
   status:
-    | 'PENDING_APPROVAL'
-    | 'APPROVED'
-    | 'REJECTED'
-    | 'APPLIED'
-    | 'CANCELLED'
-    | 'EXPIRED'
-    | 'UNKNOWN';
+    'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'APPLIED' | 'CANCELLED' | 'EXPIRED' | 'UNKNOWN';
   requestedBy: string;
   requestedAt: string;
   decidedBy?: string | null;
@@ -107,21 +91,12 @@ export interface NotificationChangeRequestRecord {
 }
 
 export type NotificationDeliveryStatus =
-  | 'PENDING'
-  | 'SENT'
-  | 'FAILED'
-  | 'DEAD'
-  | 'UNKNOWN'
-  | 'SKIPPED';
+  'PENDING' | 'SENT' | 'FAILED' | 'DEAD' | 'UNKNOWN' | 'SKIPPED';
 
 export type NotificationRecipientType = 'CUSTOMER' | 'AGENT' | 'PHONE';
 
 export type NotificationOutboxReceiptStatus =
-  | 'MATERIALIZED'
-  | 'SUPPRESSED'
-  | 'UNSUPPORTED'
-  | 'QUARANTINED'
-  | 'FAILED';
+  'MATERIALIZED' | 'SUPPRESSED' | 'UNSUPPORTED' | 'QUARANTINED' | 'FAILED';
 
 export interface NotificationOutboxReceiptRecord {
   outboxEventId: string;
@@ -186,12 +161,7 @@ export interface NotificationProviderStatus {
     fromAddress: string | null;
     fromName: string | null;
     domainVerificationStatus:
-      | 'VERIFIED'
-      | 'UNVERIFIED'
-      | 'CONFIGURED'
-      | 'INCOMPLETE'
-      | 'UNKNOWN'
-      | 'NOT_APPLICABLE';
+      'VERIFIED' | 'UNVERIFIED' | 'CONFIGURED' | 'INCOMPLETE' | 'UNKNOWN' | 'NOT_APPLICABLE';
     honorsCustomerEmailPreference: boolean | null;
   };
 }
@@ -1064,10 +1034,7 @@ export interface ProviderConfigurationOverview {
 }
 
 export type ProviderCredentialAction =
-  | 'KEEP_EXISTING'
-  | 'SET_ENCRYPTED'
-  | 'USE_ENV_SECRET'
-  | 'CLEAR';
+  'KEEP_EXISTING' | 'SET_ENCRYPTED' | 'USE_ENV_SECRET' | 'CLEAR';
 
 export interface ProviderConfigProposal {
   id: string;

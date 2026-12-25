@@ -35,6 +35,7 @@ import {
   type TransactionTrendResponse,
   type RecentTransactionRow,
 } from './types';
+import { shortReference } from '../../utils/short-reference';
 
 const DASH = '/internal/a2/workforce/dashboard';
 
@@ -247,8 +248,8 @@ export const TransactionTrendWidget: React.FC<{ actions?: React.ReactNode }> = (
 
   return (
     <WidgetCard
-      title="Transaction activity"
-      description="Completed transactions over time"
+      title="Transactions each day"
+      description="Completed transactions"
       loading={loading}
       error={error}
       empty={!!data && daily.length === 0}
@@ -353,6 +354,13 @@ export const TransactionTrendWidget: React.FC<{ actions?: React.ReactNode }> = (
 };
 
 /** 4A. Recent transaction activity (Defects #3/#4 fixed: UNION ALL syntax + wrong completed-at column for cash-to-cash). */
+const TRANSACTION_NAMES: Record<string, string> = {
+  W2W: 'To MonieNaija',
+  W2C: 'To a bank or cash',
+  C2W: 'Money added',
+  C2C: 'Cash to cash',
+};
+
 export const RecentTransactionsWidget: React.FC<{ actions?: React.ReactNode }> = ({ actions }) => {
   const { data, loading, error } = useWidgetData<RecentTransactionRow[]>(async () => {
     const value: unknown = await ApiClient.get(`${DASH}/widgets/recent-transactions`);
@@ -363,12 +371,12 @@ export const RecentTransactionsWidget: React.FC<{ actions?: React.ReactNode }> =
 
   return (
     <WidgetCard
-      title="Recent Transactions"
-      description="Latest transaction activity"
+      title="Latest transactions"
+      description="The last five"
       loading={loading}
       error={error}
       empty={!!data && rows.length === 0}
-      emptyLabel="Measured zero — no completed, failed or pending transactions were returned for the authorized read."
+      emptyLabel="No transactions yet."
       actions={actions}
     >
       {rows.length > 0 && (
@@ -386,10 +394,8 @@ export const RecentTransactionsWidget: React.FC<{ actions?: React.ReactNode }> =
             <tbody>
               {rows.map((r) => (
                 <tr key={r.reference}>
-                  <td style={styles.td}>{r.type}</td>
-                  <td style={styles.td}>
-                    <code style={styles.code}>{r.reference.slice(0, 8)}…</code>
-                  </td>
+                  <td style={styles.td}>{TRANSACTION_NAMES[r.type] ?? r.type}</td>
+                  <td style={styles.td}>{shortReference(r.reference)}</td>
                   <td style={styles.td}>{formatMinor(r.amountMinor, r.currency)}</td>
                   <td style={styles.td}>
                     <StatusBadge status={r.status} />
@@ -422,12 +428,12 @@ export const LedgerSummaryWidget: React.FC<{ actions?: React.ReactNode }> = ({ a
   const rows = data ?? [];
   return (
     <WidgetCard
-      title="Ledger Summary"
-      description="Ledger debit/credit totals by currency and accounting unit, sourced directly from ledger_journals/ledger_lines."
+      title="Books summary"
+      description="Total money out and in, as written in the books."
       loading={loading}
       error={error}
       empty={!!data && rows.length === 0}
-      emptyLabel="Measured zero — no ledger journals exist for the authorized read."
+      emptyLabel="Nothing recorded yet."
       actions={actions}
     >
       {rows.length > 0 && (
@@ -436,17 +442,15 @@ export const LedgerSummaryWidget: React.FC<{ actions?: React.ReactNode }> = ({ a
             <thead>
               <tr>
                 <th style={styles.th}>Currency</th>
-                <th style={styles.th}>Accounting Unit</th>
-                <th style={styles.th}>Journals</th>
-                <th style={styles.th}>Debits</th>
-                <th style={styles.th}>Credits</th>
+                <th style={styles.th}>Entries</th>
+                <th style={styles.th}>Out</th>
+                <th style={styles.th}>In</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={`${r.currency}-${r.accounting_unit}`}>
                   <td style={styles.td}>{r.currency}</td>
-                  <td style={styles.td}>{r.accounting_unit}</td>
                   <td style={styles.td}>{r.journal_count}</td>
                   <td style={styles.td}>{formatMinor(r.debits_minor, r.currency)}</td>
                   <td style={styles.td}>{formatMinor(r.credits_minor, r.currency)}</td>
@@ -527,8 +531,8 @@ export const WorkforceOverviewWidget: React.FC<{ actions?: React.ReactNode }> = 
   }, []);
   return (
     <WidgetCard
-      title="Workforce Overview"
-      description="Active workforce headcount, role distribution and currently active sessions."
+      title="Staff"
+      description="How many staff, their roles, and who is signed in."
       loading={loading}
       error={error}
       actions={actions}
@@ -642,8 +646,8 @@ export const AuditTrailWidget: React.FC<{
   }, []);
   return (
     <WidgetCard
-      title="Recent Audit Activity"
-      description="Most recent authorized audit events; sensitive audit details are not shown here."
+      title="Latest activity"
+      description="What staff and customers did last."
       loading={loading}
       error={error}
       empty={!!data && data.length === 0}
@@ -835,8 +839,8 @@ export const IdentitySessionWidget: React.FC = () => {
   const principal = useAuthStore((state) => state.principal);
   return (
     <WidgetCard
-      title="Session Identity"
-      description="The signed-in workforce session this dashboard is rendered for."
+      title="Your login"
+      description="Who you are signed in as."
       source="Authenticated session (no data request)"
     >
       {principal ? (
@@ -875,8 +879,8 @@ export const EntitlementsWidget: React.FC = () => {
   const scopes = principal?.scopes ?? [];
   return (
     <WidgetCard
-      title="Entitlements"
-      description="Roles and catalogue functions resolved for this session; they decide what every other card can show."
+      title="What you can do"
+      description="Your role and permissions."
       empty={roles.length === 0 && scopes.length === 0}
       emptyLabel="Measured zero — this session carries no roles or functions, so every data card is restricted."
       source="Session token claims (no data request)"
@@ -947,14 +951,18 @@ export const NotificationExceptionsWidget: React.FC<{
 
   return (
     <WidgetCard
-      title="Notification Delivery Exceptions"
-      description="Failed, dead and outcome-unknown notifications in the labeled window, as one aggregate. The delivery list and its provider error codes are in the queue."
+      title="Messages that failed"
+      description="SMS and emails that did not go out."
       loading={loading}
       error={error}
       unavailable={unavailable}
-      notConfigured={noTransport && data?.configurationNote ? data.configurationNote : undefined}
+      notConfigured={
+        noTransport && data?.configurationNote
+          ? 'No SMS or email sender is set up yet, so no messages were tried.'
+          : undefined
+      }
       empty={data?.availability === 'MEASURED' && (exceptions ?? 0) === 0 && !noTransport}
-      emptyLabel="Measured zero — the delivery log was read for this period and nothing failed."
+      emptyLabel="No failed messages."
       checkedAt={data?.checkedAt}
       source={data?.source}
       actions={
@@ -969,7 +977,7 @@ export const NotificationExceptionsWidget: React.FC<{
           />
           {data?.availability === 'MEASURED' ? (
             <WidgetDrilldownButton
-              label="Investigate failures →"
+              label="See messages"
               onOpen={() => {
                 // The queue is asked for the interval the number was computed over, not for "all time".
                 // Without the exclusive bound the two differ by exactly the rows stamped at `to`.
@@ -993,33 +1001,16 @@ export const NotificationExceptionsWidget: React.FC<{
         <>
           <div style={styles.kpiRow}>
             <KpiTile
-              label="Exceptions"
+              label="Failed"
               value={String(data.totals.exceptions ?? 0)}
-              caption="FAILED + DEAD + UNKNOWN"
+              caption="Or not confirmed"
             />
             <KpiTile
-              label="Deliveries in window"
+              label="All messages"
               value={String(data.totals.deliveries ?? 0)}
-              caption="All statuses"
+              caption="In these dates"
             />
           </div>
-          <p style={styles.note} data-testid="notification-exceptions-window">
-            Window: {windowLabel}
-            {data.window?.boundary ? (
-              <span style={{ marginLeft: 6 }}>{data.window.boundary}</span>
-            ) : null}
-          </p>
-          <p style={styles.note} data-testid="notification-exceptions-policy">
-            Read-only surface: manual retry is not part of the approved delivery policy
-            {data.policy?.policyReference ? (
-              <>
-                {' '}
-                (<code style={styles.code}>{data.policy.policyReference}</code>)
-              </>
-            ) : null}
-            . Recovery is the worker&rsquo;s bounded automatic retry.
-          </p>
-          {data.definition ? <p style={styles.note}>{data.definition}</p> : null}
         </>
       )}
     </WidgetCard>

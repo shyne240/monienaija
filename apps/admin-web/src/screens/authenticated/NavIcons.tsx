@@ -29,6 +29,13 @@ const PATHS: Record<string, React.ReactNode> = {
     <path d="M12 3.500 19.500 6v6c0 4.300-3 7.200-7.500 8.500C7.500 19.200 4.500 16.300 4.500 12V6zM9 12l2.200 2.200L15.200 10" />
   ),
   support: <path d="M4 5h16v11h-8l-4.500 3.500V16H4zM8 9.200h8M8 12.200h5" />,
+  staff: (
+    <>
+      <rect x="4" y="5" width="16" height="14.500" rx="2" />
+      <circle cx="9" cy="11" r="2" />
+      <path d="M6 16.200c.5-1.500 1.600-2.200 3-2.200s2.500.7 3 2.200M14.500 10h3M14.500 13.500h3" />
+    </>
+  ),
   platform: (
     <>
       <circle cx="12" cy="12" r="3" />

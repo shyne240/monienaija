@@ -722,7 +722,7 @@ export const PlatformFundsScreen: React.FC<{
           aria-label="Filter by scope"
           onChange={(event) => setListScope(event.target.value as '' | PlatformFundsScope)}
         >
-          <option value="">All scopes</option>
+          <option value="">Everyone</option>
           <option value="PLATFORM">Platform bank</option>
           <option value="INSTITUTION">Institution</option>
         </select>
@@ -1472,9 +1472,7 @@ export const PlatformFundsScreen: React.FC<{
           ) : null}
           {!detailError ? (
             <p style={{ fontSize: 13, opacity: 0.85 }}>
-              Select a comparison on the left, or start a new one. The comparison records the
-              independently verified bank balance against what the ledger expects MonieNaija to hold
-              — never the automated provider reconciliation, and never an action that moves money.
+              Choose a comparison on the left, or start a new one. This never moves money.
             </p>
           ) : null}
         </div>
@@ -1485,17 +1483,16 @@ export const PlatformFundsScreen: React.FC<{
   return (
     <div className="mn-reconciliation__workspace mn-platform-funds">
       <PageHeader
-        breadcrumb={['Finance', 'Platform Funds vs. Bank']}
-        eyebrow="Finance · Reconciliation"
-        title="Platform Funds vs. Bank"
-        description="Map the ledger-backed holding into the bank or settlement account you select, compare it with the balance Finance verified independently, or reconcile imported provider settlement reports and account statements through maker/checker review. Nothing here moves money or posts a ledger adjustment."
+        breadcrumb={['Finance', 'Bank balance check']}
+        title="Bank balance check"
+        description="Compare the money our books say we hold with the money that is really in the bank."
       />
       <WorkspaceFilterTabs
         label="Platform funds & settlement reconciliation"
         value={workspaceTab}
         options={[
-          { value: 'cutoff', label: 'Cutoff Bank-Balance Comparison' },
-          { value: 'settlement-reports', label: 'Provider Settlement Reports & Statements' },
+          { value: 'cutoff', label: 'Compare balances' },
+          { value: 'settlement-reports', label: 'Bank and provider reports' },
         ]}
         onChange={(value) => setWorkspaceTab(value as 'cutoff' | 'settlement-reports')}
       />
@@ -1504,14 +1501,10 @@ export const PlatformFundsScreen: React.FC<{
       ) : (
         <>
           <div className="mn-platform-funds__notice">
-            Institution scope is resolved from your workforce assignments on every request. A
-            platform comparison needs platform finance authority; an institution comparison needs an
-            active assignment to that institution. Sign-off is blocked while the mapping is
-            incomplete or ambiguous — the blockers say exactly what Finance must resolve.
+            One person enters the bank balance and a second person approves the comparison.
             <p role="note" aria-label="Missing is not zero" style={{ margin: '6px 0 0' }}>
-              <strong>Configuration required.</strong> There is no verified provider/bank result to
-              display until an external source is configured. Missing is not zero — an absent bank
-              position is never rendered as a zero balance or a zero difference.
+              <strong>No bank connected yet.</strong> Type the balance from the bank statement until
+              a bank is connected.
             </p>
           </div>
           <div className="mn-platform-funds__layout">

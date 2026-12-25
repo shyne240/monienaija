@@ -50,6 +50,7 @@ import { ApiError } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { lagosDateTime } from '../../utils/display-time';
 import { RecordPicker } from '../../components/RecordPicker';
+import { plainWords } from '../../utils/plain-words';
 
 export type NotificationAdminTab =
   | 'overview'
@@ -120,16 +121,16 @@ function describePendingConfigurationChange(record: NotificationChangeRequestRec
 }
 
 const TABS: readonly TabDefinition[] = [
-  { key: 'overview', label: '1. Overview' },
-  { key: 'events', label: '2. Event Catalogue & Triggers' },
-  { key: 'smsTemplates', label: '3. SMS Templates' },
-  { key: 'emailTemplates', label: '4. Email Templates' },
-  { key: 'approvals', label: '5. Approvals & Governance' },
-  { key: 'providers', label: '6. Provider Status' },
-  { key: 'deliveries', label: '7. Deliveries & Retries' },
-  { key: 'audiences', label: 'Customer, Agent & staff messaging' },
-  { key: 'testSend', label: '8. Controlled Test-Send' },
-  { key: 'providerConfig', label: '9. Provider Configuration' },
+  { key: 'overview', label: 'Overview' },
+  { key: 'events', label: 'When we send' },
+  { key: 'smsTemplates', label: 'SMS wording' },
+  { key: 'emailTemplates', label: 'Email wording' },
+  { key: 'approvals', label: 'Changes to approve' },
+  { key: 'providers', label: 'Senders' },
+  { key: 'deliveries', label: 'Sent messages' },
+  { key: 'audiences', label: 'Who gets it' },
+  { key: 'testSend', label: 'Send a test' },
+  { key: 'providerConfig', label: 'Change the sender' },
 ];
 
 /**
@@ -143,19 +144,19 @@ interface TopTabDefinition {
 }
 const TOP_TABS: readonly TopTabDefinition[] = [
   { key: 'overview', label: 'Overview', members: ['overview'] },
-  { key: 'events', label: 'Events', members: ['events'] },
+  { key: 'events', label: 'When we send', members: ['events'] },
   { key: 'smsTemplates', label: 'SMS', members: ['smsTemplates'] },
   { key: 'emailTemplates', label: 'Email', members: ['emailTemplates'] },
   { key: 'approvals', label: 'Approvals', members: ['approvals'] },
-  { key: 'providers', label: 'Providers', members: ['providers', 'providerConfig'] },
-  { key: 'deliveries', label: 'Deliveries', members: ['deliveries'] },
+  { key: 'providers', label: 'Senders', members: ['providers', 'providerConfig'] },
+  { key: 'deliveries', label: 'Sent messages', members: ['deliveries'] },
   { key: 'sendMessage', label: 'Send message', members: ['audiences', 'testSend'] },
 ];
 const SUB_TAB_LABELS: Partial<Record<NotificationAdminTab, string>> = {
-  providers: 'Provider status',
-  providerConfig: 'Provider configuration',
-  audiences: 'Customer, Agent & staff messaging',
-  testSend: 'Controlled test-send',
+  providers: 'Is it working?',
+  providerConfig: 'Change the sender',
+  audiences: 'Who gets it',
+  testSend: 'Send a test',
 };
 
 export const NotificationManagementScreen: React.FC<{
@@ -1565,11 +1566,11 @@ const NotificationManagementWorkspace: React.FC<{
         */}
         <div className="notification-redesign__intro">
           <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
-            <span>Administration</span>
+            <span>Settings</span>
             <span className="mn-cfg__crumb-sep" aria-hidden="true">
               /
             </span>
-            <span>Notification administration</span>
+            <span>Messages</span>
             {activeTab !== 'overview' && (
               <>
                 <span className="mn-cfg__crumb-sep" aria-hidden="true">
@@ -1584,12 +1585,12 @@ const NotificationManagementWorkspace: React.FC<{
           </nav>
           <h1 className="mn-cfg__title" data-testid="notif-page-title">
             {activeTab === 'overview'
-              ? 'Notification administration'
+              ? 'Messages'
               : (TABS.find((tab) => tab.key === activeTab)?.label.replace(/^\d+\.\s*/, '') ??
-                'Notification administration')}
+                'Messages')}
           </h1>
           <p className="mn-cfg__lede">
-            Templates, configuration, consent and delivery are different operational tasks.
+            The SMS, email and app messages customers get, and what they say.
           </p>
         </div>
         <Button
@@ -1603,7 +1604,7 @@ const NotificationManagementWorkspace: React.FC<{
             }
           }}
         >
-          {loadingInitial ? 'Refreshing…' : 'Refresh Console'}
+          {loadingInitial ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>
 
@@ -1851,24 +1852,24 @@ const NotificationManagementWorkspace: React.FC<{
                       <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>
                         {!providerStatus
                           ? !permissions.canViewProviderStatus
-                            ? 'Scope restricted'
+                            ? 'Hidden for your role'
                             : loadingInitial
                               ? 'Checking…'
                               : 'Status unavailable'
                           : providerStatus.sms.provider === 'CONSOLE'
-                            ? 'Console only'
+                            ? 'Testing only'
                             : providerStatus.sms.operationalStatus === 'READY'
                               ? 'Ready'
                               : providerStatus.sms.operationalStatus === 'DEGRADED'
-                                ? 'Degraded'
+                                ? 'Having problems'
                                 : providerStatus.sms.operationalStatus === 'MISCONFIGURED'
-                                  ? 'Misconfigured'
+                                  ? 'Not set up correctly'
                                   : providerStatus.sms.operationalStatus}
                       </h3>
                       <small style={{ color: '#52655f' }}>
                         {providerStatus?.sms.provider === 'CONSOLE'
-                          ? 'No live receipt'
-                          : 'Configured, verified, enabled and delivery-tested are separate states.'}
+                          ? 'Messages are not really sent.'
+                          : 'Codes and alerts by text message.'}
                       </small>
                     </section>
                     <section style={styles.card} aria-label="Email summary">
@@ -1880,7 +1881,7 @@ const NotificationManagementWorkspace: React.FC<{
                           ? 'Not configured'
                           : !providerStatus
                             ? !permissions.canViewProviderStatus
-                              ? 'Scope restricted'
+                              ? 'Hidden for your role'
                               : loadingInitial
                                 ? 'Checking…'
                                 : 'Status unavailable'
@@ -1889,24 +1890,19 @@ const NotificationManagementWorkspace: React.FC<{
                               : providerStatus.email.operationalStatus === 'READY'
                                 ? 'Ready'
                                 : providerStatus.email.operationalStatus === 'DEGRADED'
-                                  ? 'Degraded'
+                                  ? 'Having problems'
                                   : providerStatus.email.operationalStatus}
                       </h3>
                       <small style={{ color: '#52655f' }}>
-                        {emailChannelBlocked
-                          ? 'Dark / fail closed'
-                          : 'Dark / fail closed until enabled and verified'}
+                        Nothing is sent by email until this is set up.
                       </small>
                     </section>
                     <section style={styles.card} aria-label="Push summary">
                       <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>
                         PUSH
                       </p>
-                      <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>Inactive</h3>
-                      <small style={{ color: '#52655f' }}>
-                        Not supported in this release. Integration and device acceptance are not
-                        open.
-                      </small>
+                      <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>Not set up</h3>
+                      <small style={{ color: '#52655f' }}>Needs a Firebase project first.</small>
                     </section>
                   </div>
                   <div
@@ -1915,7 +1911,7 @@ const NotificationManagementWorkspace: React.FC<{
                   >
                     <section style={styles.card} aria-labelledby="notif-manage-messages-heading">
                       <h3 id="notif-manage-messages-heading" style={styles.cardTitle}>
-                        Manage messages
+                        What we say
                       </h3>
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0' }}>
                         {visibleTabs.some((t) => t.key === 'events') && (
@@ -1924,7 +1920,7 @@ const NotificationManagementWorkspace: React.FC<{
                             style={styles.secondarySmallBtn}
                             onClick={() => setActiveTab('events')}
                           >
-                            Event catalogue
+                            When we send
                           </button>
                         )}
                         {visibleTabs.some((t) => t.key === 'smsTemplates') && (
@@ -1933,7 +1929,7 @@ const NotificationManagementWorkspace: React.FC<{
                             style={styles.secondarySmallBtn}
                             onClick={() => setActiveTab('smsTemplates')}
                           >
-                            SMS templates
+                            SMS wording
                           </button>
                         )}
                         {visibleTabs.some((t) => t.key === 'emailTemplates') && (
@@ -1942,7 +1938,7 @@ const NotificationManagementWorkspace: React.FC<{
                             style={styles.secondarySmallBtn}
                             onClick={() => setActiveTab('emailTemplates')}
                           >
-                            Email templates
+                            Email wording
                           </button>
                         )}
                       </div>
@@ -1954,16 +1950,15 @@ const NotificationManagementWorkspace: React.FC<{
                           fontSize: 12,
                         }}
                       >
-                        <strong>Configuration stages</strong>
+                        <strong>Changing a message</strong>
                         <div>
-                          Proposal, independent decision, then activation. No message is sent by
-                          editing or previewing a template.
+                          A second person approves every change. Editing never sends anything.
                         </div>
                       </div>
                     </section>
                     <section style={styles.card} aria-labelledby="notif-operational-work-heading">
                       <h3 id="notif-operational-work-heading" style={styles.cardTitle}>
-                        Operational work
+                        Sending
                       </h3>
                       <div style={{ display: 'grid', gap: 8, margin: '10px 0' }}>
                         {visibleTabs.some((t) => t.key === 'deliveries') && (
@@ -1972,7 +1967,7 @@ const NotificationManagementWorkspace: React.FC<{
                             style={styles.secondarySmallBtn}
                             onClick={() => setActiveTab('deliveries')}
                           >
-                            Delivery history
+                            Sent messages
                           </button>
                         )}
                         {visibleTabs.some((t) => t.key === 'providers') && (
@@ -1981,7 +1976,7 @@ const NotificationManagementWorkspace: React.FC<{
                             style={styles.secondarySmallBtn}
                             onClick={() => setActiveTab('providers')}
                           >
-                            Governed providers
+                            Senders
                           </button>
                         )}
                         {topTabs.some((t) => t.key === 'sendMessage') && (
@@ -1990,7 +1985,7 @@ const NotificationManagementWorkspace: React.FC<{
                             style={styles.secondarySmallBtn}
                             onClick={() => setActiveTab(activeSendMessageTarget)}
                           >
-                            Custom messaging scope
+                            Send a message
                           </button>
                         )}
                       </div>
@@ -2001,7 +1996,7 @@ const NotificationManagementWorkspace: React.FC<{
                   className="notification-redesign__signals"
                   data-testid="notif-overview-signals"
                 >
-                  <summary>Channel and service signals &amp; governance details</summary>
+                  <summary>For the technical team</summary>
                   <p role="note">
                     <strong>Governed operations.</strong> Changes require their existing
                     authorization and approval steps. Reference data, provider configuration and
@@ -2009,7 +2004,6 @@ const NotificationManagementWorkspace: React.FC<{
                     send tests.
                   </p>
                   <div className="notification-redesign__section-heading">
-                    <p>WORKSPACE OVERVIEW</p>
                     <h2>Channel and service signals</h2>
                     <span>
                       Read each source independently. A configured provider or enabled trigger does
@@ -2466,11 +2460,9 @@ const NotificationManagementWorkspace: React.FC<{
             {activeTab === 'events' && (
               <div style={styles.sectionStack} data-testid="notif-panel-events">
                 <div className="notification-redesign__section-heading">
-                  <p>EVENT GOVERNANCE</p>
-                  <h2>Event Catalogue &amp; Triggers</h2>
+                  <h2>When we send a message</h2>
                   <span>
-                    Search the loaded catalogue, review saved gates and prepare versioned changes
-                    for approval.
+                    Every message MonieNaija can send, and whether it goes by SMS or email.
                   </span>
                 </div>
                 {eventsBlockedMsg && (
@@ -2514,9 +2506,8 @@ const NotificationManagementWorkspace: React.FC<{
                 >
                   <div className="notification-redesign__event-filter-heading">
                     <div>
-                      <p className="notification-redesign__eyebrow">FIND EVENTS</p>
-                      <h3>Filter catalogue</h3>
-                      <p>Filters apply to the currently loaded catalogue.</p>
+                      <h3>Find a message</h3>
+                      <p></p>
                     </div>
                     <Button
                       size="sm"
@@ -2526,27 +2517,27 @@ const NotificationManagementWorkspace: React.FC<{
                         setEventGovernanceFilter('ALL');
                       }}
                     >
-                      Reset filters
+                      Clear
                     </Button>
                   </div>
                   <div style={styles.filterGrid}>
                     <div>
                       <label htmlFor="event-search-input" style={styles.label}>
-                        Search Event or Description
+                        Message
                       </label>
                       <input
                         id="event-search-input"
                         aria-label="Search event or description"
                         type="text"
                         style={styles.input}
-                        placeholder="e.g. funding, cash_to_cash, support…"
+                        placeholder="For example transfer or support"
                         value={eventSearch}
                         onChange={(e) => setEventSearch(e.target.value)}
                       />
                     </div>
                     <div>
                       <label htmlFor="event-class-filter" style={styles.label}>
-                        Delivery Class
+                        Kind
                       </label>
                       <select
                         id="event-class-filter"
@@ -2555,15 +2546,15 @@ const NotificationManagementWorkspace: React.FC<{
                         value={eventClassFilter}
                         onChange={(e) => setEventClassFilter(e.target.value)}
                       >
-                        <option value="ALL">All classes</option>
-                        <option value="SECURITY">SECURITY (Mandatory Direct-Send)</option>
-                        <option value="TRANSACTIONAL">TRANSACTIONAL</option>
-                        <option value="INFORMATIONAL">INFORMATIONAL</option>
+                        <option value="ALL">All kinds</option>
+                        <option value="SECURITY">Security (always sent)</option>
+                        <option value="TRANSACTIONAL">Money</option>
+                        <option value="INFORMATIONAL">Information</option>
                       </select>
                     </div>
                     <div>
                       <label htmlFor="event-governance-filter" style={styles.label}>
-                        Trigger Governance
+                        Can it be changed?
                       </label>
                       <select
                         id="event-governance-filter"
@@ -2572,14 +2563,14 @@ const NotificationManagementWorkspace: React.FC<{
                         value={eventGovernanceFilter}
                         onChange={(e) => setEventGovernanceFilter(e.target.value)}
                       >
-                        <option value="ALL">All events</option>
-                        <option value="ELIGIBLE">Eligible editable triggers only</option>
-                        <option value="LOCKED">Locked triggers only</option>
+                        <option value="ALL">All</option>
+                        <option value="ELIGIBLE">Yes</option>
+                        <option value="LOCKED">No, always on</option>
                       </select>
                     </div>
                   </div>
                   <p className="notification-redesign__event-count" role="status">
-                    Showing {filteredEvents.length} of {events.length} catalogue events.
+                    {filteredEvents.length} of {events.length} messages
                   </p>
                 </section>
 
@@ -2620,9 +2611,7 @@ const NotificationManagementWorkspace: React.FC<{
                     data-testid="event-trigger-config-panel"
                   >
                     <div style={styles.cardTitleRow}>
-                      <h3 style={styles.cardTitle}>
-                        Configure Eligible Triggers — <code>{editingTriggerEvent.eventType}</code>
-                      </h3>
+                      <h3 style={styles.cardTitle}>Switch this message on or off</h3>
                       <Button
                         size="sm"
                         disabled={isSavingTrigger}
@@ -2652,26 +2641,7 @@ const NotificationManagementWorkspace: React.FC<{
                         </Alert>
                       </div>
                     )}
-                    <p>
-                      Disabling the event suppresses both channels without changing their saved
-                      choices; re-enabling it uses those choices. These controls are drafts from the
-                      effective registry snapshot. Each changed control creates a separate proposal
-                      requiring approval and execution before it takes effect.
-                    </p>
-                    <div
-                      data-testid="event-gate-application-notice"
-                      role="note"
-                      style={{ ...styles.card, margin: '12px 0' }}
-                    >
-                      <p style={styles.cardDesc}>
-                        <strong>Unchanged until application.</strong> The saved gate stays in effect
-                        until an approved proposal is executed.
-                      </p>
-                      <p style={styles.cardDesc}>
-                        <strong>Gate is not delivery.</strong> Saving, approving or applying a gate
-                        change sends no message. Message sent: No.
-                      </p>
-                    </div>
+                    <p>A second person approves every change. Nothing is sent when you save.</p>
                     {(pendingConfigurationByEvent.get(editingTriggerEvent.eventType) ?? []).length >
                       0 && (
                       <div data-testid={`event-pending-drawer-${editingTriggerEvent.eventType}`}>
@@ -2704,21 +2674,21 @@ const NotificationManagementWorkspace: React.FC<{
                         {[
                           {
                             channel: 'EVENT' as const,
-                            label: 'Event master enabled',
+                            label: 'Send this message',
                             testId: 'toggle-event-enabled-checkbox',
                             value: draftEventEnabled,
                             setValue: setDraftEventEnabled,
                           },
                           {
                             channel: 'SMS' as const,
-                            label: 'SMS enabled',
+                            label: 'By SMS',
                             testId: 'toggle-sms-enabled-checkbox',
                             value: draftSmsEnabled,
                             setValue: setDraftSmsEnabled,
                           },
                           {
                             channel: 'EMAIL' as const,
-                            label: 'Email enabled',
+                            label: 'By email',
                             testId: 'toggle-email-enabled-checkbox',
                             value: draftEmailEnabled,
                             setValue: setDraftEmailEnabled,
@@ -2730,10 +2700,10 @@ const NotificationManagementWorkspace: React.FC<{
                           );
                           const id = `notification-config-${control.channel}`;
                           const hint = !snapshot
-                            ? 'Versioned configuration unavailable; refresh the registry.'
+                            ? 'Not loaded. Press Refresh.'
                             : snapshot.locked
-                              ? 'This control is locked.'
-                              : `Effective when opened: ${snapshot.enabled ? 'enabled' : 'disabled'}.`;
+                              ? 'Cannot be changed.'
+                              : `Now: ${snapshot.enabled ? 'on' : 'off'}.`;
                           return (
                             <Field
                               key={control.channel}
@@ -2762,9 +2732,9 @@ const NotificationManagementWorkspace: React.FC<{
 
                       <div style={{ marginBottom: 'var(--mn-space-4)' }}>
                         <Field
-                          label="Operational audit reason (required)"
+                          label="Why"
                           htmlFor="trigger-audit-reason"
-                          hint="10 to 500 characters; recorded with each proposal."
+                          hint="At least 10 letters."
                         >
                           <input
                             id="trigger-audit-reason"
@@ -2772,7 +2742,7 @@ const NotificationManagementWorkspace: React.FC<{
                             type="text"
                             className="mn-input"
                             aria-describedby="trigger-audit-reason-hint"
-                            placeholder="Explain why this configuration is changing"
+                            placeholder="For example, customers asked for email too"
                             value={triggerReason}
                             onChange={(event) => setTriggerReason(event.target.value)}
                             disabled={!canProposeTriggerChange || isSavingTrigger}
@@ -2818,7 +2788,7 @@ const NotificationManagementWorkspace: React.FC<{
                           Boolean(triggerReview)
                         }
                       >
-                        {isSavingTrigger ? 'Submitting…' : 'Submit changes for approval'}
+                        {isSavingTrigger ? 'Submitting…' : 'Send for approval'}
                       </Button>
                     </form>
                   </section>
@@ -2830,19 +2800,9 @@ const NotificationManagementWorkspace: React.FC<{
                   style={styles.card}
                   aria-label="Event catalogue results"
                 >
-                  <p className="notification-redesign__eyebrow">LOADED CATALOGUE</p>
-                  <h3>Event and channel settings</h3>
-                  <p>
-                    Event and saved channel settings are the last loaded registry state. Effective
-                    channels show configuration gates, not a delivery guarantee: recipient
-                    eligibility, preferences and provider state also apply. Proposals show only the
-                    loaded approval queue (and this session's new receipts); refresh for current
-                    status.
-                  </p>
+                  <h3>Messages</h3>
                   {filteredEvents.length === 0 && (
-                    <div className="notification-redesign__event-empty">
-                      No catalogue events match these filters.
-                    </div>
+                    <div className="notification-redesign__event-empty">Nothing matches.</div>
                   )}
                   <div
                     style={{ overflowX: 'auto' }}
@@ -2856,11 +2816,12 @@ const NotificationManagementWorkspace: React.FC<{
                     >
                       <thead>
                         <tr>
-                          <th style={{ ...styles.th, width: '24%' }}>Event</th>
-                          <th style={{ ...styles.th, width: '13%' }}>Recipient</th>
-                          <th style={{ ...styles.th, width: '17%' }}>Saved gate</th>
-                          <th style={{ ...styles.th, width: '17%' }}>Effective state</th>
-                          <th style={{ ...styles.th, width: '29%' }}>Actions</th>
+                          <th style={{ ...styles.th, width: '38%' }}>Message</th>
+                          <th style={{ ...styles.th, width: '14%' }}>Goes to</th>
+                          <th style={{ ...styles.th, width: '20%' }}>Sent by</th>
+                          <th style={{ ...styles.th, width: '28%' }}>
+                            <span className="mn-visually-hidden">Actions</span>
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2884,27 +2845,8 @@ const NotificationManagementWorkspace: React.FC<{
                           return (
                             <tr key={row.eventType} data-testid={`event-row-${row.eventType}`}>
                               <td style={styles.td}>
-                                <div>
-                                  <code>{row.eventType}</code>
-                                </div>
-                                <div
-                                  style={{
-                                    fontSize: 12,
-                                    color: 'var(--mn-text-secondary, #52655f)',
-                                    marginTop: 2,
-                                  }}
-                                >
-                                  {row.description}
-                                </div>
-                                <div
-                                  style={{
-                                    marginTop: 6,
-                                    display: 'flex',
-                                    gap: 6,
-                                    flexWrap: 'wrap',
-                                    alignItems: 'center',
-                                  }}
-                                >
+                                <strong title={row.eventType}>{row.description}</strong>
+                                <div style={{ marginTop: 6 }}>
                                   <span
                                     style={
                                       row.deliveryClass === 'SECURITY'
@@ -2914,80 +2856,44 @@ const NotificationManagementWorkspace: React.FC<{
                                           : styles.infoChip
                                     }
                                   >
-                                    {row.deliveryClass}
-                                  </span>
-                                  <span style={{ fontSize: 12 }} title="Runtime wiring">
-                                    {row.runtimeTriggerState}
+                                    {row.deliveryClass === 'SECURITY'
+                                      ? 'Security'
+                                      : row.deliveryClass === 'TRANSACTIONAL'
+                                        ? 'Money'
+                                        : 'Information'}
                                   </span>
                                 </div>
                               </td>
-                              <td style={styles.td}>{row.recipientTarget}</td>
+                              <td style={styles.td}>{plainWords(row.recipientTarget)}</td>
                               <td style={styles.td}>
-                                <div style={{ fontSize: 12, display: 'grid', gap: 4 }}>
-                                  <div>
-                                    Event:{' '}
-                                    <span data-testid={`event-master-${row.eventType}`}>
-                                      {eventsSource !== 'LIVE'
-                                        ? 'UNAVAILABLE'
-                                        : row.eventEnabled === undefined
-                                          ? row.deliveryClass === 'SECURITY'
-                                            ? 'NOT APPLICABLE'
-                                            : 'UNAVAILABLE'
-                                          : row.eventEnabled
-                                            ? 'ENABLED'
-                                            : 'DISABLED'}
-                                    </span>
-                                  </div>
-                                  <div>
-                                    SMS saved:{' '}
-                                    <span data-testid={`saved-sms-${row.eventType}`}>
-                                      {eventsSource !== 'LIVE' || row.smsEnabled === undefined
-                                        ? 'UNAVAILABLE'
-                                        : row.smsEnabled
-                                          ? 'ENABLED'
-                                          : 'DISABLED'}
-                                    </span>
-                                  </div>
-                                  <div>
-                                    Email saved:{' '}
-                                    <span data-testid={`saved-email-${row.eventType}`}>
-                                      {eventsSource !== 'LIVE' || row.emailEnabled === undefined
-                                        ? 'UNAVAILABLE'
-                                        : row.emailEnabled
-                                          ? 'ENABLED'
-                                          : 'DISABLED'}
-                                    </span>
-                                  </div>
-                                </div>
-                              </td>
-                              <td style={styles.td}>
-                                <div
-                                  data-testid={`effective-channels-${row.eventType}`}
-                                  style={{ fontWeight: 600 }}
-                                >
+                                <strong data-testid={`effective-channels-${row.eventType}`}>
                                   {eventsSource === 'LIVE'
-                                    ? effectiveConfiguredChannels(row)
-                                    : 'Unavailable'}
-                                </div>
-                                <div
-                                  style={{
-                                    fontSize: 12,
-                                    color: 'var(--mn-text-secondary, #52655f)',
-                                    marginTop: 4,
-                                  }}
-                                >
-                                  Configuration gate only. Recipient eligibility, preferences and
-                                  provider state are not evaluated here, so this is not a delivery
-                                  guarantee.
-                                </div>
+                                    ? row.deliveryClass === 'SECURITY'
+                                      ? 'Always sent'
+                                      : effectiveConfiguredChannels(row)
+                                    : 'Not loaded'}
+                                </strong>
+                                {eventsSource === 'LIVE' && row.eventEnabled === false ? (
+                                  <div>Switched off</div>
+                                ) : null}
+                                <span hidden>
+                                  <span data-testid={`event-master-${row.eventType}`}>
+                                    {row.eventEnabled ? 'on' : 'off'}
+                                  </span>
+                                  <span data-testid={`saved-sms-${row.eventType}`}>
+                                    {row.smsEnabled ? 'on' : 'off'}
+                                  </span>
+                                  <span data-testid={`saved-email-${row.eventType}`}>
+                                    {row.emailEnabled ? 'on' : 'off'}
+                                  </span>
+                                </span>
                               </td>
                               <td style={{ ...styles.td, whiteSpace: 'normal' }}>
                                 <div
                                   style={{
                                     display: 'flex',
                                     gap: 6,
-                                    flexDirection: 'column',
-                                    alignItems: 'flex-start',
+                                    flexWrap: 'wrap',
                                     maxWidth: '100%',
                                     minWidth: 0,
                                   }}
@@ -2998,7 +2904,7 @@ const NotificationManagementWorkspace: React.FC<{
                                     aria-label={`Inspect event ${row.eventType}`}
                                     onClick={() => setInspectedEvent(row)}
                                   >
-                                    Inspect
+                                    Details
                                   </Button>
                                   <Button
                                     size="sm"
@@ -3019,16 +2925,8 @@ const NotificationManagementWorkspace: React.FC<{
                                       openTriggerConfigDrawer(row);
                                     }}
                                   >
-                                    {isLocked ? 'Locked' : 'Configure Triggers'}
+                                    {isLocked ? 'Always on' : 'Switch on or off'}
                                   </Button>
-                                  <button
-                                    type="button"
-                                    style={styles.secondarySmallBtn}
-                                    aria-label={`Inspect provider for ${row.eventType}`}
-                                    onClick={() => setActiveTab('providers')}
-                                  >
-                                    Inspect provider
-                                  </button>
                                   {row.templateEditable && (
                                     <>
                                       <button
@@ -3044,7 +2942,7 @@ const NotificationManagementWorkspace: React.FC<{
                                           setActiveTab('smsTemplates');
                                         }}
                                       >
-                                        SMS Template
+                                        SMS wording
                                       </button>
                                       <button
                                         type="button"
@@ -3059,26 +2957,12 @@ const NotificationManagementWorkspace: React.FC<{
                                           setActiveTab('emailTemplates');
                                         }}
                                       >
-                                        Email Template
+                                        Email wording
                                       </button>
                                     </>
                                   )}
                                 </div>
                                 <div style={{ fontSize: 12, marginTop: 8 }}>
-                                  <div>
-                                    {isLocked ? (
-                                      <span
-                                        title={row.lockReason ?? undefined}
-                                        style={styles.lockedChip}
-                                      >
-                                        LOCKED
-                                      </span>
-                                    ) : eventsSource !== 'LIVE' || !hasEditableTarget ? (
-                                      'Eligibility: UNAVAILABLE'
-                                    ) : (
-                                      <span style={styles.eligibleChip}>ELIGIBLE</span>
-                                    )}
-                                  </div>
                                   <div
                                     data-testid={`event-pending-${row.eventType}`}
                                     style={{ marginTop: 4 }}
@@ -3101,7 +2985,7 @@ const NotificationManagementWorkspace: React.FC<{
                                       globalLoadErrors.changeRequests ? (
                                       'Approval status unavailable'
                                     ) : (
-                                      'None in loaded queue'
+                                      ''
                                     )}
                                   </div>
                                 </div>
@@ -3112,9 +2996,6 @@ const NotificationManagementWorkspace: React.FC<{
                       </tbody>
                     </table>
                   </div>
-                  <p className="notification-redesign__table-hint">
-                    Scroll horizontally to inspect all event and action columns.
-                  </p>
                 </section>
                 {inspectedEvent && (
                   <WorkspaceDrawer
@@ -3123,9 +3004,8 @@ const NotificationManagementWorkspace: React.FC<{
                     onDismiss={() => setInspectedEvent(null)}
                   >
                     <div className="notification-redesign__event-detail">
-                      <p className="notification-redesign__eyebrow">READ-ONLY CATALOGUE SNAPSHOT</p>
                       <div className="notification-redesign__event-detail-heading">
-                        <h3>{inspectedEvent.eventType}</h3>
+                        <h3>{inspectedEvent.description}</h3>
                         <Button size="sm" onClick={() => setInspectedEvent(null)}>
                           Close inspection
                         </Button>
@@ -3222,80 +3102,68 @@ const NotificationManagementWorkspace: React.FC<{
             {activeTab === 'approvals' && (
               <div style={styles.sectionStack} data-testid="notif-panel-approvals">
                 <div className="notification-redesign__section-heading">
-                  <p>GOVERNED CHANGES</p>
-                  <h2>Notification approvals</h2>
-                  <span>
-                    Review the loaded notification queue and use the existing checker decision and
-                    execution controls. Approval and execution are distinct governed steps.
-                  </span>
+                  <h2>Changes to approve</h2>
+                  <span>Approve a change, then put it into use. You cannot approve your own.</span>
                 </div>
-                <nav
-                  className="notification-redesign__approval-nav"
-                  aria-label="Notification approval sections"
-                >
-                  <a href="#notification-approval-queue">Change queue</a>
-                  <a href="#notification-direct-approval">Direct decision</a>
-                  {permissions.canViewAudit && (
-                    <a href="#notification-approval-audit">Audit sample</a>
-                  )}
-                </nav>
                 {/* Operator Governance Posture */}
-                <section
-                  style={styles.card}
-                  className="notification-redesign__approval-posture"
-                  aria-label="Notification governance posture"
-                >
-                  <p className="notification-redesign__eyebrow">YOUR SESSION</p>
-                  <h3 style={styles.cardTitle}>Maker-Checker Governance Posture</h3>
-                  <div style={styles.kvList}>
-                    <div>
-                      <strong>Authenticated principal:</strong>{' '}
-                      <RecordedRequester
-                        principalId={currentPrincipalId}
-                        currentPrincipalId={currentPrincipalId}
-                      />{' '}
-                      · Roles: <code>{principal.roles.join(', ') || 'NONE'}</code> · Session
-                      Assurance:{' '}
-                      <strong
-                        style={{ color: permissions.hasMfaAssurance ? '#166534' : '#B45309' }}
-                      >
-                        {principal.assuranceLevel}
-                      </strong>
-                    </div>
-                    <div>
-                      <strong>Maker Capabilities:</strong> Templates (
-                      {permissions.canManageTemplates ? 'Granted' : 'Not granted'}) · Event Triggers
-                      ({canProposeTriggerChange ? 'Granted' : 'Not granted'})
-                    </div>
-                    <div>
-                      <strong>Checker Capabilities:</strong> Approve Templates (
-                      {hasNotificationCheckerIdentity &&
-                      permissions.hasMfaAssurance &&
-                      permissions.canApproveTemplates
-                        ? 'Available'
-                        : 'Not available'}
-                      ) · Approve Triggers (
-                      {hasNotificationCheckerIdentity &&
-                      permissions.hasMfaAssurance &&
-                      permissions.canApproveConfiguration
-                        ? 'Available'
-                        : 'Not available'}
-                      ) · Separation of Duties:{' '}
-                      <strong>Maker ≠ Checker; server authorization applies</strong>
-                    </div>
-                  </div>
-                  {!permissions.hasMfaAssurance &&
-                    (permissions.canApproveTemplates || permissions.canApproveConfiguration) && (
-                      <div
-                        style={{ ...styles.blockedBanner, marginTop: 10 }}
-                        role="alert"
-                        data-testid="approvals-mfa-required-banner"
-                      >
-                        MFA session assurance is required to approve or reject governed notification
-                        template or configuration changes.
+                <details className="mn-more">
+                  <summary>What your login can do here</summary>
+                  <section
+                    style={styles.card}
+                    className="notification-redesign__approval-posture"
+                    aria-label="Notification governance posture"
+                  >
+                    <h3 style={styles.cardTitle}>What your login can do here</h3>
+                    <div style={styles.kvList}>
+                      <div>
+                        <strong>Authenticated principal:</strong>{' '}
+                        <RecordedRequester
+                          principalId={currentPrincipalId}
+                          currentPrincipalId={currentPrincipalId}
+                        />{' '}
+                        · Roles: <code>{principal.roles.join(', ') || 'NONE'}</code> · Session
+                        Assurance:{' '}
+                        <strong
+                          style={{ color: permissions.hasMfaAssurance ? '#166534' : '#B45309' }}
+                        >
+                          {principal.assuranceLevel}
+                        </strong>
                       </div>
-                    )}
-                </section>
+                      <div>
+                        <strong>Maker Capabilities:</strong> Templates (
+                        {permissions.canManageTemplates ? 'Granted' : 'Not granted'}) · Event
+                        Triggers ({canProposeTriggerChange ? 'Granted' : 'Not granted'})
+                      </div>
+                      <div>
+                        <strong>Checker Capabilities:</strong> Approve Templates (
+                        {hasNotificationCheckerIdentity &&
+                        permissions.hasMfaAssurance &&
+                        permissions.canApproveTemplates
+                          ? 'Available'
+                          : 'Not available'}
+                        ) · Approve Triggers (
+                        {hasNotificationCheckerIdentity &&
+                        permissions.hasMfaAssurance &&
+                        permissions.canApproveConfiguration
+                          ? 'Available'
+                          : 'Not available'}
+                        ) · Separation of Duties:{' '}
+                        <strong>Maker ≠ Checker; server authorization applies</strong>
+                      </div>
+                    </div>
+                    {!permissions.hasMfaAssurance &&
+                      (permissions.canApproveTemplates || permissions.canApproveConfiguration) && (
+                        <div
+                          style={{ ...styles.blockedBanner, marginTop: 10 }}
+                          role="alert"
+                          data-testid="approvals-mfa-required-banner"
+                        >
+                          MFA session assurance is required to approve or reject governed
+                          notification template or configuration changes.
+                        </div>
+                      )}
+                  </section>
+                </details>
 
                 {checkerFeedback && (
                   <div
@@ -3321,12 +3189,8 @@ const NotificationManagementWorkspace: React.FC<{
                   style={styles.card}
                   aria-label="Notification change requests queue"
                 >
-                  <p className="notification-redesign__eyebrow">LOADED QUEUE</p>
                   <div style={styles.cardTitleRow}>
-                    <h3 style={styles.cardTitle}>
-                      Notification Configuration & Template Change Requests (
-                      {combinedChangeRequests.length})
-                    </h3>
+                    <h3 style={styles.cardTitle}>Changes ({combinedChangeRequests.length})</h3>
                     {changeRequestsBlockedMsg && (
                       <span style={styles.blockedBadge} data-testid="change-requests-blocked-badge">
                         QUEUE API BLOCKED (ARENA 3)
@@ -3386,19 +3250,16 @@ const NotificationManagementWorkspace: React.FC<{
                     ) ? (
                     <p role="status">Current session cannot read the notification queue.</p>
                   ) : (
-                    <p>
-                      Search and status filters apply only to the loaded queue and session receipts,
-                      not the full history.
-                    </p>
+                    <p></p>
                   )}
                   <div className="notification-redesign__approval-filters">
                     <label>
-                      Search loaded changes
+                      Find a change
                       <input
                         aria-label="Search loaded notification changes"
                         value={queueSearch}
                         onChange={(e) => setQueueSearch(e.target.value)}
-                        placeholder="Approval ID, event or requester"
+                        placeholder="Message or person"
                         style={styles.input}
                       />
                     </label>
@@ -3427,17 +3288,16 @@ const NotificationManagementWorkspace: React.FC<{
                         setQueueStatus('ALL');
                       }}
                     >
-                      Reset queue filters
+                      Clear
                     </button>
                   </div>
                   <p role="status" className="notification-redesign__approval-count">
-                    Showing {filteredChangeRequests.length} of {combinedChangeRequests.length}{' '}
-                    loaded entries.
+                    {filteredChangeRequests.length} shown
                   </p>
                   {(permissions.canApproveTemplates || permissions.canApproveConfiguration) && (
                     <div style={{ marginBottom: 12 }}>
                       <label htmlFor="queue-decision-comment" style={styles.label}>
-                        Checker Verification / Rejection Comment
+                        Your note (needed if you refuse)
                       </label>
                       <input
                         id="queue-decision-comment"
@@ -3465,8 +3325,8 @@ const NotificationManagementWorkspace: React.FC<{
                               )
                             ? 'Notification queue is restricted.'
                             : combinedChangeRequests.length === 0
-                              ? 'No notification change requests returned in the loaded queue.'
-                              : 'No loaded changes match these filters.'}
+                              ? 'Nothing is waiting.'
+                              : 'Nothing matches.'}
                     </div>
                   ) : (
                     <div
@@ -3478,13 +3338,12 @@ const NotificationManagementWorkspace: React.FC<{
                       <table style={styles.table} data-testid="notification-change-requests-table">
                         <thead>
                           <tr>
-                            <th style={styles.th}>Request / Approval ID</th>
                             <th style={styles.th}>Type</th>
-                            <th style={styles.th}>Event & Channel</th>
-                            <th style={styles.th}>Summary</th>
-                            <th style={styles.th}>Requested By</th>
+                            <th style={styles.th}>Message</th>
+                            <th style={styles.th}>What changes</th>
+                            <th style={styles.th}>Asked by</th>
                             <th style={styles.th}>Status</th>
-                            <th style={styles.th}>Checker Actions</th>
+                            <th style={styles.th}>What to do</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -3514,12 +3373,11 @@ const NotificationManagementWorkspace: React.FC<{
 
                             return (
                               <tr key={reqRow.id} data-testid={`change-request-row-${reqRow.id}`}>
+                                <td style={styles.td}>{plainWords(reqRow.changeType)}</td>
                                 <td style={styles.td}>
-                                  <code>{reqRow.approvalId ?? reqRow.id}</code>
-                                </td>
-                                <td style={styles.td}>{reqRow.changeType}</td>
-                                <td style={styles.td}>
-                                  <code>{reqRow.eventType}</code> ({reqRow.channel})
+                                  {events.find((item) => item.eventType === reqRow.eventType)
+                                    ?.description ?? reqRow.eventType}{' '}
+                                  ({reqRow.channel})
                                 </td>
                                 <td style={styles.td}>{reqRow.summary}</td>
                                 <td style={styles.td}>
@@ -3538,14 +3396,14 @@ const NotificationManagementWorkspace: React.FC<{
                                           : styles.mutedBadge
                                     }
                                   >
-                                    {reqRow.status}
+                                    {plainWords(reqRow.status)}
                                   </span>
                                   {reqRow.status === 'APPLIED' && (
                                     <div
                                       data-testid={`change-applied-receipt-${reqRow.id}`}
                                       style={{ ...styles.cardDesc, marginTop: 4 }}
                                     >
-                                      Applied to the saved configuration. Message sent: No.
+                                      In use now.
                                     </div>
                                   )}
                                 </td>
@@ -3587,7 +3445,7 @@ const NotificationManagementWorkspace: React.FC<{
                                         }
                                         onClick={() => void handleQueueDecision(reqRow, 'approve')}
                                       >
-                                        {isSelf ? 'Maker ≠ Checker' : 'Approve'}
+                                        {isSelf ? 'Someone else must approve' : 'Approve'}
                                       </button>
                                       <button
                                         type="button"
@@ -3647,10 +3505,10 @@ const NotificationManagementWorkspace: React.FC<{
                                       }
                                     >
                                       {isSelf
-                                        ? 'Maker ≠ Checker'
+                                        ? 'Someone else must do this'
                                         : executingApprovalId === reqRow.id
                                           ? 'Executing…'
-                                          : 'Execute Approved'}
+                                          : 'Put into use'}
                                     </button>
                                   ) : (
                                     <span
@@ -3670,9 +3528,6 @@ const NotificationManagementWorkspace: React.FC<{
                       </table>
                     </div>
                   )}
-                  <p className="notification-redesign__table-hint">
-                    Scroll horizontally to inspect all change and checker columns.
-                  </p>
                 </section>
                 {reviewedChange && (
                   <div
@@ -3698,7 +3553,6 @@ const NotificationManagementWorkspace: React.FC<{
                         }
                       }}
                     >
-                      <p className="notification-redesign__eyebrow">READ-ONLY QUEUE SNAPSHOT</p>
                       <div style={styles.cardTitleRow}>
                         <h3 style={styles.cardTitle}>Change inspection</h3>
                         <button
@@ -3943,75 +3797,91 @@ const NotificationManagementWorkspace: React.FC<{
                 )}
 
                 {/* LIVE Generic Workforce Approval Decision & Approved Proposal Execution Form */}
-                <section
-                  id="notification-direct-approval"
-                  tabIndex={-1}
-                  className="notification-redesign__approval-section"
-                  style={styles.card}
-                  aria-label="Direct workforce approval decision"
-                  data-testid="live-workforce-approval-section"
-                >
-                  <div style={styles.cardTitleRow}>
-                    <h3 style={styles.cardTitle}>
-                      Direct Workforce Approval &amp; Two-Step Execution
-                    </h3>
-                    <span style={styles.mutedBadge}>GOVERNED ACTIONS</span>
-                  </div>
-                  <p style={styles.cardDesc}>
-                    Authorized <code>FINANCE_CONTROLLER</code> checkers with{' '}
-                    <code>privileged:approve</code> and <code>MFA</code> assurance can approve or
-                    reject governed Approval IDs directly, and execute notification proposals
-                    already in <code>APPROVED</code> state (recovering proposals approved in the
-                    generic Workforce Approvals queue).
-                  </p>
-                  <ul data-testid="approval-decision-checks" style={styles.cardDesc}>
-                    <li>
-                      The checker must be a different authorized person from the requester; a
-                      requester cannot approve their own proposal.
-                    </li>
-                    <li>
-                      Approve and Execute are separate actions. Approving does not execute or
-                      activate the change.
-                    </li>
-                    <li>Approval and execution send no message. Message sent: No.</li>
-                  </ul>
-                  <div style={styles.filterGrid}>
-                    <div>
-                      <label htmlFor="direct-approval-id" style={styles.label}>
-                        Pending or Approved Approval ID (UUID)
-                      </label>
-                      <input
-                        id="direct-approval-id"
-                        aria-label="Pending approval ID"
-                        data-testid="direct-workforce-approval-id-input"
-                        type="text"
-                        style={styles.input}
-                        placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
-                        value={checkerApprovalId}
-                        onChange={(e) => setCheckerApprovalId(e.target.value)}
-                        disabled={
-                          !permissions.canUseWorkforceApprovalEndpoint ||
-                          !hasNotificationCheckerIdentity ||
-                          !permissions.hasMfaAssurance ||
-                          isSubmittingChecker ||
-                          decidingChangeId !== null ||
-                          executingApprovalId !== null
-                        }
-                      />
+                <details className="mn-more">
+                  <summary>For the technical team: approve by number</summary>
+                  <section
+                    id="notification-direct-approval"
+                    tabIndex={-1}
+                    className="notification-redesign__approval-section"
+                    style={styles.card}
+                    aria-label="Direct workforce approval decision"
+                    data-testid="live-workforce-approval-section"
+                  >
+                    <div style={styles.cardTitleRow}>
+                      <h3 style={styles.cardTitle}>Approve by number</h3>
+                      <span style={styles.mutedBadge}>GOVERNED ACTIONS</span>
                     </div>
-                    <div>
-                      <label htmlFor="direct-approval-comment" style={styles.label}>
-                        Audit Comment / Rejection Reason
-                      </label>
-                      <input
-                        id="direct-approval-comment"
-                        aria-label="Approval decision comment"
-                        data-testid="direct-workforce-approval-comment-input"
-                        type="text"
-                        style={styles.input}
-                        placeholder="Verification note or rejection reason…"
-                        value={checkerComment}
-                        onChange={(e) => setCheckerComment(e.target.value)}
+                    <p style={styles.cardDesc}>
+                      Authorized <code>FINANCE_CONTROLLER</code> checkers with{' '}
+                      <code>privileged:approve</code> and <code>MFA</code> assurance can approve or
+                      reject governed Approval IDs directly, and execute notification proposals
+                      already in <code>APPROVED</code> state (recovering proposals approved in the
+                      generic Workforce Approvals queue).
+                    </p>
+                    <ul data-testid="approval-decision-checks" style={styles.cardDesc}>
+                      <li>
+                        The checker must be a different authorized person from the requester; a
+                        requester cannot approve their own proposal.
+                      </li>
+                      <li>
+                        Approve and Execute are separate actions. Approving does not execute or
+                        activate the change.
+                      </li>
+                      <li>Approval and execution send no message. Message sent: No.</li>
+                    </ul>
+                    <div style={styles.filterGrid}>
+                      <div>
+                        <label htmlFor="direct-approval-id" style={styles.label}>
+                          Pending or Approved Approval ID (UUID)
+                        </label>
+                        <input
+                          id="direct-approval-id"
+                          aria-label="Pending approval ID"
+                          data-testid="direct-workforce-approval-id-input"
+                          type="text"
+                          style={styles.input}
+                          placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
+                          value={checkerApprovalId}
+                          onChange={(e) => setCheckerApprovalId(e.target.value)}
+                          disabled={
+                            !permissions.canUseWorkforceApprovalEndpoint ||
+                            !hasNotificationCheckerIdentity ||
+                            !permissions.hasMfaAssurance ||
+                            isSubmittingChecker ||
+                            decidingChangeId !== null ||
+                            executingApprovalId !== null
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="direct-approval-comment" style={styles.label}>
+                          Audit Comment / Rejection Reason
+                        </label>
+                        <input
+                          id="direct-approval-comment"
+                          aria-label="Approval decision comment"
+                          data-testid="direct-workforce-approval-comment-input"
+                          type="text"
+                          style={styles.input}
+                          placeholder="Verification note or rejection reason…"
+                          value={checkerComment}
+                          onChange={(e) => setCheckerComment(e.target.value)}
+                          disabled={
+                            !permissions.canUseWorkforceApprovalEndpoint ||
+                            !hasNotificationCheckerIdentity ||
+                            !permissions.hasMfaAssurance ||
+                            queueNeedsRefresh ||
+                            isSubmittingChecker ||
+                            decidingChangeId !== null ||
+                            executingApprovalId !== null
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        data-testid="direct-workforce-approve-btn"
                         disabled={
                           !permissions.canUseWorkforceApprovalEndpoint ||
                           !hasNotificationCheckerIdentity ||
@@ -4021,78 +3891,64 @@ const NotificationManagementWorkspace: React.FC<{
                           decidingChangeId !== null ||
                           executingApprovalId !== null
                         }
-                      />
+                        style={
+                          permissions.canUseWorkforceApprovalEndpoint && permissions.hasMfaAssurance
+                            ? styles.primaryBtn
+                            : styles.primaryBtnDisabled
+                        }
+                        onClick={() => void handleWorkforceApprovalSubmit('approve')}
+                      >
+                        Sign & Approve Action
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="direct-execute-approved-btn"
+                        disabled={
+                          (!permissions.canApproveTemplates &&
+                            !permissions.canApproveConfiguration) ||
+                          !hasNotificationCheckerIdentity ||
+                          !permissions.hasMfaAssurance ||
+                          queueNeedsRefresh ||
+                          isSubmittingChecker ||
+                          decidingChangeId !== null ||
+                          executingApprovalId !== null
+                        }
+                        style={
+                          (permissions.canApproveTemplates ||
+                            permissions.canApproveConfiguration) &&
+                          permissions.hasMfaAssurance &&
+                          executingApprovalId === null
+                            ? styles.secondaryBtn
+                            : styles.primaryBtnDisabled
+                        }
+                        onClick={() => void handleExecuteApprovedChange(checkerApprovalId)}
+                      >
+                        {executingApprovalId !== null ? 'Executing…' : 'Execute Approved Proposal'}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="direct-workforce-reject-btn"
+                        disabled={
+                          !permissions.canUseWorkforceApprovalEndpoint ||
+                          !hasNotificationCheckerIdentity ||
+                          !permissions.hasMfaAssurance ||
+                          queueNeedsRefresh ||
+                          isSubmittingChecker ||
+                          decidingChangeId !== null ||
+                          executingApprovalId !== null
+                        }
+                        style={
+                          permissions.canUseWorkforceApprovalEndpoint && permissions.hasMfaAssurance
+                            ? styles.rejectBtn
+                            : styles.primaryBtnDisabled
+                        }
+                        onClick={() => void handleWorkforceApprovalSubmit('reject')}
+                      >
+                        Reject Action
+                      </button>
                     </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      data-testid="direct-workforce-approve-btn"
-                      disabled={
-                        !permissions.canUseWorkforceApprovalEndpoint ||
-                        !hasNotificationCheckerIdentity ||
-                        !permissions.hasMfaAssurance ||
-                        queueNeedsRefresh ||
-                        isSubmittingChecker ||
-                        decidingChangeId !== null ||
-                        executingApprovalId !== null
-                      }
-                      style={
-                        permissions.canUseWorkforceApprovalEndpoint && permissions.hasMfaAssurance
-                          ? styles.primaryBtn
-                          : styles.primaryBtnDisabled
-                      }
-                      onClick={() => void handleWorkforceApprovalSubmit('approve')}
-                    >
-                      Sign & Approve Action
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="direct-execute-approved-btn"
-                      disabled={
-                        (!permissions.canApproveTemplates &&
-                          !permissions.canApproveConfiguration) ||
-                        !hasNotificationCheckerIdentity ||
-                        !permissions.hasMfaAssurance ||
-                        queueNeedsRefresh ||
-                        isSubmittingChecker ||
-                        decidingChangeId !== null ||
-                        executingApprovalId !== null
-                      }
-                      style={
-                        (permissions.canApproveTemplates || permissions.canApproveConfiguration) &&
-                        permissions.hasMfaAssurance &&
-                        executingApprovalId === null
-                          ? styles.secondaryBtn
-                          : styles.primaryBtnDisabled
-                      }
-                      onClick={() => void handleExecuteApprovedChange(checkerApprovalId)}
-                    >
-                      {executingApprovalId !== null ? 'Executing…' : 'Execute Approved Proposal'}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="direct-workforce-reject-btn"
-                      disabled={
-                        !permissions.canUseWorkforceApprovalEndpoint ||
-                        !hasNotificationCheckerIdentity ||
-                        !permissions.hasMfaAssurance ||
-                        queueNeedsRefresh ||
-                        isSubmittingChecker ||
-                        decidingChangeId !== null ||
-                        executingApprovalId !== null
-                      }
-                      style={
-                        permissions.canUseWorkforceApprovalEndpoint && permissions.hasMfaAssurance
-                          ? styles.rejectBtn
-                          : styles.primaryBtnDisabled
-                      }
-                      onClick={() => void handleWorkforceApprovalSubmit('reject')}
-                    >
-                      Reject Action
-                    </button>
-                  </div>
-                </section>
+                  </section>
+                </details>
 
                 {/* Governance Audit Trail (F-02 — normalized actor + full non-provider notification governance entity coverage) */}
                 {permissions.canViewAudit && (
@@ -4104,14 +3960,8 @@ const NotificationManagementWorkspace: React.FC<{
                     aria-label="Notification governance audit records"
                     data-testid="notification-governance-audit-section"
                   >
-                    <h3 style={styles.cardTitle}>Recent Notification Governance Audit Events</h3>
-                    <p style={styles.cardDesc}>
-                      Covers <code>NOTIFICATION_TEMPLATE</code>, <code>NOTIFICATION_CHANGE</code>,{' '}
-                      <code>NOTIFICATION_EVENT_CONFIGURATION</code>, and{' '}
-                      <code>NOTIFICATION_TEST_SEND</code>. Provider credential configuration audit
-                      remains isolated to Tab 9 (<code>SUPER_ADMIN</code> &{' '}
-                      <code>FINANCE_AUDITOR</code> only).
-                    </p>
+                    <h3 style={styles.cardTitle}>Latest changes to messages</h3>
+
                     {auditFailedCategories.length > 0 && !auditUnavailable && (
                       <p role="status">
                         Some audit categories could not be read: {auditFailedCategories.join(', ')}.
@@ -4125,9 +3975,7 @@ const NotificationManagementWorkspace: React.FC<{
                         Governance audit sample unavailable.
                       </div>
                     ) : auditRows.length === 0 ? (
-                      <div style={styles.emptyBox}>
-                        No audit events returned in the loaded sample.
-                      </div>
+                      <div style={styles.emptyBox}>No changes yet.</div>
                     ) : (
                       <div
                         style={{ overflowX: 'auto' }}
@@ -4195,12 +4043,8 @@ const NotificationManagementWorkspace: React.FC<{
             {activeTab === 'providers' && (
               <div style={styles.sectionStack} data-testid="notif-panel-providers">
                 <div className="notification-redesign__section-heading">
-                  <p>PROVIDER OBSERVABILITY</p>
-                  <h2>Provider status</h2>
-                  <span>
-                    Review the latest available channel and runtime observations. A limited
-                    projection does not expose configuration details.
-                  </span>
+                  <h2>Senders</h2>
+                  <span>The companies that carry our SMS and email.</span>
                 </div>
                 <div style={styles.infoBanner} data-testid="provider-secret-free-banner">
                   <div
@@ -4212,12 +4056,7 @@ const NotificationManagementWorkspace: React.FC<{
                       flexWrap: 'wrap',
                     }}
                   >
-                    <div>
-                      <strong>Secret-Free Provider Status &amp; Governance:</strong> Stored provider
-                      API keys are encrypted at rest with AES-256-GCM and are NEVER returned in GET
-                      responses, logs, or audit trails. Only truthful lifecycle states, readiness
-                      gates, and masked 4-character fingerprints are displayed here.
-                    </div>
+                    <div>Keys are kept secret and are never shown here.</div>
                     {permissions.canViewProviderConfig && (
                       <button
                         type="button"
@@ -4226,15 +4065,15 @@ const NotificationManagementWorkspace: React.FC<{
                         style={{
                           padding: '6px 12px',
                           borderRadius: 6,
-                          border: '1px solid #0f172a',
-                          background: '#0f172a',
+                          border: '1px solid var(--mn-action-primary, #0b624a)',
+                          background: 'var(--mn-action-primary, #0b624a)',
                           color: '#ffffff',
                           fontSize: 12,
                           fontWeight: 600,
                           cursor: 'pointer',
                         }}
                       >
-                        Configure Robase & Brevo →
+                        Change the sender
                       </button>
                     )}
                   </div>
@@ -4256,7 +4095,7 @@ const NotificationManagementWorkspace: React.FC<{
                   {/* SMS Provider Card */}
                   <section style={styles.card} aria-label="SMS provider configuration status">
                     <div style={styles.cardTitleRow}>
-                      <h3 style={styles.cardTitle}>SMS Provider Posture</h3>
+                      <h3 style={styles.cardTitle}>SMS sender</h3>
                       <span
                         style={
                           providerStatus
@@ -4333,7 +4172,7 @@ const NotificationManagementWorkspace: React.FC<{
                   {/* Email Provider Card */}
                   <section style={styles.card} aria-label="Email provider configuration status">
                     <div style={styles.cardTitleRow}>
-                      <h3 style={styles.cardTitle}>Email Provider &amp; Sender Identity</h3>
+                      <h3 style={styles.cardTitle}>Email sender</h3>
                       <span
                         style={
                           providerStatus
@@ -4410,7 +4249,7 @@ const NotificationManagementWorkspace: React.FC<{
                   {/* Worker & Live Runtime Config Card (F-12 MINIMAL projection honest display) */}
                   <section style={styles.card} aria-label="Worker and retry runtime posture">
                     <div style={styles.cardTitleRow}>
-                      <h3 style={styles.cardTitle}>Worker &amp; Retry Policy</h3>
+                      <h3 style={styles.cardTitle}>Sending queue</h3>
                       {providerStatus &&
                       (providerStatus.projectionScope === 'MINIMAL' ||
                         providerStatus.worker.redacted) ? (
@@ -4503,13 +4342,8 @@ const NotificationManagementWorkspace: React.FC<{
             {activeTab === 'deliveries' && (
               <div style={styles.sectionStack} data-testid="notif-panel-deliveries">
                 <div className="notification-redesign__section-heading">
-                  <p>DELIVERY OPERATIONS</p>
-                  <h2>Deliveries &amp; receipts</h2>
-                  <span>
-                    Filter recorded deliveries, inspect an individual outcome and review outbox
-                    materialization receipts separately. Opening this view does not retry or send
-                    notifications.
-                  </span>
+                  <h2>Sent messages</h2>
+                  <span>Every message we tried to send, and what happened to it.</span>
                 </div>
                 {!permissions.canViewDeliveries ? (
                   <div style={styles.deniedBox} role="alert" data-testid="deliveries-scope-denied">
@@ -4532,18 +4366,11 @@ const NotificationManagementWorkspace: React.FC<{
                             }}
                             data-testid="delivery-summary-scope-note"
                           >
-                            Status counts below summarize the{' '}
-                            <strong>
-                              currently loaded page ({deliverySummary.loadedPageCount} of{' '}
-                              {deliverySummary.totalAllPages} matching records
-                            </strong>
-                            , Page {deliveryPageData?.page ?? deliveryPage} of{' '}
-                            {Math.max(1, deliveryPageData?.totalPages ?? 1)}). Use filters below for
-                            full-dataset status queries.
+                            Counts for the messages on this page.
                           </div>
                           <div style={styles.kpiRow} data-testid="delivery-summary-cards">
                             <div style={styles.kpiCard}>
-                              <div style={styles.kpiLabel}>Total Matching Records (All Pages)</div>
+                              <div style={styles.kpiLabel}>All messages found</div>
                               <div
                                 style={styles.kpiValue}
                                 data-testid="delivery-total-matching-count"
@@ -4552,36 +4379,25 @@ const NotificationManagementWorkspace: React.FC<{
                               </div>
                             </div>
                             <div style={styles.kpiCard}>
-                              <div style={styles.kpiLabel}>
-                                Current Page ({deliverySummary.loadedPageCount} rows) · SENT
-                              </div>
+                              <div style={styles.kpiLabel}>Sent</div>
                               <div style={{ ...styles.kpiValue, color: '#166534' }}>
                                 {deliverySummary.sent}
                               </div>
                             </div>
                             <div style={styles.kpiCard}>
-                              <div style={styles.kpiLabel}>
-                                Current Page ({deliverySummary.loadedPageCount} rows) · FAILED /
-                                DEAD
-                              </div>
+                              <div style={styles.kpiLabel}>Failed</div>
                               <div style={{ ...styles.kpiValue, color: '#DC2626' }}>
                                 {deliverySummary.failed + deliverySummary.dead}
                               </div>
                             </div>
                             <div style={styles.kpiCard}>
-                              <div style={styles.kpiLabel}>
-                                Current Page ({deliverySummary.loadedPageCount} rows) · UNKNOWN /
-                                PENDING
-                              </div>
+                              <div style={styles.kpiLabel}>Not confirmed</div>
                               <div style={{ ...styles.kpiValue, color: '#92400E' }}>
                                 {deliverySummary.unknown + deliverySummary.pending}
                               </div>
                             </div>
                             <div style={styles.kpiCard}>
-                              <div style={styles.kpiLabel}>
-                                Current Page ({deliverySummary.loadedPageCount} rows) · Retried
-                                (&gt;1)
-                              </div>
+                              <div style={styles.kpiLabel}>Tried more than once</div>
                               <div style={{ ...styles.kpiValue, color: '#D97706' }}>
                                 {deliverySummary.retried}
                               </div>
@@ -4596,12 +4412,8 @@ const NotificationManagementWorkspace: React.FC<{
                       style={styles.card}
                       aria-label="Filter notification deliveries"
                     >
-                      <p className="notification-redesign__eyebrow">SEARCH RECORDED DELIVERIES</p>
-                      <h3>Delivery filters</h3>
-                      <p>
-                        Changes apply only when you select Apply Filters. Page size applies
-                        immediately.
-                      </p>
+                      <h3>Find a message</h3>
+                      <p></p>
                       <div style={styles.filterGrid}>
                         <div>
                           <label htmlFor="deliv-status-filter" style={styles.label}>
@@ -4618,8 +4430,8 @@ const NotificationManagementWorkspace: React.FC<{
                             <option value="PENDING">PENDING</option>
                             <option value="SENT">SENT</option>
                             <option value="FAILED">FAILED</option>
-                            <option value="DEAD">DEAD (Retry Exhausted)</option>
-                            <option value="UNKNOWN">UNKNOWN (Ambiguous Dispatch)</option>
+                            <option value="DEAD">Gave up</option>
+                            <option value="UNKNOWN">Not known</option>
                             <option value="SKIPPED">SKIPPED</option>
                           </select>
                         </div>
@@ -4654,7 +4466,7 @@ const NotificationManagementWorkspace: React.FC<{
                             <option value="">All recipients</option>
                             <option value="CUSTOMER">CUSTOMER</option>
                             <option value="AGENT">AGENT</option>
-                            <option value="PHONE">PHONE (Direct / Non-Account)</option>
+                            <option value="PHONE">A phone with no account</option>
                           </select>
                         </div>
                         <div>
@@ -4696,7 +4508,7 @@ const NotificationManagementWorkspace: React.FC<{
                           style={styles.primaryBtn}
                           data-testid="apply-delivery-filters-btn"
                         >
-                          Apply Filters
+                          Search
                         </button>
                         <button
                           type="button"
@@ -4718,7 +4530,7 @@ const NotificationManagementWorkspace: React.FC<{
                             });
                           }}
                         >
-                          Clear Filters
+                          Clear
                         </button>
                         <label htmlFor="deliveries-page-size" style={styles.label}>
                           Rows per page
@@ -4783,9 +4595,6 @@ const NotificationManagementWorkspace: React.FC<{
                               }}
                             >
                               <div style={styles.card} data-testid="delivery-inspection-main">
-                                <p className="notification-redesign__eyebrow">
-                                  DELIVERY INSPECTION
-                                </p>
                                 <div
                                   style={{
                                     display: 'flex',
@@ -5098,8 +4907,7 @@ const NotificationManagementWorkspace: React.FC<{
                       className="notification-redesign__delivery-results"
                       aria-label="Delivery results"
                     >
-                      <p className="notification-redesign__eyebrow">RECORDED DELIVERIES</p>
-                      <h3>Delivery results</h3>
+                      <h3>Messages</h3>
                       <p>
                         Filters applied: {appliedFilters.status || 'All statuses'} ·{' '}
                         {appliedFilters.channel || 'All channels'} ·{' '}
@@ -5112,9 +4920,7 @@ const NotificationManagementWorkspace: React.FC<{
                       ) : deliveryError || deliveryChannelBlockedMsg || !deliveryPageData ? (
                         <div style={styles.emptyBox}>Delivery records unavailable.</div>
                       ) : deliveryRows.length === 0 ? (
-                        <div style={styles.emptyBox}>
-                          No notification delivery records matched the selected filters.
-                        </div>
+                        <div style={styles.emptyBox}>No messages found.</div>
                       ) : (
                         <div
                           style={{ overflowX: 'auto' }}
@@ -5256,191 +5062,193 @@ const NotificationManagementWorkspace: React.FC<{
                           </button>
                         </div>
                       )}
-                      <p className="notification-redesign__table-hint">
-                        Scroll horizontally to inspect all delivery columns.
-                      </p>
                     </section>
 
                     {/* Outbox Materialization Receipts Section (F-04 — QUARANTINED / FAILED / SUPPRESSED / MATERIALIZED / UNSUPPORTED) */}
-                    <section
-                      style={styles.card}
-                      className="notification-redesign__outbox-results"
-                      aria-label="Notification outbox materialization receipts"
-                      data-testid="outbox-receipts-section"
-                    >
-                      <div style={styles.cardTitleRow}>
-                        <div>
-                          <h3 style={styles.cardTitle}>Outbox Materialization Receipts</h3>
-                          <p style={styles.cardDesc}>
-                            Tracks outbox-to-notification materialization outcomes, including{' '}
-                            <code>QUARANTINED</code> and <code>FAILED</code> receipts that never
-                            became outbound delivery rows.
-                          </p>
-                        </div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            gap: 8,
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                          }}
-                        >
-                          <label htmlFor="outbox-receipt-status-filter" style={styles.label}>
-                            Receipt Status
-                          </label>
-                          <select
-                            id="outbox-receipt-status-filter"
-                            aria-label="Outbox receipt status"
-                            data-testid="outbox-receipt-status-select"
-                            style={{ ...styles.select, width: 190 }}
-                            value={outboxReceiptStatusFilter}
-                            onChange={(e) => {
-                              setOutboxReceiptPage(1);
-                              setOutboxReceiptStatusFilter(e.target.value);
+                    <details className="mn-more">
+                      <summary>For the technical team</summary>
+                      <section
+                        style={styles.card}
+                        className="notification-redesign__outbox-results"
+                        aria-label="Notification outbox materialization receipts"
+                        data-testid="outbox-receipts-section"
+                      >
+                        <div style={styles.cardTitleRow}>
+                          <div>
+                            <h3 style={styles.cardTitle}>Message queue records</h3>
+                            <p style={styles.cardDesc}>
+                              Tracks outbox-to-notification materialization outcomes, including{' '}
+                              <code>QUARANTINED</code> and <code>FAILED</code> receipts that never
+                              became outbound delivery rows.
+                            </p>
+                          </div>
+                          <div
+                            style={{
+                              display: 'flex',
+                              gap: 8,
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
                             }}
                           >
-                            <option value="">All receipt statuses</option>
-                            <option value="QUARANTINED">QUARANTINED</option>
-                            <option value="FAILED">FAILED</option>
-                            <option value="SUPPRESSED">SUPPRESSED</option>
-                            <option value="UNSUPPORTED">UNSUPPORTED</option>
-                            <option value="MATERIALIZED">MATERIALIZED</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {outboxReceiptBlockedMsg && (
-                        <div
-                          style={styles.blockedBanner}
-                          role="status"
-                          data-testid="outbox-receipts-blocked"
-                        >
-                          <span style={styles.blockedBadge}>BLOCKED</span> {outboxReceiptBlockedMsg}
-                        </div>
-                      )}
-
-                      {outboxReceiptError && (
-                        <div
-                          style={styles.errorAlert}
-                          role="alert"
-                          data-testid="outbox-receipts-error"
-                        >
-                          {outboxReceiptError}
-                        </div>
-                      )}
-
-                      {outboxReceiptLoading ? (
-                        <div style={styles.emptyBox}>Loading outbox materialization receipts…</div>
-                      ) : outboxReceiptError ||
-                        outboxReceiptBlockedMsg ||
-                        !outboxReceiptPageData ? (
-                        <div style={styles.emptyBox}>Outbox receipts unavailable.</div>
-                      ) : outboxReceiptPageData.data.length === 0 ? (
-                        <div style={styles.emptyBox}>
-                          No notification outbox receipts matched the selected status filter.
-                        </div>
-                      ) : (
-                        <div
-                          style={{ overflowX: 'auto' }}
-                          role="region"
-                          aria-label="Outbox receipts table"
-                          tabIndex={0}
-                        >
-                          <table style={styles.table} data-testid="outbox-receipts-table">
-                            <thead>
-                              <tr>
-                                <th style={styles.th}>Outbox Event ID</th>
-                                <th style={styles.th}>Status</th>
-                                <th style={styles.th}>Reason</th>
-                                <th style={styles.th}>Attempts</th>
-                                <th style={styles.th}>Next Attempt</th>
-                                <th style={styles.th}>Updated At</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {(outboxReceiptPageData?.data ?? []).map((receipt) => (
-                                <tr
-                                  key={receipt.outboxEventId}
-                                  data-testid={`outbox-receipt-row-${receipt.outboxEventId}`}
-                                >
-                                  <td style={styles.td}>
-                                    <code>{receipt.outboxEventId}</code>
-                                  </td>
-                                  <td style={styles.td}>
-                                    <span
-                                      style={
-                                        receipt.status === 'MATERIALIZED'
-                                          ? styles.liveBadge
-                                          : receipt.status === 'QUARANTINED' ||
-                                              receipt.status === 'FAILED'
-                                            ? styles.securityChip
-                                            : styles.mutedBadge
-                                      }
-                                    >
-                                      {receipt.status}
-                                    </span>
-                                  </td>
-                                  <td style={styles.td}>
-                                    <code>{receipt.reason || '—'}</code>
-                                  </td>
-                                  <td style={styles.td}>{receipt.attempts}</td>
-                                  <td style={styles.td}>
-                                    {receipt.nextAttemptAt
-                                      ? lagosDateTime(receipt.nextAttemptAt)
-                                      : '—'}
-                                  </td>
-                                  <td style={styles.td}>
-                                    {receipt.updatedAt ? lagosDateTime(receipt.updatedAt) : '—'}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-
-                      {outboxReceiptPageData &&
-                        !outboxReceiptError &&
-                        !outboxReceiptBlockedMsg &&
-                        !outboxReceiptLoading && (
-                          <div style={styles.pagerRow} data-testid="outbox-receipts-pager">
-                            <button
-                              type="button"
-                              style={
-                                outboxReceiptPage <= 1
-                                  ? styles.disabledSmallBtn
-                                  : styles.secondarySmallBtn
-                              }
-                              disabled={outboxReceiptPage <= 1 || outboxReceiptLoading}
-                              onClick={() => setOutboxReceiptPage((p) => Math.max(1, p - 1))}
+                            <label htmlFor="outbox-receipt-status-filter" style={styles.label}>
+                              Receipt Status
+                            </label>
+                            <select
+                              id="outbox-receipt-status-filter"
+                              aria-label="Outbox receipt status"
+                              data-testid="outbox-receipt-status-select"
+                              style={{ ...styles.select, width: 190 }}
+                              value={outboxReceiptStatusFilter}
+                              onChange={(e) => {
+                                setOutboxReceiptPage(1);
+                                setOutboxReceiptStatusFilter(e.target.value);
+                              }}
                             >
-                              Previous
-                            </button>
-                            <span
-                              style={{ fontSize: 13, color: 'var(--mn-text-secondary, #52655f)' }}
-                            >
-                              Page {outboxReceiptPageData?.page ?? outboxReceiptPage} of{' '}
-                              {Math.max(1, outboxReceiptPageData?.totalPages ?? 1)} · Total{' '}
-                              {outboxReceiptPageData?.total ?? 0}
-                            </span>
-                            <button
-                              type="button"
-                              style={
-                                !outboxReceiptPageData?.hasNextPage
-                                  ? styles.disabledSmallBtn
-                                  : styles.secondarySmallBtn
-                              }
-                              disabled={!outboxReceiptPageData?.hasNextPage || outboxReceiptLoading}
-                              onClick={() => setOutboxReceiptPage((p) => p + 1)}
-                            >
-                              Next
-                            </button>
+                              <option value="">All receipt statuses</option>
+                              <option value="QUARANTINED">QUARANTINED</option>
+                              <option value="FAILED">FAILED</option>
+                              <option value="SUPPRESSED">SUPPRESSED</option>
+                              <option value="UNSUPPORTED">UNSUPPORTED</option>
+                              <option value="MATERIALIZED">MATERIALIZED</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        {outboxReceiptBlockedMsg && (
+                          <div
+                            style={styles.blockedBanner}
+                            role="status"
+                            data-testid="outbox-receipts-blocked"
+                          >
+                            <span style={styles.blockedBadge}>BLOCKED</span>{' '}
+                            {outboxReceiptBlockedMsg}
                           </div>
                         )}
-                      <p className="notification-redesign__table-hint">
-                        Scroll horizontally to inspect all receipt columns.
-                      </p>
-                    </section>
+
+                        {outboxReceiptError && (
+                          <div
+                            style={styles.errorAlert}
+                            role="alert"
+                            data-testid="outbox-receipts-error"
+                          >
+                            {outboxReceiptError}
+                          </div>
+                        )}
+
+                        {outboxReceiptLoading ? (
+                          <div style={styles.emptyBox}>
+                            Loading outbox materialization receipts…
+                          </div>
+                        ) : outboxReceiptError ||
+                          outboxReceiptBlockedMsg ||
+                          !outboxReceiptPageData ? (
+                          <div style={styles.emptyBox}>Outbox receipts unavailable.</div>
+                        ) : outboxReceiptPageData.data.length === 0 ? (
+                          <div style={styles.emptyBox}>
+                            No notification outbox receipts matched the selected status filter.
+                          </div>
+                        ) : (
+                          <div
+                            style={{ overflowX: 'auto' }}
+                            role="region"
+                            aria-label="Outbox receipts table"
+                            tabIndex={0}
+                          >
+                            <table style={styles.table} data-testid="outbox-receipts-table">
+                              <thead>
+                                <tr>
+                                  <th style={styles.th}>Outbox Event ID</th>
+                                  <th style={styles.th}>Status</th>
+                                  <th style={styles.th}>Reason</th>
+                                  <th style={styles.th}>Attempts</th>
+                                  <th style={styles.th}>Next Attempt</th>
+                                  <th style={styles.th}>Updated At</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {(outboxReceiptPageData?.data ?? []).map((receipt) => (
+                                  <tr
+                                    key={receipt.outboxEventId}
+                                    data-testid={`outbox-receipt-row-${receipt.outboxEventId}`}
+                                  >
+                                    <td style={styles.td}>
+                                      <code>{receipt.outboxEventId}</code>
+                                    </td>
+                                    <td style={styles.td}>
+                                      <span
+                                        style={
+                                          receipt.status === 'MATERIALIZED'
+                                            ? styles.liveBadge
+                                            : receipt.status === 'QUARANTINED' ||
+                                                receipt.status === 'FAILED'
+                                              ? styles.securityChip
+                                              : styles.mutedBadge
+                                        }
+                                      >
+                                        {receipt.status}
+                                      </span>
+                                    </td>
+                                    <td style={styles.td}>
+                                      <code>{receipt.reason || '—'}</code>
+                                    </td>
+                                    <td style={styles.td}>{receipt.attempts}</td>
+                                    <td style={styles.td}>
+                                      {receipt.nextAttemptAt
+                                        ? lagosDateTime(receipt.nextAttemptAt)
+                                        : '—'}
+                                    </td>
+                                    <td style={styles.td}>
+                                      {receipt.updatedAt ? lagosDateTime(receipt.updatedAt) : '—'}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+
+                        {outboxReceiptPageData &&
+                          !outboxReceiptError &&
+                          !outboxReceiptBlockedMsg &&
+                          !outboxReceiptLoading && (
+                            <div style={styles.pagerRow} data-testid="outbox-receipts-pager">
+                              <button
+                                type="button"
+                                style={
+                                  outboxReceiptPage <= 1
+                                    ? styles.disabledSmallBtn
+                                    : styles.secondarySmallBtn
+                                }
+                                disabled={outboxReceiptPage <= 1 || outboxReceiptLoading}
+                                onClick={() => setOutboxReceiptPage((p) => Math.max(1, p - 1))}
+                              >
+                                Previous
+                              </button>
+                              <span
+                                style={{ fontSize: 13, color: 'var(--mn-text-secondary, #52655f)' }}
+                              >
+                                Page {outboxReceiptPageData?.page ?? outboxReceiptPage} of{' '}
+                                {Math.max(1, outboxReceiptPageData?.totalPages ?? 1)} · Total{' '}
+                                {outboxReceiptPageData?.total ?? 0}
+                              </span>
+                              <button
+                                type="button"
+                                style={
+                                  !outboxReceiptPageData?.hasNextPage
+                                    ? styles.disabledSmallBtn
+                                    : styles.secondarySmallBtn
+                                }
+                                disabled={
+                                  !outboxReceiptPageData?.hasNextPage || outboxReceiptLoading
+                                }
+                                onClick={() => setOutboxReceiptPage((p) => p + 1)}
+                              >
+                                Next
+                              </button>
+                            </div>
+                          )}
+                      </section>
+                    </details>
                   </>
                 )}
               </div>
@@ -5450,7 +5258,6 @@ const NotificationManagementWorkspace: React.FC<{
             {activeTab === 'testSend' && (
               <div style={styles.sectionStack} data-testid="notif-panel-test-send">
                 <div className="notification-redesign__section-heading">
-                  <p>CONTROLLED OPERATION</p>
                   <h2>Connectivity probe</h2>
                   <span>
                     Prepare a fixed probe for an authorized workforce destination. Opening or
@@ -5475,7 +5282,6 @@ const NotificationManagementWorkspace: React.FC<{
                   className="notification-redesign__test-send"
                   aria-label="Controlled test notification form"
                 >
-                  <p className="notification-redesign__eyebrow">WORKFORCE DESTINATION ONLY</p>
                   <h3 style={styles.cardTitle}>Controlled Connectivity Probe Test-Send</h3>
                   <p style={styles.cardDesc} data-testid="test-send-contract-notice">
                     Dispatches a fixed non-financial connectivity probe via{' '}
@@ -6008,7 +5814,7 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
   },
   primaryBtn: {
-    background: 'var(--mn-text-primary, #132b25)',
+    background: 'var(--mn-action-primary, #0b624a)',
     color: '#FFFFFF',
     border: 'none',
     borderRadius: 8,

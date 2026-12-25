@@ -13,6 +13,7 @@ import {
 } from '../../services/kyc-governance-api';
 import './kyc-governance.css';
 import { lagosDateTime } from '../../utils/display-time';
+import { plainWords } from '../../utils/plain-words';
 
 interface Props {
   onGuardChange?: (guarded: boolean, busy: boolean) => void;
@@ -109,6 +110,74 @@ function editorFromDefinition(definition: KycTierPolicyDefinition | undefined): 
     operatorLevel3Any: groupText(definition.operator.LEVEL_3.any),
   };
 }
+const EVIDENCE_NAMES: Partial<Record<TierEvidenceCode, string>> = {
+  BVN: 'BVN',
+  NIN: 'NIN',
+  PHONE: 'Phone number',
+  BIOMETRIC: 'Face check',
+  GPS: 'Location of the address',
+  PEP_SCREENING: 'Politically exposed person check',
+  SANCTIONS_SCREENING: 'Sanctions list check',
+  CUSTOMER_RISK_ASSESSMENT: 'Risk assessment',
+  ENHANCED_DUE_DILIGENCE: 'Enhanced checks',
+  ADDRESS_VERIFICATION: 'Address confirmed',
+};
+const evidenceName = (code: TierEvidenceCode) => EVIDENCE_NAMES[code] ?? plainWords(code);
+const EvidenceTicks: React.FC<{
+  legend: string;
+  value: string;
+  disabled: boolean;
+  onChange: (next: string) => void;
+}> = ({ legend, value, disabled, onChange }) => {
+  const chosen = value
+    .split(/[\n,]+/u)
+    .map((item) => item.trim().toUpperCase())
+    .filter(Boolean);
+  return (
+    <fieldset className="kyc-policy-ticks">
+      <legend>{legend}</legend>
+      {EVIDENCE_CODES.map((code) => (
+        <label key={code} className="kyc-governance-check">
+          <input
+            type="checkbox"
+            checked={chosen.includes(code)}
+            disabled={disabled}
+            onChange={(event) =>
+              onChange(
+                (event.target.checked
+                  ? [...chosen, code]
+                  : chosen.filter((item) => item !== code)
+                ).join(', '),
+              )
+            }
+          />
+          {evidenceName(code)}
+        </label>
+      ))}
+    </fieldset>
+  );
+};
+const PolicySummary: React.FC<{ definition: KycTierPolicyDefinition }> = ({ definition }) => (
+  <div className="kyc-policy-summary">
+    {(['LEVEL_1', 'LEVEL_2', 'LEVEL_3'] as const).map((level, index) => (
+      <div key={level}>
+        <strong>Level {index + 1}</strong>
+        <ul>
+          <li>{index === 0 ? 'BVN or NIN' : 'BVN and NIN'}</li>
+          {(['regulatory', 'operator'] as const).flatMap((layer) => {
+            const rule = definition[layer][level];
+            return [
+              ...rule.all.map((code) => <li key={`${layer}-${code}`}>{evidenceName(code)}</li>),
+              ...rule.any.map((group) => (
+                <li key={`${layer}-${group.join('-')}`}>{group.map(evidenceName).join(' or ')}</li>
+              )),
+            ];
+          })}
+        </ul>
+      </div>
+    ))}
+  </div>
+);
 function parseAll(value: string): TierEvidenceCode[] {
   const tokens = value
     .split(/[\n,]+/u)
@@ -385,21 +454,20 @@ const KycTierPolicyManagementWorkspace: React.FC<
   return (
     <main className="kyc-governance-screen">
       <PageHeader
-        breadcrumb={['Risk & compliance', 'KYC tier policies']}
-        eyebrow="Risk & compliance · tier governance"
-        title="KYC tier policies"
-        description="Review versioned policy requirements and submit changes for independent MFA approval. The editor contains no monetary limits and does not assign tiers to customers."
+        breadcrumb={['KYC and risk', 'KYC level rules']}
+        title="KYC level rules"
+        description="What a customer must provide to reach each KYC level. A second person approves every change."
       />
       {(onNavigateToKycReviews || onNavigateToProviders) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
           {onNavigateToKycReviews && (
             <Button variant="secondary" onClick={onNavigateToKycReviews}>
-              ← Operational KYC Reviews
+              KYC reviews
             </Button>
           )}
           {onNavigateToProviders && (
             <Button variant="secondary" onClick={onNavigateToProviders}>
-              KYC Providers →
+              ID check providers
             </Button>
           )}
         </div>
@@ -420,24 +488,17 @@ const KycTierPolicyManagementWorkspace: React.FC<
             {notice}
           </Alert>
         )}
-        <Alert tone="warning" title="Policy and evidence safeguards">
-          Do not invent regulatory requirements: submit only values approved by the responsible
-          governance process. The engine always retains the built-in Tier 1 BVN-or-NIN and Tier 2
-          and Tier 3 BVN-and-NIN floors; Tier 3 also requires a separately approved, additional
-          non-BVN/NIN evidence rule. Provider responses, synthetic fixtures, and policy approval
-          alone do not create trusted KYC evidence or manually assign a customer tier.
+        <Alert tone="warning" title="Use only approved rules">
+          Enter only what your compliance team or the CBN has approved. Level 1 always needs a BVN
+          or NIN; levels 2 and 3 always need both.
         </Alert>
       </div>
 
       <section className="kyc-governance-card" aria-labelledby="kyc-tier-policy-version-heading">
         <div className="kyc-governance-card__heading">
           <div>
-            <h2 id="kyc-tier-policy-version-heading">Published versions</h2>
-            <p>
-              {loaded
-                ? `Policy head version ${headVersion} · newest version shown first.`
-                : 'Policy head version is unknown until the published versions load successfully.'}
-            </p>
+            <h2 id="kyc-tier-policy-version-heading">Rules in use</h2>
+            <p>{loaded ? 'The newest is shown first.' : 'Not loaded yet.'}</p>
           </div>
           <Button
             size="sm"
@@ -456,31 +517,27 @@ const KycTierPolicyManagementWorkspace: React.FC<
           />
         ) : versions.length === 0 ? (
           <EmptyState
-            title="No policy version is published. Tier evaluation stays unconfigured and fails closed."
-            description="The published-versions read succeeded and returned no policy version."
+            title="No rules yet. Nobody can move up a level until rules are approved."
+            description=""
           />
         ) : (
           <div className="kyc-governance-list">
             {versions.map((version) => (
               <article className="kyc-governance-list-item" key={version.version}>
                 <div className="kyc-governance-list-item__heading">
-                  <strong>Version {version.version}</strong>
-                  <StatusBadge tone="success">Approved</StatusBadge>
+                  <strong>Rules no. {version.version}</strong>
+                  <StatusBadge tone="success">In use</StatusBadge>
                 </div>
                 <p>
-                  Effective {lagosDateTime(version.definition.effectiveFrom)}{' '}
+                  From {lagosDateTime(version.definition.effectiveFrom)}{' '}
                   {version.definition.effectiveUntil
-                    ? `through ${lagosDateTime(version.definition.effectiveUntil)}`
-                    : 'with no scheduled end'}
+                    ? `to ${lagosDateTime(version.definition.effectiveUntil)}`
+                    : 'with no end date'}
                   .
                 </p>
-                <p>
-                  Maker {version.maker_id} · checker {version.checker_id} · published{' '}
-                  {lagosDateTime(version.approved_at)}.
-                </p>
                 <details>
-                  <summary>View policy requirements</summary>
-                  <pre>{JSON.stringify(version.definition, null, 2)}</pre>
+                  <summary>See the rules</summary>
+                  <PolicySummary definition={version.definition} />
                 </details>
               </article>
             ))}
@@ -491,11 +548,11 @@ const KycTierPolicyManagementWorkspace: React.FC<
       <section className="kyc-governance-card" aria-labelledby="kyc-tier-policy-editor-heading">
         <div className="kyc-governance-card__heading">
           <div>
-            <h2 id="kyc-tier-policy-editor-heading">Policy proposal</h2>
+            <h2 id="kyc-tier-policy-editor-heading">Change the rules</h2>
             <p>
               {loaded
-                ? `Expected head version: ${headVersion}. A conflict must be resolved by reloading and reviewing the current version.`
-                : 'Expected head version is unknown until the published versions load successfully. Proposal submission is unavailable until then.'}
+                ? 'Tick what a customer must provide at each level.'
+                : 'The current rules could not be loaded, so they cannot be changed yet.'}
             </p>
           </div>
           <StatusBadge tone={dirty ? 'warning' : 'neutral'}>
@@ -504,9 +561,9 @@ const KycTierPolicyManagementWorkspace: React.FC<
         </div>
         <div className="kyc-policy-form-grid" data-testid="kyc-tier-policy-editor">
           <Field
-            label="Effective from"
+            label="Starts"
             htmlFor="kyc-policy-effective-from"
-            hint="Required; choose the date approved for this policy version."
+            hint="The date the approved rules begin."
           >
             <input
               id="kyc-policy-effective-from"
@@ -519,9 +576,9 @@ const KycTierPolicyManagementWorkspace: React.FC<
             />
           </Field>
           <Field
-            label="Effective until (optional)"
+            label="Ends (optional)"
             htmlFor="kyc-policy-effective-until"
-            hint="Leave blank only if the approved decision sets no end date."
+            hint="Leave empty if there is no end date."
           >
             <input
               id="kyc-policy-effective-until"
@@ -537,44 +594,40 @@ const KycTierPolicyManagementWorkspace: React.FC<
             <fieldset className="kyc-policy-layer" key={layer}>
               <legend>
                 {layer === 'regulatory'
-                  ? 'Regulatory requirements'
-                  : 'Operator policy requirements'}
+                  ? 'Required by the CBN'
+                  : 'Extra checks MonieNaija asks for'}
               </legend>
               <div className="kyc-policy-layer__tiers">
                 {([1, 2, 3] as const).map((tier) => {
                   const prefix = `${layer}Level${tier}`;
                   const allKey = `${prefix}All` as TierPolicyTextField;
                   const anyKey = `${prefix}Any` as TierPolicyTextField;
-                  const labelPrefix = `${layer === 'regulatory' ? 'Regulatory' : 'Operator'} · Tier ${tier}`;
+                  const labelPrefix = `${layer === 'regulatory' ? 'CBN' : 'MonieNaija'} · Level ${tier}`;
                   return (
                     <section className="kyc-policy-tier" key={tier}>
-                      <h3>Tier {tier}</h3>
-                      <Field
-                        label={`${labelPrefix} · all required`}
-                        htmlFor={`kyc-policy-${allKey}`}
-                        hint="Separate evidence codes with commas or new lines. Empty means no extra requirement in this layer."
-                      >
-                        <textarea
-                          id={`kyc-policy-${allKey}`}
-                          className="mn-input"
-                          value={editor[allKey]}
-                          disabled={!canPropose || busy || retryPending || !loaded}
-                          onChange={(event) => setRequirementsText(allKey, event.target.value)}
-                        />
-                      </Field>
-                      <Field
-                        label={`${labelPrefix} · any-of groups`}
-                        htmlFor={`kyc-policy-${anyKey}`}
-                        hint="Separate alternative groups with semicolons; use | or commas within a group."
-                      >
-                        <textarea
-                          id={`kyc-policy-${anyKey}`}
-                          className="mn-input"
-                          value={editor[anyKey]}
-                          disabled={!canPropose || busy || retryPending || !loaded}
-                          onChange={(event) => setRequirementsText(anyKey, event.target.value)}
-                        />
-                      </Field>
+                      <h3>Level {tier}</h3>
+                      <EvidenceTicks
+                        legend={`${labelPrefix}: must provide`}
+                        value={editor[allKey]}
+                        disabled={!canPropose || busy || retryPending || !loaded}
+                        onChange={(next) => setRequirementsText(allKey, next)}
+                      />
+                      <details className="kyc-policy-either" open={Boolean(editor[anyKey])}>
+                        <summary>Either-or choices</summary>
+                        <Field
+                          label={`${labelPrefix}: one of these is enough`}
+                          htmlFor={`kyc-policy-${anyKey}`}
+                          hint="Example: UTILITY_BILL | GPS means either one will do."
+                        >
+                          <textarea
+                            id={`kyc-policy-${anyKey}`}
+                            className="mn-input"
+                            value={editor[anyKey]}
+                            disabled={!canPropose || busy || retryPending || !loaded}
+                            onChange={(event) => setRequirementsText(anyKey, event.target.value)}
+                          />
+                        </Field>
+                      </details>
                     </section>
                   );
                 })}
@@ -582,11 +635,6 @@ const KycTierPolicyManagementWorkspace: React.FC<
             </fieldset>
           ))}
         </div>
-        <p className="kyc-governance-muted">
-          Allowed evidence codes: {EVIDENCE_CODES.join(', ')}. For any-of groups, for example,{' '}
-          <code>PHONE | BIOMETRIC; ADDRESS</code> means one from the first group and ADDRESS from
-          the second. Do not use this editor to invent or assume legal requirements.
-        </p>
         <label className="kyc-policy-confirmation kyc-governance-check">
           <input
             type="checkbox"
@@ -594,8 +642,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
             disabled={!canPropose || busy || retryPending || !loaded}
             onChange={(event) => change('regulatoryRequirementsConfirmed', event.target.checked)}
           />
-          I have verified that this policy exactly reflects separately approved regulatory and
-          product-governance decisions.
+          These rules match what compliance approved.
         </label>
         <div className="kyc-governance-actions">
           <Button
@@ -603,7 +650,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
             disabled={!dirty || busy || retryPending}
             onClick={resetDraft}
           >
-            Discard draft
+            Undo changes
           </Button>
           {pendingProposal.current && (
             <Button
@@ -619,12 +666,10 @@ const KycTierPolicyManagementWorkspace: React.FC<
             disabled={!canPropose || !dirty || busy || retryPending || !loaded}
             onClick={() => void submitProposal()}
           >
-            {busy ? 'Submitting…' : 'Submit policy proposal'}
+            {busy ? 'Submitting…' : 'Send for approval'}
           </Button>
           {!canPropose && (
-            <span className="kyc-governance-muted">
-              Proposal action requires an MFA SUPER_ADMIN session with kyc.policy.propose.
-            </span>
+            <span className="kyc-governance-muted">Only the owner can change this.</span>
           )}
         </div>
       </section>
@@ -632,8 +677,8 @@ const KycTierPolicyManagementWorkspace: React.FC<
       <section className="kyc-governance-card" aria-labelledby="kyc-tier-policy-proposals-heading">
         <div className="kyc-governance-card__heading">
           <div>
-            <h2 id="kyc-tier-policy-proposals-heading">Policy proposals</h2>
-            <p>Only a different MFA COMPLIANCE checker may approve or reject a live proposal.</p>
+            <h2 id="kyc-tier-policy-proposals-heading">Changes waiting for approval</h2>
+            <p>A compliance officer approves. The person who asked cannot approve it.</p>
           </div>
         </div>
         {!loaded ? (
@@ -642,16 +687,13 @@ const KycTierPolicyManagementWorkspace: React.FC<
             description="Whether any proposal is awaiting a decision is unknown until the proposals read succeeds; refresh before deciding."
           />
         ) : proposals.length === 0 ? (
-          <EmptyState
-            title="No tier-policy proposals."
-            description="The proposals read succeeded and returned no tier-policy proposals."
-          />
+          <EmptyState title="No changes waiting." description="" />
         ) : (
           <div className="kyc-governance-list">
             {proposals.map((proposal) => (
               <article className="kyc-governance-list-item" key={proposal.id}>
                 <div className="kyc-governance-list-item__heading">
-                  <strong>Expected version {proposal.expected_version}</strong>
+                  <strong>Rules no. {proposal.expected_version + 1}</strong>
                   <StatusBadge
                     tone={
                       proposal.state === 'REQUESTED'
@@ -661,16 +703,13 @@ const KycTierPolicyManagementWorkspace: React.FC<
                           : 'neutral'
                     }
                   >
-                    {proposal.state}
+                    {plainWords(proposal.state)}
                   </StatusBadge>
                 </div>
-                <p>
-                  Proposal {proposal.id} · maker {proposal.maker_id} · expires{' '}
-                  {lagosDateTime(proposal.expires_at)}.
-                </p>
+                <p>Decide before {lagosDateTime(proposal.expires_at)}.</p>
                 <details>
-                  <summary>Review proposed requirements</summary>
-                  <pre>{JSON.stringify(proposal.definition, null, 2)}</pre>
+                  <summary>See the new rules</summary>
+                  <PolicySummary definition={proposal.definition} />
                 </details>
                 {proposal.state === 'REQUESTED' && canReview && (
                   <div className="kyc-governance-actions">
@@ -712,9 +751,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
           </div>
         )}
         {!canReview && (
-          <p className="kyc-governance-muted">
-            Decision actions require a distinct MFA COMPLIANCE session with kyc.policy.approve.
-          </p>
+          <p className="kyc-governance-muted">Only a compliance officer can approve.</p>
         )}
       </section>
     </main>

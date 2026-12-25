@@ -42,8 +42,7 @@ export interface UnifiedTransactionTarget {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type TransactionHistoryLinkResolution =
-  | { available: true; target: UnifiedTransactionTarget }
-  | { available: false; reason: string };
+  { available: true; target: UnifiedTransactionTarget } | { available: false; reason: string };
 
 export interface JournalSourceForLink {
   type: string;

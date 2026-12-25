@@ -208,14 +208,23 @@ export interface PlatformFundsSnapshotItem {
 }
 
 export const PlatformFundsApi = {
-  scope: () => ApiClient.get<PlatformFundsScopeView>('/internal/finance-operations/platform-funds/scope'),
+  scope: () =>
+    ApiClient.get<PlatformFundsScopeView>('/internal/finance-operations/platform-funds/scope'),
 
   settlementAccounts: () =>
     ApiClient.get<{ items: PlatformFundsSettlementAccountOption[] }>(
       '/internal/finance-operations/platform-funds/settlement-accounts',
     ),
 
-  list: (query: { scope?: PlatformFundsScope; status?: PlatformFundsStatus; institutionId?: string; limit?: number; offset?: number } = {}) => {
+  list: (
+    query: {
+      scope?: PlatformFundsScope;
+      status?: PlatformFundsStatus;
+      institutionId?: string;
+      limit?: number;
+      offset?: number;
+    } = {},
+  ) => {
     const params = new URLSearchParams();
     if (query.scope) params.set('scope', query.scope);
     if (query.status) params.set('status', query.status);

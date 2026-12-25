@@ -21,6 +21,7 @@ import {
 } from '../../services/banking-admin-api';
 import { lagosDateTime } from '../../utils/display-time';
 import { RecordPicker } from '../../components/RecordPicker';
+import { plainWords } from '../../utils/plain-words';
 
 /**
  * ARENA 3D — banking operations workspace.
@@ -228,16 +229,14 @@ export const BankingOperationsScreen: React.FC<{
   return (
     <div className="mn-page">
       <PageHeader
-        breadcrumb={['Finance', 'Banking operations']}
+        breadcrumb={['Finance', 'Bank transfers']}
         eyebrow="Banking"
-        title="Banking operations"
-        description="Provider readiness, reconciliation runs and exception triage for one institution."
+        title="Bank transfers"
+        description="See whether bank transfers are working, and fix any that went wrong."
       />
 
       <div role="note" className="mn-muted" data-testid="banking-evidence-boundary">
-        <strong>External provider evidence only.</strong> This workspace reads provider records and
-        records decisions about them. Internal ledger agreement, statement evidence and the
-        institution-wide break list live in Reconciliation → External Evidence &amp; Breaks.
+        <strong></strong> To compare our books with the bank statement, use Bank balance check.
         {onOpenReconciliation && (
           <>
             {' '}
@@ -248,7 +247,7 @@ export const BankingOperationsScreen: React.FC<{
               disabled={!institutionId.trim()}
               onClick={() => onOpenReconciliation(institutionId.trim())}
             >
-              Open evidence &amp; breaks
+              Open money checks
             </Button>
           </>
         )}
@@ -268,7 +267,7 @@ export const BankingOperationsScreen: React.FC<{
           onChange={(id) => setInstitutionId(id)}
         />
         <Button type="submit" disabled={busy || institutionId.trim().length === 0}>
-          {busy ? 'Loading…' : 'Load'}
+          {busy ? 'Loading…' : 'Show'}
         </Button>
       </form>
 
@@ -291,10 +290,7 @@ export const BankingOperationsScreen: React.FC<{
       ) : (
         <ScrollRegion label="Provider readiness">
           {readiness === null ? (
-            <p className="mn-muted">
-              Load an institution to see provider readiness. Nothing is shown until the server
-              answers, because readiness is a statement about a specific institution.
-            </p>
+            <p className="mn-muted">Choose an institution to see its bank connection.</p>
           ) : readiness.length === 0 ? (
             <Alert tone="warning" title="No banking provider is configured">
               No provider is registered for this deployment, so no banking capability is available.
@@ -355,10 +351,7 @@ export const BankingOperationsScreen: React.FC<{
           busy ? (
             <LoadingState label="Loading reconciliation runs…" />
           ) : (
-            <p className="mn-muted">
-              Reconciliation runs have not been loaded. Load an institution to see its runs; nothing
-              is claimed about recorded runs until the server answers.
-            </p>
+            <p className="mn-muted"></p>
           )
         ) : runs.length === 0 ? (
           <EmptyState
@@ -424,12 +417,12 @@ export const BankingOperationsScreen: React.FC<{
       <ScrollRegion label="Open reconciliation exceptions">
         <div className="mn-toolbar" data-testid="banking-exception-filters">
           <label>
-            <span className="mn-label">Filter loaded exceptions</span>
+            <span className="mn-label">Find a problem</span>
             <input
               className="mn-input"
               type="search"
               data-testid="banking-exception-search"
-              placeholder="Kind, reference or exception id"
+              placeholder="Type or reference"
               value={exceptionQuery}
               onChange={(event) => setExceptionQuery(event.target.value)}
             />
@@ -452,10 +445,7 @@ export const BankingOperationsScreen: React.FC<{
           busy ? (
             <LoadingState label="Loading open reconciliation exceptions…" />
           ) : (
-            <p className="mn-muted">
-              Open exceptions have not been loaded. Load an institution to see its exceptions;
-              nothing is claimed about open exceptions until the server answers.
-            </p>
+            <p className="mn-muted">Problems will show here after you choose an institution.</p>
           )
         ) : exceptions.length === 0 ? (
           <EmptyState
@@ -513,12 +503,7 @@ export const BankingOperationsScreen: React.FC<{
             </tbody>
           </table>
         )}
-        <p className="mn-muted">
-          Resolving an exception records a decision and the evidence behind it. It cannot move,
-          correct or settle money — any real correction must use the separately authorized financial
-          workflow. A resolution here is not internal ledger agreement: the ledger-side checks and
-          statement evidence are reported separately.
-        </p>
+        <p className="mn-muted">Closing a problem records your decision. It does not move money.</p>
       </ScrollRegion>
 
       {canViewProviderConfiguration ? (
@@ -539,8 +524,8 @@ export const BankingOperationsScreen: React.FC<{
               <thead>
                 <tr>
                   <th scope="col">Provider</th>
-                  <th scope="col">Environment</th>
-                  <th scope="col">Capabilities</th>
+                  <th scope="col">Mode</th>
+                  <th scope="col">What it can do</th>
                 </tr>
               </thead>
               <tbody>

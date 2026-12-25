@@ -57,7 +57,9 @@ export function pageRows<T>(rows: readonly T[], window: RowWindow): RowWindowRes
 }
 
 /** Always-on transparency label. States the window even when nothing is hidden. */
-export function describeRowWindow(page: Pick<RowWindowResult<unknown>, 'firstVisible' | 'lastVisible' | 'total'>): string {
+export function describeRowWindow(
+  page: Pick<RowWindowResult<unknown>, 'firstVisible' | 'lastVisible' | 'total'>,
+): string {
   if (page.total === 0) return 'No rows.';
   if (page.firstVisible === 1 && page.lastVisible === page.total) {
     return `Showing all ${page.total} row${page.total === 1 ? '' : 's'}.`;

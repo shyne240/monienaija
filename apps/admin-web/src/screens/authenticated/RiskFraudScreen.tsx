@@ -205,12 +205,12 @@ const FraudWorkspace: React.FC<
   const fetchFraud = async (requestedId = customerId) => {
     if (!canView) return;
     if (!requestedId.trim()) {
-      setLookupValidation('Enter customer UUID');
+      setLookupValidation('Choose a customer first');
       return;
     }
     const id = requestedId.trim();
     if (!CUSTOMER_UUID.test(id)) {
-      setLookupValidation('Enter a valid customer UUID');
+      setLookupValidation('Choose a customer first');
       return;
     }
     setLookupValidation('');
@@ -253,7 +253,7 @@ const FraudWorkspace: React.FC<
     const targetCust = caseTarget?.id ?? '';
     const normalizedNum = newFraudCaseNumber.trim().toLowerCase();
     if (!CUSTOMER_UUID.test(targetCust)) {
-      setCreateErr('Select an authorized customer to open a FRAUD case.');
+      setCreateErr('Choose a customer first.');
       return;
     }
     if (!/^[a-z0-9][a-z0-9_.:-]{0,99}$/.test(normalizedNum)) {
@@ -281,7 +281,7 @@ const FraudWorkspace: React.FC<
       ) {
         throw new Error('Fraud case creation response was invalid.');
       }
-      setCreateMsg(`Opened FRAUD case ${created.caseNumber}.`);
+      setCreateMsg(`Opened fraud case ${created.caseNumber}.`);
       setNewFraudCaseNumber('');
       setCaseTarget(contextualTarget(initialCustomerId));
       setShowCreate(false);
@@ -298,7 +298,7 @@ const FraudWorkspace: React.FC<
         setCreateErr(
           'Customer is no longer available in your scope. Search for an authorized customer.',
         );
-      } else setCreateErr(err?.message || 'Failed to open FRAUD case.');
+      } else setCreateErr(err?.message || 'The case could not be opened.');
     } finally {
       setCreating(false);
     }
@@ -326,15 +326,15 @@ const FraudWorkspace: React.FC<
       <PageHeader
         breadcrumb={['Risk & compliance', 'Fraud case lookup']}
         eyebrow="Compliance and risk"
-        title="Fraud case lookup"
+        title="Fraud cases"
         description={
           initialCustomerId
-            ? 'Review this customer’s returned FRAUD cases first. The institution-scoped triage queue remains available below.'
-            : 'Triage the institution-scoped FRAUD investigation queue or search authorized customer records.'
+            ? 'Fraud cases for this customer.'
+            : 'Suspected fraud. Open a case, or start a new one for a customer.'
         }
       />
       {initialCustomerId && onBackToCustomer && (
-        <Button onClick={onBackToCustomer}>← Back to Customer 360°</Button>
+        <Button onClick={onBackToCustomer}>Back to the customer</Button>
       )}
 
       <section className="compliance-workspace__panel" aria-labelledby="fraud-search-heading">
@@ -342,7 +342,7 @@ const FraudWorkspace: React.FC<
           <div>
             <p className="compliance-workspace__eyebrow">CUSTOMER LOOKUP</p>
             <h2 id="fraud-search-heading">Find a customer</h2>
-            <p>Use a customer UUID to search authorized FRAUD cases.</p>
+            <p>Search by phone number or name.</p>
           </div>
         </div>
         <form
@@ -367,11 +367,11 @@ const FraudWorkspace: React.FC<
             }}
           />
           <Button type="submit" variant="primary" disabled={loading}>
-            {loading ? 'Loading…' : 'Search FRAUD cases'}
+            {loading ? 'Loading…' : 'Show cases'}
           </Button>
         </form>
         {initialCustomerId && (
-          <p className="compliance-workspace__hint">Customer context carried from Customer 360°.</p>
+          <p className="compliance-workspace__hint">Opened from the customer’s page.</p>
         )}
       </section>
       <section className="compliance-workspace__panel" aria-labelledby="fraud-results-heading">
@@ -379,7 +379,7 @@ const FraudWorkspace: React.FC<
           <div>
             <p className="compliance-workspace__eyebrow">AUTHORIZED RECORDS</p>
             <h2 id="fraud-results-heading">Fraud cases</h2>
-            <p>Only FRAUD-category cases in the returned results are shown.</p>
+            <p>Fraud cases for the customer chosen above.</p>
           </div>
           {searched && !error && (
             <span className="compliance-workspace__count">{cases.length} shown</span>
@@ -387,7 +387,7 @@ const FraudWorkspace: React.FC<
         </div>
         {lookupValidation && (
           <ValidationState
-            issues={[{ field: 'Customer UUID', message: lookupValidation }]}
+            issues={[{ field: 'Customer', message: lookupValidation }]}
             draftRetained
           />
         )}
@@ -401,7 +401,7 @@ const FraudWorkspace: React.FC<
         )}
         {loading && <LoadingState label="Loading fraud cases…" rows={4} />}
         {!loading && !searched && !error && (
-          <div className="compliance-workspace__state">Search for a customer to view records.</div>
+          <div className="compliance-workspace__state">Choose a customer above.</div>
         )}
         {!loading && !error && cases.length > 0 ? (
           <ScrollRegion label="Fraud cases" hint="Scroll horizontally to see all columns.">
@@ -450,7 +450,7 @@ const FraudWorkspace: React.FC<
           searched &&
           !error && (
             <EmptyState
-              title="No FRAUD cases were returned for this customer."
+              title="No fraud cases for this customer."
               description="The customer lookup completed successfully and returned no FRAUD-category cases."
               appliedFilters={appliedCustomerId ? [`Customer: ${appliedCustomerId}`] : []}
             />
@@ -461,11 +461,7 @@ const FraudWorkspace: React.FC<
         className="compliance-workspace__queue-disclosure"
         open={initialCustomerId ? undefined : true}
       >
-        <summary>
-          {initialCustomerId
-            ? 'Open the FRAUD investigation queue'
-            : 'FRAUD queue filters and results'}
-        </summary>
+        <summary>{initialCustomerId ? 'Show all fraud cases' : 'All fraud cases'}</summary>
         <section
           className="compliance-workspace__panel"
           aria-labelledby="fraud-queue-heading"
@@ -474,7 +470,7 @@ const FraudWorkspace: React.FC<
           <div className="compliance-workspace__heading">
             <div>
               <p className="compliance-workspace__eyebrow">FRAUD INVESTIGATION QUEUE</p>
-              <h2 id="fraud-queue-heading">Active FRAUD case triage</h2>
+              <h2 id="fraud-queue-heading">All fraud cases</h2>
               <p>
                 Institution-scoped queue strictly bounded to <code>FRAUD</code>-category cases.
               </p>
@@ -492,7 +488,7 @@ const FraudWorkspace: React.FC<
                     setCreateMsg('');
                   }}
                 >
-                  {showCreate ? 'Close new case form' : '+ Open FRAUD case'}
+                  {showCreate ? 'Close form' : 'New case'}
                 </Button>
               )}
               <Button
@@ -500,11 +496,7 @@ const FraudWorkspace: React.FC<
                 onClick={() => void loadFraudQueue()}
                 disabled={queueLoading}
               >
-                {queueLoading
-                  ? 'Loading queue…'
-                  : queueLoaded
-                    ? 'Refresh FRAUD queue'
-                    : 'Load FRAUD queue'}
+                {queueLoading ? 'Loading queue…' : queueLoaded ? 'Refresh' : 'Load cases'}
               </Button>
             </div>
           </div>
@@ -524,7 +516,7 @@ const FraudWorkspace: React.FC<
               style={{ ...subPanelStyle, marginBottom: 14 }}
               aria-label="Create FRAUD case"
             >
-              <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>Open new FRAUD investigation case</h3>
+              <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>New fraud case</h3>
               {createErr && (
                 <div
                   className="compliance-workspace__state compliance-workspace__state--error"
@@ -582,7 +574,7 @@ const FraudWorkspace: React.FC<
               </div>
               <div style={{ marginTop: 10 }}>
                 <Button type="submit" variant="primary" disabled={creating || !caseTarget}>
-                  {creating ? 'Opening…' : 'Create FRAUD case'}
+                  {creating ? 'Opening…' : 'Save case'}
                 </Button>
               </div>
             </form>
@@ -591,7 +583,7 @@ const FraudWorkspace: React.FC<
           {queueCounts && (
             <div style={kpiGridStyle} data-testid="fraud-case-kpis">
               <div style={kpiCardStyle}>
-                <span>Total FRAUD Cases</span>
+                <span>All cases</span>
                 <strong>{queueCounts.total}</strong>
               </div>
               <div style={kpiCardStyle}>
@@ -682,7 +674,7 @@ const FraudWorkspace: React.FC<
                 aria-label="Search FRAUD queue"
                 value={queueSearch}
                 onChange={(e) => setQueueSearch(e.target.value)}
-                placeholder="Case #, customer ref or UUID"
+                placeholder="Case number, phone or name"
               />
             </label>
             <button
@@ -707,7 +699,7 @@ const FraudWorkspace: React.FC<
           )}
           {!queueLoading && queueError && (
             <ErrorState
-              title="FRAUD queue could not be loaded"
+              title="Fraud cases could not be loaded"
               description={queueError}
               onRetry={() => {
                 setQueuePage(1);

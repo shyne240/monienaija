@@ -52,8 +52,9 @@ import './commercial-config.css';
 import { CommercialStageStrip, minorToNaira, basisPointsToPercent } from './CommercialConfigChrome';
 import './commercial-authoring.css';
 import './fee-rule-detail.css';
-import { lagosDateTime } from '../../utils/display-time';
+import { lagosDate, lagosDateTime } from '../../utils/display-time';
 import { RecordPicker } from '../../components/RecordPicker';
+import { plainWords } from '../../utils/plain-words';
 
 type Tab = 'preview' | 'fees' | 'commissions' | 'rewards' | 'products' | 'limits' | 'assignments';
 type CommercialTab = Exclude<Tab, 'limits' | 'assignments' | 'preview'>;
@@ -67,40 +68,31 @@ const TAB_FUNCTIONS: Record<Tab, string> = {
   assignments: 'limit.view',
 };
 const TAB_LABELS: Record<Tab, string> = {
-  preview: 'Preview',
+  preview: 'Try the rules',
   fees: 'Fees',
   commissions: 'Commissions',
   rewards: 'Rewards',
   products: 'Products',
   limits: 'Limits',
-  assignments: 'Assignments',
+  assignments: 'Who has which limit',
 };
-/**
- * Titles and ledes transcribed from the approved frames (P01, P02, P03, P08, P09, P10, P11).
- * The frames give each destination its own sentence rather than one generic description, because
- * the sentence tells the operator what the surface is FOR — e.g. Products is "read the catalogue
- * and identify missing dependencies before changing a rule", not just "products".
- */
 const TAB_TITLES: Record<Tab, string> = {
-  preview: 'Rule preview',
-  fees: 'Fee rules',
-  commissions: 'Commission rules',
-  rewards: 'Reward rules',
-  products: 'Products & service configuration',
-  limits: 'Limit catalogue',
-  assignments: 'Limit assignments',
+  preview: 'Try the rules',
+  fees: 'Fees',
+  commissions: 'Commissions',
+  rewards: 'Rewards',
+  products: 'Products',
+  limits: 'Limits',
+  assignments: 'Who has which limit',
 };
 const TAB_LEDE: Record<Tab, string> = {
-  preview:
-    'Explain what would govern a real operation. Nothing here charges, accrues, credits or consumes a limit.',
-  fees: 'Find the applicable rule, inspect its version and review its real scope.',
-  commissions:
-    'Find the applicable commission rule, inspect its version and review its real scope.',
-  rewards: 'Find the applicable reward rule, inspect its version and review its real scope.',
-  products: 'Read the catalogue and identify missing dependencies before changing a rule.',
-  limits: 'Read the configured profiles and thresholds. A threshold is configuration, not usage.',
-  assignments:
-    'Inspect which profile is assigned to which subject, and when that became effective.',
+  preview: 'See which fee, commission or limit a payment would get. Nothing is charged here.',
+  fees: 'What customers and agents pay for each service.',
+  commissions: 'What agents and partners earn on each service.',
+  rewards: 'Cashback and bonuses customers can earn.',
+  products: 'The services MonieNaija offers.',
+  limits: 'The most a customer or agent can send, receive or hold.',
+  assignments: 'Which customers, agents and classes each limit applies to.',
 };
 const TAB_ORDER: Tab[] = [
   'preview',
@@ -112,86 +104,68 @@ const TAB_ORDER: Tab[] = [
   'assignments',
 ];
 const TAB_DESCRIPTION: Record<CommercialTab, string> = {
-  fees: 'Review configured fee rules and submit governed changes to their currency, rate and effective dates.',
-  commissions: 'Review configured commission rules and who may receive them.',
-  rewards: 'Review configured reward rules and their beneficiary and calculation model.',
-  products: 'Review product configuration, status and scope across the catalogue.',
+  fees: 'A change takes effect after a second person approves it.',
+  commissions: 'A change takes effect after a second person approves it.',
+  rewards: 'A change takes effect after a second person approves it.',
+  products: 'Open a product to see its settings.',
 };
 const PRECEDENCE: Partial<Record<CommercialTab, string>> = {
-  fees: 'For matching product and currency, an unset customer class, agent class or institution target is a wildcard. Highest priority wins first, then the most matching target dimensions. A tie on both is ambiguous; no rule is selected.',
-  commissions:
-    'Within a matching product, currency and recipient type, the highest applicable priority wins. Equal highest priorities are ambiguous. A narrower target does not automatically win.',
-  rewards:
-    'Within a matching product, currency and beneficiary type, the highest applicable priority wins. Equal highest priorities are ambiguous. A narrower target does not automatically win.',
+  fees: 'If two rules match, the one with the higher priority is used.',
+  commissions: 'If two rules match, the one with the higher priority is used.',
+  rewards: 'If two rules match, the one with the higher priority is used.',
 };
+const words = (value: unknown) =>
+  typeof value === 'string' && value ? plainWords(value) : value === null ? 'Any' : '—';
+const yesNo = (value: unknown) => (value === true ? 'Yes' : value === false ? 'No' : '—');
 const WINDOW_COLUMNS: StructuredColumn[] = [
-  { key: 'effectiveFrom', label: 'From (UTC, inclusive)' },
+  { key: 'effectiveFrom', label: 'Starts', render: (value) => lagosDate(value as string) },
   {
     key: 'effectiveTo',
-    label: 'Until (UTC, exclusive)',
-    render: (value) => (value === null ? 'Open-ended' : typeof value === 'string' ? value : '—'),
+    label: 'Ends',
+    render: (value) => (value === null ? 'No end date' : lagosDate(value as string)),
   },
-  { key: 'windowStatus', label: 'Date window (dates only)' },
-  { key: 'operationalStatus', label: 'Operational status (flag and dates)' },
+  { key: 'windowStatus', label: 'Now' },
 ];
 const PRIORITY_COLUMN = { key: 'priority', label: 'Priority' };
 const COLUMNS: Record<CommercialTab, StructuredColumn[]> = {
   fees: [
-    { key: 'id', label: 'Rule ID' },
-    { key: 'productCode', label: 'Product' },
-    { key: 'currency', label: 'Currency' },
-    { key: 'customerClassCode', label: 'Customer class' },
-    { key: 'agentClassId', label: 'Agent class ID' },
-    { key: 'institutionId', label: 'Institution ID' },
+    { key: 'productCode', label: 'Service', render: words },
     {
       key: 'flatFeeMinor',
-      label: 'Flat fee',
+      label: 'Fixed fee',
       render: (value, row) => commissionAmount(value, row.currency),
     },
-    { key: 'percentageBps', label: 'Rate', render: (value) => commissionRate(value) },
-    { key: 'vatBps', label: 'VAT (bps)' },
-    { key: 'isActive', label: 'Active' },
+    { key: 'percentageBps', label: 'Percentage', render: (value) => commissionRate(value) },
+    { key: 'vatBps', label: 'VAT', render: (value) => commissionRate(value) },
+    { key: 'customerClassCode', label: 'Customer class', render: words },
+    { key: 'isActive', label: 'Active', render: yesNo },
     PRIORITY_COLUMN,
     ...WINDOW_COLUMNS,
-    { key: 'version', label: 'Version' },
   ],
   commissions: [
-    { key: 'productName', label: 'Product' },
-    { key: 'recipientType', label: 'Recipient', render: commissionLabel },
-    { key: 'targetingScope', label: 'Targeting scope' },
-    { key: 'currency', label: 'Currency' },
-    { key: 'calculationModel', label: 'Model', render: commissionLabel },
-    { key: 'commissionTerms', label: 'Rate / amount' },
-    { key: 'calculationBasis', label: 'Basis', render: commissionLabel },
-    { key: 'isActive', label: 'Active' },
+    { key: 'productName', label: 'Service' },
+    { key: 'recipientType', label: 'Who earns it', render: commissionLabel },
+    { key: 'commissionTerms', label: 'Amount' },
+    { key: 'calculationBasis', label: 'Worked out on', render: commissionLabel },
+    { key: 'isActive', label: 'Active', render: yesNo },
     PRIORITY_COLUMN,
     ...WINDOW_COLUMNS,
-    { key: 'version', label: 'Version' },
   ],
   rewards: [
-    { key: 'id', label: 'Rule ID' },
-    { key: 'productCode', label: 'Product' },
-    { key: 'beneficiaryType', label: 'Beneficiary' },
-    { key: 'targetingScope', label: 'Targeting scope' },
-    { key: 'rewardType', label: 'Reward type' },
-    { key: 'currency', label: 'Currency' },
-    { key: 'calculationModel', label: 'Model' },
-    { key: 'calculationBasis', label: 'Basis' },
-    { key: 'isActive', label: 'Active' },
+    { key: 'productCode', label: 'Service', render: words },
+    { key: 'beneficiaryType', label: 'Who gets it', render: words },
+    { key: 'rewardType', label: 'Reward', render: words },
+    { key: 'calculationModel', label: 'How it works', render: words },
+    { key: 'isActive', label: 'Active', render: yesNo },
     PRIORITY_COLUMN,
     ...WINDOW_COLUMNS,
-    { key: 'version', label: 'Version' },
   ],
   products: [
-    { key: 'code', label: 'Code' },
-    { key: 'name', label: 'Name' },
-    { key: 'domain', label: 'Domain' },
-    { key: 'currency', label: 'Currency' },
-    { key: 'productScope', label: 'Scope' },
-    { key: 'status', label: 'Status' },
-    { key: 'enabled', label: 'Enabled' },
-    { key: 'configurationStatus', label: 'Configuration' },
-    { key: 'version', label: 'Version' },
+    { key: 'name', label: 'Service' },
+    { key: 'domain', label: 'For', render: words },
+    { key: 'status', label: 'Status', render: words },
+    { key: 'enabled', label: 'Switched on', render: yesNo },
+    { key: 'configurationStatus', label: 'Set up', render: words },
   ],
 };
 const ENDPOINTS: Record<CommercialTab, string> = {
@@ -201,46 +175,35 @@ const ENDPOINTS: Record<CommercialTab, string> = {
   products: '/internal/products',
 };
 const PROFILE_COLUMNS: StructuredColumn[] = [
-  { key: 'code', label: 'Profile code' },
-  { key: 'name', label: 'Name' },
-  { key: 'kind', label: 'Kind' },
-  { key: 'status', label: 'Status' },
-  { key: 'enabled', label: 'Enabled' },
-  { key: 'configurationStatus', label: 'Configuration' },
-  { key: 'version', label: 'Version' },
+  { key: 'name', label: 'Limit profile' },
+  { key: 'kind', label: 'For', render: words },
+  { key: 'status', label: 'Status', render: words },
+  { key: 'configurationStatus', label: 'Set up', render: words },
 ];
 const LIMIT_RULE_COLUMNS: StructuredColumn[] = [
-  { key: 'id', label: 'Rule ID' },
-  { key: 'limitProfileCode', label: 'Profile' },
-  { key: 'product', label: 'Product' },
+  { key: 'limitProfileCode', label: 'Limit profile', render: words },
+  { key: 'product', label: 'Service', render: words },
+  { key: 'dimension', label: 'What is limited', render: words },
   {
-    key: 'direction',
-    label: 'Direction',
-    render: (value) => (value === null ? 'Any direction' : String(value)),
+    key: 'limitValueMinor',
+    label: 'Most allowed',
+    render: (value, row) =>
+      typeof value === 'string'
+        ? commissionAmount(value, row.currency)
+        : typeof row.limitValueCount === 'number'
+          ? `${row.limitValueCount} times`
+          : '—',
   },
-  {
-    key: 'channel',
-    label: 'Channel',
-    render: (value) => (value === null ? 'Any channel' : String(value)),
-  },
-  { key: 'currency', label: 'Currency' },
-  { key: 'dimension', label: 'Dimension' },
-  { key: 'limitValueMinor', label: 'Limit (minor)' },
-  { key: 'limitValueCount', label: 'Count limit' },
-  { key: 'isActive', label: 'Active' },
-  PRIORITY_COLUMN,
+  { key: 'direction', label: 'Money in or out', render: words },
+  { key: 'isActive', label: 'Active', render: yesNo },
   ...WINDOW_COLUMNS,
 ];
 const ASSIGNMENT_COLUMNS: StructuredColumn[] = [
-  { key: 'id', label: 'Assignment ID' },
-  { key: 'limitProfileCode', label: 'Profile' },
-  { key: 'subjectType', label: 'Subject type' },
-  { key: 'subjectId', label: 'Subject UUID' },
-  { key: 'segmentCode', label: 'Segment code' },
-  { key: 'precedence', label: 'Precedence (higher first)' },
-  { key: 'isActive', label: 'Active' },
+  { key: 'limitProfileCode', label: 'Limit profile', render: words },
+  { key: 'subjectType', label: 'Applies to', render: words },
+  { key: 'segmentCode', label: 'Class', render: words },
+  { key: 'isActive', label: 'Active', render: yesNo },
   ...WINDOW_COLUMNS,
-  { key: 'version', label: 'Version' },
 ];
 
 interface Page {
@@ -975,16 +938,9 @@ const RegistrySection: React.FC<{
     <section className="commercial-registry" aria-labelledby={headingId}>
       <div className="commercial-registry__heading">
         <div>
-          <p className="commercial-kicker">
-            {authoringDomain ? 'GOVERNED REGISTRY' : 'READ-ONLY REGISTRY'}
-          </p>
           <h2 id={headingId}>{title}</h2>
           <p>{description}</p>
-          {precedence && (
-            <p className="commercial-precedence">
-              <strong>Precedence:</strong> {precedence}
-            </p>
-          )}
+          {precedence && <p className="commercial-precedence">{precedence}</p>}
         </div>
         <div className="commercial-registry__heading-actions">
           {authoringDomain &&
@@ -996,12 +952,8 @@ const RegistrySection: React.FC<{
                 scopes: principal?.scopes ?? [],
                 readOnlyPrincipal: principal?.readOnlyPrincipal === true,
               })[0];
-              const governed = contract.capability === 'GOVERNED_AUTHORING';
               return (
                 <>
-                  <span className="commercial-authoring__capability">
-                    {governed ? 'Governed authoring available' : 'Read-only on this baseline'}
-                  </span>
                   <Button
                     size="sm"
                     disabled={!action?.entitled}
@@ -1014,7 +966,7 @@ const RegistrySection: React.FC<{
                     onClick={() => setAuthoring({ mode: 'create', record: null })}
                   >
                     {authoringDomain === 'fees'
-                      ? 'Create fee rule'
+                      ? 'New fee'
                       : `New ${contract.resource.toLowerCase()}`}
                   </Button>
                 </>
@@ -1042,7 +994,7 @@ const RegistrySection: React.FC<{
               }
               onClick={() => setAuthoring({ mode: 'create', record: null })}
             >
-              Propose limit rule
+              New limit rule
             </Button>
           )}
           {canModifyLimitProfiles && (
@@ -1206,88 +1158,90 @@ const RegistrySection: React.FC<{
           </details>
         </div>
       )}
-      <form
-        className="commercial-filters"
-        aria-label={`${title} catalogue filters`}
-        onSubmit={(event) => {
-          event.preventDefault();
-          applyFilters(draftFilters);
-        }}
-      >
-        <p>Catalogue filters apply across all pages. Apply to update the results.</p>
-        <div className="commercial-filter-fields">
-          {filters.map(({ key, label, options, pattern }) => {
-            const props = {
-              'aria-label': `${title} ${label.toLowerCase()}`,
-              value: draftFilters[key] ?? '',
-              onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-                const value = event.target.value;
-                setDraftFilters((previous) => ({ ...previous, [key]: value }));
-              },
-            };
-            return (
-              <label className="commercial-filter-field" key={key}>
-                {label}
-                {options ? (
-                  <select {...props}>
-                    <option value="">All</option>
-                    {options.map((option) => (
-                      <option key={option} value={option}>
-                        {option === 'true' ? 'Yes' : option === 'false' ? 'No' : option}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    {...props}
-                    pattern={pattern}
-                    placeholder="Exact match"
-                    title={
-                      label === 'Subject UUID'
-                        ? 'Enter a UUID'
-                        : label === 'Currency'
-                          ? 'Enter a three-letter currency code'
-                          : 'Enter a 3–80 character code (letters, numbers or underscores)'
-                    }
-                  />
-                )}
-              </label>
-            );
-          })}
-          <div className="commercial-filter-actions">
-            <Button type="submit" size="sm" aria-label={`Apply ${title} filters`}>
-              Apply filters
-            </Button>
-            <Button
-              size="sm"
-              aria-label={`Clear ${title} filters`}
-              onClick={() => {
-                setDraftFilters({});
-                applyFilters({});
-              }}
-            >
-              Clear filters
-            </Button>
+      <details className="commercial-more">
+        <summary>More filters</summary>
+        <form
+          className="commercial-filters"
+          aria-label={`${title} catalogue filters`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            applyFilters(draftFilters);
+          }}
+        >
+          <div className="commercial-filter-fields">
+            {filters.map(({ key, label, options, pattern }) => {
+              const props = {
+                'aria-label': `${title} ${label.toLowerCase()}`,
+                value: draftFilters[key] ?? '',
+                onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+                  const value = event.target.value;
+                  setDraftFilters((previous) => ({ ...previous, [key]: value }));
+                },
+              };
+              return (
+                <label className="commercial-filter-field" key={key}>
+                  {label}
+                  {options ? (
+                    <select {...props}>
+                      <option value="">All</option>
+                      {options.map((option) => (
+                        <option key={option} value={option}>
+                          {option === 'true' ? 'Yes' : option === 'false' ? 'No' : option}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      {...props}
+                      pattern={pattern}
+                      placeholder="Exact code"
+                      title={
+                        label === 'Internal ID'
+                          ? 'Internal ID from the record'
+                          : label === 'Currency'
+                            ? 'Enter a three-letter currency code'
+                            : 'Enter a 3–80 character code (letters, numbers or underscores)'
+                      }
+                    />
+                  )}
+                </label>
+              );
+            })}
+            <div className="commercial-filter-actions">
+              <Button type="submit" size="sm" aria-label={`Apply ${title} filters`}>
+                Apply filters
+              </Button>
+              <Button
+                size="sm"
+                aria-label={`Clear ${title} filters`}
+                onClick={() => {
+                  setDraftFilters({});
+                  applyFilters({});
+                }}
+              >
+                Clear filters
+              </Button>
+            </div>
           </div>
-        </div>
-        {filterQuery && (
-          <p className="commercial-applied">
-            Applied:{' '}
-            {filters
-              .map(({ key, label }) => {
-                const value = new URLSearchParams(filterQuery).get(key);
-                return value === null
-                  ? null
-                  : `${label}: ${value === 'true' ? 'Yes' : value === 'false' ? 'No' : value}`;
-              })
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        )}
-      </form>
+          {filterQuery && (
+            <p className="commercial-applied">
+              Applied:{' '}
+              {filters
+                .map(({ key, label }) => {
+                  const value = new URLSearchParams(filterQuery).get(key);
+                  return value === null
+                    ? null
+                    : `${label}: ${value === 'true' ? 'Yes' : value === 'false' ? 'No' : value}`;
+                })
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
+        </form>
+      </details>
       <div className="commercial-registry__toolbar">
         <label className="commercial-search">
-          Search this page{' '}
+          Find
           <input
             type="search"
             value={query}
@@ -1305,7 +1259,7 @@ const RegistrySection: React.FC<{
         </label>
         {hasWindow && (
           <label className="commercial-filter-field">
-            Effective window on this page
+            When
             <select
               aria-label={`${title} effective window on this page`}
               value={windowFilter}
@@ -1314,22 +1268,17 @@ const RegistrySection: React.FC<{
                 setSelected(null);
               }}
             >
-              <option value="">All windows</option>
+              <option value="">Any time</option>
               {WINDOW_STATES.map((state) => (
                 <option key={state}>{state}</option>
               ))}
             </select>
           </label>
         )}
-        <p>
-          {isProfiles
-            ? `Searches code and name on the rows loaded for page ${page} only. Other pages are not searched.`
-            : 'Search applies only to the current page and visible columns.'}
-        </p>
       </div>
       {error && (
         <div className="commercial-state commercial-state--error" role="alert">
-          {error} Use Refresh to try again.
+          {error} Press Refresh to try again.
         </div>
       )}
       {endpoint === '/internal/fee-rules' && <FeeResolutionPreview />}
@@ -1342,16 +1291,10 @@ const RegistrySection: React.FC<{
           <>
             <div className="commercial-registry__summary" role="status">
               {data.total === null
-                ? `${data.rows.length} record${data.rows.length === 1 ? '' : 's'} returned · Total and pagination unavailable`
-                : `${data.total} total records · Page ${data.page} of ${Math.max(1, data.totalPages ?? 0)}`}
+                ? `${data.rows.length} found`
+                : `${data.total} found · Page ${data.page} of ${Math.max(1, data.totalPages ?? 0)}`}
               {(search || windowFilter) && ` · ${rows.length} matching on this page`}
             </div>
-            {hasWindow && (
-              <p className="commercial-window-note">
-                Windows evaluated at load time: <time>{new Date(loadedAt).toISOString()}</time>. An
-                in-window row may still be inactive or out of scope.
-              </p>
-            )}
             <StructuredRecordTable
               rows={rows}
               columns={columns}
@@ -1369,20 +1312,14 @@ const RegistrySection: React.FC<{
               }
               onViewDetails={setSelected}
               emptyMessage={
-                windowFilter
-                  ? 'No records match the page search and effective-window filters.'
-                  : search
-                    ? isProfiles
-                      ? 'No profile on this page matches. Other pages are not searched.'
-                      : 'No records match this search on the current page.'
-                    : filterQuery
-                      ? 'No records match the applied catalogue filters.'
-                      : `No ${title.toLowerCase()} were returned by the API.`
+                windowFilter || search || filterQuery
+                  ? 'Nothing matches. Clear the search to see everything.'
+                  : `No ${title.toLowerCase()} have been set up yet.`
               }
             />
             {data.total !== null && (
               <div className="commercial-registry__pager" aria-label={`${title} pagination`}>
-                <span>Showing {data.rows.length} on this page</span>
+                <span />
                 <div>
                   <Button
                     size="sm"
@@ -1414,8 +1351,7 @@ const RegistrySection: React.FC<{
         >
           <header className="commercial-detail__header">
             <div>
-              <p className="commercial-kicker">RECORD DETAILS</p>
-              <h2>{title} details</h2>
+              <h2>{title}</h2>
             </div>
             <Button size="sm" onClick={() => setSelected(null)}>
               Close
@@ -1436,7 +1372,7 @@ const RegistrySection: React.FC<{
                 }
                 onClick={() => setAuthoring({ mode: 'modify', record: selected })}
               >
-                Propose a governed change
+                Change this
               </Button>
             </footer>
           )}
@@ -2335,14 +2271,11 @@ const FeeResolutionPreview: React.FC = () => {
       onSubmit={resolve}
       aria-label="Effective fee configuration preview"
     >
-      <h3>Effective fee preview · NGN</h3>
-      <p>
-        Read-only evaluation. Priority wins first; tied priority is resolved by target specificity.
-        Equal top matches fail closed as AMBIGUOUS.
-      </p>
+      <h3>Try a fee</h3>
+      <p>See which fee a payment would get. Nothing is charged.</p>
       <div className="commercial-fee-preview__fields">
         <label>
-          Product code
+          Service code
           <input value={productCode} onChange={(e) => setProductCode(e.target.value)} required />
         </label>
         <label>
@@ -2366,7 +2299,7 @@ const FeeResolutionPreview: React.FC = () => {
           onChange={(id) => setInstitutionId(id)}
         />
         <label>
-          Evaluate at (Lagos · WAT)
+          On this date
           <input
             step="0.001"
             type="datetime-local"
@@ -2376,7 +2309,7 @@ const FeeResolutionPreview: React.FC = () => {
         </label>
       </div>
       <Button size="sm" type="submit" disabled={busy || !productCode.trim()}>
-        {busy ? 'Resolving…' : 'Preview effective fee'}
+        {busy ? 'Resolving…' : 'Show the fee'}
       </Button>
       {error && (
         <p role="alert" className="commercial-state--error">
@@ -2537,7 +2470,7 @@ const CommercialRulesWorkspace: React.FC<{
           ))}
         </div>
       )}
-      <div className={subpageOpen ? 'mn-cfg__columns mn-cfg__columns--single' : 'mn-cfg__columns'}>
+      <div className={'mn-cfg__columns mn-cfg__columns--single'}>
         <div className="mn-cfg__main">
           <div
             id="commercial-panel"
@@ -2556,15 +2489,15 @@ const CommercialRulesWorkspace: React.FC<{
                   profileProposal
                   onOpenProfileAssignments={onOpenProfileAssignments}
                   onEditorPageChange={setEditorPageOpen}
-                  description="Profile configuration and availability. Profiles are not assignments. Profile create/edit is a direct limit.modify action (audited); limit rule changes remain governed by maker-checker approval."
+                  description="Each profile is a set of limits you can give to a class, a customer or an agent."
                 />
                 {!editorPageOpen && (
                   <RegistrySection
                     title="Limit rules"
                     endpoint="/internal/limit-rules"
                     columns={LIMIT_RULE_COLUMNS}
-                    description="Configured thresholds by profile, product, direction, channel, currency and dimension. Rules are not current usage."
-                    precedence="The baseline enforcement orders matching rules by highest priority, then oldest creation first, and evaluates all applicable thresholds. Priority does not make another matching threshold disappear."
+                    description="The actual amounts in each profile."
+                    precedence="Every matching limit is checked, so the lowest one decides."
                     authoringDomain="limits"
                   />
                 )}
@@ -2575,8 +2508,8 @@ const CommercialRulesWorkspace: React.FC<{
                 title="Limit assignments"
                 endpoint="/internal/limit-assignments"
                 columns={ASSIGNMENT_COLUMNS}
-                description="Inspect which profile is assigned to a global or targeted subject. Identifiers are shown as stored; this registry does not resolve a subject’s current limits."
-                precedence="Of matching active assignments in the effective window, the highest precedence wins, then the latest effective start, then the latest creation time. Subject type alone does not determine precedence."
+                description="Who each limit profile has been given to."
+                precedence="If more than one applies, the one with the higher priority is used."
               />
             ) : (
               <div key={tab} className="commercial-sections">
@@ -2615,41 +2548,7 @@ const CommercialRulesWorkspace: React.FC<{
           cannot: if I change something, what actually happens, and how long does it take? The three
           facts are identical in every frame because the governance is identical in every domain.
         */}
-        {!subpageOpen && (
-          <aside className="mn-cfg__aside" aria-label="Configuration workflow">
-            <section className="mn-cfg__aside-card">
-              <h3 className="mn-cfg__aside-title">Configuration workflow</h3>
-              <dl className="mn-cfg__facts">
-                <div className="mn-cfg__fact">
-                  <dt>Registry</dt>
-                  <dd>Read-only source remains read-only</dd>
-                </div>
-                <div className="mn-cfg__fact">
-                  <dt>Proposals</dt>
-                  <dd>Separate governed surface</dd>
-                </div>
-                <div className="mn-cfg__fact">
-                  <dt>Effect</dt>
-                  <dd>Only after independent approval and application</dd>
-                </div>
-              </dl>
-            </section>
-            <section className="mn-cfg__aside-card">
-              <div className="mn-cfg__warn">
-                <strong>No policy invented</strong>
-                <span>
-                  Amounts and rates are read from the returned record. No default, sample or
-                  illustrative price is supplied by this screen, and unconfigured is not zero.
-                </span>
-              </div>
-            </section>
-          </aside>
-        )}
       </div>
-      <p className="commercial-footnote">
-        Amounts are displayed in the returned currency's minor units; rates remain in basis points.
-        Effective dates and active flags are distinct from a live transaction decision.
-      </p>
     </div>
   );
 };

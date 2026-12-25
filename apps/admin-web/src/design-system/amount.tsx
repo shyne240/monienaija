@@ -94,7 +94,9 @@ export const Percent: React.FC<PercentProps> = ({ basisPoints, className }) => {
   const text = formatBasisPoints(basisPoints);
   if (text === null) {
     return (
-      <span className={['mn-amount', 'mn-amount--unconfigured', className].filter(Boolean).join(' ')}>
+      <span
+        className={['mn-amount', 'mn-amount--unconfigured', className].filter(Boolean).join(' ')}
+      >
         Not configured
       </span>
     );
@@ -127,7 +129,10 @@ export const Instant: React.FC<InstantProps> = ({ iso, zone = 'Africa/Lagos', cl
     );
   }
   return (
-    <time className={['mn-instant', className].filter(Boolean).join(' ')} dateTime={iso ?? undefined}>
+    <time
+      className={['mn-instant', className].filter(Boolean).join(' ')}
+      dateTime={iso ?? undefined}
+    >
       {text}
     </time>
   );

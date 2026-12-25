@@ -10,13 +10,7 @@ import { formatFinancialAmount } from '../../utils/financial-display';
  */
 
 export type DashboardWidgetKind =
-  | 'identity'
-  | 'entitlements'
-  | 'kpi-summary'
-  | 'table'
-  | 'status-breakdown'
-  | 'trend'
-  | 'link';
+  'identity' | 'entitlements' | 'kpi-summary' | 'table' | 'status-breakdown' | 'trend' | 'link';
 
 export interface ResolvedWidget {
   widgetKey: string;

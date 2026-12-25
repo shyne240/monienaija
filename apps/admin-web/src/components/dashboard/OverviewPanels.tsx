@@ -8,6 +8,7 @@ import {
   type ReconciliationWidgetData,
 } from './widget-validation';
 import { formatDate, type TransactionSummaryResponse } from './types';
+import { activityPerson, activityWords } from '../../utils/activity-words';
 
 const DASH = '/internal/a2/workforce/dashboard/widgets';
 
@@ -85,24 +86,21 @@ export function ReconciliationNotice({ onOpen }: { onOpen?: () => void }) {
       <div>
         <strong>
           {loading
-            ? 'Checking reconciliation…'
+            ? 'Checking the books…'
             : error
-              ? 'Reconciliation unavailable'
+              ? 'The money check could not run'
               : warning
-                ? 'Reconciliation needs attention'
+                ? data?.trialBalance.balanced && data.report.status !== 'ERROR'
+                  ? 'The books add up. Some things need a look.'
+                  : 'Something in the books does not add up'
                 : data?.trialBalance.dimensions.length === 0
-                  ? 'No balance details available'
-                  : 'Reconciliation checks passed'}
+                  ? 'Nothing in the books yet'
+                  : 'The books add up'}
         </strong>
-        <span>
-          {data
-            ? `Report: ${data.report.status.toLowerCase()} · Trial balance: ${data.trialBalance.balanced ? 'balanced' : 'out of balance'}`
-            : 'Review the reconciliation workspace for details.'}
-        </span>
       </div>
       {onOpen && (
         <button type="button" onClick={onOpen}>
-          Review reconciliation →
+          Open Money checks
         </button>
       )}
     </section>
@@ -110,6 +108,7 @@ export function ReconciliationNotice({ onOpen }: { onOpen?: () => void }) {
 }
 
 interface Activity {
+  actorName?: string | null;
   id: string;
   entityType: string;
   action: string;
@@ -118,6 +117,16 @@ interface Activity {
 }
 export function RecentActivity({ onOpen }: { onOpen?: () => void }) {
   const { data, loading, error } = useWidgetData<Activity[]>(async () => {
+    // The activity log knows names and leaves out page views; the plain widget is the fallback.
+    try {
+      const page = (await ApiClient.get(
+        '/internal/audit/inspection?actionsOnly=true&page=1&limit=5',
+      )) as { data?: unknown } | null;
+      if (page && Array.isArray(page.data) && isAuditEntries(page.data))
+        return page.data as Activity[];
+    } catch {
+      // Falls through to the dashboard's own source.
+    }
     const value: unknown = await ApiClient.get(`${DASH}/audit-trail`);
     if (!isAuditEntries(value)) throw new Error('Invalid activity response');
     return value as Activity[];
@@ -146,8 +155,10 @@ export function RecentActivity({ onOpen }: { onOpen?: () => void }) {
                 ✓
               </span>
               <div>
-                <strong>{row.action.replace(/_/g, ' ').toLowerCase()}</strong>
-                <small>{formatDate(row.occurredAt)}</small>
+                <strong>{activityWords(row.entityType, row.action)}</strong>
+                <small>
+                  {activityPerson(row.actor, row.actorName)} · {formatDate(row.occurredAt)}
+                </small>
               </div>
             </li>
           ))}

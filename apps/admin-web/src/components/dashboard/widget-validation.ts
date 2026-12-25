@@ -221,17 +221,17 @@ export function isNotificationExceptions(value: unknown): boolean {
   const window = value.window;
   return Boolean(
     timestamp(value.checkedAt) &&
-      object(totals) &&
-      count(totals.deliveries) &&
-      count(totals.exceptions) &&
-      // A number without its interval is not an aggregate anyone can verify against the queue.
-      object(window) &&
-      text(window.from) &&
-      text(window.to) &&
-      text(window.label) &&
-      // Retry is a policy statement, not a control: the card may only ever say it is unsupported.
-      (value.policy === undefined ||
-        (object(value.policy) && value.policy.manualRetrySupported === false)),
+    object(totals) &&
+    count(totals.deliveries) &&
+    count(totals.exceptions) &&
+    // A number without its interval is not an aggregate anyone can verify against the queue.
+    object(window) &&
+    text(window.from) &&
+    text(window.to) &&
+    text(window.label) &&
+    // Retry is a policy statement, not a control: the card may only ever say it is unsupported.
+    (value.policy === undefined ||
+      (object(value.policy) && value.policy.manualRetrySupported === false)),
   );
 }
 
@@ -250,10 +250,7 @@ export function isAuditEntries(value: unknown): boolean {
   );
 }
 export type DirectWidgetKey =
-  | 'system-health'
-  | 'role-governance-queue'
-  | 'agent-applications-queue'
-  | 'support-ticket-queue';
+  'system-health' | 'role-governance-queue' | 'agent-applications-queue' | 'support-ticket-queue';
 export const DIRECT_ENDPOINTS: Record<DirectWidgetKey, string> = {
   'system-health': '/internal/metrics',
   'role-governance-queue': '/internal/a2/workforce/role-definitions/proposals',

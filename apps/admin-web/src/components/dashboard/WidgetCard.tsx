@@ -86,7 +86,9 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
             {missingFunctions && missingFunctions.length > 0 ? (
               <>
                 {' Requires '}
-                {missingFunctions.map((fn) => <code key={fn}>{fn}</code>)}
+                {missingFunctions.map((fn) => (
+                  <code key={fn}>{fn}</code>
+                ))}
                 {'.'}
               </>
             ) : null}
@@ -103,9 +105,7 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
 
       {!restricted && !loading && error && (
         <div style={styles.errorBox} role="alert" data-testid="widget-error">
-          <span>
-            ⚠️ Source unavailable — {error}. This is a read failure, not a zero.
-          </span>
+          <span>⚠️ Source unavailable — {error}. This is a read failure, not a zero.</span>
         </div>
       )}
 
@@ -120,10 +120,7 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
 
       {!restricted && !loading && !error && !unavailable && notConfigured && (
         <div style={styles.noticeBox} data-testid="widget-not-configured">
-          <span>
-            Not configured — {notConfigured}. This is a configuration state, not a fault and not a
-            measured zero.
-          </span>
+          <span>{notConfigured}</span>
         </div>
       )}
 

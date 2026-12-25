@@ -42,7 +42,9 @@ describe('Arena 24 shared workflow states X01–X08', () => {
   });
 
   it('X03 shows a denial and never includes restricted record content', () => {
-    render(<DeniedState requiredFunction="institution.manage" scopeContext="No active assignment" />);
+    render(
+      <DeniedState requiredFunction="institution.manage" scopeContext="No active assignment" />,
+    );
 
     expect(screen.getByRole('alert').textContent).toMatch(/Nothing has been changed/i);
     expect(screen.getByText('institution.manage')).toBeTruthy();
@@ -52,7 +54,9 @@ describe('Arena 24 shared workflow states X01–X08', () => {
   it('X04 names invalid fields and confirms the draft is retained', () => {
     render(
       <ValidationState
-        issues={[{ field: 'Evidence reference', message: 'Enter a reference.', fieldId: 'evidence-ref' }]}
+        issues={[
+          { field: 'Evidence reference', message: 'Enter a reference.', fieldId: 'evidence-ref' },
+        ]}
       />,
     );
 

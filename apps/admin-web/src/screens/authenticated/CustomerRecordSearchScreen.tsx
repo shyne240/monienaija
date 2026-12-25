@@ -199,7 +199,7 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
                               className="cm-button cm-button-secondary"
                               onClick={() => onOpenCustomer(match.id)}
                             >
-                              Open Customer 360
+                              Open customer
                             </button>
                           ) : (
                             <span className="cm-muted">Open from the customer directory.</span>

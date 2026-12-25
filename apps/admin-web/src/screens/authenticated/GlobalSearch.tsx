@@ -7,6 +7,7 @@ interface SearchCustomer {
   reference: string;
   displayName?: string | null;
   legalName?: string | null;
+  primaryContact?: { maskedValue?: string } | null;
 }
 interface SearchState {
   sessionKey: string;
@@ -116,7 +117,7 @@ export const GlobalSearch: React.FC<Props> = ({
         type="search"
         aria-label="Search navigation"
         aria-keyshortcuts="Control+K"
-        placeholder="Find in permitted workspaces…"
+        placeholder="Customer phone, name or page"
         maxLength={120}
         value={query}
         onChange={(event) => onQuery(event.target.value)}
@@ -127,22 +128,22 @@ export const GlobalSearch: React.FC<Props> = ({
       <kbd aria-hidden="true">Ctrl K</kbd>
       {normalized && (
         <div className="one-command-results" role="group" aria-label="Navigation search results">
-          <p className="one-search-heading">Workspaces</p>
+          <p className="one-search-heading">Pages</p>
           {matches.map((item) => (
             <button type="button" key={item.key} onClick={() => onWorkspace(item.key)}>
               {item.label}
             </button>
           ))}
-          {!matches.length && <p>No matching workspaces</p>}
+          {!matches.length && <p>No page with that name</p>}
           {canSearchCustomers && (
             <>
               <p className="one-search-heading">Customers</p>
               {normalized.length < 2 ? (
-                <p>Enter at least two characters.</p>
+                <p>Type at least two letters or numbers.</p>
               ) : results?.status === 'loading' || !results ? (
                 <p role="status">Searching customers…</p>
               ) : results.status === 'error' ? (
-                <p role="status">Customer search unavailable.</p>
+                <p role="status">Customer search is not working right now.</p>
               ) : results.customers.length ? (
                 results.customers.map((customer) => (
                   <button type="button" key={customer.id} onClick={() => onCustomer(customer.id)}>
@@ -151,15 +152,14 @@ export const GlobalSearch: React.FC<Props> = ({
                         customer.legalName?.trim() ||
                         'Name not recorded'}
                     </strong>
-                    <small>{maskCustomerReference(customer.reference)}</small>
+                    <small>{customer.primaryContact?.maskedValue ?? 'No phone number yet'}</small>
                   </button>
                 ))
               ) : (
-                <p>No matching customers.</p>
+                <p>No customer found.</p>
               )}
             </>
           )}
-          <p className="one-search-note">Search covers authorized customers and workspaces.</p>
         </div>
       )}
     </div>

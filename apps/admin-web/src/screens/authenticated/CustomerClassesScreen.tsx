@@ -10,6 +10,10 @@ import {
   UnavailableState,
 } from '../../design-system/workflow-states';
 import './operational-surfaces.css';
+import { plainWords } from '../../utils/plain-words';
+import { lagosDate } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
+import { PageHeader, StatusBadge } from '../../design-system/primitives';
 
 interface CustomerClass {
   id: string;
@@ -293,6 +297,15 @@ export function validCustomerClassReceipt(
 }
 
 /** Customer class governance catalogue surface wired into shared Admin Web navigation. */
+/** The system code for a class, made from its name so nobody has to invent one. */
+const classCodeFrom = (name: string) =>
+  name
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 80);
+
 export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
   onOpenCustomerDirectory,
 }) => {
@@ -366,9 +379,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
     } catch (loadError) {
       setTierProposals([]);
       setTierProposalsError(
-        loadError instanceof Error
-          ? loadError.message
-          : 'Tier default proposals could not be loaded.',
+        loadError instanceof Error ? loadError.message : 'Waiting changes could not be loaded.',
       );
       throw loadError;
     }
@@ -392,7 +403,9 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
     } catch (loadError) {
       setTierDefaults(null);
       setTierDefaultsError(
-        loadError instanceof Error ? loadError.message : 'Tier defaults could not be loaded.',
+        loadError instanceof Error
+          ? loadError.message
+          : 'The starting classes could not be loaded.',
       );
       throw loadError;
     }
@@ -563,38 +576,11 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         `/internal/customer-classes/tier-defaults/proposals/${encodeURIComponent(proposal.id)}/execute`,
         { tierDefaults: proposedDefaults, reason: proposedReason },
       );
-      setTierMessage('Tier default mappings approved and applied.');
+      setTierMessage('The new starting classes are in use.');
       setTierApprovalId('');
       await load();
     } catch {
-      setError(
-        'Tier default execution could not be confirmed. Ensure the approval is approved and payload matches.',
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-  const executeTierDefaults = async () => {
-    if (!canManage || busy || !isToken(tierApprovalId.trim())) return;
-    if (!validTierDefaultPayload(tierDraft) || !tierReason.trim()) {
-      setError('Select a class for every tier and give a reason before executing.');
-      return;
-    }
-    setBusy(true);
-    setTierMessage('');
-    setError('');
-    try {
-      await ApiClient.post(
-        `/internal/customer-classes/tier-defaults/proposals/${encodeURIComponent(tierApprovalId.trim())}/execute`,
-        { tierDefaults: tierDraft, reason: tierReason.trim() },
-      );
-      setTierMessage('Tier default mappings approved and applied.');
-      setTierApprovalId('');
-      await load();
-    } catch {
-      setError(
-        'Tier default execution could not be confirmed. Ensure the approval is approved and payload matches.',
-      );
+      setError('That could not be confirmed. Check that it was approved, then try again.');
     } finally {
       setBusy(false);
     }
@@ -625,49 +611,33 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
     return matchesTerm && matchesStatus;
   });
   return (
-    <section className="cm-card">
-      <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
-        <span>Customers</span>
-        <span className="mn-cfg__crumb-sep" aria-hidden="true">
-          /
-        </span>
-        <span>Customer classes</span>
-      </nav>
-      <h1>Customer classes</h1>
-      <p>
-        Class of service is independent of KYC tier. New custom classes start unconfigured and
-        disabled.
-      </p>
-      {/* C15 — search visible classes, filter by status, and keep the dependency checklist
-          alongside the catalogue. Class membership never overrides KYC, scope or account state. */}
+    <section className="cm-classes">
+      <PageHeader
+        breadcrumb={['Customers', 'Customer classes']}
+        title="Customer classes"
+        description="Groups of customers that get the same fees and limits. A class does not change anyone’s KYC level."
+      />
       <div className="cm-class-toolbar">
         <label className="cm-class-search">
-          <span className="cm-visually-hidden">Search visible customer classes</span>
+          Find a class
           <input
             type="search"
-            placeholder="Search visible customer classes"
+            placeholder="Class name"
             value={classSearch}
             onChange={(e) => setClassSearch(e.target.value)}
           />
         </label>
         <label className="cm-class-filter">
-          <span className="cm-visually-hidden">Filter by status</span>
-          <select
-            aria-label="Filter by status"
-            value={classStatusFilter}
-            onChange={(e) => setClassStatusFilter(e.target.value)}
-          >
-            <option value="ALL">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="DEPRECATED">Deprecated</option>
+          Status
+          <select value={classStatusFilter} onChange={(e) => setClassStatusFilter(e.target.value)}>
+            <option value="ALL">All</option>
+            <option value="ACTIVE">In use</option>
+            <option value="DEPRECATED">Retired</option>
           </select>
         </label>
-        <span className="cm-class-scope" aria-label="Class scope">
-          Current scope · all visible classes
-        </span>
       </div>
       {loaded && error ? (
-        <ErrorState title="Customer class action could not be confirmed" description={error} />
+        <ErrorState title="That change could not be confirmed" description={error} />
       ) : null}
       <div className="cm-class-layout">
         {!loaded ? (
@@ -685,20 +655,11 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
             aria-labelledby="cm-class-catalogue-title"
             className="cm-class-catalogue-section"
           >
-            <h2 id="cm-class-catalogue-title">Class catalogue</h2>
-            <div className="cm-class-catalogue-head" aria-hidden="true">
-              <span>Class</span>
-              <span>Configuration</span>
-              <span />
-            </div>
+            <h2 id="cm-class-catalogue-title">All classes</h2>
             {visibleClasses.length === 0 ? (
               <EmptyState
-                title={
-                  classes.length === 0
-                    ? 'No customer classes returned by the authorized API.'
-                    : 'No customer classes match these filters.'
-                }
-                description="The catalogue read succeeded and returned no classes for the applied scope and filters."
+                title={classes.length === 0 ? 'No classes yet' : 'No class matches'}
+                description="Clear the search to see every class."
                 appliedFilters={[
                   ...(classStatusFilter !== 'ALL' ? [`Status: ${classStatusFilter}`] : []),
                   ...(classSearch.trim() ? [`Search: ${classSearch.trim()}`] : []),
@@ -711,39 +672,53 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                   <div className="cm-class-catalogue-row">
                     <div className="cm-class-catalogue-class">
                       <strong>{item.name}</strong>
-                      <span className="cm-secondary-line">
-                        {item.name} ({item.code}) · {item.status} ·{' '}
-                        {item.enabled ? 'enabled' : 'disabled'}
-                        {item.isDefault ? ' · default' : ''} · version {item.version}
-                      </span>
                       {item.description ? (
-                        <span className="cm-secondary-line">{item.description}</span>
+                        <span className="cm-secondary-line">
+                          {item.description.replace(/\s*Independent (?:from|of) KYC tier\.?/i, '')}
+                        </span>
                       ) : null}
                     </div>
                     <div className="cm-class-catalogue-config">
-                      <span>
-                        Configuration:{' '}
-                        <strong>{item.configurationStatus.replace(/_/g, ' ').toLowerCase()}</strong>
-                      </span>
-                      <span>
-                        Services &amp; limits:{' '}
-                        <strong>use Inspect limits &amp; policy below</strong>
-                      </span>
+                      <StatusBadge
+                        tone={
+                          item.status === 'ACTIVE' && item.enabled
+                            ? 'success'
+                            : item.status === 'ACTIVE'
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                      >
+                        {item.status !== 'ACTIVE'
+                          ? 'Retired'
+                          : item.enabled
+                            ? 'In use'
+                            : 'Switched off'}
+                      </StatusBadge>
+                      {item.isDefault ? (
+                        <span className="cm-secondary-line">New customers start here</span>
+                      ) : null}
                     </div>
                     <div className="cm-class-catalogue-action">
-                      {onOpenCustomerDirectory && (
+                      {(canViewLimits || canModifyLimits || canViewFees) && (
                         <button
                           type="button"
                           className="cm-button cm-button-secondary"
-                          onClick={onOpenCustomerDirectory}
+                          aria-label={
+                            expandedCode === item.code
+                              ? `Hide fees and limits for ${item.name}`
+                              : `Fees and limits for ${item.name}`
+                          }
+                          onClick={() =>
+                            setExpandedCode((current) => (current === item.code ? null : item.code))
+                          }
                         >
-                          Review assignment
+                          {expandedCode === item.code ? 'Hide' : 'Fees and limits'}
                         </button>
                       )}
                     </div>
                   </div>
                   <details className="cm-class-manage">
-                    <summary>Manage class</summary>
+                    <summary>Change this class</summary>
                     {canManage && (
                       <span>
                         {' '}
@@ -759,14 +734,14 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                             })
                           }
                         >
-                          {item.enabled ? 'Disable' : 'Configure and enable'}
+                          {item.enabled ? 'Switch off' : 'Switch on'}
                         </button>
                         <button
                           type="button"
                           disabled={busy || item.isDefault}
                           onClick={() => update(item, { isDefault: true })}
                         >
-                          Make default
+                          Make this the starting class
                         </button>
                         {item.status !== 'DEPRECATED' && !item.isDefault && (
                           <button
@@ -780,24 +755,9 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                               })
                             }
                           >
-                            Deprecate
+                            Retire
                           </button>
                         )}
-                      </span>
-                    )}
-                    {(canViewLimits || canModifyLimits || canViewFees) && (
-                      <span>
-                        {' '}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedCode((current) => (current === item.code ? null : item.code))
-                          }
-                        >
-                          {expandedCode === item.code
-                            ? `Hide limits & policy for ${item.code}`
-                            : `Inspect limits & policy for ${item.code}`}
-                        </button>
                       </span>
                     )}
                     {canManage && (
@@ -819,47 +779,17 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                 </li>
               ))}
             </ul>
-            <p className="cm-policy-note" role="note">
-              <strong>Configuration is not eligibility.</strong> Class membership does not override
-              KYC, institution scope, account state or service availability.
-            </p>
           </section>
         )}
-        <section className="cm-card" aria-label="Dependency checklist">
-          <p className="cm-eyebrow">COMMERCIAL DEPENDENCIES</p>
-          <h2>Dependency checklist</h2>
-          <dl className="cm-detail-grid">
-            <div>
-              <dt>Products / services</dt>
-              <dd>Read from catalogue</dd>
-            </div>
-            <div>
-              <dt>Pricing</dt>
-              <dd>Resolve applicable rules</dd>
-            </div>
-            <div>
-              <dt>Limits</dt>
-              <dd>Named active profile</dd>
-            </div>
-            <div>
-              <dt>Eligibility</dt>
-              <dd>Separate current decision</dd>
-            </div>
-          </dl>
-        </section>
       </div>
       <section
         className="cm-card cm-tier-defaults"
         aria-labelledby="cm-tier-defaults-title"
         style={{ marginBottom: 16 }}
       >
-        <h2 id="cm-tier-defaults-title">Tier default service classes</h2>
+        <h2 id="cm-tier-defaults-title">Starting class for each KYC level</h2>
         <p>
-          Configure one effective default service class per KYC tier. Changes use existing approval
-          and audit mechanisms.
-          {tierDefaults?.globalDefault
-            ? ` Current global default at migration: ${tierDefaults.globalDefault.classCode} — ${tierDefaults.globalDefault.className}.`
-            : ''}
+          The class a customer gets when they reach a level. A second person approves every change.
         </p>
         {tierDefaultsError ? (
           <ErrorState
@@ -870,8 +800,8 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         ) : !tierDefaults ? (
           loaded ? (
             <UnavailableState
-              title="Tier defaults unavailable."
-              description="No tier-default mapping was returned by the successful catalogue read. This does not mean a default class is configured."
+              title="Not set yet"
+              description="No starting class has been chosen."
             />
           ) : (
             <LoadingState label="Loading tier defaults…" />
@@ -881,46 +811,38 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
             <table className="cm-table">
               <thead>
                 <tr>
-                  <th>Tier</th>
-                  <th>Mapped class</th>
+                  <th>KYC level</th>
+                  <th>Starting class</th>
                   <th>Status</th>
-                  <th>Approval</th>
                 </tr>
               </thead>
               <tbody>
                 {(Array.isArray(tierDefaults.mappings) ? tierDefaults.mappings : []).map((m) => (
                   <tr key={m.tier}>
-                    <td>{m.tier}</td>
+                    <td>{plainWords(m.tier)}</td>
                     <td>
-                      {m.classCode ? `${m.classCode} — ${m.className ?? ''}` : '—'}
-                      {m.classUsable ? '' : ' (not usable)'}
+                      {m.className ?? m.classCode ?? 'Not chosen'}
+                      {m.classUsable ? '' : ' (switched off)'}
                     </td>
-                    <td>{m.status}</td>
                     <td>
-                      {m.approvalId ?? '—'}
-                      {m.approvedAt ? ` @ ${m.approvedAt}` : ''}
+                      {plainWords(m.status)}
+                      {m.approvedAt ? ` on ${lagosDate(m.approvedAt)}` : ''}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {!tierDefaults.allApproved && (
-              <p role="status">
-                Explicit approval is required for the three tier mappings before activation can use
-                them.
-              </p>
-            )}
             {canManage && (
-              <form onSubmit={proposeTierDefaults}>
+              <form onSubmit={proposeTierDefaults} className="cm-level-form">
                 {(['LEVEL_1', 'LEVEL_2', 'LEVEL_3'] as const).map((tier) => (
-                  <label key={tier} style={{ display: 'block', marginBottom: 8 }}>
-                    {tier} default class
+                  <label key={tier}>
+                    {plainWords(tier)}
                     <select
                       value={tierDraft[tier] ?? ''}
                       onChange={(e) => setTierDraft((d) => ({ ...d, [tier]: e.target.value }))}
                       disabled={busy}
                     >
-                      <option value="">Select class</option>
+                      <option value="">Choose a class</option>
                       {classes
                         .filter(
                           (c) =>
@@ -930,14 +852,14 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                         )
                         .map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.code} — {c.name}
+                            {c.name}
                           </option>
                         ))}
                     </select>
                   </label>
                 ))}
-                <label style={{ display: 'block', marginBottom: 8 }}>
-                  Reason
+                <label>
+                  Why
                   <input
                     value={tierReason}
                     onChange={(e) => setTierReason(e.target.value)}
@@ -947,30 +869,9 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                     required
                   />
                 </label>
-                <label style={{ display: 'block', marginBottom: 8 }}>
-                  Approval ID (optional, to execute an approved proposal)
-                  <input
-                    aria-label="Tier default approval ID"
-                    value={tierApprovalId}
-                    onChange={(e) => setTierApprovalId(e.target.value)}
-                    disabled={busy}
-                  />
-                </label>
                 <button type="submit" disabled={busy}>
-                  Propose tier defaults
-                </button>{' '}
-                <button
-                  type="button"
-                  disabled={busy || !tierApprovalId.trim()}
-                  onClick={() => void executeTierDefaults()}
-                >
-                  Execute approved proposal
+                  Send for approval
                 </button>
-                {tierApprovalId ? (
-                  <p>
-                    Approval ID: <code>{tierApprovalId}</code>
-                  </p>
-                ) : null}
                 {tierMessage ? <p role="status">{tierMessage}</p> : null}
               </form>
             )}
@@ -983,15 +884,13 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
             ) : null}
             {canManage && !tierProposalsError && tierProposals.length > 0 && (
               <div style={{ marginTop: 12 }}>
-                <h3>Pending &amp; approved tier default proposals</h3>
+                <h3>Changes waiting</h3>
                 <table className="cm-table">
                   <thead>
                     <tr>
-                      <th>Approval ID</th>
                       <th>Status</th>
-                      <th>Requester</th>
                       <th>Reason</th>
-                      <th>Actions</th>
+                      <th>What to do</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1002,23 +901,19 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                       );
                       return (
                         <tr key={proposal.id}>
-                          <td>
-                            <code>{proposal.id}</code>
-                          </td>
-                          <td>{proposal.status}</td>
-                          <td>{proposal.requesterPrincipalId}</td>
+                          <td>{plainWords(proposal.status)}</td>
                           <td>{proposal.reason ?? '—'}</td>
                           <td>
                             {proposal.status === 'REQUESTED' ? (
                               isSelf ? (
-                                <span>Independent checker required</span>
+                                <span>Someone else must approve this</span>
                               ) : (
                                 <button
                                   type="button"
                                   disabled={busy}
                                   onClick={() => void approveTierProposal(proposal)}
                                 >
-                                  Approve proposal
+                                  Approve
                                 </button>
                               )
                             ) : proposal.status === 'APPROVED' ? (
@@ -1027,7 +922,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                                 disabled={busy}
                                 onClick={() => void executeTierProposalRecord(proposal)}
                               >
-                                Apply approved proposal
+                                Put into use
                               </button>
                             ) : null}
                           </td>
@@ -1042,28 +937,19 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         )}
       </section>
       {canManage && loaded && (
-        <div className="cm-class-config-grid">
-          <form onSubmit={create} aria-label="Prepare customer-class configuration">
-            <h2>Prepare customer-class configuration</h2>
-            <p className="cm-policy-note" role="note" aria-label="Catalogue is not assignment">
-              <strong>Catalogue is not assignment.</strong> Creating or editing a class does not
-              reassign existing customers or approve their KYC.
-            </p>
-            <label>
-              Code{' '}
-              <input
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                pattern="[A-Za-z0-9_]{3,80}"
-                required
-                maxLength={80}
-              />
-            </label>
+        <div>
+          <form onSubmit={create} aria-label="New class" className="cm-card cm-new-class">
+            <h2>New class</h2>
+            <p>It starts switched off. No customer moves until you change their class.</p>
             <label>
               Name{' '}
               <input
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setCode(classCodeFrom(e.target.value));
+                }}
+                placeholder="For example Gold"
                 required
                 maxLength={160}
               />
@@ -1076,32 +962,10 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                 maxLength={500}
               />
             </label>
-            <button type="submit" disabled={busy}>
-              Create
+            <button type="submit" disabled={busy || code.length < 3}>
+              Create class
             </button>
           </form>
-          <aside className="cm-card cm-class-review" aria-label="Review and result">
-            <p className="cm-eyebrow">REVIEW AND RESULT</p>
-            <h2>Review and result</h2>
-            <dl className="cm-detail-grid">
-              <div>
-                <dt>Before / after</dt>
-                <dd>Compare the exact version and services</dd>
-              </div>
-              <div>
-                <dt>Approval</dt>
-                <dd>Use actual class governance</dd>
-              </div>
-              <div>
-                <dt>Result</dt>
-                <dd>Reopen saved class; assignments separate</dd>
-              </div>
-            </dl>
-            <p className="cm-muted">
-              Services, pricing context and limit profile are linked through approved configuration
-              records; creating a class record here does not attach or infer them.
-            </p>
-          </aside>
         </div>
       )}
     </section>
@@ -1189,25 +1053,20 @@ const CustomerClassPolicyPanel: React.FC<{
         borderRadius: '6px',
       }}
     >
-      <p style={{ margin: '0 0 6px', fontSize: '13px' }}>
-        <strong>Applicable limits &amp; class-targeted policy ({classCode})</strong> — resolved via{' '}
-        <code>CustomerClassResolverService</code> into runtime limit enforcement (
-        <code>SEGMENT</code>) and fee rule evaluation (<code>customerClassCode</code>).
-      </p>
       {err && <p role="alert">{err}</p>}
       {message && <p role="status">{message}</p>}
       {loading && <LoadingState label="Loading class policy…" />}
       {canViewLimits && !loading && !err && (
         <div>
-          <strong>Assigned limit profiles (SEGMENT = {classCode}):</strong>
+          <strong>Limits</strong>
           {assignments.length === 0 ? (
-            <p style={{ margin: '4px 0' }}>No segment limit profiles assigned to {classCode}.</p>
+            <p style={{ margin: '4px 0' }}>No special limits. The normal limits apply.</p>
           ) : (
             <ul>
               {assignments.map((a) => (
                 <li key={a.id}>
-                  <code>{a.limitProfileCode}</code> — {a.isActive ? 'Active' : 'Inactive'} ·
-                  precedence {a.precedence ?? 0}
+                  {plainWords(a.limitProfileCode)}
+                  {a.isActive ? '' : ' (not active)'}
                 </li>
               ))}
             </ul>
@@ -1216,18 +1075,16 @@ const CustomerClassPolicyPanel: React.FC<{
       )}
       {canModifyLimits && (
         <form onSubmit={assignLimitProfile} style={{ marginTop: '8px' }}>
+          <RecordPicker
+            kind="limitProfile"
+            id={`class-limit-${classCode}`}
+            label="Give this class a limit profile"
+            value={profileCode}
+            onChange={(next) => setProfileCode(next)}
+            disabled={busy}
+          />
           <label>
-            Limit profile for {classCode}{' '}
-            <input
-              value={profileCode}
-              onChange={(e) => setProfileCode(e.target.value)}
-              placeholder="e.g. CUSTOMER_PREMIUM"
-              required
-              disabled={busy}
-            />
-          </label>{' '}
-          <label>
-            Precedence for {classCode}{' '}
+            Priority{' '}
             <input
               type="number"
               value={precedence}
@@ -1236,21 +1093,21 @@ const CustomerClassPolicyPanel: React.FC<{
             />
           </label>{' '}
           <button type="submit" disabled={busy || !profileCode.trim()}>
-            Assign class limit profile
+            Save
           </button>
         </form>
       )}
       {canViewFees && !loading && !err && (
         <div style={{ marginTop: '8px' }}>
-          <strong>Class-targeted fee rules (customerClassCode = {classCode}):</strong>
+          <strong>Fees</strong>
           {feeRules.length === 0 ? (
-            <p style={{ margin: '4px 0' }}>No class-targeted fee rules for {classCode}.</p>
+            <p style={{ margin: '4px 0' }}>No special fees. The normal fees apply.</p>
           ) : (
             <ul>
               {feeRules.map((f) => (
                 <li key={f.id}>
-                  <code>{f.productCode}</code> ({f.currency}) — {f.isActive ? 'Active' : 'Inactive'}{' '}
-                  · priority {f.priority ?? 0}
+                  {plainWords(f.productCode)}
+                  {f.isActive ? '' : ' (not active)'}
                 </li>
               ))}
             </ul>
@@ -1276,7 +1133,7 @@ const CustomerClassNameEditor: React.FC<{
       }}
     >
       <label>
-        Edit name for {item.code}
+        Rename
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}

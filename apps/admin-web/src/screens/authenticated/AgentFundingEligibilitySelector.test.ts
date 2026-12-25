@@ -7,7 +7,14 @@
  */
 import { deriveEligibility } from './AgentFundingEligibilitySelector';
 
-const agent = (overrides: Partial<{ id: string; reference: string; businessName: string | null; status: string }> = {}) => ({
+const agent = (
+  overrides: Partial<{
+    id: string;
+    reference: string;
+    businessName: string | null;
+    status: string;
+  }> = {},
+) => ({
   id: '11111111-1111-4111-8111-111111111111',
   reference: 'AG-0001042',
   businessName: 'Bola Adeyemi',
@@ -15,11 +22,13 @@ const agent = (overrides: Partial<{ id: string; reference: string; businessName:
   ...overrides,
 });
 
-const position = (overrides: Partial<{
-  walletExists: boolean;
-  status: string | null;
-  balanceMinor: string;
-}> = {}) => ({
+const position = (
+  overrides: Partial<{
+    walletExists: boolean;
+    status: string | null;
+    balanceMinor: string;
+  }> = {},
+) => ({
   agentId: '11111111-1111-4111-8111-111111111111',
   currency: 'NGN',
   balanceMinor: '18450000',
@@ -51,7 +60,11 @@ describe('deriveEligibility', () => {
   });
 
   it('marks an ACTIVE Agent with no wallet yet as eligible, and says a wallet will be created', () => {
-    const verdict = deriveEligibility(agent(), position({ walletExists: false, status: null }), false);
+    const verdict = deriveEligibility(
+      agent(),
+      position({ walletExists: false, status: null }),
+      false,
+    );
     expect(verdict.kind).toBe('eligible');
     expect(verdict.reason).toMatch(/create/i);
   });

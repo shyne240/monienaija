@@ -57,10 +57,7 @@ export function describeAmount(
  * returns the same string `formatFinancialAmount` produces — no rounding, no compaction, no
  * "≈" — so a checker approving ₦50,000.00 sees those digits and not ₦50k.
  */
-export function formatExactAmount(
-  minorUnits: string | number,
-  currency: string,
-): string {
+export function formatExactAmount(minorUnits: string | number, currency: string): string {
   const raw = typeof minorUnits === 'number' ? String(minorUnits) : minorUnits.trim();
   if (!/^-?\d+$/.test(raw)) {
     // Returning the raw text is deliberate: an unparseable amount must be visible, not hidden.

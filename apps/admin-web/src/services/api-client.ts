@@ -66,7 +66,7 @@ function clearExpiredSession(status: number): void {
   if (status !== 401) return;
   const hadSession = Boolean(
     localStorage.getItem('admin_workforce_token') ||
-      localStorage.getItem('admin_workforce_session_id'),
+    localStorage.getItem('admin_workforce_session_id'),
   );
   localStorage.removeItem('admin_workforce_token');
   localStorage.removeItem('admin_workforce_principal');

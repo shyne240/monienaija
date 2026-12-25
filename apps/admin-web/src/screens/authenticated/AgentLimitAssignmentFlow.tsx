@@ -310,14 +310,10 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
 
   return (
     <section aria-labelledby="agent-limit-flow-title" style={panel} data-testid="agent-limit-flow">
-      <p style={kicker}>AGENT LIMIT ASSIGNMENT</p>
       <h2 id="agent-limit-flow-title" style={title}>
-        Assign a limit profile to an Agent
+        Give an agent a limit
       </h2>
-      <p style={muted}>
-        Select the Agent, choose an authorised active Agent profile, review, then save. Saving is a
-        single-actor write that needs <code>agent.assign_limit</code>.
-      </p>
+      <p style={muted}>Choose the agent, then the limit profile, then check and save.</p>
 
       {!canAssign && (
         <div data-testid="agent-limit-denied">

@@ -50,9 +50,9 @@ function AgentCard() {
             ? 'Unavailable'
             : data === undefined
               ? '—'
-              : `${data.toLocaleString()} active ${data === 1 ? 'agent' : 'agents'}`
+              : data.toLocaleString()
       }
-      caption="Current lifecycle status"
+      caption="Working now"
     />
   );
 }
@@ -85,9 +85,9 @@ function CustomerCard() {
             ? 'Unavailable'
             : data === undefined
               ? '—'
-              : `${data.toLocaleString()} ${data === 1 ? 'customer' : 'customers'}`
+              : data.toLocaleString()
       }
-      caption="Customer directory total"
+      caption="Everyone registered"
     />
   );
 }
@@ -108,7 +108,7 @@ export const OneSummaryCards: React.FC<{
   return (
     <section className="one-kpis" aria-label="Transaction summary for the last 7 days">
       <Card
-        label="Completed transaction value"
+        label="Money moved"
         icon="◫"
         value={
           loading
@@ -116,7 +116,7 @@ export const OneSummaryCards: React.FC<{
             : error
               ? 'Unavailable'
               : data
-                ? `${formatMinor(data.totalCompletedValueMinor, data.currency)} total`
+                ? formatMinor(data.totalCompletedValueMinor, data.currency)
                 : '—'
         }
         caption="Last 7 days"
@@ -130,7 +130,7 @@ export const OneSummaryCards: React.FC<{
             : error
               ? 'Unavailable'
               : data
-                ? `${data.totalCompletedCount.toLocaleString()} completed`
+                ? data.totalCompletedCount.toLocaleString()
                 : '—'
         }
         caption="Last 7 days"
@@ -141,14 +141,14 @@ export const OneSummaryCards: React.FC<{
         <Card
           label="Active agents"
           icon="♙"
-          value={agentNotConfigured ? 'Not configured' : 'Restricted'}
-          caption={agentNotConfigured ? 'Not in this dashboard' : 'Permission required'}
+          value={agentNotConfigured ? 'Not shown' : 'Hidden'}
+          caption={agentNotConfigured ? 'Open Agents to see them' : 'Not for your role'}
         />
       )}
       {canCustomers ? (
         <CustomerCard />
       ) : (
-        <Card label="Total customers" icon="♙" value="Restricted" caption="Permission required" />
+        <Card label="Total customers" icon="♙" value="Hidden" caption="Not for your role" />
       )}
     </section>
   );

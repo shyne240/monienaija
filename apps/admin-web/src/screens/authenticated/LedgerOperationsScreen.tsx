@@ -24,6 +24,9 @@ import {
   LoadingState,
   ValidationState,
 } from '../../design-system/workflow-states';
+import { plainWords } from '../../utils/plain-words';
+import { lagosDate, lagosDateTime } from '../../utils/display-time';
+import { shortReference } from '../../utils/short-reference';
 
 interface LedgerAccount {
   id: string;
@@ -342,10 +345,22 @@ export function validJournalSearch(value: any): value is JournalSearchResponse {
   });
 }
 
+const SOURCE_NAMES: Record<string, string> = {
+  TRANSFER: 'Transfer to MonieNaija',
+  WALLET_TO_BANK: 'Transfer to a bank',
+  BANK_TO_WALLET: 'Money received from a bank',
+  CUSTOMER_FUNDING: 'Money added by staff',
+  DEPOSIT: 'Cash paid in with an agent',
+  WITHDRAWAL: 'Cash paid out by an agent',
+};
+function sourceName(type: string): string {
+  return SOURCE_NAMES[type] ?? plainWords(type);
+}
+
 /** Source links are server-labelled; an absent link stays explicit rather than guessed. */
 export function describeSource(source: JournalSourceLink | null): string {
-  if (!source) return 'No source transaction linked';
-  return `${source.type.replace(/_/g, ' ')} · ${source.reference || source.id}`;
+  if (!source) return 'Not linked to a transaction';
+  return `${sourceName(source.type)} · ${shortReference(source.reference || source.id)}`;
 }
 
 function canVerifyReversal(journal: Journal): boolean {
@@ -375,6 +390,14 @@ export interface LedgerOperationsScreenProps {
   /** Deep link from a transaction/reconciliation break: prefill the record search reference. */
   initialReference?: string;
 }
+
+const ACCOUNT_WORDS: Record<string, string> = {
+  ASSET: 'Money we hold',
+  LIABILITY: 'Money we owe',
+  EXPENSE: 'Costs',
+  REVENUE: 'Income',
+  EQUITY: 'Owners’ funds',
+};
 
 export const LedgerOperationsScreen: React.FC<LedgerOperationsScreenProps> = ({
   onLedgerGuardChange,
@@ -670,10 +693,14 @@ const LedgerWorkspace: React.FC<{
     return loadJournalContext(id, ++detailGeneration.current, generations.current.journal);
   };
 
-  const handleSearchJournal = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await loadJournal(searchJournalId);
-  };
+  // The latest entries are the usual starting point, so show them without being asked.
+  const loadedLatest = useRef(false);
+  useEffect(() => {
+    if (!canViewLedger || loadedLatest.current) return;
+    loadedLatest.current = true;
+    void handleRecordSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canViewLedger]);
 
   const handleOpenRecord = (record: LedgerJournalSummary) => {
     setSearchJournalId(record.id);
@@ -794,7 +821,9 @@ const LedgerWorkspace: React.FC<{
       return;
     if (isController && !reversalApprovalId.trim()) {
       setReversalSuccess('');
-      setReversalError('Approved maker-checker request ID (approvalId) is required.');
+      setReversalError(
+        'There is no approved request for this entry yet. Use the approval above when it is ready.',
+      );
       return;
     }
     reversalLock.current = true;
@@ -1000,44 +1029,22 @@ const LedgerWorkspace: React.FC<{
 
   return (
     <div className="mn-operational mn-ledger" style={styles.container}>
-      {/* Approved frame F07 — crumb, title and the frame's own one-line purpose. */}
-      <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
-        <span>Finance</span>
-        <span className="mn-cfg__crumb-sep" aria-hidden="true">
-          /
-        </span>
-        <span>Ledger &amp; reversals</span>
-      </nav>
-      <h1 className="mn-cfg__title">Ledger &amp; reversals</h1>
-      <p className="mn-cfg__lede">
-        Inspect posted accounting records and start only the governed reversal path.
-      </p>
-      {/*
-        Frame F07's two boundary statements, reproduced as the frame draws them. Both describe limits
-        of THIS surface rather than of the backend, so they belong beside the controls they constrain.
-      */}
-      <div className="mn-cfg__note" role="note">
-        <strong>No general journal list assumed</strong>
-        <span>
-          Open a linked journal from a financial record or use its exact identifier. The search
-          below is scoped to your institution and assignments; it is not a global journal listing.
-        </span>
-      </div>
+      <PageHeader
+        breadcrumb={['Finance', 'Accounting records']}
+        title="Accounting records"
+        description="Every movement of money, as it was written in the books. Mistakes are corrected with a reversal, never by editing."
+      />
       {Object.keys(reversalReviews).length > 0 && (
         <div role="status" style={styles.gapWarning}>
-          Local journal safeguards:{' '}
-          {Object.entries(reversalReviews)
-            .map(([id, status]) => `${id} (${status})`)
-            .join(', ')}
-          . Confirmed exit or session change loses these safeguards; inspect journal, approval and
-          audit records before acting again. A fresh read cannot exclude a late commit.
+          We could not confirm your last reversal. Open the entry again and check it before you
+          retry.
         </div>
       )}
 
       {error && (
         <ErrorState
           description={error}
-          retryLabel="Reload ledger accounts"
+          retryLabel="Try again"
           onRetry={() => void fetchAccounts()}
         />
       )}
@@ -1049,12 +1056,9 @@ const LedgerWorkspace: React.FC<{
         style={styles.recordSearchPanel}
       >
         <p className="mn-ledger__eyebrow">LEDGER RECORD SEARCH</p>
-        <h2 style={styles.sectionTitle}>Find a journal record</h2>
+        <h2 style={styles.sectionTitle}>Find an entry</h2>
         <p className="mn-ledger__hint">
-          Search inside your institution scope by journal reference, journal UUID, postings
-          reference, idempotency key or source transaction reference. Leave the reference blank to
-          list recent journals; only journals your assignments cover are returned, and an
-          out-of-scope record is not distinguished from one that does not exist.
+          Type the MN reference from the transaction, or leave it empty to see the latest entries.
         </p>
         <form onSubmit={handleRecordSearch} style={styles.recordSearchForm}>
           <div style={styles.inputGroup}>
@@ -1066,7 +1070,7 @@ const LedgerWorkspace: React.FC<{
               data-testid="ledger-record-reference"
               type="text"
               style={{ ...styles.input, flex: 'none' }}
-              placeholder="e.g. TRF-2026-000123 or a journal UUID"
+              placeholder="For example MN000108"
               value={recordReference}
               onChange={(e) => {
                 setRecordReference(e.target.value);
@@ -1079,7 +1083,7 @@ const LedgerWorkspace: React.FC<{
           </div>
           <div style={styles.inputGroup}>
             <label htmlFor="ledger-record-from" style={styles.label}>
-              Posted from
+              From date
             </label>
             <input
               id="ledger-record-from"
@@ -1098,7 +1102,7 @@ const LedgerWorkspace: React.FC<{
           </div>
           <div style={styles.inputGroup}>
             <label htmlFor="ledger-record-to" style={styles.label}>
-              Posted to
+              To date
             </label>
             <input
               id="ledger-record-to"
@@ -1121,13 +1125,13 @@ const LedgerWorkspace: React.FC<{
             style={styles.searchBtn}
             disabled={recordSearchLoading || !canViewLedger}
           >
-            {recordSearchLoading ? 'Searching…' : 'Search ledger records'}
+            {recordSearchLoading ? 'Searching…' : 'Search'}
           </button>
         </form>
 
         {!canViewLedger && (
           <div role="note" style={styles.gapWarning}>
-            Ledger record search requires the <code>ledger.view</code> function.
+            Your role cannot read accounting records.
           </div>
         )}
         {recordSearchValidation.length > 0 && (
@@ -1144,7 +1148,7 @@ const LedgerWorkspace: React.FC<{
           <div data-testid="ledger-record-error">
             <ErrorState
               description={recordSearchError}
-              retryLabel="Search ledger records again"
+              retryLabel="Try again"
               onRetry={() => void handleRecordSearch()}
             />
           </div>
@@ -1153,24 +1157,19 @@ const LedgerWorkspace: React.FC<{
         {recordResults && (
           <div data-testid="ledger-record-results" style={styles.recordResults}>
             <p style={styles.recordResultsMeta}>
-              {recordResults.total} record{recordResults.total === 1 ? '' : 's'} in scope for{' '}
-              {recordResults.range.from.slice(0, 10)} – {recordResults.range.to.slice(0, 10)}
-              {recordResults.scope.mode === 'PLATFORM'
-                ? ' · platform-wide authority'
-                : ` · ${recordResults.scope.institutionIds.length} assigned institution(s)`}
+              {recordResults.total} {recordResults.total === 1 ? 'entry' : 'entries'} from{' '}
+              {lagosDate(recordResults.range.from)} to {lagosDate(recordResults.range.to)}
             </p>
             {recordResults.scope.mode === 'NONE' && (
               <div role="note" style={styles.gapWarning}>
-                You hold no active institution assignment, so only unattributed legacy journals are
-                visible.
+                You are not linked to an institution yet, so you may not see every entry.
               </div>
             )}
             {recordResults.items.length === 0 ? (
               <div data-testid="ledger-record-empty">
                 <EmptyState
-                  title="No journal record matches this reference and date range inside your scope."
-                  description="The ledger record search succeeded and returned no records in scope."
-                  appliedFilters={appliedRecordSearch}
+                  title="No entry found"
+                  description="Check the reference and the dates."
                 />
               </div>
             ) : (
@@ -1185,32 +1184,34 @@ const LedgerWorkspace: React.FC<{
                     <tr style={styles.thRow}>
                       <th style={styles.th}>Reference</th>
                       <th style={styles.th}>Institution</th>
-                      <th style={styles.th}>Source</th>
+                      <th style={styles.th}>What for</th>
                       <th style={styles.th}>Status</th>
                       <th style={styles.th}>Total</th>
-                      <th style={styles.th}>Posted</th>
-                      <th style={styles.th}>Action</th>
+                      <th style={styles.th}>Date</th>
+                      <th style={styles.th}>Open</th>
                     </tr>
                   </thead>
                   <tbody>
                     {recordResults.items.map((record) => (
                       <tr key={record.id} style={styles.tableRow}>
                         <td style={styles.td}>
-                          <code>{record.reference || record.id}</code>
-                          {record.reference && <div style={styles.recordSubId}>{record.id}</div>}
+                          <code title={record.reference ?? undefined}>
+                            {shortReference(record.source?.reference || record.reference) ||
+                              'No reference'}
+                          </code>
+                        </td>
+                        <td style={styles.td}>{record.institution?.name ?? 'MonieNaija'}</td>
+                        <td style={styles.td}>
+                          {record.source
+                            ? sourceName(record.source.type)
+                            : 'Not linked to a transaction'}
                         </td>
                         <td style={styles.td}>
-                          {record.institution
-                            ? `${record.institution.name} (${record.institution.code})`
-                            : 'Unattributed legacy journal'}
-                        </td>
-                        <td style={styles.td}>{describeSource(record.source)}</td>
-                        <td style={styles.td}>
-                          {record.status}
+                          {plainWords(record.status)}
                           {record.reversal.kind !== 'NORMAL' && (
                             <div style={styles.recordSubId}>
                               {record.reversal.kind === 'IS_REVERSAL'
-                                ? 'This record is a reversal'
+                                ? 'This is a reversal'
                                 : 'Already reversed'}
                             </div>
                           )}
@@ -1218,7 +1219,7 @@ const LedgerWorkspace: React.FC<{
                         <td style={styles.td}>
                           {formatFinancialAmount(record.totalMinor, record.currency)}
                         </td>
-                        <td style={styles.td}>{record.postedAt.slice(0, 10)}</td>
+                        <td style={styles.td}>{lagosDateTime(record.postedAt)}</td>
                         <td style={styles.td}>
                           <button
                             type="button"
@@ -1226,7 +1227,7 @@ const LedgerWorkspace: React.FC<{
                             className="mn-ledger__detail-button"
                             onClick={() => handleOpenRecord(record)}
                           >
-                            Inspect
+                            Open
                           </button>
                         </td>
                       </tr>
@@ -1240,105 +1241,6 @@ const LedgerWorkspace: React.FC<{
       </section>
 
       <div style={styles.splitLayout}>
-        {/* Chart of Accounts */}
-        <section
-          className="mn-ledger__panel"
-          style={styles.leftSection}
-          aria-label="Chart of accounts"
-        >
-          <p className="mn-ledger__eyebrow">ACCOUNTS</p>
-          <div className="mn-ledger__section-head" style={styles.sectionHeader}>
-            <h2 style={styles.sectionTitle}>Chart of Accounts</h2>
-            <select
-              aria-label="Account currency"
-              style={styles.select}
-              value={searchCurrency}
-              onChange={(e) => setSearchCurrency(e.target.value)}
-            >
-              <option value="">All Currencies</option>
-              <option value="NGN">NGN (Naira)</option>
-            </select>
-          </div>
-
-          <label className="mn-ledger__account-search">
-            Search returned accounts
-            <input
-              type="search"
-              value={accountQuery}
-              onChange={(event) => {
-                setAccountQuery(event.target.value);
-                setSelectedAccount(null);
-              }}
-              placeholder="Account name or code"
-            />
-          </label>
-          <p className="mn-ledger__hint">
-            Search filters the accounts returned for the selected currency.
-          </p>
-          {isLoading ? (
-            <LoadingState label="Fetching ledger accounts..." rows={3} />
-          ) : error ? null : accounts.length === 0 ? (
-            <EmptyState
-              title="No ledger accounts found."
-              description="The ledger account read succeeded and returned no accounts."
-              appliedFilters={[searchCurrency ? `Currency: ${searchCurrency}` : 'Currency: all']}
-            />
-          ) : matchingAccounts.length === 0 ? (
-            <EmptyState
-              title="No returned accounts match this search."
-              description="The ledger account read succeeded; the applied search matched none of the returned accounts."
-              appliedFilters={[`Search: ${accountQuery.trim()}`]}
-            />
-          ) : (
-            <>
-              <p className="mn-ledger__count">
-                {matchingAccounts.length} of {accounts.length} returned accounts
-              </p>
-              <ScrollRegion label="Ledger accounts">
-                <table className="mn-ledger__accounts">
-                  <thead>
-                    <tr>
-                      <th scope="col">Account</th>
-                      <th scope="col">Type</th>
-                      <th scope="col">Normal</th>
-                      <th scope="col">Balance</th>
-                      <th scope="col">Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {matchingAccounts.map((acc) => (
-                      <tr key={acc.id}>
-                        <td>
-                          <strong>{acc.name}</strong>
-                          <br />
-                          <code>{acc.code}</code>
-                        </td>
-                        <td>{acc.accountType}</td>
-                        <td>{acc.normalBalance}</td>
-                        <td>
-                          {acc.balanceMinor === undefined
-                            ? `Balance unavailable · ${acc.currency}`
-                            : formatFinancialAmount(acc.balanceMinor, acc.currency)}
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="mn-ledger__detail-button"
-                            aria-label={`View account ${acc.code}`}
-                            onClick={() => setSelectedAccount(acc)}
-                          >
-                            View details
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </ScrollRegion>
-            </>
-          )}
-        </section>
-
         {/* Journal Inspection & Reversals */}
         <section
           className="mn-ledger__panel"
@@ -1346,71 +1248,26 @@ const LedgerWorkspace: React.FC<{
           aria-label="Journal inspection"
         >
           <p className="mn-ledger__eyebrow">JOURNAL INVESTIGATION</p>
-          <h2 style={styles.sectionTitle}>Journal Audit & Compensations</h2>
+          <h2 style={styles.sectionTitle}>Entry details and reversal</h2>
 
-          <form onSubmit={handleSearchJournal} style={styles.searchForm}>
-            <div style={styles.inputGroup}>
-              <label htmlFor="ledger-journal-id" style={styles.label}>
-                Audit Journal ID (UUID)
-              </label>
-              <div style={styles.searchRow}>
-                <input
-                  id="ledger-journal-id"
-                  type="text"
-                  style={styles.input}
-                  placeholder="e.g. ecd61345-..."
-                  value={searchJournalId}
-                  onChange={(e) => {
-                    setSearchJournalId(e.target.value);
-                    setJournal(null);
-                    setJournalError('');
-                    setReversalSuccess('');
-                    setReversalError('');
-                  }}
-                  disabled={
-                    journalLoading ||
-                    reversalLoading ||
-                    reviewReadLoading ||
-                    confirmReversal ||
-                    confirmClearDraft ||
-                    Boolean(reversalReason.trim()) ||
-                    Boolean(reversalApprovalId.trim())
-                  }
-                />
-                <button
-                  type="submit"
-                  disabled={
-                    journalLoading ||
-                    reversalLoading ||
-                    reviewReadLoading ||
-                    confirmReversal ||
-                    confirmClearDraft ||
-                    Boolean(reversalReason.trim()) ||
-                    Boolean(reversalApprovalId.trim())
-                  }
-                  style={styles.searchBtn}
-                >
-                  {journalLoading ? 'Loading...' : 'Audit Journal'}
-                </button>
-              </div>
-            </div>
-          </form>
+          {!journal && !journalLoading ? (
+            <p className="mn-ledger__hint">Open an entry from the list above to see it here.</p>
+          ) : null}
 
           {(reversalReason.trim() || reversalApprovalId.trim()) &&
             !reversalLoading &&
             !confirmReversal && (
               <div role="note">
-                Reversal details are local to this journal. Clear them before looking up another
-                journal.{' '}
+                You have started a reversal. Finish it or clear it before opening another entry.{' '}
                 {!confirmClearDraft ? (
                   <button type="button" onClick={() => setConfirmClearDraft(true)}>
-                    Clear reversal details
+                    Clear
                   </button>
                 ) : (
                   <span>
-                    Discard the local reversal details?{' '}
+                    Clear what you typed?{' '}
                     <button type="button" onClick={() => setConfirmClearDraft(false)}>
-                      Keep details
+                      Keep it
                     </button>{' '}
                     <button
                       type="button"
@@ -1420,7 +1277,7 @@ const LedgerWorkspace: React.FC<{
                         setConfirmClearDraft(false);
                       }}
                     >
-                      Discard details
+                      Clear
                     </button>
                   </span>
                 )}
@@ -1453,72 +1310,56 @@ const LedgerWorkspace: React.FC<{
               aria-label="Reversal recorded"
               data-testid="reversal-recorded"
             >
-              <p className="mn-ledger__recorded-eyebrow">REVERSAL RECORDED</p>
               <h3 className="mn-ledger__recorded-title">Reversal recorded</h3>
-              <p className="mn-ledger__recorded-lede">
-                Keep both journals and the original business instruction available after reload.
-              </p>
+              <p className="mn-ledger__recorded-lede">Both entries stay in the books.</p>
               <div className="mn-ledger__recorded-card">
-                <p className="mn-ledger__recorded-head">Saved accounting result</p>
+                <p className="mn-ledger__recorded-head">What was saved</p>
                 <dl className="mn-ledger__recorded-rows">
                   <div>
-                    <dt>Request</dt>
-                    <dd>
-                      <code>{reversalRecord.approvalId || 'Not applicable'}</code>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Original journal</dt>
+                    <dt>First entry</dt>
                     <dd>
                       <code>
-                        {reversalRecord.originalReference || reversalRecord.originalJournalId}
+                        {shortReference(reversalRecord.originalReference) || 'No reference'}
                       </code>{' '}
-                      <span className="mn-ledger__recorded-note">unchanged</span>
+                      <span className="mn-ledger__recorded-note">not changed</span>
                     </dd>
                   </div>
                   <div>
-                    <dt>Compensating journal</dt>
+                    <dt>Reversal entry</dt>
                     <dd>
                       {reversalRecord.kind === 'executed' &&
                       reversalRecord.compensatingJournalId ? (
                         <>
-                          <code>{reversalRecord.compensatingJournalId}</code>{' '}
                           <span className="mn-ledger__recorded-pill">Posted</span>
                         </>
                       ) : (
-                        <span className="mn-ledger__recorded-note">
-                          Only on authorized execution
-                        </span>
+                        <span className="mn-ledger__recorded-note">After approval</span>
                       )}
                     </dd>
                   </div>
                   <div>
-                    <dt>Compensated amount</dt>
+                    <dt>Amount reversed</dt>
                     <dd>
                       {reversalRecord.kind === 'executed' &&
                       reversalRecord.amountMinor &&
                       reversalRecord.currency
                         ? formatFinancialAmount(reversalRecord.amountMinor, reversalRecord.currency)
-                        : 'Recorded on execution'}
+                        : 'After approval'}
                     </dd>
                   </div>
                   <div>
-                    <dt>Decision-executor</dt>
+                    <dt>Approval</dt>
                     <dd>
                       {reversalRecord.kind === 'executed'
-                        ? 'Independent approved context'
-                        : 'Awaiting independent FINANCE_CONTROLLER approval'}
+                        ? 'Approved by a second person'
+                        : 'Waiting for a finance controller'}
                     </dd>
                   </div>
                 </dl>
               </div>
               <div className="mn-ledger__recorded-aside" role="note">
-                <strong>Accounting compensation only</strong>
-                <p>
-                  Do not report this as external refund delivery unless the corresponding
-                  provider/cash workflow proves it. Verification: reopen both journals and linked
-                  audit records.
-                </p>
+                <strong>This corrects the books only</strong>
+                <p>It does not send money to a bank or hand over cash.</p>
               </div>
               <div className="mn-ledger__recorded-actions">
                 <button
@@ -1526,29 +1367,21 @@ const LedgerWorkspace: React.FC<{
                   className="mn-ledger__detail-button"
                   onClick={() => {
                     if (reversalRecord.compensatingJournalId) {
-                      setSearchJournalId(reversalRecord.compensatingJournalId);
-                      setJournal(null);
-                      setReversalSuccess('');
-                      setReversalRecord(null);
-                      setReversalError('');
+                      void loadJournal(reversalRecord.compensatingJournalId);
                     }
                   }}
                   disabled={!reversalRecord.compensatingJournalId}
                 >
-                  Inspect compensating journal
+                  Open the reversal
                 </button>
                 <button
                   type="button"
                   className="mn-ledger__detail-button"
                   onClick={() => {
-                    setSearchJournalId(reversalRecord.originalJournalId);
-                    setJournal(null);
-                    setReversalSuccess('');
-                    setReversalRecord(null);
-                    setReversalError('');
+                    void loadJournal(reversalRecord.originalJournalId);
                   }}
                 >
-                  Inspect original journal
+                  Open the first entry
                 </button>
               </div>
             </section>
@@ -1556,169 +1389,52 @@ const LedgerWorkspace: React.FC<{
 
           {journal && (
             <div style={styles.journalCard}>
-              <h4 style={styles.journalTitle}>Journal Entry Details</h4>
-              {/*
-                F08 / F17 — Posted journal heading. The journal reference and origin lead; the
-                debit = credit equation is stated in the postings footer below. The meta grid that
-                follows keeps every machine identifier the operator may need.
-              */}
-              <section className="mn-ledger__posted" aria-label="Posted journal">
+              <section className="mn-ledger__posted" aria-label="Entry">
                 <h3 className="mn-ledger__posted-title">
-                  {journal.reference || journal.id}
-                  {journal.description ? ` · ${journal.description}` : ''}
+                  {journal.description || journal.reference || 'Entry'}
                 </h3>
-                <dl className="mn-ledger__posted-rows">
+                <dl className="th-facts">
                   <div>
-                    <dt>Origin</dt>
+                    <dt>Reference</dt>
+                    <dd>{journal.reference || 'None'}</dd>
+                  </div>
+                  <div>
+                    <dt>What for</dt>
                     <dd>{journalHeadingOrigin || 'Not recorded'}</dd>
                   </div>
                   <div>
-                    <dt>Journal status</dt>
-                    <dd>
-                      <span
-                        style={
-                          journal.status === 'POSTED' ? styles.postedStatus : styles.reversedStatus
-                        }
-                      >
-                        {journal.status}
-                      </span>
-                    </dd>
+                    <dt>Institution</dt>
+                    <dd>{journalDetail?.institution?.name ?? 'MonieNaija'}</dd>
                   </div>
                   <div>
-                    <dt>Currency / accounting unit</dt>
+                    <dt>Status</dt>
                     <dd>
-                      {journal.currency} / {journal.accountingUnit}
+                      {journalDetail?.reversal.kind === 'IS_REVERSAL'
+                        ? 'This entry reverses another one'
+                        : journalDetail?.reversal.kind === 'REVERSED'
+                          ? 'Reversed'
+                          : plainWords(journal.status)}
                     </dd>
                   </div>
                 </dl>
               </section>
-              <div style={styles.journalMetaGrid}>
-                <p style={styles.metaItem}>
-                  <strong>ID:</strong> {journal.id}
-                </p>
-                <p style={styles.metaItem}>
-                  <strong>Status:</strong>{' '}
-                  <span
-                    style={
-                      journal.status === 'POSTED' ? styles.postedStatus : styles.reversedStatus
-                    }
-                  >
-                    {journal.status}
-                  </span>
-                </p>
-                <p style={styles.metaItem}>
-                  <strong>Description:</strong> {journal.description || 'N/A'}
-                </p>
-                <p style={styles.metaItem}>
-                  <strong>Accounting Unit:</strong> {journal.accountingUnit}
-                </p>
-                <p style={styles.metaItem}>
-                  <strong>Institution:</strong>{' '}
-                  {journalDetail?.institution
-                    ? `${journalDetail.institution.name} (${journalDetail.institution.code})`
-                    : journalDetail
-                      ? 'Unattributed legacy journal'
-                      : 'Attribution unavailable'}
-                </p>
-                <p style={styles.metaItem}>
-                  <strong>Source transaction:</strong>{' '}
-                  {describeSource(journalDetail?.source ?? null)}
-                </p>
-                <p style={styles.metaItem}>
-                  <strong>Reversal state:</strong>{' '}
-                  {journalDetail?.reversal.kind === 'IS_REVERSAL'
-                    ? `This record reverses ${journalDetail.reversal.reversalOfJournalId}`
-                    : journalDetail?.reversal.kind === 'REVERSED'
-                      ? `Reversed by ${journalDetail.reversal.reversedByJournalId}`
-                      : journalDetail
-                        ? 'Original posting'
-                        : 'Unavailable'}
-                </p>
-              </div>
 
-              <div className="mn-ledger__posted-aside" role="note">
-                <strong>Original remains immutable</strong>
+              {journalDetail?.source &&
+              transactionHistoryResolution?.available &&
+              canViewTransactionHistory ? (
                 <p>
-                  A reversal creates compensating accounting; it does not edit the original posted
-                  lines. A successful compensating journal does not prove external cash was
-                  returned.
-                </p>
-              </div>
-
-              {journalDetail?.source && (
-                <div style={styles.sourceLinkRow} data-testid="ledger-journal-source">
-                  <span>
-                    {walletToBankSource ? (
-                      <>
-                        Linked from a <strong>Wallet to Bank</strong> transfer{' '}
-                        <code>{walletToBankSource.reference || walletToBankSource.id}</code> (
-                        {walletToBankStatusCopy(walletToBankSource.status).label})
-                      </>
-                    ) : (
-                      <>
-                        Linked from {journalDetail.source.type.replace(/_/g, ' ')}{' '}
-                        <code>{journalDetail.source.reference || journalDetail.source.id}</code> (
-                        {journalDetail.source.status})
-                      </>
+                  <a
+                    href={transactionHistoryLink(
+                      transactionHistoryResolution.target.type,
+                      transactionHistoryResolution.target.id,
                     )}
-                  </span>
-                  {transactionHistoryResolution?.available && canViewTransactionHistory ? (
-                    <a
-                      href={transactionHistoryLink(
-                        transactionHistoryResolution.target.type,
-                        transactionHistoryResolution.target.id,
-                      )}
-                      data-testid="open-unified-transaction-detail"
-                      className="mn-ledger__detail-button"
-                      title={
-                        walletToBankSource
-                          ? 'Return to this Wallet-to-Bank transfer in Transaction History'
-                          : `Open ${transactionHistoryResolution.target.type} in Transaction History`
-                      }
-                    >
-                      {walletToBankSource
-                        ? 'Back to Wallet-to-Bank transfer'
-                        : 'Open unified transaction detail'}
-                    </a>
-                  ) : (
-                    <span
-                      data-testid="transaction-history-unavailable"
-                      style={styles.linkUnavailable}
-                    >
-                      {/*
-                        Arena 3 / B03: plain language only. This sentence never says whether an
-                        instruction record exists elsewhere, whether it was rejected, or whether a
-                        different principal can see it — an unavailable link is a statement about
-                        this console view, not about the record.
-                      */}
-                      This journal cannot be opened from Transaction History here
-                      {!canViewTransactionHistory
-                        ? ' because your access does not include transaction.view.'
-                        : transactionHistoryResolution && !transactionHistoryResolution.available
-                          ? `. ${transactionHistoryResolution.reason}`
-                          : '. The journal is still loading; try again in a moment.'}
-                    </span>
-                  )}
-                  {/*
-                    Arena 3 / B11: the machine values behind the sentence above stay available, but
-                    behind "Technical details", so the row reads as an operator instruction rather
-                    than a database record.
-                  */}
-                  {walletToBankSource && (
-                    <details
-                      className="mn-ledger__technical"
-                      data-testid="wallet-to-bank-source-technical"
-                    >
-                      <summary>Technical details</summary>
-                      <span>
-                        Source type <code>WALLET_TO_BANK</code> · lifecycle state{' '}
-                        <code>{walletToBankSource.status}</code> · source id{' '}
-                        <code>{walletToBankSource.id}</code>
-                      </span>
-                    </details>
-                  )}
-                </div>
-              )}
+                    data-testid="open-unified-transaction-detail"
+                    className="mn-ledger__detail-button"
+                  >
+                    Open the transaction
+                  </a>
+                </p>
+              ) : null}
 
               {journalDetailError && (
                 <div role="note" style={styles.gapWarning} data-testid="ledger-detail-error">
@@ -1729,34 +1445,27 @@ const LedgerWorkspace: React.FC<{
               {eligibility && (
                 <div style={styles.eligibilityBox} data-testid="reversal-eligibility">
                   <p style={styles.eligibilityHead}>
-                    Governed next action:{' '}
                     <strong data-testid="reversal-next-action">
                       {eligibility.nextActionLabel}
-                    </strong>{' '}
-                    <span style={styles.recordBadge}>{eligibility.nextAction}</span>
+                    </strong>
                   </p>
                   <p style={styles.gapText}>{eligibility.reason}</p>
                   {eligibility.blockers.length > 0 && (
                     <ul style={styles.blockerList}>
                       {eligibility.blockers.map((blocker) => (
-                        <li key={blocker.code}>
-                          <strong>{blocker.code}</strong> — {blocker.message}{' '}
-                          <em>({blocker.action})</em>
-                        </li>
+                        <li key={blocker.code}>{blocker.message}</li>
                       ))}
                     </ul>
                   )}
                   {eligibility.approval && (
                     <div style={styles.approvalBox} data-testid="reversal-approval">
                       <p>
-                        Approval <code>{eligibility.approval.approvalId}</code> is{' '}
-                        <strong>{eligibility.approval.status}</strong>, requested{' '}
-                        {eligibility.approval.requestedAt.slice(0, 10)} and expires{' '}
-                        {eligibility.approval.expiresAt.slice(0, 10)}.
+                        A reversal was requested on {lagosDate(eligibility.approval.requestedAt)}.
+                        It is{' '}
+                        <strong>{plainWords(eligibility.approval.status).toLowerCase()}</strong> and
+                        lasts until {lagosDate(eligibility.approval.expiresAt)}.
                       </p>
-                      <p style={styles.recordSubId}>
-                        Requested reason: {eligibility.approval.reason}
-                      </p>
+                      <p style={styles.recordSubId}>Reason: {eligibility.approval.reason}</p>
                       {actionable && eligibility.nextAction === 'EXECUTE_REVERSAL' && (
                         <button
                           type="button"
@@ -1765,19 +1474,15 @@ const LedgerWorkspace: React.FC<{
                           disabled={reversalLoading || confirmReversal || confirmClearDraft}
                           onClick={handleLoadApproval}
                         >
-                          Load approval into reversal form
+                          Use this approval
                         </button>
                       )}
                     </div>
                   )}
-                  <p style={styles.recordSubId}>
-                    Maker: {eligibility.governance.makerRole} · Checker:{' '}
-                    {eligibility.governance.checkerRole}. {eligibility.governance.note}
-                  </p>
                 </div>
               )}
 
-              <h5 style={styles.linesTitle}>Double-Entry Postings Lines</h5>
+              <h3>Money in and out</h3>
               <div
                 style={styles.linesTableWrapper}
                 role="region"
@@ -1787,18 +1492,15 @@ const LedgerWorkspace: React.FC<{
                 <table style={styles.table}>
                   <thead>
                     <tr style={styles.thRow}>
-                      <th style={styles.th}>Account ID</th>
-                      <th style={styles.th}>DEBIT</th>
-                      <th style={styles.th}>CREDIT</th>
+                      <th style={styles.th}>Account</th>
+                      <th style={styles.th}>Debit</th>
+                      <th style={styles.th}>Credit</th>
                     </tr>
                   </thead>
                   <tbody>
                     {postingLines.map((l) => (
                       <tr key={l.key} style={styles.tableRow}>
-                        <td style={styles.td}>
-                          {l.label}
-                          {l.sub && <div style={styles.recordSubId}>{l.sub}</div>}
-                        </td>
+                        <td style={styles.td}>{l.label}</td>
                         <td style={styles.td}>
                           {l.direction === 'DEBIT'
                             ? formatFinancialAmount(l.amountMinor, l.currency)
@@ -1843,7 +1545,7 @@ const LedgerWorkspace: React.FC<{
 
               {journal.reversalOfJournalId && (
                 <div role="note" style={styles.gapWarning}>
-                  This journal is itself a reversal and cannot be reversed here.
+                  This entry is already a reversal, so it cannot be reversed again.
                 </div>
               )}
               {actionable &&
@@ -1851,46 +1553,21 @@ const LedgerWorkspace: React.FC<{
                 !journal.reversalOfJournalId &&
                 (isPreparer || isController) && (
                   <div style={styles.reversalBlock}>
-                    <h5 style={styles.reversalTitle}>
-                      Governed Journal Reversal (Maker / Checker)
-                    </h5>
+                    <h3>Reverse this entry</h3>
                     <p style={styles.gapText}>
-                      Reversal details and outcome safeguards are held only in this workspace.
-                      Leaving, refreshing or changing session clears them. Check journal, approval
-                      and audit records before taking a later action.
+                      One person asks for the reversal and a finance controller approves it. The
+                      first entry stays in the books.
                     </p>
-                    <p role="note" style={styles.gapText}>
-                      <strong>Independent approval stage.</strong> The maker is refused. Approval is
-                      recorded before the authorized executor consumes it.
-                    </p>
-                    <dl
-                      aria-label="Two distinct service steps"
-                      style={{ margin: '8px 0', display: 'grid', gap: 4 }}
-                    >
-                      <div>
-                        <dt style={{ display: 'inline', fontWeight: 600 }}>1 · Decision</dt>{' '}
-                        <dd style={{ display: 'inline', margin: 0 }}>
-                          Independent approval of matching payload
-                        </dd>
-                      </div>
-                      <div>
-                        <dt style={{ display: 'inline', fontWeight: 600 }}>2 · Execution</dt>{' '}
-                        <dd style={{ display: 'inline', margin: 0 }}>
-                          Approved reversal consumed atomically
-                        </dd>
-                      </div>
-                    </dl>
                     {isController && !canVerifyReversal(journal) && (
                       <div role="note" style={styles.gapWarning}>
-                        The posting lines are insufficient to verify a reversal receipt. Execution
-                        is unavailable.
+                        This entry is incomplete, so it cannot be reversed here.
                       </div>
                     )}
                     {reversalReviews[journal.id] && (
                       <div role="status" style={styles.gapWarning}>
                         {reversalReviews[journal.id] === 'executed'
-                          ? 'A reversal receipt was confirmed for this journal in this session. Further reversal attempts are unavailable.'
-                          : 'Refresh the journal and independently inspect the approval and audit records before any further action. A previous request may exist or an execution may have consumed approval. The original journal can remain POSTED after reversal; its status alone does not establish eligibility, and a fresh read cannot exclude a late commit.'}
+                          ? 'This entry has been reversed.'
+                          : 'We could not confirm the last step. Refresh the entry and check it before you try again.'}
                         {reversalReviews[journal.id] !== 'executed' && (
                           <div>
                             <button
@@ -1898,9 +1575,7 @@ const LedgerWorkspace: React.FC<{
                               disabled={reviewReadLoading}
                               onClick={() => void refreshJournalForReview()}
                             >
-                              {reviewReadLoading
-                                ? 'Refreshing journal…'
-                                : 'Refresh journal for review'}
+                              {reviewReadLoading ? 'Refreshing…' : 'Refresh the entry'}
                             </button>{' '}
                             <button
                               type="button"
@@ -1913,7 +1588,7 @@ const LedgerWorkspace: React.FC<{
                                 })
                               }
                             >
-                              I reviewed the journal and approval records
+                              I have checked it
                             </button>
                           </div>
                         )}
@@ -1922,36 +1597,18 @@ const LedgerWorkspace: React.FC<{
 
                     <div style={styles.inputGroup}>
                       <label htmlFor="ledger-reversal-reason" style={styles.label}>
-                        Audit Reason for Reversal{' '}
-                        {isController ? '(must match the approved request exactly)' : ''}
+                        Why should it be reversed?
                       </label>
                       <input
                         id="ledger-reversal-reason"
                         type="text"
                         style={{ ...styles.input, flex: '0 0 40px' }}
-                        placeholder="e.g. Correct posting duplicate entry"
+                        placeholder="For example: the same payment was recorded twice"
                         value={reversalReason}
                         onChange={(e) => setReversalReason(e.target.value)}
                         disabled={reversalLoading || confirmReversal || confirmClearDraft}
                       />
                     </div>
-
-                    {isController && (
-                      <div style={styles.inputGroup}>
-                        <label htmlFor="ledger-approval-id" style={styles.label}>
-                          Approved Maker-Checker Request ID
-                        </label>
-                        <input
-                          id="ledger-approval-id"
-                          type="text"
-                          style={{ ...styles.input, flex: '0 0 40px' }}
-                          placeholder="e.g. 3f2c1a00-... (from the approved reversal request)"
-                          value={reversalApprovalId}
-                          onChange={(e) => setReversalApprovalId(e.target.value)}
-                          disabled={reversalLoading || confirmReversal || confirmClearDraft}
-                        />
-                      </div>
-                    )}
 
                     {confirmReversal ? (
                       <div
@@ -1961,16 +1618,10 @@ const LedgerWorkspace: React.FC<{
                       >
                         <p>
                           {isController
-                            ? 'Execute the approved reversal'
-                            : 'Create a reversal approval request'}{' '}
-                          for journal <code>{journal.id}</code>.
+                            ? 'Reverse this entry now?'
+                            : 'Send this reversal for approval?'}
                         </p>
                         <p>Reason: {reversalReason.trim()}</p>
-                        {isController && (
-                          <p>
-                            Approval ID: <code>{reversalApprovalId.trim()}</code>
-                          </p>
-                        )}
                         <button
                           ref={reviewCancelRef}
                           type="button"
@@ -1986,7 +1637,7 @@ const LedgerWorkspace: React.FC<{
                           disabled={reversalLoading}
                           onClick={() => void handleReverseJournal()}
                         >
-                          {isController ? 'Confirm reversal execution' : 'Confirm reversal request'}
+                          {isController ? 'Yes, reverse it' : 'Yes, send it'}
                         </button>
                       </div>
                     ) : (
@@ -2002,7 +1653,7 @@ const LedgerWorkspace: React.FC<{
                         }
                         onClick={() => {
                           if (!reversalReason.trim() || reversalReason.trim().length > 500) {
-                            setReversalError('Reversal reason must contain 1–500 characters.');
+                            setReversalError('Write a reason first.');
                             return;
                           }
                           if (isController && !reversalApprovalId.trim()) {
@@ -2019,13 +1670,97 @@ const LedgerWorkspace: React.FC<{
                         {reversalLoading
                           ? 'Processing...'
                           : isController
-                            ? 'Execute Approved Reversal'
-                            : 'Request Reversal Approval'}
+                            ? 'Reverse this entry'
+                            : 'Ask for a reversal'}
                       </button>
                     )}
                   </div>
                 )}
             </div>
+          )}
+        </section>
+        {/* Accounts */}
+        <section
+          className="mn-ledger__panel"
+          style={styles.leftSection}
+          aria-label="Chart of accounts"
+        >
+          <p className="mn-ledger__eyebrow">ACCOUNTS</p>
+          <div className="mn-ledger__section-head" style={styles.sectionHeader}>
+            <h2 style={styles.sectionTitle}>Chart of Accounts</h2>
+            <select
+              aria-label="Account currency"
+              style={styles.select}
+              value={searchCurrency}
+              onChange={(e) => setSearchCurrency(e.target.value)}
+            >
+              <option value="">All currencies</option>
+              <option value="NGN">NGN (Naira)</option>
+            </select>
+          </div>
+
+          <label className="mn-ledger__account-search">
+            Find an account
+            <input
+              type="search"
+              value={accountQuery}
+              onChange={(event) => {
+                setAccountQuery(event.target.value);
+                setSelectedAccount(null);
+              }}
+              placeholder="Account name or code"
+            />
+          </label>
+
+          {isLoading ? (
+            <LoadingState label="Fetching ledger accounts..." rows={3} />
+          ) : error ? null : accounts.length === 0 ? (
+            <EmptyState title="No accounts yet" description="Accounts are created automatically." />
+          ) : matchingAccounts.length === 0 ? (
+            <EmptyState title="No account found" description="Try another name." />
+          ) : (
+            <>
+              <p className="mn-ledger__count">
+                {matchingAccounts.length} of {accounts.length} accounts
+              </p>
+              <ScrollRegion label="Ledger accounts">
+                <table className="mn-ledger__accounts">
+                  <thead>
+                    <tr>
+                      <th scope="col">Account</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Balance</th>
+                      <th scope="col">Open</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matchingAccounts.map((acc) => (
+                      <tr key={acc.id}>
+                        <td>
+                          <strong>{acc.name}</strong>
+                        </td>
+                        <td>{ACCOUNT_WORDS[acc.accountType] ?? plainWords(acc.accountType)}</td>
+                        <td>
+                          {acc.balanceMinor === undefined
+                            ? 'Open to see'
+                            : formatFinancialAmount(acc.balanceMinor, acc.currency)}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="mn-ledger__detail-button"
+                            aria-label={`View account ${acc.code}`}
+                            onClick={() => setSelectedAccount(acc)}
+                          >
+                            Open
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollRegion>
+            </>
           )}
         </section>
       </div>
@@ -2049,22 +1784,17 @@ const LedgerWorkspace: React.FC<{
             </button>
           </header>
           <div className="mn-ledger__drawer-body">
-            <p>Read-only values returned by the account list.</p>
             <dl>
               <dt>Account</dt>
               <dd>{selectedAccount.name}</dd>
               <dt>Code</dt>
               <dd>{selectedAccount.code}</dd>
-              <dt>Account ID</dt>
-              <dd>{selectedAccount.id}</dd>
               <dt>Type</dt>
-              <dd>{selectedAccount.accountType || '—'}</dd>
-              <dt>Normal balance</dt>
-              <dd>{selectedAccount.normalBalance || '—'}</dd>
+              <dd>{ACCOUNT_WORDS[selectedAccount.accountType] ?? 'Not recorded'}</dd>
               <dt>Balance</dt>
               <dd>
                 {selectedAccount.balanceMinor === undefined
-                  ? `Balance unavailable · ${selectedAccount.currency}`
+                  ? 'Not available'
                   : formatFinancialAmount(selectedAccount.balanceMinor, selectedAccount.currency)}
               </dd>
             </dl>

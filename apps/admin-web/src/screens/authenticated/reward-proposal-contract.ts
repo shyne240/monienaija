@@ -8,11 +8,7 @@
  */
 
 export type RewardProposalLifecycle =
-  | 'AWAITING_APPROVAL'
-  | 'APPROVED_NOT_APPLIED'
-  | 'APPLIED'
-  | 'REJECTED'
-  | 'EXPIRED';
+  'AWAITING_APPROVAL' | 'APPROVED_NOT_APPLIED' | 'APPLIED' | 'REJECTED' | 'EXPIRED';
 
 export interface RewardProposalTerms {
   productCode: string | null;

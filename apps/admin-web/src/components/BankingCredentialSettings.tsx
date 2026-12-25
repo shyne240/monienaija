@@ -289,24 +289,23 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
             the h2 was styled as the title.
           */}
           <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
-            <span>Administration</span>
+            <span>Settings</span>
             <span className="mn-cfg__crumb-sep" aria-hidden="true">
               /
             </span>
-            <span>Monnify credentials</span>
+            <span>Monnify connection</span>
           </nav>
-          <h1>Monnify Banking credentials</h1>
+          <h1>Monnify connection</h1>
           <p className="banking-credential-settings__lede">
-            Sandbox and Live profiles are governed separately. A change takes effect only after an
-            independent approval, and only for the environment it was submitted against.
+            The keys that connect us to Monnify. A second person approves every change.
           </p>
         </div>
         <StatusBadge tone={status?.liveExecutionAvailable ? 'success' : 'neutral'}>
           {!loaded
-            ? 'Live execution unknown'
+            ? 'Not known'
             : status?.liveExecutionAvailable
-              ? 'Live execution enabled'
-              : 'Live execution disabled'}
+              ? 'Real money on'
+              : 'Real money off'}
         </StatusBadge>
       </header>
 
@@ -323,82 +322,9 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
 
       {status && !status.encryptionAvailable ? (
         <Alert tone="warning">
-          Credential encryption is not configured on this deployment
-          (`KYC_PROVIDER_ENCRYPTION_KEYRING_JSON`). No credential can be stored until it is.
+          Keys cannot be saved on this computer yet. The technical team must switch on key
+          protection first.
         </Alert>
-      ) : null}
-
-      {status && !status.liveExecutionAvailable ? (
-        <Alert tone="info">
-          Live profiles can be entered and approved here, but this deployment will not place Live
-          calls: <code>NODE_ENV</code> is not <code>production</code> or{' '}
-          <code>BANK_TO_WALLET_PRODUCTION_ENABLED</code> is not on. Sandbox is the only environment
-          this process can dial.
-        </Alert>
-      ) : null}
-
-      {status ? (
-        <section className="banking-credential-card" data-testid="banking-adapter-evidence">
-          <div className="banking-credential-card__heading">
-            <h3>Adapter configuration in use</h3>
-            <StatusBadge
-              tone={
-                /*
-                 * `adapter` is typed as required, but the type describes a complete response — not
-                 * a guarantee that every response is complete. Dereferencing it unconditionally made
-                 * this whole screen throw on a partial payload, which is worse than showing nothing:
-                 * the operator loses the profile status too. Reading it defensively keeps the screen
-                 * usable and reports the missing evidence as missing.
-                 */
-                adapterEvidence?.describeConfiguration?.credentialSource === 'APPROVED_PROFILE'
-                  ? 'success'
-                  : adapterEvidence?.describeConfiguration?.credentialSource === 'STATIC_ENV'
-                    ? 'warning'
-                    : 'neutral'
-              }
-            >
-              {adapterEvidence?.describeConfiguration?.credentialSource ?? 'UNRESOLVED'}
-            </StatusBadge>
-          </div>
-          <dl className="banking-credential-card__facts">
-            <div>
-              <dt>Adapter registered</dt>
-              <dd>
-                {adapterEvidence
-                  ? adapterEvidence.adapterRegistered
-                    ? 'yes'
-                    : 'no'
-                  : 'Not reported'}
-              </dd>
-            </div>
-            <div>
-              <dt>Environment</dt>
-              <dd>
-                <code>{adapterEvidence?.describeConfiguration?.environment ?? '—'}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>Approved profile version</dt>
-              <dd data-testid="banking-adapter-credential-version">
-                {adapterEvidence?.describeConfiguration?.credentialVersion ?? '—'}
-              </dd>
-            </div>
-            <div>
-              <dt>Contract code present</dt>
-              <dd>
-                {adapterEvidence?.describeConfiguration
-                  ? adapterEvidence.describeConfiguration.contractCodePresent
-                    ? 'yes'
-                    : 'no'
-                  : 'Not reported'}
-              </dd>
-            </div>
-          </dl>
-          <p className="banking-credential-settings__muted">
-            This is read from the running adapter, not from the form. When an approval lands, the
-            version above advances on the next check — no restart and no redeployment.
-          </p>
-        </section>
       ) : null}
 
       {!loaded ? (
@@ -423,13 +349,13 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                   <div className="banking-credential-card__heading">
                     <h3>{label(environment)}</h3>
                     <StatusBadge tone={profile?.configured ? 'success' : 'warning'}>
-                      {profile?.configured ? `Configured · v${profile.version}` : 'Not configured'}
+                      {profile?.configured ? 'Set up' : 'Not set up'}
                     </StatusBadge>
                   </div>
 
                   <dl className="banking-credential-card__facts">
                     <div>
-                      <dt>Endpoint</dt>
+                      <dt>Address</dt>
                       {/* Derived server-side. There is no control to change it, by design. */}
                       <dd>
                         <code>{profile?.apiHost ?? '—'}</code>
@@ -460,7 +386,7 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                       </dd>
                     </div>
                     <div>
-                      <dt>Disbursement source</dt>
+                      <dt>Pay-out account</dt>
                       <dd>
                         <code>{profile?.disbursementSourceAccountNumberMasked ?? 'not set'}</code>
                       </dd>
@@ -473,9 +399,7 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
 
                   {liveBlocked ? (
                     <Alert tone="warning">
-                      Live is not dialled from this deployment. Entering a Live profile here records
-                      and governs it; it cannot be used for a transaction until Live execution is
-                      enabled in a production deployment.
+                      Live keys can be saved here, but this test copy never moves real money.
                     </Alert>
                   ) : null}
 
@@ -483,9 +407,7 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                     className="banking-credential-card__form"
                     disabled={!canPropose || busy}
                   >
-                    <legend>
-                      {profile?.configured ? 'Replace credentials' : 'Enter credentials'}
-                    </legend>
+                    <legend>{profile?.configured ? 'Replace the keys' : 'Enter the keys'}</legend>
                     <Field label="API key" htmlFor={`${environment}-api-key`}>
                       <input
                         id={`${environment}-api-key`}
@@ -528,7 +450,7 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                     <Field
                       label="Contract code"
                       htmlFor={`${environment}-contract-code`}
-                      hint="Monnify contract code for this environment."
+                      hint="From your Monnify dashboard."
                     >
                       <input
                         id={`${environment}-contract-code`}
@@ -543,9 +465,9 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                       />
                     </Field>
                     <Field
-                      label="Disbursement source account number"
+                      label="Pay-out account number"
                       htmlFor={`${environment}-source-account`}
-                      hint="Optional. The Monnify wallet account number used as the disbursement source."
+                      hint="Optional. The Monnify wallet that pays out."
                     >
                       <input
                         id={`${environment}-source-account`}
@@ -578,7 +500,7 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                         onClick={() => void submitSet(environment)}
                         disabled={!canPropose || busy}
                       >
-                        Submit {label(environment)} profile for approval
+                        Send for approval
                       </Button>
                       {profile?.configured ? (
                         <Button
@@ -587,7 +509,7 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                           onClick={() => void submitClear(environment)}
                           disabled={!canPropose || busy}
                         >
-                          Propose removal
+                          Ask to remove
                         </Button>
                       ) : null}
                     </div>
@@ -606,16 +528,13 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
 
           <section className="banking-credential-card" data-testid="banking-credential-proposals">
             <div className="banking-credential-card__heading">
-              <h3>Pending and recent proposals</h3>
+              <h3>Changes waiting for approval</h3>
               <span className="banking-credential-settings__muted">
-                A proposer can never approve their own change.
+                The person who asked cannot approve it.
               </span>
             </div>
             {proposals.length === 0 ? (
-              <EmptyState
-                title="No credential proposals yet."
-                description="The credential proposal read succeeded and returned no pending or recent proposals."
-              />
+              <EmptyState title="No changes waiting." description="" />
             ) : (
               <ul className="banking-credential-proposal-list">
                 {proposals.map((proposal) => (
@@ -671,6 +590,72 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
           </section>
         </>
       )}
+      {status ? (
+        <details className="mn-more">
+          <summary>For the technical team</summary>
+          <section className="banking-credential-card" data-testid="banking-adapter-evidence">
+            <div className="banking-credential-card__heading">
+              <h3>Connection in use</h3>
+              <StatusBadge
+                tone={
+                  /*
+                   * `adapter` is typed as required, but the type describes a complete response — not
+                   * a guarantee that every response is complete. Dereferencing it unconditionally made
+                   * this whole screen throw on a partial payload, which is worse than showing nothing:
+                   * the operator loses the profile status too. Reading it defensively keeps the screen
+                   * usable and reports the missing evidence as missing.
+                   */
+                  adapterEvidence?.describeConfiguration?.credentialSource === 'APPROVED_PROFILE'
+                    ? 'success'
+                    : adapterEvidence?.describeConfiguration?.credentialSource === 'STATIC_ENV'
+                      ? 'warning'
+                      : 'neutral'
+                }
+              >
+                {adapterEvidence?.describeConfiguration?.credentialSource ?? 'UNRESOLVED'}
+              </StatusBadge>
+            </div>
+            <dl className="banking-credential-card__facts">
+              <div>
+                <dt>Adapter registered</dt>
+                <dd>
+                  {adapterEvidence
+                    ? adapterEvidence.adapterRegistered
+                      ? 'yes'
+                      : 'no'
+                    : 'Not reported'}
+                </dd>
+              </div>
+              <div>
+                <dt>Environment</dt>
+                <dd>
+                  <code>{adapterEvidence?.describeConfiguration?.environment ?? '—'}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>Approved profile version</dt>
+                <dd data-testid="banking-adapter-credential-version">
+                  {adapterEvidence?.describeConfiguration?.credentialVersion ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt>Contract code present</dt>
+                <dd>
+                  {adapterEvidence?.describeConfiguration
+                    ? adapterEvidence.describeConfiguration.contractCodePresent
+                      ? 'yes'
+                      : 'no'
+                    : 'Not reported'}
+                </dd>
+              </div>
+            </dl>
+            <p className="banking-credential-settings__muted">
+              This is read from the running adapter, not from the form. When an approval lands, the
+              version above advances on the next check — no restart and no redeployment.
+            </p>
+          </section>
+        </details>
+      ) : null}
     </div>
   );
 };

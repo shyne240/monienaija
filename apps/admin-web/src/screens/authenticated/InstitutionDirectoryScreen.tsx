@@ -27,6 +27,7 @@ import {
 import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import '../../design-system/tokens.css';
 import './institution-console.css';
+import { lagosDateTime } from '../../utils/display-time';
 
 /**
  * ARENA 4 — institutional directory.
@@ -105,7 +106,7 @@ const STATUS_FILTERS: Array<{ value: 'ALL' | InstitutionStatus; label: string }>
   { value: 'ALL', label: 'All statuses' },
   { value: 'REGISTERED', label: 'Registered (no authority)' },
   { value: 'EVIDENCE_SUBMITTED', label: 'Evidence submitted (no authority)' },
-  { value: 'APPROVED', label: 'Operationally approved' },
+  { value: 'APPROVED', label: 'Approved' },
   { value: 'SUSPENDED', label: 'Suspended' },
   { value: 'CLOSED', label: 'Closed' },
 ];
@@ -312,9 +313,9 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
         "Choose the institution before reviewing relationships or configuration."
       */}
       <PageHeader
-        breadcrumb={['Institutions', 'Institution directory']}
-        title="Institution directory"
-        description="Choose the institution before reviewing relationships or configuration."
+        breadcrumb={['Institutions', 'All institutions']}
+        title="Institutions"
+        description="The banks and partners MonieNaija works with."
         actions={
           canManage ? (
             <Button
@@ -344,21 +345,6 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
         principal may not see — which is the safety property the frame asks for — but it also cannot
         claim to search an estate-wide directory.
       */}
-      <div className="mn-cfg__note" role="note">
-        <strong>Directory integration</strong>
-        <span>
-          Scope is decided by the server, not the browser: the list endpoint derives what you
-          receive from your own authority, so a principal without platform authority only ever loads
-          the institutions it may see, and no search can reach past that. Search and Status then
-          narrow that loaded set in this page — they are not estate-wide queries, and a match is
-          never offered on an institution outside your scope.
-        </span>
-      </div>
-      <Alert tone="info" title="Registration is not authorisation">
-        A licence reference is evidence recorded for verification, never proof of a valid licence.
-        Only an <strong>APPROVED</strong> institution can hold financial authority, and approval is
-        a governed lifecycle change decided by a principal other than its requester.
-      </Alert>
 
       {formNotice ? (
         <Alert tone="success" title="Registered — no financial authority yet">
@@ -372,18 +358,12 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
             Register institution
           </h2>
           <p className="mn-inst__panel-note">
-            Registration records the legal entity. It does not create accounts, affiliations or
-            customer enrolments, and it grants no financial authority.
+            This only records the institution. It cannot hold money until someone else approves it.
           </p>
           {reviewing ? (
             <div data-testid="institution-register-review">
               <h3 className="mn-inst__subtitle">Review registration</h3>
-              <p className="mn-inst__panel-note">
-                Check these details before registering. Nothing has been sent yet. Registering
-                grants no financial authority: only an APPROVED lifecycle change decided by a
-                principal other than the requester can do that, and a licence reference below is
-                recorded as unverified evidence, never proof of a licence.
-              </p>
+              <p className="mn-inst__panel-note">Check the details. Nothing has been saved yet.</p>
               <dl className="mn-inst__record">
                 <div>
                   <dt>Reference</dt>
@@ -403,14 +383,14 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                 </div>
                 <div>
                   <dt>Institution type</dt>
-                  <dd>{form.institutionType.replace(/_/g, ' ')}</dd>
+                  <dd>{form.institutionType.replace(/_/g, ' ').toLowerCase()}</dd>
                 </div>
                 <div>
                   <dt>Regulator</dt>
                   <dd>{form.regulatorName.trim() || 'Not provided'}</dd>
                 </div>
                 <div>
-                  <dt>Licence reference (unverified evidence)</dt>
+                  <dt>Licence number (not checked yet)</dt>
                   <dd>{form.licenceReference.trim() || 'Not provided'}</dd>
                 </div>
               </dl>
@@ -442,7 +422,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                   required
                 />
               </Field>
-              <Field label="Code" htmlFor="inst-code" hint="Uppercase short code, unique.">
+              <Field label="Code" htmlFor="inst-code" hint="A short code nobody else uses.">
                 <input
                   id="inst-code"
                   className="mn-input"
@@ -497,9 +477,9 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                 />
               </Field>
               <Field
-                label="Licence reference (optional)"
+                label="Licence number (optional)"
                 htmlFor="inst-licence"
-                hint="Recorded as unverified evidence. It never activates the institution."
+                hint="We still check it before approval."
               >
                 <input
                   id="inst-licence"
@@ -534,7 +514,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
               <input
                 id="inst-search"
                 className="mn-input"
-                placeholder="Reference, code, legal name"
+                placeholder="Name or code"
                 value={search}
                 onChange={(event) => updateDirectoryFilters({ search: event.target.value })}
               />
@@ -584,8 +564,8 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
           <LoadingState label="Loading institutions…" rows={6} />
         ) : rows && rows.length === 0 ? (
           <EmptyState
-            title="No institutions in your scope"
-            description="The directory read completed successfully. No institutions are registered in your scope yet."
+            title="No institutions yet"
+            description=""
             action={
               canManage ? (
                 <Button variant="primary" onClick={() => setFormOpen(true)}>
@@ -596,7 +576,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
           />
         ) : rows && filtered.length === 0 ? (
           <EmptyState
-            title="No institution matches the current search and status filter"
+            title="Nothing matches"
             description={`The directory read completed successfully and returned ${rows.length} institution(s); the filters below narrowed that to none.`}
             appliedFilters={[
               search.trim() ? `Search: “${search.trim()}”` : null,
@@ -618,9 +598,9 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                 <tr>
                   <th scope="col">Institution</th>
                   <th scope="col">Type</th>
-                  <th scope="col">Lifecycle</th>
-                  <th scope="col">Financial authority</th>
-                  <th scope="col">Regulator / evidence</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Can hold money</th>
+                  <th scope="col">Licence</th>
                   <th scope="col">Updated</th>
                   <th scope="col">
                     <span className="mn-inst__sr-only">Actions</span>
@@ -636,7 +616,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                         {row.reference} · {row.code}
                       </span>
                     </td>
-                    <td>{row.institutionType.replace(/_/g, ' ')}</td>
+                    <td>{row.institutionType.replace(/_/g, ' ').toLowerCase()}</td>
                     <td>
                       <StatusBadge tone={STATUS_TONES[row.status]}>
                         {row.status.replace(/_/g, ' ')}
@@ -644,28 +624,20 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                     </td>
                     <td>
                       {row.operationalAuthority ? (
-                        <StatusBadge tone="success">Operational authority</StatusBadge>
+                        <StatusBadge tone="success">Yes</StatusBadge>
                       ) : (
-                        <StatusBadge tone="neutral">No financial authority</StatusBadge>
+                        <StatusBadge tone="neutral">No</StatusBadge>
                       )}
                     </td>
                     <td>
                       <span className="mn-inst__secondary">
-                        {row.regulatorName || 'Regulator not recorded'}
+                        {row.regulatorName || 'No regulator recorded'}
                       </span>
                       <span className="mn-inst__secondary">
-                        {row.evidenceReference
-                          ? `Evidence: ${row.evidenceReference}`
-                          : 'No evidence reference recorded'}
-                      </span>
-                      <span
-                        className="mn-inst__secondary"
-                        data-testid={`inst-next-action-${row.reference}`}
-                      >
-                        Next: {institutionLifecycleGuidance(row.status).nextAction}
+                        {row.evidenceReference || 'No licence number recorded'}
                       </span>
                     </td>
-                    <td className="mn-inst__mono">{formatTimestamp(row.updatedAt)}</td>
+                    <td>{lagosDateTime(row.updatedAt)}</td>
                     <td>
                       <Button size="sm" onClick={() => onOpenInstitution(row.id)}>
                         Open
@@ -680,24 +652,19 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
 
         {rows && rows.length > 0 ? (
           <p className="mn-inst__hint">
-            {filtered.length} of {rows.length} institution(s) shown. Licence references shown here
-            are recorded evidence, not verified authorisation.
+            {filtered.length} of {rows.length} shown
           </p>
         ) : null}
       </section>
       <details className="mn-inst__details">
-        <summary>Directory coverage &amp; attribution</summary>
+        <summary>Totals and records to tidy up</summary>
         <section className="mn-inst__panel" aria-labelledby="mn-inst-coverage-title">
           <h2 id="mn-inst-coverage-title" className="mn-inst__panel-title">
-            Directory coverage
+            Totals
           </h2>
-          <p className="mn-inst__panel-note">
-            Derived from the institution records listed below for your principal. No figure is
-            estimated or extrapolated.
-          </p>
           <dl className="mn-inst__stats">
             <div>
-              <dt>Institutions in scope</dt>
+              <dt>All institutions</dt>
               <dd>{rows ? totals.total : '—'}</dd>
             </div>
             <div>
@@ -705,7 +672,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
               <dd>{rows ? totals.approved : '—'}</dd>
             </div>
             <div>
-              <dt>Without financial authority</dt>
+              <dt>Cannot hold money yet</dt>
               <dd>{rows ? totals.withoutAuthority : '—'}</dd>
             </div>
             <div>

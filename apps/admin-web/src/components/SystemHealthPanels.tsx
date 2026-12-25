@@ -1,10 +1,58 @@
 import React from 'react';
-import type {
-  AttentionItem,
-  HealthComponent,
-  UnavailableSource,
-} from './system-health-types';
+import type { AttentionItem, HealthComponent, UnavailableSource } from './system-health-types';
 import { stamp } from './system-health-types';
+
+const PARTS: Record<string, { name: string; ok: string; bad: string }> = {
+  database: {
+    name: 'Database',
+    ok: 'Records can be read and saved.',
+    bad: 'Records may not be saving. Call the technical team now.',
+  },
+  migrations: {
+    name: 'Database version',
+    ok: 'The database matches this version of the system.',
+    bad: 'The database is not on the right version. Call the technical team.',
+  },
+  reconciliation: {
+    name: 'Money check',
+    ok: 'The books add up.',
+    bad: 'The last check found something to look at. Open Money checks to see it.',
+  },
+  outbox: {
+    name: 'Work waiting in line',
+    ok: 'Nothing is waiting.',
+    bad: 'Some background work is waiting. It is a problem only if it keeps growing.',
+  },
+  workers: {
+    name: 'Background work',
+    ok: 'Running on time.',
+    bad: 'Some background work has stopped. Call the technical team.',
+  },
+};
+const partOf = (component: HealthComponent) =>
+  PARTS[
+    Object.keys(PARTS).find((key) =>
+      new RegExp(
+        key === 'migrations' ? 'migration|schema' : key === 'workers' ? 'worker|supervis' : key,
+        'i',
+      ).test(`${component.key} ${component.label}`),
+    ) ?? ''
+  ];
+const partName = (component: HealthComponent) => partOf(component)?.name ?? component.label;
+const partAdvice = (component: HealthComponent) =>
+  component.availability !== 'CHECKED'
+    ? 'This could not be checked, so its state is not known.'
+    : component.state === 'ok'
+      ? (partOf(component)?.ok ?? component.meaning)
+      : (partOf(component)?.bad ?? component.meaning);
+const stateWord = (state: string) =>
+  state === 'ok'
+    ? 'Working'
+    : state === 'degraded'
+      ? 'Needs a look'
+      : state === 'down'
+        ? 'Not working'
+        : state;
 
 /** Readiness is deliberately coarser than the individual probes (e.g. WARNING still responds ok). */
 export function HealthComponentSummary({
@@ -21,20 +69,18 @@ export function HealthComponentSummary({
       data-attention={exceptions.length > 0}
       role="status"
     >
-      <strong>Diagnostics responded · readiness verdict: {status}</strong>
-      <p>
-        {exceptions.length === 0
-          ? 'All components in this response were checked and reported ok.'
-          : 'Readiness is not an all-clear for every component. Review these checks:'}
-      </p>
+      <strong>
+        {exceptions.length === 0 && status === 'ok'
+          ? 'Everything is working'
+          : exceptions.length === 0
+            ? `The system reports: ${status}`
+            : `${exceptions.length} ${exceptions.length === 1 ? 'thing needs' : 'things need'} a look`}
+      </strong>
       {exceptions.length > 0 && (
         <ul>
           {exceptions.map((c) => (
             <li key={c.key}>
-              {c.label}:{' '}
-              <strong>
-                {c.availability === 'CHECKED' ? c.state : `${c.availability} (state ${c.state})`}
-              </strong>
+              <strong>{partName(c)}</strong>: {partAdvice(c)}
             </li>
           ))}
         </ul>
@@ -61,63 +107,49 @@ export const HealthComponentsTable: React.FC<{
   reportTimestamp?: string;
 }> = ({ components, reportTimestamp }) => (
   <table className="health-redesign__table" data-testid="health-components-table">
-    <caption className="health-redesign__sub">
-      {components.length} component check(s) in this response
-      {reportTimestamp ? ` · report assembled ${stamp(reportTimestamp)}` : ''}. Each row carries the
-      time its own probe ran.
-    </caption>
+    {reportTimestamp ? (
+      <caption className="health-redesign__sub">Checked {stamp(reportTimestamp)}</caption>
+    ) : null}
     <thead>
       <tr>
-        <th scope="col">Component</th>
+        <th scope="col">Part</th>
         <th scope="col">State</th>
-        <th scope="col">Read availability</th>
-        <th scope="col">What this state means</th>
-        <th scope="col">Reported</th>
-        <th scope="col">Checked at</th>
+        <th scope="col">What it means</th>
       </tr>
     </thead>
     <tbody>
       {components.map((component) => (
         <tr key={component.key} data-testid={`health-component-${component.key}`}>
-          <th scope="row">{component.label}</th>
+          <th scope="row">{partName(component)}</th>
           <td>
             <span className={`health-redesign__chip health-redesign__chip--${component.state}`}>
-              {component.state}
+              {component.availability === 'CHECKED' ? stateWord(component.state) : 'Not known'}
             </span>
           </td>
           <td>
-            <span
-              className={`health-redesign__chip health-redesign__chip--${
-                component.availability === 'CHECKED' ? 'checked' : 'unknown'
-              }`}
-              data-testid={`health-component-${component.key}-availability`}
-            >
-              {component.availability}
-            </span>
-            {component.reason ? (
-              <span className="health-redesign__sub">{component.reason}</span>
-            ) : null}
-          </td>
-          <td>{component.meaning}</td>
-          <td>
-            {Object.keys(component.detail ?? {}).length === 0 ? (
-              <span className="health-redesign__sub">no values reported</span>
-            ) : (
-              Object.entries(component.detail ?? {}).map(([name, value]) => (
+            {partAdvice(component)}
+            <details>
+              <summary>Technical details</summary>
+              <span className="health-redesign__sub">
+                <span data-testid={`health-component-${component.key}-availability`}>
+                  {component.availability}
+                </span>
+                {component.reason ? ` · ${component.reason}` : ''}
+              </span>
+              <span className="health-redesign__sub">{component.meaning}</span>
+              {Object.entries(component.detail ?? {}).map(([name, value]) => (
                 <span key={name} className="health-redesign__detail-pair">
                   {name}=<code>{String(value)}</code>
                 </span>
-              ))
-            )}
-          </td>
-          <td>
-            <span
-              className="health-redesign__sub"
-              data-testid={`health-component-${component.key}-checked-at`}
-            >
-              {stamp(component.checkedAt)}
-            </span>
-            <span className="health-redesign__sub">via {component.source}</span>
+              ))}
+              <span
+                className="health-redesign__sub"
+                data-testid={`health-component-${component.key}-checked-at`}
+              >
+                {stamp(component.checkedAt)}
+              </span>
+              <span className="health-redesign__sub">via {component.source}</span>
+            </details>
           </td>
         </tr>
       ))}
@@ -150,7 +182,6 @@ export const HealthSourceAvailability: React.FC<{
   clear,
   partial,
   generatedAt,
-  scope,
   items,
   unavailable,
   metricsUnavailable,
@@ -173,28 +204,26 @@ export const HealthSourceAvailability: React.FC<{
       >
         <strong>
           {centreUnreadable
-            ? 'UNKNOWN — the operations centre view could not be read'
+            ? 'Not known. This list could not be loaded'
             : partial
-              ? 'PARTIAL — at least one source could not be read'
+              ? 'Some checks could not run'
               : clear
-                ? 'CLEAR — every source consulted was read, and nothing needs attention'
-                : 'ATTENTION — findings were raised by the sources consulted'}
+                ? 'Nothing needs attention'
+                : 'Something needs attention'}
         </strong>
         <span className="health-redesign__sub">
-          {centreUnreadable
-            ? 'No ranking or availability statement is available from this read. Absence of findings here is not a clean bill of health.'
-            : `Computed ${stamp(generatedAt)}${scope ? ` · ${scope}` : ''}`}
+          {centreUnreadable ? 'Press Refresh to try again.' : `Checked ${stamp(generatedAt)}`}
         </span>
       </p>
 
-      <h3>Sources that could not be read</h3>
+      <h3>Could not be checked</h3>
       {mergedCount === 0 ? (
         <p className="health-redesign__state" data-testid="health-no-unavailable-sources">
           {centreUnreadable
             ? 'The operations centre could not be read. Source availability is unknown.'
             : metricsUnreadable
               ? 'The operations centre reported no unreadable source, but the metrics snapshot could not be read, so availability is only partly known.'
-              : 'Every source consulted by these reads answered. This describes this refresh, not a permanent condition.'}
+              : 'Everything was checked.'}
         </p>
       ) : (
         <ul className="health-redesign__unavailable" data-testid="health-unavailable-sources">
@@ -224,8 +253,8 @@ export const HealthSourceAvailability: React.FC<{
       {items.length === 0 ? (
         <p className="health-redesign__state" data-testid="health-no-attention-items">
           {centreUnreadable || partial
-            ? 'No findings are listed and at least one source was unreadable — this is not a measured all-clear.'
-            : 'Measured and clear: no attention item was raised by the sources consulted.'}
+            ? 'Nothing listed, but some checks could not run.'
+            : 'Nothing needs attention.'}
         </p>
       ) : (
         <table className="health-redesign__table" data-testid="health-attention-items">
@@ -266,7 +295,7 @@ export const HealthSourceAvailability: React.FC<{
           data-testid="health-open-notification-operations"
           onClick={onOpenNotificationOperations}
         >
-          Investigate notification deliveries →
+          Open Message delivery
         </button>
       ) : null}
     </>

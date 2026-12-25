@@ -430,13 +430,43 @@
   }
 }
 
-.mn-dir-registration-notice { max-width: 1440px; margin: 0 auto 10px; color: var(--mn-text-secondary, #52655f); font-size: 13px; line-height: 1.5; }
+.mn-dir-registration-notice {
+  max-width: 1440px;
+  margin: 0 auto 10px;
+  color: var(--mn-text-secondary, #52655f);
+  font-size: 13px;
+  line-height: 1.5;
+}
 
 /* C01 approved composition: search + 2 selects, card table, Register bottom-right.
    Loaded before one-directory.css, so card rules use higher specificity there too. */
-.mn-dir-card-title{margin:0 0 var(--mn-space-3);font-size:17px;color:var(--mn-text-primary)}
-.mn-dir-more-filters{font-size:13px;font-weight:600;color:var(--mn-text-secondary)}
-.mn-dir-more-filters summary{cursor:pointer;padding:4px 0}
-.mn-dir-more-filters__fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--mn-space-3);margin-top:var(--mn-space-2)}
-.mn-dir-card-footer{display:flex;justify-content:flex-end;margin-top:var(--mn-space-4)}
-@media(min-width:1100px){.mn-dir-toolbar__filters{grid-template-columns:minmax(220px,2fr) repeat(2,minmax(0,1fr))}}
+.mn-dir-card-title {
+  margin: 0 0 var(--mn-space-3);
+  font-size: 17px;
+  color: var(--mn-text-primary);
+}
+.mn-dir-more-filters {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mn-text-secondary);
+}
+.mn-dir-more-filters summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.mn-dir-more-filters__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mn-space-3);
+  margin-top: var(--mn-space-2);
+}
+.mn-dir-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--mn-space-4);
+}
+@media (min-width: 1100px) {
+  .mn-dir-toolbar__filters {
+    grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(0, 1fr));
+  }
+}

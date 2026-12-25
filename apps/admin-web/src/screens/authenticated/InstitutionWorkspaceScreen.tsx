@@ -46,6 +46,8 @@ import {
 } from './InstitutionRelationshipTabs';
 import '../../design-system/tokens.css';
 import './institution-console.css';
+import { plainWords } from '../../utils/plain-words';
+import { lagosDate, lagosDateTime } from '../../utils/display-time';
 
 /**
  * ARENA 4 — institutional workspace.
@@ -69,12 +71,12 @@ type TabKey =
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'overview', label: 'Overview' },
-  { key: 'lifecycle', label: 'Lifecycle & approvals' },
-  { key: 'agents', label: 'Agents & affiliations' },
-  { key: 'workforce', label: 'Workforce access' },
-  { key: 'enrolments', label: 'Customer enrolments' },
-  { key: 'accounts', label: 'Accounts & attribution' },
-  { key: 'kycLimits', label: 'KYC tier-limit policy' },
+  { key: 'lifecycle', label: 'Status and approval' },
+  { key: 'agents', label: 'Agents' },
+  { key: 'workforce', label: 'Staff' },
+  { key: 'enrolments', label: 'Customers' },
+  { key: 'accounts', label: 'Accounts' },
+  { key: 'kycLimits', label: 'KYC limits' },
   { key: 'activity', label: 'Activity' },
 ];
 
@@ -188,24 +190,21 @@ export const InstitutionWorkspaceScreen: React.FC<InstitutionWorkspaceScreenProp
     <div className="mn-inst">
       <PageHeader
         title={institution.displayName || institution.legalName}
-        description={`${institution.reference} · ${institution.code} · ${institution.institutionType.replace(
-          /_/g,
-          ' ',
-        )}`}
+        breadcrumb={['Institutions', institution.displayName || institution.legalName]}
+        description={`${plainWords(institution.institutionType)} · ${institution.code}`}
         actions={
           <div className="mn-inst__head-actions">
             <StatusBadge tone={STATUS_TONES[institution.status]}>
-              {institution.status.replace(/_/g, ' ')}
+              {plainWords(institution.status)}
             </StatusBadge>
-            <Button onClick={onBackToDirectory}>Directory</Button>
+            <Button onClick={onBackToDirectory}>All institutions</Button>
           </div>
         }
       />
 
       {institution.status !== 'APPROVED' ? (
-        <Alert tone="warning" title="No financial authority">
-          This institution is not operationally approved. It cannot back an institutional financial
-          relationship until an independent checker approves its lifecycle.
+        <Alert tone="warning" title="Not approved yet">
+          It cannot hold money until someone else approves it.
         </Alert>
       ) : null}
 
@@ -307,7 +306,7 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
     <div className="mn-inst__stack">
       <section className="mn-inst__panel" aria-labelledby="mn-inst-identity">
         <h2 id="mn-inst-identity" className="mn-inst__panel-title">
-          Identity and evidence
+          Details
         </h2>
         <dl className="mn-inst__record">
           <div>
@@ -315,20 +314,20 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
             <dd>{institution.legalName}</dd>
           </div>
           <div>
-            <dt>Reference / code</dt>
+            <dt>Code</dt>
             <dd className="mn-inst__mono">
-              {institution.reference} · {institution.code}
+              {institution.code}
             </dd>
           </div>
           <div>
             <dt>Type</dt>
-            <dd>{institution.institutionType.replace(/_/g, ' ')}</dd>
+            <dd>{plainWords(institution.institutionType)}</dd>
           </div>
           <div>
-            <dt>Lifecycle status</dt>
+            <dt>Status</dt>
             <dd>
               <StatusBadge tone={STATUS_TONES[institution.status]}>
-                {institution.status.replace(/_/g, ' ')}
+                {plainWords(institution.status)}
               </StatusBadge>
               {institution.statusReason ? (
                 <span className="mn-inst__secondary"> {institution.statusReason}</span>
@@ -336,65 +335,54 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
             </dd>
           </div>
           <div>
-            <dt>Financial authority</dt>
+            <dt>Can hold money</dt>
             <dd>
               {institution.operationalAuthority
-                ? `Operational authority since ${formatTimestamp(institution.operationalApprovedAt)}`
-                : 'None. Not operationally approved.'}
+                ? `Yes, since ${institution.operationalApprovedAt ? lagosDate(institution.operationalApprovedAt) : 'approval'}`
+                : 'No'}
             </dd>
           </div>
           <div>
-            <dt>Regulator recorded</dt>
+            <dt>Regulator</dt>
             <dd>{institution.regulatorName || 'Not recorded'}</dd>
           </div>
           <div>
-            <dt>Licence reference</dt>
+            <dt>Licence number</dt>
             <dd>
               {institution.licenceReference || 'Not recorded'}
               <span className="mn-inst__secondary">
                 {' '}
-                — recorded evidence for verification, not a verified licence
+                (as given, not checked here)
               </span>
             </dd>
           </div>
           <div>
-            <dt>Evidence reference</dt>
+            <dt>Document number</dt>
             <dd className="mn-inst__mono">{institution.evidenceReference || 'Not recorded'}</dd>
           </div>
+          {institution.suspendedAt || institution.closedAt ? (
+            <div>
+              <dt>Stopped</dt>
+              <dd>
+                {institution.suspendedAt ? `Suspended ${lagosDateTime(institution.suspendedAt)}` : ''}
+                {institution.closedAt ? ` Closed ${lagosDateTime(institution.closedAt)}` : ''}
+              </dd>
+            </div>
+          ) : null}
           <div>
-            <dt>Suspended / closed</dt>
-            <dd>
-              {institution.suspendedAt
-                ? `Suspended ${formatTimestamp(institution.suspendedAt)}`
-                : '—'}
-              {institution.closedAt ? ` · Closed ${formatTimestamp(institution.closedAt)}` : ''}
-            </dd>
-          </div>
-          <div>
-            <dt>Record version</dt>
-            <dd className="mn-inst__mono">v{institution.version}</dd>
-          </div>
-          <div>
-            <dt>Created / updated</dt>
-            <dd className="mn-inst__mono">
-              {formatTimestamp(institution.createdAt)} · {formatTimestamp(institution.updatedAt)}
-            </dd>
+            <dt>Added</dt>
+            <dd>{lagosDate(institution.createdAt)}</dd>
           </div>
         </dl>
       </section>
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-coverage">
         <h2 id="mn-inst-coverage" className="mn-inst__panel-title">
-          Operational footprint
+          At a glance
         </h2>
-        <p className="mn-inst__panel-note">
-          Counts come from the institutional coverage view (active enrolments, active affiliations,
-          attributed wallets and institutional ledger accounts). A missing row means nothing is
-          recorded yet, not zero risk.
-        </p>
         {coverage.error ? (
           <ErrorState
-            title="Operational footprint could not be loaded"
+            title="These numbers could not be loaded"
             description={coverage.error}
             onRetry={coverage.reload}
             retryLabel="Retry loading coverage"
@@ -403,25 +391,25 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
           <LoadingState label="Loading coverage…" rows={2} />
         ) : !coverage.data ? (
           <UnavailableState
-            title="No coverage row is recorded for this institution"
-            description="The coverage read succeeded but returned no row for this institution, so its affiliation, enrolment, wallet and ledger-account counts are unknown. They must not be read as zero, and a missing row is not evidence of zero risk."
+            title="No numbers yet"
+            description="Nothing has been linked to this institution."
           />
         ) : (
           <dl className="mn-inst__stats">
             <div>
-              <dt>Active affiliations</dt>
+              <dt>Agents</dt>
               <dd>{coverage.data.activeAffiliations}</dd>
             </div>
             <div>
-              <dt>Active enrolments</dt>
+              <dt>Customers</dt>
               <dd>{coverage.data.activeEnrolments}</dd>
             </div>
             <div>
-              <dt>Attributed wallets</dt>
+              <dt>Wallets</dt>
               <dd>{coverage.data.attributedWallets}</dd>
             </div>
             <div>
-              <dt>Institutional ledger accounts</dt>
+              <dt>Accounts in the books</dt>
               <dd>{coverage.data.institutionalLedgerAccounts}</dd>
             </div>
           </dl>
@@ -434,12 +422,12 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
         </h2>
         <ul className="mn-inst__attention">
           <li>
-            <span>Governed actions awaiting an independent checker</span>
+            <span>Waiting for approval</span>
             <StatusBadge
               tone={canSeePending && !pending.error && openActions > 0 ? 'warning' : 'neutral'}
             >
               {!canSeePending
-                ? 'not visible to this role'
+                ? 'hidden for your role'
                 : pending.error
                   ? 'unavailable'
                   : pending.loading && !pending.data
@@ -448,7 +436,7 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
             </StatusBadge>
           </li>
           <li>
-            <span>Unresolved attribution gaps for this institution</span>
+            <span>Agents not linked properly here</span>
             <StatusBadge
               tone={
                 canSeeAttribution && !gaps.error && (gaps.data?.length ?? 0) > 0
@@ -457,21 +445,21 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
               }
             >
               {!canSeeAttribution || gaps.error
-                ? 'not visible to this role'
+                ? 'hidden for your role'
                 : gaps.loading && !gaps.data
                   ? 'loading…'
                   : (gaps.data?.length ?? 0)}
             </StatusBadge>
           </li>
           <li>
-            <span>Platform-wide unresolved gaps reported by the resolver</span>
+            <span>Agents not linked to any institution</span>
             <StatusBadge
               tone={
                 canSeeAttribution && !gapSummary.error && platformGaps > 0 ? 'warning' : 'neutral'
               }
             >
               {!canSeeAttribution || gapSummary.error
-                ? 'not visible to this role'
+                ? 'hidden for your role'
                 : gapSummary.loading && !gapSummary.data
                   ? 'loading…'
                   : platformGaps}
@@ -485,10 +473,6 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
               .join(' · ')}
           </p>
         ) : null}
-        <p className="mn-inst__hint">
-          Gaps are reported, never filled: an agent is never attributed to the institution with the
-          most activity, the nearest reference or an aggregator relationship.
-        </p>
       </section>
     </div>
   );
@@ -657,7 +641,7 @@ const LifecycleTab: React.FC<{
     setExecuteError(null);
     setExecuteMessage(null);
     if (!executeForm.approvalId.trim()) {
-      setExecuteError('Select an approved lifecycle change to execute.');
+      setExecuteError('Choose the approved request to execute.');
       return;
     }
     if (!selectedApprovalIsExecutable) {
@@ -754,8 +738,7 @@ const LifecycleTab: React.FC<{
         ) : null}
         {institution.status !== 'APPROVED' && canRequest ? (
           <p className="mn-inst__hint">
-            Approval is a governed change: request it here, then a principal other than you must
-            decide it. Your own request can never be self-approved.
+            Ask here, then someone else approves it.
           </p>
         ) : null}
       </section>
@@ -763,23 +746,15 @@ const LifecycleTab: React.FC<{
       <section className="mn-inst__panel" aria-labelledby="mn-inst-pending">
         <div className="mn-inst__list-head">
           <h2 id="mn-inst-pending" className="mn-inst__panel-title">
-            Pending governed actions
-          </h2>
+            Waiting for approval
+        </h2>
           <Button variant="quiet" size="sm" onClick={pending.reload} disabled={pending.loading}>
             Refresh
           </Button>
         </div>
-        <p className="mn-inst__panel-note">
-          Requests whose payload carries this institution. Requester and checker must be different
-          principals, the checker must hold the approving function, and the approval is bound to the
-          request payload — execution with a different payload is refused.
-        </p>
+        <p className="mn-inst__panel-note">The person who asked cannot approve.</p>
         {!canCheck ? (
-          <p className="mn-inst__hint">
-            Approving requires <code>privileged:approve</code>, the action's approving function, the
-            configured checker role and an MFA-authenticated session — and the checker must not be
-            the requester.
-          </p>
+          
         ) : null}
         {pending.error ? (
           <Alert tone="danger" title="Pending actions unavailable">
@@ -789,8 +764,8 @@ const LifecycleTab: React.FC<{
           <LoadingState label="Loading pending actions…" rows={3} />
         ) : (pending.data ?? []).length === 0 ? (
           <EmptyState
-            title="No pending governed actions"
-            description="The pending-actions read completed successfully. No governed action with this institution as its subject is open."
+            title="Nothing is waiting"
+            description=""
           />
         ) : (
           <ScrollRegion
@@ -904,7 +879,7 @@ const LifecycleTab: React.FC<{
       {canManage ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-evidence">
           <h2 id="mn-inst-evidence" className="mn-inst__panel-title">
-            Record regulatory evidence
+            Add a licence or document
           </h2>
           <p className="mn-inst__panel-note">
             Records the reference supplied for verification. Recording evidence moves the
@@ -962,14 +937,13 @@ const LifecycleTab: React.FC<{
       {canRequest ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-request">
           <h2 id="mn-inst-request" className="mn-inst__panel-title">
-            Request a lifecycle change
+            Ask for a status change
           </h2>
           <p className="mn-inst__panel-note">
-            Creates a governed request. Nothing changes until an independent checker approves it and
-            the approved payload is executed.
+            Nothing changes until someone else approves it.
           </p>
           <form className="mn-inst__grid" onSubmit={submitRequest}>
-            <Field label="Target status" htmlFor="inst-request-target">
+            <Field label="New status" htmlFor="inst-request-target">
               <select
                 id="inst-request-target"
                 className="mn-input"
@@ -1025,18 +999,15 @@ const LifecycleTab: React.FC<{
       {canExecute ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-execute">
           <h2 id="mn-inst-execute" className="mn-inst__panel-title">
-            Execute an approved change
+            Put an approved change into use
           </h2>
           <p className="mn-inst__panel-note">
-            The target status and reason must match the approved request exactly. The approval is
-            bound to the request payload, so any difference is refused with <code>403</code> rather
-            than silently applied.
-          </p>
+            Use the same status and reason that were approved.</p>
           <form className="mn-inst__grid" onSubmit={submitExecute}>
             <Field
-              label="Approval id"
+              label="Approved request"
               htmlFor="inst-execute-approval"
-              hint="Approved lifecycle changes from the pending list above. Refresh that list if a checker has just approved one."
+              hint="Press Refresh above if it was just approved."
             >
               <select
                 id="inst-execute-approval"
@@ -1081,11 +1052,10 @@ const LifecycleTab: React.FC<{
               </p>
             ) : executableApprovals.length === 0 ? (
               <p className="mn-inst__hint">
-                No approved lifecycle change is available to execute. A requested change appears
-                here only after an independent checker approves it.
+                Nothing approved yet.
               </p>
             ) : null}
-            <Field label="Target status" htmlFor="inst-execute-target">
+            <Field label="New status" htmlFor="inst-execute-target">
               <select
                 id="inst-execute-target"
                 className="mn-input"
@@ -1198,8 +1168,8 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
           <LoadingState label="Loading audit events…" rows={4} />
         ) : (events.data ?? []).length === 0 ? (
           <EmptyState
-            title="No audit events"
-            description="The audit read completed successfully. No audit events recorded for this institution yet."
+            title="Nothing yet"
+            description=""
           />
         ) : (
           <ScrollRegion
@@ -1781,15 +1751,12 @@ const InstitutionKycLimitPolicyTab: React.FC<{
   return (
     <div className="mn-inst__stack">
       <section className="mn-inst__card" aria-label="Institutional KYC tier-limit policy">
-        <h3 className="mn-inst__card-title">Institutional KYC tier-limit policy</h3>
+        <h3 className="mn-inst__card-title">Limits for each KYC level</h3>
         <p className="mn-inst__hint">
-          Maps verified customer KYC tiers (<code>LEVEL_1</code>, <code>LEVEL_2</code>,{' '}
-          <code>LEVEL_3</code>) to institution-specific limit profiles. When active, these rules are
-          checked alongside rules from the existing resolved limit profile; this mapping does not
-          itself enable runtime enforcement.
+          Which limit profile customers of this institution get at each KYC level.
         </p>
         <p data-testid="institution-kyc-limit-lifecycle">
-          <strong>Institution policy lifecycle:</strong> {institutionPolicyRuntimeStatus}.
+          <strong>Status:</strong> {institutionPolicyRuntimeStatus}.
           {pendingProposalExists && currentVersion > 0
             ? ' A new proposal is pending separately from the latest approved version.'
             : ''}
@@ -1813,12 +1780,12 @@ const InstitutionKycLimitPolicyTab: React.FC<{
         {policyData && !policyState.loading && !policyState.error && (
           <>
             <p>
-              <strong>Latest approved version:</strong>{' '}
+              <strong>Approved version:</strong>{' '}
               {currentVersion > 0 ? `v${currentVersion}` : 'None'} ·{' '}
-              <strong>Runtime enforcement:</strong>{' '}
+              <strong>In force:</strong>{' '}
               {policyData.enforcementActivationEnabled
-                ? 'Enabled by deployment configuration'
-                : 'Inactive by deployment configuration'}
+                ? 'Yes'
+                : 'No, switched off'}
             </p>
             {effectivePolicy ? (
               <>
@@ -1830,10 +1797,6 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                     ? ` until ${effectivePolicy.definition.effectiveUntil}`
                     : ' with no scheduled end'}
                   .
-                </p>
-                <p className="mn-inst__hint">
-                  An approved version is usable only during its effective interval. A mapping does
-                  not switch runtime enforcement on; that remains a separate deployment setting.
                 </p>
                 {effectivePolicy.definition.mappings.length > 0 && (
                   <ul aria-label="Effective tier profile mappings">
@@ -2003,7 +1966,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
       ) : null}
 
       <section className="mn-inst__card" aria-label="Propose KYC tier-limit policy">
-        <h3 className="mn-inst__card-title">Propose tier-limit mapping</h3>
+        <h3 className="mn-inst__card-title">Change the limits</h3>
         {limitProfilesState.loading && (
           <LoadingState label="Loading active configured limit profiles…" rows={2} />
         )}
@@ -2118,7 +2081,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             </select>
             {renderSelectedProfileRules('LEVEL_3')}
           </Field>
-          <Field label="Effective from (canonical ISO-8601)" htmlFor="kyc-limit-effective">
+          <Field label="Starts (for example 2027-01-01T00:00:00.000Z)" htmlFor="kyc-limit-effective">
             <input
               id="kyc-limit-effective"
               aria-label="Tier policy effective from"
@@ -2128,7 +2091,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               required
             />
           </Field>
-          <Field label="Effective until (optional ISO-8601)" htmlFor="kyc-limit-effective-until">
+          <Field label="Ends (optional)" htmlFor="kyc-limit-effective-until">
             <input
               id="kyc-limit-effective-until"
               aria-label="Tier policy effective until"
@@ -2165,7 +2128,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
       </section>
 
       <section className="mn-inst__card" aria-label="KYC tier-limit proposals">
-        <h3 className="mn-inst__card-title">Policy proposals</h3>
+        <h3 className="mn-inst__card-title">Changes waiting for approval</h3>
         {proposalsState.loading && <LoadingState label="Loading policy proposals…" rows={2} />}
         {proposalsState.error && (
           <Alert tone="danger" title="Policy proposals unavailable">
@@ -2176,8 +2139,8 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           !proposalsState.error &&
           (proposalsState.data ?? []).length === 0 && (
             <EmptyState
-              title="No policy proposals"
-              description="The proposals read completed successfully. No KYC tier-limit policy proposals."
+              title="Nothing is waiting"
+              description=""
             />
           )}
         {!proposalsState.loading &&
