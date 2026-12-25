@@ -81,8 +81,8 @@ export function AgentFundingDenied({
             <h3 className="mn-fdeny__label">Why, and what the owner must decide</h3>
             <p className="mn-fdeny__body">
               The maker split is a recorded product decision, not a UI omission. Two honest options
-              exist and the owner should choose one: grant the maker function to Finance Preparer, or
-              keep the job with Agent Network Manager and stop describing the maker as “Finance”.
+              exist and the owner should choose one: grant the maker function to Finance Preparer,
+              or keep the job with Agent Network Manager and stop describing the maker as “Finance”.
               Leaving the menu item reachable is the only option that is not honest.
             </p>
             <div className="mn-fdeny__actions">
@@ -102,7 +102,10 @@ export function AgentFundingDenied({
           <h3 className="mn-fdeny__label">What your role can do</h3>
           <ul className="mn-fdeny__caps">
             {heldCapabilities.map((line) => (
-              <li key={line.label} className={line.held ? 'mn-fdeny__cap' : 'mn-fdeny__cap mn-fdeny__cap--no'}>
+              <li
+                key={line.label}
+                className={line.held ? 'mn-fdeny__cap' : 'mn-fdeny__cap mn-fdeny__cap--no'}
+              >
                 <span aria-hidden="true">{line.held ? '✓' : '✕'}</span>
                 <span>{line.label}</span>
               </li>
@@ -131,15 +134,26 @@ export function capabilitiesFromScopes(scopes: readonly string[]): RoleCapabilit
     { label: 'Ledger explorer — read journals, request reversals', held: has('ledger.view') },
     {
       label: 'Fee, commission, reward and product rules — prepare',
-      held: hasAny('fee_rule.manage', 'commission_rule.manage', 'reward_rule.manage', 'product.manage'),
+      held: hasAny(
+        'fee_rule.manage',
+        'commission_rule.manage',
+        'reward_rule.manage',
+        'product.manage',
+      ),
     },
     {
       label: 'Limit catalogue and limit assignments',
       held: hasAny('limit.manage', 'limit.assign', 'agent.assign_limit'),
     },
-    { label: 'Institution attribution — prepare', held: hasAny('institution.attribution.manage', 'institution.manage') },
+    {
+      label: 'Institution attribution — prepare',
+      held: hasAny('institution.attribution.manage', 'institution.manage'),
+    },
     { label: 'Agent funding — initiate', held: hasAny('agent.fund', 'agent.defund') },
-    { label: 'Agent funding — approve', held: hasAny('privileged:approve') && hasAny('agent.fund', 'agent.defund') },
+    {
+      label: 'Agent funding — approve',
+      held: hasAny('privileged:approve') && hasAny('agent.fund', 'agent.defund'),
+    },
     { label: 'Approve your own proposals', held: false },
   ];
 }

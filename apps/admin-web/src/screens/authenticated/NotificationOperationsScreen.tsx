@@ -23,6 +23,7 @@ import {
 } from '../../services/arena4-operations-api';
 import { useAuthStore } from '../../store/auth-store';
 import './arena4-operations.css';
+import { lagosDateTime } from '../../utils/display-time';
 
 /**
  * ARENA 4 — Notification Operations.
@@ -61,7 +62,7 @@ const emptyFilters = (): Filters => ({ status: '', channel: '', search: '', from
 function formatStamp(value: unknown): string {
   if (typeof value !== 'string' && typeof value !== 'number') return 'not recorded';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'not recorded' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? 'not recorded' : lagosDateTime(date);
 }
 
 /**
@@ -390,12 +391,10 @@ const NotificationOperationsWorkspace: React.FC<{
         <>
           <p className="a4-ops__muted" data-testid="a4-summary-generated-at">
             Aggregates computed{' '}
-            {summary.generatedAt
-              ? new Date(summary.generatedAt).toLocaleString()
-              : 'without a reported time'}{' '}
-            · window {summary.window.hours}h from {new Date(summary.window.from).toLocaleString()}
-            {summary.window.to ? ` to ${new Date(summary.window.to).toLocaleString()}` : ''} · these
-            counts are for the summary window only and do not describe the filtered table below.
+            {summary.generatedAt ? lagosDateTime(summary.generatedAt) : 'without a reported time'} ·
+            window {summary.window.hours}h from {lagosDateTime(summary.window.from)}
+            {summary.window.to ? ` to ${lagosDateTime(summary.window.to)}` : ''} · these counts are
+            for the summary window only and do not describe the filtered table below.
           </p>
 
           <div className="a4-ops__grid">
@@ -419,7 +418,7 @@ const NotificationOperationsWorkspace: React.FC<{
               <p className="a4-ops__muted">
                 Next scheduled retry:{' '}
                 {summary.retryBacklog.nextScheduledRetryAt
-                  ? new Date(summary.retryBacklog.nextScheduledRetryAt).toLocaleString()
+                  ? lagosDateTime(summary.retryBacklog.nextScheduledRetryAt)
                   : 'none scheduled'}
               </p>
             </div>
@@ -475,7 +474,7 @@ const NotificationOperationsWorkspace: React.FC<{
                     <tr key={row.errorCode}>
                       <td>{row.errorCode}</td>
                       <td>{row.count}</td>
-                      <td>{row.lastSeenAt ? new Date(row.lastSeenAt).toLocaleString() : '—'}</td>
+                      <td>{row.lastSeenAt ? lagosDateTime(row.lastSeenAt) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -697,12 +696,8 @@ const NotificationOperationsWorkspace: React.FC<{
                     <td>{attempt.attemptNumber}</td>
                     <td>{attempt.status}</td>
                     <td>{attempt.reason ?? '—'}</td>
-                    <td>
-                      {attempt.claimedAt ? new Date(attempt.claimedAt).toLocaleString() : '—'}
-                    </td>
-                    <td>
-                      {attempt.finishedAt ? new Date(attempt.finishedAt).toLocaleString() : '—'}
-                    </td>
+                    <td>{attempt.claimedAt ? lagosDateTime(attempt.claimedAt) : '—'}</td>
+                    <td>{attempt.finishedAt ? lagosDateTime(attempt.finishedAt) : '—'}</td>
                   </tr>
                 ))}
                 {detail.attempts.length === 0 ? (

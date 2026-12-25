@@ -18,6 +18,7 @@ import {
 } from '../services/banking-credential-api';
 import './banking-credential-settings.css';
 import '../screens/authenticated/commercial-config.css';
+import { lagosDateTime } from '../utils/display-time';
 
 /**
  * Monnify Banking credential profiles — Sandbox and Live, side by side.
@@ -92,17 +93,17 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
 
   const canPropose = Boolean(
     principal &&
-      principal.assuranceLevel === 'MFA' &&
-      !principal.readOnlyPrincipal &&
-      principal.scopes.includes('banking.provider.propose') &&
-      (principal.roles.includes('SUPER_ADMIN') || principal.roles.includes('FINANCE_PREPARER')),
+    principal.assuranceLevel === 'MFA' &&
+    !principal.readOnlyPrincipal &&
+    principal.scopes.includes('banking.provider.propose') &&
+    (principal.roles.includes('SUPER_ADMIN') || principal.roles.includes('FINANCE_PREPARER')),
   );
   const canApprove = Boolean(
     principal &&
-      principal.assuranceLevel === 'MFA' &&
-      !principal.readOnlyPrincipal &&
-      principal.scopes.includes('banking.provider.approve') &&
-      principal.roles.includes('FINANCE_CONTROLLER'),
+    principal.assuranceLevel === 'MFA' &&
+    !principal.readOnlyPrincipal &&
+    principal.scopes.includes('banking.provider.approve') &&
+    principal.roles.includes('FINANCE_CONTROLLER'),
   );
   const unsavedSecret = ENVIRONMENTS.some((environment) => {
     const draft = drafts[environment];
@@ -466,11 +467,7 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                     </div>
                     <div>
                       <dt>Last approved change</dt>
-                      <dd>
-                        {profile?.updatedAt
-                          ? new Date(profile.updatedAt).toLocaleString()
-                          : 'never'}
-                      </dd>
+                      <dd>{profile?.updatedAt ? lagosDateTime(profile.updatedAt) : 'never'}</dd>
                     </div>
                   </dl>
 
@@ -640,7 +637,7 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                     <p className="banking-credential-settings__muted">
                       {proposal.reason} · maker {proposal.makerId}
                       {proposal.checkerId ? ` · checker ${proposal.checkerId}` : ''} ·{' '}
-                      {new Date(proposal.createdAt).toLocaleString()}
+                      {lagosDateTime(proposal.createdAt)}
                     </p>
                     {proposal.state === 'REQUESTED' ? (
                       <div className="banking-credential-card__actions">

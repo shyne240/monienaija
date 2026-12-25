@@ -213,9 +213,9 @@ const DashboardWorkspace: React.FC<DashboardScreenProps> = ({
                 different — and wrong — fact. The renderer fetches nothing for a restricted widget.
               */}
               <WidgetRenderer
-                widget={
-                  dashboard!.widgets.find((widget) => widget.widgetKey === 'notification-delivery-exceptions')!
-                }
+                widget={dashboard!.widgets.find(
+                  (widget) => widget.widgetKey === 'notification-delivery-exceptions',
+                )!}
                 onOpenView={openView}
                 canOpenView={canOpenView}
               />
@@ -273,11 +273,7 @@ const DashboardWorkspace: React.FC<DashboardScreenProps> = ({
             .filter((widget) => widget.widgetKey !== 'notification-delivery-exceptions')
             .map((widget) => (
               <div className="one-dashboard-widget" key={widget.widgetKey}>
-                <WidgetRenderer
-                  widget={widget}
-                  onOpenView={openView}
-                  canOpenView={canOpenView}
-                />
+                <WidgetRenderer widget={widget} onOpenView={openView} canOpenView={canOpenView} />
               </div>
             ))}
           {!dashboard.widgets.length && (

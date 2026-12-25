@@ -105,9 +105,9 @@ export const SuperAdminRecoveryScreen: React.FC<{
   const principalId = principal?.principalId ?? '';
   const canExecute = Boolean(
     canView &&
-      principal?.roles.includes('ADMINISTRATOR') &&
-      principal.assuranceLevel === 'MFA' &&
-      !principal.readOnlyPrincipal,
+    principal?.roles.includes('ADMINISTRATOR') &&
+    principal.assuranceLevel === 'MFA' &&
+    !principal.readOnlyPrincipal,
   );
   return (
     <RecoveryWorkspace

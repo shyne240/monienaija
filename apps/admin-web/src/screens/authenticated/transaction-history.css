@@ -1,13 +1,11 @@
 .th-workspace {
-  padding: 28px;
-  max-width: 1600px;
   color: var(--mn-text-primary, #132b25);
   font-family: var(--mn-font-sans);
 }
-.th-workspace button,
+.th-workspace button:not(.mn-btn),
 .th-workspace input,
 .th-workspace select,
-.th-detail button {
+.th-detail button:not(.mn-btn) {
   font: inherit;
   border: 1px solid #cddbd4;
   border-radius: 7px;
@@ -15,7 +13,7 @@
   background: white;
   color: #173b2d;
 }
-.th-workspace button {
+.th-workspace button:not(.mn-btn) {
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
@@ -381,4 +379,189 @@
     grid-column: 1 !important;
     grid-row: auto !important;
   }
+}
+
+/* ---- Search row, results and one transaction ---- */
+.th-search {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px 12px;
+  align-items: end;
+  padding: 18px 20px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: 12px;
+  background: var(--mn-surface-raised);
+}
+.th-search label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--mn-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.th-search :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}
+.th-search__actions {
+  display: flex;
+  gap: 8px;
+}
+.th-search__actions button {
+  min-height: 42px;
+}
+.th-search__actions {
+  grid-column: -2 / -1;
+  justify-content: flex-end;
+}
+.th-search__ranges {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -2;
+  gap: 8px;
+}
+.th-workspace .th-search__ranges button {
+  padding: 7px 13px;
+  border-color: var(--mn-border-subtle);
+  border-radius: 999px;
+  color: var(--mn-text-secondary);
+}
+.th-workspace .th-search__ranges button[aria-pressed='true'] {
+  border-color: var(--mn-selected-indicator);
+  background: var(--mn-selected-soft);
+  color: var(--mn-selected-text);
+}
+.th-search__problem {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--mn-action-danger);
+  font-size: 13px;
+}
+@media (max-width: 1180px) {
+  .th-search {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .th-search {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px;
+  }
+  .th-search :is(.th-search__wide, .th-search__ranges, .th-search__actions) {
+    grid-column: 1 / -1;
+  }
+}
+.th-export-message {
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: var(--mn-surface-mint);
+  font-size: 13px;
+}
+.mn-shell__content .th-card {
+  margin-top: 16px;
+  padding: 20px;
+  border-color: var(--mn-border-subtle);
+  box-shadow: none;
+}
+.th-table :is(td, .th-summary__ends) small,
+.th-summary__ends small {
+  display: block;
+  margin-top: 2px;
+  color: var(--mn-text-secondary);
+  font-size: 12px;
+}
+.mn-shell__content .th-table .th-amount {
+  text-align: right;
+}
+.th-open {
+  text-align: right;
+}
+.th-summary {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-bottom: 18px;
+}
+.th-detail .th-summary p {
+  margin: 0;
+}
+.th-summary__type {
+  color: var(--mn-text-secondary);
+  font-size: 13px;
+}
+.th-summary__amount {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.th-summary__ends {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 6px 0;
+  padding: 14px 16px;
+  border: 1px solid #cfe3d6;
+  border-radius: 10px;
+  background: #e9f4ec;
+}
+.th-summary__ends div > span:first-child {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--mn-text-secondary);
+  font-size: 12px;
+}
+.th-detail dl.th-facts {
+  display: block;
+  margin: 0;
+  border-top: 1px solid var(--mn-border-subtle);
+}
+.th-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--mn-border-subtle);
+}
+.th-detail .th-facts dt {
+  margin: 0;
+  color: var(--mn-text-secondary);
+  font-size: 13px;
+  text-transform: none;
+}
+.th-detail .th-facts dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.th-journals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.mn-shell__content .th-detail section.th-summary,
+.th-detail section.th-summary {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+
+.mn-shell__content .th-table td {
+  white-space: normal;
+}
+.mn-shell__content .th-table :is(.th-date, .th-amount, .th-open) {
+  white-space: nowrap;
+}
+.th-table td code {
+  overflow-wrap: anywhere;
 }

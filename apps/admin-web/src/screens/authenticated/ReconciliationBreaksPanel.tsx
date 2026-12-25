@@ -13,6 +13,7 @@ import {
   LoadingState,
   ValidationState,
 } from '../../design-system/workflow-states';
+import { lagosDateTime } from '../../utils/display-time';
 
 export interface ReconciliationBreaksPanelProps {
   /** Open the ledger journal behind an internal break. */
@@ -530,7 +531,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                 <p style={styles.sourceDetail}>{item.detail}</p>
                 <p style={styles.sourceMeta}>
                   {item.evidenceKind}
-                  {item.checkedAt ? ` · checked ${new Date(item.checkedAt).toLocaleString()}` : ''}
+                  {item.checkedAt ? ` · checked ${lagosDateTime(item.checkedAt)}` : ''}
                   {item.providerKeys.length > 0 ? ` · ${item.providerKeys.join(', ')}` : ''}
                 </p>
               </article>
@@ -594,7 +595,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                       <code>{check.name}</code> · {check.label}
                     </td>
                     <td style={styles.td}>{check.status}</td>
-                    <td style={styles.td}>{new Date(check.checkedAt).toLocaleString()}</td>
+                    <td style={styles.td}>{lagosDateTime(check.checkedAt)}</td>
                     <td style={styles.td}>{check.detail}</td>
                   </tr>
                 ))}
@@ -659,7 +660,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                         >
                           {breaker.detail}
                           <div style={styles.rowSub}>
-                            Checked {new Date(breaker.checkedAt).toLocaleString()}
+                            Checked {lagosDateTime(breaker.checkedAt)}
                             {breaker.run
                               ? ` · ${breaker.run.providerKey}/${breaker.run.environment} run ${breaker.run.state}`
                               : ''}

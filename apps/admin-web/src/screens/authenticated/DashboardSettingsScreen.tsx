@@ -91,11 +91,11 @@ const DashboardSettingsWorkspace: React.FC<{
   const [confirmRole, setConfirmRole] = useState<string | null>(null);
   const guard = Boolean(
     savingRole ||
-      confirmRole ||
-      Object.keys(needsReview).length ||
-      Object.keys(uncertainRoles).length ||
-      Object.keys(pendingTemplateByRole).length ||
-      Object.values(reasonByRole).some((value) => value.trim()),
+    confirmRole ||
+    Object.keys(needsReview).length ||
+    Object.keys(uncertainRoles).length ||
+    Object.keys(pendingTemplateByRole).length ||
+    Object.values(reasonByRole).some((value) => value.trim()),
   );
   useEffect(() => {
     onDashboardGuardChange?.(guard, Boolean(savingRole));
@@ -362,7 +362,7 @@ const DashboardSettingsWorkspace: React.FC<{
     <div className="mn-operational mn-dashboard-settings" style={styles.container}>
       <div style={styles.header}>
         <PageHeader
-        breadcrumb={['Overview', 'Dashboard Settings']}
+          breadcrumb={['Overview', 'Dashboard Settings']}
           eyebrow="WORKFORCE CONFIGURATION"
           title="Dashboard Settings"
           description="Review templates and role assignments."

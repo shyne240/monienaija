@@ -27,14 +27,24 @@ const ROWS: readonly AudienceRow[] = [
     control: 'Open a customer in Customer 360 to preview and confirm one message',
     enabled: true,
   },
-  { audience: 'Agent', state: 'Push client/source integration open', control: 'Not enabled', enabled: false },
+  {
+    audience: 'Agent',
+    state: 'Push client/source integration open',
+    control: 'Not enabled',
+    enabled: false,
+  },
   {
     audience: 'Staff',
     state: 'WebAuthn registration closed pending implementation',
     control: 'Not enabled',
     enabled: false,
   },
-  { audience: 'Groups / bulk', state: 'Disabled · no approved audience model', control: 'Not enabled', enabled: false },
+  {
+    audience: 'Groups / bulk',
+    state: 'Disabled · no approved audience model',
+    control: 'Not enabled',
+    enabled: false,
+  },
 ];
 
 const PRESERVES: readonly [string, string][] = [
@@ -52,7 +62,10 @@ export const NotificationAudienceStatus: React.FC = () => (
     aria-label="Customer, Agent and staff messaging"
     style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }}
   >
-    <section aria-label="Delivery and authority status" style={{ border: '1px solid #dde7e2', borderRadius: 8, padding: 16, background: '#fff' }}>
+    <section
+      aria-label="Delivery and authority status"
+      style={{ border: '1px solid #dde7e2', borderRadius: 8, padding: 16, background: '#fff' }}
+    >
       <h3 style={{ margin: '0 0 4px', fontSize: 18 }}>Delivery and authority status</h3>
       <p style={{ margin: '0 0 12px', color: '#4b5b55', fontSize: 13 }}>
         The target audience is a requirement, not a claim that all channels are integrated.
@@ -60,14 +73,24 @@ export const NotificationAudienceStatus: React.FC = () => (
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
         <thead>
           <tr style={{ background: '#f0f5f2', textAlign: 'left' }}>
-            <th scope="col" style={{ padding: '8px 10px' }}>Audience</th>
-            <th scope="col" style={{ padding: '8px 10px' }}>Design / contract state</th>
-            <th scope="col" style={{ padding: '8px 10px' }}>Control</th>
+            <th scope="col" style={{ padding: '8px 10px' }}>
+              Audience
+            </th>
+            <th scope="col" style={{ padding: '8px 10px' }}>
+              Design / contract state
+            </th>
+            <th scope="col" style={{ padding: '8px 10px' }}>
+              Control
+            </th>
           </tr>
         </thead>
         <tbody>
           {ROWS.map((row) => (
-            <tr key={row.audience} data-testid={`notif-audience-${row.audience.replace(/[^a-z]+/gi, '-').toLowerCase()}`} style={{ borderTop: '1px solid #e6eeea' }}>
+            <tr
+              key={row.audience}
+              data-testid={`notif-audience-${row.audience.replace(/[^a-z]+/gi, '-').toLowerCase()}`}
+              style={{ borderTop: '1px solid #e6eeea' }}
+            >
               <td style={{ padding: '10px' }}>{row.audience}</td>
               <td style={{ padding: '10px' }}>{row.state}</td>
               <td style={{ padding: '10px', color: row.enabled ? '#1f3b33' : '#6b7a74' }}>
@@ -77,14 +100,42 @@ export const NotificationAudienceStatus: React.FC = () => (
           ))}
         </tbody>
       </table>
-      <div role="note" style={{ marginTop: 14, padding: 12, background: '#fdf7e2', border: '1px solid #e8d9a0', borderRadius: 6, fontSize: 13 }}>
-        <strong>No capability grant in the design.</strong> Agent and staff send functions, staff registration and bulk
-        remain disabled until their approved implementations and acceptance exist.
+      <div
+        role="note"
+        style={{
+          marginTop: 14,
+          padding: 12,
+          background: '#fdf7e2',
+          border: '1px solid #e8d9a0',
+          borderRadius: 6,
+          fontSize: 13,
+        }}
+      >
+        <strong>No capability grant in the design.</strong> Agent and staff send functions, staff
+        registration and bulk remain disabled until their approved implementations and acceptance
+        exist.
       </div>
     </section>
-    <aside aria-label="What this preserves" style={{ border: '1px solid #dde7e2', borderRadius: 8, padding: 16, background: '#fff', alignSelf: 'start' }}>
+    <aside
+      aria-label="What this preserves"
+      style={{
+        border: '1px solid #dde7e2',
+        borderRadius: 8,
+        padding: 16,
+        background: '#fff',
+        alignSelf: 'start',
+      }}
+    >
       <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>What this preserves</h3>
-      <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '8px 12px', fontSize: 13 }}>
+      <dl
+        style={{
+          margin: 0,
+          display: 'grid',
+          gridTemplateColumns: 'auto 1fr',
+          gap: '8px 12px',
+          fontSize: 13,
+        }}
+      >
         {PRESERVES.map(([k, v]) => (
           <React.Fragment key={k}>
             <dt style={{ color: '#6b7a74' }}>{k}</dt>

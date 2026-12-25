@@ -425,100 +425,96 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                 >
                   Back to edit
                 </Button>
-                <Button
-                  variant="primary"
-                  disabled={saving}
-                  onClick={() => void confirmRegister()}
-                >
+                <Button variant="primary" disabled={saving} onClick={() => void confirmRegister()}>
                   {saving ? 'Registering…' : 'Confirm registration'}
                 </Button>
               </div>
             </div>
           ) : (
-          <form className="mn-inst__grid" onSubmit={submit}>
-            <Field label="Reference" htmlFor="inst-reference">
-              <input
-                id="inst-reference"
-                className="mn-input"
-                value={form.reference}
-                maxLength={64}
-                onChange={(event) => setForm({ ...form, reference: event.target.value })}
-                required
-              />
-            </Field>
-            <Field label="Code" htmlFor="inst-code" hint="Uppercase short code, unique.">
-              <input
-                id="inst-code"
-                className="mn-input"
-                value={form.code}
-                maxLength={32}
-                onChange={(event) => setForm({ ...form, code: event.target.value })}
-                required
-              />
-            </Field>
-            <Field label="Legal name" htmlFor="inst-legal-name">
-              <input
-                id="inst-legal-name"
-                className="mn-input"
-                value={form.legalName}
-                maxLength={200}
-                onChange={(event) => setForm({ ...form, legalName: event.target.value })}
-                required
-              />
-            </Field>
-            <Field label="Display name (optional)" htmlFor="inst-display-name">
-              <input
-                id="inst-display-name"
-                className="mn-input"
-                value={form.displayName}
-                maxLength={200}
-                onChange={(event) => setForm({ ...form, displayName: event.target.value })}
-              />
-            </Field>
-            <Field label="Institution type" htmlFor="inst-type">
-              <select
-                id="inst-type"
-                className="mn-input"
-                value={form.institutionType}
-                onChange={(event) =>
-                  setForm({ ...form, institutionType: event.target.value as InstitutionType })
-                }
+            <form className="mn-inst__grid" onSubmit={submit}>
+              <Field label="Reference" htmlFor="inst-reference">
+                <input
+                  id="inst-reference"
+                  className="mn-input"
+                  value={form.reference}
+                  maxLength={64}
+                  onChange={(event) => setForm({ ...form, reference: event.target.value })}
+                  required
+                />
+              </Field>
+              <Field label="Code" htmlFor="inst-code" hint="Uppercase short code, unique.">
+                <input
+                  id="inst-code"
+                  className="mn-input"
+                  value={form.code}
+                  maxLength={32}
+                  onChange={(event) => setForm({ ...form, code: event.target.value })}
+                  required
+                />
+              </Field>
+              <Field label="Legal name" htmlFor="inst-legal-name">
+                <input
+                  id="inst-legal-name"
+                  className="mn-input"
+                  value={form.legalName}
+                  maxLength={200}
+                  onChange={(event) => setForm({ ...form, legalName: event.target.value })}
+                  required
+                />
+              </Field>
+              <Field label="Display name (optional)" htmlFor="inst-display-name">
+                <input
+                  id="inst-display-name"
+                  className="mn-input"
+                  value={form.displayName}
+                  maxLength={200}
+                  onChange={(event) => setForm({ ...form, displayName: event.target.value })}
+                />
+              </Field>
+              <Field label="Institution type" htmlFor="inst-type">
+                <select
+                  id="inst-type"
+                  className="mn-input"
+                  value={form.institutionType}
+                  onChange={(event) =>
+                    setForm({ ...form, institutionType: event.target.value as InstitutionType })
+                  }
+                >
+                  {INSTITUTION_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type.replace(/_/g, ' ')}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Regulator (optional)" htmlFor="inst-regulator">
+                <input
+                  id="inst-regulator"
+                  className="mn-input"
+                  value={form.regulatorName}
+                  maxLength={120}
+                  onChange={(event) => setForm({ ...form, regulatorName: event.target.value })}
+                />
+              </Field>
+              <Field
+                label="Licence reference (optional)"
+                htmlFor="inst-licence"
+                hint="Recorded as unverified evidence. It never activates the institution."
               >
-                {INSTITUTION_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Regulator (optional)" htmlFor="inst-regulator">
-              <input
-                id="inst-regulator"
-                className="mn-input"
-                value={form.regulatorName}
-                maxLength={120}
-                onChange={(event) => setForm({ ...form, regulatorName: event.target.value })}
-              />
-            </Field>
-            <Field
-              label="Licence reference (optional)"
-              htmlFor="inst-licence"
-              hint="Recorded as unverified evidence. It never activates the institution."
-            >
-              <input
-                id="inst-licence"
-                className="mn-input"
-                value={form.licenceReference}
-                maxLength={120}
-                onChange={(event) => setForm({ ...form, licenceReference: event.target.value })}
-              />
-            </Field>
-            <div className="mn-inst__form-actions">
-              <Button type="submit" variant="primary" disabled={saving}>
-                Review registration
-              </Button>
-            </div>
-          </form>
+                <input
+                  id="inst-licence"
+                  className="mn-input"
+                  value={form.licenceReference}
+                  maxLength={120}
+                  onChange={(event) => setForm({ ...form, licenceReference: event.target.value })}
+                />
+              </Field>
+              <div className="mn-inst__form-actions">
+                <Button type="submit" variant="primary" disabled={saving}>
+                  Review registration
+                </Button>
+              </div>
+            </form>
           )}
           {formError ? (
             <Alert tone="danger" title="Registration failed">

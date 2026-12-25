@@ -8,6 +8,8 @@ import { useAuthStore } from '../../store/auth-store';
 import { formatMinorUnits } from '../../utils/financial-display';
 import { ReconciliationBreaksPanel } from './ReconciliationBreaksPanel';
 import { SettlementReportReconciliationPanel } from './SettlementReportReconciliationPanel';
+import { lagosDateTime } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
 
 interface ReconciliationCheck {
   name: string;
@@ -367,7 +369,7 @@ const ReconciliationWorkspace: React.FC<{
     if (!canView) return;
     const id = (targetAccountId ?? accountActivityId).trim();
     if (!id) {
-      setActivityError('Ledger Account UUID is required.');
+      setActivityError('Choose a ledger account first.');
       return;
     }
     const request = ++generations.current.activity;
@@ -490,9 +492,7 @@ const ReconciliationWorkspace: React.FC<{
                 </div>
                 <div style={styles.metaRow}>
                   <span style={styles.metaLabel}>Audited At:</span>
-                  <span style={styles.metaValue}>
-                    {new Date(report.generatedAt).toLocaleString()}
-                  </span>
+                  <span style={styles.metaValue}>{lagosDateTime(report.generatedAt)}</span>
                 </div>
                 <div style={styles.metaRow}>
                   <span style={styles.metaLabel}>Bindings Checked:</span>
@@ -614,9 +614,7 @@ const ReconciliationWorkspace: React.FC<{
                   </div>
                   <div style={styles.metaRow}>
                     <span style={styles.metaLabel}>Generated At:</span>
-                    <span style={styles.metaValue}>
-                      {new Date(tbReport.generatedAt).toLocaleString()}
-                    </span>
+                    <span style={styles.metaValue}>{lagosDateTime(tbReport.generatedAt)}</span>
                   </div>
                 </div>
 
@@ -767,9 +765,7 @@ const ReconciliationWorkspace: React.FC<{
               establish external settlement.
             </p>
           )}
-          {financeReport && (
-            <p>Report generated at: {new Date(financeReport.generatedAt).toLocaleString()}</p>
-          )}
+          {financeReport && <p>Report generated at: {lagosDateTime(financeReport.generatedAt)}</p>}
 
           {financeReport && (
             <div style={styles.resultsGrid} data-testid="finance-verification-summary">
@@ -852,22 +848,15 @@ const ReconciliationWorkspace: React.FC<{
                 marginBottom: 12,
               }}
             >
-              <input
-                aria-label="Ledger Account UUID"
+              <RecordPicker
+                kind="ledgerAccount"
                 disabled={activityLoading}
-                placeholder="Ledger Account UUID"
                 value={accountActivityId}
-                onChange={(e) => {
+                onChange={(id) => {
                   generations.current.activity += 1;
-                  setAccountActivityId(e.target.value);
+                  setAccountActivityId(id);
                   setAccountActivityRows(null);
                   setActivityError('');
-                }}
-                style={{
-                  flex: '1 1 260px',
-                  padding: '8px 10px',
-                  borderRadius: 6,
-                  border: '1px solid #CBD5E1',
                 }}
               />
               <button
@@ -926,9 +915,7 @@ const ReconciliationWorkspace: React.FC<{
                             {formatMinorUnits(row.balanceMinor, row.currency)}
                           </td>
                           <td style={styles.td}>
-                            {row.lastActivityAt
-                              ? new Date(row.lastActivityAt).toLocaleString()
-                              : '—'}
+                            {row.lastActivityAt ? lagosDateTime(row.lastActivityAt) : '—'}
                           </td>
                         </tr>
                       ))}

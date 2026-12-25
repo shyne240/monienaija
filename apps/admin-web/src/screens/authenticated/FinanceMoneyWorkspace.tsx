@@ -48,10 +48,10 @@ export const FinanceMoneyWorkspace: React.FC<FinanceMoneyWorkspaceProps> = ({
   const { principal } = useAuthStore();
   const canTrace = Boolean(
     principal &&
-      typeof principal === 'object' &&
-      ['OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
-      Array.isArray(principal.scopes) &&
-      principal.scopes.includes('transaction.view'),
+    typeof principal === 'object' &&
+    ['OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
+    Array.isArray(principal.scopes) &&
+    principal.scopes.includes('transaction.view'),
   );
   const deepLinkId =
     typeof initialTransactionId === 'string' && initialTransactionId.trim()
@@ -67,19 +67,16 @@ export const FinanceMoneyWorkspace: React.FC<FinanceMoneyWorkspaceProps> = ({
   const tab: FinanceMoneyTab = canTrace ? selectedTab : 'history';
 
   const tabs: Array<{ key: FinanceMoneyTab; label: string }> = [
-    { key: 'history', label: 'History list' },
-    { key: 'trace', label: 'Transaction trace' },
-    { key: 'cashToCash', label: 'Cash-to-Cash' },
+    { key: 'history', label: 'All transactions' },
+    { key: 'cashToCash', label: 'Cash to cash' },
+    // Reached from a case or a journal that names one transaction; nobody has to type its ID.
+    ...(deepLinkId ? [{ key: 'trace' as const, label: 'Linked transaction' }] : []),
   ];
 
   return (
     <div className="fin-money-workspace">
       {canTrace && (
-        <div
-          className="fin-money-workspace__tabs"
-          role="tablist"
-          aria-label="Money movement workspaces"
-        >
+        <div className="fin-money-workspace__tabs" role="tablist" aria-label="Transactions">
           {tabs.map((entry) => (
             <button
               key={entry.key}

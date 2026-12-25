@@ -20,6 +20,7 @@ import {
 } from '../../services/arena4-operations-api';
 import { useAuthStore } from '../../store/auth-store';
 import './arena4-operations.css';
+import { lagosDateTime } from '../../utils/display-time';
 
 /**
  * ARENA 4 — Operational Audit inspection (read-only).
@@ -388,7 +389,7 @@ const AuditInspectionWorkspace: React.FC = () => {
         {applied.correlationId ? `correlation ${applied.correlationId}` : 'any correlation'} ·{' '}
         {applied.outcome || 'any outcome'} ·{' '}
         {applied.from || applied.to
-          ? `${applied.from ? new Date(applied.from).toLocaleString() : 'beginning'} → ${applied.to ? new Date(applied.to).toLocaleString() : 'now'}`
+          ? `${applied.from ? lagosDateTime(applied.from) : 'beginning'} → ${applied.to ? lagosDateTime(applied.to) : 'now'}`
           : 'no time window'}
         {applied.institutionId ? ` · institution ${applied.institutionId}` : ''}
       </p>
@@ -475,7 +476,7 @@ const AuditInspectionWorkspace: React.FC = () => {
                       <td>{approval.status}</td>
                       <td>{approval.requesterPrincipalId}</td>
                       <td>{approval.approvedBy ?? '—'}</td>
-                      <td>{new Date(approval.requestedAt).toLocaleString()}</td>
+                      <td>{lagosDateTime(approval.requestedAt)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -491,7 +492,7 @@ const AuditInspectionWorkspace: React.FC = () => {
               <ul>
                 {detail.relatedEvents.map((event) => (
                   <li key={event.id}>
-                    {new Date(event.occurredAt).toLocaleString()} · {event.actor} · {event.action} ·{' '}
+                    {lagosDateTime(event.occurredAt)} · {event.actor} · {event.action} ·{' '}
                     {event.outcome}
                   </li>
                 ))}

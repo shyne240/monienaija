@@ -19,6 +19,8 @@ import {
   type ReconciliationException,
   type ReconciliationRun,
 } from '../../services/banking-admin-api';
+import { lagosDateTime } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
 
 /**
  * ARENA 3D — banking operations workspace.
@@ -259,14 +261,11 @@ export const BankingOperationsScreen: React.FC<{
           void loadInstitution(institutionId.trim());
         }}
       >
-        <label htmlFor="banking-institution-id">Institution ID</label>
-        <input
+        <RecordPicker
+          kind="institution"
           id="banking-institution-id"
           value={institutionId}
-          onChange={(event) => setInstitutionId(event.target.value)}
-          placeholder="Institution UUID"
-          autoComplete="off"
-          spellCheck={false}
+          onChange={(id) => setInstitutionId(id)}
         />
         <Button type="submit" disabled={busy || institutionId.trim().length === 0}>
           {busy ? 'Loading…' : 'Load'}
@@ -381,7 +380,7 @@ export const BankingOperationsScreen: React.FC<{
             <tbody>
               {runs.map((run) => (
                 <tr key={run.id}>
-                  <td>{new Date(run.started_at).toLocaleString()}</td>
+                  <td>{lagosDateTime(run.started_at)}</td>
                   <td>{run.provider_key}</td>
                   <td>
                     <StatusBadge
@@ -490,7 +489,7 @@ export const BankingOperationsScreen: React.FC<{
                     </StatusBadge>
                   </td>
                   <td>{exception.subject_reference || '—'}</td>
-                  <td>{new Date(exception.created_at).toLocaleString()}</td>
+                  <td>{lagosDateTime(exception.created_at)}</td>
                   {canResolveExceptions ? (
                     <td>
                       <Button

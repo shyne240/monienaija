@@ -30,6 +30,7 @@ import {
   type OperationalSnapshot,
   type UnavailableSource,
 } from '../../components/system-health-types';
+import { lagosDateTime } from '../../utils/display-time';
 
 interface DeliveryFilters {
   status: string;
@@ -598,7 +599,7 @@ const SystemHealthWorkspace: React.FC<{
                 <p className="health-redesign__sub">
                   Generated{' '}
                   {metrics?.generatedAt && Number.isFinite(new Date(metrics.generatedAt).getTime())
-                    ? new Date(metrics.generatedAt).toLocaleString()
+                    ? lagosDateTime(metrics.generatedAt)
                     : 'time unavailable'}
                 </p>
                 <div className="health-redesign__metric-tools">

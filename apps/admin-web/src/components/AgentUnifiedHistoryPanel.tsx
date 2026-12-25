@@ -10,6 +10,7 @@ import {
   ErrorState,
   LoadingState,
 } from '../design-system/workflow-states';
+import { lagosDateTime } from '../utils/display-time';
 
 export const ADMIN_AGENT_UNIFIED_HISTORY_TYPES = [
   'CASH_IN',
@@ -262,7 +263,7 @@ function validHistoryPage(
 
 function formatHistoryDate(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Unavailable' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? 'Unavailable' : lagosDateTime(date);
 }
 
 export const AgentUnifiedHistoryPanel: React.FC<AgentUnifiedHistoryPanelProps> = (props) => {

@@ -11,6 +11,8 @@ import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { parseDiagnostics, type DiagnosticsResult } from './limit-diagnostics-contract';
+import { lagosDateTime } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
 
 interface UsageFilters {
   limitProfileCode: string;
@@ -313,12 +315,12 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
   const mutationBusy = assignBusy || classAssignBusy || policyAssignBusy || Boolean(toggleBusyId);
   const draftGuard = Boolean(
     agentId.trim() ||
-      profileCode.trim() ||
-      agentClassId.trim() ||
-      classProfileCode.trim() ||
-      policyCustomerId.trim() ||
-      policySegmentCode.trim() ||
-      policyProfileCode.trim(),
+    profileCode.trim() ||
+    agentClassId.trim() ||
+    classProfileCode.trim() ||
+    policyCustomerId.trim() ||
+    policySegmentCode.trim() ||
+    policyProfileCode.trim(),
   );
   const guarded = mutationBusy || Boolean(uncertainAssignment) || draftGuard;
   useEffect(() => {
@@ -1008,18 +1010,22 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   <option value="GLOBAL">GLOBAL</option>
                 </select>
               </label>
-              <label style={fieldLabel}>
-                Assignment subject UUID
-                <input
-                  aria-label="Assignment subject UUID"
-                  value={assignmentFilters.subjectId}
-                  onChange={(event) =>
-                    setAssignmentFilters((cur) => ({ ...cur, subjectId: event.target.value }))
+              {assignmentFilters.subjectType === 'AGENT' ||
+              assignmentFilters.subjectType === 'AGENT_CLASS' ||
+              assignmentFilters.subjectType === 'CUSTOMER' ? (
+                <RecordPicker
+                  key={assignmentFilters.subjectType}
+                  kind={
+                    assignmentFilters.subjectType === 'AGENT'
+                      ? 'agent'
+                      : assignmentFilters.subjectType === 'CUSTOMER'
+                        ? 'customer'
+                        : 'agentClass'
                   }
-                  placeholder="Agent, class, or customer UUID"
-                  style={input}
+                  value={assignmentFilters.subjectId}
+                  onChange={(id) => setAssignmentFilters((cur) => ({ ...cur, subjectId: id }))}
                 />
-              </label>
+              ) : null}
               <label style={fieldLabel}>
                 Assignment profile code
                 <input
@@ -1124,9 +1130,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                             : 'Unavailable'}
                         </td>
                         <td>
-                          {assignment.effectiveFrom
-                            ? new Date(assignment.effectiveFrom).toLocaleString()
-                            : '-'}
+                          {assignment.effectiveFrom ? lagosDateTime(assignment.effectiveFrom) : '-'}
                         </td>
                         <td>
                           <div className="limit-redesign__row-actions">
@@ -1239,16 +1243,12 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   Requires <code>agent.assign_limit</code>.
                 </p>
                 <form onSubmit={handleAssign} className="limit-redesign__action-form">
-                  <label>
-                    Agent UUID
-                    <input
-                      aria-label="Agent UUID"
-                      disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
-                      value={agentId}
-                      onChange={(event) => setAgentId(event.target.value)}
-                      placeholder="Agent UUID"
-                    />
-                  </label>
+                  <RecordPicker
+                    kind="agent"
+                    disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
+                    value={agentId}
+                    onChange={(id) => setAgentId(id)}
+                  />
                   <label>
                     Agent limit profile code
                     <input
@@ -1323,16 +1323,12 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                       </select>
                     </label>
                   )}
-                  <label>
-                    Agent class UUID
-                    <input
-                      aria-label="Agent class UUID"
-                      disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
-                      value={agentClassId}
-                      onChange={(event) => setAgentClassId(event.target.value)}
-                      placeholder="Agent Class UUID"
-                    />
-                  </label>
+                  <RecordPicker
+                    kind="agentClass"
+                    disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
+                    value={agentClassId}
+                    onChange={(id) => setAgentClassId(id)}
+                  />
                   <label>
                     Agent class limit profile code
                     <input
@@ -1395,16 +1391,12 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     </select>
                   </label>
                   {policySubjectType === 'CUSTOMER' && (
-                    <label>
-                      Customer UUID
-                      <input
-                        aria-label="Customer UUID"
-                        disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
-                        value={policyCustomerId}
-                        onChange={(event) => setPolicyCustomerId(event.target.value)}
-                        placeholder="Customer UUID"
-                      />
-                    </label>
+                    <RecordPicker
+                      kind="customer"
+                      disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
+                      value={policyCustomerId}
+                      onChange={(id) => setPolicyCustomerId(id)}
+                    />
                   )}
                   {policySubjectType === 'SEGMENT' && (
                     <label>
@@ -1820,7 +1812,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
               <dd>
                 {typeof selectedAssignment.effectiveFrom === 'string' &&
                 Number.isFinite(Date.parse(selectedAssignment.effectiveFrom))
-                  ? new Date(selectedAssignment.effectiveFrom).toLocaleString()
+                  ? lagosDateTime(selectedAssignment.effectiveFrom)
                   : 'Not recorded'}
               </dd>
             </dl>

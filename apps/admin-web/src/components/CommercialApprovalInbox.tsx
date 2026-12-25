@@ -20,6 +20,7 @@ import {
 import { CommissionTerms, CommissionBoundary } from './CommissionTerms';
 import { RewardTerms } from './RewardTerms';
 import { RULE_ID } from '../screens/authenticated/commercial-registry-contract';
+import { lagosDateTime } from '../utils/display-time';
 
 export interface PrivilegedApprovalItem {
   id: string;
@@ -851,9 +852,8 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                         </p>
                       ))}
                     <small>
-                      Submitted {new Date(item.requestedAt).toLocaleString()}
-                      {item.consumedAt &&
-                        ` · Applied ${new Date(item.consumedAt).toLocaleString()}`}
+                      Submitted {lagosDateTime(item.requestedAt)}
+                      {item.consumedAt && ` · Applied ${lagosDateTime(item.consumedAt)}`}
                     </small>
                     <details className="fee-technical">
                       <summary>Approval references</summary>
@@ -873,8 +873,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                     <div style={{ fontSize: '12px', opacity: 0.72 }}>
                       Approval ID <code>{item.id}</code> · Requested by{' '}
                       <code>{item.requesterPrincipalId}</code> · Created{' '}
-                      {new Date(item.requestedAt).toLocaleString()} · Expires{' '}
-                      {new Date(item.expiresAt).toLocaleString()}
+                      {lagosDateTime(item.requestedAt)} · Expires {lagosDateTime(item.expiresAt)}
                     </div>
                     {(item.approvedBy || item.approvedAt || item.rejectedAt || item.consumedAt) && (
                       <div style={{ fontSize: '12px', opacity: 0.78 }}>
@@ -883,15 +882,9 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                             Decided by <code>{item.approvedBy}</code>{' '}
                           </>
                         )}
-                        {item.approvedAt && (
-                          <>· Approved {new Date(item.approvedAt).toLocaleString()} </>
-                        )}
-                        {item.rejectedAt && (
-                          <>· Rejected {new Date(item.rejectedAt).toLocaleString()} </>
-                        )}
-                        {item.consumedAt && (
-                          <>· Executed {new Date(item.consumedAt).toLocaleString()}</>
-                        )}
+                        {item.approvedAt && <>· Approved {lagosDateTime(item.approvedAt)} </>}
+                        {item.rejectedAt && <>· Rejected {lagosDateTime(item.rejectedAt)} </>}
+                        {item.consumedAt && <>· Executed {lagosDateTime(item.consumedAt)}</>}
                       </div>
                     )}
                   </>

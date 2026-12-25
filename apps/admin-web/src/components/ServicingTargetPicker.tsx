@@ -5,6 +5,8 @@ import { ApiClient } from '../services/api-client';
 export interface ServicingTarget {
   id: string;
   reference: string;
+  name?: string | null;
+  phoneEnding?: string | null;
 }
 
 const lookups = {
@@ -12,10 +14,18 @@ const lookups = {
   fraud: '/internal/compliance-cases/customer-options?scope=FRAUD',
   support: '/internal/support/agent-options',
 } as const;
+const describe = (target: ServicingTarget) =>
+  [
+    target.name || target.reference,
+    target.phoneEnding ? `phone ending ${target.phoneEnding}` : null,
+    target.name ? target.reference : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function contextualTarget(id?: string): ServicingTarget | null {
-  return id && uuid.test(id) ? { id, reference: 'From the current workspace' } : null;
+  return id && uuid.test(id) ? { id, reference: 'the one you were viewing' } : null;
 }
 
 export function ServicingTargetPicker({
@@ -63,7 +73,7 @@ export function ServicingTargetPicker({
           setResult({
             items: [],
             hasMore: false,
-            error: `Could not load authorized ${kind} matches. Try searching again.`,
+            error: `The ${kind} search did not work. Try again.`,
           });
       }
     }, 200);
@@ -77,9 +87,7 @@ export function ServicingTargetPicker({
     return (
       <div className="servicing-picker">
         <strong>Selected {kind}</strong>
-        <span>
-          {value.reference} · <code>{value.id}</code>
-        </span>
+        <span>{describe(value)}</span>
         <button
           type="button"
           disabled={disabled}
@@ -96,11 +104,11 @@ export function ServicingTargetPicker({
   return (
     <div className="servicing-picker">
       <label>
-        Search by {kind} reference
+        Find the {kind} by name or phone number
         <input
           type="search"
           maxLength={160}
-          placeholder="Enter at least 2 characters"
+          placeholder="For example 0803 123 4567"
           disabled={disabled}
           value={search}
           onChange={(e) => {
@@ -116,9 +124,9 @@ export function ServicingTargetPicker({
               ? 'Searching…'
               : result.error ||
                 (result.items.length === 0
-                  ? `No matching ${kind} in your scope.`
+                  ? `No ${kind} found. Check the spelling or number.`
                   : result.hasMore
-                    ? 'First 20 matches. Refine the reference or select a match.'
+                    ? 'Showing the first 20. Type more to narrow it down.'
                     : 'Select a match.')}
           </span>
           {result && result.items.length > 0 && (
@@ -126,7 +134,7 @@ export function ServicingTargetPicker({
               {result.items.map((row) => (
                 <li key={row.id}>
                   <button type="button" disabled={disabled} onClick={() => onChange(row)}>
-                    {row.reference} · {row.id.slice(-8)}
+                    {describe(row)}
                   </button>
                 </li>
               ))}

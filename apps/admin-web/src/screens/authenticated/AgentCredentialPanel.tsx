@@ -9,6 +9,7 @@ import {
   UnavailableState,
   UncertainWriteState,
 } from '../../design-system/workflow-states';
+import { lagosDateTime } from '../../utils/display-time';
 
 interface TemporaryCredential {
   agentId: string;
@@ -366,7 +367,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
           <div>
             <strong>Expires:</strong>{' '}
             {credential.passwordExpiresAt
-              ? new Date(credential.passwordExpiresAt).toLocaleString()
+              ? lagosDateTime(credential.passwordExpiresAt)
               : 'Not provided'}
           </div>
           <div>{credential.deliveryNotice}</div>

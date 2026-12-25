@@ -8,6 +8,7 @@ import {
   LoadingState,
 } from '../../design-system/workflow-states';
 import { InstitutionAdminApi, type CustomerEnrolment } from '../../services/institution-admin-api';
+import { lagosDateTime } from '../../utils/display-time';
 
 /**
  * ARENA 24 — C08 Customer institution relationships.
@@ -214,9 +215,7 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
                   )}
                   <span className="cm-secondary-line">
                     Effective from{' '}
-                    {item.effectiveFrom
-                      ? new Date(item.effectiveFrom).toLocaleString()
-                      : 'not recorded'}
+                    {item.effectiveFrom ? lagosDateTime(item.effectiveFrom) : 'not recorded'}
                   </span>
                 </td>
                 <td>

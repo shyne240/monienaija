@@ -6,6 +6,7 @@ import { AgentFundingEligibilitySelector } from './AgentFundingEligibilitySelect
 import { AgentFundingRequestForm, nairaToMinor } from './AgentFundingRequestForm';
 import { AgentFundingReviewStep } from './AgentFundingReviewStep';
 import { AgentFundingSubmittedCard } from './AgentFundingSubmittedCard';
+import { lagosDateTime } from '../../utils/display-time';
 
 interface Instruction {
   agentId: string;
@@ -34,13 +35,7 @@ interface FundingRequest {
   approvalFingerprint: string;
   status: 'PENDING' | 'REJECTED' | 'EXECUTED';
   approvalStatus:
-    | 'REQUESTED'
-    | 'APPROVED'
-    | 'REJECTED'
-    | 'CANCELLED'
-    | 'CONSUMED'
-    | 'EXPIRED'
-    | string;
+    'REQUESTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'CONSUMED' | 'EXPIRED' | string;
   approvalExpiresAt: string;
   approvalApprovedBy: string | null;
   reason: string;
@@ -279,13 +274,13 @@ function AgentFundingWorkspace({
   const attemptedWrite = useRef<typeof reviewLock>(null);
   const fundingGuard = Boolean(
     amount.trim() ||
-      reason.trim() ||
-      rejectionReason.trim() ||
-      handoffInput.trim() ||
-      reviewed ||
-      draft ||
-      reviewLock ||
-      busy,
+    reason.trim() ||
+    rejectionReason.trim() ||
+    handoffInput.trim() ||
+    reviewed ||
+    draft ||
+    reviewLock ||
+    busy,
   );
   useEffect(() => {
     onFundingGuardChange?.(fundingGuard, busy, Boolean(reviewLock));
@@ -1174,7 +1169,7 @@ function AgentFundingWorkspace({
         <div>
           <p>
             Status: {selected.status} / {selected.approvalStatus}; expires:{' '}
-            {new Date(selected.approvalExpiresAt).toLocaleString()}
+            {lagosDateTime(selected.approvalExpiresAt)}
           </p>
           <p>
             {selected.direction} {selected.amountMinor} minor units {selected.currency} for Agent{' '}

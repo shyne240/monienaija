@@ -1628,9 +1628,9 @@ export const InstitutionEnrolmentsTab: React.FC<{
           {lookup ? (
             lookup.length === 0 ? (
               <EmptyState
-                  title="No enrolment for this customer"
-                  description="The lookup completed successfully. This customer holds no institution enrolment."
-                />
+                title="No enrolment for this customer"
+                description="The lookup completed successfully. This customer holds no institution enrolment."
+              />
             ) : (
               <ul className="mn-inst__timeline">
                 {lookup.map((row) => (
@@ -2167,9 +2167,9 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
             <LoadingState label="Loading unattributed accounts…" rows={3} />
           ) : (unattributed.data ?? []).length === 0 ? (
             <EmptyState
-            title="No unattributed accounts"
-            description="The unattributed-accounts read completed successfully. No unattributed financial account was reported."
-          />
+              title="No unattributed accounts"
+              description="The unattributed-accounts read completed successfully. No unattributed financial account was reported."
+            />
           ) : (
             <ScrollRegion label="Unattributed accounts" hint="Scroll horizontally for all columns.">
               <table className="mn-inst__table">

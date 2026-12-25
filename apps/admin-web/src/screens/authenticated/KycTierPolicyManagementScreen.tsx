@@ -12,6 +12,7 @@ import {
   type TierEvidenceCode,
 } from '../../services/kyc-governance-api';
 import './kyc-governance.css';
+import { lagosDateTime } from '../../utils/display-time';
 
 interface Props {
   onGuardChange?: (guarded: boolean, busy: boolean) => void;
@@ -215,17 +216,17 @@ const KycTierPolicyManagementWorkspace: React.FC<
   } | null>(null);
   const canPropose = Boolean(
     principal &&
-      principal.assuranceLevel === 'MFA' &&
-      !principal.readOnlyPrincipal &&
-      principal.roles.includes('SUPER_ADMIN') &&
-      principal.scopes.includes('kyc.policy.propose'),
+    principal.assuranceLevel === 'MFA' &&
+    !principal.readOnlyPrincipal &&
+    principal.roles.includes('SUPER_ADMIN') &&
+    principal.scopes.includes('kyc.policy.propose'),
   );
   const canReview = Boolean(
     principal &&
-      principal.assuranceLevel === 'MFA' &&
-      !principal.readOnlyPrincipal &&
-      principal.roles.includes('COMPLIANCE') &&
-      principal.scopes.includes('kyc.policy.approve'),
+    principal.assuranceLevel === 'MFA' &&
+    !principal.readOnlyPrincipal &&
+    principal.roles.includes('COMPLIANCE') &&
+    principal.scopes.includes('kyc.policy.approve'),
   );
   const dirty = useMemo(
     () => JSON.stringify(editor) !== JSON.stringify(baseline),
@@ -467,15 +468,15 @@ const KycTierPolicyManagementWorkspace: React.FC<
                   <StatusBadge tone="success">Approved</StatusBadge>
                 </div>
                 <p>
-                  Effective {new Date(version.definition.effectiveFrom).toLocaleString()}{' '}
+                  Effective {lagosDateTime(version.definition.effectiveFrom)}{' '}
                   {version.definition.effectiveUntil
-                    ? `through ${new Date(version.definition.effectiveUntil).toLocaleString()}`
+                    ? `through ${lagosDateTime(version.definition.effectiveUntil)}`
                     : 'with no scheduled end'}
                   .
                 </p>
                 <p>
                   Maker {version.maker_id} · checker {version.checker_id} · published{' '}
-                  {new Date(version.approved_at).toLocaleString()}.
+                  {lagosDateTime(version.approved_at)}.
                 </p>
                 <details>
                   <summary>View policy requirements</summary>
@@ -665,7 +666,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
                 </div>
                 <p>
                   Proposal {proposal.id} · maker {proposal.maker_id} · expires{' '}
-                  {new Date(proposal.expires_at).toLocaleString()}.
+                  {lagosDateTime(proposal.expires_at)}.
                 </p>
                 <details>
                   <summary>Review proposed requirements</summary>

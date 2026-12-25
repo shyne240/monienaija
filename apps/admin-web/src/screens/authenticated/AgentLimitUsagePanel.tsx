@@ -60,9 +60,7 @@ const text = (value: unknown): string =>
   value === null || value === undefined || value === '' ? 'Not reported' : String(value);
 
 type LoadState<T> =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ok'; data: Page<T> };
+  { status: 'loading' } | { status: 'error'; message: string } | { status: 'ok'; data: Page<T> };
 
 export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean }> = ({
   agentId,

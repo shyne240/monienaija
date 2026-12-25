@@ -1,0 +1,203 @@
+/*
+ * One look for every Admin Web workspace, measured from the approved screens: page inset, title,
+ * cards, tables, fields and notices. Loaded last. Presentation only.
+ */
+
+/* ---- Page inset: 26px sides, 24px top, whatever wrapper a workspace uses ---- */
+.mn-shell__content:not([data-view='overview']) {
+  box-sizing: border-box;
+  padding: 24px 26px 30px;
+}
+.mn-shell__content
+  :is(
+    .mn-operational,
+    .customer-management,
+    .th-workspace,
+    .mn-audit,
+    .mn-inst,
+    .mn-support-redesign,
+    .kyc-governance-screen,
+    .banking-credential-settings
+  ):not(
+    .mn-operational .mn-operational,
+    .mn-operational .customer-management,
+    .customer-management .customer-management
+  ) {
+  /* Several of these wrappers set their own inset inline. */
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mn-shell__content .mn-cfg {
+  padding-top: 0;
+}
+
+/* ---- Page heading ---- */
+.mn-shell__content .mn-page-header {
+  align-items: flex-end;
+  margin: 0 0 18px;
+}
+.mn-shell__content :is(.mn-page-header__crumbs, .cm-360-crumbs) {
+  gap: 9px;
+  margin: 0 0 9px;
+  color: var(--mn-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.mn-shell__content .mn-page-header__crumb {
+  letter-spacing: 0;
+}
+.mn-shell__content .mn-page-header__crumb-sep {
+  color: inherit;
+  opacity: 1;
+}
+.mn-shell__content :is(.mn-page-header__title, h1.mn-cfg__title, .cm-360-title) {
+  margin: 0;
+  color: var(--mn-text-primary);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.mn-shell__content .mn-page-header__description {
+  max-width: 96ch;
+  margin: 6px 0 0;
+  color: var(--mn-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+/* Wrappers that space their children with grid gap must not add it twice. */
+.mn-shell__content
+  :is(.mn-page, .a4-ops, .kyc-governance-screen, .mn-inst, .mn-cfg)
+  > .mn-page-header {
+  margin-bottom: 2px;
+}
+
+/* ---- Small capital labels above a card title repeat the title; the approved cards have none ---- */
+.mn-shell__content
+  :is(
+    .cm-eyebrow,
+    .agent-network-eyebrow,
+    .agent-governance__eyebrow,
+    .agent-history__eyebrow,
+    .notification-redesign__eyebrow,
+    .health-redesign__eyebrow,
+    .compliance-workspace__eyebrow,
+    .limit-redesign__eyebrow,
+    .workforce-redesign__eyebrow,
+    .role-redesign__eyebrow,
+    .mn-reconciliation__eyebrow,
+    .mn-ledger__eyebrow,
+    .mn-dashboard-settings__eyebrow,
+    .mn-recovery__eyebrow,
+    .mn-customer-allowance__eyebrow,
+    .mn-audit__eyebrow,
+    .approvals-redesign__eyebrow,
+    .mn-agent-class-editor-eyebrow,
+    .cm-tier3__eyebrow,
+    .mn-transactions__eyebrow
+  ) {
+  display: none;
+}
+
+/* ---- Card titles ---- */
+.mn-shell__content:not([data-view='overview']) h2 {
+  color: var(--mn-text-primary);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.mn-shell__content:not([data-view='overview']) h3 {
+  color: var(--mn-text-primary);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* ---- Tables: pale green heading row, hairlines, middle-aligned actions ---- */
+.mn-shell__content:not([data-view='overview']) table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.mn-shell__content:not([data-view='overview']) thead th {
+  padding: 11px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--mn-border-subtle);
+  background: #eff4f0;
+  color: var(--mn-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mn-shell__content:not([data-view='overview']) tbody :is(td, th) {
+  padding: 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--mn-border-subtle);
+  line-height: 1.45;
+  text-align: left;
+  vertical-align: top;
+}
+.mn-shell__content:not([data-view='overview']) tbody tr:last-child > :is(td, th) {
+  border-bottom: 0;
+}
+.mn-shell__content:not([data-view='overview']) tbody tr:hover {
+  background: var(--mn-surface-row-hover);
+}
+
+/* ---- Fields ---- */
+.mn-shell__content:not([data-view='overview'])
+  :is(
+    input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='hidden']),
+    select
+  ) {
+  box-sizing: border-box;
+  min-height: 42px;
+  border: 1px solid #9db0a8;
+  border-radius: 7px;
+  background-color: var(--mn-surface-raised);
+  color: var(--mn-text-primary);
+  font: inherit;
+  font-size: 14px;
+}
+.mn-shell__content:not([data-view='overview']) textarea {
+  box-sizing: border-box;
+  border: 1px solid #9db0a8;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 14px;
+}
+.mn-shell__content:not([data-view='overview']) :is(input, select, textarea):disabled {
+  border-color: var(--mn-border-subtle);
+  background-color: var(--mn-surface-sunken);
+}
+
+/* ---- Disclosure rows ---- */
+.mn-shell__content:not([data-view='overview']) summary {
+  color: var(--mn-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---- Codes that staff copy stay readable without shouting ---- */
+.mn-shell__content code {
+  font-family: var(--mn-font-mono, monospace);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .mn-shell__content:not([data-view='overview']) {
+    padding: 18px 14px 28px;
+  }
+  .mn-shell__content :is(.mn-page-header__title, h1.mn-cfg__title, .cm-360-title) {
+    font-size: 25px;
+  }
+}

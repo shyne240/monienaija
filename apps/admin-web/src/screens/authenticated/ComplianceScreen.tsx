@@ -22,6 +22,8 @@ import {
   LoadingState,
   ValidationState,
 } from '../../design-system/workflow-states';
+import { lagosDateTime } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
 
 interface ComplianceScreenProps {
   initialCustomerId?: string;
@@ -221,7 +223,7 @@ export function validKycAssessmentReceipt(
 
 function fmtShortDate(val?: string | null): string {
   if (typeof val === 'string' && Number.isFinite(Date.parse(val))) {
-    return new Date(val).toLocaleString();
+    return lagosDateTime(val);
   }
   return '—';
 }
@@ -1901,18 +1903,13 @@ const ComplianceWorkspace: React.FC<
             void fetchForCustomer();
           }}
         >
-          <label>
-            Customer UUID
-            <input
-              id="compliance-customer-id"
-              value={customerId}
-              onChange={(event) => changeCustomer(event.target.value)}
-              disabled={decisionTargetLocked}
-              placeholder={
-                initialCustomerId ? `Customer ${initialCustomerId.slice(0, 8)}…` : 'Customer UUID'
-              }
-            />
-          </label>
+          <RecordPicker
+            kind="customer"
+            id="compliance-customer-id"
+            value={customerId}
+            onChange={(id) => changeCustomer(id)}
+            disabled={decisionTargetLocked}
+          />
           <Button
             type="submit"
             variant="primary"

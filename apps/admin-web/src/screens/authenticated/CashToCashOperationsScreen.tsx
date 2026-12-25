@@ -17,6 +17,8 @@ import {
   type CashToCashExpiryStatusView,
 } from '../../services/ordinary-agent-admin-api';
 import { useAuthStore } from '../../store/auth-store';
+import { lagosDateTime } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
 
 interface CashToCashOperation {
   id: string;
@@ -78,7 +80,7 @@ function formatMinor(value: string, currency: string): string {
 function formatDate(value: string | null | undefined): string {
   if (!value) return '—';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? '—' : lagosDateTime(date);
 }
 
 interface LedgerJournalLineView {
@@ -135,8 +137,8 @@ const CashToCashWorkspace: React.FC = () => {
   );
   const canView = Boolean(
     principal &&
-      ['OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
-      principal.scopes.includes('transaction.view'),
+    ['OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
+    principal.scopes.includes('transaction.view'),
   );
   const canViewLedger = principal?.scopes.includes('ledger.view') ?? false;
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -564,26 +566,12 @@ const CashToCashWorkspace: React.FC = () => {
               placeholder="Exact business reference"
             />
           </label>
-          <label style={styles.label}>
-            Transfer UUID
-            <input
-              aria-label="Transfer UUID"
-              style={styles.input}
-              value={filters.transferId}
-              onChange={(event) => changeFilter('transferId', event.target.value)}
-              placeholder="Exact transfer ID"
-            />
-          </label>
-          <label style={styles.label}>
-            Agent UUID
-            <input
-              aria-label="Agent UUID"
-              style={styles.input}
-              value={filters.agentId}
-              onChange={(event) => changeFilter('agentId', event.target.value)}
-              placeholder="Filter by Agent"
-            />
-          </label>
+
+          <RecordPicker
+            kind="agent"
+            value={filters.agentId}
+            onChange={(id) => changeFilter('agentId', id)}
+          />
           <button type="submit" style={styles.primaryButton} disabled={loading}>
             Search
           </button>

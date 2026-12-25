@@ -17,6 +17,7 @@ import {
   LoadingState,
   ValidationState,
 } from '../../design-system/workflow-states';
+import { lagosDateTime } from '../../utils/display-time';
 
 const statusOf = (caught: unknown): number | undefined =>
   caught && typeof caught === 'object' && 'status' in caught
@@ -658,7 +659,7 @@ const TransactionWorkspace: React.FC<
                       <td>{item.direction}</td>
                       <td>{formatMinorUnits(item.amountMinor, item.currency)}</td>
                       <td>{item.reference || '—'}</td>
-                      <td>{new Date(item.createdAt).toLocaleString()}</td>
+                      <td>{lagosDateTime(item.createdAt)}</td>
                       <td>
                         <button
                           type="button"
@@ -731,7 +732,11 @@ const TransactionWorkspace: React.FC<
               */}
               <div style={styles.originButtons}>
                 {onOpenHistory && (
-                  <button type="button" className="mn-transactions__origin-btn" onClick={onOpenHistory}>
+                  <button
+                    type="button"
+                    className="mn-transactions__origin-btn"
+                    onClick={onOpenHistory}
+                  >
                     Open Transaction History
                   </button>
                 )}
@@ -759,8 +764,8 @@ const TransactionWorkspace: React.FC<
                 <p>
                   The historical transfer API exposes exact lookup, not a general transaction
                   directory. Transaction History lists transactions in your authorised scope,
-                  filtered by type, status, date or exact reference. Customer and Agent records
-                  list their own transactions.
+                  filtered by type, status, date or exact reference. Customer and Agent records list
+                  their own transactions.
                 </p>
               </div>
             </section>
@@ -940,9 +945,7 @@ const TransactionWorkspace: React.FC<
                     {txType === 'TRANSFER' && (
                       <div style={styles.traceRow}>
                         <dt style={styles.traceLabel}>Created</dt>
-                        <dd style={styles.traceValue}>
-                          {new Date(txDetail.createdAt).toLocaleString()}
-                        </dd>
+                        <dd style={styles.traceValue}>{lagosDateTime(txDetail.createdAt)}</dd>
                       </div>
                     )}
                     {txDetail.status === 'FAILED' && (
@@ -1009,12 +1012,11 @@ const TransactionWorkspace: React.FC<
                         </p>
                       )}
                       <p style={styles.metaItem}>
-                        <strong>Created:</strong> {new Date(txDetail.createdAt).toLocaleString()}
+                        <strong>Created:</strong> {lagosDateTime(txDetail.createdAt)}
                       </p>
                       {txDetail.completedAt && (
                         <p style={styles.metaItem}>
-                          <strong>Completed:</strong>{' '}
-                          {new Date(txDetail.completedAt).toLocaleString()}
+                          <strong>Completed:</strong> {lagosDateTime(txDetail.completedAt)}
                         </p>
                       )}
                     </div>
@@ -1111,7 +1113,7 @@ const TransactionWorkspace: React.FC<
                       <ol style={styles.traceEventList}>
                         <li style={styles.traceEvent}>
                           <strong>Request accepted</strong>
-                          <span>{new Date(txDetail.createdAt).toLocaleString()}</span>
+                          <span>{lagosDateTime(txDetail.createdAt)}</span>
                         </li>
                         {journalLink?.journal && (
                           <li style={styles.traceEvent}>
@@ -1127,7 +1129,7 @@ const TransactionWorkspace: React.FC<
                             <strong>
                               {txDetail.status === 'COMPLETED' ? 'Completed' : 'Recorded outcome'}
                             </strong>
-                            <span>{new Date(txDetail.completedAt).toLocaleString()}</span>
+                            <span>{lagosDateTime(txDetail.completedAt)}</span>
                           </li>
                         )}
                       </ol>
@@ -1416,7 +1418,7 @@ const TransactionWorkspace: React.FC<
               <dt>Reference</dt>
               <dd>{selectedHistory.reference || '—'}</dd>
               <dt>Created</dt>
-              <dd>{new Date(selectedHistory.createdAt).toLocaleString()}</dd>
+              <dd>{lagosDateTime(selectedHistory.createdAt)}</dd>
             </dl>
           </div>
         </WorkspaceDrawer>

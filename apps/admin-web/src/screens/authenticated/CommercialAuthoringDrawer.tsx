@@ -1,5 +1,9 @@
 import { CommercialStageStrip } from './CommercialConfigChrome';
-import { CommercialProposalDiff, type CommercialValueKind, type DiffRow } from './CommercialProposalDiff';
+import {
+  CommercialProposalDiff,
+  type CommercialValueKind,
+  type DiffRow,
+} from './CommercialProposalDiff';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { Button, StatusBadge } from '../../design-system/primitives';
@@ -225,7 +229,11 @@ export const CommercialAuthoringDrawer: React.FC<{
       // unexpected object here should read as "not comparable" rather than be stringified into
       // something an approver might mistake for a real value.
       const scalar = (v: unknown): string | number | boolean | null | undefined =>
-        v === null || v === undefined || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
+        v === null ||
+        v === undefined ||
+        typeof v === 'string' ||
+        typeof v === 'number' ||
+        typeof v === 'boolean'
           ? v
           : undefined;
       rows.push({ label, current: scalar(current), proposed: scalar(proposed), kind });
@@ -440,28 +448,28 @@ export const CommercialAuthoringDrawer: React.FC<{
     ) : null;
   const afterPanel =
     commission || reward || domain === 'products' ? (
-              <aside aria-label="After application" className="commercial-authoring__after">
-                <h3>After application</h3>
-                <dl className="commercial-authoring__after-rows">
-                  <div>
-                    <dt>Result</dt>
-                    <dd>New saved {domain === 'products' ? 'product' : 'rule'} version</dd>
-                  </div>
-                  <div>
-                    <dt>Effective state</dt>
-                    <dd>From server policy</dd>
-                  </div>
-                  <div>
-                    <dt>Registry</dt>
-                    <dd>Reload the {domain === 'products' ? 'product' : 'rule type'}</dd>
-                  </div>
-                </dl>
-                <p className="commercial-authoring__after-note">
-                  A new saved version exists only after the independent checker approves and the change
-                  is executed. The date and flag saved on the record decide the effective state.
-                  Reload the corresponding {domain === 'products' ? 'product' : 'rule type'} after execution.
-                </p>
-              </aside>
+      <aside aria-label="After application" className="commercial-authoring__after">
+        <h3>After application</h3>
+        <dl className="commercial-authoring__after-rows">
+          <div>
+            <dt>Result</dt>
+            <dd>New saved {domain === 'products' ? 'product' : 'rule'} version</dd>
+          </div>
+          <div>
+            <dt>Effective state</dt>
+            <dd>From server policy</dd>
+          </div>
+          <div>
+            <dt>Registry</dt>
+            <dd>Reload the {domain === 'products' ? 'product' : 'rule type'}</dd>
+          </div>
+        </dl>
+        <p className="commercial-authoring__after-note">
+          A new saved version exists only after the independent checker approves and the change is
+          executed. The date and flag saved on the record decide the effective state. Reload the
+          corresponding {domain === 'products' ? 'product' : 'rule type'} after execution.
+        </p>
+      </aside>
     ) : null;
   const backLabel = domain === 'products' ? 'Back to products' : 'Back to rules';
   const pageTitle =
@@ -479,97 +487,97 @@ export const CommercialAuthoringDrawer: React.FC<{
         ? 'Prepare the actual reward rule; do not force its fields into the fee form.'
         : 'Prepare the product configuration; the reviewer sees the exact change before approval.';
   const bodyNode = (
-        <div className="commercial-detail__body commercial-authoring">
-          {/*
+    <div className="commercial-detail__body commercial-authoring">
+      {/*
             Approved frame P04 puts the four-stage strip above the form so stage 1 of 4 is unmissable.
             The drawer already carried the same stages as an ordered list; the strip is the frame's
             visual form of it and sits first, with the prose retained below for the detail.
           */}
-          <CommercialStageStrip
-            current={review ? 'review' : 'prepare'}
-            savedResultLabel={receipt ? 'Proposal recorded' : undefined}
-          />
-          {!review && (
-            <div className="commercial-authoring__boundary" role="note">
-              <strong>Nothing is written until two people agree</strong>
-              <ol>
-                <li>
-                  You submit a <b>proposal</b>. It is fingerprinted with the exact fields below and
-                  does not change any configuration.
-                </li>
-                <li>
-                  A <b>different</b> Finance Controller approves it in the approvals screen. The maker
-                  cannot approve their own request, and the decision requires MFA.
-                </li>
-                <li>
-                  An authorized executor applies the approved request. Any change to the payload, a
-                  replay, or a stale version is refused by the API.
-                </li>
-              </ol>
-              <p>{contract.note}</p>
-              {commission && <CommissionBoundary />}
-            </div>
-          )}
+      <CommercialStageStrip
+        current={review ? 'review' : 'prepare'}
+        savedResultLabel={receipt ? 'Proposal recorded' : undefined}
+      />
+      {!review && (
+        <div className="commercial-authoring__boundary" role="note">
+          <strong>Nothing is written until two people agree</strong>
+          <ol>
+            <li>
+              You submit a <b>proposal</b>. It is fingerprinted with the exact fields below and does
+              not change any configuration.
+            </li>
+            <li>
+              A <b>different</b> Finance Controller approves it in the approvals screen. The maker
+              cannot approve their own request, and the decision requires MFA.
+            </li>
+            <li>
+              An authorized executor applies the approved request. Any change to the payload, a
+              replay, or a stale version is refused by the API.
+            </li>
+          </ol>
+          <p>{contract.note}</p>
+          {commission && <CommissionBoundary />}
+        </div>
+      )}
 
-          {blocked && (
-            <div className="commercial-state commercial-state--error" role="alert">
-              <strong>Authoring is unavailable here.</strong>
-              <p>{prefill.problem || contract.reason}</p>
-            </div>
-          )}
+      {blocked && (
+        <div className="commercial-state commercial-state--error" role="alert">
+          <strong>Authoring is unavailable here.</strong>
+          <p>{prefill.problem || contract.reason}</p>
+        </div>
+      )}
 
-          {!blocked && requestAction && !requestAction.entitled && (
-            <div className="commercial-state commercial-state--error" role="alert">
-              {requestAction.unavailableReason}
-            </div>
-          )}
+      {!blocked && requestAction && !requestAction.entitled && (
+        <div className="commercial-state commercial-state--error" role="alert">
+          {requestAction.unavailableReason}
+        </div>
+      )}
 
-          {review && operatorReview ? (
-            <section className="fee-readback" aria-label={receipt ? 'Maker receipt' : 'Maker review'}>
-              <p className="commercial-kicker">
-                {receipt ? 'MAKER RECEIPT' : 'MAKER REVIEW · NOT SUBMITTED'}
-              </p>
-              <h3>{`${mode === 'create' ? 'Create' : 'Change'} ${ruleKind} rule`}</h3>
-              <strong>{receipt ? 'Awaiting review' : 'Review your proposal'}</strong>
-              <p>
-                {receipt
-                  ? 'Proposal recorded. Waiting for an independent Finance Controller. The live rule has not changed.'
-                  : 'Check these terms before sending them to an independent reviewer. Nothing has been applied.'}
-              </p>
-              {reward ? (
-                // The same read-back the checker and the saved rule show, formatted from the stored
-                // contract (basis points, minor units) rather than from the operator's text.
-                <RewardTerms
-                  terms={{ ...record, ...review }}
-                  productName={
-                    reviewedProduct?.name ??
-                    draftNames.product ??
-                    (typeof record?.productName === 'string' ? record.productName : null)
-                  }
-                  productState={reviewedProduct?.state ?? null}
-                />
-              ) : commission ? (
-                <CommissionTerms terms={{ ...record, ...review }} names={draftNames} />
-              ) : (
-                <FeeTerms terms={{ ...record, ...review }} names={draftNames} />
-              )}
-              <p>
-                <strong>Reason:</strong> {String(review.reason)}
-              </p>
-              {/*
+      {review && operatorReview ? (
+        <section className="fee-readback" aria-label={receipt ? 'Maker receipt' : 'Maker review'}>
+          <p className="commercial-kicker">
+            {receipt ? 'MAKER RECEIPT' : 'MAKER REVIEW · NOT SUBMITTED'}
+          </p>
+          <h3>{`${mode === 'create' ? 'Create' : 'Change'} ${ruleKind} rule`}</h3>
+          <strong>{receipt ? 'Awaiting review' : 'Review your proposal'}</strong>
+          <p>
+            {receipt
+              ? 'Proposal recorded. Waiting for an independent Finance Controller. The live rule has not changed.'
+              : 'Check these terms before sending them to an independent reviewer. Nothing has been applied.'}
+          </p>
+          {reward ? (
+            // The same read-back the checker and the saved rule show, formatted from the stored
+            // contract (basis points, minor units) rather than from the operator's text.
+            <RewardTerms
+              terms={{ ...record, ...review }}
+              productName={
+                reviewedProduct?.name ??
+                draftNames.product ??
+                (typeof record?.productName === 'string' ? record.productName : null)
+              }
+              productState={reviewedProduct?.state ?? null}
+            />
+          ) : commission ? (
+            <CommissionTerms terms={{ ...record, ...review }} names={draftNames} />
+          ) : (
+            <FeeTerms terms={{ ...record, ...review }} names={draftNames} />
+          )}
+          <p>
+            <strong>Reason:</strong> {String(review.reason)}
+          </p>
+          {/*
                 Approved frame P05, placed where it actually helps: the maker's own review step of a
                 MODIFY, where both the saved record and the proposed values are already in hand.
                 It is not shown for a create — there is nothing to compare against, and a table whose
                 every CURRENT cell read "Not configured" would imply a rule already existed.
               */}
-              {mode === 'modify' && record && diffRows.length > 0 ? (
-                <>
-                  <CommercialProposalDiff
-                    heading="CURRENT / PROPOSED"
-                    rows={diffRows}
-                    reason={review.reason === undefined ? null : String(review.reason)}
-                  />
-                  {/*
+          {mode === 'modify' && record && diffRows.length > 0 ? (
+            <>
+              <CommercialProposalDiff
+                heading="CURRENT / PROPOSED"
+                rows={diffRows}
+                reason={review.reason === undefined ? null : String(review.reason)}
+              />
+              {/*
                     The modify contract drops a fixed set of keys regardless of what the drawer holds
                     (IMMUTABLE_ON_MODIFY — product, currency, target scope and effective instant for a
                     fee). Those rows can therefore read "CHANGED" while the submitted payload will not
@@ -577,412 +585,414 @@ export const CommercialAuthoringDrawer: React.FC<{
                     once under the table is more useful than hiding the rows: the frame wants the scope
                     and instant visible, and a reader also needs to know they are fixed on this path.
                   */}
-                  <p className="mn-cfg__note" role="note">
-                    <span>
-                      {immutable.length} of these fields are fixed on a change — they define what the
-                      rule <em>is</em>, so the submitted proposal cannot carry them: it contains only the
-                      modifiable fields plus the reason and the loaded version. Where a fixed field reads
-                      differently above, it is context for the reviewer, not a proposed edit.
-                    </span>
-                  </p>
-                </>
-              ) : null}
-              {record && (
-                <p>
-                  Changes to v{String(record.version)}:{' '}
-                  {Object.keys(review)
-                    .filter((k) => k !== 'version' && k !== 'reason')
-                    .join(', ') || 'no term changes'}
-                </p>
-              )}
-              {receipt?.approvalId ? (
-                <div className="fee-reference">
-                  <a
-                    href={(commission ? commissionRef : feeRef)('proposal', receipt.approvalId)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open proposal for checker
-                  </a>
-                  <details>
-                    <summary>Proposal reference</summary>
-                    <code>{receipt.approvalId}</code>
-                  </details>
-                </div>
-              ) : (
-                <div className="fee-steps">
-                  <Button
-                    onClick={() => void submit()}
-                    disabled={busy || targetRefused || requestAction?.entitled === false}
-                  >
-                    {busy ? 'Submitting…' : 'Submit for approval'}
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      if (targetRefused) {
-                        if (!commission) {
-                          setNeedsClassChoice(true);
-                          setValues((prev) => ({ ...prev, customerClassCode: '' }));
-                        }
-                        // Keep the selected agent ID; a refused specific target must not become a wildcard.
+              <p className="mn-cfg__note" role="note">
+                <span>
+                  {immutable.length} of these fields are fixed on a change — they define what the
+                  rule <em>is</em>, so the submitted proposal cannot carry them: it contains only
+                  the modifiable fields plus the reason and the loaded version. Where a fixed field
+                  reads differently above, it is context for the reviewer, not a proposed edit.
+                </span>
+              </p>
+            </>
+          ) : null}
+          {record && (
+            <p>
+              Changes to v{String(record.version)}:{' '}
+              {Object.keys(review)
+                .filter((k) => k !== 'version' && k !== 'reason')
+                .join(', ') || 'no term changes'}
+            </p>
+          )}
+          {receipt?.approvalId ? (
+            <div className="fee-reference">
+              <a
+                href={(commission ? commissionRef : feeRef)('proposal', receipt.approvalId)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open proposal for checker
+              </a>
+              <details>
+                <summary>Proposal reference</summary>
+                <code>{receipt.approvalId}</code>
+              </details>
+            </div>
+          ) : (
+            <div className="fee-steps">
+              <Button
+                onClick={() => void submit()}
+                disabled={busy || targetRefused || requestAction?.entitled === false}
+              >
+                {busy ? 'Submitting…' : 'Submit for approval'}
+              </Button>
+              <Button
+                onClick={() => {
+                  if (targetRefused) {
+                    if (!commission) {
+                      setNeedsClassChoice(true);
+                      setValues((prev) => ({ ...prev, customerClassCode: '' }));
+                    }
+                    // Keep the selected agent ID; a refused specific target must not become a wildcard.
 
-                        setTargetRefused(false);
-                      }
-                      setReview(null);
-                      setReviewedProduct(null);
+                    setTargetRefused(false);
+                  }
+                  setReview(null);
+                  setReviewedProduct(null);
+                  setError('');
+                  setValidation('');
+                }}
+                disabled={busy}
+              >
+                Back to editing
+              </Button>
+            </div>
+          )}
+          {(error || validation) && <p role="alert">{error || validation}</p>}
+        </section>
+      ) : receipt ? (
+        <section className="commercial-authoring__receipt" aria-live="polite">
+          <h3>Proposal recorded</h3>
+          <p>
+            Approval <code>{receipt.approvalId}</code> is <b>{state.headline.toLowerCase()}</b>.
+          </p>
+          <p>{state.detail}</p>
+          <dl>
+            <div>
+              <dt>Governed action</dt>
+              <dd>{receipt.actionType}</dd>
+            </div>
+            <div>
+              <dt>Resource</dt>
+              <dd>
+                {receipt.resourceType}
+                {receipt.resourceId ? ` · ${receipt.resourceId}` : ' · new'}
+              </dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>
+                <StatusBadge tone="warning" shape="hollow">
+                  {receipt.status}
+                </StatusBadge>
+              </dd>
+            </div>
+          </dl>
+          {onOpenApprovals && (
+            <Button size="sm" onClick={onOpenApprovals}>
+              Open the approvals screen
+            </Button>
+          )}
+        </section>
+      ) : (
+        <form
+          className="commercial-authoring__form"
+          aria-label={`${contract.resource} ${mode} form`}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          {operatorReview && (
+            <div className="commercial-authoring__field">
+              <label htmlFor="fee-zone">Entry timezone</label>
+              <select
+                id="fee-zone"
+                value={zone}
+                onChange={(e) => {
+                  const next = e.target.value as FeeTimeZone;
+                  try {
+                    for (const key of ['effectiveFrom', 'effectiveTo'])
+                      if (values[key]) instantToFeeWallTime(String(values[key]), next);
+                    setZone(next);
+                    setValidation('');
+                  } catch (err) {
+                    setValidation(messageOf(err));
+                  }
+                }}
+              >
+                <option value="Africa/Lagos">Lagos (WAT)</option>
+                <option value="UTC">UTC</option>
+              </select>
+              <small>Switching clocks does not move the scheduled instant.</small>
+            </div>
+          )}
+          {unitNotice && <p role="status">{unitNotice}</p>}
+          {fields.map((spec) => {
+            const field =
+              domain === 'fees'
+                ? feeField(spec, values)
+                : commission
+                  ? commissionField(spec, values)
+                  : reward
+                    ? rewardField(spec, values)
+                    : spec;
+            if (!field) return null;
+            const disabled =
+              blocked ||
+              requestAction?.entitled === false ||
+              busy ||
+              (mode === 'modify' && immutable.includes(field.key));
+            if (commission && targetKeys.some((k) => k === field.key))
+              return field.key === 'agentClassId' ? (
+                <CommissionTargetField
+                  key="commission-target"
+                  values={values}
+                  names={draftNames}
+                  disabled={disabled}
+                  immutable={mode === 'modify'}
+                  onChange={(k, id, name) => {
+                    setValues((prev) => ({
+                      ...prev,
+                      agentId: '',
+                      agentClassId: '',
+                      aggregatorId: '',
+                      ...(k ? { [k]: id } : {}),
+                    }));
+                    setDraftNames((prev) => ({
+                      ...prev,
+                      agent: name ?? null,
+                      agentClass: null,
+                      aggregator: null,
+                    }));
+                  }}
+                />
+              ) : null;
+            if (domain === 'fees' && mode === 'create' && field.key === 'customerClassCode')
+              return (
+                <FeeClassTargetField
+                  key={'class:' + String(values.institutionId ?? '')}
+                  institutionId={String(values.institutionId ?? '')}
+                  value={String(values.customerClassCode ?? '')}
+                  disabled={disabled}
+                  needsChoice={needsClassChoice}
+                  selectedName={draftNames.customerClass}
+                  onSelectName={(name) =>
+                    setDraftNames((prev) => ({ ...prev, customerClass: name }))
+                  }
+                  onChange={(code) => {
+                    setNeedsClassChoice(false);
+                    setValues((prev) => ({ ...prev, customerClassCode: code }));
+                  }}
+                />
+              );
+            if (
+              (domain === 'fees' || ((commission || reward) && field.key === 'productCode')) &&
+              mode === 'create' &&
+              isFeeLookup(field.key)
+            )
+              return (
+                <FeeCatalogueField
+                  key={reward ? `${field.key}:${catalogueEpoch}` : field.key}
+                  field={field.key}
+                  selectableOnly={reward}
+                  onSelectName={(name) =>
+                    setDraftNames((prev) => ({
+                      ...prev,
+                      [field.key === 'productCode'
+                        ? 'product'
+                        : field.key === 'agentClassId'
+                          ? 'agentClass'
+                          : 'institution']: name,
+                      ...(field.key === 'institutionId' ? { customerClass: null } : {}),
+                    }))
+                  }
+                  disabled={disabled}
+                  value={String(values[field.key] ?? '')}
+                  onChange={(v) => {
+                    // A refusal names the product that was submitted; picking another one makes
+                    // that message stale, so it cannot sit above a different selection.
+                    if (field.key === 'productCode') {
                       setError('');
                       setValidation('');
-                    }}
-                    disabled={busy}
-                  >
-                    Back to editing
-                  </Button>
-                </div>
-              )}
-              {(error || validation) && <p role="alert">{error || validation}</p>}
-            </section>
-          ) : receipt ? (
-            <section className="commercial-authoring__receipt" aria-live="polite">
-              <h3>Proposal recorded</h3>
-              <p>
-                Approval <code>{receipt.approvalId}</code> is <b>{state.headline.toLowerCase()}</b>.
-              </p>
-              <p>{state.detail}</p>
-              <dl>
-                <div>
-                  <dt>Governed action</dt>
-                  <dd>{receipt.actionType}</dd>
-                </div>
-                <div>
-                  <dt>Resource</dt>
-                  <dd>
-                    {receipt.resourceType}
-                    {receipt.resourceId ? ` · ${receipt.resourceId}` : ' · new'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Status</dt>
-                  <dd>
-                    <StatusBadge tone="warning" shape="hollow">
-                      {receipt.status}
-                    </StatusBadge>
-                  </dd>
-                </div>
-              </dl>
-              {onOpenApprovals && (
-                <Button size="sm" onClick={onOpenApprovals}>
-                  Open the approvals screen
-                </Button>
-              )}
-            </section>
-          ) : (
-            <form
-              className="commercial-authoring__form"
-              aria-label={`${contract.resource} ${mode} form`}
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                void submit();
-              }}
-            >
-              {operatorReview && (
-                <div className="commercial-authoring__field">
-                  <label htmlFor="fee-zone">Entry timezone</label>
-                  <select
-                    id="fee-zone"
-                    value={zone}
-                    onChange={(e) => {
-                      const next = e.target.value as FeeTimeZone;
-                      try {
-                        for (const key of ['effectiveFrom', 'effectiveTo'])
-                          if (values[key]) instantToFeeWallTime(String(values[key]), next);
-                        setZone(next);
-                        setValidation('');
-                      } catch (err) {
-                        setValidation(messageOf(err));
+                    }
+                    if (
+                      field.key === 'institutionId' &&
+                      v !== values.institutionId &&
+                      (values.customerClassCode || needsClassChoice)
+                    ) {
+                      setNeedsClassChoice(true);
+                      setValues((prev) => ({ ...prev, institutionId: v, customerClassCode: '' }));
+                    } else setValues((prev) => ({ ...prev, [field.key]: v }));
+                  }}
+                />
+              );
+            return (
+              <AuthoringField
+                key={field.key}
+                zone={zone}
+                optionLabel={commission ? commissionLabel : undefined}
+                field={
+                  field.type === 'date-time' && operatorReview
+                    ? {
+                        ...field,
+                        label: field.label.replace('UTC', zone === 'UTC' ? 'UTC' : 'WAT · Lagos'),
                       }
-                    }}
-                  >
-                    <option value="Africa/Lagos">Lagos (WAT)</option>
-                    <option value="UTC">UTC</option>
-                  </select>
-                  <small>Switching clocks does not move the scheduled instant.</small>
-                </div>
-              )}
-              {unitNotice && <p role="status">{unitNotice}</p>}
-              {fields.map((spec) => {
-                const field =
-                  domain === 'fees'
-                    ? feeField(spec, values)
-                    : commission
-                      ? commissionField(spec, values)
-                      : reward
-                        ? rewardField(spec, values)
-                        : spec;
-                if (!field) return null;
-                const disabled =
-                  blocked ||
-                  requestAction?.entitled === false ||
-                  busy ||
-                  (mode === 'modify' && immutable.includes(field.key));
-                if (commission && targetKeys.some((k) => k === field.key))
-                  return field.key === 'agentClassId' ? (
-                    <CommissionTargetField
-                      key="commission-target"
-                      values={values}
-                      names={draftNames}
-                      disabled={disabled}
-                      immutable={mode === 'modify'}
-                      onChange={(k, id, name) => {
-                        setValues((prev) => ({
-                          ...prev,
-                          agentId: '',
-                          agentClassId: '',
-                          aggregatorId: '',
-                          ...(k ? { [k]: id } : {}),
-                        }));
-                        setDraftNames((prev) => ({
-                          ...prev,
-                          agent: name ?? null,
-                          agentClass: null,
-                          aggregator: null,
-                        }));
-                      }}
-                    />
-                  ) : null;
-                if (domain === 'fees' && mode === 'create' && field.key === 'customerClassCode')
-                  return (
-                    <FeeClassTargetField
-                      key={'class:' + String(values.institutionId ?? '')}
-                      institutionId={String(values.institutionId ?? '')}
-                      value={String(values.customerClassCode ?? '')}
-                      disabled={disabled}
-                      needsChoice={needsClassChoice}
-                      selectedName={draftNames.customerClass}
-                      onSelectName={(name) =>
-                        setDraftNames((prev) => ({ ...prev, customerClass: name }))
-                      }
-                      onChange={(code) => {
-                        setNeedsClassChoice(false);
-                        setValues((prev) => ({ ...prev, customerClassCode: code }));
-                      }}
-                    />
-                  );
-                if (
-                  (domain === 'fees' || ((commission || reward) && field.key === 'productCode')) &&
-                  mode === 'create' &&
-                  isFeeLookup(field.key)
-                )
-                  return (
-                    <FeeCatalogueField
-                      key={reward ? `${field.key}:${catalogueEpoch}` : field.key}
-                      field={field.key}
-                      selectableOnly={reward}
-                      onSelectName={(name) =>
-                        setDraftNames((prev) => ({
-                          ...prev,
-                          [field.key === 'productCode'
-                            ? 'product'
-                            : field.key === 'agentClassId'
-                              ? 'agentClass'
-                              : 'institution']: name,
-                          ...(field.key === 'institutionId' ? { customerClass: null } : {}),
-                        }))
-                      }
-                      disabled={disabled}
-                      value={String(values[field.key] ?? '')}
-                      onChange={(v) => {
-                        // A refusal names the product that was submitted; picking another one makes
-                        // that message stale, so it cannot sit above a different selection.
-                        if (field.key === 'productCode') {
-                          setError('');
-                          setValidation('');
-                        }
-                        if (
-                          field.key === 'institutionId' &&
-                          v !== values.institutionId &&
-                          (values.customerClassCode || needsClassChoice)
-                        ) {
-                          setNeedsClassChoice(true);
-                          setValues((prev) => ({ ...prev, institutionId: v, customerClassCode: '' }));
-                        } else setValues((prev) => ({ ...prev, [field.key]: v }));
-                      }}
-                    />
-                  );
-                return (
-                  <AuthoringField
-                    key={field.key}
-                    zone={zone}
-                    optionLabel={commission ? commissionLabel : undefined}
-                    field={
-                      field.type === 'date-time' && operatorReview
+                    : commission && field.key === 'productCode' && mode === 'modify'
+                      ? { ...field, label: 'Product' }
+                      : reward && field.key === 'productCode' && mode === 'modify'
                         ? {
                             ...field,
-                            label: field.label.replace('UTC', zone === 'UTC' ? 'UTC' : 'WAT · Lagos'),
+                            hint: 'The product is fixed on a saved rule — create a new rule to target a different product.',
                           }
-                        : commission && field.key === 'productCode' && mode === 'modify'
-                          ? { ...field, label: 'Product' }
-                          : reward && field.key === 'productCode' && mode === 'modify'
-                            ? {
-                                ...field,
-                                hint: 'The product is fixed on a saved rule — create a new rule to target a different product.',
-                              }
-                            : field
-                    }
-                    value={
-                      commission && field.key === 'productCode' && mode === 'modify'
-                        ? (draftNames.product ?? values.productCode)
-                        : reward && field.key === 'productCode' && mode === 'modify'
-                          ? // Reopened rule: name the stored product, and say plainly when the code
-                            // is no longer in the catalogue instead of showing a bare string.
-                            typeof record?.productName === 'string' && record.productName
-                            ? `${record.productName} (${String(values.productCode)})`
-                            : `${String(values.productCode ?? '')} — not in the product catalogue (shown as recorded)`
-                          : values[field.key]
-                    }
-                    disabled={disabled}
-                    fieldError={fieldErrors[field.key]}
-                    suffix={
-                      mode === 'modify' && immutable.includes(field.key)
-                        ? 'Immutable after creation — create a new rule instead.'
-                        : undefined
-                    }
-                    onChange={(value) => {
-                      const next =
-                        field.uppercase && typeof value === 'string' ? value.toUpperCase() : value;
-                      if (
-                        fieldErrors[field.key] ||
-                        (domain === 'limits' &&
-                          ((field.key === 'dimension' &&
-                            (fieldErrors.limitValueMinor || fieldErrors.limitValueCount)) ||
-                            (field.key === 'effectiveFrom' && fieldErrors.effectiveTo)))
-                      ) {
-                        setFieldErrors((prev) => {
-                          const updated = { ...prev };
-                          delete updated[field.key];
-                          if (domain === 'limits' && field.key === 'dimension') {
-                            delete updated.limitValueMinor;
-                            delete updated.limitValueCount;
-                          }
-                          if (domain === 'limits' && field.key === 'effectiveFrom') {
-                            delete updated.effectiveTo;
-                          }
-                          if (Object.keys(updated).length === 0) setValidation('');
-                          return updated;
-                        });
+                        : field
+                }
+                value={
+                  commission && field.key === 'productCode' && mode === 'modify'
+                    ? (draftNames.product ?? values.productCode)
+                    : reward && field.key === 'productCode' && mode === 'modify'
+                      ? // Reopened rule: name the stored product, and say plainly when the code
+                        // is no longer in the catalogue instead of showing a bare string.
+                        typeof record?.productName === 'string' && record.productName
+                        ? `${record.productName} (${String(values.productCode)})`
+                        : `${String(values.productCode ?? '')} — not in the product catalogue (shown as recorded)`
+                      : values[field.key]
+                }
+                disabled={disabled}
+                fieldError={fieldErrors[field.key]}
+                suffix={
+                  mode === 'modify' && immutable.includes(field.key)
+                    ? 'Immutable after creation — create a new rule instead.'
+                    : undefined
+                }
+                onChange={(value) => {
+                  const next =
+                    field.uppercase && typeof value === 'string' ? value.toUpperCase() : value;
+                  if (
+                    fieldErrors[field.key] ||
+                    (domain === 'limits' &&
+                      ((field.key === 'dimension' &&
+                        (fieldErrors.limitValueMinor || fieldErrors.limitValueCount)) ||
+                        (field.key === 'effectiveFrom' && fieldErrors.effectiveTo)))
+                  ) {
+                    setFieldErrors((prev) => {
+                      const updated = { ...prev };
+                      delete updated[field.key];
+                      if (domain === 'limits' && field.key === 'dimension') {
+                        delete updated.limitValueMinor;
+                        delete updated.limitValueCount;
                       }
-                      const unitChange =
-                        operatorReview &&
-                        field.key === 'currency' &&
-                        (values.currency === 'NGN') !== (next === 'NGN');
-                      if (unitChange)
-                        setUnitNotice(
-                          'Currency unit changed. Re-enter any flat, minimum and maximum amounts.',
-                        );
-                      setValues((prev) => ({
-                        ...prev,
-                        ...(unitChange
-                          ? commission
-                            ? Object.fromEntries(amountKeys.map((k) => [k, '']))
-                            : reward
-                              ? {
-                                  flatRewardMinor: '',
-                                  minimumRewardMinor: '',
-                                  maximumRewardMinor: '',
-                                }
-                              : { flatFeeMinor: '', minimumFeeMinor: '', maximumFeeMinor: '' }
-                          : {}),
-                        ...(commission && field.key === 'calculationModel'
-                          ? Object.fromEntries(scaledFields.map((k) => [k, '']))
-                          : {}),
-                        [field.key]: next,
-                      }));
-                    }}
-                  />
+                      if (domain === 'limits' && field.key === 'effectiveFrom') {
+                        delete updated.effectiveTo;
+                      }
+                      if (Object.keys(updated).length === 0) setValidation('');
+                      return updated;
+                    });
+                  }
+                  const unitChange =
+                    operatorReview &&
+                    field.key === 'currency' &&
+                    (values.currency === 'NGN') !== (next === 'NGN');
+                  if (unitChange)
+                    setUnitNotice(
+                      'Currency unit changed. Re-enter any flat, minimum and maximum amounts.',
+                    );
+                  setValues((prev) => ({
+                    ...prev,
+                    ...(unitChange
+                      ? commission
+                        ? Object.fromEntries(amountKeys.map((k) => [k, '']))
+                        : reward
+                          ? {
+                              flatRewardMinor: '',
+                              minimumRewardMinor: '',
+                              maximumRewardMinor: '',
+                            }
+                          : { flatFeeMinor: '', minimumFeeMinor: '', maximumFeeMinor: '' }
+                      : {}),
+                    ...(commission && field.key === 'calculationModel'
+                      ? Object.fromEntries(scaledFields.map((k) => [k, '']))
+                      : {}),
+                    [field.key]: next,
+                  }));
+                }}
+              />
+            );
+          })}
+          {presentation === 'drawer' && afterPanel}
+          {exactPayloadCallout}
+          {validation && (
+            <p className="commercial-authoring__validation" role="alert">
+              {validation}
+            </p>
+          )}
+          {error && (
+            <p className="commercial-authoring__error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="commercial-authoring__actions">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={blocked || busy || requestAction?.entitled === false}
+            >
+              {busy
+                ? 'Submitting…'
+                : operatorReview
+                  ? `Review ${ruleKind} proposal`
+                  : 'Submit for approval'}
+            </Button>
+            <Button size="sm" onClick={onClose} disabled={busy}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {recordId && (
+        <section className="commercial-authoring__history" aria-label="Change history">
+          <h3>Change history</h3>
+          {historyError && (
+            <p className="commercial-authoring__error" role="alert">
+              {historyError}
+            </p>
+          )}
+          {history === null ? (
+            <p>Loading recorded changes…</p>
+          ) : history.length === 0 ? (
+            <p>
+              No governed change has been recorded for this {contract.resource.toLowerCase()} yet.
+              Existing configuration may predate governance.
+            </p>
+          ) : (
+            <ol>
+              {history.map((entry) => {
+                const explanation = explainChangeState({
+                  approvalStatus: entry.status,
+                  effectiveFrom: null,
+                  effectiveTo: null,
+                  isActive: true,
+                });
+                return (
+                  <li key={entry.approvalId}>
+                    <StatusBadge tone={entry.executed ? 'success' : 'neutral'} shape="square">
+                      {explanation.headline}
+                    </StatusBadge>{' '}
+                    <strong>{entry.actionType}</strong>
+                    <p>{entry.reason}</p>
+                    <p className="commercial-authoring__meta">
+                      Requested <time>{entry.requestedAt}</time>
+                      {entry.approvedAt ? ` · approved ${entry.approvedAt}` : ''}
+                      {entry.consumedAt ? ` · applied ${entry.consumedAt}` : ''}
+                    </p>
+                  </li>
                 );
               })}
-              {presentation === 'drawer' && afterPanel}
-              {exactPayloadCallout}
-              {validation && (
-                <p className="commercial-authoring__validation" role="alert">
-                  {validation}
-                </p>
-              )}
-              {error && (
-                <p className="commercial-authoring__error" role="alert">
-                  {error}
-                </p>
-              )}
-              <div className="commercial-authoring__actions">
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={blocked || busy || requestAction?.entitled === false}
-                >
-                  {busy
-                    ? 'Submitting…'
-                    : operatorReview
-                      ? `Review ${ruleKind} proposal`
-                      : 'Submit for approval'}
-                </Button>
-                <Button size="sm" onClick={onClose} disabled={busy}>
-                  Cancel
-                </Button>
-              </div>
-            </form>
+            </ol>
           )}
-
-          {recordId && (
-            <section className="commercial-authoring__history" aria-label="Change history">
-              <h3>Change history</h3>
-              {historyError && (
-                <p className="commercial-authoring__error" role="alert">
-                  {historyError}
-                </p>
-              )}
-              {history === null ? (
-                <p>Loading recorded changes…</p>
-              ) : history.length === 0 ? (
-                <p>
-                  No governed change has been recorded for this {contract.resource.toLowerCase()} yet.
-                  Existing configuration may predate governance.
-                </p>
-              ) : (
-                <ol>
-                  {history.map((entry) => {
-                    const explanation = explainChangeState({
-                      approvalStatus: entry.status,
-                      effectiveFrom: null,
-                      effectiveTo: null,
-                      isActive: true,
-                    });
-                    return (
-                      <li key={entry.approvalId}>
-                        <StatusBadge tone={entry.executed ? 'success' : 'neutral'} shape="square">
-                          {explanation.headline}
-                        </StatusBadge>{' '}
-                        <strong>{entry.actionType}</strong>
-                        <p>{entry.reason}</p>
-                        <p className="commercial-authoring__meta">
-                          Requested <time>{entry.requestedAt}</time>
-                          {entry.approvedAt ? ` · approved ${entry.approvedAt}` : ''}
-                          {entry.consumedAt ? ` · applied ${entry.consumedAt}` : ''}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </section>
-          )}
-        </div>
+        </section>
+      )}
+    </div>
   );
   if (presentation === 'page') {
     return (
       <section className="commercial-editor-page" aria-label={pageTitle}>
         <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
           <span>Pricing</span>
-          <span className="mn-cfg__crumb-sep" aria-hidden="true">/</span>
+          <span className="mn-cfg__crumb-sep" aria-hidden="true">
+            /
+          </span>
           <span aria-current="page">{pageTitle}</span>
         </nav>
         <div className="commercial-editor-page__head">

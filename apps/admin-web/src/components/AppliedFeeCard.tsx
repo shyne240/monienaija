@@ -1,5 +1,6 @@
 import React from 'react';
 import { FeeClocks, feeRef } from './FeeTerms';
+import { lagosDateTime } from '../utils/display-time';
 
 export interface AppliedFeeItem {
   id: string;
@@ -93,7 +94,7 @@ export function AppliedFeeCard({ item }: { item: AppliedFeeItem }) {
           <span>Fee proposal link unavailable</span>
         )}
         {consumedValid ? (
-          <small>Applied {new Date(consumedAt).toLocaleString()}</small>
+          <small>Applied {lagosDateTime(consumedAt)}</small>
         ) : safeItem.consumedAt != null && safeItem.consumedAt !== '' ? (
           <small>Applied time could not be verified</small>
         ) : null}

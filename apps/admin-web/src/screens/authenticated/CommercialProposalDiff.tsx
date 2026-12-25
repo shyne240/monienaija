@@ -80,7 +80,18 @@ export function formatCommercialValue(
 function formatInstant(at: number): string {
   const d = new Date(at + 60 * 60 * 1000); // WAT = UTC+1, no DST.
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   const day = d.getUTCDate();
   const month = months[d.getUTCMonth()];

@@ -9,6 +9,7 @@ import {
   LoadingState,
   ValidationState,
 } from '../../design-system/workflow-states';
+import { RecordPicker } from '../../components/RecordPicker';
 
 /*
  * P11 → P13 → P14: select an Agent, review the assignment, save, and reopen the recorded state.
@@ -240,9 +241,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
     event.preventDefault();
     const next = agentInput.trim();
     if (!UUID.test(next)) {
-      setValidation(
-        'Enter the Agent ID as a UUID. Search by display name is not supported by the current contract.',
-      );
+      setValidation('Find the agent by name or phone number first.');
       return;
     }
     setValidation('');
@@ -331,19 +330,15 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       )}
 
       <form onSubmit={chooseAgent} style={row} aria-label="Select Agent">
-        <label style={field}>
-          Agent ID (UUID)
-          <input
-            id="agent-limit-agent-id"
-            aria-label="Agent ID"
-            aria-invalid={Boolean(validation)}
-            aria-describedby={validation ? 'agent-limit-validation' : undefined}
-            value={agentInput}
-            onChange={(e) => setAgentInput(e.target.value)}
-            placeholder="Agent UUID"
-            style={input}
-          />
-        </label>
+        <RecordPicker
+          kind="agent"
+          id="agent-limit-agent-id"
+          value={agentInput}
+          onChange={(id) => {
+            setAgentInput(id);
+            setValidation('');
+          }}
+        />
         <button type="submit" style={btn}>
           Select Agent
         </button>

@@ -1,0 +1,95 @@
+.record-picker {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.record-picker__label {
+  color: var(--mn-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.record-picker input {
+  width: 100%;
+  padding: 0 12px;
+}
+.record-picker__chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid #cfe3d6;
+  border-radius: 7px;
+  background: #e9f4ec;
+}
+.record-picker__chosen span,
+.record-picker__results button {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.record-picker small {
+  color: var(--mn-text-secondary);
+  font-size: 12px;
+}
+.record-picker__chosen button {
+  flex: none;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mn-text-link);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.record-picker__chosen button:hover {
+  background: var(--mn-surface-mint-strong);
+}
+.record-picker__results {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  min-width: 240px;
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: 9px;
+  background: var(--mn-surface-raised);
+  box-shadow: 0 10px 26px rgba(19, 43, 37, 0.14);
+}
+.record-picker__results p {
+  margin: 0;
+  padding: 12px;
+  color: var(--mn-text-secondary);
+  font-size: 13px;
+}
+.record-picker__results ul {
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+}
+.record-picker__results button {
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mn-text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.record-picker__results button:hover,
+.record-picker__results button:focus-visible {
+  background: var(--mn-selected-soft);
+}

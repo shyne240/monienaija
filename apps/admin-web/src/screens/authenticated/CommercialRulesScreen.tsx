@@ -52,6 +52,8 @@ import './commercial-config.css';
 import { CommercialStageStrip, minorToNaira, basisPointsToPercent } from './CommercialConfigChrome';
 import './commercial-authoring.css';
 import './fee-rule-detail.css';
+import { lagosDateTime } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
 
 type Tab = 'preview' | 'fees' | 'commissions' | 'rewards' | 'products' | 'limits' | 'assignments';
 type CommercialTab = Exclude<Tab, 'limits' | 'assignments' | 'preview'>;
@@ -92,11 +94,13 @@ const TAB_LEDE: Record<Tab, string> = {
   preview:
     'Explain what would govern a real operation. Nothing here charges, accrues, credits or consumes a limit.',
   fees: 'Find the applicable rule, inspect its version and review its real scope.',
-  commissions: 'Find the applicable commission rule, inspect its version and review its real scope.',
+  commissions:
+    'Find the applicable commission rule, inspect its version and review its real scope.',
   rewards: 'Find the applicable reward rule, inspect its version and review its real scope.',
   products: 'Read the catalogue and identify missing dependencies before changing a rule.',
   limits: 'Read the configured profiles and thresholds. A threshold is configuration, not usage.',
-  assignments: 'Inspect which profile is assigned to which subject, and when that became effective.',
+  assignments:
+    'Inspect which profile is assigned to which subject, and when that became effective.',
 };
 const TAB_ORDER: Tab[] = [
   'preview',
@@ -517,7 +521,9 @@ const RegistrySection: React.FC<{
         }>;
       }>(historyQuery(proposal.actionType, proposal.resourceId));
       if (seq !== subpageVerifySeqRef.current) return;
-      const match = (history.entries ?? []).find((entry) => entry.approvalId === proposal.approvalId);
+      const match = (history.entries ?? []).find(
+        (entry) => entry.approvalId === proposal.approvalId,
+      );
       if (!match) {
         setLastSubpageProposal({
           ...proposal,
@@ -543,10 +549,7 @@ const RegistrySection: React.FC<{
       });
     }
   };
-  const subpageProposalTitle = (
-    domain: AuthoringDomain | undefined,
-    mode: 'create' | 'modify',
-  ) =>
+  const subpageProposalTitle = (domain: AuthoringDomain | undefined, mode: 'create' | 'modify') =>
     domain === 'products'
       ? mode === 'create'
         ? 'New product proposal'
@@ -604,7 +607,9 @@ const RegistrySection: React.FC<{
   );
   const editorPageOpen = authoringPageOpen || profileEditorPageOpen;
   const ruleDetailOpen =
-    (authoringDomain === 'fees' || authoringDomain === 'commissions' || authoringDomain === 'rewards') &&
+    (authoringDomain === 'fees' ||
+      authoringDomain === 'commissions' ||
+      authoringDomain === 'rewards') &&
     selected !== null &&
     !editorPageOpen;
   useEffect(() => {
@@ -705,24 +710,26 @@ const RegistrySection: React.FC<{
       .filter(
         (row) =>
           !search ||
-          (isProfiles ? columns.filter((c) => c.key === 'code' || c.key === 'name') : columns).some((column) => {
-            const value = row[column.key];
-            if (
-              typeof value !== 'string' &&
-              typeof value !== 'number' &&
-              typeof value !== 'boolean'
-            )
-              return false;
-            const variants = [String(value)];
-            if (typeof value === 'boolean') variants.push(value ? 'Yes' : 'No');
-            if (typeof value === 'number' && Number.isFinite(value))
-              variants.push(value.toLocaleString());
-            if (typeof value === 'string' && /(?:At|Date|Timestamp)$/i.test(column.key)) {
-              const date = new Date(value);
-              if (!Number.isNaN(date.getTime())) variants.push(date.toLocaleString());
-            }
-            return variants.some((item) => item.toLocaleLowerCase().includes(search));
-          }),
+          (isProfiles ? columns.filter((c) => c.key === 'code' || c.key === 'name') : columns).some(
+            (column) => {
+              const value = row[column.key];
+              if (
+                typeof value !== 'string' &&
+                typeof value !== 'number' &&
+                typeof value !== 'boolean'
+              )
+                return false;
+              const variants = [String(value)];
+              if (typeof value === 'boolean') variants.push(value ? 'Yes' : 'No');
+              if (typeof value === 'number' && Number.isFinite(value))
+                variants.push(value.toLocaleString());
+              if (typeof value === 'string' && /(?:At|Date|Timestamp)$/i.test(column.key)) {
+                const date = new Date(value);
+                if (!Number.isNaN(date.getTime())) variants.push(lagosDateTime(date));
+              }
+              return variants.some((item) => item.toLocaleLowerCase().includes(search));
+            },
+          ),
       ) ?? [];
   const headingId = `registry-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   // Approved P17–P19 editors are full pages (breadcrumb, title, side column), not drawers.
@@ -774,7 +781,9 @@ const RegistrySection: React.FC<{
   }
   // Shared receipt handling for the authoring drawer (drawer and page composition use the same rules).
   const handleAuthoringRequested = (
-    receipt: Parameters<NonNullable<React.ComponentProps<typeof CommercialAuthoringDrawer>['onRequested']>>[0],
+    receipt: Parameters<
+      NonNullable<React.ComponentProps<typeof CommercialAuthoringDrawer>['onRequested']>
+    >[0],
   ) => {
     if (authoringDomain === 'commissions') return; // Keep the maker's verified receipt open.
     if (authoringDomain === 'fees') {
@@ -793,65 +802,65 @@ const RegistrySection: React.FC<{
   // Shared record body for the drawer and the page composition (same content, same guards).
   const renderDetailBody = (): React.ReactNode =>
     selected ? (
-      <>{endpoint === '/internal/limit-profiles' && typeof selected.code === 'string' && principal?.scopes.includes('limit.view') && <ProfileRuleSummary code={selected.code} />}
-            <p>
-              Registry values for this record. Where shown, targeting scope and effective window
-              summarize the returned fields.
+      <>
+        {endpoint === '/internal/limit-profiles' &&
+          typeof selected.code === 'string' &&
+          principal?.scopes.includes('limit.view') && <ProfileRuleSummary code={selected.code} />}
+        <p>
+          Registry values for this record. Where shown, targeting scope and effective window
+          summarize the returned fields.
+        </p>
+        {authoringDomain === 'commissions' ? (
+          <>
+            <h3>Configured commission · v{String(selected.version)}</h3>
+            <p data-testid="commission-rule-identity">
+              Rule ID <code>{String(selected.id)}</code>
             </p>
-            {authoringDomain === 'commissions' ? (
-              <>
-                <h3>Configured commission · v{String(selected.version)}</h3>
-                <p data-testid="commission-rule-identity">
-                  Rule ID <code>{String(selected.id)}</code>
-                </p>
-                <CommissionTerms terms={selected} />
-                <CommissionBoundary />
-                <aside aria-label="No estimated policy" className="commercial-state">
-                  <strong>No estimated policy.</strong> Use recorded configuration only. Commission
-                  values are not inferred from a fee example or a preview.
-                </aside>
-                <a
-                  href={commissionRef('rule', String(selected.id))}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open saved commission rule
-                </a>
-                <details>
-                  <summary>Stored rule fields</summary>
-                  <StructuredKeyValueList data={selected} />
-                </details>
-              </>
-            ) : authoringDomain === 'rewards' ? (
-              <>
-                <p>
-                  Saved reward rule · v{String(selected.version)}
-                  {typeof selected.productName === 'string' && selected.productName ? null : (
-                    <>
-                      {' '}
-                      · the stored product code is not in the catalogue any more, so it is shown
-                      exactly as recorded
-                    </>
-                  )}
-                </p>
-                <p data-testid="reward-rule-identity">
-                  Rule ID <code>{String(selected.id)}</code>
-                </p>
-                <RewardTerms terms={selected} productName={selected.productName as string | null} />
-                <RewardWindowTerms terms={selected} />
-                <RewardBoundary />
-                <aside aria-label="No estimated policy" className="commercial-state">
-                  <strong>No estimated policy.</strong> Use recorded configuration only. Reward
-                  values are not inferred from a fee example or a preview.
-                </aside>
-                <details>
-                  <summary>Stored rule fields</summary>
-                  <StructuredKeyValueList data={selected} />
-                </details>
-              </>
-            ) : (
+            <CommissionTerms terms={selected} />
+            <CommissionBoundary />
+            <aside aria-label="No estimated policy" className="commercial-state">
+              <strong>No estimated policy.</strong> Use recorded configuration only. Commission
+              values are not inferred from a fee example or a preview.
+            </aside>
+            <a href={commissionRef('rule', String(selected.id))} target="_blank" rel="noreferrer">
+              Open saved commission rule
+            </a>
+            <details>
+              <summary>Stored rule fields</summary>
               <StructuredKeyValueList data={selected} />
-            )}</>
+            </details>
+          </>
+        ) : authoringDomain === 'rewards' ? (
+          <>
+            <p>
+              Saved reward rule · v{String(selected.version)}
+              {typeof selected.productName === 'string' && selected.productName ? null : (
+                <>
+                  {' '}
+                  · the stored product code is not in the catalogue any more, so it is shown exactly
+                  as recorded
+                </>
+              )}
+            </p>
+            <p data-testid="reward-rule-identity">
+              Rule ID <code>{String(selected.id)}</code>
+            </p>
+            <RewardTerms terms={selected} productName={selected.productName as string | null} />
+            <RewardWindowTerms terms={selected} />
+            <RewardBoundary />
+            <aside aria-label="No estimated policy" className="commercial-state">
+              <strong>No estimated policy.</strong> Use recorded configuration only. Reward values
+              are not inferred from a fee example or a preview.
+            </aside>
+            <details>
+              <summary>Stored rule fields</summary>
+              <StructuredKeyValueList data={selected} />
+            </details>
+          </>
+        ) : (
+          <StructuredKeyValueList data={selected} />
+        )}
+      </>
     ) : null;
   if (endpoint === '/internal/limit-profiles' && profileEditor && canModifyLimitProfiles) {
     // Approved P16: the limit profile editor is an inline page on the Limit catalogue, not a drawer.
@@ -871,7 +880,12 @@ const RegistrySection: React.FC<{
       />
     );
   }
-  if ((authoringDomain === 'fees' || authoringDomain === 'commissions' || authoringDomain === 'rewards') && selected) {
+  if (
+    (authoringDomain === 'fees' ||
+      authoringDomain === 'commissions' ||
+      authoringDomain === 'rewards') &&
+    selected
+  ) {
     const canPropose =
       authoringActions({
         domain: authoringDomain,
@@ -894,11 +908,7 @@ const RegistrySection: React.FC<{
             </p>
             <CommissionBoundary />
             <p>
-              <a
-                href={commissionRef('rule', String(selected.id))}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a href={commissionRef('rule', String(selected.id))} target="_blank" rel="noreferrer">
                 Open saved commission rule
               </a>
             </p>
@@ -938,7 +948,9 @@ const RegistrySection: React.FC<{
           />
         ) : (
           <CommercialRuleDetailPage
-            title={authoringDomain === 'commissions' ? 'Commission rule details' : 'Reward rule details'}
+            title={
+              authoringDomain === 'commissions' ? 'Commission rule details' : 'Reward rule details'
+            }
             lede="Inspect the selected rule type without presenting fee fields as its definition."
             cardTitle={detailHeading}
             body={detailContent}
@@ -1107,13 +1119,13 @@ const RegistrySection: React.FC<{
           data-testid="last-subpage-proposal"
         >
           <p>
-            <strong>{subpageProposalTitle(authoringDomain, lastSubpageProposal.mode)}</strong>{' '}
-            ·{' '}
+            <strong>{subpageProposalTitle(authoringDomain, lastSubpageProposal.mode)}</strong> ·{' '}
             <StatusBadge
               tone={
                 (lastSubpageProposal.verifiedStatus ?? lastSubpageProposal.status) === 'CONSUMED'
                   ? 'success'
-                  : (lastSubpageProposal.verifiedStatus ?? lastSubpageProposal.status) === 'REJECTED'
+                  : (lastSubpageProposal.verifiedStatus ?? lastSubpageProposal.status) ===
+                      'REJECTED'
                     ? 'danger'
                     : 'warning'
               }
@@ -1283,7 +1295,11 @@ const RegistrySection: React.FC<{
               setQuery(event.target.value);
               setSelected(null);
             }}
-            aria-label={isProfiles ? 'Search this page (profile code and name)' : `Search ${title} on this page`}
+            aria-label={
+              isProfiles
+                ? 'Search this page (profile code and name)'
+                : `Search ${title} on this page`
+            }
             placeholder={isProfiles ? 'Code or name' : 'Search visible columns'}
           />
         </label>
@@ -1405,8 +1421,7 @@ const RegistrySection: React.FC<{
               Close
             </Button>
           </header>
-          <div className="commercial-detail__body">{renderDetailBody()}
-          </div>
+          <div className="commercial-detail__body">{renderDetailBody()}</div>
           {authoringDomain && (
             <footer className="commercial-detail__footer">
               <Button
@@ -1487,7 +1502,9 @@ const FeeConversionNote: React.FC<{ terms: Record<string, unknown> }> = ({ terms
   }
   if (bps != null && String(bps) !== '' && /^\d+$/.test(String(bps))) {
     const b = Number(bps);
-    parts.push(`${(b / 100).toFixed(2)}% = ${b} basis points. Do not treat basis points as percent.`);
+    parts.push(
+      `${(b / 100).toFixed(2)}% = ${b} basis points. Do not treat basis points as percent.`,
+    );
   }
   if (parts.length === 0) return null;
   return (
@@ -1526,9 +1543,13 @@ const FeeRuleDetailPage: React.FC<{
         ? 'Name unavailable with your current access'
         : 'Not supplied';
   const money = (v: unknown) =>
-    v == null || v === '' ? 'Not configured' : (minorToNaira(v as string | number, currency) ?? 'Invalid amount');
+    v == null || v === ''
+      ? 'Not configured'
+      : (minorToNaira(v as string | number, currency) ?? 'Invalid amount');
   const rate = (v: unknown) =>
-    v == null || v === '' ? 'Not configured' : (basisPointsToPercent(v as string | number) ?? 'Invalid rate');
+    v == null || v === ''
+      ? 'Not configured'
+      : (basisPointsToPercent(v as string | number) ?? 'Invalid rate');
   const windowLabel = windowState(record, loadedAt);
   const version = record.version == null ? '?' : String(record.version);
   return (
@@ -1615,7 +1636,9 @@ const FeeRuleDetailPage: React.FC<{
             <StructuredKeyValueList data={record} />
           </details>
           <div className="fee-rule-detail__footer">
-            <span>Read from the saved record · no request is sent until a proposal is submitted</span>
+            <span>
+              Read from the saved record · no request is sent until a proposal is submitted
+            </span>
             <Button size="sm" disabled={!canPropose} onClick={onPropose}>
               Propose a governed change
             </Button>
@@ -1727,7 +1750,9 @@ const ProfileRuleSummary: React.FC<{ code: string }> = ({ code }) => {
         </p>
       )}
       {state.kind === 'error' && (
-        <p role="alert">Threshold rules unavailable: {state.message} The count is not shown as zero.</p>
+        <p role="alert">
+          Threshold rules unavailable: {state.message} The count is not shown as zero.
+        </p>
       )}
     </section>
   );
@@ -1753,9 +1778,7 @@ const profileDraftOf = (record: DataRecord | null): ProfileDraft => ({
   status: typeof record?.status === 'string' ? record.status : 'ACTIVE',
   // A new profile has no approved rules yet, so it starts NOT_CONFIGURED (the backend default).
   configurationStatus:
-    typeof record?.configurationStatus === 'string'
-      ? record.configurationStatus
-      : 'NOT_CONFIGURED',
+    typeof record?.configurationStatus === 'string' ? record.configurationStatus : 'NOT_CONFIGURED',
   enabled: typeof record?.enabled === 'boolean' ? record.enabled : true,
 });
 
@@ -1810,15 +1833,15 @@ export function validLimitProfileRecord(
   if (!isProfileRecord(value)) return false;
   return Boolean(
     typeof value.code === 'string' &&
-      PROFILE_CODE_FORMAT.test(value.code) &&
-      (!expectedCode || value.code === expectedCode) &&
-      isProfileText(value.name) &&
-      (value.description == null || isProfileText(value.description)) &&
-      PROFILE_KINDS.includes(value.kind as string) &&
-      PROFILE_STATUSES.includes(value.status as string) &&
-      PROFILE_CONFIGURATION_STATUSES.includes(value.configurationStatus as string) &&
-      typeof value.enabled === 'boolean' &&
-      isProfileVersion(value.version),
+    PROFILE_CODE_FORMAT.test(value.code) &&
+    (!expectedCode || value.code === expectedCode) &&
+    isProfileText(value.name) &&
+    (value.description == null || isProfileText(value.description)) &&
+    PROFILE_KINDS.includes(value.kind as string) &&
+    PROFILE_STATUSES.includes(value.status as string) &&
+    PROFILE_CONFIGURATION_STATUSES.includes(value.configurationStatus as string) &&
+    typeof value.enabled === 'boolean' &&
+    isProfileVersion(value.version),
   );
 }
 
@@ -1870,9 +1893,7 @@ const LimitProfileEditorDrawer: React.FC<{
   // The baseline is what the server last confirmed. The draft is what the operator is typing.
   // Changes are the fields where the draft differs from the baseline.
   const [baseline, setBaseline] = useState<ProfileDraft>(() => profileDraftOf(record));
-  const [baselineVersion, setBaselineVersion] = useState<number>(
-    Number(record?.version ?? 1),
-  );
+  const [baselineVersion, setBaselineVersion] = useState<number>(Number(record?.version ?? 1));
   const [draft, setDraft] = useState<ProfileDraft>(() => profileDraftOf(record));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -2178,7 +2199,8 @@ const LimitProfileEditorDrawer: React.FC<{
       )}
       {mode === 'modify' && dirty && (
         <p>
-          Saving changes the profile from version {baselineVersion} to version {baselineVersion + 1}.
+          Saving changes the profile from version {baselineVersion} to version {baselineVersion + 1}
+          .
         </p>
       )}
       {confirmDiscard && (
@@ -2331,22 +2353,18 @@ const FeeResolutionPreview: React.FC = () => {
             placeholder="Optional"
           />
         </label>
-        <label>
-          Agent class ID
-          <input
-            value={agentClassId}
-            onChange={(e) => setAgentClassId(e.target.value)}
-            placeholder="Optional UUID"
-          />
-        </label>
-        <label>
-          Institution ID
-          <input
-            value={institutionId}
-            onChange={(e) => setInstitutionId(e.target.value)}
-            placeholder="Optional UUID"
-          />
-        </label>
+        <RecordPicker
+          kind="agentClass"
+          label="Agent class (optional)"
+          value={agentClassId}
+          onChange={(id) => setAgentClassId(id)}
+        />
+        <RecordPicker
+          kind="institution"
+          label="Institution (optional)"
+          value={institutionId}
+          onChange={(id) => setInstitutionId(id)}
+        />
         <label>
           Evaluate at (Lagos · WAT)
           <input
@@ -2451,134 +2469,146 @@ const CommercialRulesWorkspace: React.FC<{
     <div className="mn-operational commercial-workspace">
       {/* Saved rule pages (P15/P20/P21) and editor pages (P16–P19) render their own heading; parent chrome is omitted, not hidden. */}
       {!subpageOpen && (
-      <div className="mn-cfg">
-        <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
-          <span>Pricing</span>
-          <span className="mn-cfg__crumb-sep" aria-hidden="true">
-            /
-          </span>
-          <span>{TAB_TITLES[tab]}</span>
-        </nav>
-        <div>
-          <h1 className="mn-cfg__title">{TAB_TITLES[tab]}</h1>
-          <p className="mn-cfg__lede">{TAB_LEDE[tab]}</p>
+        <div className="mn-cfg">
+          <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
+            <span>Pricing</span>
+            <span className="mn-cfg__crumb-sep" aria-hidden="true">
+              /
+            </span>
+            <span>{TAB_TITLES[tab]}</span>
+          </nav>
+          <div>
+            <h1 className="mn-cfg__title">{TAB_TITLES[tab]}</h1>
+            <p className="mn-cfg__lede">{TAB_LEDE[tab]}</p>
+          </div>
         </div>
-      </div>
       )}
       {!subpageOpen &&
         (principal?.scopes ?? []).some((scope) =>
-          ['fee_rule.modify', 'fee_rule.create', 'commission_rule.modify', 'commission_rule.create', 'reward_rule.modify', 'reward_rule.create', 'product.modify', 'limit.modify'].includes(scope),
+          [
+            'fee_rule.modify',
+            'fee_rule.create',
+            'commission_rule.modify',
+            'commission_rule.create',
+            'reward_rule.modify',
+            'reward_rule.create',
+            'product.modify',
+            'limit.modify',
+          ].includes(scope),
         ) && (
-        <CommercialApplyPanel
-          scopes={principal?.scopes ?? []}
-          readOnly={principal?.readOnlyPrincipal === true}
-          currentPrincipalId={principal?.principalId}
-          onApplied={() => setRewardRegistryToken((token) => token + 1)}
-        />
-      )}
+          <CommercialApplyPanel
+            scopes={principal?.scopes ?? []}
+            readOnly={principal?.readOnlyPrincipal === true}
+            currentPrincipalId={principal?.principalId}
+            onApplied={() => setRewardRegistryToken((token) => token + 1)}
+          />
+        )}
       {!editorPageOpen && (
-      <div className="commercial-tabs" role="tablist" aria-label="Commercial registries">
-        {availableTabs.map((candidate) => (
-          <button
-            key={candidate}
-            type="button"
-            role="tab"
-            id={`commercial-tab-${candidate}`}
-            aria-controls="commercial-panel"
-            aria-selected={tab === candidate}
-            tabIndex={tab === candidate ? 0 : -1}
-            ref={(element) => {
-              tabRefs.current[candidate] = element;
-            }}
-            onKeyDown={(event) => {
-              const index = availableTabs.indexOf(candidate);
-              let next = index;
-              if (event.key === 'ArrowRight') next = (index + 1) % availableTabs.length;
-              else if (event.key === 'ArrowLeft')
-                next = (index - 1 + availableTabs.length) % availableTabs.length;
-              else if (event.key === 'Home') next = 0;
-              else if (event.key === 'End') next = availableTabs.length - 1;
-              else return;
-              event.preventDefault();
-              setTab(availableTabs[next]);
-              tabRefs.current[availableTabs[next]]?.focus();
-            }}
-            onClick={() => setTab(candidate)}
-          >
-            {TAB_LABELS[candidate]}
-          </button>
-        ))}
-      </div>
+        <div className="commercial-tabs" role="tablist" aria-label="Commercial registries">
+          {availableTabs.map((candidate) => (
+            <button
+              key={candidate}
+              type="button"
+              role="tab"
+              id={`commercial-tab-${candidate}`}
+              aria-controls="commercial-panel"
+              aria-selected={tab === candidate}
+              tabIndex={tab === candidate ? 0 : -1}
+              ref={(element) => {
+                tabRefs.current[candidate] = element;
+              }}
+              onKeyDown={(event) => {
+                const index = availableTabs.indexOf(candidate);
+                let next = index;
+                if (event.key === 'ArrowRight') next = (index + 1) % availableTabs.length;
+                else if (event.key === 'ArrowLeft')
+                  next = (index - 1 + availableTabs.length) % availableTabs.length;
+                else if (event.key === 'Home') next = 0;
+                else if (event.key === 'End') next = availableTabs.length - 1;
+                else return;
+                event.preventDefault();
+                setTab(availableTabs[next]);
+                tabRefs.current[availableTabs[next]]?.focus();
+              }}
+              onClick={() => setTab(candidate)}
+            >
+              {TAB_LABELS[candidate]}
+            </button>
+          ))}
+        </div>
       )}
       <div className={subpageOpen ? 'mn-cfg__columns mn-cfg__columns--single' : 'mn-cfg__columns'}>
         <div className="mn-cfg__main">
-      <div
-        id="commercial-panel"
-        role="tabpanel"
-        aria-labelledby={`commercial-tab-${tab}`}
-        className="commercial-panel"
-      >
-        {tab === 'preview' ? (
-          <CommercialPreviewPanel key="preview" />
-        ) : tab === 'limits' ? (
-          <div key="limits" className="commercial-sections">
-            <RegistrySection
-              title="Limit profiles"
-              endpoint="/internal/limit-profiles"
-              columns={PROFILE_COLUMNS}
-              profileProposal
-              onOpenProfileAssignments={onOpenProfileAssignments}
-              onEditorPageChange={setEditorPageOpen}
-              description="Profile configuration and availability. Profiles are not assignments. Profile create/edit is a direct limit.modify action (audited); limit rule changes remain governed by maker-checker approval."
-            />
-            {!editorPageOpen && (
-            <RegistrySection
-              title="Limit rules"
-              endpoint="/internal/limit-rules"
-              columns={LIMIT_RULE_COLUMNS}
-              description="Configured thresholds by profile, product, direction, channel, currency and dimension. Rules are not current usage."
-              precedence="The baseline enforcement orders matching rules by highest priority, then oldest creation first, and evaluates all applicable thresholds. Priority does not make another matching threshold disappear."
-              authoringDomain="limits"
-            />
-            )}
-          </div>
-        ) : tab === 'assignments' ? (
-          <RegistrySection
-            key="assignments"
-            title="Limit assignments"
-            endpoint="/internal/limit-assignments"
-            columns={ASSIGNMENT_COLUMNS}
-            description="Inspect which profile is assigned to a global or targeted subject. Identifiers are shown as stored; this registry does not resolve a subject’s current limits."
-            precedence="Of matching active assignments in the effective window, the highest precedence wins, then the latest effective start, then the latest creation time. Subject type alone does not determine precedence."
-          />
-        ) : (
-          <div key={tab} className="commercial-sections">
-            {tab === 'rewards' && !subpageOpen && (
-              <RewardProposalPanel
-                receipt={lastRewardProposal}
-                onReceiptDismissed={() => setLastRewardProposal(null)}
-                onApplied={() => setRewardRegistryToken((token) => token + 1)}
+          <div
+            id="commercial-panel"
+            role="tabpanel"
+            aria-labelledby={`commercial-tab-${tab}`}
+            className="commercial-panel"
+          >
+            {tab === 'preview' ? (
+              <CommercialPreviewPanel key="preview" />
+            ) : tab === 'limits' ? (
+              <div key="limits" className="commercial-sections">
+                <RegistrySection
+                  title="Limit profiles"
+                  endpoint="/internal/limit-profiles"
+                  columns={PROFILE_COLUMNS}
+                  profileProposal
+                  onOpenProfileAssignments={onOpenProfileAssignments}
+                  onEditorPageChange={setEditorPageOpen}
+                  description="Profile configuration and availability. Profiles are not assignments. Profile create/edit is a direct limit.modify action (audited); limit rule changes remain governed by maker-checker approval."
+                />
+                {!editorPageOpen && (
+                  <RegistrySection
+                    title="Limit rules"
+                    endpoint="/internal/limit-rules"
+                    columns={LIMIT_RULE_COLUMNS}
+                    description="Configured thresholds by profile, product, direction, channel, currency and dimension. Rules are not current usage."
+                    precedence="The baseline enforcement orders matching rules by highest priority, then oldest creation first, and evaluates all applicable thresholds. Priority does not make another matching threshold disappear."
+                    authoringDomain="limits"
+                  />
+                )}
+              </div>
+            ) : tab === 'assignments' ? (
+              <RegistrySection
+                key="assignments"
+                title="Limit assignments"
+                endpoint="/internal/limit-assignments"
+                columns={ASSIGNMENT_COLUMNS}
+                description="Inspect which profile is assigned to a global or targeted subject. Identifiers are shown as stored; this registry does not resolve a subject’s current limits."
+                precedence="Of matching active assignments in the effective window, the highest precedence wins, then the latest effective start, then the latest creation time. Subject type alone does not determine precedence."
               />
+            ) : (
+              <div key={tab} className="commercial-sections">
+                {tab === 'rewards' && !subpageOpen && (
+                  <RewardProposalPanel
+                    receipt={lastRewardProposal}
+                    onReceiptDismissed={() => setLastRewardProposal(null)}
+                    onApplied={() => setRewardRegistryToken((token) => token + 1)}
+                  />
+                )}
+                <RegistrySection
+                  title={TAB_LABELS[tab]}
+                  endpoint={ENDPOINTS[tab]}
+                  columns={COLUMNS[tab]}
+                  description={TAB_DESCRIPTION[tab]}
+                  precedence={PRECEDENCE[tab]}
+                  onRewardRequested={setLastRewardProposal}
+                  onRuleDetailChange={setRuleDetailOpen}
+                  onEditorPageChange={setEditorPageOpen}
+                  refreshToken={tab === 'rewards' ? rewardRegistryToken : undefined}
+                  authoringDomain={
+                    tab === 'fees' ||
+                    tab === 'commissions' ||
+                    tab === 'rewards' ||
+                    tab === 'products'
+                      ? tab
+                      : undefined
+                  }
+                />
+              </div>
             )}
-            <RegistrySection
-              title={TAB_LABELS[tab]}
-              endpoint={ENDPOINTS[tab]}
-              columns={COLUMNS[tab]}
-              description={TAB_DESCRIPTION[tab]}
-              precedence={PRECEDENCE[tab]}
-              onRewardRequested={setLastRewardProposal}
-              onRuleDetailChange={setRuleDetailOpen}
-              onEditorPageChange={setEditorPageOpen}
-              refreshToken={tab === 'rewards' ? rewardRegistryToken : undefined}
-              authoringDomain={
-                tab === 'fees' || tab === 'commissions' || tab === 'rewards' || tab === 'products'
-                  ? tab
-                  : undefined
-              }
-            />
           </div>
-        )}
-      </div>
         </div>
         {/*
           Approved frames P01/P02 — the right-hand column. It answers the question a registry table
@@ -2586,34 +2616,34 @@ const CommercialRulesWorkspace: React.FC<{
           facts are identical in every frame because the governance is identical in every domain.
         */}
         {!subpageOpen && (
-        <aside className="mn-cfg__aside" aria-label="Configuration workflow">
-          <section className="mn-cfg__aside-card">
-            <h3 className="mn-cfg__aside-title">Configuration workflow</h3>
-            <dl className="mn-cfg__facts">
-              <div className="mn-cfg__fact">
-                <dt>Registry</dt>
-                <dd>Read-only source remains read-only</dd>
+          <aside className="mn-cfg__aside" aria-label="Configuration workflow">
+            <section className="mn-cfg__aside-card">
+              <h3 className="mn-cfg__aside-title">Configuration workflow</h3>
+              <dl className="mn-cfg__facts">
+                <div className="mn-cfg__fact">
+                  <dt>Registry</dt>
+                  <dd>Read-only source remains read-only</dd>
+                </div>
+                <div className="mn-cfg__fact">
+                  <dt>Proposals</dt>
+                  <dd>Separate governed surface</dd>
+                </div>
+                <div className="mn-cfg__fact">
+                  <dt>Effect</dt>
+                  <dd>Only after independent approval and application</dd>
+                </div>
+              </dl>
+            </section>
+            <section className="mn-cfg__aside-card">
+              <div className="mn-cfg__warn">
+                <strong>No policy invented</strong>
+                <span>
+                  Amounts and rates are read from the returned record. No default, sample or
+                  illustrative price is supplied by this screen, and unconfigured is not zero.
+                </span>
               </div>
-              <div className="mn-cfg__fact">
-                <dt>Proposals</dt>
-                <dd>Separate governed surface</dd>
-              </div>
-              <div className="mn-cfg__fact">
-                <dt>Effect</dt>
-                <dd>Only after independent approval and application</dd>
-              </div>
-            </dl>
-          </section>
-          <section className="mn-cfg__aside-card">
-            <div className="mn-cfg__warn">
-              <strong>No policy invented</strong>
-              <span>
-                Amounts and rates are read from the returned record. No default, sample or
-                illustrative price is supplied by this screen, and unconfigured is not zero.
-              </span>
-            </div>
-          </section>
-        </aside>
+            </section>
+          </aside>
         )}
       </div>
       <p className="commercial-footnote">

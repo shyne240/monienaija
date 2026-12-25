@@ -20,6 +20,7 @@ import {
   LoadingState,
 } from '../../design-system/workflow-states';
 import './arena4-operations.css';
+import { lagosDate, lagosDateTime } from '../../utils/display-time';
 
 /**
  * ARENA 4 — Workforce Administration visibility (read-only).
@@ -465,9 +466,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
                       {role.roleKey} — {role.status}
                       {role.readOnly ? ' (read-only role)' : ''}
                       {role.effectiveFrom && role.effectiveTo
-                        ? ` · ${new Date(role.effectiveFrom).toLocaleDateString()} → ${new Date(
-                            role.effectiveTo,
-                          ).toLocaleDateString()}`
+                        ? ` · ${lagosDate(role.effectiveFrom)} → ${lagosDate(role.effectiveTo)}`
                         : ''}
                     </li>
                   ))}
@@ -507,7 +506,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
                   {detail.sessions.map((session) => (
                     <li key={session.id}>
                       {session.status} · {session.assuranceLevel ?? 'assurance unknown'} · last seen{' '}
-                      {session.lastSeenAt ? new Date(session.lastSeenAt).toLocaleString() : '—'}
+                      {session.lastSeenAt ? lagosDateTime(session.lastSeenAt) : '—'}
                     </li>
                   ))}
                 </ul>

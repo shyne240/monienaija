@@ -191,7 +191,8 @@ export function AgentFundingEligibilitySelector({
     if (!candidates) return;
     let cancelled = false;
     const pending = candidates.filter(
-      (candidate) => positions[candidate.id] === undefined && positionErrors[candidate.id] === undefined,
+      (candidate) =>
+        positions[candidate.id] === undefined && positionErrors[candidate.id] === undefined,
     );
     if (pending.length === 0) return;
     void Promise.all(
@@ -358,8 +359,8 @@ export function AgentFundingEligibilitySelector({
       {candidates && candidates.length > 0 ? (
         <div className="mn-fund__footer" role="status">
           <p className="mn-fund__footer-note">
-            Eligibility is read from this Agent’s live funding position and is checked again when you
-            submit. An Agent whose eligibility is unconfirmed cannot be selected.
+            Eligibility is read from this Agent’s live funding position and is checked again when
+            you submit. An Agent whose eligibility is unconfirmed cannot be selected.
           </p>
           <p className="mn-fund__footer-note mn-fund__footer-note--limit">
             {POOL_RULES_NOT_READABLE}

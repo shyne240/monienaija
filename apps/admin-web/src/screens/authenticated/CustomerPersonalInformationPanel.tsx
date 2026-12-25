@@ -246,9 +246,10 @@ function isCountryCode(value: unknown): boolean {
 }
 export function isVerifiedCustomerDate(value: unknown): value is string {
   if (typeof value !== 'string') return false;
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
-    value,
-  );
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
+      value,
+    );
   if (!match) return false;
   const [, year, month, day] = match;
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
@@ -270,13 +271,13 @@ export function validCustomerProfileRead(value: unknown, customerId: string): bo
   if (!isPlainRecord(value) || !belongsToCustomer(value, customerId)) return false;
   return Boolean(
     (value.id == null || isRecordId(value.id)) &&
-      isNonBlankText(value.displayName) &&
-      isOptionalText(value.legalName) &&
-      isOptionalText(value.firstName) &&
-      isOptionalText(value.middleName) &&
-      isOptionalText(value.lastName) &&
-      (value.dateOfBirth == null || isVerifiedCustomerDate(value.dateOfBirth)) &&
-      (value.nationality == null || isCountryCode(value.nationality)),
+    isNonBlankText(value.displayName) &&
+    isOptionalText(value.legalName) &&
+    isOptionalText(value.firstName) &&
+    isOptionalText(value.middleName) &&
+    isOptionalText(value.lastName) &&
+    (value.dateOfBirth == null || isVerifiedCustomerDate(value.dateOfBirth)) &&
+    (value.nationality == null || isCountryCode(value.nationality)),
   );
 }
 
@@ -285,20 +286,20 @@ export function validCustomerAddressesRead(value: unknown, customerId: string): 
   const records = value as Array<Record<string, unknown>>;
   return Boolean(
     hasUniqueIds(records) &&
-      records.filter((record) => record.isPrimary === true).length <= 1 &&
-      records.every(
-        (record) =>
-          belongsToCustomer(record, customerId) &&
-          isRecordId(record.id) &&
-          ['RESIDENTIAL', 'BUSINESS', 'MAILING'].includes(record.type as string) &&
-          isNonBlankText(record.lineOne) &&
-          isOptionalText(record.lineTwo) &&
-          isNonBlankText(record.city) &&
-          isNonBlankText(record.state) &&
-          isCountryCode(record.country) &&
-          isOptionalText(record.postalCode) &&
-          typeof record.isPrimary === 'boolean',
-      ),
+    records.filter((record) => record.isPrimary === true).length <= 1 &&
+    records.every(
+      (record) =>
+        belongsToCustomer(record, customerId) &&
+        isRecordId(record.id) &&
+        ['RESIDENTIAL', 'BUSINESS', 'MAILING'].includes(record.type as string) &&
+        isNonBlankText(record.lineOne) &&
+        isOptionalText(record.lineTwo) &&
+        isNonBlankText(record.city) &&
+        isNonBlankText(record.state) &&
+        isCountryCode(record.country) &&
+        isOptionalText(record.postalCode) &&
+        typeof record.isPrimary === 'boolean',
+    ),
   );
 }
 
@@ -308,18 +309,18 @@ export function validCustomerContactsRead(value: unknown, customerId: string): b
   const primaryTypes = records.filter((record) => record.isPrimary === true).map((r) => r.type);
   return Boolean(
     hasUniqueIds(records) &&
-      new Set(primaryTypes).size === primaryTypes.length &&
-      records.every(
-        (record) =>
-          belongsToCustomer(record, customerId) &&
-          isRecordId(record.id) &&
-          ['PHONE', 'EMAIL'].includes(record.type as string) &&
-          (isNonBlankText(record.value) || isNonBlankText(record.maskedValue)) &&
-          (record.value == null || isNonBlankText(record.value)) &&
-          (record.maskedValue == null || isNonBlankText(record.maskedValue)) &&
-          typeof record.isPrimary === 'boolean' &&
-          (record.verifiedAt == null || isVerifiedCustomerDate(record.verifiedAt)),
-      ),
+    new Set(primaryTypes).size === primaryTypes.length &&
+    records.every(
+      (record) =>
+        belongsToCustomer(record, customerId) &&
+        isRecordId(record.id) &&
+        ['PHONE', 'EMAIL'].includes(record.type as string) &&
+        (isNonBlankText(record.value) || isNonBlankText(record.maskedValue)) &&
+        (record.value == null || isNonBlankText(record.value)) &&
+        (record.maskedValue == null || isNonBlankText(record.maskedValue)) &&
+        typeof record.isPrimary === 'boolean' &&
+        (record.verifiedAt == null || isVerifiedCustomerDate(record.verifiedAt)),
+    ),
   );
 }
 
@@ -328,29 +329,29 @@ export function validCustomerIdentityDocumentsRead(value: unknown, customerId: s
   const records = value as Array<Record<string, unknown>>;
   return Boolean(
     hasUniqueIds(records) &&
-      records.every((record) => {
-        const issuedAt = record.issuedAt;
-        const expiresAt = record.expiresAt;
-        return Boolean(
-          belongsToCustomer(record, customerId) &&
-            isRecordId(record.id) &&
-            [
-              'BVN',
-              'NIN',
-              'INTERNATIONAL_PASSPORT',
-              'DRIVERS_LICENSE',
-              'VOTERS_CARD',
-              'BUSINESS_REGISTRATION',
-            ].includes(record.type as string) &&
-            isNonBlankText(record.maskedDocumentNumber) &&
-            isCountryCode(record.issuingCountry) &&
-            (issuedAt == null || isVerifiedCustomerDate(issuedAt)) &&
-            (expiresAt == null || isVerifiedCustomerDate(expiresAt)) &&
-            (issuedAt == null ||
-              expiresAt == null ||
-              Date.parse(issuedAt as string) <= Date.parse(expiresAt as string)),
-        );
-      }),
+    records.every((record) => {
+      const issuedAt = record.issuedAt;
+      const expiresAt = record.expiresAt;
+      return Boolean(
+        belongsToCustomer(record, customerId) &&
+        isRecordId(record.id) &&
+        [
+          'BVN',
+          'NIN',
+          'INTERNATIONAL_PASSPORT',
+          'DRIVERS_LICENSE',
+          'VOTERS_CARD',
+          'BUSINESS_REGISTRATION',
+        ].includes(record.type as string) &&
+        isNonBlankText(record.maskedDocumentNumber) &&
+        isCountryCode(record.issuingCountry) &&
+        (issuedAt == null || isVerifiedCustomerDate(issuedAt)) &&
+        (expiresAt == null || isVerifiedCustomerDate(expiresAt)) &&
+        (issuedAt == null ||
+          expiresAt == null ||
+          Date.parse(issuedAt as string) <= Date.parse(expiresAt as string)),
+      );
+    }),
   );
 }
 
@@ -380,9 +381,10 @@ export function validCustomerProfileReceipt(
   if (!matchesCustomerReceipt(value, customerId, profileId)) return false;
   const record = value as Record<string, unknown>;
   if (!validCustomerProfileRead(record, customerId)) return false;
-  return ['displayName', 'legalName', 'firstName', 'middleName', 'lastName'].every((field) =>
-    field in submitted ? carriedTextMatches(record, field, submitted[field]) : true,
-  ) &&
+  return (
+    ['displayName', 'legalName', 'firstName', 'middleName', 'lastName'].every((field) =>
+      field in submitted ? carriedTextMatches(record, field, submitted[field]) : true,
+    ) &&
     (!('dateOfBirth' in submitted) ||
       submitted.dateOfBirth == null ||
       (typeof record.dateOfBirth === 'string' &&
@@ -390,7 +392,8 @@ export function validCustomerProfileReceipt(
     (!('nationality' in submitted) ||
       submitted.nationality == null ||
       (typeof record.nationality === 'string' &&
-        countryCodesMatch(record.nationality, String(submitted.nationality))));
+        countryCodesMatch(record.nationality, String(submitted.nationality))))
+  );
 }
 
 export function validCustomerAddressReceipt(
@@ -401,10 +404,7 @@ export function validCustomerAddressReceipt(
 ): boolean {
   if (!matchesCustomerReceipt(value, customerId, addressId)) return false;
   const record = value as Record<string, unknown>;
-  if (
-    'type' in record &&
-    !['RESIDENTIAL', 'BUSINESS', 'MAILING'].includes(record.type as string)
-  )
+  if ('type' in record && !['RESIDENTIAL', 'BUSINESS', 'MAILING'].includes(record.type as string))
     return false;
   if ('isPrimary' in record && typeof record.isPrimary !== 'boolean') return false;
   if (
@@ -598,9 +598,9 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   /** C28 — which section was just saved, for the confirmation card. */
-  const [savedSection, setSavedSection] = useState<'profile' | 'address' | 'contact' | 'identity' | null>(
-    null,
-  );
+  const [savedSection, setSavedSection] = useState<
+    'profile' | 'address' | 'contact' | 'identity' | null
+  >(null);
   const busyRef = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -730,9 +730,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       .then(([profileResult, addressResult, contactResult, identityResult]) => {
         if (!active) return;
         setProfile(
-          validCustomerProfileRead(profileResult?.value, customerId)
-            ? profileResult!.value
-            : null,
+          validCustomerProfileRead(profileResult?.value, customerId) ? profileResult!.value : null,
         );
         setProfileStatus(profileResult?.status);
         setAddresses(
@@ -742,9 +740,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         );
         setAddressStatus(addressResult?.status);
         setContacts(
-          validCustomerContactsRead(contactResult?.value, customerId)
-            ? contactResult!.value
-            : null,
+          validCustomerContactsRead(contactResult?.value, customerId) ? contactResult!.value : null,
         );
         setContactStatus(contactResult?.status);
         setIdentityDocuments(
@@ -756,10 +752,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         if (preserveOnReload.current) {
           const echoesCustomer = (value: unknown) =>
             Array.isArray(value)
-              ? value.every(
-                  (item) =>
-                    isPlainRecord(item) && item.customerId === customerId,
-                )
+              ? value.every((item) => isPlainRecord(item) && item.customerId === customerId)
               : isPlainRecord(value) && value.customerId === customerId;
           const validProfile =
             validCustomerProfileRead(profileResult?.value, customerId) &&
@@ -1401,9 +1394,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           identityForm.id,
           identityForm.type,
           body,
-          typeof body.issuingCountry === 'string'
-            ? body.issuingCountry
-            : original?.issuingCountry,
+          typeof body.issuingCountry === 'string' ? body.issuingCountry : original?.issuingCountry,
         )
       )
         throw new Error('Unconfirmed identity receipt');
@@ -1540,7 +1531,11 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         <a href="#c360-preferences">Preferences</a>
       </nav>
       {savedSection && (
-        <section className="cm-card cm-card-wide cm-saved-layout" style={{ gridColumn: '1 / -1' }} aria-label="Customer information saved">
+        <section
+          className="cm-card cm-card-wide cm-saved-layout"
+          style={{ gridColumn: '1 / -1' }}
+          aria-label="Customer information saved"
+        >
           <div className="cm-saved-main">
             <div className="cm-card-heading">
               <div>
@@ -1552,7 +1547,10 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               <div>
                 <dt>Customer</dt>
                 <dd>
-                  {[profile?.displayName || profile?.legalName, maskCustomerReference(customerReference ?? customerId)]
+                  {[
+                    profile?.displayName || profile?.legalName,
+                    maskCustomerReference(customerReference ?? customerId),
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </dd>
@@ -1586,7 +1584,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   document.getElementById(target)?.scrollIntoView?.({ block: 'start' });
                 }}
               >
-                Reopen {savedSection === 'address'
+                Reopen{' '}
+                {savedSection === 'address'
                   ? 'addresses'
                   : savedSection === 'contact'
                     ? 'contacts'
@@ -1615,1213 +1614,1245 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       )}
       {/* C03 — two-column composition: profile + contact on the left, address + identity on the right. */}
       <div className="cm-personal-column cm-personal-column--primary">
-      {error && (
-        <div className="cm-error cm-card-wide" role="alert">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="cm-notice cm-card-wide" role="status">
-          {notice}
-        </div>
-      )}
-
-      {editorActive && !uncertain && (
-        <div className="cm-personal-draft-banner cm-card-wide" role="status">
-          <div>
-            <strong>Draft in progress</strong>
-            <p>
-              Finish or discard the current draft before starting another action. Leaving the
-              customer workspace or changing session discards local drafts and one-time proofs.
-            </p>
+        {error && (
+          <div className="cm-error cm-card-wide" role="alert">
+            {error}
           </div>
-          {draftTarget && <a href={`#${draftTarget}`}>Return to draft</a>}
-        </div>
-      )}
-      {uncertain && (
-        <section
-          className="cm-card cm-card-wide cm-policy-notice cm-policy-notice-warning"
-          aria-labelledby="c360-review-title"
-        >
-          <h2 id="c360-review-title">Review an unconfirmed or conflicting action</h2>
-          <p>
-            The {uncertain} action may already have taken effect. Further writes are blocked.
-            Refresh and inspect the current records before deciding what to do. A refreshed list
-            cannot prove whether an OTP was delivered or an earlier operation occurred.
-          </p>
-          <p>
-            The draft is retained here for comparison only; unlocking discards it and does not retry
-            the action. Drafts and this lock are lost when leaving the customer workspace, changing
-            session, or reloading the browser.
-          </p>
-          <button
-            type="button"
-            className="cm-button cm-button-secondary"
-            disabled={busy || loading}
-            onClick={() => refresh(true)}
-          >
-            Refresh personal records for review
-          </button>
-          {reviewLoaded && (
+        )}
+        {notice && (
+          <div className="cm-notice cm-card-wide" role="status">
+            {notice}
+          </div>
+        )}
+
+        {editorActive && !uncertain && (
+          <div className="cm-personal-draft-banner cm-card-wide" role="status">
             <div>
+              <strong>Draft in progress</strong>
               <p>
-                Current {uncertain === 'otp' ? 'contact' : uncertain} records loaded. Inspect the
-                relevant section and any available audit history. Masked values may not establish an
-                exact match.
+                Finish or discard the current draft before starting another action. Leaving the
+                customer workspace or changing session discards local drafts and one-time proofs.
               </p>
-              {uncertain === 'profile' && profile && (
+            </div>
+            {draftTarget && <a href={`#${draftTarget}`}>Return to draft</a>}
+          </div>
+        )}
+        {uncertain && (
+          <section
+            className="cm-card cm-card-wide cm-policy-notice cm-policy-notice-warning"
+            aria-labelledby="c360-review-title"
+          >
+            <h2 id="c360-review-title">Review an unconfirmed or conflicting action</h2>
+            <p>
+              The {uncertain} action may already have taken effect. Further writes are blocked.
+              Refresh and inspect the current records before deciding what to do. A refreshed list
+              cannot prove whether an OTP was delivered or an earlier operation occurred.
+            </p>
+            <p>
+              The draft is retained here for comparison only; unlocking discards it and does not
+              retry the action. Drafts and this lock are lost when leaving the customer workspace,
+              changing session, or reloading the browser.
+            </p>
+            <button
+              type="button"
+              className="cm-button cm-button-secondary"
+              disabled={busy || loading}
+              onClick={() => refresh(true)}
+            >
+              Refresh personal records for review
+            </button>
+            {reviewLoaded && (
+              <div>
                 <p>
-                  Current profile: {profile.displayName} ·{' '}
-                  {profile.legalName || 'No legal name recorded'} ·{' '}
-                  {profile.firstName || 'No first name'} · {profile.middleName || 'No middle name'}{' '}
-                  · {profile.lastName || 'No last name'} · {profile.dateOfBirth || 'No birth date'}{' '}
-                  · {profile.nationality || 'No nationality'}
+                  Current {uncertain === 'otp' ? 'contact' : uncertain} records loaded. Inspect the
+                  relevant section and any available audit history. Masked values may not establish
+                  an exact match.
                 </p>
-              )}
+                {uncertain === 'profile' && profile && (
+                  <p>
+                    Current profile: {profile.displayName} ·{' '}
+                    {profile.legalName || 'No legal name recorded'} ·{' '}
+                    {profile.firstName || 'No first name'} ·{' '}
+                    {profile.middleName || 'No middle name'} · {profile.lastName || 'No last name'}{' '}
+                    · {profile.dateOfBirth || 'No birth date'} ·{' '}
+                    {profile.nationality || 'No nationality'}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="cm-button cm-button-secondary"
+                  onClick={() => {
+                    if (uncertain === 'otp') discardEditor('otp');
+                    else discardEditor(uncertain);
+                    setUncertain(null);
+                    setReviewLoaded(false);
+                    setError(null);
+                    setNotice(
+                      'Review acknowledged. The earlier action may still have occurred; start a new action only after checking the current record and audit history.',
+                    );
+                  }}
+                >
+                  I reviewed the records; discard draft and unlock
+                </button>
+              </div>
+            )}
+            {!reviewLoaded && (
+              <p>Review remains locked until the relevant records load successfully.</p>
+            )}
+          </section>
+        )}
+        {discardSection && (
+          <div className="cm-modal-backdrop" role="presentation">
+            <section
+              ref={discardDialogRef}
+              tabIndex={-1}
+              className="cm-confirm-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="c360-discard-title"
+            >
+              <h2 id="c360-discard-title">Discard {discardSection} draft?</h2>
+              <p>
+                Unsaved changes and any one-time proof in this workspace will be lost.
+                {uncertain
+                  ? ' The earlier action may already have occurred; discarding does not unlock further writes.'
+                  : ''}
+              </p>
               <button
                 type="button"
                 className="cm-button cm-button-secondary"
+                onClick={() => setDiscardSection(null)}
+              >
+                Keep editing
+              </button>{' '}
+              <button
+                type="button"
+                className="cm-button cm-button-danger"
+                onClick={() => discardEditor(discardSection)}
+              >
+                Discard draft
+              </button>
+            </section>
+          </div>
+        )}
+        <article id="c360-profile" className="cm-card cm-card-wide">
+          <div className="cm-card-heading">
+            <div>
+              <p className="cm-eyebrow">PROFILE</p>
+              <h2>Personal information</h2>
+            </div>
+            {canViewProfile && canWriteProfile && !profileEditing && (
+              <button
+                className="cm-button cm-button-secondary"
+                type="button"
+                disabled={
+                  editorActive || Boolean(uncertain) || busy || (!profile && profileStatus !== 404)
+                }
                 onClick={() => {
-                  if (uncertain === 'otp') discardEditor('otp');
-                  else discardEditor(uncertain);
-                  setUncertain(null);
-                  setReviewLoaded(false);
-                  setError(null);
-                  setNotice(
-                    'Review acknowledged. The earlier action may still have occurred; start a new action only after checking the current record and audit history.',
-                  );
+                  if (
+                    editorActive ||
+                    uncertain ||
+                    busyRef.current ||
+                    (!profile && profileStatus !== 404)
+                  )
+                    return;
+                  setProfileForm(profileFormFrom(profile));
+                  setFieldErrors({});
+                  setSavedSection(null);
+                  setProfileEditing(true);
                 }}
               >
-                I reviewed the records; discard draft and unlock
+                Review profile change
               </button>
-            </div>
-          )}
-          {!reviewLoaded && (
-            <p>Review remains locked until the relevant records load successfully.</p>
-          )}
-        </section>
-      )}
-      {discardSection && (
-        <div className="cm-modal-backdrop" role="presentation">
-          <section
-            ref={discardDialogRef}
-            tabIndex={-1}
-            className="cm-confirm-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="c360-discard-title"
-          >
-            <h2 id="c360-discard-title">Discard {discardSection} draft?</h2>
-            <p>
-              Unsaved changes and any one-time proof in this workspace will be lost.
-              {uncertain
-                ? ' The earlier action may already have occurred; discarding does not unlock further writes.'
-                : ''}
-            </p>
-            <button
-              type="button"
-              className="cm-button cm-button-secondary"
-              onClick={() => setDiscardSection(null)}
-            >
-              Keep editing
-            </button>{' '}
-            <button
-              type="button"
-              className="cm-button cm-button-danger"
-              onClick={() => discardEditor(discardSection)}
-            >
-              Discard draft
-            </button>
-          </section>
-        </div>
-      )}
-      <article id="c360-profile" className="cm-card cm-card-wide">
-        <div className="cm-card-heading">
-          <div>
-            <p className="cm-eyebrow">PROFILE</p>
-            <h2>Personal information</h2>
+            )}
           </div>
-          {canViewProfile && canWriteProfile && !profileEditing && (
-            <button
-              className="cm-button cm-button-secondary"
-              type="button"
-              disabled={
-                editorActive || Boolean(uncertain) || busy || (!profile && profileStatus !== 404)
-              }
-              onClick={() => {
-                if (
-                  editorActive ||
-                  uncertain ||
-                  busyRef.current ||
-                  (!profile && profileStatus !== 404)
-                )
-                  return;
-                setProfileForm(profileFormFrom(profile));
-                setFieldErrors({});
-                setSavedSection(null);
-                setProfileEditing(true);
-              }}
-            >
-              Review profile change
-            </button>
-          )}
-        </div>
-        {!canViewProfile ? (
-          <p className="cm-muted">Profile fields are restricted to authorized customer viewers.</p>
-        ) : profileEditing && profileReviewRoute ? (
-          <form
-            id="c360-profile-review"
-            className="cm-editor-form cm-personal-review"
-            noValidate
-            onSubmit={saveProfile}
-            aria-labelledby="c360-profile-review-title"
-          >
-            <div className="cm-personal-editor__heading">
-              <p className="cm-eyebrow">CUSTOMER PROFILE REVIEW</p>
-              <h2 id="c360-profile-review-title">Review customer profile changes</h2>
-              <p>Nothing is saved until you choose Save profile. Your draft is kept if you go back.</p>
-            </div>
-            <section className="cm-before-after" aria-label="Proposed profile changes">
-              <p className="cm-eyebrow">BEFORE AND AFTER</p>
-              {profileChanges.length === 0 ? (
-                <p className="cm-muted">No changes to save. Go back and edit the draft.</p>
-              ) : (
-                <table className="cm-table">
-                  <caption className="cm-sr-only">Changed fields: saved and proposed values</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Field</th>
-                      <th scope="col">Saved</th>
-                      <th scope="col">Proposed</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {profileChanges.map(([label, saved, proposed]) => (
-                      <tr key={label}>
-                        <td>{label}</td>
-                        <td>{saved || 'Not recorded'}</td>
-                        <td>{proposed || 'Cleared'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </section>
-            <aside className="cm-card cm-effect-aside" aria-label="Effect of this profile save">
-              <p className="cm-policy-note" role="note">
-                <strong>Profile update only.</strong> This does not change KYC, account lifecycle,
-                class or institution eligibility. The saved record is re-read after the save.
-              </p>
-            </aside>
-            <p
-              className="cm-muted"
-              data-testid="c04-reason-unavailable"
-              aria-label="Reason for this change"
-            >
-              Reason for this change is unavailable: the profile update contract does not record
-              a reason, so none is saved with this change.
+          {!canViewProfile ? (
+            <p className="cm-muted">
+              Profile fields are restricted to authorized customer viewers.
             </p>
-            <div className="cm-actions-row">
-              <button
-                className="cm-button cm-button-primary"
-                type="submit"
-                disabled={busy || Boolean(uncertain) || !canWriteProfile || profileChanges.length === 0}
-              >
-                {busy ? 'Saving…' : 'Save profile'}
-              </button>
-              <button
-                className="cm-button cm-button-secondary"
-                type="button"
-                onClick={leaveProfileReview}
-                disabled={busy}
-              >
-                Back to draft
-              </button>
-              <button
-                className="cm-button cm-button-secondary"
-                type="button"
-                onClick={() => setDiscardSection('profile')}
-                disabled={busy}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        ) : profileEditing ? (
-          <form
-            id="c360-profile-editor"
-            className="cm-editor-form cm-personal-editor"
-            noValidate
-            onSubmit={saveProfile}
-          >
-            <div className="cm-personal-editor__heading">
-              <p className="cm-eyebrow">PROFILE DRAFT</p>
-              <h3>Update personal information</h3>
-              <p>Changes remain local until saved.</p>
-            </div>
-            <div className="cm-wizard-field-grid">
-              <label htmlFor="c360-display-name">
-                Display name <span className="cm-required-indicator">Required</span>
-                <input
-                  id="c360-display-name"
-                  value={profileForm.displayName}
-                  onChange={(event) =>
-                    setProfileForm({ ...profileForm, displayName: event.target.value })
-                  }
-                  aria-invalid={Boolean(fieldErrors.displayName)}
-                  aria-describedby={fieldErrors.displayName ? 'c360-display-name-error' : undefined}
-                />
-                <CustomerFieldError
-                  id="c360-display-name-error"
-                  message={fieldErrors.displayName}
-                />
-              </label>
-              <label htmlFor="c360-legal-name">
-                Legal name{' '}
-                {customerType === 'BUSINESS' && !profile ? (
-                  <span className="cm-required-indicator">Required for a new business profile</span>
+          ) : profileEditing && profileReviewRoute ? (
+            <form
+              id="c360-profile-review"
+              className="cm-editor-form cm-personal-review"
+              noValidate
+              onSubmit={saveProfile}
+              aria-labelledby="c360-profile-review-title"
+            >
+              <div className="cm-personal-editor__heading">
+                <p className="cm-eyebrow">CUSTOMER PROFILE REVIEW</p>
+                <h2 id="c360-profile-review-title">Review customer profile changes</h2>
+                <p>
+                  Nothing is saved until you choose Save profile. Your draft is kept if you go back.
+                </p>
+              </div>
+              <section className="cm-before-after" aria-label="Proposed profile changes">
+                <p className="cm-eyebrow">BEFORE AND AFTER</p>
+                {profileChanges.length === 0 ? (
+                  <p className="cm-muted">No changes to save. Go back and edit the draft.</p>
                 ) : (
-                  <span className="cm-optional-indicator">Optional</span>
-                )}
-                <input
-                  id="c360-legal-name"
-                  value={profileForm.legalName}
-                  onChange={(event) =>
-                    setProfileForm({ ...profileForm, legalName: event.target.value })
-                  }
-                  aria-invalid={Boolean(fieldErrors.legalName)}
-                  aria-describedby={fieldErrors.legalName ? 'c360-legal-name-error' : undefined}
-                />
-                <CustomerFieldError id="c360-legal-name-error" message={fieldErrors.legalName} />
-              </label>
-              {customerType === 'INDIVIDUAL' && (
-                <>
-                  <label htmlFor="c360-first-name">
-                    First name <span className="cm-optional-indicator">Optional</span>
-                    <input
-                      id="c360-first-name"
-                      value={profileForm.firstName}
-                      onChange={(event) =>
-                        setProfileForm({ ...profileForm, firstName: event.target.value })
-                      }
-                      aria-invalid={Boolean(fieldErrors.firstName)}
-                      aria-describedby={fieldErrors.firstName ? 'c360-first-name-error' : undefined}
-                    />
-                    <CustomerFieldError
-                      id="c360-first-name-error"
-                      message={fieldErrors.firstName}
-                    />
-                  </label>
-                  <label htmlFor="c360-middle-name">
-                    Middle name <span className="cm-optional-indicator">Optional</span>
-                    <input
-                      id="c360-middle-name"
-                      value={profileForm.middleName}
-                      onChange={(event) =>
-                        setProfileForm({ ...profileForm, middleName: event.target.value })
-                      }
-                      aria-invalid={Boolean(fieldErrors.middleName)}
-                      aria-describedby={
-                        fieldErrors.middleName ? 'c360-middle-name-error' : undefined
-                      }
-                    />
-                    <CustomerFieldError
-                      id="c360-middle-name-error"
-                      message={fieldErrors.middleName}
-                    />
-                  </label>
-                  <label htmlFor="c360-last-name">
-                    Last name <span className="cm-optional-indicator">Optional</span>
-                    <input
-                      id="c360-last-name"
-                      value={profileForm.lastName}
-                      onChange={(event) =>
-                        setProfileForm({ ...profileForm, lastName: event.target.value })
-                      }
-                      aria-invalid={Boolean(fieldErrors.lastName)}
-                      aria-describedby={fieldErrors.lastName ? 'c360-last-name-error' : undefined}
-                    />
-                    <CustomerFieldError id="c360-last-name-error" message={fieldErrors.lastName} />
-                  </label>
-                  <label htmlFor="c360-date-of-birth">
-                    Date of birth <span className="cm-optional-indicator">Optional</span>
-                    <input
-                      id="c360-date-of-birth"
-                      type="date"
-                      max={getCustomerCalendarDate()}
-                      value={profileForm.dateOfBirth}
-                      onChange={(event) =>
-                        setProfileForm({ ...profileForm, dateOfBirth: event.target.value })
-                      }
-                      aria-invalid={Boolean(fieldErrors.dateOfBirth)}
-                      aria-describedby={
-                        fieldErrors.dateOfBirth ? 'c360-date-of-birth-error' : undefined
-                      }
-                    />
-                    <CustomerFieldError
-                      id="c360-date-of-birth-error"
-                      message={fieldErrors.dateOfBirth}
-                    />
-                  </label>
-                  <CustomerCountrySelect
-                    id="c360-nationality"
-                    label="Nationality"
-                    value={profileForm.nationality}
-                    onChange={(value) => setProfileForm({ ...profileForm, nationality: value })}
-                    allowEmpty
-                    error={fieldErrors.nationality}
-                  />
-                </>
-              )}
-            </div>
-            {customerType === 'BUSINESS' && (
-              <p className="cm-form-help">
-                Individual name, date-of-birth, and nationality fields are not edited on a business
-                profile. Existing legacy values are left unchanged.
-              </p>
-            )}
-            {!canWriteProfile && (
-              <p className="cm-muted">This role may view but cannot correct profile information.</p>
-            )}
-            {/* C04 — confirm exactly what will be saved: saved vs proposed per field, plus the
-                frame's effect statement. Derived from the form and the loaded profile, never
-                from a guess about server-side consequences. The frame's right-hand card states
-                the effect and the re-read requirement before saving. */}
-            <div className="cm-review-layout">
-            <section className="cm-before-after" aria-label="Before and after">
-              <p className="cm-eyebrow">BEFORE AND AFTER</p>
-              {profileChanges.length === 0 ? (
-                <p className="cm-muted">No changes to save yet.</p>
-              ) : (
-                <table className="cm-table">
-                  <thead>
-                    <tr>
-                      <th>Field</th>
-                      <th>Saved</th>
-                      <th>Proposed</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {profileChanges.map(([label, saved, proposed]) => (
-                      <tr key={label}>
-                        <td>{label}</td>
-                        <td>{saved || 'Not recorded'}</td>
-                        <td>{proposed || 'Cleared'}</td>
+                  <table className="cm-table">
+                    <caption className="cm-sr-only">
+                      Changed fields: saved and proposed values
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Field</th>
+                        <th scope="col">Saved</th>
+                        <th scope="col">Proposed</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </section>
-            <aside className="cm-card cm-effect-aside" aria-label="Effect of this action">
-              <p className="cm-eyebrow">EFFECT OF THIS ACTION</p>
-              <h3>Effect of this action</h3>
-              <p className="cm-policy-note" role="note">
-                <strong>Profile update only.</strong> This does not change KYC, account lifecycle,
-                class or institution eligibility.
-              </p>
-              <dl className="cm-detail-grid">
-                <div>
-                  <dt>Selected customer</dt>
-                  <dd>
-                    {customerReference
-                      ? maskCustomerReference(customerReference)
-                      : profile?.displayName || profile?.legalName || 'Current customer'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Current version</dt>
-                  <dd>Re-read before save</dd>
-                </div>
-              </dl>
-            </aside>
-            </div>
-            <p className="cm-policy-note" role="note" aria-label="Unsaved local draft">
-              <strong>Unsaved local draft.</strong> Changing a field does not save automatically.
-              Leaving prompts before discarding current edits.
-            </p>
-            <dl className="cm-detail-grid" aria-label="Current saved name">
-              <div>
-                <dt>Before</dt>
-                <dd>{profile?.displayName || profile?.legalName || 'Not recorded'}</dd>
-              </div>
-              <div>
-                <dt>Proposed</dt>
-                <dd>
-                  {[profileForm.firstName, profileForm.middleName, profileForm.lastName]
-                    .map((part) => part.trim())
-                    .filter(Boolean)
-                    .join(' ') ||
-                    profileForm.displayName ||
-                    'Not recorded'}
-                </dd>
-              </div>
-            </dl>
-            <div className="cm-actions-row">
-              <button
-                className="cm-button cm-button-primary"
-                type="submit"
-                disabled={busy || Boolean(uncertain) || !canWriteProfile}
-              >
-                {busy ? 'Saving…' : 'Save profile'}
-              </button>
-              <button
-                className="cm-button cm-button-secondary"
-                type="button"
-                onClick={enterProfileReview}
-                disabled={busy || profileChanges.length === 0}
-              >
-                Review changes
-              </button>
-              <button
-                className="cm-button cm-button-secondary"
-                type="button"
-                onClick={() => setDiscardSection('profile')}
-                disabled={busy}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        ) : profile ? (
-          <dl className="cm-detail-grid">
-            <div>
-              <dt>Display name</dt>
-              <dd>{profile.displayName || 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Legal name</dt>
-              <dd>{profile.legalName || 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>First name</dt>
-              <dd>{profile.firstName || 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Middle name</dt>
-              <dd>{profile.middleName || 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Last name</dt>
-              <dd>{profile.lastName || 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Date of birth</dt>
-              <dd>{profile.dateOfBirth || 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Nationality</dt>
-              <dd>{countryNameForCode(profile.nationality)}</dd>
-            </div>
-          </dl>
-        ) : profileStatus === 404 ? (
-          <p className="cm-empty-state">No profile is recorded yet.</p>
-        ) : (
-          <p className="cm-muted">Profile information could not be loaded.</p>
-        )}
-        {!canWriteProfile && canViewProfile && (
-          <p className="cm-muted">
-            Profile corrections require <code>customer.create</code>.
-          </p>
-        )}
-      </article>
-
-      <article id="c360-contacts" className="cm-card">
-        <div className="cm-card-heading">
-          <div>
-            <p className="cm-eyebrow">CONTACT METHODS</p>
-            <h2>Phones and email</h2>
-          </div>
-          <div className="cm-editor-actions">
-            {canViewContacts && contacts?.some((contact) => Boolean(contact.value)) ? (
-              <button
-                className="cm-text-button"
-                type="button"
-                aria-pressed={showContactValues}
-                onClick={() => setShowContactValues((value) => !value)}
-              >
-                {showContactValues ? 'Mask values' : 'Show values'}
-              </button>
-            ) : null}
-          </div>
-        </div>
-        {!canViewContacts ? (
-          <p className="cm-muted">
-            Contact details are restricted to authorized contact-method viewers.
-          </p>
-        ) : contacts?.length ? (
-          <ul className="cm-record-list">
-            {contacts.map((contact) => (
-              <li className="cm-managed-record" key={contact.id}>
-                <div>
-                  <strong>{contact.type}</strong>
-                  <span className="cm-secondary-line">
-                    {contact.isPrimary ? 'Primary' : 'Additional'} ·{' '}
-                    {contact.verifiedAt ? 'Verified' : 'Not verified'}
-                  </span>
-                  <span className="cm-managed-value">
-                    {showContactValues && contact.value
-                      ? contact.value
-                      : (contact.maskedValue ?? maskContactValue(contact.value ?? ''))}
-                  </span>
-                </div>
-                <div className="cm-record-actions">
-                  {canWriteContacts && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => startContactEdit(contact)}
-                      disabled={editorActive || Boolean(uncertain) || busy || !contacts}
-                    >
-                      Edit
-                    </button>
-                  )}
-                  {canWriteContacts &&
-                    contact.type === 'PHONE' &&
-                    !contact.verifiedAt &&
-                    verifyContactId !== contact.id &&
-                    (!contact.value ? (
-                      <span className="cm-secondary-line">
-                        Phone value is masked; OTP cannot be requested from this view.
-                      </span>
-                    ) : getPhoneCountry(contact.value) === 'NG' ? (
-                      <button
-                        className="cm-text-button"
-                        type="button"
-                        onClick={() => void requestOtp(contact)}
-                        disabled={busy || editorActive || Boolean(uncertain)}
-                      >
-                        Verify phone
-                      </button>
-                    ) : (
-                      <span className="cm-secondary-line">Current OTP flow is Nigeria-only</span>
-                    ))}
-                </div>
-                {canWriteContacts && verifyContactId === contact.id && otpRequested && (
-                  <form
-                    id="c360-otp-editor"
-                    className="cm-otp-form cm-contact-otp"
-                    noValidate
-                    onSubmit={verifyPhone}
-                  >
-                    {/* C27 — the challenge flow never fabricates proof; the final state is the
-                        server's verification result, not a UI inference. */}
-                    <p className="cm-policy-note" role="note">
-                      <strong>No fabricated proof.</strong> An expired or incorrect challenge
-                      retains the contact as unverified. Resend follows server policy, not an
-                      invented timer; the code is never logged, exported or prefilled.
-                    </p>
-                    <label htmlFor="c360-otp-code">
-                      One-time code
-                      <input
-                        id="c360-otp-code"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={8}
-                        value={otpCode}
-                        onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, ''))}
-                        aria-invalid={Boolean(fieldErrors.code)}
-                        aria-describedby={fieldErrors.code ? 'c360-otp-code-error' : undefined}
-                      />
-                      <CustomerFieldError id="c360-otp-code-error" message={fieldErrors.code} />
-                    </label>
-                    <button
-                      className="cm-button cm-button-primary"
-                      type="submit"
-                      disabled={busy || Boolean(uncertain) || otpCode.length < 4}
-                    >
-                      {busy
-                        ? 'Verifying…'
-                        : verificationToken
-                          ? 'Retry verification save'
-                          : 'Verify phone'}
-                    </button>
-                    <button
-                      type="button"
-                      className="cm-button cm-button-secondary"
-                      disabled={busy}
-                      onClick={() => setDiscardSection('otp')}
-                    >
-                      Cancel verification
-                    </button>
-                  </form>
+                    </thead>
+                    <tbody>
+                      {profileChanges.map(([label, saved, proposed]) => (
+                        <tr key={label}>
+                          <td>{label}</td>
+                          <td>{saved || 'Not recorded'}</td>
+                          <td>{proposed || 'Cleared'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 )}
-              </li>
-            ))}
-          </ul>
-        ) : contactStatus === 404 || contacts?.length === 0 ? (
-          <p className="cm-empty-state">No phone number or email is recorded.</p>
-        ) : (
-          <p className="cm-muted">Contact information could not be loaded.</p>
-        )}
-        {/* C03 — recording a contact is not proof of ownership or verification. */}
-        <p className="cm-policy-note" role="note" aria-label="Contact ownership is separate">
-          <strong>Contact ownership is separate.</strong> Recording a contact does not prove
-          ownership or complete phone verification.
-        </p>
-        {canViewContacts && !canWriteContacts && (
-          <p className="cm-muted">
-            Contact corrections require <code>customer.create</code>.
-          </p>
-        )}
-        {contactForm && canWriteContacts && (
-          <form
-            id="c360-contact-editor"
-            className="cm-editor-form cm-personal-editor"
-            noValidate
-            onSubmit={saveContact}
-          >
-            <h3>{contactForm.id ? 'Edit contact method' : 'Add contact method'}</h3>
-            <div className="cm-wizard-field-grid">
-              <label htmlFor="c360-contact-type">
-                Type
-                <select
-                  id="c360-contact-type"
-                  value={contactForm.type}
-                  onChange={(event) =>
-                    setContactForm({ ...contactForm, type: event.target.value as ContactType })
+              </section>
+              <aside className="cm-card cm-effect-aside" aria-label="Effect of this profile save">
+                <p className="cm-policy-note" role="note">
+                  <strong>Profile update only.</strong> This does not change KYC, account lifecycle,
+                  class or institution eligibility. The saved record is re-read after the save.
+                </p>
+              </aside>
+              <p
+                className="cm-muted"
+                data-testid="c04-reason-unavailable"
+                aria-label="Reason for this change"
+              >
+                Reason for this change is unavailable: the profile update contract does not record a
+                reason, so none is saved with this change.
+              </p>
+              <div className="cm-actions-row">
+                <button
+                  className="cm-button cm-button-primary"
+                  type="submit"
+                  disabled={
+                    busy || Boolean(uncertain) || !canWriteProfile || profileChanges.length === 0
                   }
-                  disabled={Boolean(contactForm.id)}
-                  aria-invalid={Boolean(fieldErrors.type)}
-                  aria-describedby={fieldErrors.type ? 'c360-contact-type-error' : undefined}
                 >
-                  <option value="PHONE">Phone</option>
-                  <option value="EMAIL">Email</option>
-                </select>
-                <CustomerFieldError id="c360-contact-type-error" message={fieldErrors.type} />
-              </label>
-              {contactForm.type === 'PHONE' ? (
-                <CustomerPhoneField
-                  id="c360-contact-phone"
-                  label="Phone number"
-                  value={contactForm.value}
-                  country={contactForm.phoneCountry}
-                  onChange={(value) => setContactForm({ ...contactForm, value })}
-                  onCountryChange={(value) =>
-                    setContactForm({ ...contactForm, phoneCountry: value })
-                  }
-                  error={fieldErrors.phone ?? fieldErrors.value}
-                  required
-                  helpText={
-                    contactForm.id
-                      ? 'The API masks saved values. Leave this blank to retain the current number; enter a replacement only when changing it. A replacement clears old verification proof. The existing OTP flow is Nigerian-phone only.'
-                      : 'The existing OTP flow is Nigerian-phone only; an international phone can be recorded but not verified through this flow.'
-                  }
-                />
-              ) : (
-                <label htmlFor="c360-contact-email">
-                  Email address{' '}
-                  {contactForm.id && (
-                    <span className="cm-optional-indicator">Leave blank to retain current</span>
-                  )}
+                  {busy ? 'Saving…' : 'Save profile'}
+                </button>
+                <button
+                  className="cm-button cm-button-secondary"
+                  type="button"
+                  onClick={leaveProfileReview}
+                  disabled={busy}
+                >
+                  Back to draft
+                </button>
+                <button
+                  className="cm-button cm-button-secondary"
+                  type="button"
+                  onClick={() => setDiscardSection('profile')}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : profileEditing ? (
+            <form
+              id="c360-profile-editor"
+              className="cm-editor-form cm-personal-editor"
+              noValidate
+              onSubmit={saveProfile}
+            >
+              <div className="cm-personal-editor__heading">
+                <p className="cm-eyebrow">PROFILE DRAFT</p>
+                <h3>Update personal information</h3>
+                <p>Changes remain local until saved.</p>
+              </div>
+              <div className="cm-wizard-field-grid">
+                <label htmlFor="c360-display-name">
+                  Display name <span className="cm-required-indicator">Required</span>
                   <input
-                    id="c360-contact-email"
-                    type="email"
-                    autoComplete="email"
-                    value={contactForm.value}
+                    id="c360-display-name"
+                    value={profileForm.displayName}
                     onChange={(event) =>
-                      setContactForm({ ...contactForm, value: event.target.value })
+                      setProfileForm({ ...profileForm, displayName: event.target.value })
                     }
-                    aria-invalid={Boolean(fieldErrors.email ?? fieldErrors.value)}
+                    aria-invalid={Boolean(fieldErrors.displayName)}
                     aria-describedby={
-                      fieldErrors.email || fieldErrors.value
-                        ? 'c360-contact-email-error'
-                        : undefined
+                      fieldErrors.displayName ? 'c360-display-name-error' : undefined
                     }
                   />
                   <CustomerFieldError
-                    id="c360-contact-email-error"
-                    message={fieldErrors.email ?? fieldErrors.value}
+                    id="c360-display-name-error"
+                    message={fieldErrors.displayName}
                   />
                 </label>
-              )}
-              <label className="cm-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={contactForm.isPrimary}
-                  onChange={(event) =>
-                    setContactForm({ ...contactForm, isPrimary: event.target.checked })
-                  }
-                />{' '}
-                Mark as primary
-              </label>
-            </div>
-            {/* C24 — storing a contact method is not claiming ownership verification. */}
-            <p className="cm-policy-note" role="note">
-              <strong>Ownership is separate.</strong> A phone is unverified until the configured
-              challenge and binding write succeed; saving a contact record does not verify it.
-            </p>
-            <div className="cm-actions-row">
-              <button
-                className="cm-button cm-button-primary"
-                type="submit"
-                disabled={busy || Boolean(uncertain)}
-              >
-                {busy ? 'Saving…' : 'Save contact'}
-              </button>
-              <button
-                className="cm-button cm-button-secondary"
-                type="button"
-                onClick={() => setDiscardSection('contact')}
-                disabled={busy}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
-      </article>
-
-      </div>
-      <div className="cm-personal-column cm-personal-column--secondary">
-      <article id="c360-addresses" className="cm-card cm-card-wide">
-        <div className="cm-card-heading">
-          <div>
-            <p className="cm-eyebrow">ADDRESSES</p>
-            <h2>Residential and mailing addresses</h2>
-          </div>
-        </div>
-        {!canViewAddress ? (
-          <p className="cm-muted">Address details are restricted to authorized address viewers.</p>
-        ) : addresses?.length ? (
-          <div className="cm-address-grid">
-            {addresses.map((address) => (
-              <div className="cm-address-item" key={address.id}>
-                <div className="cm-address-title">
-                  <strong>{address.type}</strong>
-                  {address.isPrimary && <span className="cm-chip">Primary</span>}
-                  {canWriteAddress && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => startAddressEdit(address)}
-                      disabled={editorActive || Boolean(uncertain) || busy || !addresses}
-                    >
-                      Edit
-                    </button>
+                <label htmlFor="c360-legal-name">
+                  Legal name{' '}
+                  {customerType === 'BUSINESS' && !profile ? (
+                    <span className="cm-required-indicator">
+                      Required for a new business profile
+                    </span>
+                  ) : (
+                    <span className="cm-optional-indicator">Optional</span>
                   )}
-                </div>
-                <p>
-                  {address.lineOne}
-                  {address.lineTwo ? `, ${address.lineTwo}` : ''}
-                </p>
-                <p>
-                  {address.city}, {address.state} {address.postalCode || ''}
-                </p>
-                <p>{countryNameForCode(address.country)}</p>
-              </div>
-            ))}
-          </div>
-        ) : addressStatus === 404 || addresses?.length === 0 ? (
-          <p className="cm-empty-state">No address is recorded.</p>
-        ) : (
-          <p className="cm-muted">Address information could not be loaded.</p>
-        )}
-        {canViewAddress && !canWriteAddress && (
-          <p className="cm-muted">
-            Address corrections require <code>customer.create</code>.
-          </p>
-        )}
-        {addressForm && canWriteAddress && (
-          <form
-            id="c360-address-editor"
-            className="cm-editor-form cm-personal-editor"
-            noValidate
-            onSubmit={saveAddress}
-          >
-            <h3>{addressId ? 'Edit address' : 'Add address'}</h3>
-            <div className="cm-wizard-field-grid">
-              <label htmlFor="c360-address-type">
-                Address type
-                <select
-                  id="c360-address-type"
-                  value={addressForm.type}
-                  onChange={(event) =>
-                    setAddressForm({ ...addressForm, type: event.target.value as AddressType })
-                  }
-                  aria-invalid={Boolean(fieldErrors.type)}
-                  aria-describedby={fieldErrors.type ? 'c360-address-type-error' : undefined}
-                >
-                  <option value="RESIDENTIAL">Residential</option>
-                  <option value="BUSINESS">Business</option>
-                  <option value="MAILING">Mailing</option>
-                </select>
-                <CustomerFieldError id="c360-address-type-error" message={fieldErrors.type} />
-              </label>
-              <label htmlFor="c360-address-line-one">
-                Address line 1
-                <input
-                  id="c360-address-line-one"
-                  value={addressForm.lineOne}
-                  onChange={(event) =>
-                    setAddressForm({ ...addressForm, lineOne: event.target.value })
-                  }
-                  aria-invalid={Boolean(fieldErrors.lineOne)}
-                  aria-describedby={fieldErrors.lineOne ? 'c360-address-line-one-error' : undefined}
-                />
-                <CustomerFieldError
-                  id="c360-address-line-one-error"
-                  message={fieldErrors.lineOne}
-                />
-              </label>
-              <label htmlFor="c360-address-line-two">
-                Address line 2
-                <input
-                  id="c360-address-line-two"
-                  value={addressForm.lineTwo}
-                  onChange={(event) =>
-                    setAddressForm({ ...addressForm, lineTwo: event.target.value })
-                  }
-                  aria-invalid={Boolean(fieldErrors.lineTwo)}
-                  aria-describedby={fieldErrors.lineTwo ? 'c360-address-line-two-error' : undefined}
-                />
-                <CustomerFieldError
-                  id="c360-address-line-two-error"
-                  message={fieldErrors.lineTwo}
-                />
-              </label>
-              <label htmlFor="c360-address-city">
-                City
-                <input
-                  id="c360-address-city"
-                  value={addressForm.city}
-                  onChange={(event) => setAddressForm({ ...addressForm, city: event.target.value })}
-                  aria-invalid={Boolean(fieldErrors.city)}
-                  aria-describedby={fieldErrors.city ? 'c360-address-city-error' : undefined}
-                />
-                <CustomerFieldError id="c360-address-city-error" message={fieldErrors.city} />
-              </label>
-              <label htmlFor="c360-address-state">
-                State / province
-                <input
-                  id="c360-address-state"
-                  value={addressForm.state}
-                  onChange={(event) =>
-                    setAddressForm({ ...addressForm, state: event.target.value })
-                  }
-                  aria-invalid={Boolean(fieldErrors.state)}
-                  aria-describedby={fieldErrors.state ? 'c360-address-state-error' : undefined}
-                />
-                <CustomerFieldError id="c360-address-state-error" message={fieldErrors.state} />
-              </label>
-              <CustomerCountrySelect
-                id="c360-address-country"
-                label="Country"
-                value={addressForm.country}
-                onChange={(value) => setAddressForm({ ...addressForm, country: value })}
-                required
-                error={fieldErrors.country}
-              />
-              <label htmlFor="c360-address-postal-code">
-                Postal code <span className="cm-optional-indicator">Optional</span>
-                <input
-                  id="c360-address-postal-code"
-                  value={addressForm.postalCode}
-                  onChange={(event) =>
-                    setAddressForm({ ...addressForm, postalCode: event.target.value })
-                  }
-                  aria-invalid={Boolean(fieldErrors.postalCode)}
-                  aria-describedby={
-                    fieldErrors.postalCode ? 'c360-address-postal-code-error' : undefined
-                  }
-                />
-                <CustomerFieldError
-                  id="c360-address-postal-code-error"
-                  message={fieldErrors.postalCode}
-                />
-              </label>
-              <label className="cm-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={addressForm.isPrimary}
-                  onChange={(event) =>
-                    setAddressForm({ ...addressForm, isPrimary: event.target.checked })
-                  }
-                />{' '}
-                Mark as primary
-              </label>
-            </div>
-            <p className="cm-form-help">
-              Equivalent duplicate addresses of the same type are rejected. Postal-code validation
-              uses the selected country’s rule where available.
-            </p>
-            {/* C25 — residential/mailing data does not itself establish Proof of Address. */}
-            <p className="cm-policy-note" role="note">
-              <strong>Save data only.</strong> Residential and mailing data does not itself
-              establish Proof of Address; no documentary review or physical visit is approved by
-              saving this address.
-            </p>
-            <div className="cm-actions-row">
-              <button
-                className="cm-button cm-button-primary"
-                type="submit"
-                disabled={busy || Boolean(uncertain)}
-              >
-                {busy ? 'Saving…' : 'Save address'}
-              </button>
-              <button
-                className="cm-button cm-button-secondary"
-                type="button"
-                onClick={() => setDiscardSection('address')}
-                disabled={busy}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
-      </article>
-
-      <article id="c360-identity" className="cm-card cm-card-wide">
-        <div className="cm-card-heading">
-          <div>
-            <p className="cm-eyebrow">IDENTITY DOCUMENTS</p>
-            <h2>Supported identity metadata</h2>
-          </div>
-          {canWriteIdentity && (
-            <button
-              className="cm-button cm-button-secondary"
-              type="button"
-              onClick={() => startIdentityEdit()}
-              disabled={editorActive || Boolean(uncertain) || busy || !identityDocuments}
-            >
-              Add document
-            </button>
-          )}
-        </div>
-        {!canViewIdentity ? (
-          <p className="cm-muted">
-            Identity data is restricted to roles with <code>customer.view_identity_documents</code>.
-          </p>
-        ) : identityDocuments?.length ? (
-          <ul className="cm-record-list">
-            {identityDocuments.map((document) => (
-              <li key={document.id}>
-                <div>
-                  <strong>{document.type.replaceAll('_', ' ')}</strong>
-                  <span className="cm-secondary-line">
-                    Issuing country: {countryNameForCode(document.issuingCountry)}
-                    {supportsIdentityDates(document.type) && (
-                      <>
-                        {' · '}
-                        {document.issuedAt
-                          ? `Issued ${document.issuedAt}`
-                          : 'Issue date not recorded'}
-                        {' · '}
-                        {document.expiresAt
-                          ? `Expires ${document.expiresAt}`
-                          : 'No expiry recorded'}
-                      </>
-                    )}
-                  </span>
-                </div>
-                <div className="cm-record-actions">
-                  <span className="cm-record-value">{document.maskedDocumentNumber}</span>
-                  {canWriteIdentity && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => startIdentityEdit(document)}
-                      disabled={editorActive || Boolean(uncertain) || busy || !identityDocuments}
-                    >
-                      Edit
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : identityStatus === 404 || identityDocuments?.length === 0 ? (
-          <p className="cm-empty-state">No identity document is recorded.</p>
-        ) : (
-          <p className="cm-muted">Identity documents could not be loaded.</p>
-        )}
-        {canViewIdentity && !canWriteIdentity && (
-          <p className="cm-muted">
-            Identity corrections require <code>kyc.review</code>.
-          </p>
-        )}
-        {identityForm && canWriteIdentity && (
-          <form
-            id="c360-identity-editor"
-            className="cm-editor-form cm-personal-editor"
-            noValidate
-            onSubmit={saveIdentity}
-          >
-            <h3>{identityForm.id ? 'Correct identity metadata' : 'Add identity metadata'}</h3>
-            <div className="cm-wizard-field-grid">
-              <label htmlFor="c360-identity-type">
-                Document type
-                <select
-                  id="c360-identity-type"
-                  value={identityForm.type}
-                  onChange={(event) => {
-                    const type = event.target.value as IdentityType;
-                    setIdentityForm((current) =>
-                      current
-                        ? {
-                            ...current,
-                            type,
-                            issuingCountry: isNigeriaIdentityType(type)
-                              ? 'NG'
-                              : current.issuingCountry,
-                          }
-                        : current,
-                    );
-                    setFieldErrors((current) => {
-                      const remaining = { ...current };
-                      delete remaining.type;
-                      return remaining;
-                    });
-                  }}
-                  aria-invalid={Boolean(fieldErrors.type)}
-                  aria-describedby={fieldErrors.type ? 'c360-identity-type-error' : undefined}
-                >
-                  {getIdentityDocumentTypes(customerType).map((type) => (
-                    <option key={type} value={type}>
-                      {type.replaceAll('_', ' ')}
-                    </option>
-                  ))}
-                </select>
-                <CustomerFieldError id="c360-identity-type-error" message={fieldErrors.type} />
-              </label>
-              <label htmlFor="c360-document-number">
-                Document number{' '}
-                {identityForm.id ? (
-                  <span className="cm-optional-indicator">Leave blank to keep current</span>
-                ) : (
-                  <span className="cm-required-indicator">Required</span>
+                  <input
+                    id="c360-legal-name"
+                    value={profileForm.legalName}
+                    onChange={(event) =>
+                      setProfileForm({ ...profileForm, legalName: event.target.value })
+                    }
+                    aria-invalid={Boolean(fieldErrors.legalName)}
+                    aria-describedby={fieldErrors.legalName ? 'c360-legal-name-error' : undefined}
+                  />
+                  <CustomerFieldError id="c360-legal-name-error" message={fieldErrors.legalName} />
+                </label>
+                {customerType === 'INDIVIDUAL' && (
+                  <>
+                    <label htmlFor="c360-first-name">
+                      First name <span className="cm-optional-indicator">Optional</span>
+                      <input
+                        id="c360-first-name"
+                        value={profileForm.firstName}
+                        onChange={(event) =>
+                          setProfileForm({ ...profileForm, firstName: event.target.value })
+                        }
+                        aria-invalid={Boolean(fieldErrors.firstName)}
+                        aria-describedby={
+                          fieldErrors.firstName ? 'c360-first-name-error' : undefined
+                        }
+                      />
+                      <CustomerFieldError
+                        id="c360-first-name-error"
+                        message={fieldErrors.firstName}
+                      />
+                    </label>
+                    <label htmlFor="c360-middle-name">
+                      Middle name <span className="cm-optional-indicator">Optional</span>
+                      <input
+                        id="c360-middle-name"
+                        value={profileForm.middleName}
+                        onChange={(event) =>
+                          setProfileForm({ ...profileForm, middleName: event.target.value })
+                        }
+                        aria-invalid={Boolean(fieldErrors.middleName)}
+                        aria-describedby={
+                          fieldErrors.middleName ? 'c360-middle-name-error' : undefined
+                        }
+                      />
+                      <CustomerFieldError
+                        id="c360-middle-name-error"
+                        message={fieldErrors.middleName}
+                      />
+                    </label>
+                    <label htmlFor="c360-last-name">
+                      Last name <span className="cm-optional-indicator">Optional</span>
+                      <input
+                        id="c360-last-name"
+                        value={profileForm.lastName}
+                        onChange={(event) =>
+                          setProfileForm({ ...profileForm, lastName: event.target.value })
+                        }
+                        aria-invalid={Boolean(fieldErrors.lastName)}
+                        aria-describedby={fieldErrors.lastName ? 'c360-last-name-error' : undefined}
+                      />
+                      <CustomerFieldError
+                        id="c360-last-name-error"
+                        message={fieldErrors.lastName}
+                      />
+                    </label>
+                    <label htmlFor="c360-date-of-birth">
+                      Date of birth <span className="cm-optional-indicator">Optional</span>
+                      <input
+                        id="c360-date-of-birth"
+                        type="date"
+                        max={getCustomerCalendarDate()}
+                        value={profileForm.dateOfBirth}
+                        onChange={(event) =>
+                          setProfileForm({ ...profileForm, dateOfBirth: event.target.value })
+                        }
+                        aria-invalid={Boolean(fieldErrors.dateOfBirth)}
+                        aria-describedby={
+                          fieldErrors.dateOfBirth ? 'c360-date-of-birth-error' : undefined
+                        }
+                      />
+                      <CustomerFieldError
+                        id="c360-date-of-birth-error"
+                        message={fieldErrors.dateOfBirth}
+                      />
+                    </label>
+                    <CustomerCountrySelect
+                      id="c360-nationality"
+                      label="Nationality"
+                      value={profileForm.nationality}
+                      onChange={(value) => setProfileForm({ ...profileForm, nationality: value })}
+                      allowEmpty
+                      error={fieldErrors.nationality}
+                    />
+                  </>
                 )}
-                <input
-                  id="c360-document-number"
-                  type="password"
-                  autoComplete="off"
-                  value={identityForm.documentNumber}
-                  onChange={(event) =>
-                    setIdentityForm({ ...identityForm, documentNumber: event.target.value })
-                  }
-                  required={!identityForm.id}
-                  aria-invalid={Boolean(fieldErrors.documentNumber)}
-                  aria-describedby={
-                    fieldErrors.documentNumber ? 'c360-document-number-error' : undefined
-                  }
-                />
-                <CustomerFieldError
-                  id="c360-document-number-error"
-                  message={fieldErrors.documentNumber}
-                />
-              </label>
-              <CustomerCountrySelect
-                id="c360-identity-country"
-                label="Issuing country"
-                value={identityForm.issuingCountry}
-                onChange={(value) => setIdentityForm({ ...identityForm, issuingCountry: value })}
-                required
-                disabled={isNigeriaIdentityType(identityForm.type)}
-                error={fieldErrors.issuingCountry}
-              />
-              {supportsIdentityDates(identityForm.type) && (
-                <>
-                  <label htmlFor="c360-identity-issued-at">
-                    Issue date <span className="cm-optional-indicator">Optional</span>
-                    <input
-                      id="c360-identity-issued-at"
-                      type="date"
-                      max={getCustomerCalendarDate()}
-                      value={identityForm.issuedAt}
-                      onChange={(event) =>
-                        setIdentityForm({ ...identityForm, issuedAt: event.target.value })
-                      }
-                      aria-invalid={Boolean(fieldErrors.issuedAt)}
-                      aria-describedby={
-                        fieldErrors.issuedAt ? 'c360-identity-issued-at-error' : undefined
-                      }
-                    />
-                    <CustomerFieldError
-                      id="c360-identity-issued-at-error"
-                      message={fieldErrors.issuedAt}
-                    />
-                  </label>
-                  <label htmlFor="c360-identity-expires-at">
-                    Expiry date <span className="cm-optional-indicator">Optional</span>
-                    <input
-                      id="c360-identity-expires-at"
-                      type="date"
-                      min={identityForm.issuedAt || undefined}
-                      value={identityForm.expiresAt}
-                      onChange={(event) =>
-                        setIdentityForm({ ...identityForm, expiresAt: event.target.value })
-                      }
-                      aria-invalid={Boolean(fieldErrors.expiresAt)}
-                      aria-describedby={
-                        fieldErrors.expiresAt ? 'c360-identity-expires-at-error' : undefined
-                      }
-                    />
-                    <CustomerFieldError
-                      id="c360-identity-expires-at-error"
-                      message={fieldErrors.expiresAt}
-                    />
-                  </label>
-                </>
+              </div>
+              {customerType === 'BUSINESS' && (
+                <p className="cm-form-help">
+                  Individual name, date-of-birth, and nationality fields are not edited on a
+                  business profile. Existing legacy values are left unchanged.
+                </p>
               )}
-            </div>
-            <p className="cm-form-help">
-              Existing identity values are never returned to this form. A new value is optional
-              during correction and will be masked in responses and audit records. Metadata entry
-              does not verify an identity against an official source. BVN/NIN require exactly 11
-              digits, Nigeria as issuing country, and no issue/expiry dates.
-            </p>
-            {/* C26 — identity metadata is not verification and is handled at field level. */}
-            <p className="cm-policy-note" role="note">
-              <strong>Metadata is not verification.</strong> Do not present this operation as
-              BVN/NIN validation, KYC approval or document authenticity; verification is a separate
-              governed process and the identifier is always redacted on export.
-            </p>
-            <dl className="cm-detail-grid cm-sensitive-handling" aria-label="Sensitive data handling">
+              {!canWriteProfile && (
+                <p className="cm-muted">
+                  This role may view but cannot correct profile information.
+                </p>
+              )}
+              {/* C04 — confirm exactly what will be saved: saved vs proposed per field, plus the
+                frame's effect statement. Derived from the form and the loaded profile, never
+                from a guess about server-side consequences. The frame's right-hand card states
+                the effect and the re-read requirement before saving. */}
+              <div className="cm-review-layout">
+                <section className="cm-before-after" aria-label="Before and after">
+                  <p className="cm-eyebrow">BEFORE AND AFTER</p>
+                  {profileChanges.length === 0 ? (
+                    <p className="cm-muted">No changes to save yet.</p>
+                  ) : (
+                    <table className="cm-table">
+                      <thead>
+                        <tr>
+                          <th>Field</th>
+                          <th>Saved</th>
+                          <th>Proposed</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {profileChanges.map(([label, saved, proposed]) => (
+                          <tr key={label}>
+                            <td>{label}</td>
+                            <td>{saved || 'Not recorded'}</td>
+                            <td>{proposed || 'Cleared'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </section>
+                <aside className="cm-card cm-effect-aside" aria-label="Effect of this action">
+                  <p className="cm-eyebrow">EFFECT OF THIS ACTION</p>
+                  <h3>Effect of this action</h3>
+                  <p className="cm-policy-note" role="note">
+                    <strong>Profile update only.</strong> This does not change KYC, account
+                    lifecycle, class or institution eligibility.
+                  </p>
+                  <dl className="cm-detail-grid">
+                    <div>
+                      <dt>Selected customer</dt>
+                      <dd>
+                        {customerReference
+                          ? maskCustomerReference(customerReference)
+                          : profile?.displayName || profile?.legalName || 'Current customer'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Current version</dt>
+                      <dd>Re-read before save</dd>
+                    </div>
+                  </dl>
+                </aside>
+              </div>
+              <p className="cm-policy-note" role="note" aria-label="Unsaved local draft">
+                <strong>Unsaved local draft.</strong> Changing a field does not save automatically.
+                Leaving prompts before discarding current edits.
+              </p>
+              <dl className="cm-detail-grid" aria-label="Current saved name">
+                <div>
+                  <dt>Before</dt>
+                  <dd>{profile?.displayName || profile?.legalName || 'Not recorded'}</dd>
+                </div>
+                <div>
+                  <dt>Proposed</dt>
+                  <dd>
+                    {[profileForm.firstName, profileForm.middleName, profileForm.lastName]
+                      .map((part) => part.trim())
+                      .filter(Boolean)
+                      .join(' ') ||
+                      profileForm.displayName ||
+                      'Not recorded'}
+                  </dd>
+                </div>
+              </dl>
+              <div className="cm-actions-row">
+                <button
+                  className="cm-button cm-button-primary"
+                  type="submit"
+                  disabled={busy || Boolean(uncertain) || !canWriteProfile}
+                >
+                  {busy ? 'Saving…' : 'Save profile'}
+                </button>
+                <button
+                  className="cm-button cm-button-secondary"
+                  type="button"
+                  onClick={enterProfileReview}
+                  disabled={busy || profileChanges.length === 0}
+                >
+                  Review changes
+                </button>
+                <button
+                  className="cm-button cm-button-secondary"
+                  type="button"
+                  onClick={() => setDiscardSection('profile')}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : profile ? (
+            <dl className="cm-detail-grid">
               <div>
-                <dt>Read / edit</dt>
-                <dd>Current field-level authority</dd>
+                <dt>Display name</dt>
+                <dd>{profile.displayName || 'Not recorded'}</dd>
               </div>
               <div>
-                <dt>Evidence export</dt>
-                <dd>Always redacted</dd>
+                <dt>Legal name</dt>
+                <dd>{profile.legalName || 'Not recorded'}</dd>
               </div>
               <div>
-                <dt>Verification</dt>
-                <dd>Separate governed process</dd>
+                <dt>First name</dt>
+                <dd>{profile.firstName || 'Not recorded'}</dd>
+              </div>
+              <div>
+                <dt>Middle name</dt>
+                <dd>{profile.middleName || 'Not recorded'}</dd>
+              </div>
+              <div>
+                <dt>Last name</dt>
+                <dd>{profile.lastName || 'Not recorded'}</dd>
+              </div>
+              <div>
+                <dt>Date of birth</dt>
+                <dd>{profile.dateOfBirth || 'Not recorded'}</dd>
+              </div>
+              <div>
+                <dt>Nationality</dt>
+                <dd>{countryNameForCode(profile.nationality)}</dd>
               </div>
             </dl>
-            <div className="cm-actions-row">
-              <button
-                className="cm-button cm-button-primary"
-                type="submit"
-                disabled={busy || Boolean(uncertain)}
-              >
-                {busy ? 'Saving…' : 'Save identity details'}
-              </button>
+          ) : profileStatus === 404 ? (
+            <p className="cm-empty-state">No profile is recorded yet.</p>
+          ) : (
+            <p className="cm-muted">Profile information could not be loaded.</p>
+          )}
+          {!canWriteProfile && canViewProfile && (
+            <p className="cm-muted">
+              Profile corrections require <code>customer.create</code>.
+            </p>
+          )}
+        </article>
+
+        <article id="c360-contacts" className="cm-card">
+          <div className="cm-card-heading">
+            <div>
+              <p className="cm-eyebrow">CONTACT METHODS</p>
+              <h2>Phones and email</h2>
+            </div>
+            <div className="cm-editor-actions">
+              {canViewContacts && contacts?.some((contact) => Boolean(contact.value)) ? (
+                <button
+                  className="cm-text-button"
+                  type="button"
+                  aria-pressed={showContactValues}
+                  onClick={() => setShowContactValues((value) => !value)}
+                >
+                  {showContactValues ? 'Mask values' : 'Show values'}
+                </button>
+              ) : null}
+            </div>
+          </div>
+          {!canViewContacts ? (
+            <p className="cm-muted">
+              Contact details are restricted to authorized contact-method viewers.
+            </p>
+          ) : contacts?.length ? (
+            <ul className="cm-record-list">
+              {contacts.map((contact) => (
+                <li className="cm-managed-record" key={contact.id}>
+                  <div>
+                    <strong>{contact.type}</strong>
+                    <span className="cm-secondary-line">
+                      {contact.isPrimary ? 'Primary' : 'Additional'} ·{' '}
+                      {contact.verifiedAt ? 'Verified' : 'Not verified'}
+                    </span>
+                    <span className="cm-managed-value">
+                      {showContactValues && contact.value
+                        ? contact.value
+                        : (contact.maskedValue ?? maskContactValue(contact.value ?? ''))}
+                    </span>
+                  </div>
+                  <div className="cm-record-actions">
+                    {canWriteContacts && (
+                      <button
+                        className="cm-text-button"
+                        type="button"
+                        onClick={() => startContactEdit(contact)}
+                        disabled={editorActive || Boolean(uncertain) || busy || !contacts}
+                      >
+                        Edit
+                      </button>
+                    )}
+                    {canWriteContacts &&
+                      contact.type === 'PHONE' &&
+                      !contact.verifiedAt &&
+                      verifyContactId !== contact.id &&
+                      (!contact.value ? (
+                        <span className="cm-secondary-line">
+                          Phone value is masked; OTP cannot be requested from this view.
+                        </span>
+                      ) : getPhoneCountry(contact.value) === 'NG' ? (
+                        <button
+                          className="cm-text-button"
+                          type="button"
+                          onClick={() => void requestOtp(contact)}
+                          disabled={busy || editorActive || Boolean(uncertain)}
+                        >
+                          Verify phone
+                        </button>
+                      ) : (
+                        <span className="cm-secondary-line">Current OTP flow is Nigeria-only</span>
+                      ))}
+                  </div>
+                  {canWriteContacts && verifyContactId === contact.id && otpRequested && (
+                    <form
+                      id="c360-otp-editor"
+                      className="cm-otp-form cm-contact-otp"
+                      noValidate
+                      onSubmit={verifyPhone}
+                    >
+                      {/* C27 — the challenge flow never fabricates proof; the final state is the
+                        server's verification result, not a UI inference. */}
+                      <p className="cm-policy-note" role="note">
+                        <strong>No fabricated proof.</strong> An expired or incorrect challenge
+                        retains the contact as unverified. Resend follows server policy, not an
+                        invented timer; the code is never logged, exported or prefilled.
+                      </p>
+                      <label htmlFor="c360-otp-code">
+                        One-time code
+                        <input
+                          id="c360-otp-code"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={8}
+                          value={otpCode}
+                          onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, ''))}
+                          aria-invalid={Boolean(fieldErrors.code)}
+                          aria-describedby={fieldErrors.code ? 'c360-otp-code-error' : undefined}
+                        />
+                        <CustomerFieldError id="c360-otp-code-error" message={fieldErrors.code} />
+                      </label>
+                      <button
+                        className="cm-button cm-button-primary"
+                        type="submit"
+                        disabled={busy || Boolean(uncertain) || otpCode.length < 4}
+                      >
+                        {busy
+                          ? 'Verifying…'
+                          : verificationToken
+                            ? 'Retry verification save'
+                            : 'Verify phone'}
+                      </button>
+                      <button
+                        type="button"
+                        className="cm-button cm-button-secondary"
+                        disabled={busy}
+                        onClick={() => setDiscardSection('otp')}
+                      >
+                        Cancel verification
+                      </button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : contactStatus === 404 || contacts?.length === 0 ? (
+            <p className="cm-empty-state">No phone number or email is recorded.</p>
+          ) : (
+            <p className="cm-muted">Contact information could not be loaded.</p>
+          )}
+          {/* C03 — recording a contact is not proof of ownership or verification. */}
+          <p className="cm-policy-note" role="note" aria-label="Contact ownership is separate">
+            <strong>Contact ownership is separate.</strong> Recording a contact does not prove
+            ownership or complete phone verification.
+          </p>
+          {canViewContacts && !canWriteContacts && (
+            <p className="cm-muted">
+              Contact corrections require <code>customer.create</code>.
+            </p>
+          )}
+          {contactForm && canWriteContacts && (
+            <form
+              id="c360-contact-editor"
+              className="cm-editor-form cm-personal-editor"
+              noValidate
+              onSubmit={saveContact}
+            >
+              <h3>{contactForm.id ? 'Edit contact method' : 'Add contact method'}</h3>
+              <div className="cm-wizard-field-grid">
+                <label htmlFor="c360-contact-type">
+                  Type
+                  <select
+                    id="c360-contact-type"
+                    value={contactForm.type}
+                    onChange={(event) =>
+                      setContactForm({ ...contactForm, type: event.target.value as ContactType })
+                    }
+                    disabled={Boolean(contactForm.id)}
+                    aria-invalid={Boolean(fieldErrors.type)}
+                    aria-describedby={fieldErrors.type ? 'c360-contact-type-error' : undefined}
+                  >
+                    <option value="PHONE">Phone</option>
+                    <option value="EMAIL">Email</option>
+                  </select>
+                  <CustomerFieldError id="c360-contact-type-error" message={fieldErrors.type} />
+                </label>
+                {contactForm.type === 'PHONE' ? (
+                  <CustomerPhoneField
+                    id="c360-contact-phone"
+                    label="Phone number"
+                    value={contactForm.value}
+                    country={contactForm.phoneCountry}
+                    onChange={(value) => setContactForm({ ...contactForm, value })}
+                    onCountryChange={(value) =>
+                      setContactForm({ ...contactForm, phoneCountry: value })
+                    }
+                    error={fieldErrors.phone ?? fieldErrors.value}
+                    required
+                    helpText={
+                      contactForm.id
+                        ? 'The API masks saved values. Leave this blank to retain the current number; enter a replacement only when changing it. A replacement clears old verification proof. The existing OTP flow is Nigerian-phone only.'
+                        : 'The existing OTP flow is Nigerian-phone only; an international phone can be recorded but not verified through this flow.'
+                    }
+                  />
+                ) : (
+                  <label htmlFor="c360-contact-email">
+                    Email address{' '}
+                    {contactForm.id && (
+                      <span className="cm-optional-indicator">Leave blank to retain current</span>
+                    )}
+                    <input
+                      id="c360-contact-email"
+                      type="email"
+                      autoComplete="email"
+                      value={contactForm.value}
+                      onChange={(event) =>
+                        setContactForm({ ...contactForm, value: event.target.value })
+                      }
+                      aria-invalid={Boolean(fieldErrors.email ?? fieldErrors.value)}
+                      aria-describedby={
+                        fieldErrors.email || fieldErrors.value
+                          ? 'c360-contact-email-error'
+                          : undefined
+                      }
+                    />
+                    <CustomerFieldError
+                      id="c360-contact-email-error"
+                      message={fieldErrors.email ?? fieldErrors.value}
+                    />
+                  </label>
+                )}
+                <label className="cm-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={contactForm.isPrimary}
+                    onChange={(event) =>
+                      setContactForm({ ...contactForm, isPrimary: event.target.checked })
+                    }
+                  />{' '}
+                  Mark as primary
+                </label>
+              </div>
+              {/* C24 — storing a contact method is not claiming ownership verification. */}
+              <p className="cm-policy-note" role="note">
+                <strong>Ownership is separate.</strong> A phone is unverified until the configured
+                challenge and binding write succeed; saving a contact record does not verify it.
+              </p>
+              <div className="cm-actions-row">
+                <button
+                  className="cm-button cm-button-primary"
+                  type="submit"
+                  disabled={busy || Boolean(uncertain)}
+                >
+                  {busy ? 'Saving…' : 'Save contact'}
+                </button>
+                <button
+                  className="cm-button cm-button-secondary"
+                  type="button"
+                  onClick={() => setDiscardSection('contact')}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </article>
+      </div>
+      <div className="cm-personal-column cm-personal-column--secondary">
+        <article id="c360-addresses" className="cm-card cm-card-wide">
+          <div className="cm-card-heading">
+            <div>
+              <p className="cm-eyebrow">ADDRESSES</p>
+              <h2>Residential and mailing addresses</h2>
+            </div>
+          </div>
+          {!canViewAddress ? (
+            <p className="cm-muted">
+              Address details are restricted to authorized address viewers.
+            </p>
+          ) : addresses?.length ? (
+            <div className="cm-address-grid">
+              {addresses.map((address) => (
+                <div className="cm-address-item" key={address.id}>
+                  <div className="cm-address-title">
+                    <strong>{address.type}</strong>
+                    {address.isPrimary && <span className="cm-chip">Primary</span>}
+                    {canWriteAddress && (
+                      <button
+                        className="cm-text-button"
+                        type="button"
+                        onClick={() => startAddressEdit(address)}
+                        disabled={editorActive || Boolean(uncertain) || busy || !addresses}
+                      >
+                        Edit
+                      </button>
+                    )}
+                  </div>
+                  <p>
+                    {address.lineOne}
+                    {address.lineTwo ? `, ${address.lineTwo}` : ''}
+                  </p>
+                  <p>
+                    {address.city}, {address.state} {address.postalCode || ''}
+                  </p>
+                  <p>{countryNameForCode(address.country)}</p>
+                </div>
+              ))}
+            </div>
+          ) : addressStatus === 404 || addresses?.length === 0 ? (
+            <p className="cm-empty-state">No address is recorded.</p>
+          ) : (
+            <p className="cm-muted">Address information could not be loaded.</p>
+          )}
+          {canViewAddress && !canWriteAddress && (
+            <p className="cm-muted">
+              Address corrections require <code>customer.create</code>.
+            </p>
+          )}
+          {addressForm && canWriteAddress && (
+            <form
+              id="c360-address-editor"
+              className="cm-editor-form cm-personal-editor"
+              noValidate
+              onSubmit={saveAddress}
+            >
+              <h3>{addressId ? 'Edit address' : 'Add address'}</h3>
+              <div className="cm-wizard-field-grid">
+                <label htmlFor="c360-address-type">
+                  Address type
+                  <select
+                    id="c360-address-type"
+                    value={addressForm.type}
+                    onChange={(event) =>
+                      setAddressForm({ ...addressForm, type: event.target.value as AddressType })
+                    }
+                    aria-invalid={Boolean(fieldErrors.type)}
+                    aria-describedby={fieldErrors.type ? 'c360-address-type-error' : undefined}
+                  >
+                    <option value="RESIDENTIAL">Residential</option>
+                    <option value="BUSINESS">Business</option>
+                    <option value="MAILING">Mailing</option>
+                  </select>
+                  <CustomerFieldError id="c360-address-type-error" message={fieldErrors.type} />
+                </label>
+                <label htmlFor="c360-address-line-one">
+                  Address line 1
+                  <input
+                    id="c360-address-line-one"
+                    value={addressForm.lineOne}
+                    onChange={(event) =>
+                      setAddressForm({ ...addressForm, lineOne: event.target.value })
+                    }
+                    aria-invalid={Boolean(fieldErrors.lineOne)}
+                    aria-describedby={
+                      fieldErrors.lineOne ? 'c360-address-line-one-error' : undefined
+                    }
+                  />
+                  <CustomerFieldError
+                    id="c360-address-line-one-error"
+                    message={fieldErrors.lineOne}
+                  />
+                </label>
+                <label htmlFor="c360-address-line-two">
+                  Address line 2
+                  <input
+                    id="c360-address-line-two"
+                    value={addressForm.lineTwo}
+                    onChange={(event) =>
+                      setAddressForm({ ...addressForm, lineTwo: event.target.value })
+                    }
+                    aria-invalid={Boolean(fieldErrors.lineTwo)}
+                    aria-describedby={
+                      fieldErrors.lineTwo ? 'c360-address-line-two-error' : undefined
+                    }
+                  />
+                  <CustomerFieldError
+                    id="c360-address-line-two-error"
+                    message={fieldErrors.lineTwo}
+                  />
+                </label>
+                <label htmlFor="c360-address-city">
+                  City
+                  <input
+                    id="c360-address-city"
+                    value={addressForm.city}
+                    onChange={(event) =>
+                      setAddressForm({ ...addressForm, city: event.target.value })
+                    }
+                    aria-invalid={Boolean(fieldErrors.city)}
+                    aria-describedby={fieldErrors.city ? 'c360-address-city-error' : undefined}
+                  />
+                  <CustomerFieldError id="c360-address-city-error" message={fieldErrors.city} />
+                </label>
+                <label htmlFor="c360-address-state">
+                  State / province
+                  <input
+                    id="c360-address-state"
+                    value={addressForm.state}
+                    onChange={(event) =>
+                      setAddressForm({ ...addressForm, state: event.target.value })
+                    }
+                    aria-invalid={Boolean(fieldErrors.state)}
+                    aria-describedby={fieldErrors.state ? 'c360-address-state-error' : undefined}
+                  />
+                  <CustomerFieldError id="c360-address-state-error" message={fieldErrors.state} />
+                </label>
+                <CustomerCountrySelect
+                  id="c360-address-country"
+                  label="Country"
+                  value={addressForm.country}
+                  onChange={(value) => setAddressForm({ ...addressForm, country: value })}
+                  required
+                  error={fieldErrors.country}
+                />
+                <label htmlFor="c360-address-postal-code">
+                  Postal code <span className="cm-optional-indicator">Optional</span>
+                  <input
+                    id="c360-address-postal-code"
+                    value={addressForm.postalCode}
+                    onChange={(event) =>
+                      setAddressForm({ ...addressForm, postalCode: event.target.value })
+                    }
+                    aria-invalid={Boolean(fieldErrors.postalCode)}
+                    aria-describedby={
+                      fieldErrors.postalCode ? 'c360-address-postal-code-error' : undefined
+                    }
+                  />
+                  <CustomerFieldError
+                    id="c360-address-postal-code-error"
+                    message={fieldErrors.postalCode}
+                  />
+                </label>
+                <label className="cm-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={addressForm.isPrimary}
+                    onChange={(event) =>
+                      setAddressForm({ ...addressForm, isPrimary: event.target.checked })
+                    }
+                  />{' '}
+                  Mark as primary
+                </label>
+              </div>
+              <p className="cm-form-help">
+                Equivalent duplicate addresses of the same type are rejected. Postal-code validation
+                uses the selected country’s rule where available.
+              </p>
+              {/* C25 — residential/mailing data does not itself establish Proof of Address. */}
+              <p className="cm-policy-note" role="note">
+                <strong>Save data only.</strong> Residential and mailing data does not itself
+                establish Proof of Address; no documentary review or physical visit is approved by
+                saving this address.
+              </p>
+              <div className="cm-actions-row">
+                <button
+                  className="cm-button cm-button-primary"
+                  type="submit"
+                  disabled={busy || Boolean(uncertain)}
+                >
+                  {busy ? 'Saving…' : 'Save address'}
+                </button>
+                <button
+                  className="cm-button cm-button-secondary"
+                  type="button"
+                  onClick={() => setDiscardSection('address')}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </article>
+
+        <article id="c360-identity" className="cm-card cm-card-wide">
+          <div className="cm-card-heading">
+            <div>
+              <p className="cm-eyebrow">IDENTITY DOCUMENTS</p>
+              <h2>Supported identity metadata</h2>
+            </div>
+            {canWriteIdentity && (
               <button
                 className="cm-button cm-button-secondary"
                 type="button"
-                onClick={() => setDiscardSection('identity')}
-                disabled={busy}
+                onClick={() => startIdentityEdit()}
+                disabled={editorActive || Boolean(uncertain) || busy || !identityDocuments}
               >
-                Cancel
+                Add document
               </button>
-            </div>
-          </form>
-        )}
-              {/* C03 — the frame's identity card carries the private-preferences note. */}
-        <p className="cm-policy-note" role="note" aria-label="Customer preferences are private">
-          <strong>Customer preferences are private.</strong> Workforce access does not grant editing
-          of customer-controlled preferences.
-        </p>
-      </article>
-
+            )}
+          </div>
+          {!canViewIdentity ? (
+            <p className="cm-muted">
+              Identity data is restricted to roles with{' '}
+              <code>customer.view_identity_documents</code>.
+            </p>
+          ) : identityDocuments?.length ? (
+            <ul className="cm-record-list">
+              {identityDocuments.map((document) => (
+                <li key={document.id}>
+                  <div>
+                    <strong>{document.type.replaceAll('_', ' ')}</strong>
+                    <span className="cm-secondary-line">
+                      Issuing country: {countryNameForCode(document.issuingCountry)}
+                      {supportsIdentityDates(document.type) && (
+                        <>
+                          {' · '}
+                          {document.issuedAt
+                            ? `Issued ${document.issuedAt}`
+                            : 'Issue date not recorded'}
+                          {' · '}
+                          {document.expiresAt
+                            ? `Expires ${document.expiresAt}`
+                            : 'No expiry recorded'}
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <div className="cm-record-actions">
+                    <span className="cm-record-value">{document.maskedDocumentNumber}</span>
+                    {canWriteIdentity && (
+                      <button
+                        className="cm-text-button"
+                        type="button"
+                        onClick={() => startIdentityEdit(document)}
+                        disabled={editorActive || Boolean(uncertain) || busy || !identityDocuments}
+                      >
+                        Edit
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : identityStatus === 404 || identityDocuments?.length === 0 ? (
+            <p className="cm-empty-state">No identity document is recorded.</p>
+          ) : (
+            <p className="cm-muted">Identity documents could not be loaded.</p>
+          )}
+          {canViewIdentity && !canWriteIdentity && (
+            <p className="cm-muted">
+              Identity corrections require <code>kyc.review</code>.
+            </p>
+          )}
+          {identityForm && canWriteIdentity && (
+            <form
+              id="c360-identity-editor"
+              className="cm-editor-form cm-personal-editor"
+              noValidate
+              onSubmit={saveIdentity}
+            >
+              <h3>{identityForm.id ? 'Correct identity metadata' : 'Add identity metadata'}</h3>
+              <div className="cm-wizard-field-grid">
+                <label htmlFor="c360-identity-type">
+                  Document type
+                  <select
+                    id="c360-identity-type"
+                    value={identityForm.type}
+                    onChange={(event) => {
+                      const type = event.target.value as IdentityType;
+                      setIdentityForm((current) =>
+                        current
+                          ? {
+                              ...current,
+                              type,
+                              issuingCountry: isNigeriaIdentityType(type)
+                                ? 'NG'
+                                : current.issuingCountry,
+                            }
+                          : current,
+                      );
+                      setFieldErrors((current) => {
+                        const remaining = { ...current };
+                        delete remaining.type;
+                        return remaining;
+                      });
+                    }}
+                    aria-invalid={Boolean(fieldErrors.type)}
+                    aria-describedby={fieldErrors.type ? 'c360-identity-type-error' : undefined}
+                  >
+                    {getIdentityDocumentTypes(customerType).map((type) => (
+                      <option key={type} value={type}>
+                        {type.replaceAll('_', ' ')}
+                      </option>
+                    ))}
+                  </select>
+                  <CustomerFieldError id="c360-identity-type-error" message={fieldErrors.type} />
+                </label>
+                <label htmlFor="c360-document-number">
+                  Document number{' '}
+                  {identityForm.id ? (
+                    <span className="cm-optional-indicator">Leave blank to keep current</span>
+                  ) : (
+                    <span className="cm-required-indicator">Required</span>
+                  )}
+                  <input
+                    id="c360-document-number"
+                    type="password"
+                    autoComplete="off"
+                    value={identityForm.documentNumber}
+                    onChange={(event) =>
+                      setIdentityForm({ ...identityForm, documentNumber: event.target.value })
+                    }
+                    required={!identityForm.id}
+                    aria-invalid={Boolean(fieldErrors.documentNumber)}
+                    aria-describedby={
+                      fieldErrors.documentNumber ? 'c360-document-number-error' : undefined
+                    }
+                  />
+                  <CustomerFieldError
+                    id="c360-document-number-error"
+                    message={fieldErrors.documentNumber}
+                  />
+                </label>
+                <CustomerCountrySelect
+                  id="c360-identity-country"
+                  label="Issuing country"
+                  value={identityForm.issuingCountry}
+                  onChange={(value) => setIdentityForm({ ...identityForm, issuingCountry: value })}
+                  required
+                  disabled={isNigeriaIdentityType(identityForm.type)}
+                  error={fieldErrors.issuingCountry}
+                />
+                {supportsIdentityDates(identityForm.type) && (
+                  <>
+                    <label htmlFor="c360-identity-issued-at">
+                      Issue date <span className="cm-optional-indicator">Optional</span>
+                      <input
+                        id="c360-identity-issued-at"
+                        type="date"
+                        max={getCustomerCalendarDate()}
+                        value={identityForm.issuedAt}
+                        onChange={(event) =>
+                          setIdentityForm({ ...identityForm, issuedAt: event.target.value })
+                        }
+                        aria-invalid={Boolean(fieldErrors.issuedAt)}
+                        aria-describedby={
+                          fieldErrors.issuedAt ? 'c360-identity-issued-at-error' : undefined
+                        }
+                      />
+                      <CustomerFieldError
+                        id="c360-identity-issued-at-error"
+                        message={fieldErrors.issuedAt}
+                      />
+                    </label>
+                    <label htmlFor="c360-identity-expires-at">
+                      Expiry date <span className="cm-optional-indicator">Optional</span>
+                      <input
+                        id="c360-identity-expires-at"
+                        type="date"
+                        min={identityForm.issuedAt || undefined}
+                        value={identityForm.expiresAt}
+                        onChange={(event) =>
+                          setIdentityForm({ ...identityForm, expiresAt: event.target.value })
+                        }
+                        aria-invalid={Boolean(fieldErrors.expiresAt)}
+                        aria-describedby={
+                          fieldErrors.expiresAt ? 'c360-identity-expires-at-error' : undefined
+                        }
+                      />
+                      <CustomerFieldError
+                        id="c360-identity-expires-at-error"
+                        message={fieldErrors.expiresAt}
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+              <p className="cm-form-help">
+                Existing identity values are never returned to this form. A new value is optional
+                during correction and will be masked in responses and audit records. Metadata entry
+                does not verify an identity against an official source. BVN/NIN require exactly 11
+                digits, Nigeria as issuing country, and no issue/expiry dates.
+              </p>
+              {/* C26 — identity metadata is not verification and is handled at field level. */}
+              <p className="cm-policy-note" role="note">
+                <strong>Metadata is not verification.</strong> Do not present this operation as
+                BVN/NIN validation, KYC approval or document authenticity; verification is a
+                separate governed process and the identifier is always redacted on export.
+              </p>
+              <dl
+                className="cm-detail-grid cm-sensitive-handling"
+                aria-label="Sensitive data handling"
+              >
+                <div>
+                  <dt>Read / edit</dt>
+                  <dd>Current field-level authority</dd>
+                </div>
+                <div>
+                  <dt>Evidence export</dt>
+                  <dd>Always redacted</dd>
+                </div>
+                <div>
+                  <dt>Verification</dt>
+                  <dd>Separate governed process</dd>
+                </div>
+              </dl>
+              <div className="cm-actions-row">
+                <button
+                  className="cm-button cm-button-primary"
+                  type="submit"
+                  disabled={busy || Boolean(uncertain)}
+                >
+                  {busy ? 'Saving…' : 'Save identity details'}
+                </button>
+                <button
+                  className="cm-button cm-button-secondary"
+                  type="button"
+                  onClick={() => setDiscardSection('identity')}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+          {/* C03 — the frame's identity card carries the private-preferences note. */}
+          <p className="cm-policy-note" role="note" aria-label="Customer preferences are private">
+            <strong>Customer preferences are private.</strong> Workforce access does not grant
+            editing of customer-controlled preferences.
+          </p>
+        </article>
       </div>
       {/* C03 — the approved frame's bottom action row; each action is the same guarded handler
           as its card-header button, duplicated here for the frame's footer placement. */}
       <div className="cm-card cm-card-wide cm-c03-action-row">
-        <p className="cm-muted-copy">Design preview · no request is sent until an action is saved.</p>
+        <p className="cm-muted-copy">
+          Design preview · no request is sent until an action is saved.
+        </p>
         <div className="cm-actions-row">
           {canViewProfile && canWriteProfile && !profileEditing && (
             <button
@@ -2880,7 +2911,11 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         </div>
       </div>
       {/* Customer Communication & Account Preferences — customer self-service only; workforce access not authorized */}
-      <article id="c360-preferences" className="cm-card cm-card-wide" data-testid="customer-preferences-card">
+      <article
+        id="c360-preferences"
+        className="cm-card cm-card-wide"
+        data-testid="customer-preferences-card"
+      >
         <div className="cm-card-header">
           <div>
             <h4>Communication &amp; account preferences</h4>

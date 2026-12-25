@@ -19,6 +19,7 @@ import {
   type PremblyCredentialStatus,
 } from '../../services/kyc-governance-api';
 import './kyc-governance.css';
+import { lagosDateTime } from '../../utils/display-time';
 
 interface Props {
   onGuardChange?: (guarded: boolean, busy: boolean) => void;
@@ -140,17 +141,17 @@ const KycProviderManagementWorkspace: React.FC<
   const alive = useRef(true);
   const canPropose = Boolean(
     principal &&
-      principal.assuranceLevel === 'MFA' &&
-      !principal.readOnlyPrincipal &&
-      principal.roles.includes('SUPER_ADMIN') &&
-      principal.scopes.includes('kyc.provider.propose'),
+    principal.assuranceLevel === 'MFA' &&
+    !principal.readOnlyPrincipal &&
+    principal.roles.includes('SUPER_ADMIN') &&
+    principal.scopes.includes('kyc.provider.propose'),
   );
   const canReview = Boolean(
     principal &&
-      principal.assuranceLevel === 'MFA' &&
-      !principal.readOnlyPrincipal &&
-      principal.roles.includes('COMPLIANCE') &&
-      principal.scopes.includes('kyc.provider.approve'),
+    principal.assuranceLevel === 'MFA' &&
+    !principal.readOnlyPrincipal &&
+    principal.roles.includes('COMPLIANCE') &&
+    principal.scopes.includes('kyc.provider.approve'),
   );
   const dirty = useMemo(
     () => Boolean(draft && baseline && JSON.stringify(draft) !== JSON.stringify(baseline)),
@@ -774,7 +775,7 @@ const KycProviderManagementWorkspace: React.FC<
                       <dt>Maker</dt>
                       <dd>{proposal.maker_id}</dd>
                       <dt>Expires</dt>
-                      <dd>{new Date(proposal.expires_at).toLocaleString()}</dd>
+                      <dd>{lagosDateTime(proposal.expires_at)}</dd>
                       <dt>Proposed routing</dt>
                       <dd>
                         {KYC_PROVIDER_CAPABILITIES.map((capability, index) => {
@@ -863,7 +864,7 @@ const KycProviderManagementWorkspace: React.FC<
                     </div>
                     <p>
                       Maker {entry.maker_id} · checker {entry.checker_id} · {entry.reason_code} ·{' '}
-                      {new Date(entry.applied_at).toLocaleString()}
+                      {lagosDateTime(entry.applied_at)}
                     </p>
                     <p>
                       {KYC_PROVIDER_CAPABILITIES.map((capability, index) => {

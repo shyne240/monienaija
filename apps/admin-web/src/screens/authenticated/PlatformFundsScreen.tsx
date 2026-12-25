@@ -1509,9 +1509,9 @@ export const PlatformFundsScreen: React.FC<{
             active assignment to that institution. Sign-off is blocked while the mapping is
             incomplete or ambiguous — the blockers say exactly what Finance must resolve.
             <p role="note" aria-label="Missing is not zero" style={{ margin: '6px 0 0' }}>
-              <strong>Configuration required.</strong> There is no verified provider/bank result
-              to display until an external source is configured. Missing is not zero — an absent
-              bank position is never rendered as a zero balance or a zero difference.
+              <strong>Configuration required.</strong> There is no verified provider/bank result to
+              display until an external source is configured. Missing is not zero — an absent bank
+              position is never rendered as a zero balance or a zero difference.
             </p>
           </div>
           <div className="mn-platform-funds__layout">

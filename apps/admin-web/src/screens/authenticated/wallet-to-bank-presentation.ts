@@ -29,15 +29,15 @@ export interface WalletToBankStatusCopy {
 const STATUS_COPY: Record<string, WalletToBankStatusCopy> = {
   RESERVED: {
     label: 'Reserved',
-    explanation: 'Funds are reserved and the bank transfer is awaiting confirmation.',
+    explanation: 'The money has left the wallet. We are waiting for the bank to confirm.',
   },
   SETTLED: {
     label: 'Settled',
-    explanation: 'The ledger records this transfer as settled: the reservation became a posting.',
+    explanation: 'The bank confirmed this transfer.',
   },
   RELEASED: {
     label: 'Released',
-    explanation: 'The reservation was released, so the funds are available in the wallet again.',
+    explanation: 'The transfer did not go through. The money is back in the wallet.',
   },
 };
 

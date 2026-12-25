@@ -45,6 +45,7 @@ import './admin-shell.css';
 import './one-shell.css';
 import './approved-frame.css';
 import './approved-pages.css';
+import './workspace-system.css';
 
 // Seven-section Admin Web navigation. Money movement includes the dedicated read-only
 // Cash-to-Cash operations view; Agent classes are managed through their separate function scope.

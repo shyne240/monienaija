@@ -361,14 +361,14 @@ export function validCustomerPhoneVerification(value: unknown, customerId: strin
   const phones = value.phones as Array<Record<string, unknown>>;
   return Boolean(
     isPlainRecord(value.activationGate) &&
-      typeof value.activationGate.verifiedPrimaryPhone === 'boolean' &&
-      phones.filter((phone) => phone.isPrimary === true).length <= 1 &&
-      phones.every(
-        (phone) =>
-          typeof phone.isPrimary === 'boolean' &&
-          isNonBlankText(phone.maskedValue) &&
-          (phone.verifiedAt == null || isVerifiedDateValue(phone.verifiedAt)),
-      ),
+    typeof value.activationGate.verifiedPrimaryPhone === 'boolean' &&
+    phones.filter((phone) => phone.isPrimary === true).length <= 1 &&
+    phones.every(
+      (phone) =>
+        typeof phone.isPrimary === 'boolean' &&
+        isNonBlankText(phone.maskedValue) &&
+        (phone.verifiedAt == null || isVerifiedDateValue(phone.verifiedAt)),
+    ),
   );
 }
 
@@ -3247,12 +3247,12 @@ const notificationOutcomeLabel = (outcome: string): string => {
 function validNotificationOutcomeFields(record: Record<string, unknown>): boolean {
   return Boolean(
     isSingleToken(record.status) &&
-      isSingleToken(record.outcome) &&
-      typeof record.simulated === 'boolean' &&
-      ['DELIVERED', 'NOT_CONFIRMED'].includes(record.handsetReceipt as string) &&
-      (!record.simulated || record.handsetReceipt === 'NOT_CONFIRMED') &&
-      (record.handsetReceipt !== 'DELIVERED' ||
-        !['FAILED', 'UNKNOWN', 'SKIPPED', 'SIMULATED', 'DEAD'].includes(record.outcome as string)),
+    isSingleToken(record.outcome) &&
+    typeof record.simulated === 'boolean' &&
+    ['DELIVERED', 'NOT_CONFIRMED'].includes(record.handsetReceipt as string) &&
+    (!record.simulated || record.handsetReceipt === 'NOT_CONFIRMED') &&
+    (record.handsetReceipt !== 'DELIVERED' ||
+      !['FAILED', 'UNKNOWN', 'SKIPPED', 'SIMULATED', 'DEAD'].includes(record.outcome as string)),
   );
 }
 

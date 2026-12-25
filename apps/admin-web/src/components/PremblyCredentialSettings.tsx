@@ -15,6 +15,7 @@ import {
   LoadingState,
   ValidationState,
 } from '../design-system/workflow-states';
+import { lagosDateTime } from '../utils/display-time';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -132,17 +133,17 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
 
   const canPropose = Boolean(
     principal &&
-      principal.assuranceLevel === 'MFA' &&
-      !principal.readOnlyPrincipal &&
-      principal.roles.includes('SUPER_ADMIN') &&
-      principal.scopes.includes('kyc.provider.propose'),
+    principal.assuranceLevel === 'MFA' &&
+    !principal.readOnlyPrincipal &&
+    principal.roles.includes('SUPER_ADMIN') &&
+    principal.scopes.includes('kyc.provider.propose'),
   );
   const canReview = Boolean(
     principal &&
-      principal.assuranceLevel === 'MFA' &&
-      !principal.readOnlyPrincipal &&
-      principal.roles.includes('COMPLIANCE') &&
-      principal.scopes.includes('kyc.provider.approve'),
+    principal.assuranceLevel === 'MFA' &&
+    !principal.readOnlyPrincipal &&
+    principal.roles.includes('COMPLIANCE') &&
+    principal.scopes.includes('kyc.provider.approve'),
   );
   const unsavedSecret = Object.values(drafts).some((value) => value.length > 0);
 
@@ -509,9 +510,8 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
             >
               Source: {testResult.source} · operation: {testResult.operation} · outcome:{' '}
               {testResult.outcome} · HTTP {testResult.httpStatus ?? 'unknown'} · provider code{' '}
-              {testResult.responseCode ?? 'unavailable'} ·{' '}
-              {new Date(testResult.testedAt).toLocaleString()}. No identity fields, billing body,
-              provider reference or API key is included.
+              {testResult.responseCode ?? 'unavailable'} · {lagosDateTime(testResult.testedAt)}. No
+              identity fields, billing body, provider reference or API key is included.
             </Alert>
           ) : null}
         </>
@@ -564,7 +564,7 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                   Proposal {proposal.id} · maker {proposal.makerId} · credential version{' '}
                   {proposal.expectedCredentialVersion} →{' '}
                   {proposal.expectedCredentialVersion + (proposal.state === 'APPROVED' ? 1 : 0)} ·
-                  expires {new Date(proposal.expiresAt).toLocaleString()}.
+                  expires {lagosDateTime(proposal.expiresAt)}.
                 </p>
                 {proposal.state === 'REQUESTED' && canReview ? (
                   <div className="kyc-governance-actions">

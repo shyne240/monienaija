@@ -11,6 +11,7 @@ import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import './audit-trail.css';
+import { lagosDateTime } from '../../utils/display-time';
 
 type AuditFilter = {
   entityId: string;
@@ -100,7 +101,7 @@ function parseAuditRows(value: unknown, filters: AuditFilter): AuditRow[] | null
 function formatTime(value: unknown): string {
   if (typeof value !== 'string') return '—';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Unavailable' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? 'Unavailable' : lagosDateTime(date);
 }
 
 export const AuditTrailScreen: React.FC<{

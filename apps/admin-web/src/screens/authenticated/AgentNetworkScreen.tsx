@@ -1,7 +1,7 @@
 import './operational-surfaces.css';
 import './agent-network-redesign.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { PageHeader, ScrollRegion } from '../../design-system/primitives';
+import { Button, PageHeader, ScrollRegion } from '../../design-system/primitives';
 import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import { formatMinorUnits } from '../../utils/financial-display';
 import { ApiClient } from '../../services/api-client';
@@ -36,6 +36,10 @@ import {
 import { AgentOnboardingPreActivationPanel } from '../../components/AgentOnboardingPreActivationPanel';
 import { AgentUnifiedHistoryPanel } from '../../components/AgentUnifiedHistoryPanel';
 import { AgentTransactionPinSupportPanel } from '../../components/AgentTransactionPinSupportPanel';
+import { lagosDateTime } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
+import { AgentApplicationWizard } from './AgentApplicationWizard';
+import { movementTone, plainWords } from '../../utils/plain-words';
 
 interface Agent {
   id: string;
@@ -134,6 +138,14 @@ interface AgentApplicationFormState {
   preservedExtraPayload: Record<string, unknown>;
 }
 
+const APPLICATION_WORDS: Record<string, string> = {
+  DRAFT: 'Draft',
+  SUBMITTED: 'Waiting for review',
+  UNDER_REVIEW: 'Being reviewed',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+};
+
 const EMPTY_APPLICATION_FORM: AgentApplicationFormState = {
   applicantReference: '',
   agentClassId: '',
@@ -152,6 +164,14 @@ const EMPTY_APPLICATION_FORM: AgentApplicationFormState = {
   documentEvidence: {},
   preservedExtraPayload: {},
 };
+
+/** A short code for the new agent, so nobody has to invent one. The server refuses a repeat. */
+function newAgentCode(): string {
+  const digits = new Uint32Array(1);
+  globalThis.crypto?.getRandomValues?.(digits);
+  const number = (digits[0] || Date.now()) % 1_000_000;
+  return `AGT${String(number).padStart(6, '0')}`;
+}
 
 const KNOWN_PAYLOAD_KEYS = new Set([
   'contactPersonName',
@@ -192,9 +212,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 
 function isVerifiedTimestamp(value: unknown): boolean {
   return (
-    typeof value === 'string' &&
-    isVerifiedRecordedText(value) &&
-    !Number.isNaN(Date.parse(value))
+    typeof value === 'string' && isVerifiedRecordedText(value) && !Number.isNaN(Date.parse(value))
   );
 }
 
@@ -454,8 +472,7 @@ function hasDuplicateEstateIdentity(
   for (const row of rows) {
     // Codes are recorded upper-cased on creation, so identity is case-insensitive.
     const code = row.code?.toUpperCase();
-    if (ids.has(row.id) || references.has(row.reference) || (code && codes.has(code)))
-      return true;
+    if (ids.has(row.id) || references.has(row.reference) || (code && codes.has(code))) return true;
     ids.add(row.id);
     references.add(row.reference);
     if (code) codes.add(code);
@@ -958,6 +975,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   const [onboardingError, setOnboardingError] = useState('');
   const applicationActionRef = useRef(false);
   const [onboardingUnconfirmed, setOnboardingUnconfirmed] = useState(false);
+  const [view, setView] = useState<'agents' | 'applications'>(
+    initialOpenApplications ? 'applications' : 'agents',
+  );
   const [confirmDiscardApplication, setConfirmDiscardApplication] = useState(false);
   const applicationBaseline = useRef<AgentApplicationFormState>(EMPTY_APPLICATION_FORM);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
@@ -1571,7 +1591,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     // class is an ordering accident, not an approval, and a default is offered only when a policy
     // or configuration record appoints one (`selectedDefaultClass`, always null today). The operator
     // must choose.
-    const initial = { ...EMPTY_APPLICATION_FORM };
+    const initial = { ...EMPTY_APPLICATION_FORM, applicantReference: newAgentCode() };
     applicationBaseline.current = initial;
     setApplicationForm(initial);
     if (canView && classCatalog.length === 0) {
@@ -1639,8 +1659,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     classOnboardingDefault && !classOnboardingDefault.explicitSelectionRequired
       ? (classOnboardingDefault.approvedDefault?.id ?? '')
       : '';
-  const selectedDefaultClass =
-    classCatalog.find((c) => c.id === selectedDefaultClassId) ?? null;
+  const selectedDefaultClass = classCatalog.find((c) => c.id === selectedDefaultClassId) ?? null;
   const selectedOnboardingClass = classCatalog.find((c) => c.id === applicationForm.agentClassId);
   const requiredInfoKeys = extractClassRequirementKeys(
     selectedOnboardingClass?.requiredInformation,
@@ -2102,11 +2121,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     try {
       const fresh = await ApiClient.get<Agent>(`/internal/agents/${encodeURIComponent(id)}`);
       if (!mountedRef.current || selectedAgentId.current !== id) return;
-      if (
-        !validAgentRecord(fresh) ||
-        fresh.id !== id ||
-        fresh.reference !== selected.reference
-      )
+      if (!validAgentRecord(fresh) || fresh.id !== id || fresh.reference !== selected.reference)
         throw new Error(
           'Agent review response did not match the selected Agent or a known status.',
         );
@@ -3125,7 +3140,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           </div>
         )}
         {canManageFunding && (
-          <AgentFundingPanel onFundingGuardChange={reportFundingGuard} onOpenJournal={onOpenJournal} />
+          <AgentFundingPanel
+            onFundingGuardChange={reportFundingGuard}
+            onOpenJournal={onOpenJournal}
+          />
         )}
       </div>
     );
@@ -3155,7 +3173,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   );
 
   return (
-    <div className="mn-operational" style={wrap}>
+    <div
+      className={onboardingOpen ? 'mn-operational agent-network--registering' : 'mn-operational'}
+      style={wrap}
+    >
       {/*
         Approved frame G01 — crumb, title and its lede: "Find an Agent by business name or
         reference, then open their operational record." The previous heading was a <h2>, so this
@@ -3165,19 +3186,52 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         with the design system's PageHeader, which emits a proper <h1> and the focus target.
       */}
       <PageHeader
-        breadcrumb={['Agents', 'Agent network']}
-        title="Agent network"
-        description="Find an Agent by business name or reference, then open their operational record."
+        breadcrumb={['Agents', view === 'applications' ? 'Applications' : 'All agents']}
+        title={view === 'applications' ? 'Agent applications' : 'Agents'}
+        description={
+          view === 'applications'
+            ? 'Check each new agent, then approve or reject. A second person must approve.'
+            : 'Find an agent by business name, phone number or agent code.'
+        }
+        actions={
+          canReviewApplications && !selected ? (
+            <Button
+              variant="primary"
+              disabled={!canChangeApplications || onboardingOpen || Boolean(applicationBusyId)}
+              onClick={() => {
+                setView('applications');
+                startNewApplication();
+              }}
+            >
+              Register an agent
+            </Button>
+          ) : undefined
+        }
       />
-      {/*
-        The section jump-links survive the heading change; the duplicated title and lede do not.
-        They are in-page anchors to #agent-directory / #agent-applications, not navigation chrome,
-        so removing them would strand the anchors.
-      */}
-      {canReviewApplications && (
-        <p className="agent-network-jump">
-          <a href="#agent-applications">Onboarding applications</a>
-        </p>
+      {canReviewApplications && !selected && (
+        <div className="fin-money-workspace__tabs agent-tabs" role="tablist" aria-label="Agents">
+          {(
+            [
+              ['agents', 'All agents'],
+              ['applications', 'Applications'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={view === value}
+              className="fin-money-workspace__tab"
+              onClick={() => {
+                setView(value);
+                if (value === 'applications' && !applicationsLoaded && !applicationsLoading)
+                  void loadApplications();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       )}
 
       {selected && (
@@ -3196,8 +3250,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               <strong ref={workspaceHeadingRef} tabIndex={-1}>
                 {selected.reference}
               </strong>{' '}
-              —{' '}
-              <span style={badge(selected.status)}>{selected.status}</span>
+              — <span style={badge(selected.status)}>{selected.status}</span>
             </div>
             <div style={actionRow}>
               {canManageSupport && onNavigateToSupportTickets && (
@@ -3247,18 +3300,28 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               className="agent-record-tabs"
               data-testid="agent-record-tabs"
               onKeyDown={(event) => {
-                const order = ['overview', 'services', 'outlets', 'activity', 'funding', 'access'] as const;
+                const order = [
+                  'overview',
+                  'services',
+                  'outlets',
+                  'activity',
+                  'funding',
+                  'access',
+                ] as const;
                 const current = order.indexOf(recordTab as (typeof order)[number]);
                 let next = -1;
                 if (event.key === 'ArrowRight') next = (current + 1) % order.length;
-                else if (event.key === 'ArrowLeft') next = (current - 1 + order.length) % order.length;
+                else if (event.key === 'ArrowLeft')
+                  next = (current - 1 + order.length) % order.length;
                 else if (event.key === 'Home') next = 0;
                 else if (event.key === 'End') next = order.length - 1;
                 if (next < 0) return;
                 event.preventDefault();
                 const key = order[next];
                 setRecordTab(key);
-                requestAnimationFrame(() => document.getElementById(`agent-record-tab-${key}`)?.focus());
+                requestAnimationFrame(() =>
+                  document.getElementById(`agent-record-tab-${key}`)?.focus(),
+                );
               }}
             >
               <button
@@ -3269,7 +3332,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 aria-selected={recordTab === 'overview'}
                 tabIndex={recordTab === 'overview' ? 0 : -1}
                 data-testid="agent-record-tab-overview"
-                className={recordTab === 'overview' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                className={
+                  recordTab === 'overview'
+                    ? 'agent-record-tab agent-record-tab--active'
+                    : 'agent-record-tab'
+                }
                 onClick={() => setRecordTab('overview')}
               >
                 Overview
@@ -3282,7 +3349,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 aria-selected={recordTab === 'services'}
                 tabIndex={recordTab === 'services' ? 0 : -1}
                 data-testid="agent-record-tab-services"
-                className={recordTab === 'services' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                className={
+                  recordTab === 'services'
+                    ? 'agent-record-tab agent-record-tab--active'
+                    : 'agent-record-tab'
+                }
                 onClick={() => setRecordTab('services')}
               >
                 Services & limits
@@ -3295,7 +3366,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 aria-selected={recordTab === 'outlets'}
                 tabIndex={recordTab === 'outlets' ? 0 : -1}
                 data-testid="agent-record-tab-outlets"
-                className={recordTab === 'outlets' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                className={
+                  recordTab === 'outlets'
+                    ? 'agent-record-tab agent-record-tab--active'
+                    : 'agent-record-tab'
+                }
                 onClick={() => setRecordTab('outlets')}
               >
                 Outlets
@@ -3308,7 +3383,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 aria-selected={recordTab === 'activity'}
                 tabIndex={recordTab === 'activity' ? 0 : -1}
                 data-testid="agent-record-tab-activity"
-                className={recordTab === 'activity' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                className={
+                  recordTab === 'activity'
+                    ? 'agent-record-tab agent-record-tab--active'
+                    : 'agent-record-tab'
+                }
                 onClick={() => setRecordTab('activity')}
               >
                 Activity
@@ -3321,7 +3400,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 aria-selected={recordTab === 'funding'}
                 tabIndex={recordTab === 'funding' ? 0 : -1}
                 data-testid="agent-record-tab-funding"
-                className={recordTab === 'funding' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                className={
+                  recordTab === 'funding'
+                    ? 'agent-record-tab agent-record-tab--active'
+                    : 'agent-record-tab'
+                }
                 onClick={() => setRecordTab('funding')}
               >
                 Funding
@@ -3334,1848 +3417,2015 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 aria-selected={recordTab === 'access'}
                 tabIndex={recordTab === 'access' ? 0 : -1}
                 data-testid="agent-record-tab-access"
-                className={recordTab === 'access' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                className={
+                  recordTab === 'access'
+                    ? 'agent-record-tab agent-record-tab--active'
+                    : 'agent-record-tab'
+                }
                 onClick={() => setRecordTab('access')}
               >
                 Access & support
               </button>
             </div>
-            <div role="tabpanel" id="agent-record-panel" aria-labelledby={`agent-record-tab-${recordTab}`} className="agent-record-panel">
-            <div className={recordTab === 'overview' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="overview">
-            {detailLookupNotice}
-            {/*
+            <div
+              role="tabpanel"
+              id="agent-record-panel"
+              aria-labelledby={`agent-record-tab-${recordTab}`}
+              className="agent-record-panel"
+            >
+              <div
+                className={
+                  recordTab === 'overview'
+                    ? 'agent-record-tab-panel'
+                    : 'agent-record-tab-panel agent-record-tab-panel--inactive'
+                }
+                data-record-tab-panel="overview"
+              >
+                {detailLookupNotice}
+                {/*
               RECORD SUMMARY — the three facts the operator leads with in the approved Agent
               workspace frame: what the Agent is worth right now, whether it may operate, and
               which class governs what it can do. Every value comes from a read already loaded on
               this record; a value that has not loaded is named as not loaded, never shown as
               zero, so "balance not read" can never be mistaken for "wallet empty".
             */}
-            <div className="agent-record-summary" aria-label="Agent record summary">
-              <div className="agent-record-summary__card">
-                <span className="agent-record-summary__label">Wallet balance</span>
-                {position ? (
-                  <strong className="agent-record-summary__value">
-                    {formatMinor(position.balanceMinor, position.currency)}
-                  </strong>
-                ) : (
-                  <strong className="agent-record-summary__value agent-record-summary__value--muted">
-                    {detailError ? 'Not available' : 'Loading…'}
-                  </strong>
-                )}
-                <span className="agent-record-summary__hint">
-                  {position
-                    ? `Ledger-derived · ${position.currency || 'currency unavailable'}`
-                    : 'Not read from the ledger yet'}
-                </span>
-              </div>
-              <div className="agent-record-summary__card">
-                <span className="agent-record-summary__label">Lifecycle</span>
-                <strong className="agent-record-summary__value">{selected.status}</strong>
-                <span className="agent-record-summary__hint">
-                  {selected.status === 'ACTIVE'
-                    ? 'May operate within its assigned services'
-                    : selected.status === 'SUSPENDED'
-                      ? 'Operational services blocked; receiving number retained'
-                      : 'Lifecycle state limits permitted actions'}
-                </span>
-              </div>
-              <div className="agent-record-summary__card">
-                <span className="agent-record-summary__label">Class</span>
-                <strong className="agent-record-summary__value">
-                  {(() => {
-                    const matched = classCatalog.find((c) => c.id === selected.agentClassId);
-                    if (matched) return matched.name;
-                    if (selected.agentClassId) return 'Class name unavailable';
-                    return 'None assigned';
-                  })()}
-                </strong>
-                <span className="agent-record-summary__hint">
-                  {selected.agentClassId
-                    ? 'Configured services apply'
-                    : 'No class is in force for this Agent'}
-                </span>
-              </div>
-            </div>
-            {classCatalogError ? (
-              <div style={errBox} role="status" data-testid="agent-class-catalog-error">
-                Agent class catalogue could not be read: {classCatalogError} Class names and target
-                choices may be incomplete.
-              </div>
-            ) : null}
-            <div>
-              <strong>Class:</strong>{' '}
-              {(() => {
-                const matched = classCatalog.find((c) => c.id === selected.agentClassId);
-                return matched
-                  ? matched.name
-                  : selected.agentClassId
-                    ? 'Class name unavailable'
-                    : 'None assigned';
-              })()}{' '}
-              <button
-                type="button"
-                style={smallBtn}
-                disabled={classCatalogLoading}
-                onClick={() => void loadClassCatalog()}
-              >
-                {classCatalogLoading
-                  ? 'Loading classes…'
-                  : classCatalog.length > 0
-                    ? 'Refresh class catalog'
-                    : 'Resolve class name'}
-              </button>
-            </div>
-            <details className="agent-record-diagnostics" style={muted} data-testid="agent-record-diagnostics">
-              <summary>Diagnostics</summary>
-              <div>
-                Agent ID: <code data-testid="agent-record-id">{selected.id}</code>
-              </div>
-              <div>
-                Class ID:{' '}
-                {selected.agentClassId ? (
-                  <code data-testid="agent-record-class-id">{selected.agentClassId}</code>
-                ) : (
-                  'None assigned'
-                )}
-              </div>
-              <div>
-                Class code:{' '}
-                {(() => {
-                  const matched = classCatalog.find((c) => c.id === selected.agentClassId);
-                  return matched ? (
-                    <code data-testid="agent-record-class-code">{matched.code}</code>
-                  ) : (
-                    'Not resolved'
-                  );
-                })()}
-              </div>
-            </details>
-            {classReadinessError ? (
-              <div style={errBox} role="alert" data-testid="agent-class-readiness-error">
-                Class readiness could not be read: {classReadinessError} Nothing is assumed to be
-                permitted.
-              </div>
-            ) : null}
-            <AgentClassAssignmentPanel
-              agentId={selected.id}
-              currentClassId={selected.agentClassId}
-              availableClasses={classCatalog}
-              canManageClasses={canManageClasses}
-              onReclassify={canManageClasses ? reclassifyAgent : undefined}
-              readiness={classReadiness}
-              impactPreview={classImpact}
-              impactPreviewError={classImpactError}
-              impactPreviewLoading={classImpactLoading}
-              agentVersion={selected.version}
-              onPreviewTargetClass={
-                canView
-                  ? (targetClassId: string) => {
-                      if (targetClassId && targetClassId !== selected.agentClassId)
-                        void loadClassImpact(selected.id, targetClassId);
-                      else {
-                        classImpactGeneration.current += 1;
-                        setClassImpact(null);
-                        setClassImpactError('');
-                        setClassImpactLoading(false);
-                      }
-                    }
-                  : undefined
-              }
-            />
-
-            <div style={card} data-testid="agent-class-history">
-              <div style={sectionHead}>
-                <strong>Class change history</strong>
-                <button
-                  type="button"
-                  style={smallBtn}
-                  disabled={classHistoryLoading}
-                  onClick={() => void loadClassHistory(selected.id)}
-                >
-                  {classHistoryLoading
-                    ? 'Loading…'
-                    : classHistory === null
-                      ? 'Load class history'
-                      : 'Refresh class history'}
-                </button>
-              </div>
-              {classHistoryError ? (
-                <div style={errBox} role="alert">
-                  {classHistoryError}
-                </div>
-              ) : classHistory === null ? (
-                <p style={smallMuted}>
-                  Not read yet. History is projected from the Agent audit trail, so it can only show
-                  reclassifications that were actually recorded.
-                </p>
-              ) : classHistory.length === 0 ? (
-                <p style={smallMuted}>
-                  No governed reclassification has been recorded for this Agent. Its class is still
-                  the one assigned when its application was approved.
-                </p>
-              ) : (
-                <ul style={compactList} data-testid="agent-class-history-rows">
-                  {classHistory.map((entry, index) => (
-                    <li key={`${entry.occurredAt}-${index}`} style={compactListItem}>
-                      <span>
-                        <code>
-                          {entry.previousClass?.code ?? entry.previousClassId ?? '—'} →{' '}
-                          {entry.newClass?.code ?? entry.newClassId ?? '—'}
-                        </code>{' '}
-                        · {new Date(entry.occurredAt).toLocaleString()}
-                      </span>
-                      <span>
-                        {entry.reason ?? 'No reason recorded'} · {entry.actor}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {detailError && (
-              <div style={errBox} role="alert">
-                {detailError}
-              </div>
-            )}
-            </div>
-            <div className={recordTab === 'funding' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="funding">
-            {position ? (
-              <div style={card}>
-                <strong>
-                  Financial Position ({position.currency || 'currency unavailable'} ledger-derived)
-                </strong>
-                <div>
-                  Wallet: {position.walletExists ? <code>{position.walletId}</code> : 'none'}
-                  {position.status ? ` (${position.status})` : ''} — Balance:{' '}
-                  <strong>{formatMinor(position.balanceMinor, position.currency)}</strong>
-                  {position.availableBalanceMinor !== undefined && (
-                    <>
-                      {' '}
-                      · Available: {formatMinor(position.availableBalanceMinor, position.currency)}
-                    </>
-                  )}
-                </div>
-              </div>
-            ) : !detailError ? (
-              <div style={loadingBox}>Loading position…</div>
-            ) : null}
-
-            </div>
-            <div className={recordTab === 'access' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="access">
-            <div style={card}>
-              <div style={sectionHead}>
-                <strong>Agent Receiving Number</strong>
-                <button
-                  type="button"
-                  style={smallBtn}
-                  disabled={!canViewReceivingNumber || receivingLoading || receivingNotEntitled}
-                  onClick={() => void loadReceivingNumber(selected.id)}
-                >
-                  {!canViewReceivingNumber || receivingNotEntitled
-                    ? 'Not entitled'
-                    : receivingLoading
-                      ? 'Loading…'
-                      : 'Load receiving number'}
-                </button>
-              </div>
-              {(!canViewReceivingNumber || receivingNotEntitled) && (
-                <div
-                  style={{
-                    marginTop: 6,
-                    padding: '8px 10px',
-                    borderRadius: 6,
-                    background: '#FFFBEB',
-                    border: '1px solid #FCD34D',
-                    color: '#92400E',
-                    fontSize: 12,
-                  }}
-                  role="status"
-                  data-testid="receiving-number-not-entitled"
-                >
-                  <strong>Not entitled:</strong> Viewing an Agent receiving number requires an
-                  authorized workforce principal (<code>OPERATOR</code>, <code>SERVICE</code>, or{' '}
-                  <code>PRIVILEGED</code>) with <code>agent.view</code>. Forbidden requests are not
-                  retried.
-                </div>
-              )}
-              {receivingError && (
-                <div style={errBox} role="alert">
-                  {receivingError}
-                </div>
-              )}
-              {canViewReceivingNumber && !receivingNotEntitled && receivingInfo && (
-                <div style={{ marginTop: 6 }}>
-                  Number: <strong>{receivingInfo.receivingNumber ?? 'Not allocated'}</strong> ·
-                  Status: <span style={badge(receivingInfo.status)}>{receivingInfo.status}</span>
-                </div>
-              )}
-            </div>
-
-            </div>
-            <div className={recordTab === 'overview' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="overview">
-            {canLifecycle ? (
-              <div style={card}>
-                <strong>Lifecycle Governance</strong>
-                <p style={{ ...smallMuted, marginTop: 4, marginBottom: 8 }}>
-                  <strong>Consequences:</strong> Suspending an Agent blocks operational services
-                  while retaining the receiving number; termination is irreversible and revokes the
-                  receiving number; residual wallet float is never moved automatically. Verify or
-                  revoke active Agent sessions via Credential &amp; session security when needed.
-                </p>
-                <div
-                  style={{
-                    marginTop: 8,
-                    display: 'flex',
-                    gap: 8,
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                  }}
-                >
-                  {(canSuspend || canTerminate) && (
-                    <input
-                      aria-label="Lifecycle reason"
-                      placeholder="Audit reason (for suspend / terminate)"
-                      value={lifecycleReason}
-                      onChange={(e) => setLifecycleReason(e.target.value)}
-                      style={inlineInput}
-                      disabled={lifecycleBusy}
-                    />
-                  )}
-                  <div style={actionRow} aria-label="Granted agent lifecycle actions">
-                    {canSuspend && (
-                      <button
-                        type="button"
-                        disabled={
-                          lifecycleBusy ||
-                          lifecycleReviewBusy ||
-                          lifecycleUnconfirmed ||
-                          credentialGuard ||
-                          credentialBusy ||
-                          outletDraft ||
-                          outletBusy ||
-                          outletUnconfirmed ||
-                          Boolean(newLimitProfileCode.trim()) ||
-                          limitsBusy ||
-                          limitUnconfirmed ||
-                          !canPerformAgentLifecycle('suspend', selected.status)
-                        }
-                        onClick={() => void doLifecycle('suspend', selected.id)}
-                        style={warnBtn}
-                      >
-                        Suspend
-                      </button>
+                <div className="agent-record-summary" aria-label="Agent record summary">
+                  <div className="agent-record-summary__card">
+                    <span className="agent-record-summary__label">Wallet balance</span>
+                    {position ? (
+                      <strong className="agent-record-summary__value">
+                        {formatMinor(position.balanceMinor, position.currency)}
+                      </strong>
+                    ) : (
+                      <strong className="agent-record-summary__value agent-record-summary__value--muted">
+                        {detailError ? 'Not available' : 'Loading…'}
+                      </strong>
                     )}
-                    {canTerminate && (
-                      <button
-                        type="button"
-                        disabled={
-                          lifecycleBusy ||
-                          lifecycleReviewBusy ||
-                          lifecycleUnconfirmed ||
-                          credentialGuard ||
-                          credentialBusy ||
-                          outletDraft ||
-                          outletBusy ||
-                          outletUnconfirmed ||
-                          Boolean(newLimitProfileCode.trim()) ||
-                          limitsBusy ||
-                          limitUnconfirmed ||
-                          !canPerformAgentLifecycle('terminate', selected.status)
-                        }
-                        onClick={() => void doLifecycle('terminate', selected.id)}
-                        style={dangerBtn}
-                      >
-                        Terminate
-                      </button>
-                    )}
-                    {canReactivate && (
-                      <button
-                        type="button"
-                        disabled={
-                          lifecycleBusy ||
-                          lifecycleReviewBusy ||
-                          lifecycleUnconfirmed ||
-                          credentialGuard ||
-                          credentialBusy ||
-                          outletDraft ||
-                          outletBusy ||
-                          outletUnconfirmed ||
-                          Boolean(newLimitProfileCode.trim()) ||
-                          limitsBusy ||
-                          limitUnconfirmed ||
-                          !canPerformAgentLifecycle('reactivate', selected.status)
-                        }
-                        onClick={() => void doLifecycle('reactivate', selected.id)}
-                        style={successBtn}
-                      >
-                        Reactivate
-                      </button>
-                    )}
-                    {canActivate && (
-                      <button
-                        type="button"
-                        disabled={
-                          lifecycleBusy ||
-                          lifecycleReviewBusy ||
-                          lifecycleUnconfirmed ||
-                          credentialGuard ||
-                          credentialBusy ||
-                          outletDraft ||
-                          outletBusy ||
-                          outletUnconfirmed ||
-                          Boolean(newLimitProfileCode.trim()) ||
-                          limitsBusy ||
-                          limitUnconfirmed ||
-                          !canPerformAgentLifecycle('activate', selected.status)
-                        }
-                        onClick={() => void doLifecycle('activate', selected.id)}
-                        style={successBtn}
-                      >
-                        Activate
-                      </button>
-                    )}
+                    <span className="agent-record-summary__hint">
+                      {position
+                        ? `Ledger-derived · ${position.currency || 'currency unavailable'}`
+                        : 'Not read from the ledger yet'}
+                    </span>
+                  </div>
+                  <div className="agent-record-summary__card">
+                    <span className="agent-record-summary__label">Lifecycle</span>
+                    <strong className="agent-record-summary__value">{selected.status}</strong>
+                    <span className="agent-record-summary__hint">
+                      {selected.status === 'ACTIVE'
+                        ? 'May operate within its assigned services'
+                        : selected.status === 'SUSPENDED'
+                          ? 'Operational services blocked; receiving number retained'
+                          : 'Lifecycle state limits permitted actions'}
+                    </span>
+                  </div>
+                  <div className="agent-record-summary__card">
+                    <span className="agent-record-summary__label">Class</span>
+                    <strong className="agent-record-summary__value">
+                      {(() => {
+                        const matched = classCatalog.find((c) => c.id === selected.agentClassId);
+                        if (matched) return matched.name;
+                        if (selected.agentClassId) return 'Class name unavailable';
+                        return 'None assigned';
+                      })()}
+                    </strong>
+                    <span className="agent-record-summary__hint">
+                      {selected.agentClassId
+                        ? 'Configured services apply'
+                        : 'No class is in force for this Agent'}
+                    </span>
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div style={denied}>
-                {principal?.readOnlyPrincipal ? (
-                  'Lifecycle actions are unavailable in a read-only session.'
-                ) : (
-                  <>
-                    Lifecycle actions require{' '}
-                    <code>agent.suspend / terminate / reactivate / activate</code>.
-                  </>
-                )}
-              </div>
-            )}
-            {lifecycleUnconfirmed && (
-              <div style={errBox} role="status">
-                <strong>Agent lifecycle review required.</strong> A prior action may have occurred.
-                Refresh this Agent and inspect the authoritative audit history independently; a
-                fresh read cannot exclude a late commit. This local lock is lost on confirmed exit
-                or session change.
-                <div style={actionRow}>
+                {classCatalogError ? (
+                  <div style={errBox} role="status" data-testid="agent-class-catalog-error">
+                    Agent class catalogue could not be read: {classCatalogError} Class names and
+                    target choices may be incomplete.
+                  </div>
+                ) : null}
+                <div>
+                  <strong>Class:</strong>{' '}
+                  {(() => {
+                    const matched = classCatalog.find((c) => c.id === selected.agentClassId);
+                    return matched
+                      ? matched.name
+                      : selected.agentClassId
+                        ? 'Class name unavailable'
+                        : 'None assigned';
+                  })()}{' '}
                   <button
                     type="button"
                     style={smallBtn}
-                    disabled={lifecycleBusy || lifecycleReviewBusy}
-                    onClick={() => void reviewLifecycle()}
+                    disabled={classCatalogLoading}
+                    onClick={() => void loadClassCatalog()}
                   >
-                    {lifecycleReviewBusy ? 'Loading Agent…' : 'Refresh Agent for review'}
+                    {classCatalogLoading
+                      ? 'Loading classes…'
+                      : classCatalog.length > 0
+                        ? 'Refresh class catalog'
+                        : 'Resolve class name'}
                   </button>
-                  {lifecycleReviewStatus && (
-                    <>
-                      <span>Reviewed Agent status: {lifecycleReviewStatus}</span>
-                      <button
-                        type="button"
-                        style={smallBtn}
-                        onClick={() => {
-                          setLifecycleUnconfirmed(false);
-                          setLifecycleReviewStatus(null);
-                          setActionErr('');
-                        }}
-                      >
-                        I reviewed the status and audit history
-                      </button>
-                    </>
-                  )}
                 </div>
-              </div>
-            )}
-            {actionMsg && (
-              <div style={successBox} role="status">
-                {actionMsg}
-              </div>
-            )}
-            {actionErr && (
-              <div style={errBox} role="alert">
-                {actionErr}
-              </div>
-            )}
-
-            </div>
-            <div className={recordTab === 'access' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="access">
-            {canManageCredentials &&
-              !lifecycleBusy &&
-              !lifecycleReviewBusy &&
-              !lifecycleUnconfirmed && (
-                <AgentCredentialPanel
-                  agentId={selected.id}
-                  agentStatus={selected.status}
-                  canManage={canManageCredentials}
-                  onGuardChange={reportCredentialGuard}
-                />
-              )}
-
-            </div>
-            <div className={recordTab === 'outlets' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="outlets">
-            <section style={card} className="agent-sites" aria-label="Agent outlets and terminals">
-              <div className="agent-sites__heading">
-                <div>
-                  <p className="agent-network-eyebrow">NETWORK INFRASTRUCTURE</p>
-                  <h3>Outlets &amp; terminals</h3>
-                  <p>
-                    Review locations and their devices for this Agent. Changes to a parent do not
-                    automatically change its existing children. Reactivation requires an active
-                    Agent and, for a terminal, an active assigned outlet.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  style={smallBtn}
-                  disabled={outletsLoading || outletBusy}
-                  onClick={() => {
-                    if (!outletUnconfirmed && (editingOutletId || editingTerminalId)) {
-                      if (
-                        !window.confirm(
-                          'Refreshing closes the current metadata editor and discards its changes. Continue?',
-                        )
-                      )
-                        return;
-                      setEditingOutletId(null);
-                      setEditingTerminalId(null);
-                    }
-                    void loadOutletsAndTerminals(selected.id);
-                  }}
+                <details
+                  className="agent-record-diagnostics"
+                  style={muted}
+                  data-testid="agent-record-diagnostics"
                 >
-                  {outletsLoading
-                    ? 'Loading…'
-                    : outletsLoaded
-                      ? 'Refresh outlets & terminals'
-                      : 'Load outlets & terminals'}
-                </button>
-              </div>
-              {outletUnconfirmed && (
-                <div style={boundaryBox} role="status">
-                  <strong>Outlet and terminal review required.</strong> The previous operation may
-                  have completed; there is no client idempotency guarantee. Refresh both lists and
-                  independently inspect the affected record and audit history. A refresh does not
-                  exclude a late commit, and an absent record is not proof of failure. The local
-                  lock is lost on confirmed exit or session change.
-                  {outletReviewReady && (
+                  <summary>Diagnostics</summary>
+                  <div>
+                    Agent ID: <code data-testid="agent-record-id">{selected.id}</code>
+                  </div>
+                  <div>
+                    Class ID:{' '}
+                    {selected.agentClassId ? (
+                      <code data-testid="agent-record-class-id">{selected.agentClassId}</code>
+                    ) : (
+                      'None assigned'
+                    )}
+                  </div>
+                  <div>
+                    Class code:{' '}
+                    {(() => {
+                      const matched = classCatalog.find((c) => c.id === selected.agentClassId);
+                      return matched ? (
+                        <code data-testid="agent-record-class-code">{matched.code}</code>
+                      ) : (
+                        'Not resolved'
+                      );
+                    })()}
+                  </div>
+                </details>
+                {classReadinessError ? (
+                  <div style={errBox} role="alert" data-testid="agent-class-readiness-error">
+                    Class readiness could not be read: {classReadinessError} Nothing is assumed to
+                    be permitted.
+                  </div>
+                ) : null}
+                <AgentClassAssignmentPanel
+                  agentId={selected.id}
+                  currentClassId={selected.agentClassId}
+                  availableClasses={classCatalog}
+                  canManageClasses={canManageClasses}
+                  onReclassify={canManageClasses ? reclassifyAgent : undefined}
+                  readiness={classReadiness}
+                  impactPreview={classImpact}
+                  impactPreviewError={classImpactError}
+                  impactPreviewLoading={classImpactLoading}
+                  agentVersion={selected.version}
+                  onPreviewTargetClass={
+                    canView
+                      ? (targetClassId: string) => {
+                          if (targetClassId && targetClassId !== selected.agentClassId)
+                            void loadClassImpact(selected.id, targetClassId);
+                          else {
+                            classImpactGeneration.current += 1;
+                            setClassImpact(null);
+                            setClassImpactError('');
+                            setClassImpactLoading(false);
+                          }
+                        }
+                      : undefined
+                  }
+                />
+
+                <div style={card} data-testid="agent-class-history">
+                  <div style={sectionHead}>
+                    <strong>Class change history</strong>
                     <button
                       type="button"
                       style={smallBtn}
-                      onClick={() => {
-                        if (
-                          (editingOutletId || editingTerminalId) &&
-                          !window.confirm(
-                            'Acknowledge review and discard the prior metadata editor? Copy any needed changes first; start a fresh editor from the refreshed record.',
-                          )
-                        )
-                          return;
-                        setEditingOutletId(null);
-                        setEditingTerminalId(null);
-                        setOutletUnconfirmed(false);
-                        setOutletReviewReady(false);
-                        setOutletsError('');
-                      }}
+                      disabled={classHistoryLoading}
+                      onClick={() => void loadClassHistory(selected.id)}
                     >
-                      I reviewed the records and audit history
+                      {classHistoryLoading
+                        ? 'Loading…'
+                        : classHistory === null
+                          ? 'Load class history'
+                          : 'Refresh class history'}
                     </button>
+                  </div>
+                  {classHistoryError ? (
+                    <div style={errBox} role="alert">
+                      {classHistoryError}
+                    </div>
+                  ) : classHistory === null ? (
+                    <p style={smallMuted}>
+                      Not read yet. History is projected from the Agent audit trail, so it can only
+                      show reclassifications that were actually recorded.
+                    </p>
+                  ) : classHistory.length === 0 ? (
+                    <p style={smallMuted}>
+                      No governed reclassification has been recorded for this Agent. Its class is
+                      still the one assigned when its application was approved.
+                    </p>
+                  ) : (
+                    <ul style={compactList} data-testid="agent-class-history-rows">
+                      {classHistory.map((entry, index) => (
+                        <li key={`${entry.occurredAt}-${index}`} style={compactListItem}>
+                          <span>
+                            <code>
+                              {entry.previousClass?.code ?? entry.previousClassId ?? '—'} →{' '}
+                              {entry.newClass?.code ?? entry.newClassId ?? '—'}
+                            </code>{' '}
+                            · {lagosDateTime(entry.occurredAt)}
+                          </span>
+                          <span>
+                            {entry.reason ?? 'No reason recorded'} · {entry.actor}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
-              )}
-              {outletsError && (
-                <div style={errBox} role="alert">
-                  {outletsError}
-                </div>
-              )}
-              {outletsMsg && (
-                <div style={successBox} role="status">
-                  {outletsMsg}
-                </div>
-              )}
-              {outletBoundaryMsg && (
-                <div style={boundaryBox} role="note" data-testid="outlet-edit-arena1-boundary">
-                  <strong>Cross-Arena Integration Boundary:</strong> {outletBoundaryMsg}
-                </div>
-              )}
-              {terminalBoundaryMsg && (
-                <div style={boundaryBox} role="note" data-testid="terminal-edit-arena1-boundary">
-                  <strong>Cross-Arena Integration Boundary:</strong> {terminalBoundaryMsg}
-                </div>
-              )}
-              {!outletsLoaded && !outletsLoading && !outletsError && (
-                <p className="agent-sites__notice">
-                  Load the current records to review locations, devices and available actions.
-                </p>
-              )}
-              {outletsLoading && (
-                <p role="status" className="agent-sites__notice">
-                  Loading outlet and terminal records…
-                </p>
-              )}
-              {outletsLoaded && (
-                <div className="agent-sites__content">
-                  {estateInspection && (
-                    <section style={card} aria-label={estateInspection.label}>
-                      <div style={actionRow}>
-                        <h4>{estateInspection.label}</h4>
-                        <button type="button" style={smallBtn} onClick={closeEstateInspection}>
-                          Close record details
-                        </button>
-                      </div>
-                      {estateInspection.error ? (
-                        <p role="alert">{estateInspection.error}</p>
-                      ) : !estateInspection.data ? (
-                        <p role="status">Loading record details…</p>
-                      ) : estateInspection.data.kind === 'outlet' ? (
+
+                {detailError && (
+                  <div style={errBox} role="alert">
+                    {detailError}
+                  </div>
+                )}
+              </div>
+              <div
+                className={
+                  recordTab === 'funding'
+                    ? 'agent-record-tab-panel'
+                    : 'agent-record-tab-panel agent-record-tab-panel--inactive'
+                }
+                data-record-tab-panel="funding"
+              >
+                {position ? (
+                  <div style={card}>
+                    <strong>
+                      Financial Position ({position.currency || 'currency unavailable'}{' '}
+                      ledger-derived)
+                    </strong>
+                    <div>
+                      Wallet: {position.walletExists ? <code>{position.walletId}</code> : 'none'}
+                      {position.status ? ` (${position.status})` : ''} — Balance:{' '}
+                      <strong>{formatMinor(position.balanceMinor, position.currency)}</strong>
+                      {position.availableBalanceMinor !== undefined && (
                         <>
-                          <p>
-                            {estateInspection.data.outlet.reference} —{' '}
-                            {estateInspection.data.outlet.name} ·{' '}
-                            {estateInspection.data.outlet.status}
-                          </p>
-                          <p>
-                            Record ID: <code>{estateInspection.data.outlet.id}</code> · Version{' '}
-                            {estateInspection.data.outlet.version}
-                          </p>
-                          <strong>Assigned terminals</strong>
-                          {estateInspection.data.terminals.length === 0 ? (
-                            <p>No terminals assigned to this outlet.</p>
-                          ) : (
-                            <ul>
-                              {estateInspection.data.terminals.map((terminal) => (
-                                <li key={terminal.id}>
-                                  {terminal.reference} · {terminal.status}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <p>
-                            {estateInspection.data.terminal.reference} ·{' '}
-                            {estateInspection.data.terminal.status}
-                          </p>
-                          <p>
-                            Record ID: <code>{estateInspection.data.terminal.id}</code> · Version{' '}
-                            {estateInspection.data.terminal.version}
-                          </p>
-                          <p>
-                            Assigned outlet ID:{' '}
-                            <code>{estateInspection.data.terminal.outletId}</code>
-                          </p>
+                          {' '}
+                          · Available:{' '}
+                          {formatMinor(position.availableBalanceMinor, position.currency)}
                         </>
                       )}
-                      <p style={smallMuted}>
-                        Status is administrative; it does not indicate device connectivity or
-                        payment readiness.
-                      </p>
-                    </section>
-                  )}
-                  <section className="agent-sites__group" aria-label="Outlet records">
-                    <div className="agent-sites__group-heading">
-                      <div>
-                        <p className="agent-network-eyebrow">LOCATIONS</p>
-                        <h4>Outlets</h4>
-                      </div>
-                      <span>
-                        {outlets.length} {outlets.length === 1 ? 'record' : 'records'}
-                      </span>
                     </div>
-                    {outlets.length === 0 ? (
-                      <div style={smallMuted}>No outlets registered for this Agent.</div>
-                    ) : (
-                      <ul style={compactList}>
-                        {outlets.map((outlet) => (
-                          <li
-                            key={outlet.id}
-                            style={{
-                              ...compactListItem,
-                              flexDirection: 'column',
-                              alignItems: 'stretch',
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                gap: 8,
-                                flexWrap: 'wrap',
-                              }}
-                            >
-                              <span>
-                                <strong>{outlet.reference}</strong>
-                                {outlet.code ? (
-                                  <>
-                                    {' '}
-                                    (<code>{outlet.code}</code>)
-                                  </>
-                                ) : null}{' '}
-                                — {outlet.name}
-                                {outlet.displayName ? ` · "${outlet.displayName}"` : ''}
-                                {outlet.addressLine ? ` · ${outlet.addressLine}` : ''}
-                                {outlet.city || outlet.state || outlet.country
-                                  ? ` (${[outlet.city, outlet.state, outlet.country].filter(Boolean).join(', ')})`
-                                  : ''}{' '}
-                                <span style={badge(outlet.status)}>{outlet.status}</span>
-                              </span>
-                              <button
-                                type="button"
-                                style={smallBtn}
-                                disabled={outletBusy || outletsLoading}
-                                onClick={() => void inspectEstateRecord('outlet', outlet)}
-                                aria-label={`Inspect outlet ${outlet.reference}`}
-                              >
-                                Inspect record
-                              </button>
-                              {canManageOutletsTerminals && (
-                                <span style={actionRow}>
-                                  {outlet.status !== 'TERMINATED' && (
-                                    <button
-                                      type="button"
-                                      style={smallBtn}
-                                      disabled={
-                                        outletBusy ||
-                                        outletsLoading ||
-                                        outletUnconfirmed ||
-                                        lifecycleBusy ||
-                                        lifecycleReviewBusy ||
-                                        lifecycleUnconfirmed
-                                      }
-                                      onClick={() => startEditOutlet(outlet)}
-                                    >
-                                      Edit outlet
-                                    </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    style={warnBtn}
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed ||
-                                      Boolean(editingOutletId || editingTerminalId) ||
-                                      outlet.status !== 'ACTIVE'
-                                    }
-                                    onClick={() => void doOutletLifecycle(outlet.id, 'suspend')}
-                                  >
-                                    Suspend outlet
-                                  </button>
-                                  <button
-                                    type="button"
-                                    style={successBtn}
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed ||
-                                      Boolean(editingOutletId || editingTerminalId) ||
-                                      outlet.status !== 'SUSPENDED' ||
-                                      selected.status !== 'ACTIVE'
-                                    }
-                                    onClick={() => void doOutletLifecycle(outlet.id, 'reactivate')}
-                                  >
-                                    Reactivate outlet
-                                  </button>
-                                  <button
-                                    type="button"
-                                    style={dangerBtn}
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed ||
-                                      Boolean(editingOutletId || editingTerminalId) ||
-                                      outlet.status === 'TERMINATED'
-                                    }
-                                    onClick={() => void doOutletLifecycle(outlet.id, 'terminate')}
-                                  >
-                                    Terminate outlet
-                                  </button>
-                                </span>
-                              )}
-                            </div>
-
-                            {editingOutletId === outlet.id && canManageOutletsTerminals && (
-                              <form
-                                onSubmit={(e) => void saveOutletMetadata(e, outlet)}
-                                className="agent-sites__editor"
-                                aria-label={`Edit outlet ${outlet.reference}`}
-                              >
-                                <label className="agent-sites__field">
-                                  <span>Name</span>
-                                  <input
-                                    aria-label={`Edit outlet name for ${outlet.reference}`}
-                                    placeholder="Outlet name"
-                                    value={editingOutletForm.name}
-                                    onChange={(e) =>
-                                      setEditingOutletForm((c) => ({ ...c, name: e.target.value }))
-                                    }
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed
-                                    }
-                                  />
-                                </label>
-                                <label className="agent-sites__field">
-                                  <span>Display name</span>
-                                  <input
-                                    aria-label={`Edit outlet display name for ${outlet.reference}`}
-                                    placeholder="Display name"
-                                    value={editingOutletForm.displayName}
-                                    onChange={(e) =>
-                                      setEditingOutletForm((c) => ({
-                                        ...c,
-                                        displayName: e.target.value,
-                                      }))
-                                    }
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed
-                                    }
-                                  />
-                                </label>
-                                <label className="agent-sites__field">
-                                  <span>Address</span>
-                                  <input
-                                    aria-label={`Edit outlet address for ${outlet.reference}`}
-                                    placeholder="Street address"
-                                    value={editingOutletForm.addressLine}
-                                    onChange={(e) =>
-                                      setEditingOutletForm((c) => ({
-                                        ...c,
-                                        addressLine: e.target.value,
-                                      }))
-                                    }
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed
-                                    }
-                                  />
-                                </label>
-                                <label className="agent-sites__field">
-                                  <span>City</span>
-                                  <input
-                                    aria-label={`Edit outlet city for ${outlet.reference}`}
-                                    placeholder="City"
-                                    value={editingOutletForm.city}
-                                    onChange={(e) =>
-                                      setEditingOutletForm((c) => ({ ...c, city: e.target.value }))
-                                    }
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed
-                                    }
-                                  />
-                                </label>
-                                <label className="agent-sites__field">
-                                  <span>State</span>
-                                  <input
-                                    aria-label={`Edit outlet state for ${outlet.reference}`}
-                                    placeholder="State"
-                                    value={editingOutletForm.state}
-                                    onChange={(e) =>
-                                      setEditingOutletForm((c) => ({ ...c, state: e.target.value }))
-                                    }
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed
-                                    }
-                                  />
-                                </label>
-                                <label className="agent-sites__field">
-                                  <span>Country</span>
-                                  <input
-                                    aria-label={`Edit outlet country for ${outlet.reference}`}
-                                    placeholder="Country"
-                                    value={editingOutletForm.country}
-                                    onChange={(e) =>
-                                      setEditingOutletForm((c) => ({
-                                        ...c,
-                                        country: e.target.value,
-                                      }))
-                                    }
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed
-                                    }
-                                  />
-                                </label>
-                                <button
-                                  type="submit"
-                                  style={successBtn}
-                                  disabled={
-                                    outletBusy ||
-                                    outletsLoading ||
-                                    outletUnconfirmed ||
-                                    lifecycleBusy ||
-                                    lifecycleReviewBusy ||
-                                    lifecycleUnconfirmed
-                                  }
-                                >
-                                  Save outlet changes
-                                </button>
-                                <button
-                                  type="button"
-                                  style={smallBtn}
-                                  disabled={
-                                    outletBusy ||
-                                    outletsLoading ||
-                                    outletUnconfirmed ||
-                                    lifecycleBusy ||
-                                    lifecycleReviewBusy ||
-                                    lifecycleUnconfirmed
-                                  }
-                                  onClick={() => {
-                                    if (window.confirm('Discard outlet metadata changes?'))
-                                      setEditingOutletId(null);
-                                  }}
-                                >
-                                  Cancel
-                                </button>
-                              </form>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
-
-                  <section className="agent-sites__group" aria-label="Terminal records">
-                    <div className="agent-sites__group-heading">
-                      <div>
-                        <p className="agent-network-eyebrow">DEVICES</p>
-                        <h4>Terminals</h4>
-                      </div>
-                      <span>
-                        {terminals.length} {terminals.length === 1 ? 'record' : 'records'}
-                      </span>
-                    </div>
-                    {terminals.length === 0 ? (
-                      <div style={smallMuted}>No terminals registered for this Agent.</div>
-                    ) : (
-                      <ul style={compactList}>
-                        {terminals.map((terminal) => (
-                          <li
-                            key={terminal.id}
-                            style={{
-                              ...compactListItem,
-                              flexDirection: 'column',
-                              alignItems: 'stretch',
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                gap: 8,
-                                flexWrap: 'wrap',
-                              }}
-                            >
-                              <span>
-                                <strong>{terminal.reference}</strong>
-                                {terminal.code ? (
-                                  <>
-                                    {' '}
-                                    (<code>{terminal.code}</code>)
-                                  </>
-                                ) : null}
-                                {terminal.label ? ` — ${terminal.label}` : ''}
-                                {terminal.serialNumber ? ` · SN ${terminal.serialNumber}` : ''} ·
-                                Outlet{' '}
-                                {outlets.find((outlet) => outlet.id === terminal.outletId)
-                                  ?.reference ?? terminal.outletId}{' '}
-                                <span style={badge(terminal.status)}>{terminal.status}</span>
-                              </span>
-                              <button
-                                type="button"
-                                style={smallBtn}
-                                disabled={outletBusy || outletsLoading}
-                                onClick={() => void inspectEstateRecord('terminal', terminal)}
-                                aria-label={`Inspect terminal ${terminal.reference}`}
-                              >
-                                Inspect record
-                              </button>
-                              {canManageOutletsTerminals && (
-                                <span style={actionRow}>
-                                  {terminal.status !== 'TERMINATED' && (
-                                    <button
-                                      type="button"
-                                      style={smallBtn}
-                                      disabled={
-                                        outletBusy ||
-                                        outletsLoading ||
-                                        outletUnconfirmed ||
-                                        lifecycleBusy ||
-                                        lifecycleReviewBusy ||
-                                        lifecycleUnconfirmed
-                                      }
-                                      onClick={() => startEditTerminal(terminal)}
-                                    >
-                                      Edit terminal
-                                    </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    style={warnBtn}
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed ||
-                                      Boolean(editingOutletId || editingTerminalId) ||
-                                      terminal.status !== 'ACTIVE'
-                                    }
-                                    onClick={() => void doTerminalLifecycle(terminal.id, 'suspend')}
-                                  >
-                                    Suspend terminal
-                                  </button>
-                                  <button
-                                    type="button"
-                                    style={successBtn}
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed ||
-                                      Boolean(editingOutletId || editingTerminalId) ||
-                                      terminal.status !== 'SUSPENDED' ||
-                                      selected.status !== 'ACTIVE' ||
-                                      !activeOutlets.some(
-                                        (outlet) => outlet.id === terminal.outletId,
-                                      )
-                                    }
-                                    onClick={() =>
-                                      void doTerminalLifecycle(terminal.id, 'reactivate')
-                                    }
-                                  >
-                                    Reactivate terminal
-                                  </button>
-                                  <button
-                                    type="button"
-                                    style={dangerBtn}
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed ||
-                                      Boolean(editingOutletId || editingTerminalId) ||
-                                      terminal.status === 'TERMINATED'
-                                    }
-                                    onClick={() =>
-                                      void doTerminalLifecycle(terminal.id, 'terminate')
-                                    }
-                                  >
-                                    Terminate terminal
-                                  </button>
-                                </span>
-                              )}
-                            </div>
-
-                            {editingTerminalId === terminal.id && canManageOutletsTerminals && (
-                              <form
-                                onSubmit={(e) => void saveTerminalMetadata(e, terminal)}
-                                className="agent-sites__editor"
-                                aria-label={`Edit terminal ${terminal.reference}`}
-                              >
-                                <label className="agent-sites__field">
-                                  <span>Label</span>
-                                  <input
-                                    aria-label={`Edit terminal label for ${terminal.reference}`}
-                                    placeholder="Label"
-                                    value={editingTerminalForm.label}
-                                    onChange={(e) =>
-                                      setEditingTerminalForm((c) => ({
-                                        ...c,
-                                        label: e.target.value,
-                                      }))
-                                    }
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed
-                                    }
-                                  />
-                                </label>
-                                <label className="agent-sites__field">
-                                  <span>Serial number</span>
-                                  <input
-                                    aria-label={`Edit terminal serial number for ${terminal.reference}`}
-                                    placeholder="Serial number"
-                                    value={editingTerminalForm.serialNumber}
-                                    onChange={(e) =>
-                                      setEditingTerminalForm((c) => ({
-                                        ...c,
-                                        serialNumber: e.target.value,
-                                      }))
-                                    }
-                                    disabled={
-                                      outletBusy ||
-                                      outletsLoading ||
-                                      outletUnconfirmed ||
-                                      lifecycleBusy ||
-                                      lifecycleReviewBusy ||
-                                      lifecycleUnconfirmed
-                                    }
-                                  />
-                                </label>
-                                <button
-                                  type="submit"
-                                  style={successBtn}
-                                  disabled={
-                                    outletBusy ||
-                                    outletsLoading ||
-                                    outletUnconfirmed ||
-                                    lifecycleBusy ||
-                                    lifecycleReviewBusy ||
-                                    lifecycleUnconfirmed
-                                  }
-                                >
-                                  Save terminal changes
-                                </button>
-                                <button
-                                  type="button"
-                                  style={smallBtn}
-                                  disabled={
-                                    outletBusy ||
-                                    outletsLoading ||
-                                    outletUnconfirmed ||
-                                    lifecycleBusy ||
-                                    lifecycleReviewBusy ||
-                                    lifecycleUnconfirmed
-                                  }
-                                  onClick={() => {
-                                    if (window.confirm('Discard terminal metadata changes?'))
-                                      setEditingTerminalId(null);
-                                  }}
-                                >
-                                  Cancel
-                                </button>
-                              </form>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
-
-                  {!canManageOutletsTerminals && (
-                    <p className="agent-sites__notice">
-                      Records are read-only in this session. Outlet and terminal changes require the
-                      appropriate management access.
-                    </p>
-                  )}
-                  {canManageOutletsTerminals &&
-                    (selected.status !== 'ACTIVE' ? (
-                      <div style={smallMuted}>
-                        Outlet and terminal creation requires an ACTIVE Agent.
-                      </div>
-                    ) : (
-                      <div className="agent-sites__creation">
-                        <form
-                          onSubmit={createOutlet}
-                          className="agent-sites__form"
-                          aria-label="Create outlet form"
-                        >
-                          <div className="agent-sites__form-heading">
-                            <p className="agent-network-eyebrow">NEW LOCATION</p>
-                            <h4>Create an outlet</h4>
-                            <p>
-                              Reference and name are required. Country defaults to NG when left
-                              blank.
-                            </p>
-                          </div>
-                          <div className="agent-sites__fields">
-                            <EstateAggregatorField
-                              kind="Outlet"
-                              value={outletForm.aggregatorId}
-                              disabled={
-                                outletBusy ||
-                                outletsLoading ||
-                                outletUnconfirmed ||
-                                lifecycleBusy ||
-                                lifecycleReviewBusy ||
-                                lifecycleUnconfirmed
-                              }
-                              onChange={(aggregatorId) =>
-                                setOutletForm((current) => ({ ...current, aggregatorId }))
-                              }
-                            />
-                            <label className="agent-sites__field">
-                              <span>Reference (required)</span>
-                              <input
-                                aria-label="Outlet reference"
-                                placeholder="Outlet ref (e.g. OUT-ABJ-01)"
-                                value={outletForm.reference}
-                                onChange={(e) =>
-                                  setOutletForm((c) => ({ ...c, reference: e.target.value }))
-                                }
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed
-                                }
-                              />
-                            </label>
-                            <label className="agent-sites__field">
-                              <span>Name (required)</span>
-                              <input
-                                aria-label="Outlet name"
-                                placeholder="Outlet name"
-                                value={outletForm.name}
-                                onChange={(e) =>
-                                  setOutletForm((c) => ({ ...c, name: e.target.value }))
-                                }
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed
-                                }
-                              />
-                            </label>
-                            <label className="agent-sites__field">
-                              <span>Display name (optional)</span>
-                              <input
-                                aria-label="Outlet display name"
-                                placeholder="Display name (optional)"
-                                value={outletForm.displayName}
-                                onChange={(e) =>
-                                  setOutletForm((c) => ({ ...c, displayName: e.target.value }))
-                                }
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed
-                                }
-                                maxLength={160}
-                              />
-                            </label>
-                            <label className="agent-sites__field">
-                              <span>Code (optional)</span>
-                              <input
-                                aria-label="Outlet code"
-                                placeholder="Outlet code (optional)"
-                                value={outletForm.code}
-                                onChange={(e) =>
-                                  setOutletForm((c) => ({ ...c, code: e.target.value }))
-                                }
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed
-                                }
-                                maxLength={80}
-                              />
-                            </label>
-                            <label className="agent-sites__field">
-                              <span>Address line (optional)</span>
-                              <input
-                                aria-label="Outlet address line"
-                                placeholder="Address line (optional)"
-                                value={outletForm.addressLine}
-                                onChange={(e) =>
-                                  setOutletForm((c) => ({ ...c, addressLine: e.target.value }))
-                                }
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed
-                                }
-                                maxLength={500}
-                              />
-                            </label>
-                            <label className="agent-sites__field">
-                              <span>City (optional)</span>
-                              <input
-                                aria-label="Outlet city"
-                                placeholder="City (optional)"
-                                value={outletForm.city}
-                                onChange={(e) =>
-                                  setOutletForm((c) => ({ ...c, city: e.target.value }))
-                                }
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed
-                                }
-                                maxLength={100}
-                              />
-                            </label>
-                            <label className="agent-sites__field">
-                              <span>State (optional)</span>
-                              <input
-                                aria-label="Outlet state"
-                                placeholder="State (optional)"
-                                value={outletForm.state}
-                                onChange={(e) =>
-                                  setOutletForm((c) => ({ ...c, state: e.target.value }))
-                                }
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed
-                                }
-                                maxLength={100}
-                              />
-                            </label>
-                            <label className="agent-sites__field">
-                              <span>Country (optional)</span>
-                              <input
-                                aria-label="Outlet country"
-                                placeholder="Country (optional, e.g. NG)"
-                                value={outletForm.country}
-                                onChange={(e) =>
-                                  setOutletForm((c) => ({ ...c, country: e.target.value }))
-                                }
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed
-                                }
-                                maxLength={100}
-                              />
-                            </label>
-                          </div>
-                          <div className="agent-sites__actions">
-                            <button
-                              type="submit"
-                              style={smallBtn}
-                              disabled={
-                                outletBusy ||
-                                outletsLoading ||
-                                outletUnconfirmed ||
-                                lifecycleBusy ||
-                                lifecycleReviewBusy ||
-                                lifecycleUnconfirmed ||
-                                Boolean(editingOutletId || editingTerminalId)
-                              }
-                            >
-                              Create outlet
-                            </button>
-                            <button
-                              type="button"
-                              style={smallBtn}
-                              disabled={
-                                outletBusy ||
-                                outletsLoading ||
-                                outletUnconfirmed ||
-                                lifecycleBusy ||
-                                lifecycleReviewBusy ||
-                                lifecycleUnconfirmed ||
-                                !Object.values(outletForm).some((value) => value.trim())
-                              }
-                              onClick={() => {
-                                if (window.confirm('Discard the unsaved outlet entry?'))
-                                  setOutletForm(EMPTY_OUTLET_FORM);
-                              }}
-                            >
-                              Clear outlet entry
-                            </button>
-                          </div>
-                        </form>
-
-                        {activeOutlets.length === 0 && (
-                          <p className="agent-sites__notice">
-                            Create an active outlet before adding a terminal.
-                          </p>
-                        )}
-                        {activeOutlets.length > 0 && (
-                          <form
-                            onSubmit={createTerminal}
-                            className="agent-sites__form"
-                            aria-label="Create terminal form"
-                          >
-                            <div className="agent-sites__form-heading">
-                              <p className="agent-network-eyebrow">NEW DEVICE</p>
-                              <h4>Create a terminal</h4>
-                              <p>
-                                Reference and an active parent outlet are required. A later outlet
-                                status change does not cascade.
-                              </p>
-                            </div>
-                            <div className="agent-sites__fields">
-                              <EstateAggregatorField
-                                kind="Terminal"
-                                value={terminalForm.aggregatorId}
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed
-                                }
-                                onChange={(aggregatorId) =>
-                                  setTerminalForm((current) => ({ ...current, aggregatorId }))
-                                }
-                              />
-                              <label className="agent-sites__field">
-                                <span>Reference (required)</span>
-                                <input
-                                  aria-label="Terminal reference"
-                                  placeholder="Terminal ref (e.g. TRM-001)"
-                                  value={terminalForm.reference}
-                                  onChange={(e) =>
-                                    setTerminalForm((c) => ({ ...c, reference: e.target.value }))
-                                  }
-                                  disabled={
-                                    outletBusy ||
-                                    outletsLoading ||
-                                    outletUnconfirmed ||
-                                    lifecycleBusy ||
-                                    lifecycleReviewBusy ||
-                                    lifecycleUnconfirmed
-                                  }
-                                />
-                              </label>
-                              <label className="agent-sites__field">
-                                <span>Code (optional)</span>
-                                <input
-                                  aria-label="Terminal code"
-                                  placeholder="Terminal code (optional)"
-                                  value={terminalForm.code}
-                                  onChange={(e) =>
-                                    setTerminalForm((c) => ({ ...c, code: e.target.value }))
-                                  }
-                                  disabled={
-                                    outletBusy ||
-                                    outletsLoading ||
-                                    outletUnconfirmed ||
-                                    lifecycleBusy ||
-                                    lifecycleReviewBusy ||
-                                    lifecycleUnconfirmed
-                                  }
-                                  maxLength={80}
-                                />
-                              </label>
-                              <label className="agent-sites__field">
-                                <span>Parent outlet (required)</span>
-                                <select
-                                  aria-label="Terminal outlet"
-                                  value={terminalForm.outletId}
-                                  onChange={(e) =>
-                                    setTerminalForm((c) => ({ ...c, outletId: e.target.value }))
-                                  }
-                                  disabled={
-                                    outletBusy ||
-                                    outletsLoading ||
-                                    outletUnconfirmed ||
-                                    lifecycleBusy ||
-                                    lifecycleReviewBusy ||
-                                    lifecycleUnconfirmed
-                                  }
-                                >
-                                  <option value="">Select an active outlet</option>
-                                  {activeOutlets.map((o) => (
-                                    <option key={o.id} value={o.id}>
-                                      {o.reference} ({o.status})
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                              <label className="agent-sites__field">
-                                <span>Label (optional)</span>
-                                <input
-                                  aria-label="Terminal label"
-                                  placeholder="Label (optional)"
-                                  value={terminalForm.label}
-                                  onChange={(e) =>
-                                    setTerminalForm((c) => ({ ...c, label: e.target.value }))
-                                  }
-                                  disabled={
-                                    outletBusy ||
-                                    outletsLoading ||
-                                    outletUnconfirmed ||
-                                    lifecycleBusy ||
-                                    lifecycleReviewBusy ||
-                                    lifecycleUnconfirmed
-                                  }
-                                  maxLength={160}
-                                />
-                              </label>
-                              <label className="agent-sites__field">
-                                <span>Serial number (optional)</span>
-                                <input
-                                  aria-label="Terminal serial number"
-                                  placeholder="Serial number (optional)"
-                                  value={terminalForm.serialNumber}
-                                  onChange={(e) =>
-                                    setTerminalForm((c) => ({ ...c, serialNumber: e.target.value }))
-                                  }
-                                  disabled={
-                                    outletBusy ||
-                                    outletsLoading ||
-                                    outletUnconfirmed ||
-                                    lifecycleBusy ||
-                                    lifecycleReviewBusy ||
-                                    lifecycleUnconfirmed
-                                  }
-                                  maxLength={100}
-                                />
-                              </label>
-                            </div>
-                            <div className="agent-sites__actions">
-                              <button
-                                type="submit"
-                                style={smallBtn}
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed ||
-                                  Boolean(editingOutletId || editingTerminalId)
-                                }
-                              >
-                                Create terminal
-                              </button>
-                              <button
-                                type="button"
-                                style={smallBtn}
-                                disabled={
-                                  outletBusy ||
-                                  outletsLoading ||
-                                  outletUnconfirmed ||
-                                  lifecycleBusy ||
-                                  lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed ||
-                                  !Object.entries(terminalForm).some(
-                                    ([key, value]) => key !== 'outletId' && value.trim(),
-                                  )
-                                }
-                                onClick={() => {
-                                  if (window.confirm('Discard the unsaved terminal entry?'))
-                                    setTerminalForm((cur) => ({
-                                      ...EMPTY_TERMINAL_FORM,
-                                      outletId: cur.outletId,
-                                    }));
-                                }}
-                              >
-                                Clear terminal entry
-                              </button>
-                            </div>
-                          </form>
-                        )}
-                      </div>
-                    ))}
-                </div>
-              )}
-            </section>
-
-            </div>
-            <div className={recordTab === 'services' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="services">
-            <section style={card} className="agent-services" aria-label="Agent configured services">
-              <div className="agent-services__grid">
-                <div>
-                  <p className="agent-network-eyebrow">SERVICES</p>
-                  <h3>Configured services</h3>
-                  <p className="agent-services__note">
-                    Services come from the class in force for this Agent. Class capability is
-                    configuration, not current usage.
-                  </p>
-                  {(() => {
-                    const matched = classCatalog.find((c) => c.id === selected.agentClassId);
-                    if (!selected.agentClassId) {
-                      return (
-                        <p className="agent-services__state" data-testid="agent-services-none">
-                          No class is in force, so no services are configured. Services fail closed.
-                        </p>
-                      );
-                    }
-                    if (!matched) {
-                      return (
-                        <p className="agent-services__state" data-testid="agent-services-unavailable">
-                          Configured services are unavailable: the assigned class could not be read.
-                        </p>
-                      );
-                    }
-                    const enabled = new Set(
-                      Array.isArray(matched.applicableServices)
-                        ? (matched.applicableServices as unknown[]).map((v) => String(v))
-                        : [],
-                    );
-                    return (
-                      <table className="agent-services__table" data-testid="agent-services-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">Service</th>
-                            <th scope="col">Class capability</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {CANONICAL_AGENT_SERVICES.map((service) => (
-                            <tr key={service.code}>
-                              <td>{service.label}</td>
-                              <td>
-                                <span
-                                  className={
-                                    enabled.has(service.code)
-                                      ? 'agent-services__pill agent-services__pill--on'
-                                      : 'agent-services__pill'
-                                  }
-                                >
-                                  {enabled.has(service.code) ? 'Enabled' : 'Not configured'}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    );
-                  })()}
-                </div>
-                <aside className="agent-services__aside">
-                  <h4>Class assignment is separate</h4>
-                  <p>
-                    Post-activation reclassification remains unavailable where V1 policy blocks it.
-                    Limit usage and reservations are read in the limit assignments section, not here.
-                  </p>
-                </aside>
-              </div>
-            </section>
-
-            {(canViewLimitCatalog || canAssignLimit) && (
-              <section
-                style={card}
-                className="agent-sites agent-limits"
-                aria-label="Agent limit assignments"
-              >
-                <div className="agent-sites__heading">
-                  <div>
-                    <p className="agent-network-eyebrow">RISK CONTROLS</p>
-                    <h3>Agent limit assignments</h3>
-                    <p>
-                      Review profile assignments for this Agent or submit a new profile code.
-                      Assignment status is not a usage or reservation balance.
-                    </p>
                   </div>
-                  {canViewLimitCatalog && (
+                ) : !detailError ? (
+                  <div style={loadingBox}>Loading position…</div>
+                ) : null}
+              </div>
+              <div
+                className={
+                  recordTab === 'access'
+                    ? 'agent-record-tab-panel'
+                    : 'agent-record-tab-panel agent-record-tab-panel--inactive'
+                }
+                data-record-tab-panel="access"
+              >
+                <div style={card}>
+                  <div style={sectionHead}>
+                    <strong>Agent Receiving Number</strong>
                     <button
                       type="button"
                       style={smallBtn}
-                      disabled={limitsLoading || limitsBusy}
-                      onClick={() =>
-                        void loadAgentLimits(selected.id, limitUnconfirmed ? 1 : limitPage)
-                      }
+                      disabled={!canViewReceivingNumber || receivingLoading || receivingNotEntitled}
+                      onClick={() => void loadReceivingNumber(selected.id)}
                     >
-                      {limitsLoading
-                        ? 'Loading…'
-                        : limitsLoaded
-                          ? 'Refresh agent limits'
-                          : 'Load agent limits'}
+                      {!canViewReceivingNumber || receivingNotEntitled
+                        ? 'Not entitled'
+                        : receivingLoading
+                          ? 'Loading…'
+                          : 'Load receiving number'}
                     </button>
+                  </div>
+                  {(!canViewReceivingNumber || receivingNotEntitled) && (
+                    <div
+                      style={{
+                        marginTop: 6,
+                        padding: '8px 10px',
+                        borderRadius: 6,
+                        background: '#FFFBEB',
+                        border: '1px solid #FCD34D',
+                        color: '#92400E',
+                        fontSize: 12,
+                      }}
+                      role="status"
+                      data-testid="receiving-number-not-entitled"
+                    >
+                      <strong>Not entitled:</strong> Viewing an Agent receiving number requires an
+                      authorized workforce principal (<code>OPERATOR</code>, <code>SERVICE</code>,
+                      or <code>PRIVILEGED</code>) with <code>agent.view</code>. Forbidden requests
+                      are not retried.
+                    </div>
+                  )}
+                  {receivingError && (
+                    <div style={errBox} role="alert">
+                      {receivingError}
+                    </div>
+                  )}
+                  {canViewReceivingNumber && !receivingNotEntitled && receivingInfo && (
+                    <div style={{ marginTop: 6 }}>
+                      Number: <strong>{receivingInfo.receivingNumber ?? 'Not allocated'}</strong> ·
+                      Status:{' '}
+                      <span style={badge(receivingInfo.status)}>{receivingInfo.status}</span>
+                    </div>
                   )}
                 </div>
-                {!canViewLimitCatalog && canAssignLimit && (
-                  <div style={boundaryBox} role="note" data-testid="agent-limits-view-required">
-                    Your principal holds <code>agent.assign_limit</code> without{' '}
-                    <code>limit.view</code>. Reading existing per-Agent limit assignments requires{' '}
-                    <code>limit.view</code>; you can still assign a limit profile below.
+              </div>
+              <div
+                className={
+                  recordTab === 'overview'
+                    ? 'agent-record-tab-panel'
+                    : 'agent-record-tab-panel agent-record-tab-panel--inactive'
+                }
+                data-record-tab-panel="overview"
+              >
+                {canLifecycle ? (
+                  <div style={card}>
+                    <strong>Lifecycle Governance</strong>
+                    <p style={{ ...smallMuted, marginTop: 4, marginBottom: 8 }}>
+                      <strong>Consequences:</strong> Suspending an Agent blocks operational services
+                      while retaining the receiving number; termination is irreversible and revokes
+                      the receiving number; residual wallet float is never moved automatically.
+                      Verify or revoke active Agent sessions via Credential &amp; session security
+                      when needed.
+                    </p>
+                    <div
+                      style={{
+                        marginTop: 8,
+                        display: 'flex',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                      }}
+                    >
+                      {(canSuspend || canTerminate) && (
+                        <input
+                          aria-label="Lifecycle reason"
+                          placeholder="Audit reason (for suspend / terminate)"
+                          value={lifecycleReason}
+                          onChange={(e) => setLifecycleReason(e.target.value)}
+                          style={inlineInput}
+                          disabled={lifecycleBusy}
+                        />
+                      )}
+                      <div style={actionRow} aria-label="Granted agent lifecycle actions">
+                        {canSuspend && (
+                          <button
+                            type="button"
+                            disabled={
+                              lifecycleBusy ||
+                              lifecycleReviewBusy ||
+                              lifecycleUnconfirmed ||
+                              credentialGuard ||
+                              credentialBusy ||
+                              outletDraft ||
+                              outletBusy ||
+                              outletUnconfirmed ||
+                              Boolean(newLimitProfileCode.trim()) ||
+                              limitsBusy ||
+                              limitUnconfirmed ||
+                              !canPerformAgentLifecycle('suspend', selected.status)
+                            }
+                            onClick={() => void doLifecycle('suspend', selected.id)}
+                            style={warnBtn}
+                          >
+                            Suspend
+                          </button>
+                        )}
+                        {canTerminate && (
+                          <button
+                            type="button"
+                            disabled={
+                              lifecycleBusy ||
+                              lifecycleReviewBusy ||
+                              lifecycleUnconfirmed ||
+                              credentialGuard ||
+                              credentialBusy ||
+                              outletDraft ||
+                              outletBusy ||
+                              outletUnconfirmed ||
+                              Boolean(newLimitProfileCode.trim()) ||
+                              limitsBusy ||
+                              limitUnconfirmed ||
+                              !canPerformAgentLifecycle('terminate', selected.status)
+                            }
+                            onClick={() => void doLifecycle('terminate', selected.id)}
+                            style={dangerBtn}
+                          >
+                            Terminate
+                          </button>
+                        )}
+                        {canReactivate && (
+                          <button
+                            type="button"
+                            disabled={
+                              lifecycleBusy ||
+                              lifecycleReviewBusy ||
+                              lifecycleUnconfirmed ||
+                              credentialGuard ||
+                              credentialBusy ||
+                              outletDraft ||
+                              outletBusy ||
+                              outletUnconfirmed ||
+                              Boolean(newLimitProfileCode.trim()) ||
+                              limitsBusy ||
+                              limitUnconfirmed ||
+                              !canPerformAgentLifecycle('reactivate', selected.status)
+                            }
+                            onClick={() => void doLifecycle('reactivate', selected.id)}
+                            style={successBtn}
+                          >
+                            Reactivate
+                          </button>
+                        )}
+                        {canActivate && (
+                          <button
+                            type="button"
+                            disabled={
+                              lifecycleBusy ||
+                              lifecycleReviewBusy ||
+                              lifecycleUnconfirmed ||
+                              credentialGuard ||
+                              credentialBusy ||
+                              outletDraft ||
+                              outletBusy ||
+                              outletUnconfirmed ||
+                              Boolean(newLimitProfileCode.trim()) ||
+                              limitsBusy ||
+                              limitUnconfirmed ||
+                              !canPerformAgentLifecycle('activate', selected.status)
+                            }
+                            onClick={() => void doLifecycle('activate', selected.id)}
+                            style={successBtn}
+                          >
+                            Activate
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                )}
-                {limitUnconfirmed && (
-                  <div style={boundaryBox} role="status">
-                    <strong>Limit assignment review required.</strong> The action may have
-                    completed; no idempotency guarantee is available. Independently inspect
-                    assignments and available audit records before another action.{' '}
-                    {canViewLimitCatalog
-                      ? 'Refresh the list; pages not displayed may contain other assignments.'
-                      : 'This session cannot load assignments; use an independently authorized source.'}{' '}
-                    A read cannot exclude a late commit or prove absence. This local lock is lost on
-                    confirmed exit or session change.
-                    {(!canViewLimitCatalog || limitReviewReady) && (
-                      <button
-                        type="button"
-                        style={smallBtn}
-                        onClick={() => {
-                          setLimitUnconfirmed(false);
-                          setLimitReviewReady(false);
-                          setLimitsError('');
-                        }}
-                      >
-                        I reviewed assignments and audit history
-                      </button>
+                ) : (
+                  <div style={denied}>
+                    {principal?.readOnlyPrincipal ? (
+                      'Lifecycle actions are unavailable in a read-only session.'
+                    ) : (
+                      <>
+                        Lifecycle actions require{' '}
+                        <code>agent.suspend / terminate / reactivate / activate</code>.
+                      </>
                     )}
                   </div>
                 )}
-                {limitsError && (
-                  <div style={errBox} role="alert">
-                    {limitsError}
-                  </div>
-                )}
-                {limitsMsg && (
-                  <div style={successBox} role="status">
-                    {limitsMsg}
-                  </div>
-                )}
-                {canViewLimitCatalog && !limitsLoaded && !limitsLoading && !limitsError && (
-                  <p className="agent-sites__notice">Load assignments to review current records.</p>
-                )}
-                {limitsLoading && (
-                  <p className="agent-sites__notice" role="status">
-                    Loading assignments…
-                  </p>
-                )}
-                {canViewLimitCatalog && limitsLoaded && (
-                  <section
-                    className="agent-sites__group agent-limits__records"
-                    aria-label="Agent assignment records"
-                  >
-                    <div className="agent-sites__group-heading">
-                      <div>
-                        <p className="agent-network-eyebrow">ASSIGNMENTS</p>
-                        <h4>Current page</h4>
-                      </div>
+                {lifecycleUnconfirmed && (
+                  <div style={errBox} role="status">
+                    <strong>Agent lifecycle review required.</strong> A prior action may have
+                    occurred. Refresh this Agent and inspect the authoritative audit history
+                    independently; a fresh read cannot exclude a late commit. This local lock is
+                    lost on confirmed exit or session change.
+                    <div style={actionRow}>
+                      <button
+                        type="button"
+                        style={smallBtn}
+                        disabled={lifecycleBusy || lifecycleReviewBusy}
+                        onClick={() => void reviewLifecycle()}
+                      >
+                        {lifecycleReviewBusy ? 'Loading Agent…' : 'Refresh Agent for review'}
+                      </button>
+                      {lifecycleReviewStatus && (
+                        <>
+                          <span>Reviewed Agent status: {lifecycleReviewStatus}</span>
+                          <button
+                            type="button"
+                            style={smallBtn}
+                            onClick={() => {
+                              setLifecycleUnconfirmed(false);
+                              setLifecycleReviewStatus(null);
+                              setActionErr('');
+                            }}
+                          >
+                            I reviewed the status and audit history
+                          </button>
+                        </>
+                      )}
                     </div>
-                    <p style={smallMuted}>
-                      Page {limitPage} · {limitTotal} total assignments. A page alone does not
-                      establish that an assignment is absent.
+                  </div>
+                )}
+                {actionMsg && (
+                  <div style={successBox} role="status">
+                    {actionMsg}
+                  </div>
+                )}
+                {actionErr && (
+                  <div style={errBox} role="alert">
+                    {actionErr}
+                  </div>
+                )}
+              </div>
+              <div
+                className={
+                  recordTab === 'access'
+                    ? 'agent-record-tab-panel'
+                    : 'agent-record-tab-panel agent-record-tab-panel--inactive'
+                }
+                data-record-tab-panel="access"
+              >
+                {canManageCredentials &&
+                  !lifecycleBusy &&
+                  !lifecycleReviewBusy &&
+                  !lifecycleUnconfirmed && (
+                    <AgentCredentialPanel
+                      agentId={selected.id}
+                      agentStatus={selected.status}
+                      canManage={canManageCredentials}
+                      onGuardChange={reportCredentialGuard}
+                    />
+                  )}
+              </div>
+              <div
+                className={
+                  recordTab === 'outlets'
+                    ? 'agent-record-tab-panel'
+                    : 'agent-record-tab-panel agent-record-tab-panel--inactive'
+                }
+                data-record-tab-panel="outlets"
+              >
+                <section
+                  style={card}
+                  className="agent-sites"
+                  aria-label="Agent outlets and terminals"
+                >
+                  <div className="agent-sites__heading">
+                    <div>
+                      <p className="agent-network-eyebrow">NETWORK INFRASTRUCTURE</p>
+                      <h3>Outlets &amp; terminals</h3>
+                      <p>
+                        Review locations and their devices for this Agent. Changes to a parent do
+                        not automatically change its existing children. Reactivation requires an
+                        active Agent and, for a terminal, an active assigned outlet.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      style={smallBtn}
+                      disabled={outletsLoading || outletBusy}
+                      onClick={() => {
+                        if (!outletUnconfirmed && (editingOutletId || editingTerminalId)) {
+                          if (
+                            !window.confirm(
+                              'Refreshing closes the current metadata editor and discards its changes. Continue?',
+                            )
+                          )
+                            return;
+                          setEditingOutletId(null);
+                          setEditingTerminalId(null);
+                        }
+                        void loadOutletsAndTerminals(selected.id);
+                      }}
+                    >
+                      {outletsLoading
+                        ? 'Loading…'
+                        : outletsLoaded
+                          ? 'Refresh outlets & terminals'
+                          : 'Load outlets & terminals'}
+                    </button>
+                  </div>
+                  {outletUnconfirmed && (
+                    <div style={boundaryBox} role="status">
+                      <strong>Outlet and terminal review required.</strong> The previous operation
+                      may have completed; there is no client idempotency guarantee. Refresh both
+                      lists and independently inspect the affected record and audit history. A
+                      refresh does not exclude a late commit, and an absent record is not proof of
+                      failure. The local lock is lost on confirmed exit or session change.
+                      {outletReviewReady && (
+                        <button
+                          type="button"
+                          style={smallBtn}
+                          onClick={() => {
+                            if (
+                              (editingOutletId || editingTerminalId) &&
+                              !window.confirm(
+                                'Acknowledge review and discard the prior metadata editor? Copy any needed changes first; start a fresh editor from the refreshed record.',
+                              )
+                            )
+                              return;
+                            setEditingOutletId(null);
+                            setEditingTerminalId(null);
+                            setOutletUnconfirmed(false);
+                            setOutletReviewReady(false);
+                            setOutletsError('');
+                          }}
+                        >
+                          I reviewed the records and audit history
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {outletsError && (
+                    <div style={errBox} role="alert">
+                      {outletsError}
+                    </div>
+                  )}
+                  {outletsMsg && (
+                    <div style={successBox} role="status">
+                      {outletsMsg}
+                    </div>
+                  )}
+                  {outletBoundaryMsg && (
+                    <div style={boundaryBox} role="note" data-testid="outlet-edit-arena1-boundary">
+                      <strong>Cross-Arena Integration Boundary:</strong> {outletBoundaryMsg}
+                    </div>
+                  )}
+                  {terminalBoundaryMsg && (
+                    <div
+                      style={boundaryBox}
+                      role="note"
+                      data-testid="terminal-edit-arena1-boundary"
+                    >
+                      <strong>Cross-Arena Integration Boundary:</strong> {terminalBoundaryMsg}
+                    </div>
+                  )}
+                  {!outletsLoaded && !outletsLoading && !outletsError && (
+                    <p className="agent-sites__notice">
+                      Load the current records to review locations, devices and available actions.
                     </p>
-                    {agentLimits.length === 0 ? (
-                      <div style={smallMuted}>No limit assignments on this page.</div>
-                    ) : (
-                      <ul style={compactList}>
-                        {agentLimits.map((item) => (
-                          <li key={item.id} style={compactListItem}>
-                            <span>
-                              <code>{item.limitProfileCode}</code> ·{' '}
-                              <span style={badge(item.isActive ? 'ACTIVE' : 'INACTIVE')}>
-                                {item.isActive ? 'ACTIVE' : 'INACTIVE'}
-                              </span>{' '}
-                              · v{item.version}
-                            </span>
-                            {canAssignLimit && (
-                              <button
-                                type="button"
-                                style={smallBtn}
+                  )}
+                  {outletsLoading && (
+                    <p role="status" className="agent-sites__notice">
+                      Loading outlet and terminal records…
+                    </p>
+                  )}
+                  {outletsLoaded && (
+                    <div className="agent-sites__content">
+                      {estateInspection && (
+                        <section style={card} aria-label={estateInspection.label}>
+                          <div style={actionRow}>
+                            <h4>{estateInspection.label}</h4>
+                            <button type="button" style={smallBtn} onClick={closeEstateInspection}>
+                              Close record details
+                            </button>
+                          </div>
+                          {estateInspection.error ? (
+                            <p role="alert">{estateInspection.error}</p>
+                          ) : !estateInspection.data ? (
+                            <p role="status">Loading record details…</p>
+                          ) : estateInspection.data.kind === 'outlet' ? (
+                            <>
+                              <p>
+                                {estateInspection.data.outlet.reference} —{' '}
+                                {estateInspection.data.outlet.name} ·{' '}
+                                {estateInspection.data.outlet.status}
+                              </p>
+                              <p>
+                                Record ID: <code>{estateInspection.data.outlet.id}</code> · Version{' '}
+                                {estateInspection.data.outlet.version}
+                              </p>
+                              <strong>Assigned terminals</strong>
+                              {estateInspection.data.terminals.length === 0 ? (
+                                <p>No terminals assigned to this outlet.</p>
+                              ) : (
+                                <ul>
+                                  {estateInspection.data.terminals.map((terminal) => (
+                                    <li key={terminal.id}>
+                                      {terminal.reference} · {terminal.status}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <p>
+                                {estateInspection.data.terminal.reference} ·{' '}
+                                {estateInspection.data.terminal.status}
+                              </p>
+                              <p>
+                                Record ID: <code>{estateInspection.data.terminal.id}</code> ·
+                                Version {estateInspection.data.terminal.version}
+                              </p>
+                              <p>
+                                Assigned outlet ID:{' '}
+                                <code>{estateInspection.data.terminal.outletId}</code>
+                              </p>
+                            </>
+                          )}
+                          <p style={smallMuted}>
+                            Status is administrative; it does not indicate device connectivity or
+                            payment readiness.
+                          </p>
+                        </section>
+                      )}
+                      <section className="agent-sites__group" aria-label="Outlet records">
+                        <div className="agent-sites__group-heading">
+                          <div>
+                            <p className="agent-network-eyebrow">LOCATIONS</p>
+                            <h4>Outlets</h4>
+                          </div>
+                          <span>
+                            {outlets.length} {outlets.length === 1 ? 'record' : 'records'}
+                          </span>
+                        </div>
+                        {outlets.length === 0 ? (
+                          <div style={smallMuted}>No outlets registered for this Agent.</div>
+                        ) : (
+                          <ul style={compactList}>
+                            {outlets.map((outlet) => (
+                              <li
+                                key={outlet.id}
+                                style={{
+                                  ...compactListItem,
+                                  flexDirection: 'column',
+                                  alignItems: 'stretch',
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                    flexWrap: 'wrap',
+                                  }}
+                                >
+                                  <span>
+                                    <strong>{outlet.reference}</strong>
+                                    {outlet.code ? (
+                                      <>
+                                        {' '}
+                                        (<code>{outlet.code}</code>)
+                                      </>
+                                    ) : null}{' '}
+                                    — {outlet.name}
+                                    {outlet.displayName ? ` · "${outlet.displayName}"` : ''}
+                                    {outlet.addressLine ? ` · ${outlet.addressLine}` : ''}
+                                    {outlet.city || outlet.state || outlet.country
+                                      ? ` (${[outlet.city, outlet.state, outlet.country].filter(Boolean).join(', ')})`
+                                      : ''}{' '}
+                                    <span style={badge(outlet.status)}>{outlet.status}</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    style={smallBtn}
+                                    disabled={outletBusy || outletsLoading}
+                                    onClick={() => void inspectEstateRecord('outlet', outlet)}
+                                    aria-label={`Inspect outlet ${outlet.reference}`}
+                                  >
+                                    Inspect record
+                                  </button>
+                                  {canManageOutletsTerminals && (
+                                    <span style={actionRow}>
+                                      {outlet.status !== 'TERMINATED' && (
+                                        <button
+                                          type="button"
+                                          style={smallBtn}
+                                          disabled={
+                                            outletBusy ||
+                                            outletsLoading ||
+                                            outletUnconfirmed ||
+                                            lifecycleBusy ||
+                                            lifecycleReviewBusy ||
+                                            lifecycleUnconfirmed
+                                          }
+                                          onClick={() => startEditOutlet(outlet)}
+                                        >
+                                          Edit outlet
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        style={warnBtn}
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed ||
+                                          Boolean(editingOutletId || editingTerminalId) ||
+                                          outlet.status !== 'ACTIVE'
+                                        }
+                                        onClick={() => void doOutletLifecycle(outlet.id, 'suspend')}
+                                      >
+                                        Suspend outlet
+                                      </button>
+                                      <button
+                                        type="button"
+                                        style={successBtn}
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed ||
+                                          Boolean(editingOutletId || editingTerminalId) ||
+                                          outlet.status !== 'SUSPENDED' ||
+                                          selected.status !== 'ACTIVE'
+                                        }
+                                        onClick={() =>
+                                          void doOutletLifecycle(outlet.id, 'reactivate')
+                                        }
+                                      >
+                                        Reactivate outlet
+                                      </button>
+                                      <button
+                                        type="button"
+                                        style={dangerBtn}
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed ||
+                                          Boolean(editingOutletId || editingTerminalId) ||
+                                          outlet.status === 'TERMINATED'
+                                        }
+                                        onClick={() =>
+                                          void doOutletLifecycle(outlet.id, 'terminate')
+                                        }
+                                      >
+                                        Terminate outlet
+                                      </button>
+                                    </span>
+                                  )}
+                                </div>
+
+                                {editingOutletId === outlet.id && canManageOutletsTerminals && (
+                                  <form
+                                    onSubmit={(e) => void saveOutletMetadata(e, outlet)}
+                                    className="agent-sites__editor"
+                                    aria-label={`Edit outlet ${outlet.reference}`}
+                                  >
+                                    <label className="agent-sites__field">
+                                      <span>Name</span>
+                                      <input
+                                        aria-label={`Edit outlet name for ${outlet.reference}`}
+                                        placeholder="Outlet name"
+                                        value={editingOutletForm.name}
+                                        onChange={(e) =>
+                                          setEditingOutletForm((c) => ({
+                                            ...c,
+                                            name: e.target.value,
+                                          }))
+                                        }
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed
+                                        }
+                                      />
+                                    </label>
+                                    <label className="agent-sites__field">
+                                      <span>Display name</span>
+                                      <input
+                                        aria-label={`Edit outlet display name for ${outlet.reference}`}
+                                        placeholder="Display name"
+                                        value={editingOutletForm.displayName}
+                                        onChange={(e) =>
+                                          setEditingOutletForm((c) => ({
+                                            ...c,
+                                            displayName: e.target.value,
+                                          }))
+                                        }
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed
+                                        }
+                                      />
+                                    </label>
+                                    <label className="agent-sites__field">
+                                      <span>Address</span>
+                                      <input
+                                        aria-label={`Edit outlet address for ${outlet.reference}`}
+                                        placeholder="Street address"
+                                        value={editingOutletForm.addressLine}
+                                        onChange={(e) =>
+                                          setEditingOutletForm((c) => ({
+                                            ...c,
+                                            addressLine: e.target.value,
+                                          }))
+                                        }
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed
+                                        }
+                                      />
+                                    </label>
+                                    <label className="agent-sites__field">
+                                      <span>City</span>
+                                      <input
+                                        aria-label={`Edit outlet city for ${outlet.reference}`}
+                                        placeholder="City"
+                                        value={editingOutletForm.city}
+                                        onChange={(e) =>
+                                          setEditingOutletForm((c) => ({
+                                            ...c,
+                                            city: e.target.value,
+                                          }))
+                                        }
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed
+                                        }
+                                      />
+                                    </label>
+                                    <label className="agent-sites__field">
+                                      <span>State</span>
+                                      <input
+                                        aria-label={`Edit outlet state for ${outlet.reference}`}
+                                        placeholder="State"
+                                        value={editingOutletForm.state}
+                                        onChange={(e) =>
+                                          setEditingOutletForm((c) => ({
+                                            ...c,
+                                            state: e.target.value,
+                                          }))
+                                        }
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed
+                                        }
+                                      />
+                                    </label>
+                                    <label className="agent-sites__field">
+                                      <span>Country</span>
+                                      <input
+                                        aria-label={`Edit outlet country for ${outlet.reference}`}
+                                        placeholder="Country"
+                                        value={editingOutletForm.country}
+                                        onChange={(e) =>
+                                          setEditingOutletForm((c) => ({
+                                            ...c,
+                                            country: e.target.value,
+                                          }))
+                                        }
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed
+                                        }
+                                      />
+                                    </label>
+                                    <button
+                                      type="submit"
+                                      style={successBtn}
+                                      disabled={
+                                        outletBusy ||
+                                        outletsLoading ||
+                                        outletUnconfirmed ||
+                                        lifecycleBusy ||
+                                        lifecycleReviewBusy ||
+                                        lifecycleUnconfirmed
+                                      }
+                                    >
+                                      Save outlet changes
+                                    </button>
+                                    <button
+                                      type="button"
+                                      style={smallBtn}
+                                      disabled={
+                                        outletBusy ||
+                                        outletsLoading ||
+                                        outletUnconfirmed ||
+                                        lifecycleBusy ||
+                                        lifecycleReviewBusy ||
+                                        lifecycleUnconfirmed
+                                      }
+                                      onClick={() => {
+                                        if (window.confirm('Discard outlet metadata changes?'))
+                                          setEditingOutletId(null);
+                                      }}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </form>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </section>
+
+                      <section className="agent-sites__group" aria-label="Terminal records">
+                        <div className="agent-sites__group-heading">
+                          <div>
+                            <p className="agent-network-eyebrow">DEVICES</p>
+                            <h4>Terminals</h4>
+                          </div>
+                          <span>
+                            {terminals.length} {terminals.length === 1 ? 'record' : 'records'}
+                          </span>
+                        </div>
+                        {terminals.length === 0 ? (
+                          <div style={smallMuted}>No terminals registered for this Agent.</div>
+                        ) : (
+                          <ul style={compactList}>
+                            {terminals.map((terminal) => (
+                              <li
+                                key={terminal.id}
+                                style={{
+                                  ...compactListItem,
+                                  flexDirection: 'column',
+                                  alignItems: 'stretch',
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                    flexWrap: 'wrap',
+                                  }}
+                                >
+                                  <span>
+                                    <strong>{terminal.reference}</strong>
+                                    {terminal.code ? (
+                                      <>
+                                        {' '}
+                                        (<code>{terminal.code}</code>)
+                                      </>
+                                    ) : null}
+                                    {terminal.label ? ` — ${terminal.label}` : ''}
+                                    {terminal.serialNumber
+                                      ? ` · SN ${terminal.serialNumber}`
+                                      : ''}{' '}
+                                    · Outlet{' '}
+                                    {outlets.find((outlet) => outlet.id === terminal.outletId)
+                                      ?.reference ?? terminal.outletId}{' '}
+                                    <span style={badge(terminal.status)}>{terminal.status}</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    style={smallBtn}
+                                    disabled={outletBusy || outletsLoading}
+                                    onClick={() => void inspectEstateRecord('terminal', terminal)}
+                                    aria-label={`Inspect terminal ${terminal.reference}`}
+                                  >
+                                    Inspect record
+                                  </button>
+                                  {canManageOutletsTerminals && (
+                                    <span style={actionRow}>
+                                      {terminal.status !== 'TERMINATED' && (
+                                        <button
+                                          type="button"
+                                          style={smallBtn}
+                                          disabled={
+                                            outletBusy ||
+                                            outletsLoading ||
+                                            outletUnconfirmed ||
+                                            lifecycleBusy ||
+                                            lifecycleReviewBusy ||
+                                            lifecycleUnconfirmed
+                                          }
+                                          onClick={() => startEditTerminal(terminal)}
+                                        >
+                                          Edit terminal
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        style={warnBtn}
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed ||
+                                          Boolean(editingOutletId || editingTerminalId) ||
+                                          terminal.status !== 'ACTIVE'
+                                        }
+                                        onClick={() =>
+                                          void doTerminalLifecycle(terminal.id, 'suspend')
+                                        }
+                                      >
+                                        Suspend terminal
+                                      </button>
+                                      <button
+                                        type="button"
+                                        style={successBtn}
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed ||
+                                          Boolean(editingOutletId || editingTerminalId) ||
+                                          terminal.status !== 'SUSPENDED' ||
+                                          selected.status !== 'ACTIVE' ||
+                                          !activeOutlets.some(
+                                            (outlet) => outlet.id === terminal.outletId,
+                                          )
+                                        }
+                                        onClick={() =>
+                                          void doTerminalLifecycle(terminal.id, 'reactivate')
+                                        }
+                                      >
+                                        Reactivate terminal
+                                      </button>
+                                      <button
+                                        type="button"
+                                        style={dangerBtn}
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed ||
+                                          Boolean(editingOutletId || editingTerminalId) ||
+                                          terminal.status === 'TERMINATED'
+                                        }
+                                        onClick={() =>
+                                          void doTerminalLifecycle(terminal.id, 'terminate')
+                                        }
+                                      >
+                                        Terminate terminal
+                                      </button>
+                                    </span>
+                                  )}
+                                </div>
+
+                                {editingTerminalId === terminal.id && canManageOutletsTerminals && (
+                                  <form
+                                    onSubmit={(e) => void saveTerminalMetadata(e, terminal)}
+                                    className="agent-sites__editor"
+                                    aria-label={`Edit terminal ${terminal.reference}`}
+                                  >
+                                    <label className="agent-sites__field">
+                                      <span>Label</span>
+                                      <input
+                                        aria-label={`Edit terminal label for ${terminal.reference}`}
+                                        placeholder="Label"
+                                        value={editingTerminalForm.label}
+                                        onChange={(e) =>
+                                          setEditingTerminalForm((c) => ({
+                                            ...c,
+                                            label: e.target.value,
+                                          }))
+                                        }
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed
+                                        }
+                                      />
+                                    </label>
+                                    <label className="agent-sites__field">
+                                      <span>Serial number</span>
+                                      <input
+                                        aria-label={`Edit terminal serial number for ${terminal.reference}`}
+                                        placeholder="Serial number"
+                                        value={editingTerminalForm.serialNumber}
+                                        onChange={(e) =>
+                                          setEditingTerminalForm((c) => ({
+                                            ...c,
+                                            serialNumber: e.target.value,
+                                          }))
+                                        }
+                                        disabled={
+                                          outletBusy ||
+                                          outletsLoading ||
+                                          outletUnconfirmed ||
+                                          lifecycleBusy ||
+                                          lifecycleReviewBusy ||
+                                          lifecycleUnconfirmed
+                                        }
+                                      />
+                                    </label>
+                                    <button
+                                      type="submit"
+                                      style={successBtn}
+                                      disabled={
+                                        outletBusy ||
+                                        outletsLoading ||
+                                        outletUnconfirmed ||
+                                        lifecycleBusy ||
+                                        lifecycleReviewBusy ||
+                                        lifecycleUnconfirmed
+                                      }
+                                    >
+                                      Save terminal changes
+                                    </button>
+                                    <button
+                                      type="button"
+                                      style={smallBtn}
+                                      disabled={
+                                        outletBusy ||
+                                        outletsLoading ||
+                                        outletUnconfirmed ||
+                                        lifecycleBusy ||
+                                        lifecycleReviewBusy ||
+                                        lifecycleUnconfirmed
+                                      }
+                                      onClick={() => {
+                                        if (window.confirm('Discard terminal metadata changes?'))
+                                          setEditingTerminalId(null);
+                                      }}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </form>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </section>
+
+                      {!canManageOutletsTerminals && (
+                        <p className="agent-sites__notice">
+                          Records are read-only in this session. Outlet and terminal changes require
+                          the appropriate management access.
+                        </p>
+                      )}
+                      {canManageOutletsTerminals &&
+                        (selected.status !== 'ACTIVE' ? (
+                          <div style={smallMuted}>
+                            Outlet and terminal creation requires an ACTIVE Agent.
+                          </div>
+                        ) : (
+                          <div className="agent-sites__creation">
+                            <form
+                              onSubmit={createOutlet}
+                              className="agent-sites__form"
+                              aria-label="Create outlet form"
+                            >
+                              <div className="agent-sites__form-heading">
+                                <p className="agent-network-eyebrow">NEW LOCATION</p>
+                                <h4>Create an outlet</h4>
+                                <p>
+                                  Reference and name are required. Country defaults to NG when left
+                                  blank.
+                                </p>
+                              </div>
+                              <div className="agent-sites__fields">
+                                <EstateAggregatorField
+                                  kind="Outlet"
+                                  value={outletForm.aggregatorId}
+                                  disabled={
+                                    outletBusy ||
+                                    outletsLoading ||
+                                    outletUnconfirmed ||
+                                    lifecycleBusy ||
+                                    lifecycleReviewBusy ||
+                                    lifecycleUnconfirmed
+                                  }
+                                  onChange={(aggregatorId) =>
+                                    setOutletForm((current) => ({ ...current, aggregatorId }))
+                                  }
+                                />
+                                <label className="agent-sites__field">
+                                  <span>Reference (required)</span>
+                                  <input
+                                    aria-label="Outlet reference"
+                                    placeholder="Outlet ref (e.g. OUT-ABJ-01)"
+                                    value={outletForm.reference}
+                                    onChange={(e) =>
+                                      setOutletForm((c) => ({ ...c, reference: e.target.value }))
+                                    }
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed
+                                    }
+                                  />
+                                </label>
+                                <label className="agent-sites__field">
+                                  <span>Name (required)</span>
+                                  <input
+                                    aria-label="Outlet name"
+                                    placeholder="Outlet name"
+                                    value={outletForm.name}
+                                    onChange={(e) =>
+                                      setOutletForm((c) => ({ ...c, name: e.target.value }))
+                                    }
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed
+                                    }
+                                  />
+                                </label>
+                                <label className="agent-sites__field">
+                                  <span>Display name (optional)</span>
+                                  <input
+                                    aria-label="Outlet display name"
+                                    placeholder="Display name (optional)"
+                                    value={outletForm.displayName}
+                                    onChange={(e) =>
+                                      setOutletForm((c) => ({ ...c, displayName: e.target.value }))
+                                    }
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed
+                                    }
+                                    maxLength={160}
+                                  />
+                                </label>
+                                <label className="agent-sites__field">
+                                  <span>Code (optional)</span>
+                                  <input
+                                    aria-label="Outlet code"
+                                    placeholder="Outlet code (optional)"
+                                    value={outletForm.code}
+                                    onChange={(e) =>
+                                      setOutletForm((c) => ({ ...c, code: e.target.value }))
+                                    }
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed
+                                    }
+                                    maxLength={80}
+                                  />
+                                </label>
+                                <label className="agent-sites__field">
+                                  <span>Address line (optional)</span>
+                                  <input
+                                    aria-label="Outlet address line"
+                                    placeholder="Address line (optional)"
+                                    value={outletForm.addressLine}
+                                    onChange={(e) =>
+                                      setOutletForm((c) => ({ ...c, addressLine: e.target.value }))
+                                    }
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed
+                                    }
+                                    maxLength={500}
+                                  />
+                                </label>
+                                <label className="agent-sites__field">
+                                  <span>City (optional)</span>
+                                  <input
+                                    aria-label="Outlet city"
+                                    placeholder="City (optional)"
+                                    value={outletForm.city}
+                                    onChange={(e) =>
+                                      setOutletForm((c) => ({ ...c, city: e.target.value }))
+                                    }
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed
+                                    }
+                                    maxLength={100}
+                                  />
+                                </label>
+                                <label className="agent-sites__field">
+                                  <span>State (optional)</span>
+                                  <input
+                                    aria-label="Outlet state"
+                                    placeholder="State (optional)"
+                                    value={outletForm.state}
+                                    onChange={(e) =>
+                                      setOutletForm((c) => ({ ...c, state: e.target.value }))
+                                    }
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed
+                                    }
+                                    maxLength={100}
+                                  />
+                                </label>
+                                <label className="agent-sites__field">
+                                  <span>Country (optional)</span>
+                                  <input
+                                    aria-label="Outlet country"
+                                    placeholder="Country (optional, e.g. NG)"
+                                    value={outletForm.country}
+                                    onChange={(e) =>
+                                      setOutletForm((c) => ({ ...c, country: e.target.value }))
+                                    }
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed
+                                    }
+                                    maxLength={100}
+                                  />
+                                </label>
+                              </div>
+                              <div className="agent-sites__actions">
+                                <button
+                                  type="submit"
+                                  style={smallBtn}
+                                  disabled={
+                                    outletBusy ||
+                                    outletsLoading ||
+                                    outletUnconfirmed ||
+                                    lifecycleBusy ||
+                                    lifecycleReviewBusy ||
+                                    lifecycleUnconfirmed ||
+                                    Boolean(editingOutletId || editingTerminalId)
+                                  }
+                                >
+                                  Create outlet
+                                </button>
+                                <button
+                                  type="button"
+                                  style={smallBtn}
+                                  disabled={
+                                    outletBusy ||
+                                    outletsLoading ||
+                                    outletUnconfirmed ||
+                                    lifecycleBusy ||
+                                    lifecycleReviewBusy ||
+                                    lifecycleUnconfirmed ||
+                                    !Object.values(outletForm).some((value) => value.trim())
+                                  }
+                                  onClick={() => {
+                                    if (window.confirm('Discard the unsaved outlet entry?'))
+                                      setOutletForm(EMPTY_OUTLET_FORM);
+                                  }}
+                                >
+                                  Clear outlet entry
+                                </button>
+                              </div>
+                            </form>
+
+                            {activeOutlets.length === 0 && (
+                              <p className="agent-sites__notice">
+                                Create an active outlet before adding a terminal.
+                              </p>
+                            )}
+                            {activeOutlets.length > 0 && (
+                              <form
+                                onSubmit={createTerminal}
+                                className="agent-sites__form"
+                                aria-label="Create terminal form"
+                              >
+                                <div className="agent-sites__form-heading">
+                                  <p className="agent-network-eyebrow">NEW DEVICE</p>
+                                  <h4>Create a terminal</h4>
+                                  <p>
+                                    Reference and an active parent outlet are required. A later
+                                    outlet status change does not cascade.
+                                  </p>
+                                </div>
+                                <div className="agent-sites__fields">
+                                  <EstateAggregatorField
+                                    kind="Terminal"
+                                    value={terminalForm.aggregatorId}
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed
+                                    }
+                                    onChange={(aggregatorId) =>
+                                      setTerminalForm((current) => ({ ...current, aggregatorId }))
+                                    }
+                                  />
+                                  <label className="agent-sites__field">
+                                    <span>Reference (required)</span>
+                                    <input
+                                      aria-label="Terminal reference"
+                                      placeholder="Terminal ref (e.g. TRM-001)"
+                                      value={terminalForm.reference}
+                                      onChange={(e) =>
+                                        setTerminalForm((c) => ({
+                                          ...c,
+                                          reference: e.target.value,
+                                        }))
+                                      }
+                                      disabled={
+                                        outletBusy ||
+                                        outletsLoading ||
+                                        outletUnconfirmed ||
+                                        lifecycleBusy ||
+                                        lifecycleReviewBusy ||
+                                        lifecycleUnconfirmed
+                                      }
+                                    />
+                                  </label>
+                                  <label className="agent-sites__field">
+                                    <span>Code (optional)</span>
+                                    <input
+                                      aria-label="Terminal code"
+                                      placeholder="Terminal code (optional)"
+                                      value={terminalForm.code}
+                                      onChange={(e) =>
+                                        setTerminalForm((c) => ({ ...c, code: e.target.value }))
+                                      }
+                                      disabled={
+                                        outletBusy ||
+                                        outletsLoading ||
+                                        outletUnconfirmed ||
+                                        lifecycleBusy ||
+                                        lifecycleReviewBusy ||
+                                        lifecycleUnconfirmed
+                                      }
+                                      maxLength={80}
+                                    />
+                                  </label>
+                                  <label className="agent-sites__field">
+                                    <span>Parent outlet (required)</span>
+                                    <select
+                                      aria-label="Terminal outlet"
+                                      value={terminalForm.outletId}
+                                      onChange={(e) =>
+                                        setTerminalForm((c) => ({ ...c, outletId: e.target.value }))
+                                      }
+                                      disabled={
+                                        outletBusy ||
+                                        outletsLoading ||
+                                        outletUnconfirmed ||
+                                        lifecycleBusy ||
+                                        lifecycleReviewBusy ||
+                                        lifecycleUnconfirmed
+                                      }
+                                    >
+                                      <option value="">Select an active outlet</option>
+                                      {activeOutlets.map((o) => (
+                                        <option key={o.id} value={o.id}>
+                                          {o.reference} ({o.status})
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                  <label className="agent-sites__field">
+                                    <span>Label (optional)</span>
+                                    <input
+                                      aria-label="Terminal label"
+                                      placeholder="Label (optional)"
+                                      value={terminalForm.label}
+                                      onChange={(e) =>
+                                        setTerminalForm((c) => ({ ...c, label: e.target.value }))
+                                      }
+                                      disabled={
+                                        outletBusy ||
+                                        outletsLoading ||
+                                        outletUnconfirmed ||
+                                        lifecycleBusy ||
+                                        lifecycleReviewBusy ||
+                                        lifecycleUnconfirmed
+                                      }
+                                      maxLength={160}
+                                    />
+                                  </label>
+                                  <label className="agent-sites__field">
+                                    <span>Serial number (optional)</span>
+                                    <input
+                                      aria-label="Terminal serial number"
+                                      placeholder="Serial number (optional)"
+                                      value={terminalForm.serialNumber}
+                                      onChange={(e) =>
+                                        setTerminalForm((c) => ({
+                                          ...c,
+                                          serialNumber: e.target.value,
+                                        }))
+                                      }
+                                      disabled={
+                                        outletBusy ||
+                                        outletsLoading ||
+                                        outletUnconfirmed ||
+                                        lifecycleBusy ||
+                                        lifecycleReviewBusy ||
+                                        lifecycleUnconfirmed
+                                      }
+                                      maxLength={100}
+                                    />
+                                  </label>
+                                </div>
+                                <div className="agent-sites__actions">
+                                  <button
+                                    type="submit"
+                                    style={smallBtn}
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed ||
+                                      Boolean(editingOutletId || editingTerminalId)
+                                    }
+                                  >
+                                    Create terminal
+                                  </button>
+                                  <button
+                                    type="button"
+                                    style={smallBtn}
+                                    disabled={
+                                      outletBusy ||
+                                      outletsLoading ||
+                                      outletUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed ||
+                                      !Object.entries(terminalForm).some(
+                                        ([key, value]) => key !== 'outletId' && value.trim(),
+                                      )
+                                    }
+                                    onClick={() => {
+                                      if (window.confirm('Discard the unsaved terminal entry?'))
+                                        setTerminalForm((cur) => ({
+                                          ...EMPTY_TERMINAL_FORM,
+                                          outletId: cur.outletId,
+                                        }));
+                                    }}
+                                  >
+                                    Clear terminal entry
+                                  </button>
+                                </div>
+                              </form>
+                            )}
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+              <div
+                className={
+                  recordTab === 'services'
+                    ? 'agent-record-tab-panel'
+                    : 'agent-record-tab-panel agent-record-tab-panel--inactive'
+                }
+                data-record-tab-panel="services"
+              >
+                <section
+                  style={card}
+                  className="agent-services"
+                  aria-label="Agent configured services"
+                >
+                  <div className="agent-services__grid">
+                    <div>
+                      <p className="agent-network-eyebrow">SERVICES</p>
+                      <h3>Configured services</h3>
+                      <p className="agent-services__note">
+                        Services come from the class in force for this Agent. Class capability is
+                        configuration, not current usage.
+                      </p>
+                      {(() => {
+                        const matched = classCatalog.find((c) => c.id === selected.agentClassId);
+                        if (!selected.agentClassId) {
+                          return (
+                            <p className="agent-services__state" data-testid="agent-services-none">
+                              No class is in force, so no services are configured. Services fail
+                              closed.
+                            </p>
+                          );
+                        }
+                        if (!matched) {
+                          return (
+                            <p
+                              className="agent-services__state"
+                              data-testid="agent-services-unavailable"
+                            >
+                              Configured services are unavailable: the assigned class could not be
+                              read.
+                            </p>
+                          );
+                        }
+                        const enabled = new Set(
+                          Array.isArray(matched.applicableServices)
+                            ? (matched.applicableServices as unknown[]).map((v) => String(v))
+                            : [],
+                        );
+                        return (
+                          <table
+                            className="agent-services__table"
+                            data-testid="agent-services-table"
+                          >
+                            <thead>
+                              <tr>
+                                <th scope="col">Service</th>
+                                <th scope="col">Class capability</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {CANONICAL_AGENT_SERVICES.map((service) => (
+                                <tr key={service.code}>
+                                  <td>{service.label}</td>
+                                  <td>
+                                    <span
+                                      className={
+                                        enabled.has(service.code)
+                                          ? 'agent-services__pill agent-services__pill--on'
+                                          : 'agent-services__pill'
+                                      }
+                                    >
+                                      {enabled.has(service.code) ? 'Enabled' : 'Not configured'}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        );
+                      })()}
+                    </div>
+                    <aside className="agent-services__aside">
+                      <h4>Class assignment is separate</h4>
+                      <p>
+                        Post-activation reclassification remains unavailable where V1 policy blocks
+                        it. Limit usage and reservations are read in the limit assignments section,
+                        not here.
+                      </p>
+                    </aside>
+                  </div>
+                </section>
+
+                {(canViewLimitCatalog || canAssignLimit) && (
+                  <section
+                    style={card}
+                    className="agent-sites agent-limits"
+                    aria-label="Agent limit assignments"
+                  >
+                    <div className="agent-sites__heading">
+                      <div>
+                        <p className="agent-network-eyebrow">RISK CONTROLS</p>
+                        <h3>Agent limit assignments</h3>
+                        <p>
+                          Review profile assignments for this Agent or submit a new profile code.
+                          Assignment status is not a usage or reservation balance.
+                        </p>
+                      </div>
+                      {canViewLimitCatalog && (
+                        <button
+                          type="button"
+                          style={smallBtn}
+                          disabled={limitsLoading || limitsBusy}
+                          onClick={() =>
+                            void loadAgentLimits(selected.id, limitUnconfirmed ? 1 : limitPage)
+                          }
+                        >
+                          {limitsLoading
+                            ? 'Loading…'
+                            : limitsLoaded
+                              ? 'Refresh agent limits'
+                              : 'Load agent limits'}
+                        </button>
+                      )}
+                    </div>
+                    {!canViewLimitCatalog && canAssignLimit && (
+                      <div style={boundaryBox} role="note" data-testid="agent-limits-view-required">
+                        Your principal holds <code>agent.assign_limit</code> without{' '}
+                        <code>limit.view</code>. Reading existing per-Agent limit assignments
+                        requires <code>limit.view</code>; you can still assign a limit profile
+                        below.
+                      </div>
+                    )}
+                    {limitUnconfirmed && (
+                      <div style={boundaryBox} role="status">
+                        <strong>Limit assignment review required.</strong> The action may have
+                        completed; no idempotency guarantee is available. Independently inspect
+                        assignments and available audit records before another action.{' '}
+                        {canViewLimitCatalog
+                          ? 'Refresh the list; pages not displayed may contain other assignments.'
+                          : 'This session cannot load assignments; use an independently authorized source.'}{' '}
+                        A read cannot exclude a late commit or prove absence. This local lock is
+                        lost on confirmed exit or session change.
+                        {(!canViewLimitCatalog || limitReviewReady) && (
+                          <button
+                            type="button"
+                            style={smallBtn}
+                            onClick={() => {
+                              setLimitUnconfirmed(false);
+                              setLimitReviewReady(false);
+                              setLimitsError('');
+                            }}
+                          >
+                            I reviewed assignments and audit history
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {limitsError && (
+                      <div style={errBox} role="alert">
+                        {limitsError}
+                      </div>
+                    )}
+                    {limitsMsg && (
+                      <div style={successBox} role="status">
+                        {limitsMsg}
+                      </div>
+                    )}
+                    {canViewLimitCatalog && !limitsLoaded && !limitsLoading && !limitsError && (
+                      <p className="agent-sites__notice">
+                        Load assignments to review current records.
+                      </p>
+                    )}
+                    {limitsLoading && (
+                      <p className="agent-sites__notice" role="status">
+                        Loading assignments…
+                      </p>
+                    )}
+                    {canViewLimitCatalog && limitsLoaded && (
+                      <section
+                        className="agent-sites__group agent-limits__records"
+                        aria-label="Agent assignment records"
+                      >
+                        <div className="agent-sites__group-heading">
+                          <div>
+                            <p className="agent-network-eyebrow">ASSIGNMENTS</p>
+                            <h4>Current page</h4>
+                          </div>
+                        </div>
+                        <p style={smallMuted}>
+                          Page {limitPage} · {limitTotal} total assignments. A page alone does not
+                          establish that an assignment is absent.
+                        </p>
+                        {agentLimits.length === 0 ? (
+                          <div style={smallMuted}>No limit assignments on this page.</div>
+                        ) : (
+                          <ul style={compactList}>
+                            {agentLimits.map((item) => (
+                              <li key={item.id} style={compactListItem}>
+                                <span>
+                                  <code>{item.limitProfileCode}</code> ·{' '}
+                                  <span style={badge(item.isActive ? 'ACTIVE' : 'INACTIVE')}>
+                                    {item.isActive ? 'ACTIVE' : 'INACTIVE'}
+                                  </span>{' '}
+                                  · v{item.version}
+                                </span>
+                                {canAssignLimit && (
+                                  <button
+                                    type="button"
+                                    style={smallBtn}
+                                    disabled={
+                                      limitsBusy ||
+                                      limitsLoading ||
+                                      limitUnconfirmed ||
+                                      lifecycleBusy ||
+                                      lifecycleReviewBusy ||
+                                      lifecycleUnconfirmed ||
+                                      Boolean(newLimitProfileCode.trim())
+                                    }
+                                    onClick={() => void toggleAgentLimit(item)}
+                                  >
+                                    {item.isActive ? 'Deactivate limit' : 'Activate limit'}
+                                  </button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <div style={actionRow}>
+                          <button
+                            type="button"
+                            style={smallBtn}
+                            disabled={limitsBusy || limitsLoading || limitPage <= 1}
+                            onClick={() => void loadAgentLimits(selected.id, limitPage - 1)}
+                          >
+                            Previous limit page
+                          </button>
+                          <button
+                            type="button"
+                            style={smallBtn}
+                            disabled={limitsBusy || limitsLoading || !limitHasNext}
+                            onClick={() => void loadAgentLimits(selected.id, limitPage + 1)}
+                          >
+                            Next limit page
+                          </button>
+                        </div>
+                      </section>
+                    )}
+
+                    {canAssignLimit && (canViewLimitCatalog ? limitsLoaded : true) && (
+                      <form
+                        onSubmit={assignAgentLimit}
+                        className="agent-sites__form agent-limits__form"
+                        aria-label="Assign agent limit form"
+                      >
+                        <div className="agent-sites__form-heading">
+                          <p className="agent-network-eyebrow">NEW ASSIGNMENT</p>
+                          <h4>Assign a profile</h4>
+                          <p>
+                            Enter a profile code or choose one from the loaded catalogue. A
+                            submission creates an assignment for the selected Agent.
+                          </p>
+                        </div>
+                        <div className="agent-sites__fields">
+                          {canViewLimitCatalog && limitCatalogLoaded && limitCatalog.length > 0 && (
+                            <label className="agent-sites__field">
+                              <span>Choose a loaded profile (optional)</span>
+                              <select
+                                aria-label="Select catalog limit profile"
+                                value={
+                                  limitCatalog.some(
+                                    (profile) => profile.code === newLimitProfileCode,
+                                  )
+                                    ? newLimitProfileCode
+                                    : ''
+                                }
+                                onChange={(e) => setNewLimitProfileCode(e.target.value)}
                                 disabled={
                                   limitsBusy ||
                                   limitsLoading ||
                                   limitUnconfirmed ||
                                   lifecycleBusy ||
                                   lifecycleReviewBusy ||
-                                  lifecycleUnconfirmed ||
-                                  Boolean(newLimitProfileCode.trim())
+                                  lifecycleUnconfirmed
                                 }
-                                onClick={() => void toggleAgentLimit(item)}
                               >
-                                {item.isActive ? 'Deactivate limit' : 'Activate limit'}
-                              </button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <div style={actionRow}>
-                      <button
-                        type="button"
-                        style={smallBtn}
-                        disabled={limitsBusy || limitsLoading || limitPage <= 1}
-                        onClick={() => void loadAgentLimits(selected.id, limitPage - 1)}
-                      >
-                        Previous limit page
-                      </button>
-                      <button
-                        type="button"
-                        style={smallBtn}
-                        disabled={limitsBusy || limitsLoading || !limitHasNext}
-                        onClick={() => void loadAgentLimits(selected.id, limitPage + 1)}
-                      >
-                        Next limit page
-                      </button>
-                    </div>
-                  </section>
-                )}
-
-                {canAssignLimit && (canViewLimitCatalog ? limitsLoaded : true) && (
-                  <form
-                    onSubmit={assignAgentLimit}
-                    className="agent-sites__form agent-limits__form"
-                    aria-label="Assign agent limit form"
-                  >
-                    <div className="agent-sites__form-heading">
-                      <p className="agent-network-eyebrow">NEW ASSIGNMENT</p>
-                      <h4>Assign a profile</h4>
-                      <p>
-                        Enter a profile code or choose one from the loaded catalogue. A submission
-                        creates an assignment for the selected Agent.
-                      </p>
-                    </div>
-                    <div className="agent-sites__fields">
-                      {canViewLimitCatalog && limitCatalogLoaded && limitCatalog.length > 0 && (
-                        <label className="agent-sites__field">
-                          <span>Choose a loaded profile (optional)</span>
-                          <select
-                            aria-label="Select catalog limit profile"
-                            value={
-                              limitCatalog.some((profile) => profile.code === newLimitProfileCode)
-                                ? newLimitProfileCode
-                                : ''
-                            }
-                            onChange={(e) => setNewLimitProfileCode(e.target.value)}
+                                <option value="">Choose catalog profile…</option>
+                                {limitCatalog.map((profile) => (
+                                  <option key={profile.code} value={profile.code}>
+                                    {profile.code}
+                                    {profile.name ? ` — ${profile.name}` : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          )}
+                          <label className="agent-sites__field">
+                            <span>Profile code (required)</span>
+                            <input
+                              aria-label="Agent limit profile code"
+                              placeholder="Profile code (e.g. AGENT_STANDARD)"
+                              value={newLimitProfileCode}
+                              onChange={(e) => setNewLimitProfileCode(e.target.value)}
+                              disabled={
+                                limitsBusy ||
+                                limitsLoading ||
+                                limitUnconfirmed ||
+                                lifecycleBusy ||
+                                lifecycleReviewBusy ||
+                                lifecycleUnconfirmed
+                              }
+                            />
+                          </label>
+                        </div>
+                        <div className="agent-sites__actions">
+                          {canViewLimitCatalog && (
+                            <button
+                              type="button"
+                              style={smallBtn}
+                              disabled={limitCatalogLoading}
+                              onClick={() =>
+                                void loadLimitCatalog(limitCatalogLoaded ? limitCatalogPage : 1)
+                              }
+                            >
+                              {limitCatalogLoading
+                                ? 'Loading catalog…'
+                                : limitCatalogLoaded
+                                  ? 'Refresh limit catalog'
+                                  : 'Load limit catalog'}
+                            </button>
+                          )}
+                          <button
+                            type="submit"
+                            style={smallBtn}
                             disabled={
                               limitsBusy ||
                               limitsLoading ||
@@ -5185,513 +5435,420 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               lifecycleUnconfirmed
                             }
                           >
-                            <option value="">Choose catalog profile…</option>
-                            {limitCatalog.map((profile) => (
-                              <option key={profile.code} value={profile.code}>
-                                {profile.code}
-                                {profile.name ? ` — ${profile.name}` : ''}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-                      <label className="agent-sites__field">
-                        <span>Profile code (required)</span>
-                        <input
-                          aria-label="Agent limit profile code"
-                          placeholder="Profile code (e.g. AGENT_STANDARD)"
-                          value={newLimitProfileCode}
-                          onChange={(e) => setNewLimitProfileCode(e.target.value)}
-                          disabled={
-                            limitsBusy ||
-                            limitsLoading ||
-                            limitUnconfirmed ||
-                            lifecycleBusy ||
-                            lifecycleReviewBusy ||
-                            lifecycleUnconfirmed
-                          }
-                        />
-                      </label>
-                    </div>
-                    <div className="agent-sites__actions">
-                      {canViewLimitCatalog && (
-                        <button
-                          type="button"
-                          style={smallBtn}
-                          disabled={limitCatalogLoading}
-                          onClick={() =>
-                            void loadLimitCatalog(limitCatalogLoaded ? limitCatalogPage : 1)
-                          }
-                        >
-                          {limitCatalogLoading
-                            ? 'Loading catalog…'
-                            : limitCatalogLoaded
-                              ? 'Refresh limit catalog'
-                              : 'Load limit catalog'}
-                        </button>
-                      )}
-                      <button
-                        type="submit"
-                        style={smallBtn}
-                        disabled={
-                          limitsBusy ||
-                          limitsLoading ||
-                          limitUnconfirmed ||
-                          lifecycleBusy ||
-                          lifecycleReviewBusy ||
-                          lifecycleUnconfirmed
-                        }
-                      >
-                        Assign limit profile
-                      </button>
+                            Assign limit profile
+                          </button>
+                          <button
+                            type="button"
+                            style={smallBtn}
+                            disabled={
+                              limitsBusy ||
+                              limitsLoading ||
+                              limitUnconfirmed ||
+                              !newLimitProfileCode.trim()
+                            }
+                            onClick={() => {
+                              if (window.confirm('Discard the unsaved limit profile entry?'))
+                                setNewLimitProfileCode('');
+                            }}
+                          >
+                            Clear limit entry
+                          </button>
+                        </div>
+                        {limitCatalogError && (
+                          <p role="alert" className="agent-limits__catalog-error">
+                            {limitCatalogError}
+                          </p>
+                        )}
+                        {limitCatalogLoaded && (
+                          <div
+                            className="agent-limits__catalog-page"
+                            aria-label="Limit catalogue pagination"
+                          >
+                            <p>
+                              Catalogue page {limitCatalogPage} · {limitCatalogTotal} total
+                              profiles. Selection is limited to this page; entered codes remain in
+                              the field.
+                            </p>
+                            <div className="agent-sites__actions">
+                              <button
+                                type="button"
+                                style={smallBtn}
+                                disabled={limitCatalogLoading || limitCatalogPage <= 1}
+                                onClick={() => void loadLimitCatalog(limitCatalogPage - 1)}
+                              >
+                                Previous catalogue page
+                              </button>
+                              <button
+                                type="button"
+                                style={smallBtn}
+                                disabled={limitCatalogLoading || !limitCatalogHasNext}
+                                onClick={() => void loadLimitCatalog(limitCatalogPage + 1)}
+                              >
+                                Next catalogue page
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </form>
+                    )}
+                  </section>
+                )}
+              </div>
+              <div
+                className={
+                  recordTab === 'activity'
+                    ? 'agent-record-tab-panel'
+                    : 'agent-record-tab-panel agent-record-tab-panel--inactive'
+                }
+                data-record-tab-panel="activity"
+              >
+                {canViewTransactions && (
+                  <section style={card} aria-label="Agent transaction and Cash-to-Cash visibility">
+                    <div style={sectionHead}>
+                      <strong>Agent Transaction &amp; Cash-to-Cash Visibility</strong>
                       <button
                         type="button"
                         style={smallBtn}
-                        disabled={
-                          limitsBusy ||
-                          limitsLoading ||
-                          limitUnconfirmed ||
-                          !newLimitProfileCode.trim()
-                        }
-                        onClick={() => {
-                          if (window.confirm('Discard the unsaved limit profile entry?'))
-                            setNewLimitProfileCode('');
-                        }}
+                        disabled={agentHistoryLoading}
+                        onClick={() => void loadAgentTransactions(selected.id, position)}
                       >
-                        Clear limit entry
+                        {agentHistoryLoading
+                          ? 'Loading…'
+                          : agentHistoryLoaded
+                            ? 'Refresh Agent transactions'
+                            : 'Load Agent transactions'}
                       </button>
                     </div>
-                    {limitCatalogError && (
-                      <p role="alert" className="agent-limits__catalog-error">
-                        {limitCatalogError}
-                      </p>
+                    {agentHistoryError && (
+                      <div style={errBox} role="alert">
+                        {agentHistoryError}
+                      </div>
                     )}
-                    {limitCatalogLoaded && (
+                    {agentHistoryLoaded && (
                       <div
-                        className="agent-limits__catalog-page"
-                        aria-label="Limit catalogue pagination"
+                        style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}
                       >
-                        <p>
-                          Catalogue page {limitCatalogPage} · {limitCatalogTotal} total profiles.
-                          Selection is limited to this page; entered codes remain in the field.
-                        </p>
-                        <div className="agent-sites__actions">
-                          <button
-                            type="button"
-                            style={smallBtn}
-                            disabled={limitCatalogLoading || limitCatalogPage <= 1}
-                            onClick={() => void loadLimitCatalog(limitCatalogPage - 1)}
-                          >
-                            Previous catalogue page
-                          </button>
-                          <button
-                            type="button"
-                            style={smallBtn}
-                            disabled={limitCatalogLoading || !limitCatalogHasNext}
-                            onClick={() => void loadLimitCatalog(limitCatalogPage + 1)}
-                          >
-                            Next catalogue page
-                          </button>
+                        <div>
+                          <strong>Wallet transfers · first page (up to 10)</strong>
+                          {walletHistoryState === 'unavailable' ? (
+                            <div style={smallMuted}>
+                              Wallet position is unavailable; wallet transfers could not be queried.
+                            </div>
+                          ) : walletHistoryState === 'no-wallet' ? (
+                            <div style={smallMuted}>
+                              No NGN wallet was returned by the financial position read.
+                            </div>
+                          ) : walletHistoryState === 'failed' ? (
+                            <div style={smallMuted}>Wallet transfers are unavailable.</div>
+                          ) : walletTransfers.length === 0 ? (
+                            <div style={smallMuted}>
+                              No wallet transfers were returned on this page.
+                            </div>
+                          ) : (
+                            <ul style={compactList}>
+                              {walletTransfers.map((tx) => (
+                                <li key={tx.id} style={compactListItem}>
+                                  <span>
+                                    <code>{tx.reference || tx.id.slice(0, 8)}</code> ·{' '}
+                                    {tx.direction || 'TRANSFER'} ·{' '}
+                                    <strong>{formatMinor(tx.amountMinor, tx.currency)}</strong>
+                                  </span>
+                                  <span style={badge(tx.status)}>{tx.status}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+
+                        <div>
+                          <strong>Cash-to-Cash transfers · first page (up to 10)</strong>
+                          {c2cHistoryState === 'failed' ? (
+                            <div style={smallMuted}>Cash-to-Cash transfers are unavailable.</div>
+                          ) : agentC2CRows.length === 0 ? (
+                            <div style={smallMuted}>
+                              No Cash-to-Cash transfers were returned on this page.
+                            </div>
+                          ) : (
+                            <ul style={compactList}>
+                              {agentC2CRows.map((row) => (
+                                <li key={row.id} style={compactListItem}>
+                                  <span>
+                                    <code>{row.reference || row.id.slice(0, 8)}</code> ·{' '}
+                                    {row.beneficiaryPhoneMasked} ·{' '}
+                                    <strong>{formatMinor(row.principalMinor, row.currency)}</strong>
+                                    {row.redemptionMethod ? ` (${row.redemptionMethod})` : ''}
+                                  </span>
+                                  <span style={badge(row.status)}>{row.status}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
                       </div>
                     )}
-                  </form>
+                  </section>
                 )}
-              </section>
-            )}
 
-            </div>
-            <div className={recordTab === 'activity' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="activity">
-            {canViewTransactions && (
-              <section style={card} aria-label="Agent transaction and Cash-to-Cash visibility">
-                <div style={sectionHead}>
-                  <strong>Agent Transaction &amp; Cash-to-Cash Visibility</strong>
-                  <button
-                    type="button"
-                    style={smallBtn}
-                    disabled={agentHistoryLoading}
-                    onClick={() => void loadAgentTransactions(selected.id, position)}
-                  >
-                    {agentHistoryLoading
-                      ? 'Loading…'
-                      : agentHistoryLoaded
-                        ? 'Refresh Agent transactions'
-                        : 'Load Agent transactions'}
-                  </button>
-                </div>
-                {agentHistoryError && (
-                  <div style={errBox} role="alert">
-                    {agentHistoryError}
-                  </div>
+                {(canViewUnifiedHistory || unifiedHistoryRestricted) && (
+                  <section style={card} aria-label="Unified Agent history section">
+                    <AgentUnifiedHistoryPanel
+                      agentId={selected.id}
+                      canViewAgent={canView && isOperatorOrPrivilegedWorkforce}
+                      canViewTransactions={hasFn('transaction.view')}
+                    />
+                  </section>
                 )}
-                {agentHistoryLoaded && (
-                  <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div>
-                      <strong>Wallet transfers · first page (up to 10)</strong>
-                      {walletHistoryState === 'unavailable' ? (
-                        <div style={smallMuted}>
-                          Wallet position is unavailable; wallet transfers could not be queried.
-                        </div>
-                      ) : walletHistoryState === 'no-wallet' ? (
-                        <div style={smallMuted}>
-                          No NGN wallet was returned by the financial position read.
-                        </div>
-                      ) : walletHistoryState === 'failed' ? (
-                        <div style={smallMuted}>Wallet transfers are unavailable.</div>
-                      ) : walletTransfers.length === 0 ? (
-                        <div style={smallMuted}>
-                          No wallet transfers were returned on this page.
-                        </div>
-                      ) : (
-                        <ul style={compactList}>
-                          {walletTransfers.map((tx) => (
-                            <li key={tx.id} style={compactListItem}>
-                              <span>
-                                <code>{tx.reference || tx.id.slice(0, 8)}</code> ·{' '}
-                                {tx.direction || 'TRANSFER'} ·{' '}
-                                <strong>{formatMinor(tx.amountMinor, tx.currency)}</strong>
-                              </span>
-                              <span style={badge(tx.status)}>{tx.status}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    <div>
-                      <strong>Cash-to-Cash transfers · first page (up to 10)</strong>
-                      {c2cHistoryState === 'failed' ? (
-                        <div style={smallMuted}>Cash-to-Cash transfers are unavailable.</div>
-                      ) : agentC2CRows.length === 0 ? (
-                        <div style={smallMuted}>
-                          No Cash-to-Cash transfers were returned on this page.
-                        </div>
-                      ) : (
-                        <ul style={compactList}>
-                          {agentC2CRows.map((row) => (
-                            <li key={row.id} style={compactListItem}>
-                              <span>
-                                <code>{row.reference || row.id.slice(0, 8)}</code> ·{' '}
-                                {row.beneficiaryPhoneMasked} ·{' '}
-                                <strong>{formatMinor(row.principalMinor, row.currency)}</strong>
-                                {row.redemptionMethod ? ` (${row.redemptionMethod})` : ''}
-                              </span>
-                              <span style={badge(row.status)}>{row.status}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </div>
+              </div>
+              <div
+                className={
+                  recordTab === 'access'
+                    ? 'agent-record-tab-panel'
+                    : 'agent-record-tab-panel agent-record-tab-panel--inactive'
+                }
+                data-record-tab-panel="access"
+              >
+                {canManageSupport && (
+                  <AgentTransactionPinSupportPanel
+                    agentId={selected.id}
+                    canManageSupport={canManageSupport}
+                  />
                 )}
-              </section>
-            )}
-
-            {(canViewUnifiedHistory || unifiedHistoryRestricted) && (
-              <section style={card} aria-label="Unified Agent history section">
-                <AgentUnifiedHistoryPanel
-                  agentId={selected.id}
-                  canViewAgent={canView && isOperatorOrPrivilegedWorkforce}
-                  canViewTransactions={hasFn('transaction.view')}
-                />
-              </section>
-            )}
-
-            </div>
-            <div className={recordTab === 'access' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="access">
-            {canManageSupport && (
-              <AgentTransactionPinSupportPanel
-                agentId={selected.id}
-                canManageSupport={canManageSupport}
-              />
-            )}
-            </div>
+              </div>
             </div>
           </div>
         </section>
       )}
       {/* While a record is open the record is a full-page workspace; the directory is not rendered
           but its filter, sort and page state stay in this component, so returning keeps them. */}
-      {!selected && (
-      <>
-      <div id="agent-directory" tabIndex={-1} className="agent-network-directory-heading">
-        <h2 className="agent-directory-card-title">Agents</h2>
-      </div>
-      <form
-        aria-label="Search agent directory"
-        className="agent-network-filters agent-directory-search"
-        style={filters}
-        onSubmit={(event) => {
-          event.preventDefault();
-          setDirectoryFilters({
-            search: directoryDraft.search.trim(),
-            agentClassId: directoryDraft.agentClassId.trim(),
-            aggregatorId: directoryDraft.aggregatorId.trim(),
-            sort: directoryDraft.sort,
-          });
-          setPage(1);
-        }}
-      >
-        <label>
-          Search Agents{' '}
-          <input
-            maxLength={160}
-            placeholder="Business name, reference or exact Agent ID"
-            value={directoryDraft.search}
-            onChange={(event) =>
-              setDirectoryDraft({ ...directoryDraft, search: event.target.value })
-            }
-          />
-        </label>
-        <div className="agent-directory-field">
-          <label htmlFor="agent-directory-status">Status</label>
-          <select
-            id="agent-directory-status"
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value);
+      {!selected && view === 'agents' && (
+        <>
+          <form
+            aria-label="Search agent directory"
+            className="agent-network-filters agent-directory-search"
+            style={filters}
+            onSubmit={(event) => {
+              event.preventDefault();
+              setDirectoryFilters({
+                search: directoryDraft.search.trim(),
+                agentClassId: directoryDraft.agentClassId.trim(),
+                aggregatorId: directoryDraft.aggregatorId.trim(),
+                sort: directoryDraft.sort,
+              });
               setPage(1);
             }}
           >
-            <option value="">All Agent statuses</option>
-            <option value="PENDING">Pending</option>
-            <option value="ACTIVE">Active</option>
-            <option value="SUSPENDED">Suspended</option>
-            <option value="TERMINATED">Terminated</option>
-          </select>
-        </div>
-        <div className="agent-directory-field">
-          <label htmlFor="agent-directory-scope">Current scope</label>
-          <select
-            id="agent-directory-scope"
-            data-testid="agent-current-scope"
-            value="current"
-            disabled
-            aria-describedby="agent-current-scope-note"
-          >
-            <option value="current">Current scope</option>
-          </select>
-          <span id="agent-current-scope-note" className="agent-directory-scope-note">
-            Showing Agents in your authorised scope. Scope cannot be changed here; the server
-            applies your institution scope to this list.
-          </span>
-        </div>
-        <div className="agent-directory-search__actions">
-          <button type="submit" style={btn}>
-            Search agents
-          </button>
-          <button
-            type="button"
-            style={smallBtn}
-            onClick={() => {
-              setDirectoryDraft(EMPTY_DIRECTORY_FILTERS);
-              setDirectoryFilters(EMPTY_DIRECTORY_FILTERS);
-              setStatusFilter('');
-              setPage(1);
-            }}
-          >
-            Clear filters
-          </button>
-        </div>
-        {/* Advanced lookups stay available but do not compete with the primary row. */}
-        <details className="agent-directory-more">
-          <summary>More filters</summary>
-          <div className="agent-directory-more__fields">
             <label>
-              Sort agents{' '}
+              Find an agent
+              <input
+                maxLength={160}
+                placeholder="Business name, phone number or agent code"
+                value={directoryDraft.search}
+                onChange={(event) =>
+                  setDirectoryDraft({ ...directoryDraft, search: event.target.value })
+                }
+              />
+            </label>
+            <div className="agent-directory-field">
+              <label htmlFor="agent-directory-status">Status</label>
               <select
-                value={directoryDraft.sort}
-                onChange={(event) =>
-                  setDirectoryDraft({ ...directoryDraft, sort: event.target.value })
-                }
+                id="agent-directory-status"
+                value={statusFilter}
+                onChange={(event) => {
+                  setStatusFilter(event.target.value);
+                  setPage(1);
+                }}
               >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
+                <option value="">All statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="ACTIVE">Active</option>
+                <option value="SUSPENDED">Suspended</option>
+                <option value="TERMINATED">Terminated</option>
               </select>
-            </label>
-            <label>
-              Agent class ID{' '}
-              <input
-                maxLength={36}
-                value={directoryDraft.agentClassId}
-                onChange={(event) =>
-                  setDirectoryDraft({ ...directoryDraft, agentClassId: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              Aggregator ID (active assignments){' '}
-              <input
-                maxLength={36}
-                value={directoryDraft.aggregatorId}
-                placeholder="Aggregator UUID"
-                onChange={(event) =>
-                  setDirectoryDraft({ ...directoryDraft, aggregatorId: event.target.value })
-                }
-              />
-            </label>
-          </div>
-        </details>
-      </form>
+            </div>
+            <div className="agent-directory-search__actions">
+              <button type="submit" style={btn}>
+                Search
+              </button>
+              <button
+                type="button"
+                style={smallBtn}
+                onClick={() => {
+                  setDirectoryDraft(EMPTY_DIRECTORY_FILTERS);
+                  setDirectoryFilters(EMPTY_DIRECTORY_FILTERS);
+                  setStatusFilter('');
+                  setPage(1);
+                }}
+              >
+                Clear
+              </button>
+            </div>
+            {/* Advanced lookups stay available but do not compete with the primary row. */}
+            <details className="agent-directory-more">
+              <summary>More filters</summary>
+              <div className="agent-directory-more__fields">
+                <label>
+                  Sort agents{' '}
+                  <select
+                    value={directoryDraft.sort}
+                    onChange={(event) =>
+                      setDirectoryDraft({ ...directoryDraft, sort: event.target.value })
+                    }
+                  >
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                  </select>
+                </label>
+                <RecordPicker
+                  kind="agentClass"
+                  value={directoryDraft.agentClassId}
+                  onChange={(id) => setDirectoryDraft({ ...directoryDraft, agentClassId: id })}
+                />
+                <RecordPicker
+                  kind="aggregator"
+                  value={directoryDraft.aggregatorId}
+                  onChange={(id) => setDirectoryDraft({ ...directoryDraft, aggregatorId: id })}
+                />
+              </div>
+            </details>
+          </form>
 
-      {/*
+          {/*
         Three outcomes that must not be mistakable for one another: a failed read, a read that
         succeeded and returned nothing, and a read still in flight. The directory previously drew
         an empty table for a failure and said only "Loading agents…" while a page of rows stayed
         on screen.
       */}
-      {error && agents.length === 0 ? (
-        <ErrorState
-          title="Agent records could not be loaded"
-          description={error}
-          onRetry={() => void fetchAgents()}
-        />
-      ) : error ? (
-        <div style={errBox} role="alert" data-testid="agent-directory-stale">
-          {error} The agent rows below are the last confirmed read and may be out of date.
-        </div>
-      ) : null}
-      {loading && agents.length === 0 ? (
-        <LoadingState label="Loading agents…" rows={6} />
-      ) : loading ? (
-        <div style={loadingBox} role="status" aria-live="polite">
-          Refreshing agent records — the rows below are the last confirmed read.
-        </div>
-      ) : null}
-      {!loading && !error && agents.length === 0 ? (
-        <EmptyState
-          title="No agents match the current filters"
-          description="The agent read completed successfully and returned no records for this scope."
-          appliedFilters={[
-            statusFilter ? `Status: ${statusFilter}` : null,
-            directoryFilters.search ? `Search: “${directoryFilters.search}”` : null,
-            directoryFilters.agentClassId ? 'Agent class filter applied' : null,
-            directoryFilters.aggregatorId ? 'Aggregator filter applied' : null,
-          ].filter((label): label is string => Boolean(label))}
-        />
-      ) : null}
-      {error && agents.length === 0 ? null : agents.length === 0 ? null : (
-        <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
-          <table className="mn-data-table agent-network-directory-table" style={table}>
-            <thead>
-              <tr>
-                <th>Agent / business</th>
-                <th>Class</th>
-                <th>Status</th>
-                <th>
-                  <span className="mn-visually-hidden">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {agents.map((a) => (
-                <tr key={a.id}>
-                  <td style={cell}>
-                    <div data-testid={`agent-business-name-${a.id}`}>
-                      {a.businessName?.trim() ? (
-                        a.businessName
-                      ) : (
-                        /* Not recorded is stated, never guessed or borrowed from a similar row. */
-                        <span style={muted}>Not recorded</span>
-                      )}
-                    </div>
-                    <div style={muted}>
-                      <code>{a.reference}</code>
-                    </div>
-                  </td>
-                  <td style={cell}>
-                    {(() => {
-                      if (!a.agentClassId) return '—';
-                      const matched = classCatalog.find((c) => c.id === a.agentClassId);
-                      if (matched)
-                        return (
-                          <span>
-                            <span data-testid={`agent-class-name-${a.id}`}>{matched.name}</span>
-                            {/* Technical class code: operator-facing diagnostics only, never the class column. */}
-                            <details style={muted}>
-                              <summary>Diagnostics</summary>
-                              <span>Class code: </span>
-                              <code data-testid={`agent-class-code-${a.id}`}>{matched.code}</code>
-                            </details>
-                          </span>
-                        );
-                      // Unresolved on purpose: showing a name we cannot verify would be a guess.
-                      // The technical ID stays in diagnostics, never in the class column.
-                      return (
-                        <span>
-                          <span style={muted}>Class details unavailable</span>
-                          <details style={muted}>
-                            <summary>Diagnostics</summary>
-                            <code data-testid={`agent-class-id-${a.id}`}>{a.agentClassId}</code>
-                          </details>
-                        </span>
-                      );
-                    })()}
-                  </td>
-                  <td style={cell}>
-                    <span style={badge(a.status)}>{a.status}</span>
-                  </td>
-                  <td style={cell}>
-                    <button
-                      type="button"
-                      disabled={agentBusy || (selectedAgentId.current === a.id && detailGuard)}
-                      onClick={() => void openDetail(a)}
-                      style={smallBtn}
-                    >
-                      Open Agent
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollRegion>
+          {error && agents.length === 0 ? (
+            <ErrorState
+              title="Agent records could not be loaded"
+              description={error}
+              onRetry={() => void fetchAgents()}
+            />
+          ) : error ? (
+            <div style={errBox} role="alert" data-testid="agent-directory-stale">
+              {error} The agent rows below are the last confirmed read and may be out of date.
+            </div>
+          ) : null}
+          {loading && agents.length === 0 ? (
+            <LoadingState label="Loading agents…" rows={6} />
+          ) : loading ? (
+            <div style={loadingBox} role="status" aria-live="polite">
+              Refreshing agent records — the rows below are the last confirmed read.
+            </div>
+          ) : null}
+          {!loading && !error && agents.length === 0 ? (
+            <EmptyState
+              title={statusFilter || directoryFilters.search ? 'No agent found' : 'No agents yet'}
+              description={
+                statusFilter || directoryFilters.search
+                  ? 'Check the name, phone number or agent code.'
+                  : 'Register the first agent with the button above.'
+              }
+            />
+          ) : null}
+          {error && agents.length === 0 ? null : agents.length === 0 ? null : (
+            <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
+              <table className="mn-data-table agent-network-directory-table" style={table}>
+                <thead>
+                  <tr>
+                    <th>Agent</th>
+                    <th>Class</th>
+                    <th>Status</th>
+                    <th>
+                      <span className="mn-visually-hidden">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {agents.map((a) => (
+                    <tr key={a.id}>
+                      <td style={cell}>
+                        <div data-testid={`agent-business-name-${a.id}`}>
+                          {a.businessName?.trim() ? (
+                            a.businessName
+                          ) : (
+                            /* Not recorded is stated, never guessed or borrowed from a similar row. */
+                            <span style={muted}>Not recorded</span>
+                          )}
+                        </div>
+                        <div style={muted}>
+                          <code>{a.reference}</code>
+                        </div>
+                      </td>
+                      <td style={cell}>
+                        {(() => {
+                          if (!a.agentClassId) return '—';
+                          const matched = classCatalog.find((c) => c.id === a.agentClassId);
+                          if (matched)
+                            return (
+                              <span>
+                                <span data-testid={`agent-class-name-${a.id}`}>{matched.name}</span>
+                                {/* Technical class code: operator-facing diagnostics only, never the class column. */}
+                                <details style={muted}>
+                                  <summary>Diagnostics</summary>
+                                  <span>Class code: </span>
+                                  <code data-testid={`agent-class-code-${a.id}`}>
+                                    {matched.code}
+                                  </code>
+                                </details>
+                              </span>
+                            );
+                          // Unresolved on purpose: showing a name we cannot verify would be a guess.
+                          // The technical ID stays in diagnostics, never in the class column.
+                          return (
+                            <span>
+                              <span style={muted}>Class details unavailable</span>
+                              <details style={muted}>
+                                <summary>Diagnostics</summary>
+                                <code data-testid={`agent-class-id-${a.id}`}>{a.agentClassId}</code>
+                              </details>
+                            </span>
+                          );
+                        })()}
+                      </td>
+                      <td style={cell}>
+                        <span style={badge(a.status)}>{a.status}</span>
+                      </td>
+                      <td style={cell}>
+                        <button
+                          type="button"
+                          disabled={agentBusy || (selectedAgentId.current === a.id && detailGuard)}
+                          onClick={() => void openDetail(a)}
+                          style={smallBtn}
+                        >
+                          Open Agent
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollRegion>
+          )}
+          {!loading && !error && (
+            <div style={pager}>
+              {total} {total === 1 ? 'agent' : 'agents'} · Page {page}{' '}
+              <button
+                type="button"
+                disabled={loading || page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                style={smallBtn}
+              >
+                Prev
+              </button>{' '}
+              <button
+                type="button"
+                disabled={loading || !hasNextPage}
+                onClick={() => setPage((p) => p + 1)}
+                style={smallBtn}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
       )}
-      {!loading && !error && (
-        <div style={pager}>
-          Total: {total} — Page {page}{' '}
-          <button
-            type="button"
-            disabled={loading || page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            style={smallBtn}
-          >
-            Prev
-          </button>{' '}
-          <button
-            type="button"
-            disabled={loading || !hasNextPage}
-            onClick={() => setPage((p) => p + 1)}
-            style={smallBtn}
-          >
-            Next
-          </button>
-        </div>
-      )}
-
-      <div className="agent-directory-footer" style={filters}>
-        <button type="button" onClick={() => void fetchAgents()} style={btn} disabled={loading}>
-          Refresh
-        </button>
-        {canReviewApplications && (
-          <button
-            type="button"
-            style={successBtn}
-            disabled={!canChangeApplications || onboardingOpen || Boolean(applicationBusyId)}
-            onClick={() => {
-              startNewApplication();
-              // Same gate as the applications section; the form opens there, so bring it into view.
-              document.getElementById('agent-applications')?.scrollIntoView?.({ block: 'start' });
-            }}
-          >
-            New onboarding application
-          </button>
-        )}
-      </div>
-
-      </>
-      )}
-      {canReviewApplications && (
+      {canReviewApplications && (view === 'applications' || onboardingOpen) && !selected && (
         <section
           id="agent-applications"
           className="agent-network-section"
@@ -5699,13 +5856,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         >
           <div style={sectionHead}>
             <div>
-              <p className="agent-network-eyebrow">ONBOARDING &amp; REVIEW</p>
-              <h3 style={h3}>Agent Onboarding Applications</h3>
-              <p style={smallMuted}>
-                Create and edit workforce-assisted <code>DRAFT</code> applications, submit drafts,
-                review submitted applications, record approval/rejection decisions, and activate
-                approved Ordinary Agents.
-              </p>
+              <h2>Applications</h2>
             </div>
             <div style={actionRow}>
               {applicationsLoaded && (
@@ -5715,497 +5866,58 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   onChange={(e) => setApplicationStatusFilter(e.target.value)}
                   style={inlineInput}
                 >
-                  <option value="">All application states</option>
-                  <option value="DRAFT">DRAFT</option>
-                  <option value="SUBMITTED">SUBMITTED</option>
-                  <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-                  <option value="APPROVED">APPROVED</option>
-                  <option value="REJECTED">REJECTED</option>
+                  <option value="">All applications</option>
+                  <option value="DRAFT">Drafts</option>
+                  <option value="SUBMITTED">Waiting for review</option>
+                  <option value="UNDER_REVIEW">Being reviewed</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="REJECTED">Rejected</option>
                 </select>
               )}
-              <button
-                type="button"
-                style={successBtn}
-                disabled={
-                  !canChangeApplications ||
-                  onboardingBusy ||
-                  onboardingOpen ||
-                  Boolean(applicationBusyId) ||
-                  applicationsLoading ||
-                  applicationsNeedRefresh
-                }
-                onClick={startNewApplication}
-              >
-                New Agent Application
-              </button>
               <button
                 type="button"
                 style={btn}
                 disabled={applicationsLoading}
                 onClick={() => void loadApplications()}
               >
-                {applicationsLoading
-                  ? 'Loading…'
-                  : applicationsLoaded
-                    ? 'Refresh applications'
-                    : 'Load applications'}
+                {applicationsLoading ? 'Loading…' : 'Refresh'}
               </button>
             </div>
           </div>
 
           {onboardingOpen && (
-            <form
-              onSubmit={submitApplicationFromEditor}
-              style={{ ...card, marginTop: 12 }}
-              aria-label="Agent application onboarding form"
-            >
-              <ol
-                className="agent-onboarding-steps"
-                aria-label="Onboarding steps"
-                data-testid="agent-onboarding-steps"
-              >
-                {[
-                  'Prepare application',
-                  'Independent review',
-                  'Activate',
-                  'Saved Agent',
-                ].map((label, index) => (
-                  <li
-                    key={label}
-                    className={
-                      index === 0
-                        ? 'agent-onboarding-steps__item agent-onboarding-steps__item--current'
-                        : 'agent-onboarding-steps__item'
-                    }
-                    aria-current={index === 0 ? 'step' : undefined}
-                  >
-                    <span className="agent-onboarding-steps__num">{index + 1}</span>
-                    {label}
-                  </li>
-                ))}
-              </ol>
-              <p className="agent-onboarding-steps__note" data-testid="agent-onboarding-saved-first">
-                <strong>Saved draft first.</strong> Record the application, then submit its
-                actual version for review.
-              </p>
-              <div className="agent-onboarding-body">
-              <div className="agent-onboarding-main">
-              <div style={sectionHead}>
-                <strong>
-                  {editingDraftId
-                    ? `Edit Draft Application — ${editingDraftRef || editingDraftId}${editingDraftVersion != null ? ` (v${editingDraftVersion})` : ''}`
-                    : 'New Agent Onboarding Application (DRAFT → SUBMITTED)'}
-                </strong>
-                <button
-                  type="button"
-                  style={smallBtn}
-                  ref={cancelApplicationRef}
-                  disabled={onboardingBusy}
-                  onClick={() => {
-                    if (
-                      JSON.stringify(applicationForm) !==
-                        JSON.stringify(applicationBaseline.current) ||
-                      onboardingUnconfirmed
-                    ) {
-                      setConfirmDiscardApplication(true);
-                    } else {
-                      setOnboardingOpen(false);
-                    }
-                  }}
-                >
-                  Cancel
-                </button>
-              </div>
-              {confirmDiscardApplication && (
-                <div role="group" aria-label="Discard application changes" style={errBox}>
-                  <p>
-                    Discard the local changes? Saved drafts remain in the queue. If the last outcome
-                    was unconfirmed, refresh and inspect the queue before retrying.
-                  </p>
-                  <button
-                    ref={keepEditingRef}
-                    type="button"
-                    style={btn}
-                    onClick={() => {
-                      setConfirmDiscardApplication(false);
-                      cancelApplicationRef.current?.focus();
-                    }}
-                  >
-                    Keep editing
-                  </button>{' '}
-                  <button
-                    type="button"
-                    style={btn}
-                    onClick={() => {
-                      setConfirmDiscardApplication(false);
-                      setOnboardingOpen(false);
-                      setEditingDraftId(null);
-                      setEditingDraftRef(null);
-                      setEditingDraftVersion(undefined);
-                      setOnboardingError('');
-                    }}
-                  >
-                    Discard changes
-                  </button>
-                </div>
-              )}
-              <fieldset
-                disabled={onboardingBusy || confirmDiscardApplication}
-                className="agent-network-form-fields"
-              >
-                <p style={{ ...smallMuted, marginTop: 4, marginBottom: 10 }}>
-                  Save an editable <code>DRAFT</code> at any time or submit directly into the{' '}
-                  <code>SUBMITTED</code> review queue. Applicant reference becomes the canonical
-                  Agent reference upon approval.
-                </p>
-
-                {onboardingError && (
-                  <div style={errBox} role="alert">
-                    {onboardingError}
-                  </div>
-                )}
-
-                <div style={formGrid}>
-                  <label style={formFieldLabel}>
-                    Applicant reference (canonical Agent ref)
-                    <input
-                      aria-label="Applicant reference"
-                      placeholder="e.g. AGT-ABJ-001"
-                      value={applicationForm.applicantReference}
-                      readOnly={Boolean(editingDraftId)}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({
-                          ...cur,
-                          applicantReference: e.target.value,
-                        }))
-                      }
-                      style={{
-                        ...inlineInput,
-                        background: editingDraftId ? 'var(--mn-surface-sunken, #eef3f0)' : '#fff',
-                      }}
-                      disabled={onboardingBusy}
-                      maxLength={160}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Agent Class
-                    {activeClassOptions.length > 0 ? (
-                      <>
-                        <select
-                          aria-label="Application Agent class"
-                          value={applicationForm.agentClassId}
-                          onChange={(e) =>
-                            setApplicationForm((cur) => ({ ...cur, agentClassId: e.target.value }))
-                          }
-                          style={inlineInput}
-                          disabled={onboardingBusy}
-                        >
-                          <option value="">Select active Agent Class…</option>
-                          {activeClassOptions.map((cls) => (
-                            <option key={cls.id} value={cls.id}>
-                              {cls.name} ({cls.code})
-                              {/*
-                                A "default" suffix appears ONLY for a class a policy/configuration
-                                record appoints. The oldest active class gets no label: it is not
-                                more approved than its siblings, and implying otherwise is how an
-                                operator accepts services, fees, commissions and limits they never
-                                reviewed.
-                              */}
-                              {cls.id === selectedDefaultClassId ? ' — approved default' : ''}
-                            </option>
-                          ))}
-                        </select>
-                        <span style={smallMuted} data-testid="onboarding-class-provenance">
-                          {/*
-                            Only claim a "default" when one actually exists AND this is that class.
-                            With no policy/configuration record there is no default at all, so an
-                            empty selector must not read as "pre-filled".
-                          */}
-                          {applicationForm.agentClassId === ''
-                            ? 'No class selected'
-                            : selectedDefaultClassId !== '' &&
-                                applicationForm.agentClassId === selectedDefaultClassId
-                              ? 'Pre-filled with the approved default class'
-                              : 'Explicitly selected by you'}
-                          {applicationForm.agentClassId
-                            ? ` — ${selectedOnboardingClass ? `${selectedOnboardingClass.name} (${selectedOnboardingClass.code})` : applicationForm.agentClassId}. That class decides which services this Agent will be permitted to perform, and which fees, commissions and limits apply.`
-                            : ' — choose the class this Agent will operate under. No default is applied.'}
-                        </span>
-                        {applicationForm.agentClassId === '' ? (
-                          <span
-                            style={smallMuted}
-                            role="status"
-                            data-testid="onboarding-class-required"
-                          >
-                            {classOnboardingDefault?.approvedDefaultBasis ??
-                              'No approved Agent class default exists: no policy or configuration record appoints one. Select a class explicitly.'}
-                          </span>
-                        ) : null}
-                      </>
-                    ) : (
-                      <input
-                        aria-label="Application Agent class reference"
-                        placeholder={
-                          classCatalogLoading
-                            ? 'Loading Agent classes…'
-                            : 'Active Agent Class code or reference'
-                        }
-                        value={applicationForm.agentClassReference || applicationForm.agentClassId}
-                        onChange={(e) =>
-                          setApplicationForm((cur) => ({
-                            ...cur,
-                            agentClassReference: e.target.value,
-                          }))
-                        }
-                        style={inlineInput}
-                        disabled={onboardingBusy}
-                      />
-                    )}
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Business / trading name
-                    <input
-                      aria-label="Business name"
-                      placeholder="Registered or trading business name"
-                      value={applicationForm.businessName}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, businessName: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                      maxLength={320}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Contact email
-                    <input
-                      aria-label="Contact email"
-                      type="email"
-                      placeholder="applicant@example.com"
-                      value={applicationForm.contactEmail}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, contactEmail: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                      maxLength={320}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Principal contact name
-                    <input
-                      aria-label="Principal contact name"
-                      placeholder="Full name of applicant / proprietor"
-                      value={applicationForm.contactPersonName}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, contactPersonName: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Contact phone
-                    <input
-                      aria-label="Contact phone"
-                      placeholder="e.g. +2348012345678"
-                      value={applicationForm.contactPhone}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, contactPhone: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Operating address
-                    <input
-                      aria-label="Operating address"
-                      placeholder="Primary shop / desk street address"
-                      value={applicationForm.businessAddress}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, businessAddress: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Operating city
-                    <input
-                      aria-label="Operating city"
-                      placeholder="City (optional)"
-                      value={applicationForm.city}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, city: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Operating state
-                    <input
-                      aria-label="Operating state"
-                      placeholder="State (optional)"
-                      value={applicationForm.state}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, state: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    CAC / registration reference (optional)
-                    <input
-                      aria-label="Registration reference"
-                      placeholder="e.g. RC-123456"
-                      value={applicationForm.registrationNumber}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({
-                          ...cur,
-                          registrationNumber: e.target.value,
-                        }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Primary KYC / evidence reference
-                    <input
-                      aria-label="Primary evidence reference"
-                      placeholder="Verified ID / dossier reference"
-                      value={applicationForm.kycDocumentReference}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({
-                          ...cur,
-                          kycDocumentReference: e.target.value,
-                        }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Verification notes (optional)
-                    <input
-                      aria-label="Verification notes"
-                      placeholder="Field verification or compliance notes"
-                      value={applicationForm.notes}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, notes: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-                </div>
-
-                {requiredInfoKeys.length > 0 && (
-                  <div style={{ marginTop: 10 }}>
-                    <strong style={{ fontSize: 12 }}>
-                      Class-Required Applicant Information ({selectedOnboardingClass?.code})
-                    </strong>
-                    <div style={{ ...formGrid, marginTop: 6 }}>
-                      {requiredInfoKeys.map((infoKey) => (
-                        <label key={infoKey} style={formFieldLabel}>
-                          {infoKey}
-                          <input
-                            aria-label={`Required info: ${infoKey}`}
-                            placeholder={`Enter ${infoKey}`}
-                            value={applicationForm.classInformation[infoKey] || ''}
-                            onChange={(e) =>
-                              setApplicationForm((cur) => ({
-                                ...cur,
-                                classInformation: {
-                                  ...cur.classInformation,
-                                  [infoKey]: e.target.value,
-                                },
-                              }))
-                            }
-                            style={inlineInput}
-                            disabled={onboardingBusy}
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {requiredDocKeys.length > 0 && (
-                  <div style={{ marginTop: 10 }}>
-                    <strong style={{ fontSize: 12 }}>
-                      Class-Required Evidence References ({selectedOnboardingClass?.code})
-                    </strong>
-                    <div style={{ ...formGrid, marginTop: 6 }}>
-                      {requiredDocKeys.map((docKey) => (
-                        <label key={docKey} style={formFieldLabel}>
-                          {docKey}
-                          <input
-                            aria-label={`Required evidence: ${docKey}`}
-                            placeholder={`Document reference for ${docKey}`}
-                            value={applicationForm.documentEvidence[docKey] || ''}
-                            onChange={(e) =>
-                              setApplicationForm((cur) => ({
-                                ...cur,
-                                documentEvidence: {
-                                  ...cur.documentEvidence,
-                                  [docKey]: e.target.value,
-                                },
-                              }))
-                            }
-                            style={inlineInput}
-                            disabled={onboardingBusy}
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div style={{ ...actionRow, marginTop: 12 }}>
-                  <button
-                    type="button"
-                    style={btn}
-                    disabled={onboardingBusy || onboardingUnconfirmed}
-                    onClick={() => void saveApplicationDraft()}
-                  >
-                    {onboardingBusy ? 'Saving…' : 'Save draft'}
-                  </button>
-                  <button
-                    type="submit"
-                    style={successBtn}
-                    disabled={onboardingBusy || onboardingUnconfirmed}
-                  >
-                    {onboardingBusy ? 'Submitting…' : 'Submit application for review'}
-                  </button>
-                </div>
-              </fieldset>
-              </div>
-              <aside className="agent-onboarding-context" aria-label="Application context" data-testid="agent-onboarding-context">
-                <h3>Application context</h3>
-                <dl>
-                  <div><dt>Applicant</dt><dd>{applicationForm.contactPersonName || 'Not entered'}</dd></div>
-                  <div><dt>Application</dt><dd>{editingDraftRef || 'Not saved yet'}</dd></div>
-                  <div><dt>State</dt><dd>{editingDraftId ? 'Draft' : 'Not saved'}</dd></div>
-                  <div><dt>Operational wallet</dt><dd>Not activated</dd></div>
-                </dl>
-              </aside>
-              </div>
-            </form>
+            <AgentApplicationWizard
+              form={applicationForm}
+              onChange={(change) => setApplicationForm((cur) => ({ ...cur, ...change }))}
+              classes={activeClassOptions}
+              classesLoading={classCatalogLoading}
+              requiredInfo={requiredInfoKeys}
+              requiredDocs={requiredDocKeys}
+              savedReference={editingDraftId ? editingDraftRef || editingDraftId : null}
+              busy={onboardingBusy}
+              locked={onboardingUnconfirmed}
+              error={onboardingError}
+              confirmingExit={confirmDiscardApplication}
+              onSave={() => void saveApplicationDraft()}
+              onSubmit={(event) => void submitApplicationFromEditor(event)}
+              onClose={() => {
+                if (
+                  JSON.stringify(applicationForm) !== JSON.stringify(applicationBaseline.current) ||
+                  onboardingUnconfirmed
+                )
+                  setConfirmDiscardApplication(true);
+                else setOnboardingOpen(false);
+              }}
+              onKeepEditing={() => setConfirmDiscardApplication(false)}
+              onDiscard={() => {
+                setConfirmDiscardApplication(false);
+                setOnboardingOpen(false);
+                setEditingDraftId(null);
+                setEditingDraftRef(null);
+                setEditingDraftVersion(undefined);
+                setOnboardingError('');
+              }}
+            />
           )}
 
           {applicationsError && (
@@ -6213,17 +5925,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               {applicationsError}
             </div>
           )}
-          {applicationsLoading && (
-            <p role="status">
-              Refreshing the application queue; actions are unavailable until the read completes.
-            </p>
-          )}
+          {applicationsLoading && <p role="status">Loading applications…</p>}
           {applicationsReviewPending && (
             <div style={boundaryBox} role="status">
-              <strong>Application review required.</strong> The last outcome is unconfirmed or
-              conflicted. Refresh the queue and independently inspect the application and available
-              audit history before another action. A missing record or fresh read cannot exclude a
-              late commit, and this local lock is lost on confirmed exit or session change.
+              <strong>Please check this application.</strong> We could not confirm that the last
+              step was saved. Refresh the list and look at the application before trying again.
               {applicationsReviewReady && (
                 <button
                   type="button"
@@ -6232,7 +5938,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     if (
                       onboardingOpen &&
                       !window.confirm(
-                        'Acknowledge review and discard the local application editor? Copy any needed entries before continuing.',
+                        'Close the form you were editing? Anything not saved will be lost.',
                       )
                     )
                       return;
@@ -6250,7 +5956,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     setApplicationsError('');
                   }}
                 >
-                  I reviewed the application and audit history
+                  I have checked it
                 </button>
               )}
             </div>
@@ -6266,17 +5972,17 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 applicationStatusFilter ? a.status === applicationStatusFilter : true,
               );
               return visibleApps.length === 0 ? (
-                <div style={empty}>No Agent onboarding applications found.</div>
+                <div style={empty}>No applications here yet.</div>
               ) : (
                 <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
                   <table className="mn-data-table" style={table}>
                     <thead>
                       <tr>
-                        <th>Reference</th>
-                        <th>Business / Applicant</th>
+                        <th>Business</th>
                         <th>Class</th>
+                        <th>Date</th>
                         <th>Status</th>
-                        <th>Actions</th>
+                        <th>What to do</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -6314,32 +6020,22 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                            */
                           <tr key={app.id} data-testid={`application-row-${app.id}`}>
                             <td style={cell}>
-                              <strong>{app.reference}</strong>
-                              {app.agentId && (
-                                <div style={smallMuted}>
-                                  Agent: <code>{app.agentId}</code>
-                                  {app.linkedAgentStatus && (
-                                    <div>Linked Agent: {app.linkedAgentStatus}</div>
-                                  )}
-                                </div>
-                              )}
-                            </td>
-                            <td style={cell}>
-                              {app.businessName || app.applicantReference}
-                              {app.contactEmail && <div style={smallMuted}>{app.contactEmail}</div>}
+                              <strong>{app.businessName || 'No business name yet'}</strong>
+                              <div style={smallMuted}>
+                                {[app.applicantReference, app.contactEmail]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
                               {app.rejectionReason && (
-                                <div style={smallMuted}>Rejected: {app.rejectionReason}</div>
+                                <div style={smallMuted}>Reason: {app.rejectionReason}</div>
                               )}
                             </td>
+                            <td style={cell}>{matchedClass?.name ?? 'Not chosen'}</td>
+                            <td style={cell}>{lagosDateTime(app.submittedAt ?? app.createdAt)}</td>
                             <td style={cell}>
-                              {matchedClass ? (
-                                `${matchedClass.name} (${matchedClass.code})`
-                              ) : (
-                                <code>{app.agentClassId}</code>
-                              )}
-                            </td>
-                            <td style={cell}>
-                              <span style={badge(app.status)}>{app.status}</span>
+                              <span className={`th-status th-tone--${movementTone(app.status)}`}>
+                                {APPLICATION_WORDS[app.status] ?? plainWords(app.status)}
+                              </span>
                             </td>
                             <td style={cell}>
                               <div style={actionRow}>
@@ -6349,7 +6045,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   disabled={inspectAppLoading}
                                   onClick={() => void inspectApplication(app.id)}
                                 >
-                                  Inspect details
+                                  View
                                 </button>
                                 {isDraft && (
                                   <>
@@ -6364,7 +6060,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       }
                                       onClick={() => void openDraftEditor(app)}
                                     >
-                                      Edit draft
+                                      Continue
                                     </button>
                                     <button
                                       type="button"
@@ -6377,7 +6073,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       }
                                       onClick={() => void submitDraftFromQueue(app)}
                                     >
-                                      Submit draft
+                                      Submit
                                     </button>
                                   </>
                                 )}
@@ -6388,14 +6084,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     disabled={busy}
                                     onClick={() => void handleApplicationAction(app, 'review')}
                                   >
-                                    Mark under review
+                                    Start review
                                   </button>
                                 )}
                                 {selfSubmitted && (
                                   <p style={smallMuted} data-testid="application-sod-blocked">
-                                    You submitted this application, so you cannot approve it.
-                                    Separation of duties requires a different operator holding
-                                    review permission to decide it.
+                                    You submitted this one, so another person must approve it.
                                   </p>
                                 )}
                                 {canDecideThisRow && (
@@ -6410,7 +6104,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     </button>
                                     <input
                                       aria-label={`Rejection reason for ${app.reference}`}
-                                      placeholder="Rejection reason"
+                                      placeholder="Reason, if rejecting"
                                       value={rejectReasons[app.id] || ''}
                                       onChange={(e) =>
                                         setRejectReasons((cur) => ({
@@ -6453,7 +6147,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       disabled={busy}
                                       onClick={() => void handleApplicationAction(app, 'activate')}
                                     >
-                                      Activate agent
+                                      Activate
                                     </button>
                                   </>
                                 )}
@@ -6497,10 +6191,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               const authorityText: Record<string, string> = {
                 DRAFT: 'Not yet submitted. Submit the saved draft for review.',
                 SUBMITTED: 'Awaiting independent review by an operator other than the submitter.',
-                UNDER_REVIEW:
-                  'Under review. Decide as an operator other than the submitter.',
-                APPROVED:
-                  'Approved. Activation is a separate step and creates the Agent.',
+                UNDER_REVIEW: 'Under review. Decide as an operator other than the submitter.',
+                APPROVED: 'Approved. Activation is a separate step and creates the Agent.',
                 REJECTED: 'Rejected. The rejection reason is recorded on the application.',
               };
               /*
@@ -6515,7 +6207,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               const activatable =
                 app.status === 'APPROVED' && (!app.agentId || linkedStatus === 'PENDING');
               const linkedToAgent = !!app.agentId && !activatable;
-              const activatedHere = activationResult?.applicationId === app.id ? activationResult : null;
+              const activatedHere =
+                activationResult?.applicationId === app.id ? activationResult : null;
               return (
                 <section
                   style={{ ...card, marginTop: 12 }}
@@ -6550,9 +6243,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         <div>
                           <dt>Requested class</dt>
                           <dd>
-                            {detailClass
-                              ? `${detailClass.name} (${detailClass.code})`
-                              : <code>{app.agentClassId}</code>}
+                            {detailClass ? (
+                              `${detailClass.name} (${detailClass.code})`
+                            ) : (
+                              <code>{app.agentClassId}</code>
+                            )}
                           </dd>
                         </div>
                         <div>
@@ -6683,8 +6378,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               <div className="agent-review-callout" role="note">
                                 <strong>Activation creates the operational result</strong>
                                 <p>
-                                  Use the real activation response. An expired or changed application
-                                  cannot be silently substituted.
+                                  Use the real activation response. An expired or changed
+                                  application cannot be silently substituted.
                                 </p>
                               </div>
                               <AgentOnboardingPreActivationPanel

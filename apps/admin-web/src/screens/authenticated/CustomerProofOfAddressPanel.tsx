@@ -215,9 +215,10 @@ function isOptionalText(value: unknown): boolean {
 }
 function isVerifiedDateValue(value: unknown): value is string {
   if (typeof value !== 'string') return false;
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
-    value,
-  );
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
+      value,
+    );
   if (!match) return false;
   const [, year, month, day] = match;
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
@@ -243,16 +244,16 @@ export function validProofOfAddressCapabilities(value: unknown): boolean {
   return Boolean(
     (value.maxUploadBytes === undefined ||
       (Number.isSafeInteger(value.maxUploadBytes) && (value.maxUploadBytes as number) >= 0)) &&
-      (!value.enabled ||
-        (Number.isSafeInteger(value.maxUploadBytes) && (value.maxUploadBytes as number) > 0)) &&
-      (value.allowedMimeTypes === undefined ||
-        (Array.isArray(value.allowedMimeTypes) &&
-          value.allowedMimeTypes.length > 0 &&
-          new Set(value.allowedMimeTypes).size === value.allowedMimeTypes.length &&
-          value.allowedMimeTypes.every(
-            (mime) => typeof mime === 'string' && /^[-\w.+]+\/[-\w.+]+$/.test(mime),
-          ))) &&
-      flags.every((flag) => value[flag] === undefined || typeof value[flag] === 'boolean'),
+    (!value.enabled ||
+      (Number.isSafeInteger(value.maxUploadBytes) && (value.maxUploadBytes as number) > 0)) &&
+    (value.allowedMimeTypes === undefined ||
+      (Array.isArray(value.allowedMimeTypes) &&
+        value.allowedMimeTypes.length > 0 &&
+        new Set(value.allowedMimeTypes).size === value.allowedMimeTypes.length &&
+        value.allowedMimeTypes.every(
+          (mime) => typeof mime === 'string' && /^[-\w.+]+\/[-\w.+]+$/.test(mime),
+        ))) &&
+    flags.every((flag) => value[flag] === undefined || typeof value[flag] === 'boolean'),
   );
 }
 
@@ -261,23 +262,22 @@ export function validProofOfAddressAddresses(value: unknown, customerId: string)
   const records = value as Array<Record<string, unknown>>;
   return Boolean(
     new Set(records.map((record) => record.id)).size === records.length &&
-      records.filter((record) => record.isPrimary === true && record.deletedAt == null).length <=
-        1 &&
-      records.every(
-        (record) =>
-          (!('customerId' in record) || record.customerId === customerId) &&
-          isToken(record.id) &&
-          ['RESIDENTIAL', 'BUSINESS', 'MAILING'].includes(record.type as string) &&
-          isNonBlankText(record.lineOne) &&
-          isOptionalText(record.lineTwo) &&
-          isNonBlankText(record.city) &&
-          isNonBlankText(record.state) &&
-          typeof record.country === 'string' &&
-          /^[A-Za-z]{2,3}$/.test(record.country) &&
-          isOptionalText(record.postalCode) &&
-          typeof record.isPrimary === 'boolean' &&
-          isOptionalDate(record.deletedAt),
-      ),
+    records.filter((record) => record.isPrimary === true && record.deletedAt == null).length <= 1 &&
+    records.every(
+      (record) =>
+        (!('customerId' in record) || record.customerId === customerId) &&
+        isToken(record.id) &&
+        ['RESIDENTIAL', 'BUSINESS', 'MAILING'].includes(record.type as string) &&
+        isNonBlankText(record.lineOne) &&
+        isOptionalText(record.lineTwo) &&
+        isNonBlankText(record.city) &&
+        isNonBlankText(record.state) &&
+        typeof record.country === 'string' &&
+        /^[A-Za-z]{2,3}$/.test(record.country) &&
+        isOptionalText(record.postalCode) &&
+        typeof record.isPrimary === 'boolean' &&
+        isOptionalDate(record.deletedAt),
+    ),
   );
 }
 
@@ -290,44 +290,43 @@ export function isDocumentPage(
   const items = value.items as unknown as Array<Record<string, unknown>>;
   return Boolean(
     value.page === page &&
-      value.limit === PAGE_SIZE &&
-      Number.isSafeInteger(value.total) &&
-      value.total >= items.length &&
-      items.length <= PAGE_SIZE &&
-      items.every(isPlainRecord) &&
-      new Set(items.map((document) => document.id)).size === items.length &&
-      items.every(
-        (document) =>
-          isToken(document.id) &&
-          isToken(document.submissionGroupId) &&
-          Number.isSafeInteger(document.revisionNumber) &&
-          (document.revisionNumber as number) > 0 &&
-          (document.supersedesSubmissionId == null ||
-            (isToken(document.supersedesSubmissionId) &&
-              document.supersedesSubmissionId !== document.id)) &&
-          document.customerId === customerId &&
-          isToken(document.residentialAddressId) &&
-          isToken(document.category) &&
-          isToken(document.documentType) &&
-          isOptionalText(document.issuerName) &&
-          isOptionalDate(document.documentDate) &&
-          isToken(document.reviewStatus) &&
-          ['AVAILABLE', 'QUARANTINED', 'SUPERSEDED', 'WITHDRAWN', 'ARCHIVED'].includes(
-            document.documentStatus as string,
-          ) &&
-          isOptionalText(document.scannerResult) &&
-          isOptionalText(document.originalFileName) &&
-          isOptionalText(document.detectedMimeType) &&
-          (document.fileSizeBytes == null ||
-            (typeof document.fileSizeBytes === 'string' &&
-              /^\d+$/.test(document.fileSizeBytes))) &&
-          isOptionalDate(document.uploadedAt) &&
-          isOptionalDate(document.withdrawnAt) &&
-          isOptionalDate(document.archivedAt) &&
-          isVerifiedDateValue(document.createdAt) &&
-          isVerifiedDateValue(document.updatedAt) &&
-          Date.parse(document.createdAt as string) <= Date.parse(document.updatedAt as string),
-      ),
+    value.limit === PAGE_SIZE &&
+    Number.isSafeInteger(value.total) &&
+    value.total >= items.length &&
+    items.length <= PAGE_SIZE &&
+    items.every(isPlainRecord) &&
+    new Set(items.map((document) => document.id)).size === items.length &&
+    items.every(
+      (document) =>
+        isToken(document.id) &&
+        isToken(document.submissionGroupId) &&
+        Number.isSafeInteger(document.revisionNumber) &&
+        (document.revisionNumber as number) > 0 &&
+        (document.supersedesSubmissionId == null ||
+          (isToken(document.supersedesSubmissionId) &&
+            document.supersedesSubmissionId !== document.id)) &&
+        document.customerId === customerId &&
+        isToken(document.residentialAddressId) &&
+        isToken(document.category) &&
+        isToken(document.documentType) &&
+        isOptionalText(document.issuerName) &&
+        isOptionalDate(document.documentDate) &&
+        isToken(document.reviewStatus) &&
+        ['AVAILABLE', 'QUARANTINED', 'SUPERSEDED', 'WITHDRAWN', 'ARCHIVED'].includes(
+          document.documentStatus as string,
+        ) &&
+        isOptionalText(document.scannerResult) &&
+        isOptionalText(document.originalFileName) &&
+        isOptionalText(document.detectedMimeType) &&
+        (document.fileSizeBytes == null ||
+          (typeof document.fileSizeBytes === 'string' && /^\d+$/.test(document.fileSizeBytes))) &&
+        isOptionalDate(document.uploadedAt) &&
+        isOptionalDate(document.withdrawnAt) &&
+        isOptionalDate(document.archivedAt) &&
+        isVerifiedDateValue(document.createdAt) &&
+        isVerifiedDateValue(document.updatedAt) &&
+        Date.parse(document.createdAt as string) <= Date.parse(document.updatedAt as string),
+    ),
   );
 }
 
@@ -340,23 +339,23 @@ export function isHistoryPage(
   const items = value.items as unknown as Array<Record<string, unknown>>;
   return Boolean(
     value.page === page &&
-      value.limit === PAGE_SIZE &&
-      Number.isSafeInteger(value.total) &&
-      value.total >= items.length &&
-      items.length <= PAGE_SIZE &&
-      items.every(isPlainRecord) &&
-      new Set(items.map((event) => event.id)).size === items.length &&
-      items.every(
-        (event) =>
-          isToken(event.id) &&
-          event.submissionId === submissionId &&
-          isToken(event.action) &&
-          (event.previousDocumentStatus == null || isToken(event.previousDocumentStatus)) &&
-          (event.newDocumentStatus == null || isToken(event.newDocumentStatus)) &&
-          isToken(event.actorRoleKey) &&
-          isOptionalText(event.reason) &&
-          isVerifiedDateValue(event.createdAt),
-      ),
+    value.limit === PAGE_SIZE &&
+    Number.isSafeInteger(value.total) &&
+    value.total >= items.length &&
+    items.length <= PAGE_SIZE &&
+    items.every(isPlainRecord) &&
+    new Set(items.map((event) => event.id)).size === items.length &&
+    items.every(
+      (event) =>
+        isToken(event.id) &&
+        event.submissionId === submissionId &&
+        isToken(event.action) &&
+        (event.previousDocumentStatus == null || isToken(event.previousDocumentStatus)) &&
+        (event.newDocumentStatus == null || isToken(event.newDocumentStatus)) &&
+        isToken(event.actorRoleKey) &&
+        isOptionalText(event.reason) &&
+        isVerifiedDateValue(event.createdAt),
+    ),
   );
 }
 
@@ -504,13 +503,13 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
   }, [reviewLocked]);
   const draftGuarded = Boolean(
     uploadDraftTouched ||
-      selectedFile ||
-      replacementTarget ||
-      pendingUpload ||
-      pendingLifecycle ||
-      uploadBusy ||
-      lifecycleBusy ||
-      Object.keys(lifecycleReviews).length,
+    selectedFile ||
+    replacementTarget ||
+    pendingUpload ||
+    pendingLifecycle ||
+    uploadBusy ||
+    lifecycleBusy ||
+    Object.keys(lifecycleReviews).length,
   );
   useEffect(() => {
     onGuardChange?.(
@@ -632,7 +631,9 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
             )
           : Promise.resolve(null);
 
-        const applyAddressResult = (addressResult: { value: AddressRecord[] } | { error: unknown } | null) => {
+        const applyAddressResult = (
+          addressResult: { value: AddressRecord[] } | { error: unknown } | null,
+        ) => {
           if (!addressResult) return;
           if (
             'value' in addressResult &&
@@ -775,14 +776,14 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
           : null;
   const canSubmitUpload = Boolean(
     capabilities?.enabled &&
-      canUpload &&
-      canViewAddress &&
-      listLoaded &&
-      addresses.some((address) => address.id === addressId) &&
-      selectedFile &&
-      !fileTooLarge &&
-      idempotencyKey &&
-      !uploadBusy,
+    canUpload &&
+    canViewAddress &&
+    listLoaded &&
+    addresses.some((address) => address.id === addressId) &&
+    selectedFile &&
+    !fileTooLarge &&
+    idempotencyKey &&
+    !uploadBusy,
   );
 
   const loadMoreDocuments = async () => {
@@ -1224,779 +1225,800 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
       </nav>
       <div className="cm-poa-grid">
         <div className="cm-poa-column">
-      <section className="cm-card cm-card-wide" aria-labelledby="cm-poa-title">
-        <div className="cm-card-heading">
-          <div>
-            <p className="cm-eyebrow">DOCUMENTARY EVIDENCE</p>
-            <h2 id="cm-poa-title">Proof of Address</h2>
-          </div>
-          <span
-            className={`cm-status ${capabilities?.enabled ? 'cm-status-active' : 'cm-status-draft'}`}
-          >
-            {capabilities?.enabled
-              ? 'Secure upload enabled'
-              : !canViewMetadata
-                ? 'Access restricted'
-                : loading
-                  ? 'Checking server status'
-                  : capabilitiesError
-                    ? 'Status unavailable'
-                    : 'Not enabled'}
-          </span>
-        </div>
-        <p className="cm-supporting-text">
-          Proof of Address is a separate evidence record linked to a residential address. It is not
-          the residential address itself and is not an identity-verification result.
-        </p>
-
-        <dl className="cm-poa-summary">
-          <div>
-            <dt>Residential address</dt>
-            <dd>
-              {!canViewAddress
-                ? 'Restricted — address permission required'
-                : loading
-                  ? 'Checking…'
-                  : addresses.length > 0
-                    ? addressLabel(addresses.find((item) => item.id === addressId) ?? addresses[0])
-                    : (addressError ?? 'No active residential address on file')}
-            </dd>
-          </div>
-          <div>
-            <dt>Documentary evidence</dt>
-            <dd>
+          <section className="cm-card cm-card-wide" aria-labelledby="cm-poa-title">
+            <div className="cm-card-heading">
+              <div>
+                <p className="cm-eyebrow">DOCUMENTARY EVIDENCE</p>
+                <h2 id="cm-poa-title">Proof of Address</h2>
+              </div>
               <span
                 className={`cm-status ${capabilities?.enabled ? 'cm-status-active' : 'cm-status-draft'}`}
               >
-                {capabilities?.enabled ? 'Secure upload enabled' : 'Not enabled'}
+                {capabilities?.enabled
+                  ? 'Secure upload enabled'
+                  : !canViewMetadata
+                    ? 'Access restricted'
+                    : loading
+                      ? 'Checking server status'
+                      : capabilitiesError
+                        ? 'Status unavailable'
+                        : 'Not enabled'}
               </span>
-            </dd>
-          </div>
-        </dl>
-
-        <div className="cm-policy-notice" role="note">
-          <strong>Policy-neutral candidates only.</strong> The categories and document types are
-          configurable candidates, not an approved acceptance list. No freshness period, automatic
-          verification, or Tier 3 eligibility rule is applied. A clean malware scan only makes the
-          file available to authorized reviewers; it does not verify or approve the evidence.
-        </div>
-
-        {!canViewMetadata && (
-          <p className="cm-empty-state" role="status">
-            Your current role is not authorized to view Proof of Address metadata. No customer
-            document records have been requested or displayed.
-          </p>
-        )}
-        {capabilitiesError && (
-          <div className="cm-error" role="alert">
-            {capabilitiesError}
-          </div>
-        )}
-        {loading && canViewMetadata && (
-          <p className="cm-empty-state">Checking secure document access…</p>
-        )}
-        {capabilities && !capabilities.enabled && (
-          <>
-            <div className="cm-poa-gate-note" role="status">
-              <strong>Uploads unavailable in the reviewed configuration</strong>
-              No file is sent, previewed or approved while the server upload gate is disabled.
-              Upload, preview, download, replacement, withdrawal, and archive actions are disabled
-              because <code>POA_UPLOADS_ENABLED</code> is false on the server.
             </div>
-            <button className="cm-button cm-button-secondary" type="button" disabled>
-              Upload evidence unavailable
-            </button>
-          </>
-        )}
-        {capabilities?.enabled && !loading && (
-          <>
-            {notice && (
-              <div className="cm-notice" role="status">
-                {notice}
-              </div>
-            )}
-            {actionError && (
-              <div className="cm-error" role="alert">
-                {actionError}
-              </div>
-            )}
+            <p className="cm-supporting-text">
+              Proof of Address is a separate evidence record linked to a residential address. It is
+              not the residential address itself and is not an identity-verification result.
+            </p>
 
-            {canShowUploadForm && (
-              <section className="cm-poa-upload-section" aria-labelledby="cm-poa-upload-heading">
-                <div className="cm-table-meta">
-                  <span id="cm-poa-upload-heading">
-                    {replacementTarget
-                      ? `Upload replacement for revision ${replacementTarget.revisionNumber}`
-                      : 'Add Proof of Address evidence'}
-                  </span>
-                  <span>Maximum file size: {formatBytes(maxUploadBytes)}</span>
-                </div>
-                {replacementTarget && (
-                  <div className="cm-policy-notice" role="note">
-                    The replacement keeps the original residential address and candidate
-                    classification. A new revision is created; previous records remain in history.
-                    {canUpload && (
-                      <button
-                        className="cm-text-button"
-                        type="button"
-                        disabled={Boolean(pendingUpload) || uploadBusy}
-                        onClick={() => setConfirmDiscardDraft(true)}
-                      >
-                        Cancel replacement
-                      </button>
-                    )}
-                  </div>
-                )}
-                {uploadUnavailableReason && (
-                  <div className="cm-policy-notice cm-policy-notice-warning" role="status">
-                    {uploadUnavailableReason}
-                  </div>
-                )}
-                <form className="cm-poa-upload-form" onSubmit={uploadDocument}>
-                  <fieldset
-                    disabled={
-                      !canUpload ||
-                      Boolean(uploadUnavailableReason) ||
-                      uploadBusy ||
-                      lifecycleBusy ||
-                      Boolean(pendingUpload) ||
-                      Boolean(pendingLifecycle)
-                    }
-                  >
-                    <div className="cm-wizard-field-grid cm-poa-metadata-preview">
-                      <label htmlFor="cm-poa-category">
-                        Candidate category
-                        <select
-                          id="cm-poa-category"
-                          value={category}
-                          disabled={Boolean(replacementTarget)}
-                          onChange={(event) => {
-                            setUploadDraftTouched(true);
-                            setCategory(event.target.value);
-                          }}
-                        >
-                          {CANDIDATE_CATEGORIES.map((option) => (
-                            <option key={option} value={option}>
-                              {option.replace(/_/g, ' ')}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label htmlFor="cm-poa-document-type">
-                        Candidate document type
-                        <select
-                          id="cm-poa-document-type"
-                          value={documentType}
-                          disabled={Boolean(replacementTarget)}
-                          onChange={(event) => {
-                            setUploadDraftTouched(true);
-                            setDocumentType(event.target.value);
-                          }}
-                        >
-                          {candidateTypes.map((candidate) => (
-                            <option key={candidate.type} value={candidate.type}>
-                              {candidate.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label htmlFor="cm-poa-associated-address">
-                        Associated residential address
-                        <select
-                          id="cm-poa-associated-address"
-                          value={addressId}
-                          disabled={Boolean(replacementTarget)}
-                          onChange={(event) => {
-                            setUploadDraftTouched(true);
-                            setAddressId(event.target.value);
-                          }}
-                          required
-                        >
-                          {addresses.length === 0 && (
-                            <option value="">No residential address available</option>
-                          )}
-                          {addresses.map((address) => (
-                            <option key={address.id} value={address.id}>
-                              {addressLabel(address)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label htmlFor="cm-poa-document-date">
-                        Document date (metadata only)
-                        <input
-                          id="cm-poa-document-date"
-                          type="date"
-                          value={documentDate}
-                          onChange={(event) => {
-                            setUploadDraftTouched(true);
-                            setDocumentDate(event.target.value);
-                          }}
-                        />
-                      </label>
-                      <label htmlFor="cm-poa-issuer">
-                        Issuer (optional)
-                        <input
-                          id="cm-poa-issuer"
-                          type="text"
-                          maxLength={200}
-                          autoComplete="off"
-                          value={issuerName}
-                          onChange={(event) => {
-                            setUploadDraftTouched(true);
-                            setIssuerName(event.target.value);
-                          }}
-                        />
-                      </label>
-                      <label htmlFor="cm-poa-file">
-                        Document file (PDF, JPG, JPEG, PNG)
-                        <input
-                          key={fileInputKey}
-                          id="cm-poa-file"
-                          type="file"
-                          accept={FILE_ACCEPT}
-                          onChange={(event) => chooseFile(event.currentTarget.files?.[0] ?? null)}
-                          required
-                        />
-                      </label>
-                    </div>
-                    {fileTooLarge && (
-                      <p className="cm-field-error" role="alert">
-                        This file is {formatBytes(selectedFile?.size)}; the configured limit is{' '}
-                        {formatBytes(maxUploadBytes)}.
-                      </p>
-                    )}
-                    <p className="cm-muted">
-                      The browser file-type filter is only a convenience. The server validates file
-                      signatures, enforces the size limit, encrypts private storage, and fails
-                      closed if ClamAV cannot return a clean scan.
-                    </p>
-                    <div className="cm-actions-row">
-                      <button
-                        className="cm-button cm-button-primary"
-                        type="submit"
-                        disabled={!canSubmitUpload || Boolean(uploadUnavailableReason)}
-                      >
-                        {uploadBusy
-                          ? 'Uploading and scanning…'
-                          : replacementTarget
-                            ? 'Upload replacement'
-                            : 'Upload Proof of Address'}
-                      </button>
-                      <span className="cm-muted">
-                        Upload does not verify or approve evidence and cannot change physical
-                        verification, Tier 3, or wallet status.
-                      </span>
-                    </div>
-                  </fieldset>
-                </form>
-                {uploadDraftTouched && !pendingUpload && (
-                  <button
-                    type="button"
-                    className="cm-text-button"
-                    disabled={uploadBusy || lifecycleBusy}
-                    onClick={() => setConfirmDiscardDraft(true)}
-                  >
-                    Discard upload draft
-                  </button>
-                )}
-                <p className="cm-muted">
-                  Pending upload data and its retry key are kept only in this workspace. Leaving,
-                  refreshing the browser or changing session loses them; inspect document records
-                  before a later upload.
-                </p>
-                {pendingUpload && (
-                  <div className="cm-policy-notice cm-policy-notice-warning" role="status">
-                    <p>
-                      Retained request: {pendingUpload.file.name} · {pendingUpload.category} /{' '}
-                      {pendingUpload.documentType} · address {pendingUpload.addressId}
-                      {pendingUpload.supersedesId
-                        ? ` · replaces ${pendingUpload.supersedesId}`
-                        : ''}{' '}
-                      · issuer {pendingUpload.issuerName || 'not provided'} · document date{' '}
-                      {pendingUpload.documentDate || 'not provided'}.
-                    </p>
-                    <p>
-                      The earlier upload may exist. Refresh and inspect the records and history,
-                      including other pages. A page refresh does not prove that no upload exists.
-                      Retry uses the same file, metadata and request key.
-                    </p>
-                    <button
-                      type="button"
-                      className="cm-button cm-button-secondary"
-                      disabled={uploadBusy || lifecycleBusy}
-                      onClick={refresh}
-                    >
-                      Refresh records for upload review
-                    </button>{' '}
-                    <button
-                      type="button"
-                      className="cm-button cm-button-secondary"
-                      disabled={!uploadReviewRead || loading || uploadBusy}
-                      onClick={() => setUploadReviewed(true)}
-                    >
-                      I reviewed the records and history
-                    </button>{' '}
-                    <button
-                      type="button"
-                      className="cm-button cm-button-primary"
-                      disabled={
-                        !uploadReviewRead ||
-                        !uploadReviewed ||
-                        uploadBusy ||
-                        loading ||
-                        lifecycleBusy
-                      }
-                      onClick={() => void uploadDocument()}
-                    >
-                      Retry same upload
-                    </button>{' '}
-                    {!confirmAbandonUpload ? (
-                      <button
-                        type="button"
-                        className="cm-text-button"
-                        disabled={uploadBusy}
-                        onClick={() => setConfirmAbandonUpload(true)}
-                      >
-                        Abandon pending upload
-                      </button>
-                    ) : (
-                      <div>
-                        <p>
-                          The original may already exist. Discard the retained retry key and file?
-                        </p>
-                        <button type="button" onClick={() => setConfirmAbandonUpload(false)}>
-                          Keep pending upload
-                        </button>{' '}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPendingUpload(null);
-                            setSelectedFile(null);
-                            setIdempotencyKey(null);
-                            setFileInputKey((key) => key + 1);
-                            setConfirmAbandonUpload(false);
-                            setActionError(null);
-                            setNotice(
-                              'The earlier upload may already exist. Inspect records and history before submitting a new upload.',
-                            );
-                          }}
-                        >
-                          Discard pending upload
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
-            )}
-
-            <div id="cm-poa-history-heading" className="cm-table-meta cm-poa-history-heading">
-              <span>Submission history</span>
-              <span>
-                {listLoaded
-                  ? `${documents.length} of ${documentTotal} records`
-                  : 'Records not loaded'}
-              </span>
-              <button
-                className="cm-text-button"
-                type="button"
-                onClick={refresh}
-                disabled={loading || uploadBusy || lifecycleBusy || Boolean(pendingLifecycle)}
-                aria-label="Refresh Proof of Address records"
-              >
-                Refresh
-              </button>
-            </div>
-            {documentError && (
-              <div className="cm-error" role="alert">
-                {documentError}
-              </div>
-            )}
-            {!listLoaded && !documentError && (
-              <p className="cm-empty-state">Loading document records…</p>
-            )}
-            {listLoaded && documents.length === 0 && (
-              <p className="cm-empty-state">
-                No Proof of Address records are stored for this customer. This is a records query,
-                not a verification or eligibility result.
-              </p>
-            )}
-            {listLoaded && documents.length > 0 && (
-              <div className="cm-poa-filter-panel">
-                <p>
-                  Filter loaded records by document state. Other records may be available on later
-                  pages; document state is not a review decision.
-                </p>
-                <WorkspaceFilterTabs
-                  label="Loaded evidence state"
-                  value={documentFilter}
-                  disabled={reviewLocked || Boolean(pendingLifecycle)}
-                  options={[
-                    { value: 'ALL', label: 'All loaded' },
-                    { value: 'AVAILABLE', label: 'Available' },
-                    { value: 'QUARANTINED', label: 'Quarantined' },
-                    { value: 'SUPERSEDED', label: 'Superseded' },
-                    { value: 'WITHDRAWN', label: 'Withdrawn' },
-                    { value: 'ARCHIVED', label: 'Archived' },
-                  ]}
-                  onChange={setDocumentFilter}
-                />
-                <span>
-                  {visibleDocuments.length} of {documents.length} loaded records shown
-                </span>
-              </div>
-            )}
-            {listLoaded && documents.length > 0 && visibleDocuments.length === 0 && (
-              <p className="cm-empty-state">
-                No loaded records match this state. Load more records or select another state.
-              </p>
-            )}
-            <div className="cm-poa-document-list">
-              {visibleDocuments.map((document) => {
-                const history = historyByDocument[document.id];
-                const contentAvailable =
-                  capabilities.previewAvailable &&
-                  document.documentStatus === 'AVAILABLE' &&
-                  document.scannerResult === 'CLEAN';
-                const canReplace =
-                  canUpload &&
-                  isCandidateProofType(document.category, document.documentType) &&
-                  latestIds.has(document.id) &&
-                  !['WITHDRAWN', 'ARCHIVED', 'SUPERSEDED'].includes(document.documentStatus);
-                const canWithdrawDocument =
-                  canWithdraw && !['WITHDRAWN', 'ARCHIVED'].includes(document.documentStatus);
-                const canArchiveDocument = canArchive && document.documentStatus === 'WITHDRAWN';
-
-                return (
-                  <article className="cm-poa-document" key={document.id}>
-                    <div className="cm-poa-document-heading">
-                      <div>
-                        <p className="cm-eyebrow">{document.category.replace(/_/g, ' ')}</p>
-                        <h3>
-                          {documentTypeLabel(document)} · revision {document.revisionNumber}
-                        </h3>
-                        <p className="cm-secondary-line">
-                          {document.originalFileName || 'File name not recorded'} ·{' '}
-                          {formatBytes(document.fileSizeBytes)} ·{' '}
-                          {document.uploadedAt ? 'uploaded' : 'recorded'}{' '}
-                          {formatDate(document.uploadedAt ?? document.createdAt)}
-                        </p>
-                      </div>
-                      <span
-                        className={`cm-status ${document.documentStatus === 'AVAILABLE' ? 'cm-status-active' : ''}`}
-                      >
-                        {document.documentStatus.replace(/_/g, ' ')}
-                      </span>
-                    </div>
-
-                    <dl className="cm-poa-document-metadata">
-                      <div>
-                        <dt>Residential address</dt>
-                        <dd>
-                          {addresses.find((address) => address.id === document.residentialAddressId)
-                            ? addressLabel(
-                                addresses.find(
-                                  (address) => address.id === document.residentialAddressId,
-                                )!,
-                              )
-                            : 'Address record not available to this role'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Document date</dt>
-                        <dd>{formatDocumentDate(document.documentDate)}</dd>
-                      </div>
-                      <div>
-                        <dt>Issuer</dt>
-                        <dd>{document.issuerName || 'Not recorded'}</dd>
-                      </div>
-                      <div>
-                        <dt>Malware scan</dt>
-                        <dd>{document.scannerResult || 'Not recorded'}</dd>
-                      </div>
-                      <div>
-                        <dt>Review metadata</dt>
-                        <dd>{document.reviewStatus.replace(/_/g, ' ')}</dd>
-                      </div>
-                      <div>
-                        <dt>Detected format</dt>
-                        <dd>{document.detectedMimeType || 'Not recorded'}</dd>
-                      </div>
-                    </dl>
-
-                    {document.documentStatus === 'QUARANTINED' && (
-                      <p className="cm-policy-notice cm-policy-notice-warning" role="status">
-                        This document is quarantined. Preview and download are unavailable until a
-                        clean scan is recorded. Quarantine is not a rejection or approval decision.
-                      </p>
-                    )}
-                    <div className="cm-actions-row cm-poa-document-actions">
-                      {canDownload && contentAvailable && (
-                        <>
-                          <button
-                            className="cm-button cm-button-secondary"
-                            type="button"
-                            onClick={(event) => void openPreview(document, event.currentTarget)}
-                            disabled={previewLoadingId === document.id}
-                          >
-                            {previewLoadingId === document.id ? 'Opening preview…' : 'Preview'}
-                          </button>
-                          <button
-                            className="cm-button cm-button-secondary"
-                            type="button"
-                            onClick={() => void downloadDocument(document)}
-                            disabled={busyAction === `${document.id}:download`}
-                          >
-                            {busyAction === `${document.id}:download` ? 'Preparing…' : 'Download'}
-                          </button>
-                        </>
-                      )}
-                      {canReplace && (
-                        <button
-                          className="cm-button cm-button-secondary"
-                          type="button"
-                          onClick={() => beginReplacement(document)}
-                          disabled={
-                            uploadBusy ||
-                            lifecycleBusy ||
-                            !listLoaded ||
-                            uploadDraftTouched ||
-                            Boolean(selectedFile) ||
-                            Boolean(pendingUpload) ||
-                            Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id)
-                          }
-                        >
-                          Replace with a new revision
-                        </button>
-                      )}
-                      {canWithdrawDocument && (
-                        <button
-                          className="cm-button cm-button-danger"
-                          type="button"
-                          onClick={() => startLifecycleAction(document, 'withdraw')}
-                          disabled={
-                            uploadBusy ||
-                            lifecycleBusy ||
-                            !listLoaded ||
-                            uploadDraftTouched ||
-                            Boolean(selectedFile) ||
-                            Boolean(pendingUpload) ||
-                            Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id)
-                          }
-                        >
-                          Withdraw
-                        </button>
-                      )}
-                      {canArchiveDocument && (
-                        <button
-                          className="cm-button cm-button-secondary"
-                          type="button"
-                          onClick={() => startLifecycleAction(document, 'archive')}
-                          disabled={
-                            uploadBusy ||
-                            lifecycleBusy ||
-                            !listLoaded ||
-                            uploadDraftTouched ||
-                            Boolean(selectedFile) ||
-                            Boolean(pendingUpload) ||
-                            Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id)
-                          }
-                        >
-                          Archive withdrawn record
-                        </button>
-                      )}
-                      {canViewMetadata && (
-                        <button
-                          className="cm-text-button"
-                          type="button"
-                          onClick={() => toggleHistory(document.id)}
-                        >
-                          {history?.visible ? 'Hide history' : 'View history'}
-                        </button>
-                      )}
-                    </div>
-                    {Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id) && (
-                      <div role="status" className="cm-policy-notice cm-policy-notice-warning">
-                        The previous document action was not confirmed or conflicted. Refresh and
-                        inspect this record and its history before another action.{' '}
-                        <button
-                          type="button"
-                          disabled={
-                            !lifecycleReviews[document.id] ||
-                            loading ||
-                            !history?.visible ||
-                            history.loading ||
-                            Boolean(history.error)
-                          }
-                          onClick={() =>
-                            setLifecycleReviews((current) => {
-                              const next = { ...current };
-                              delete next[document.id];
-                              return next;
-                            })
-                          }
-                        >
-                          I reviewed this document and history
-                        </button>
-                      </div>
-                    )}
-                    {!canDownload && contentAvailable && (
-                      <p className="cm-muted">
-                        Preview and download are hidden because this role has no document-content
-                        permission.
-                      </p>
-                    )}
-                    {canDownload &&
-                      !contentAvailable &&
-                      !['QUARANTINED', 'WITHDRAWN', 'ARCHIVED', 'SUPERSEDED'].includes(
-                        document.documentStatus,
-                      ) && (
-                        <p className="cm-muted">
-                          Content is not available for this document state.
-                        </p>
-                      )}
-
-                    {history?.visible && (
-                      <section
-                        className="cm-poa-history-panel"
-                        aria-label={`History for revision ${document.revisionNumber}`}
-                      >
-                        <h4>Recorded document history</h4>
-                        {history.error && (
-                          <p className="cm-error" role="alert">
-                            {history.error}
-                          </p>
-                        )}
-                        {history.loading && <p className="cm-muted">Loading history…</p>}
-                        {!history.loading && history.items.length === 0 && !history.error && (
-                          <p className="cm-muted">No history events were returned.</p>
-                        )}
-                        {history.items.length > 0 && (
-                          <ol className="cm-poa-history-list">
-                            {history.items.map((event) => (
-                              <li key={event.id}>
-                                <strong>{event.action.replace(/_/g, ' ')}</strong>
-                                <span>
-                                  {formatDate(event.createdAt)} · {event.actorRoleKey}
-                                </span>
-                                <span>
-                                  {event.previousDocumentStatus
-                                    ? `${event.previousDocumentStatus.replace(/_/g, ' ')} → `
-                                    : ''}
-                                  {event.newDocumentStatus?.replace(/_/g, ' ') ??
-                                    'No status change'}
-                                </span>
-                                {event.reason && <p>{event.reason}</p>}
-                              </li>
-                            ))}
-                          </ol>
-                        )}
-                        {history.page * history.limit < history.total && (
-                          <button
-                            className="cm-button cm-button-secondary"
-                            type="button"
-                            disabled={history.loading}
-                            onClick={() => void loadHistory(document.id, history.page + 1, true)}
-                          >
-                            Load older history
-                          </button>
-                        )}
-                      </section>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-            {hasMoreDocuments && (
-              <div className="cm-pagination">
-                <button
-                  className="cm-button cm-button-secondary"
-                  type="button"
-                  onClick={() => void loadMoreDocuments()}
-                  disabled={loadingMore}
-                >
-                  {loadingMore ? 'Loading…' : 'Load more records'}
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-
-        {customerStatus && (
-          <section className="cm-card cm-card-wide cm-poa-signals" aria-labelledby="cm-poa-signals-title">
-            <h2 id="cm-poa-signals-title">Recorded Tier 3 signals</h2>
-            <dl className="cm-poa-signal-list">
+            <dl className="cm-poa-summary">
               <div>
-                <dt>Customer activation</dt>
-                <dd>{customerStatus}</dd>
-              </div>
-              <div>
-                <dt>Phone ownership</dt>
+                <dt>Residential address</dt>
                 <dd>
-                  {signalsLoading
-                    ? 'Checking…'
-                    : phoneVerified === true
-                      ? 'Verified'
-                      : phoneVerified === false
-                        ? 'Not verified'
-                        : 'Not recorded'}
+                  {!canViewAddress
+                    ? 'Restricted — address permission required'
+                    : loading
+                      ? 'Checking…'
+                      : addresses.length > 0
+                        ? addressLabel(
+                            addresses.find((item) => item.id === addressId) ?? addresses[0],
+                          )
+                        : (addressError ?? 'No active residential address on file')}
                 </dd>
               </div>
               <div>
-                <dt>Identity verification</dt>
-                <dd>Not separately recorded</dd>
-              </div>
-              <div>
-                <dt>Approved Tier 3 policy</dt>
-                <dd>Not configured</dd>
+                <dt>Documentary evidence</dt>
+                <dd>
+                  <span
+                    className={`cm-status ${capabilities?.enabled ? 'cm-status-active' : 'cm-status-draft'}`}
+                  >
+                    {capabilities?.enabled ? 'Secure upload enabled' : 'Not enabled'}
+                  </span>
+                </dd>
               </div>
             </dl>
-            <div className="cm-policy-note" role="note">
-              <strong>No inferred approval</strong>
-              Recorded signals are read from separate customer records; they do not establish Tier 3
-              eligibility, and no wallet-tier or privilege change is available from this screen.
+
+            <div className="cm-policy-notice" role="note">
+              <strong>Policy-neutral candidates only.</strong> The categories and document types are
+              configurable candidates, not an approved acceptance list. No freshness period,
+              automatic verification, or Tier 3 eligibility rule is applied. A clean malware scan
+              only makes the file available to authorized reviewers; it does not verify or approve
+              the evidence.
             </div>
+
+            {!canViewMetadata && (
+              <p className="cm-empty-state" role="status">
+                Your current role is not authorized to view Proof of Address metadata. No customer
+                document records have been requested or displayed.
+              </p>
+            )}
+            {capabilitiesError && (
+              <div className="cm-error" role="alert">
+                {capabilitiesError}
+              </div>
+            )}
+            {loading && canViewMetadata && (
+              <p className="cm-empty-state">Checking secure document access…</p>
+            )}
+            {capabilities && !capabilities.enabled && (
+              <>
+                <div className="cm-poa-gate-note" role="status">
+                  <strong>Uploads unavailable in the reviewed configuration</strong>
+                  No file is sent, previewed or approved while the server upload gate is disabled.
+                  Upload, preview, download, replacement, withdrawal, and archive actions are
+                  disabled because <code>POA_UPLOADS_ENABLED</code> is false on the server.
+                </div>
+                <button className="cm-button cm-button-secondary" type="button" disabled>
+                  Upload evidence unavailable
+                </button>
+              </>
+            )}
+            {capabilities?.enabled && !loading && (
+              <>
+                {notice && (
+                  <div className="cm-notice" role="status">
+                    {notice}
+                  </div>
+                )}
+                {actionError && (
+                  <div className="cm-error" role="alert">
+                    {actionError}
+                  </div>
+                )}
+
+                {canShowUploadForm && (
+                  <section
+                    className="cm-poa-upload-section"
+                    aria-labelledby="cm-poa-upload-heading"
+                  >
+                    <div className="cm-table-meta">
+                      <span id="cm-poa-upload-heading">
+                        {replacementTarget
+                          ? `Upload replacement for revision ${replacementTarget.revisionNumber}`
+                          : 'Add Proof of Address evidence'}
+                      </span>
+                      <span>Maximum file size: {formatBytes(maxUploadBytes)}</span>
+                    </div>
+                    {replacementTarget && (
+                      <div className="cm-policy-notice" role="note">
+                        The replacement keeps the original residential address and candidate
+                        classification. A new revision is created; previous records remain in
+                        history.
+                        {canUpload && (
+                          <button
+                            className="cm-text-button"
+                            type="button"
+                            disabled={Boolean(pendingUpload) || uploadBusy}
+                            onClick={() => setConfirmDiscardDraft(true)}
+                          >
+                            Cancel replacement
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {uploadUnavailableReason && (
+                      <div className="cm-policy-notice cm-policy-notice-warning" role="status">
+                        {uploadUnavailableReason}
+                      </div>
+                    )}
+                    <form className="cm-poa-upload-form" onSubmit={uploadDocument}>
+                      <fieldset
+                        disabled={
+                          !canUpload ||
+                          Boolean(uploadUnavailableReason) ||
+                          uploadBusy ||
+                          lifecycleBusy ||
+                          Boolean(pendingUpload) ||
+                          Boolean(pendingLifecycle)
+                        }
+                      >
+                        <div className="cm-wizard-field-grid cm-poa-metadata-preview">
+                          <label htmlFor="cm-poa-category">
+                            Candidate category
+                            <select
+                              id="cm-poa-category"
+                              value={category}
+                              disabled={Boolean(replacementTarget)}
+                              onChange={(event) => {
+                                setUploadDraftTouched(true);
+                                setCategory(event.target.value);
+                              }}
+                            >
+                              {CANDIDATE_CATEGORIES.map((option) => (
+                                <option key={option} value={option}>
+                                  {option.replace(/_/g, ' ')}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label htmlFor="cm-poa-document-type">
+                            Candidate document type
+                            <select
+                              id="cm-poa-document-type"
+                              value={documentType}
+                              disabled={Boolean(replacementTarget)}
+                              onChange={(event) => {
+                                setUploadDraftTouched(true);
+                                setDocumentType(event.target.value);
+                              }}
+                            >
+                              {candidateTypes.map((candidate) => (
+                                <option key={candidate.type} value={candidate.type}>
+                                  {candidate.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label htmlFor="cm-poa-associated-address">
+                            Associated residential address
+                            <select
+                              id="cm-poa-associated-address"
+                              value={addressId}
+                              disabled={Boolean(replacementTarget)}
+                              onChange={(event) => {
+                                setUploadDraftTouched(true);
+                                setAddressId(event.target.value);
+                              }}
+                              required
+                            >
+                              {addresses.length === 0 && (
+                                <option value="">No residential address available</option>
+                              )}
+                              {addresses.map((address) => (
+                                <option key={address.id} value={address.id}>
+                                  {addressLabel(address)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label htmlFor="cm-poa-document-date">
+                            Document date (metadata only)
+                            <input
+                              id="cm-poa-document-date"
+                              type="date"
+                              value={documentDate}
+                              onChange={(event) => {
+                                setUploadDraftTouched(true);
+                                setDocumentDate(event.target.value);
+                              }}
+                            />
+                          </label>
+                          <label htmlFor="cm-poa-issuer">
+                            Issuer (optional)
+                            <input
+                              id="cm-poa-issuer"
+                              type="text"
+                              maxLength={200}
+                              autoComplete="off"
+                              value={issuerName}
+                              onChange={(event) => {
+                                setUploadDraftTouched(true);
+                                setIssuerName(event.target.value);
+                              }}
+                            />
+                          </label>
+                          <label htmlFor="cm-poa-file">
+                            Document file (PDF, JPG, JPEG, PNG)
+                            <input
+                              key={fileInputKey}
+                              id="cm-poa-file"
+                              type="file"
+                              accept={FILE_ACCEPT}
+                              onChange={(event) =>
+                                chooseFile(event.currentTarget.files?.[0] ?? null)
+                              }
+                              required
+                            />
+                          </label>
+                        </div>
+                        {fileTooLarge && (
+                          <p className="cm-field-error" role="alert">
+                            This file is {formatBytes(selectedFile?.size)}; the configured limit is{' '}
+                            {formatBytes(maxUploadBytes)}.
+                          </p>
+                        )}
+                        <p className="cm-muted">
+                          The browser file-type filter is only a convenience. The server validates
+                          file signatures, enforces the size limit, encrypts private storage, and
+                          fails closed if ClamAV cannot return a clean scan.
+                        </p>
+                        <div className="cm-actions-row">
+                          <button
+                            className="cm-button cm-button-primary"
+                            type="submit"
+                            disabled={!canSubmitUpload || Boolean(uploadUnavailableReason)}
+                          >
+                            {uploadBusy
+                              ? 'Uploading and scanning…'
+                              : replacementTarget
+                                ? 'Upload replacement'
+                                : 'Upload Proof of Address'}
+                          </button>
+                          <span className="cm-muted">
+                            Upload does not verify or approve evidence and cannot change physical
+                            verification, Tier 3, or wallet status.
+                          </span>
+                        </div>
+                      </fieldset>
+                    </form>
+                    {uploadDraftTouched && !pendingUpload && (
+                      <button
+                        type="button"
+                        className="cm-text-button"
+                        disabled={uploadBusy || lifecycleBusy}
+                        onClick={() => setConfirmDiscardDraft(true)}
+                      >
+                        Discard upload draft
+                      </button>
+                    )}
+                    <p className="cm-muted">
+                      Pending upload data and its retry key are kept only in this workspace.
+                      Leaving, refreshing the browser or changing session loses them; inspect
+                      document records before a later upload.
+                    </p>
+                    {pendingUpload && (
+                      <div className="cm-policy-notice cm-policy-notice-warning" role="status">
+                        <p>
+                          Retained request: {pendingUpload.file.name} · {pendingUpload.category} /{' '}
+                          {pendingUpload.documentType} · address {pendingUpload.addressId}
+                          {pendingUpload.supersedesId
+                            ? ` · replaces ${pendingUpload.supersedesId}`
+                            : ''}{' '}
+                          · issuer {pendingUpload.issuerName || 'not provided'} · document date{' '}
+                          {pendingUpload.documentDate || 'not provided'}.
+                        </p>
+                        <p>
+                          The earlier upload may exist. Refresh and inspect the records and history,
+                          including other pages. A page refresh does not prove that no upload
+                          exists. Retry uses the same file, metadata and request key.
+                        </p>
+                        <button
+                          type="button"
+                          className="cm-button cm-button-secondary"
+                          disabled={uploadBusy || lifecycleBusy}
+                          onClick={refresh}
+                        >
+                          Refresh records for upload review
+                        </button>{' '}
+                        <button
+                          type="button"
+                          className="cm-button cm-button-secondary"
+                          disabled={!uploadReviewRead || loading || uploadBusy}
+                          onClick={() => setUploadReviewed(true)}
+                        >
+                          I reviewed the records and history
+                        </button>{' '}
+                        <button
+                          type="button"
+                          className="cm-button cm-button-primary"
+                          disabled={
+                            !uploadReviewRead ||
+                            !uploadReviewed ||
+                            uploadBusy ||
+                            loading ||
+                            lifecycleBusy
+                          }
+                          onClick={() => void uploadDocument()}
+                        >
+                          Retry same upload
+                        </button>{' '}
+                        {!confirmAbandonUpload ? (
+                          <button
+                            type="button"
+                            className="cm-text-button"
+                            disabled={uploadBusy}
+                            onClick={() => setConfirmAbandonUpload(true)}
+                          >
+                            Abandon pending upload
+                          </button>
+                        ) : (
+                          <div>
+                            <p>
+                              The original may already exist. Discard the retained retry key and
+                              file?
+                            </p>
+                            <button type="button" onClick={() => setConfirmAbandonUpload(false)}>
+                              Keep pending upload
+                            </button>{' '}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingUpload(null);
+                                setSelectedFile(null);
+                                setIdempotencyKey(null);
+                                setFileInputKey((key) => key + 1);
+                                setConfirmAbandonUpload(false);
+                                setActionError(null);
+                                setNotice(
+                                  'The earlier upload may already exist. Inspect records and history before submitting a new upload.',
+                                );
+                              }}
+                            >
+                              Discard pending upload
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                <div id="cm-poa-history-heading" className="cm-table-meta cm-poa-history-heading">
+                  <span>Submission history</span>
+                  <span>
+                    {listLoaded
+                      ? `${documents.length} of ${documentTotal} records`
+                      : 'Records not loaded'}
+                  </span>
+                  <button
+                    className="cm-text-button"
+                    type="button"
+                    onClick={refresh}
+                    disabled={loading || uploadBusy || lifecycleBusy || Boolean(pendingLifecycle)}
+                    aria-label="Refresh Proof of Address records"
+                  >
+                    Refresh
+                  </button>
+                </div>
+                {documentError && (
+                  <div className="cm-error" role="alert">
+                    {documentError}
+                  </div>
+                )}
+                {!listLoaded && !documentError && (
+                  <p className="cm-empty-state">Loading document records…</p>
+                )}
+                {listLoaded && documents.length === 0 && (
+                  <p className="cm-empty-state">
+                    No Proof of Address records are stored for this customer. This is a records
+                    query, not a verification or eligibility result.
+                  </p>
+                )}
+                {listLoaded && documents.length > 0 && (
+                  <div className="cm-poa-filter-panel">
+                    <p>
+                      Filter loaded records by document state. Other records may be available on
+                      later pages; document state is not a review decision.
+                    </p>
+                    <WorkspaceFilterTabs
+                      label="Loaded evidence state"
+                      value={documentFilter}
+                      disabled={reviewLocked || Boolean(pendingLifecycle)}
+                      options={[
+                        { value: 'ALL', label: 'All loaded' },
+                        { value: 'AVAILABLE', label: 'Available' },
+                        { value: 'QUARANTINED', label: 'Quarantined' },
+                        { value: 'SUPERSEDED', label: 'Superseded' },
+                        { value: 'WITHDRAWN', label: 'Withdrawn' },
+                        { value: 'ARCHIVED', label: 'Archived' },
+                      ]}
+                      onChange={setDocumentFilter}
+                    />
+                    <span>
+                      {visibleDocuments.length} of {documents.length} loaded records shown
+                    </span>
+                  </div>
+                )}
+                {listLoaded && documents.length > 0 && visibleDocuments.length === 0 && (
+                  <p className="cm-empty-state">
+                    No loaded records match this state. Load more records or select another state.
+                  </p>
+                )}
+                <div className="cm-poa-document-list">
+                  {visibleDocuments.map((document) => {
+                    const history = historyByDocument[document.id];
+                    const contentAvailable =
+                      capabilities.previewAvailable &&
+                      document.documentStatus === 'AVAILABLE' &&
+                      document.scannerResult === 'CLEAN';
+                    const canReplace =
+                      canUpload &&
+                      isCandidateProofType(document.category, document.documentType) &&
+                      latestIds.has(document.id) &&
+                      !['WITHDRAWN', 'ARCHIVED', 'SUPERSEDED'].includes(document.documentStatus);
+                    const canWithdrawDocument =
+                      canWithdraw && !['WITHDRAWN', 'ARCHIVED'].includes(document.documentStatus);
+                    const canArchiveDocument =
+                      canArchive && document.documentStatus === 'WITHDRAWN';
+
+                    return (
+                      <article className="cm-poa-document" key={document.id}>
+                        <div className="cm-poa-document-heading">
+                          <div>
+                            <p className="cm-eyebrow">{document.category.replace(/_/g, ' ')}</p>
+                            <h3>
+                              {documentTypeLabel(document)} · revision {document.revisionNumber}
+                            </h3>
+                            <p className="cm-secondary-line">
+                              {document.originalFileName || 'File name not recorded'} ·{' '}
+                              {formatBytes(document.fileSizeBytes)} ·{' '}
+                              {document.uploadedAt ? 'uploaded' : 'recorded'}{' '}
+                              {formatDate(document.uploadedAt ?? document.createdAt)}
+                            </p>
+                          </div>
+                          <span
+                            className={`cm-status ${document.documentStatus === 'AVAILABLE' ? 'cm-status-active' : ''}`}
+                          >
+                            {document.documentStatus.replace(/_/g, ' ')}
+                          </span>
+                        </div>
+
+                        <dl className="cm-poa-document-metadata">
+                          <div>
+                            <dt>Residential address</dt>
+                            <dd>
+                              {addresses.find(
+                                (address) => address.id === document.residentialAddressId,
+                              )
+                                ? addressLabel(
+                                    addresses.find(
+                                      (address) => address.id === document.residentialAddressId,
+                                    )!,
+                                  )
+                                : 'Address record not available to this role'}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Document date</dt>
+                            <dd>{formatDocumentDate(document.documentDate)}</dd>
+                          </div>
+                          <div>
+                            <dt>Issuer</dt>
+                            <dd>{document.issuerName || 'Not recorded'}</dd>
+                          </div>
+                          <div>
+                            <dt>Malware scan</dt>
+                            <dd>{document.scannerResult || 'Not recorded'}</dd>
+                          </div>
+                          <div>
+                            <dt>Review metadata</dt>
+                            <dd>{document.reviewStatus.replace(/_/g, ' ')}</dd>
+                          </div>
+                          <div>
+                            <dt>Detected format</dt>
+                            <dd>{document.detectedMimeType || 'Not recorded'}</dd>
+                          </div>
+                        </dl>
+
+                        {document.documentStatus === 'QUARANTINED' && (
+                          <p className="cm-policy-notice cm-policy-notice-warning" role="status">
+                            This document is quarantined. Preview and download are unavailable until
+                            a clean scan is recorded. Quarantine is not a rejection or approval
+                            decision.
+                          </p>
+                        )}
+                        <div className="cm-actions-row cm-poa-document-actions">
+                          {canDownload && contentAvailable && (
+                            <>
+                              <button
+                                className="cm-button cm-button-secondary"
+                                type="button"
+                                onClick={(event) => void openPreview(document, event.currentTarget)}
+                                disabled={previewLoadingId === document.id}
+                              >
+                                {previewLoadingId === document.id ? 'Opening preview…' : 'Preview'}
+                              </button>
+                              <button
+                                className="cm-button cm-button-secondary"
+                                type="button"
+                                onClick={() => void downloadDocument(document)}
+                                disabled={busyAction === `${document.id}:download`}
+                              >
+                                {busyAction === `${document.id}:download`
+                                  ? 'Preparing…'
+                                  : 'Download'}
+                              </button>
+                            </>
+                          )}
+                          {canReplace && (
+                            <button
+                              className="cm-button cm-button-secondary"
+                              type="button"
+                              onClick={() => beginReplacement(document)}
+                              disabled={
+                                uploadBusy ||
+                                lifecycleBusy ||
+                                !listLoaded ||
+                                uploadDraftTouched ||
+                                Boolean(selectedFile) ||
+                                Boolean(pendingUpload) ||
+                                Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id)
+                              }
+                            >
+                              Replace with a new revision
+                            </button>
+                          )}
+                          {canWithdrawDocument && (
+                            <button
+                              className="cm-button cm-button-danger"
+                              type="button"
+                              onClick={() => startLifecycleAction(document, 'withdraw')}
+                              disabled={
+                                uploadBusy ||
+                                lifecycleBusy ||
+                                !listLoaded ||
+                                uploadDraftTouched ||
+                                Boolean(selectedFile) ||
+                                Boolean(pendingUpload) ||
+                                Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id)
+                              }
+                            >
+                              Withdraw
+                            </button>
+                          )}
+                          {canArchiveDocument && (
+                            <button
+                              className="cm-button cm-button-secondary"
+                              type="button"
+                              onClick={() => startLifecycleAction(document, 'archive')}
+                              disabled={
+                                uploadBusy ||
+                                lifecycleBusy ||
+                                !listLoaded ||
+                                uploadDraftTouched ||
+                                Boolean(selectedFile) ||
+                                Boolean(pendingUpload) ||
+                                Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id)
+                              }
+                            >
+                              Archive withdrawn record
+                            </button>
+                          )}
+                          {canViewMetadata && (
+                            <button
+                              className="cm-text-button"
+                              type="button"
+                              onClick={() => toggleHistory(document.id)}
+                            >
+                              {history?.visible ? 'Hide history' : 'View history'}
+                            </button>
+                          )}
+                        </div>
+                        {Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id) && (
+                          <div role="status" className="cm-policy-notice cm-policy-notice-warning">
+                            The previous document action was not confirmed or conflicted. Refresh
+                            and inspect this record and its history before another action.{' '}
+                            <button
+                              type="button"
+                              disabled={
+                                !lifecycleReviews[document.id] ||
+                                loading ||
+                                !history?.visible ||
+                                history.loading ||
+                                Boolean(history.error)
+                              }
+                              onClick={() =>
+                                setLifecycleReviews((current) => {
+                                  const next = { ...current };
+                                  delete next[document.id];
+                                  return next;
+                                })
+                              }
+                            >
+                              I reviewed this document and history
+                            </button>
+                          </div>
+                        )}
+                        {!canDownload && contentAvailable && (
+                          <p className="cm-muted">
+                            Preview and download are hidden because this role has no
+                            document-content permission.
+                          </p>
+                        )}
+                        {canDownload &&
+                          !contentAvailable &&
+                          !['QUARANTINED', 'WITHDRAWN', 'ARCHIVED', 'SUPERSEDED'].includes(
+                            document.documentStatus,
+                          ) && (
+                            <p className="cm-muted">
+                              Content is not available for this document state.
+                            </p>
+                          )}
+
+                        {history?.visible && (
+                          <section
+                            className="cm-poa-history-panel"
+                            aria-label={`History for revision ${document.revisionNumber}`}
+                          >
+                            <h4>Recorded document history</h4>
+                            {history.error && (
+                              <p className="cm-error" role="alert">
+                                {history.error}
+                              </p>
+                            )}
+                            {history.loading && <p className="cm-muted">Loading history…</p>}
+                            {!history.loading && history.items.length === 0 && !history.error && (
+                              <p className="cm-muted">No history events were returned.</p>
+                            )}
+                            {history.items.length > 0 && (
+                              <ol className="cm-poa-history-list">
+                                {history.items.map((event) => (
+                                  <li key={event.id}>
+                                    <strong>{event.action.replace(/_/g, ' ')}</strong>
+                                    <span>
+                                      {formatDate(event.createdAt)} · {event.actorRoleKey}
+                                    </span>
+                                    <span>
+                                      {event.previousDocumentStatus
+                                        ? `${event.previousDocumentStatus.replace(/_/g, ' ')} → `
+                                        : ''}
+                                      {event.newDocumentStatus?.replace(/_/g, ' ') ??
+                                        'No status change'}
+                                    </span>
+                                    {event.reason && <p>{event.reason}</p>}
+                                  </li>
+                                ))}
+                              </ol>
+                            )}
+                            {history.page * history.limit < history.total && (
+                              <button
+                                className="cm-button cm-button-secondary"
+                                type="button"
+                                disabled={history.loading}
+                                onClick={() =>
+                                  void loadHistory(document.id, history.page + 1, true)
+                                }
+                              >
+                                Load older history
+                              </button>
+                            )}
+                          </section>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+                {hasMoreDocuments && (
+                  <div className="cm-pagination">
+                    <button
+                      className="cm-button cm-button-secondary"
+                      type="button"
+                      onClick={() => void loadMoreDocuments()}
+                      disabled={loadingMore}
+                    >
+                      {loadingMore ? 'Loading…' : 'Load more records'}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </section>
-        )}
+
+          {customerStatus && (
+            <section
+              className="cm-card cm-card-wide cm-poa-signals"
+              aria-labelledby="cm-poa-signals-title"
+            >
+              <h2 id="cm-poa-signals-title">Recorded Tier 3 signals</h2>
+              <dl className="cm-poa-signal-list">
+                <div>
+                  <dt>Customer activation</dt>
+                  <dd>{customerStatus}</dd>
+                </div>
+                <div>
+                  <dt>Phone ownership</dt>
+                  <dd>
+                    {signalsLoading
+                      ? 'Checking…'
+                      : phoneVerified === true
+                        ? 'Verified'
+                        : phoneVerified === false
+                          ? 'Not verified'
+                          : 'Not recorded'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Identity verification</dt>
+                  <dd>Not separately recorded</dd>
+                </div>
+                <div>
+                  <dt>Approved Tier 3 policy</dt>
+                  <dd>Not configured</dd>
+                </div>
+              </dl>
+              <div className="cm-policy-note" role="note">
+                <strong>No inferred approval</strong>
+                Recorded signals are read from separate customer records; they do not establish Tier
+                3 eligibility, and no wallet-tier or privilege change is available from this screen.
+              </div>
+            </section>
+          )}
         </div>
 
         <aside className="cm-poa-aside">
-      <section className="cm-card cm-card-wide" aria-labelledby="cm-physical-address-title">
-        <div className="cm-card-heading">
-          <div>
-            <p className="cm-eyebrow">IN-PERSON / PROVIDER WORKFLOW</p>
-            <h2 id="cm-physical-address-title">Physical address verification</h2>
-          </div>
-          <span className="cm-status">Not configured</span>
-        </div>
-        <p className="cm-supporting-text">
-          Physical verification is independent from documentary Proof of Address review. Assignment,
-          visit method/date, findings, report reference, outcome, independent reviewer, and history
-          will be recorded separately when the role matrix is approved.
-        </p>
-        <dl className="cm-detail-grid cm-physical-address-preview">
-          <div>
-            <dt>Officer / provider</dt>
-            <dd>Not configured</dd>
-          </div>
-          <div>
-            <dt>Visit &amp; findings</dt>
-            <dd>Not recorded</dd>
-          </div>
-          <div>
-            <dt>Independent outcome</dt>
-            <dd>No decision</dd>
-          </div>
-        </dl>
-        <div className="cm-poa-no-approval" role="note">
-          <strong>No inferred approval</strong>
-          A clean malware scan or uploaded file is not documentary approval or a completed visit. No
-          visit assignment, findings submission, verification, rejection, or approval action is
-          enabled. The proposed workflow requires an authenticated officer and a separate reviewer.
-        </div>
-      </section>
+          <section className="cm-card cm-card-wide" aria-labelledby="cm-physical-address-title">
+            <div className="cm-card-heading">
+              <div>
+                <p className="cm-eyebrow">IN-PERSON / PROVIDER WORKFLOW</p>
+                <h2 id="cm-physical-address-title">Physical address verification</h2>
+              </div>
+              <span className="cm-status">Not configured</span>
+            </div>
+            <p className="cm-supporting-text">
+              Physical verification is independent from documentary Proof of Address review.
+              Assignment, visit method/date, findings, report reference, outcome, independent
+              reviewer, and history will be recorded separately when the role matrix is approved.
+            </p>
+            <dl className="cm-detail-grid cm-physical-address-preview">
+              <div>
+                <dt>Officer / provider</dt>
+                <dd>Not configured</dd>
+              </div>
+              <div>
+                <dt>Visit &amp; findings</dt>
+                <dd>Not recorded</dd>
+              </div>
+              <div>
+                <dt>Independent outcome</dt>
+                <dd>No decision</dd>
+              </div>
+            </dl>
+            <div className="cm-poa-no-approval" role="note">
+              <strong>No inferred approval</strong>A clean malware scan or uploaded file is not
+              documentary approval or a completed visit. No visit assignment, findings submission,
+              verification, rejection, or approval action is enabled. The proposed workflow requires
+              an authenticated officer and a separate reviewer.
+            </div>
+          </section>
         </aside>
       </div>
 

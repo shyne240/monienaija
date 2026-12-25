@@ -212,7 +212,7 @@ export const RewardProposalPanel: React.FC<{
   // this panel. A preparer never sees the queue section at all.
   const canApprove = Boolean(
     principal?.scopes.includes('privileged:approve') &&
-      principal?.roles?.includes('FINANCE_CONTROLLER'),
+    principal?.roles?.includes('FINANCE_CONTROLLER'),
   );
 
   const load = useCallback(async () => {

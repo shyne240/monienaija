@@ -11,6 +11,7 @@ import {
   ResultReceipt,
   ValidationState,
 } from '../design-system/workflow-states';
+import { lagosDateTime } from '../utils/display-time';
 
 export interface AgentClassOption {
   id: string;
@@ -302,8 +303,8 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               ))}
             </ul>
             <p className="mn-agent-workspace__description">
-              Evaluated {new Date(readiness.evaluatedAt).toLocaleString()} against the same gate
-              that authorizes live Agent operations. Reading this did not attempt any operation.
+              Evaluated {lagosDateTime(readiness.evaluatedAt)} against the same gate that authorizes
+              live Agent operations. Reading this did not attempt any operation.
             </p>
             {/*
               Configuration the class still needs. Kept separate from the permitted/denied service

@@ -1,3 +1,4 @@
+import { lagosDateTime } from '../utils/display-time';
 /**
  * Shapes for the read-only operational sources behind System Health (ARENA 6).
  *
@@ -88,13 +89,19 @@ export const isHealthComponentArray = (value: unknown): value is HealthComponent
       typeof row.source === 'string',
   );
 
-export const isUnavailableList = (value: unknown): value is Array<{ area: string; reason: string }> =>
+export const isUnavailableList = (
+  value: unknown,
+): value is Array<{ area: string; reason: string }> =>
   Array.isArray(value) &&
-  value.every((row) => asRecord(row) && typeof row.area === 'string' && typeof row.reason === 'string');
+  value.every(
+    (row) => asRecord(row) && typeof row.area === 'string' && typeof row.reason === 'string',
+  );
 
 export const isAttentionItemList = (value: unknown): value is AttentionItem[] =>
   Array.isArray(value) &&
-  value.every((row) => asRecord(row) && typeof row.id === 'string' && typeof row.summary === 'string');
+  value.every(
+    (row) => asRecord(row) && typeof row.id === 'string' && typeof row.summary === 'string',
+  );
 
 /**
  * Timestamps are rendered with an explicit fallback. "not reported" is a statement about the payload;
@@ -103,5 +110,5 @@ export const isAttentionItemList = (value: unknown): value is AttentionItem[] =>
 export const stamp = (value: unknown): string => {
   if (typeof value !== 'string' && typeof value !== 'number') return 'not reported';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'not reported' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? 'not reported' : lagosDateTime(date);
 };

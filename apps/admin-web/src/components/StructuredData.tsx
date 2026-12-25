@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScrollRegion } from '../design-system/primitives';
+import { lagosDateTime } from '../utils/display-time';
 
 export type DataRecord = Record<string, unknown>;
 
@@ -45,7 +46,7 @@ function formatScalar(key: string, value: string | number | boolean | null | und
 
   if (/(?:At|Date|Timestamp)$/i.test(key)) {
     const date = new Date(value);
-    if (!Number.isNaN(date.getTime())) return date.toLocaleString();
+    if (!Number.isNaN(date.getTime())) return lagosDateTime(date);
   }
   return value;
 }
@@ -133,7 +134,9 @@ export function StructuredRecordTable({
   /** Fit the table to its container and wrap long values instead of scrolling horizontally. */
   fitWidth?: boolean;
   /** Extra per-row actions rendered beside View details. */
-  rowActions?: (row: DataRecord) => Array<{ label: string; ariaLabel: string; onAction: () => void }>;
+  rowActions?: (
+    row: DataRecord,
+  ) => Array<{ label: string; ariaLabel: string; onAction: () => void }>;
 }) {
   const wrapStyle: React.CSSProperties = fitWidth
     ? { ...styles.tableWrap, width: '100%' }
@@ -178,7 +181,13 @@ export function StructuredRecordTable({
                   {showDetails && (
                     <td style={cellStyle}>
                       {onViewDetails ? (
-                        <div style={rowActions ? { display: 'grid', gap: 6, justifyItems: 'start' } : undefined}>
+                        <div
+                          style={
+                            rowActions
+                              ? { display: 'grid', gap: 6, justifyItems: 'start' }
+                              : undefined
+                          }
+                        >
                           <button
                             type="button"
                             className="commercial-detail-trigger"

@@ -77,7 +77,10 @@ describe('capabilitiesFromScopes', () => {
 describe('AgentFundingDenied', () => {
   it('names the role and never renders a submit form', () => {
     const view = render(
-      <AgentFundingDenied roleLabel="FINANCE PREPARER" heldCapabilities={capabilitiesFromScopes(PREPARER_SCOPES)} />,
+      <AgentFundingDenied
+        roleLabel="FINANCE PREPARER"
+        heldCapabilities={capabilitiesFromScopes(PREPARER_SCOPES)}
+      />,
     );
     const body = view.container.textContent ?? '';
     expect(body).toContain('This job is not yours to do');
@@ -87,9 +90,7 @@ describe('AgentFundingDenied', () => {
   });
 
   it('names who holds the job instead of showing a disabled control', () => {
-    const view = render(
-      <AgentFundingDenied roleLabel="FINANCE PREPARER" heldCapabilities={[]} />,
-    );
+    const view = render(<AgentFundingDenied roleLabel="FINANCE PREPARER" heldCapabilities={[]} />);
     expect(view.getByText('Agent Network Manager')).toBeTruthy();
     expect(view.getByText('Finance Controller')).toBeTruthy();
     expect(view.container.querySelectorAll('button[disabled]').length).toBe(0);

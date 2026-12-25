@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { movementTone, plainWords } from '../../utils/plain-words';
-import { PageHeader } from '../../design-system/primitives';
+import { Button, PageHeader } from '../../design-system/primitives';
 import {
   DeniedState,
   EmptyState,
@@ -11,12 +11,9 @@ import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { formatFinancialAmount } from '../../utils/financial-display';
-import {
-  hasHumanReadableReference,
-  walletToBankAmount,
-  walletToBankStatusCopy,
-  walletToBankTechnicalRows,
-} from './wallet-to-bank-presentation';
+import { nairaInputToMinor } from '../../utils/operator-display';
+import { lagosDateTime } from '../../utils/display-time';
+import { walletToBankAmount, walletToBankStatusCopy } from './wallet-to-bank-presentation';
 import './transaction-history.css';
 
 const types = {
@@ -61,16 +58,110 @@ type Row = {
   institutionId?: string;
   investigation?: Record<string, string | null>;
   journals?: (string | null)[];
+  /** Who paid and who received, when the role may see customers. */
+  from?: Party | null;
+  to?: Party | null;
 };
+type Party = { name: string; detail: string | null };
 type Result = { items: Row[]; nextCursor: string | null };
-const empty = { from: '', to: '', type: '', status: '', reference: '' };
-const date = (v: string) =>
-  new Date(v).toLocaleString('en-NG', {
-    timeZone: 'Africa/Lagos',
-    dateStyle: 'medium',
-    timeStyle: 'medium',
-  });
+const empty = {
+  from: '',
+  to: '',
+  type: '',
+  status: '',
+  reference: '',
+  customer: '',
+  direction: '',
+  minAmount: '',
+  maxAmount: '',
+  account: '',
+};
+const date = lagosDateTime;
+/**
+ * The two ends of a payment. Money that starts or ends outside a wallet still has a source and a
+ * destination, so it is named instead of left blank.
+ */
+const OUTSIDE: Record<string, { from?: Party; to?: Party }> = {
+  BANK_TO_WALLET: { from: { name: 'Bank transfer', detail: 'From another bank' } },
+  CUSTOMER_FUNDING: { from: { name: 'MonieNaija', detail: 'Wallet funding' } },
+  AGENT_FUNDING: { from: { name: 'MonieNaija', detail: 'Agent funding' } },
+  AGENT_DEFUNDING: { to: { name: 'MonieNaija', detail: 'Returned by agent' } },
+};
+const ends = (row: Row) => ({
+  from: row.from ?? OUTSIDE[row.type]?.from ?? null,
+  to: row.to ?? OUTSIDE[row.type]?.to ?? null,
+});
+const PartyCell: React.FC<{ party: Party | null }> = ({ party }) =>
+  party ? (
+    <>
+      <strong>{party.name}</strong>
+      {party.detail ? <small>{party.detail}</small> : null}
+    </>
+  ) : (
+    <span className="th-muted">Not recorded</span>
+  );
 const endpoint = '/internal/admin/transaction-history';
+const FILTERS = [
+  'from',
+  'to',
+  'type',
+  'status',
+  'reference',
+  'customer',
+  'direction',
+  'minAmount',
+  'maxAmount',
+  'account',
+] as const;
+/** Naira as typed ("5,000" or "5000.50") in the kobo the server compares. */
+function kobo(naira: string): string {
+  const parsed = nairaInputToMinor(naira);
+  return 'minorUnits' in parsed ? parsed.minorUnits : '';
+}
+/** Only the filters in use, with amounts in kobo. The list and the download share this. */
+function searchParams(query: Partial<typeof empty>): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const key of FILTERS) {
+    const value = query[key]?.trim();
+    if (!value) continue;
+    if (key === 'direction' && !query.customer) continue;
+    params.set(key, key === 'minAmount' || key === 'maxAmount' ? kobo(value) : value);
+  }
+  return params;
+}
+const lagosDay = (daysAgo = 0) =>
+  new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString('en-CA', {
+    timeZone: 'Africa/Lagos',
+  });
+const RANGES: Array<{ label: string; range: () => { from: string; to: string } }> = [
+  { label: 'Today', range: () => ({ from: lagosDay(), to: lagosDay() }) },
+  { label: 'Yesterday', range: () => ({ from: lagosDay(1), to: lagosDay(1) }) },
+  { label: 'Last 7 days', range: () => ({ from: lagosDay(6), to: lagosDay() }) },
+  { label: 'This month', range: () => ({ from: `${lagosDay().slice(0, 8)}01`, to: lagosDay() }) },
+];
+const STATUSES = [
+  'PENDING',
+  'PROCESSING',
+  'COMPLETED',
+  'FAILED',
+  'UNKNOWN',
+  'PENDING_RECOVERY',
+  'CANCELLED',
+  'UNCLAIMED',
+  'CLAIMED',
+  'EXPIRED',
+  'POSTED',
+  'REVERSED',
+  'RESERVED',
+  'SETTLED',
+  'RELEASED',
+  'APPROVED',
+  'REJECTED',
+  'EXECUTED',
+  'CREDITED',
+  'UNVERIFIED',
+  'VERIFIED',
+];
 export function transactionDetailLink(type: string, id: string) {
   return `#transaction-history/${encodeURIComponent(type)}/${encodeURIComponent(id)}`;
 }
@@ -85,18 +176,8 @@ export function transactionTraceLink(type: string, id: string) {
  * the file" cannot drift. Only the four supported filters are forwarded: paging belongs to the
  * export itself and the server rejects `limit`/`cursor` on this route.
  */
-export function exportUrl(query: {
-  from: string;
-  to: string;
-  type: string;
-  status: string;
-  reference: string;
-}) {
-  const params = new URLSearchParams();
-  for (const key of ['from', 'to', 'type', 'status', 'reference'] as const) {
-    if (query[key]) params.set(key, query[key]);
-  }
-  const qs = params.toString();
+export function exportUrl(query: Partial<typeof empty>) {
+  const qs = searchParams(query).toString();
   return `${endpoint}/export.csv${qs ? `?${qs}` : ''}`;
 }
 export const TransactionHistoryScreen: React.FC<{
@@ -160,11 +241,9 @@ function History({
     setLoading(true);
     setError('');
     setResult(null);
-    const params = new URLSearchParams({
-      ...query,
-      limit: '20',
-      cursor: cursors[cursors.length - 1],
-    });
+    const params = searchParams(query);
+    params.set('limit', '20');
+    params.set('cursor', cursors[cursors.length - 1]);
     ApiClient.get<Result>(`${endpoint}?${params}`)
       .then((r) => {
         if (
@@ -211,10 +290,40 @@ function History({
       active = false;
     };
   }, [key, allowed, scopes, detailRevision]);
+  const canSearchCustomers = scopes.includes('customer.view');
+  const [problem, setProblem] = useState('');
+  const search = (next: typeof empty) => {
+    for (const [label, value] of [
+      ['lowest', next.minAmount],
+      ['highest', next.maxAmount],
+    ]) {
+      if (value.trim() && !kobo(value)) {
+        setProblem(`Enter the ${label} amount in naira, for example 5000.`);
+        return;
+      }
+    }
+    if (next.from && next.to && next.from > next.to) {
+      setProblem('The from date must be before the to date.');
+      return;
+    }
+    setProblem('');
+    setQuery({
+      ...next,
+      reference: next.reference.trim().toUpperCase(),
+      customer: next.customer.trim(),
+    });
+    setCursors(['']);
+  };
+  const clearFilters = () => {
+    setProblem('');
+    setDraft(empty);
+    setQuery(empty);
+    setCursors(['']);
+  };
   const runExport = async () => {
     setExporting(true);
     setExportError('');
-    setExportMessage('Preparing export… this can take a moment for a wide date range.');
+    setExportMessage('Preparing your file. A long date range can take a minute.');
     try {
       const file = await ApiClient.getFile(exportUrl(query));
       // The browser owns the save dialog; we only hand it a correctly named object URL.
@@ -230,18 +339,15 @@ function History({
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
       setExportMessage(
         file.rowCount === null
-          ? `Exported ${file.fileName}.`
-          : `Exported ${file.rowCount.toLocaleString('en-NG')} ${
+          ? `Downloaded ${file.fileName}.`
+          : `Downloaded ${file.rowCount.toLocaleString('en-NG')} ${
               file.rowCount === 1 ? 'transaction' : 'transactions'
-            } to ${file.fileName}. These are all records matching the applied filters, not just this page.`,
+            } as ${file.fileName}.`,
       );
     } catch (e) {
       setExportMessage('');
       // The server's message for a size refusal already tells the operator what to do.
-      setExportError(
-        (e as Error).message ||
-          'Export failed. No file was produced. Try again, or narrow the date range.',
-      );
+      setExportError((e as Error).message || 'Try again, or choose a shorter date range.');
     } finally {
       setExporting(false);
     }
@@ -285,368 +391,238 @@ function History({
     />
   ) : (
     <>
-      {/*
-                  F02 (approved frame `proposed/F02.png`). Summary first, then the recorded state, a
-                  trace built only from recorded timestamps and flags, a no-replay statement, and
-                  the raw identifiers in a labelled diagnostics disclosure. Maker and checker are
-                  shown as roles: the History contract returns only principal identifiers, and no
-                  display name exists in it, so none is invented here.
-                */}
-      <section className="th-trace-summary" aria-label="Recorded transaction">
-        <p className="th-muted">{types[detail.type as keyof typeof types] || detail.type}</p>
-        <h3>{detail.reference}</h3>
-        <span className={`th-status th-status--${detail.status.toLowerCase()}`}>
-          {detail.status.replaceAll('_', ' ')}
-        </span>
-      </section>
-      <section aria-label="Recorded details">
-        <h4>Recorded transaction</h4>
-        <dl>
-          {Object.entries({
-            Amount: formatFinancialAmount(detail.amountMinor, detail.currency),
-            Status: detail.status.replaceAll('_', ' '),
-            'Created · Lagos': date(detail.createdAt),
-            'Completed · Lagos': detail.completedAt ? date(detail.completedAt) : 'Not recorded',
-            Fee:
-              detail.feeMinor == null
-                ? 'Not recorded'
-                : formatFinancialAmount(detail.feeMinor, detail.currency),
-            VAT:
-              detail.vatMinor == null
-                ? 'Not recorded'
-                : formatFinancialAmount(detail.vatMinor, detail.currency),
-            Institution: detail.institutionId || 'Unattributed',
-            'Recorded maker': detail.investigation?.makerId
-              ? 'Recorded (identifier in diagnostics)'
-              : 'Not recorded',
-            'Recorded checker': detail.investigation?.checkerId
-              ? 'Recorded (identifier in diagnostics)'
-              : 'Not recorded',
-            ...(detail.investigation?.rejectionReason
-              ? { 'Rejection reason': detail.investigation.rejectionReason }
-              : {}),
-          }).map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value || 'Not recorded'}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-      <section aria-label="Trace events">
-        <h4>Trace events</h4>
-        <ol className="th-trace-events">
-          <li>
-            <strong>Request accepted</strong>
-            <span className="th-muted"> · {date(detail.createdAt)}</span>
-          </li>
-          {detail.investigation?.checkerId && (
-            <li>
-              <strong>Checker recorded</strong>
-              <span className="th-muted"> · time not recorded</span>
-            </li>
-          )}
-          {canViewLedger && detail.journals?.some(Boolean) && (
-            <li>
-              <strong>Posted</strong>
-              <span className="th-muted"> · journal linked by the service</span>
-            </li>
-          )}
-          {detail.investigation?.rejectionReason ? (
-            <li>
-              <strong>Rejected</strong>
-              <span className="th-muted"> · see rejection reason above</span>
-            </li>
-          ) : (
-            detail.completedAt && (
-              <li>
-                <strong>Completed</strong>
-                <span className="th-muted"> · {date(detail.completedAt)}</span>
-              </li>
-            )
-          )}
-        </ol>
-      </section>
-      <p role="note" className="th-no-replay">
-        <strong>No manual replay.</strong> This investigation screen is read-only. It does not
-        resubmit or re-execute the transaction.
-      </p>
-      <section aria-label="Receipt and ledger references">
-        <h4>Receipt &amp; ledger references</h4>
-        <p>
-          Reference: <code>{detail.reference}</code>
-        </p>
-        {canViewLedger && detail.journals ? (
-          detail.journals.filter(Boolean).length ? (
-            detail.journals.filter(Boolean).map((id) => (
-              <p key={id}>
-                <code>{id}</code>
-                {onOpenJournal && (
-                  <button type="button" onClick={() => onOpenJournal(id!)}>
-                    Open posted journal
-                  </button>
-                )}
-              </p>
-            ))
-          ) : (
-            <p>No journal recorded.</p>
-          )
-        ) : (
-          <p>Ledger information requires ledger.view.</p>
-        )}
-      </section>
-      <details className="th-diagnostics">
-        <summary>Diagnostics · raw identifiers</summary>
-        <dl>
-          {Object.entries({
-            'Business transaction ID': detail.id,
-            'Maker principal': detail.investigation?.makerId,
-            'Checker principal': detail.investigation?.checkerId,
-            'Approval ID': detail.investigation?.approvalId,
-            'Agent ID': detail.investigation?.agentId,
-            'Customer ID': detail.investigation?.customerId,
-            Channel: detail.investigation?.channel,
-            'External reference': detail.investigation?.externalReference,
-            'Scope evidence ID': detail.investigation?.scopeEvidenceId,
-            'Scope captured': detail.investigation?.scopeCapturedAt,
-          }).map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value || 'Not recorded'}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
-      <p className="th-muted">
-        A recorded lifecycle state is not proof of external settlement. Transfer codes and security
-        credentials are never displayed.
-      </p>
+      <TransactionSummary detail={detail} />
+      <dl className="th-facts">
+        {facts(detail).map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <JournalLinks detail={detail} canViewLedger={canViewLedger} onOpenJournal={onOpenJournal} />
     </>
   );
   if (key && page)
     return (
       <div className="th-workspace">
-        <section className="th-trace-page" aria-label="Transaction trace">
-          <p className="th-muted">Finance / Transaction trace</p>
-          <h1>Transaction trace</h1>
-          <p className="th-muted">Read the recorded state before deciding who acts next.</p>
-          <p>
-            <button type="button" onClick={close}>
-              Back to transaction history
-            </button>
-          </p>
+        <PageHeader
+          breadcrumb={['Transactions', detail?.reference ?? 'Transaction']}
+          title="Transaction"
+          actions={
+            <Button variant="secondary" onClick={close}>
+              Back to transactions
+            </Button>
+          }
+        />
+        <section className="th-card" aria-label="Transaction">
           <div className="th-detail">{detailBody}</div>
         </section>
       </div>
     );
   return (
     <div className="th-workspace">
-      {/*
-        Breadcrumb only. This is NOT frame F01: F01 is the two-column "find the originating record /
-        exact transaction lookup" surface, which is the trace screen reached with a transaction or
-        customer context. Treating this list as F01 and copying its "no global listing promised"
-        warning would have been false — `/internal/admin/transaction-history` is a real paginated
-        read endpoint, so a filtered list genuinely exists and understating it would be its own kind
-        of dishonesty. The name stays "Transaction history" because that is what it is.
-      */}
       <PageHeader
-        breadcrumb={['Finance', 'Transaction history']}
-        eyebrow="MONEY MOVEMENT · READ ONLY"
-        title="Transaction History"
-        description="One history for business transactions. Investigate recorded activity without moving money."
+        breadcrumb={['Transactions', 'All transactions']}
+        title="Transactions"
+        description="Find a payment by customer, phone number or reference."
         actions={
           <div className="th-actions">
-            <button onClick={() => setRevision((x) => x + 1)}>Refresh history</button>
-            <button
-              className="th-primary"
-              type="button"
-              onClick={() => void runExport()}
-              disabled={exporting}
-              aria-describedby="th-export-note"
-            >
-              {exporting ? 'Exporting…' : 'Export CSV'}
-            </button>
+            <Button variant="secondary" onClick={() => setRevision((x) => x + 1)}>
+              Refresh
+            </Button>
+            <Button variant="secondary" onClick={() => void runExport()} disabled={exporting}>
+              {exporting ? 'Preparing…' : 'Download as spreadsheet'}
+            </Button>
           </div>
         }
       />
-      <div className="th-export" aria-live="polite">
-        {exporting && (
-          <p role="status" className="th-export-progress">
-            <span className="th-spinner" aria-hidden="true" />
+      <div aria-live="polite">
+        {(exporting || exportMessage) && !exportError ? (
+          <p role="status" className="th-export-message">
             {exportMessage}
           </p>
-        )}
-        {!exporting && exportMessage && (
-          <p role="status" className="th-export-success">
-            {exportMessage}
-          </p>
-        )}
-        {exportError && (
+        ) : null}
+        {exportError ? (
           <ErrorState
-            title="Export CSV failed"
-            description={`${exportError} No file was produced. The export covers every record matching the applied filters, across all pages; if the result set is above the supported size, narrow the date range or add a product, status or reference filter.`}
+            title="The download did not work"
+            description={`${exportError} No file was made.`}
           />
-        )}
-        <p className="th-muted" id="th-export-note">
-          Export CSV writes every record matching the applied filters — all pages, not just the page
-          on screen — using the same Lagos date boundaries and institution scope as the list. Only
-          CSV is supported.
-        </p>
+        ) : null}
       </div>
-      <p className="th-muted" role="note">
-        Customer Funding includes pending and rejected requests with captured historical custody
-        evidence. Requests without trustworthy institution evidence remain hidden from institution
-        staff; platform funding is not institution funding.
-      </p>
-      <section className="th-card">
-        <form
-          aria-label="Transaction history filters"
-          className="th-filters"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setQuery({ ...draft });
-            setCursors(['']);
-          }}
-        >
-          <label>
-            From date
+      <form
+        aria-label="Find transactions"
+        className="th-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          search(draft);
+        }}
+      >
+        {canSearchCustomers ? (
+          <label className="th-search__wide">
+            Customer
             <input
-              type="date"
-              value={draft.from}
-              onChange={(e) => setDraft({ ...draft, from: e.target.value })}
+              type="search"
+              placeholder="Phone number or name"
+              maxLength={160}
+              value={draft.customer}
+              onChange={(e) => setDraft({ ...draft, customer: e.target.value })}
             />
           </label>
-          <label>
-            To date
-            <input
-              type="date"
-              min={draft.from}
-              value={draft.to}
-              onChange={(e) => setDraft({ ...draft, to: e.target.value })}
-            />
-          </label>
-          <label>
-            Transaction type
-            <select
-              aria-label="Transaction type"
-              value={draft.type}
-              onChange={(e) => setDraft({ ...draft, type: e.target.value })}
-            >
-              <option value="">All supported types</option>
-              {Object.entries(types).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Status
-            <select
-              aria-label="Status"
-              value={draft.status}
-              onChange={(e) => setDraft({ ...draft, status: e.target.value })}
-            >
-              <option value="">All statuses</option>
-              {[
-                'PENDING',
-                'PROCESSING',
-                'COMPLETED',
-                'FAILED',
-                'UNKNOWN',
-                'PENDING_RECOVERY',
-                'CANCELLED',
-                'UNCLAIMED',
-                'CLAIMED',
-                'EXPIRED',
-                'POSTED',
-                'REVERSED',
-                'RESERVED',
-                'SETTLED',
-                'RELEASED',
-                'APPROVED',
-                'REJECTED',
-                'EXECUTED',
-                'CREDITED',
-                'UNVERIFIED',
-                'VERIFIED',
-              ].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          <label className="th-reference">
-            Exact reference
-            <input
-              placeholder="Enter a transaction reference"
-              maxLength={255}
-              value={draft.reference}
-              onChange={(e) => setDraft({ ...draft, reference: e.target.value })}
-            />
-          </label>
-          <button className="th-primary" type="submit">
-            Apply filters
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setDraft(empty);
-              setQuery(empty);
-              setCursors(['']);
-            }}
+        ) : null}
+        <label>
+          Reference
+          <input
+            type="search"
+            placeholder="For example MN000108"
+            maxLength={255}
+            value={draft.reference}
+            onChange={(e) => setDraft({ ...draft, reference: e.target.value })}
+          />
+        </label>
+        <label>
+          From date
+          <input
+            type="date"
+            value={draft.from}
+            onChange={(e) => setDraft({ ...draft, from: e.target.value })}
+          />
+        </label>
+        <label>
+          To date
+          <input
+            type="date"
+            min={draft.from}
+            value={draft.to}
+            onChange={(e) => setDraft({ ...draft, to: e.target.value })}
+          />
+        </label>
+        <label>
+          Type
+          <select value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value })}>
+            <option value="">All types</option>
+            {Object.entries(types).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Status
+          <select
+            value={draft.status}
+            onChange={(e) => setDraft({ ...draft, status: e.target.value })}
           >
-            Reset
-          </button>
-        </form>
-        <p className="th-muted">
-          Dates include the entire selected day in Africa/Lagos (UTC+01:00). Reference search is
-          exact. Only authorized institutions are included.
-        </p>
-      </section>
+            <option value="">All statuses</option>
+            {STATUSES.map((v) => (
+              <option key={v} value={v}>
+                {plainWords(v)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Lowest amount
+          <input
+            inputMode="decimal"
+            placeholder="₦"
+            value={draft.minAmount}
+            onChange={(e) => setDraft({ ...draft, minAmount: e.target.value })}
+          />
+        </label>
+        <label>
+          Highest amount
+          <input
+            inputMode="decimal"
+            placeholder="₦"
+            value={draft.maxAmount}
+            onChange={(e) => setDraft({ ...draft, maxAmount: e.target.value })}
+          />
+        </label>
+        <label>
+          Sent to bank account
+          <input
+            inputMode="numeric"
+            placeholder="Account number"
+            maxLength={12}
+            value={draft.account}
+            onChange={(e) => setDraft({ ...draft, account: e.target.value })}
+          />
+        </label>
+        {canSearchCustomers ? (
+          <label>
+            Money in or out
+            <select
+              value={draft.direction}
+              disabled={!draft.customer.trim()}
+              title={draft.customer.trim() ? undefined : 'Enter a customer first'}
+              onChange={(e) => setDraft({ ...draft, direction: e.target.value })}
+            >
+              <option value="">Both</option>
+              <option value="IN">Money in</option>
+              <option value="OUT">Money out</option>
+            </select>
+          </label>
+        ) : null}
+        <div className="th-search__ranges" role="group" aria-label="Quick dates">
+          {RANGES.map(({ label, range }) => {
+            const dates = range();
+            const active = query.from === dates.from && query.to === dates.to;
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  const next = { ...draft, ...(active ? { from: '', to: '' } : dates) };
+                  setDraft(next);
+                  search(next);
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="th-search__actions">
+          <Button type="submit" variant="primary">
+            Search
+          </Button>
+          {Object.values(query).some(Boolean) || Object.values(draft).some(Boolean) ? (
+            <Button type="button" variant="secondary" onClick={clearFilters}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+        {problem ? (
+          <p className="th-search__problem" role="alert">
+            {problem}
+          </p>
+        ) : null}
+      </form>
       <section className="th-card" aria-label="History results" aria-busy={loading}>
         <header className="th-results-heading">
-          <h2>Transactions</h2>
-          <span className="th-muted">Page {cursors.length} · newest first</span>
+          <h2>{Object.values(query).some(Boolean) ? 'Search results' : 'Latest transactions'}</h2>
+          {cursors.length > 1 ? <span className="th-muted">Page {cursors.length}</span> : null}
         </header>
         {loading ? (
-          <LoadingState
-            label="Loading scoped transaction history…"
-            retainedContext={
-              <span>The applied filters and institution scope remain in effect.</span>
-            }
-            rows={4}
-          />
+          <LoadingState label="Loading transactions…" rows={4} />
         ) : error ? (
           <ErrorState
-            title="Transaction history could not be loaded"
+            title="Transactions could not be loaded"
             description={error}
             onRetry={() => setRevision((x) => x + 1)}
-            retryLabel="Reload history"
+            retryLabel="Try again"
           />
         ) : !result?.items.length ? (
           <EmptyState
-            title="No matching transactions"
-            description="The scoped history read succeeded and returned no records for the applied filters."
-            appliedFilters={[
-              ...(query.type
-                ? [`Type: ${types[query.type as keyof typeof types] || 'selected'}`]
-                : []),
-              ...(query.status ? [`Status: ${query.status}`] : []),
-              ...(query.reference ? ['Exact reference filter applied'] : []),
-              ...(query.from || query.to ? ['Date range applied'] : []),
-            ]}
+            title="No transactions found"
+            description="Check the phone number, name or reference, or clear the search."
             action={
-              <button
-                className="th-primary"
-                type="button"
-                onClick={() => {
-                  setDraft(empty);
-                  setQuery(empty);
-                  setCursors(['']);
-                }}
-              >
-                Reset filters
-              </button>
+              <Button variant="secondary" onClick={clearFilters}>
+                Clear search
+              </Button>
             }
           />
         ) : (
@@ -654,22 +630,46 @@ function History({
             <table>
               <thead>
                 <tr>
-                  <th>Reference</th>
+                  <th>Date</th>
+                  {canSearchCustomers ? (
+                    <>
+                      <th>From</th>
+                      <th>To</th>
+                    </>
+                  ) : null}
                   <th>Type</th>
+                  <th>Reference</th>
+                  <th className="th-amount">Amount</th>
                   <th>Status</th>
-                  <th>Created · Lagos</th>
-                  <th>Amount</th>
-                  <th>Fee</th>
-                  <th>Details</th>
+                  <th>
+                    <span className="mn-visually-hidden">Open</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {result.items.map((row) => (
                   <tr key={`${row.type}/${row.id}`}>
+                    <td className="th-date">{date(row.createdAt)}</td>
+                    {canSearchCustomers ? (
+                      <>
+                        <td>
+                          <PartyCell party={ends(row).from} />
+                        </td>
+                        <td>
+                          <PartyCell party={ends(row).to} />
+                        </td>
+                      </>
+                    ) : null}
+                    <td>{types[row.type as keyof typeof types] || plainWords(row.type)}</td>
                     <td>
                       <code>{row.reference}</code>
                     </td>
-                    <td>{types[row.type as keyof typeof types] || row.type}</td>
+                    <td className="th-amount">
+                      <strong>{formatFinancialAmount(row.amountMinor, row.currency)}</strong>
+                      {row.feeMinor && !/^0+$/.test(row.feeMinor) ? (
+                        <small>+ {formatFinancialAmount(row.feeMinor, row.currency)} fee</small>
+                      ) : null}
+                    </td>
                     <td>
                       <span
                         className={`th-status th-status--${row.status.toLowerCase()} th-tone--${movementTone(row.status)}`}
@@ -677,15 +677,13 @@ function History({
                         {plainWords(row.status)}
                       </span>
                     </td>
-                    <td>{date(row.createdAt)}</td>
-                    <td>{formatFinancialAmount(row.amountMinor, row.currency)}</td>
-                    <td>
-                      {row.feeMinor == null
-                        ? 'Not recorded'
-                        : formatFinancialAmount(row.feeMinor, row.currency)}
-                    </td>
-                    <td>
-                      <a href={transactionDetailLink(row.type, row.id)}>View details</a>
+                    <td className="th-open">
+                      <a
+                        href={transactionDetailLink(row.type, row.id)}
+                        aria-label={`Open ${row.reference}`}
+                      >
+                        Open
+                      </a>
                     </td>
                   </tr>
                 ))}
@@ -712,16 +710,10 @@ function History({
         <WorkspaceDrawer label="Transaction details" onDismiss={close}>
           <div className="th-detail">
             <header className="th-results-heading">
-              <div>
-                <p className="th-muted">READ-ONLY INVESTIGATION</p>
-                <h2>Transaction details</h2>
-              </div>
-              <div>
-                <a href={transactionTraceLink(key.split('/')[0], key.split('/')[1])}>
-                  Open full trace
-                </a>{' '}
-                <button onClick={close}>Close</button>
-              </div>
+              <h2>Transaction</h2>
+              <Button variant="secondary" size="sm" onClick={close}>
+                Close
+              </Button>
             </header>
             {detailBody}
           </div>
@@ -731,13 +723,97 @@ function History({
   );
 }
 
-/**
- * Wallet to Bank detail panel (Arena 3 / B11 usability slice).
- *
- * Reading order is the operator's question order: what kind of transfer is this, how much left the
- * wallet, and what does the recorded state actually mean. Identifiers, timestamps and provider
- * plumbing stay one click away in "Technical details" instead of competing with that answer.
- */
+const TITLES: Record<string, string> = {
+  failed: 'This payment did not go through.',
+  suspended: 'This payment did not go through.',
+};
+
+/** What was sent, by whom, and whether it worked: the three things a caller asks about first. */
+function TransactionSummary({ detail, note }: { detail: Row; note?: string }) {
+  const { from, to } = ends(detail);
+  const amount =
+    detail.type === 'WALLET_TO_BANK'
+      ? walletToBankAmount(detail)
+      : { minor: detail.amountMinor, kind: 'AMOUNT' as const };
+  return (
+    <section className="th-summary" aria-label="Summary">
+      <p className="th-summary__type">
+        {types[detail.type as keyof typeof types] || plainWords(detail.type)}
+      </p>
+      <p className="th-summary__amount">
+        {formatFinancialAmount(amount.minor ?? detail.amountMinor, detail.currency)}
+      </p>
+      {from || to ? (
+        <div className="th-summary__ends">
+          <div>
+            <span>From</span>
+            <PartyCell party={from} />
+          </div>
+          <span aria-hidden="true">→</span>
+          <div>
+            <span>To</span>
+            <PartyCell party={to} />
+          </div>
+        </div>
+      ) : null}
+      <span
+        className={`th-status th-status--${detail.status.toLowerCase()} th-tone--${movementTone(detail.status)}`}
+      >
+        {plainWords(detail.status)}
+      </span>
+      {(note ?? TITLES[movementTone(detail.status)]) ? (
+        <p className="th-muted">{note ?? TITLES[movementTone(detail.status)]}</p>
+      ) : null}
+    </section>
+  );
+}
+
+function facts(detail: Row): Array<[string, string]> {
+  const money = (minor: string | null | undefined) =>
+    minor && !/^0+$/.test(minor) ? formatFinancialAmount(minor, detail.currency) : null;
+  const reason = detail.investigation?.rejectionReason ?? detail.investigation?.failureMessage;
+  const rows: Array<[string, string | null | undefined]> = [
+    ['Reference', detail.reference],
+    ['Fee', money(detail.feeMinor)],
+    ['VAT', money(detail.vatMinor)],
+    ['Started', date(detail.createdAt)],
+    ['Finished', detail.completedAt ? date(detail.completedAt) : null],
+    ['Reason', reason],
+    ['Bank reference', detail.investigation?.externalReference],
+    [
+      'Paid through',
+      detail.investigation?.channel ? plainWords(detail.investigation.channel) : null,
+    ],
+  ];
+  return rows.filter((row): row is [string, string] => Boolean(row[1]));
+}
+
+/** Accounting entries, for staff who may read the ledger. */
+function JournalLinks({
+  detail,
+  canViewLedger,
+  onOpenJournal,
+}: {
+  detail: Row;
+  canViewLedger: boolean;
+  onOpenJournal?: (journalId: string) => void;
+}) {
+  const journals = (detail.journals ?? []).filter((id): id is string => Boolean(id));
+  if (!canViewLedger || !onOpenJournal || journals.length === 0) return null;
+  return (
+    <div className="th-journals">
+      {journals.map((id, index) => (
+        <Button key={id} variant="secondary" size="sm" onClick={() => onOpenJournal(id)}>
+          {journals.length === 1
+            ? 'See accounting entry'
+            : `See accounting entry ${index + 1} of ${journals.length}`}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** Wallet to bank: the same summary, with the fee split out and the bank's own state in words. */
 function WalletToBankDetail({
   detail,
   canViewLedger,
@@ -747,101 +823,31 @@ function WalletToBankDetail({
   canViewLedger: boolean;
   onOpenJournal?: (journalId: string) => void;
 }) {
-  const status = walletToBankStatusCopy(detail.status);
-  // The headline is a debit only when the records substantiate one; otherwise it is the transfer
-  // amount, said plainly. See walletToBankAmount() for the rule.
   const amount = walletToBankAmount(detail);
-  const humanReadable = hasHumanReadableReference(detail.reference);
-  const journals = (detail.journals ?? []).filter((id): id is string => !!id);
-  const technical = walletToBankTechnicalRows(detail);
+  const rows = facts(detail);
+  if (amount.kind === 'TOTAL_DEBITED' && amount.transferAmountMinor != null) {
+    rows.splice(1, 0, [
+      'Sent to the bank',
+      formatFinancialAmount(amount.transferAmountMinor, detail.currency),
+    ]);
+  }
+  const bank = detail.investigation?.operationReference;
+  if (bank && bank !== detail.reference) rows.push(['Bank operation', bank]);
   return (
     <>
-      <section className="th-w2b" data-testid="wallet-to-bank-summary">
-        <h3 className="th-w2b-type" data-testid="wallet-to-bank-type">
-          {types.WALLET_TO_BANK}
-        </h3>
-        {amount.minor != null && (
-          <p className="th-w2b-total">
-            <span className="th-w2b-total-label" data-testid="wallet-to-bank-amount-label">
-              {amount.label}
-            </span>
-            <strong data-testid="wallet-to-bank-amount">
-              {formatFinancialAmount(amount.minor, detail.currency)}
-            </strong>
-          </p>
-        )}
-        {amount.kind === 'TOTAL_DEBITED' && amount.transferAmountMinor != null && (
-          <p className="th-muted th-w2b-breakdown" data-testid="wallet-to-bank-breakdown">
-            Transfer amount {formatFinancialAmount(amount.transferAmountMinor, detail.currency)}
-            {amount.chargesMinor != null &&
-              !/^0+$/.test(amount.chargesMinor) &&
-              ` · ${formatFinancialAmount(amount.chargesMinor, detail.currency)} fees and tax`}
-          </p>
-        )}
-        {amount.kind === 'TRANSFER_AMOUNT' && amount.note && (
-          <p className="th-muted th-w2b-breakdown" data-testid="wallet-to-bank-amount-note">
-            {amount.note}
-          </p>
-        )}
-        <p className="th-w2b-status" data-testid="wallet-to-bank-status">
-          <span className={`th-status th-status--${detail.status.toLowerCase()}`}>
-            {status.label}
-          </span>{' '}
-          <span>{status.explanation}</span>
-        </p>
-        <p className="th-muted th-w2b-when">
-          Created {date(detail.createdAt)} · Completed{' '}
-          {detail.completedAt ? date(detail.completedAt) : 'Not recorded'}
-        </p>
-      </section>
-      <section className="th-w2b-reference" data-testid="wallet-to-bank-reference">
-        <h4>Reference</h4>
-        <p>
-          <code>{detail.reference}</code>
-        </p>
-        {!humanReadable && (
-          <p className="th-muted" data-testid="wallet-to-bank-reference-note">
-            No human-readable reference was issued for this transfer, so the exact system reference
-            is shown. Give this value to support, or paste it into “Exact reference” to find this
-            record again.
-          </p>
-        )}
-      </section>
-      <details className="th-technical" data-testid="wallet-to-bank-technical">
-        <summary>Technical details</summary>
-        <dl>
-          {technical.map((row) => (
-            <div key={row.label}>
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
-      <h4>Ledger</h4>
-      {canViewLedger && detail.journals ? (
-        journals.length ? (
-          journals.map((id, index) => (
-            <p className="th-w2b-journal" key={id} data-testid="wallet-to-bank-journal">
-              <span>{index === 0 ? 'Reservation journal' : 'Settlement journal'}</span>{' '}
-              {onOpenJournal && (
-                <button type="button" onClick={() => onOpenJournal(id)}>
-                  Open journal
-                </button>
-              )}
-            </p>
-          ))
-        ) : (
-          <p>No journal recorded.</p>
-        )
-      ) : (
-        <p>Ledger information requires ledger.view.</p>
-      )}
-      <p className="th-muted">
-        A recorded lifecycle state is not proof of external settlement. Reserving funds does not
-        mean the bank transfer completed. Transfer codes and security credentials are never
-        displayed.
-      </p>
+      <TransactionSummary
+        detail={detail}
+        note={walletToBankStatusCopy(detail.status).explanation}
+      />
+      <dl className="th-facts">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <JournalLinks detail={detail} canViewLedger={canViewLedger} onOpenJournal={onOpenJournal} />
     </>
   );
 }

@@ -3,6 +3,8 @@ import { WorkspaceDrawer } from '../design-system/WorkspaceDrawer';
 import { EmptyState, ErrorState, LoadingState } from '../design-system/workflow-states';
 import { ApiClient } from '../services/api-client';
 import { CustomerComplianceCaseRow, validCustomerCase } from '../utils/compliance-case';
+import { lagosDateTime } from '../utils/display-time';
+import { RecordPicker } from './RecordPicker';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,7 +47,7 @@ interface CaseHistoryItem {
 
 function fmtDate(val?: string | null): string {
   if (typeof val === 'string' && Number.isFinite(Date.parse(val))) {
-    return new Date(val).toLocaleString();
+    return lagosDateTime(val);
   }
   return 'Not recorded';
 }
@@ -558,21 +560,21 @@ export function ComplianceCaseDrawer({
               <form onSubmit={handleAssign} style={cardStyle} aria-label="Assign compliance case">
                 <h3 style={subheadStyle}>Investigator assignment</h3>
                 <p style={mutedStyle}>
-                  Use Assign to me, or enter a known investigator principal ID. No case-scoped staff
-                  picker is available.
+                  Take the case yourself, or find a colleague by name or email.
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
-                  <label style={{ ...labelStyle, flex: '1 1 220px' }}>
-                    Assignee principal ID
-                    <input
-                      aria-label="Case assignee principal ID"
+                  <div style={{ flex: '1 1 220px' }}>
+                    <RecordPicker
+                      kind="staff"
+                      label="Investigator"
                       value={assigneeInput}
-                      onChange={(e) => setAssigneeInput(e.target.value)}
-                      placeholder="Principal ID"
+                      selectedLabel={
+                        assigneeInput && assigneeInput === principalId ? 'You' : undefined
+                      }
+                      onChange={(id) => setAssigneeInput(id)}
                       disabled={Boolean(busyAction)}
-                      style={fieldStyle}
                     />
-                  </label>
+                  </div>
                   {principalId && (
                     <button
                       type="button"

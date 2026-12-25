@@ -21,6 +21,7 @@ import {
   NotificationManagementApi,
   NotificationMutationOutcome,
 } from '../services/notification-management-api';
+import { lagosDateTime } from '../utils/display-time';
 
 interface NotificationTemplateWorkspaceProps {
   channel: ManagedNotificationChannel;
@@ -137,10 +138,10 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       channel,
       Boolean(
         hasUserEditedRef.current ||
-          changeSummary.trim() ||
-          activationComment.trim() ||
-          proposalReviewRequired ||
-          busy,
+        changeSummary.trim() ||
+        activationComment.trim() ||
+        proposalReviewRequired ||
+        busy,
       ),
       busy,
     );
@@ -211,17 +212,17 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
   // A snapshot is not an authoritative comparison after registry data changes or fails.
   const comparisonCurrent = Boolean(
     comparedVersion &&
-      activeVersionConfirmed &&
-      activeVersion &&
-      comparedVersion.id !== activeVersion.id &&
-      matchingVersions.some(
-        (item) =>
-          item.id === comparedVersion.id &&
-          item.version === comparedVersion.version &&
-          item.subject === comparedVersion.subject &&
-          item.body === comparedVersion.body &&
-          item.approvalStatus === comparedVersion.approvalStatus,
-      ),
+    activeVersionConfirmed &&
+    activeVersion &&
+    comparedVersion.id !== activeVersion.id &&
+    matchingVersions.some(
+      (item) =>
+        item.id === comparedVersion.id &&
+        item.version === comparedVersion.version &&
+        item.subject === comparedVersion.subject &&
+        item.body === comparedVersion.body &&
+        item.approvalStatus === comparedVersion.approvalStatus,
+    ),
   );
   useEffect(() => {
     if (comparedVersion && !comparisonCurrent) setComparedVersion(null);
@@ -350,8 +351,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
 
   const isSecurityFlow = Boolean(
     selectedEvent &&
-      (selectedEvent.deliveryClass === 'SECURITY' ||
-        SECURITY_LOCKED_EVENT_TYPES.has(selectedEvent.eventType)),
+    (selectedEvent.deliveryClass === 'SECURITY' ||
+      SECURITY_LOCKED_EVENT_TYPES.has(selectedEvent.eventType)),
   );
   const isSecurityLocked = Boolean(
     selectedEvent && (isSecurityFlow || !selectedEvent.templateEditable),
@@ -1144,7 +1145,6 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
 
         {/* Right Column: Approved Variable Browser + Safe Preview */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-
           {/* Capability 6: Template Preview Using Representative Safe Data */}
           <section
             id={`template-preview-${channel}`}
@@ -1193,13 +1193,19 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               <dt style={{ color: 'var(--mn-text-secondary, #52655f)' }}>Preview</dt>
               <dd style={{ margin: 0, fontWeight: 600 }}>Does not send</dd>
               <dt style={{ color: 'var(--mn-text-secondary, #52655f)' }}>Active version</dt>
-              <dd style={{ margin: 0, fontWeight: 600 }} data-testid="template-preview-active-version">
+              <dd
+                style={{ margin: 0, fontWeight: 600 }}
+                data-testid="template-preview-active-version"
+              >
                 {activeVersionConfirmed && activeVersion
                   ? `v${activeVersion.version}`
                   : 'Not confirmed'}
               </dd>
               <dt style={{ color: 'var(--mn-text-secondary, #52655f)' }}>Allowed variables</dt>
-              <dd style={{ margin: 0, fontWeight: 600 }} data-testid="template-preview-allowed-variables">
+              <dd
+                style={{ margin: 0, fontWeight: 600 }}
+                data-testid="template-preview-allowed-variables"
+              >
                 {selectedEvent && selectedEvent.approvedVariables.length > 0
                   ? selectedEvent.approvedVariables.map((v) => v.name).join(' · ')
                   : 'None recorded'}
@@ -1473,80 +1479,80 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       </div>
 
       {/* Capability 5: Approved Variable Browser & Insertion */}
-        <section
-          id={`template-variables-${channel}`}
-          tabIndex={-1}
-          className="mn-template-card"
-          style={styles.card}
-          aria-label="Approved variable browser"
-          data-testid="approved-variable-browser"
-        >
-          <p className="mn-template-kicker">03 · APPROVED VARIABLES</p>
-          <h3 style={styles.sectionTitle}>Variable browser &amp; insertion</h3>
-          <p style={styles.helperText}>
-            Secrets (<code>OTP</code>, <code>PIN</code>, <code>password</code>,{' '}
-            <code>transferCode</code>, provider keys, internal ledger IDs) are excluded by
-            construction and cannot be registered or inserted.
-          </p>
+      <section
+        id={`template-variables-${channel}`}
+        tabIndex={-1}
+        className="mn-template-card"
+        style={styles.card}
+        aria-label="Approved variable browser"
+        data-testid="approved-variable-browser"
+      >
+        <p className="mn-template-kicker">03 · APPROVED VARIABLES</p>
+        <h3 style={styles.sectionTitle}>Variable browser &amp; insertion</h3>
+        <p style={styles.helperText}>
+          Secrets (<code>OTP</code>, <code>PIN</code>, <code>password</code>,{' '}
+          <code>transferCode</code>, provider keys, internal ledger IDs) are excluded by
+          construction and cannot be registered or inserted.
+        </p>
 
-          {!selectedEvent || selectedEvent.approvedVariables.length === 0 ? (
-            <div style={styles.emptyBox}>
-              {isSecurityLocked
-                ? 'Locked security event — no admin-configurable variables.'
-                : 'No dynamic variables are registered for this event.'}
-            </div>
-          ) : (
-            <div style={styles.variableList}>
-              {selectedEvent.approvedVariables.map((variable) => (
-                <div
-                  key={variable.name}
-                  style={styles.variableCard}
-                  data-testid={`variable-card-${variable.name}`}
+        {!selectedEvent || selectedEvent.approvedVariables.length === 0 ? (
+          <div style={styles.emptyBox}>
+            {isSecurityLocked
+              ? 'Locked security event — no admin-configurable variables.'
+              : 'No dynamic variables are registered for this event.'}
+          </div>
+        ) : (
+          <div style={styles.variableList}>
+            {selectedEvent.approvedVariables.map((variable) => (
+              <div
+                key={variable.name}
+                style={styles.variableCard}
+                data-testid={`variable-card-${variable.name}`}
+              >
+                <div style={styles.variableHeader}>
+                  <code style={styles.variableToken}>{`{{${variable.name}}}`}</code>
+                  <span style={{ fontSize: 11, color: 'var(--mn-text-secondary, #52655f)' }}>
+                    Resolver: <code>{variable.sourceSummary}</code>
+                  </span>
+                </div>
+                <p
+                  style={{
+                    margin: '4px 0 8px 0',
+                    fontSize: 12,
+                    color: 'var(--mn-text-primary, #132b25)',
+                  }}
                 >
-                  <div style={styles.variableHeader}>
-                    <code style={styles.variableToken}>{`{{${variable.name}}}`}</code>
-                    <span style={{ fontSize: 11, color: 'var(--mn-text-secondary, #52655f)' }}>
-                      Resolver: <code>{variable.sourceSummary}</code>
-                    </span>
-                  </div>
-                  <p
-                    style={{
-                      margin: '4px 0 8px 0',
-                      fontSize: 12,
-                      color: 'var(--mn-text-primary, #132b25)',
-                    }}
+                  {variable.description} · Sample: <strong>{variable.sampleValue}</strong>
+                </p>
+                <div style={styles.variableActions}>
+                  <button
+                    type="button"
+                    data-testid={`insert-var-body-${variable.name}`}
+                    aria-label={`Insert ${variable.name} into body`}
+                    disabled={!canEditFields || isSubmitting || Boolean(activatingTemplateId)}
+                    style={canEditFields ? styles.secondarySmallBtn : styles.disabledSmallBtn}
+                    onClick={() => insertTokenIntoField('body', variable)}
                   >
-                    {variable.description} · Sample: <strong>{variable.sampleValue}</strong>
-                  </p>
-                  <div style={styles.variableActions}>
+                    + Insert into Body
+                  </button>
+                  {channel === 'EMAIL' && (
                     <button
                       type="button"
-                      data-testid={`insert-var-body-${variable.name}`}
-                      aria-label={`Insert ${variable.name} into body`}
+                      data-testid={`insert-var-subject-${variable.name}`}
+                      aria-label={`Insert ${variable.name} into subject`}
                       disabled={!canEditFields || isSubmitting || Boolean(activatingTemplateId)}
                       style={canEditFields ? styles.secondarySmallBtn : styles.disabledSmallBtn}
-                      onClick={() => insertTokenIntoField('body', variable)}
+                      onClick={() => insertTokenIntoField('subject', variable)}
                     >
-                      + Insert into Body
+                      + Insert into Subject
                     </button>
-                    {channel === 'EMAIL' && (
-                      <button
-                        type="button"
-                        data-testid={`insert-var-subject-${variable.name}`}
-                        aria-label={`Insert ${variable.name} into subject`}
-                        disabled={!canEditFields || isSubmitting || Boolean(activatingTemplateId)}
-                        style={canEditFields ? styles.secondarySmallBtn : styles.disabledSmallBtn}
-                        onClick={() => insertTokenIntoField('subject', variable)}
-                      >
-                        + Insert into Subject
-                      </button>
-                    )}
-                  </div>
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Capability 7: Template Version History & Comparison */}
       <section
@@ -1709,7 +1715,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                         <code>{ver.createdBy || '—'}</code>
                       </td>
                       <td style={styles.td}>
-                        {ver.updatedAt ? new Date(ver.updatedAt).toLocaleString() : '—'}
+                        {ver.updatedAt ? lagosDateTime(ver.updatedAt) : '—'}
                       </td>
                       <td style={styles.td}>{ver.changeSummary || '—'}</td>
                       <td style={styles.td}>

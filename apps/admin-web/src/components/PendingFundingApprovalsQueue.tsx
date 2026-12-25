@@ -3,6 +3,7 @@ import './agent-workspaces.css';
 import { formatMinorUnits } from '../utils/financial-display';
 import { ApiClient } from '../services/api-client';
 import { AgentFundingDetail } from '../screens/authenticated/AgentFundingDetail';
+import { lagosDateTime } from '../utils/display-time';
 
 export interface PendingFundingQueueItem {
   id: string;
@@ -142,7 +143,7 @@ export function remainingWindow(expiresAt: string | null | undefined, now: numbe
 function formatTimestamp(raw?: string | null): string {
   if (!raw) return '—';
   const d = new Date(raw);
-  return Number.isNaN(d.getTime()) ? String(raw) : d.toLocaleString();
+  return Number.isNaN(d.getTime()) ? String(raw) : lagosDateTime(d);
 }
 
 export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueueProps> = ({
@@ -527,7 +528,9 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                               </div>
                             ) : null}
                             {item.executedAt ? (
-                              <div style={styles.muted}>Executed {formatTimestamp(item.executedAt)}</div>
+                              <div style={styles.muted}>
+                                Executed {formatTimestamp(item.executedAt)}
+                              </div>
                             ) : null}
                           </td>
                           <td style={styles.td}>

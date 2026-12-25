@@ -19,6 +19,8 @@ import {
 } from '../../utils/compliance-case';
 import { ServicingTargetPicker, contextualTarget } from '../../components/ServicingTargetPicker';
 import { ComplianceCaseDrawer } from '../../components/ComplianceCaseDrawer';
+import { lagosDateTime } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
 
 interface RiskFraudScreenProps {
   initialCustomerId?: string;
@@ -32,7 +34,7 @@ const CUSTOMER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 
 function fmtShortDate(val?: string | null): string {
   if (typeof val === 'string' && Number.isFinite(Date.parse(val))) {
-    return new Date(val).toLocaleString();
+    return lagosDateTime(val);
   }
   return '—';
 }
@@ -350,25 +352,20 @@ const FraudWorkspace: React.FC<
             void fetchFraud();
           }}
         >
-          <label>
-            Customer UUID
-            <input
-              value={customerId}
-              onChange={(e) => {
-                generation.current += 1;
-                setCustomerId(e.target.value);
-                setCases([]);
-                setSelectedCase(null);
-                setSearched(false);
-                setError('');
-                setLookupValidation('');
-                setLoading(false);
-              }}
-              placeholder={
-                initialCustomerId ? `Customer ${initialCustomerId.slice(0, 8)}…` : 'Customer UUID'
-              }
-            />
-          </label>
+          <RecordPicker
+            kind="customer"
+            value={customerId}
+            onChange={(id) => {
+              generation.current += 1;
+              setCustomerId(id);
+              setCases([]);
+              setSelectedCase(null);
+              setSearched(false);
+              setError('');
+              setLookupValidation('');
+              setLoading(false);
+            }}
+          />
           <Button type="submit" variant="primary" disabled={loading}>
             {loading ? 'Loading…' : 'Search FRAUD cases'}
           </Button>
@@ -430,7 +427,7 @@ const FraudWorkspace: React.FC<
                     <td>{c.severity}</td>
                     <td>
                       {c.openedAt && Number.isFinite(Date.parse(c.openedAt))
-                        ? new Date(c.openedAt).toLocaleString()
+                        ? lagosDateTime(c.openedAt)
                         : '—'}
                     </td>
                     <td>

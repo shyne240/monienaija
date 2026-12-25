@@ -13,10 +13,13 @@ import './agent-classes-workspace.css';
 import { ApiClient } from '../../services/api-client';
 import {
   CANONICAL_AGENT_SERVICES,
+  extractClassRequirementKeys,
   normalizeApplicableServicesInput,
   type CanonicalAgentServiceCode,
 } from '../../services/ordinary-agent-admin-api';
 import { useAuthStore } from '../../store/auth-store';
+import { plainWords } from '../../utils/plain-words';
+import { RecordPicker } from '../../components/RecordPicker';
 
 interface AgentClassRecord {
   id: string;
@@ -80,36 +83,104 @@ const EMPTY_FORM: AgentClassForm = {
   applicableLimits: '',
 };
 
-const JSON_FIELDS: Array<{
-  key: 'requirements' | 'requiredInformation' | 'requiredDocumentCategories' | 'applicableLimits';
-  label: string;
-}> = [
-  { key: 'requirements', label: 'Requirements JSON' },
-  { key: 'requiredInformation', label: 'Required information JSON' },
-  { key: 'requiredDocumentCategories', label: 'Required document categories JSON' },
-  { key: 'applicableLimits', label: 'Applicable limits JSON' },
-];
-
 function formatJson(value: unknown | null): string {
   return value === null || value === undefined ? '' : JSON.stringify(value, null, 2);
 }
 
-function summarizeConfiguredServices(value: unknown | null): string {
-  if (value === null || value === undefined) return 'Not configured';
-  if (Array.isArray(value)) {
-    const names = value.filter(
-      (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
-    );
-    return names.length > 0 ? `Configured (${names.join(', ')})` : 'Configured ([])';
-  }
-  if (typeof value === 'object') {
-    const keys = Object.entries(value as Record<string, unknown>)
-      .filter(([, enabled]) => Boolean(enabled))
-      .map(([k]) => k);
-    return keys.length > 0 ? `Configured (${keys.join(', ')})` : 'Configured';
-  }
-  return 'Configured';
+/** Service names and one-line meanings as staff say them. */
+const SERVICE_WORDS: Record<string, [string, string]> = {
+  WALLET_TRANSFER: ['Wallet transfers', 'Send money from the agent’s wallet to another wallet.'],
+  CASH_IN: ['Cash deposits', 'Take cash and put it in a customer’s wallet.'],
+  CASH_OUT: ['Cash withdrawals', 'Pay cash to a customer from their wallet.'],
+  CASH_TO_CASH: ['Cash to cash', 'Take cash from one person for another person to collect.'],
+  AGENT_FUNDING: ['Receive funding', 'MonieNaija can add money to the agent’s wallet.'],
+  AGENT_DEFUNDING: ['Return funding', 'MonieNaija can take money back from the agent’s wallet.'],
+  EXTERNAL_BANK_TRANSFER: [
+    'Bank transfers',
+    'Send money from the agent’s wallet to a bank account.',
+  ],
+};
+const DOCUMENTS = [
+  'ID_CARD',
+  'PASSPORT_PHOTO',
+  'UTILITY_BILL',
+  'CAC_CERTIFICATE',
+  'TAX_CERTIFICATE',
+];
+const INFORMATION = ['YEARS_IN_BUSINESS', 'NEAREST_LANDMARK', 'NEXT_OF_KIN', 'BANK_ACCOUNT_NUMBER'];
+
+function serviceNames(value: unknown | null): string {
+  const names = normalizeApplicableServicesInput(value).canonical.map(
+    (code) => SERVICE_WORDS[code]?.[0] ?? plainWords(code),
+  );
+  return names.join(', ') || 'None chosen yet';
 }
+
+/** A list of things to ask for: tick the usual ones or add your own. Saved as plain codes. */
+const RequirementList: React.FC<{
+  title: string;
+  suggestions: string[];
+  raw: string;
+  onChange: (value: string) => void;
+}> = ({ title, suggestions, raw, onChange }) => {
+  const [extra, setExtra] = useState('');
+  let current: string[] = [];
+  try {
+    current = extractClassRequirementKeys(raw.trim() ? JSON.parse(raw) : null);
+  } catch {
+    current = [];
+  }
+  const write = (keys: string[]) => onChange(keys.length ? JSON.stringify(keys) : '');
+  const all = [...suggestions, ...current.filter((key) => !suggestions.includes(key))];
+  const add = () => {
+    const key = extra
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
+    if (key && !current.includes(key)) write([...current, key]);
+    setExtra('');
+  };
+  return (
+    <div className="mn-requirements" role="group" aria-label={title}>
+      <strong>{title}</strong>
+      {all.map((key) => (
+        <label key={key}>
+          <input
+            type="checkbox"
+            checked={current.includes(key)}
+            onChange={(event) =>
+              write(
+                event.target.checked
+                  ? [...current, key]
+                  : current.filter((existing) => existing !== key),
+              )
+            }
+          />
+          {plainWords(key)}
+        </label>
+      ))}
+      <div className="mn-requirements__add">
+        <input
+          aria-label={`Add to ${title.toLowerCase()}`}
+          placeholder="Something else"
+          maxLength={60}
+          value={extra}
+          onChange={(event) => setExtra(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              add();
+            }
+          }}
+        />
+        <button type="button" disabled={!extra.trim()} onClick={add}>
+          Add
+        </button>
+      </div>
+    </div>
+  );
+};
 
 function toForm(agentClass: AgentClassRecord): AgentClassForm {
   const normalizedServices = normalizeApplicableServicesInput(agentClass.applicableServices);
@@ -147,8 +218,8 @@ export const AgentClassesScreen: React.FC<{
   const hasFunction = (functionCode: string) =>
     Boolean(
       principal &&
-        ['OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
-        principal.scopes.includes(functionCode),
+      ['OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
+      principal.scopes.includes(functionCode),
     );
   const canView = hasFunction('agent.view');
   const canManage = hasFunction('agent.manage_classes') && !principal?.readOnlyPrincipal;
@@ -601,9 +672,9 @@ const AgentClassesWorkspace: React.FC<{
 
   const selectedStale = Boolean(
     selected &&
-      !creating &&
-      (!items.find((item) => item.id === selected.id) ||
-        items.find((item) => item.id === selected.id)?.version !== selected.version),
+    !creating &&
+    (!items.find((item) => item.id === selected.id) ||
+      items.find((item) => item.id === selected.id)?.version !== selected.version),
   );
 
   const save = async (event: React.FormEvent) => {
@@ -629,9 +700,7 @@ const AgentClassesWorkspace: React.FC<{
       (form.unknownServiceTokens.length > 0 || form.nonArrayServicesConfigured) &&
       !form.discardNonCanonicalServices;
     if (hasUnresolvedNonCanonical) {
-      setError(
-        'This class contains non-canonical service configuration from an older record. Acknowledge discarding non-canonical service tokens before saving.',
-      );
+      setError('Tick the box to remove the old service settings, then save again.');
       return;
     }
 
@@ -685,7 +754,9 @@ const AgentClassesWorkspace: React.FC<{
         )
           throw new Error('Class creation response is incomplete.');
         setMessage(
-          `Agent class ${created.reference} created. New classes start inactive unless explicitly activated.`,
+          form.isActive
+            ? `${created.name} is ready. You can register agents in this class.`
+            : `${created.name} is saved. Switch it on when it is ready to use.`,
         );
         setSelected(created);
         setCreating(false);
@@ -716,7 +787,7 @@ const AgentClassesWorkspace: React.FC<{
           updated.version <= selected.version
         )
           throw new Error('Class update response is incomplete.');
-        setMessage(`Agent class ${updated.reference} saved at version ${updated.version}.`);
+        setMessage(`${updated.name} is saved.`);
         setSelected(updated);
         formBaseline.current = toForm(updated);
         setForm(formBaseline.current);
@@ -732,7 +803,7 @@ const AgentClassesWorkspace: React.FC<{
       if (request === mutationGeneration.current)
         setError(
           `${saveError instanceof Error ? saveError.message : 'Unable to save Agent class.'} ` +
-            'If the response was lost, refresh the list and inspect the class before retrying.',
+            'Refresh the list and check before you try again.',
         );
     } finally {
       mutationLock.current = false;
@@ -764,12 +835,14 @@ const AgentClassesWorkspace: React.FC<{
   });
 
   return (
-    <div className="mn-operational mn-agent-classes" style={styles.wrap}>
+    <div
+      className={`mn-operational mn-agent-classes${creating || selected ? ' mn-agent-classes--editing' : ''}`}
+      style={styles.wrap}
+    >
       <PageHeader
-        breadcrumb={['Agents', 'Agent classes & service eligibility']}
-        eyebrow="Agent network"
-        title="Agent classes & service eligibility"
-        description="Review class configuration and manage it only with the dedicated authorization function."
+        breadcrumb={['Agents', 'Agent classes']}
+        title="Agent classes"
+        description="A class decides which services an agent can offer and what they must provide to join."
         actions={
           <div style={styles.headerActions}>
             <button
@@ -795,38 +868,26 @@ const AgentClassesWorkspace: React.FC<{
                   Boolean(pendingNavigation)
                 }
               >
-                Create class
+                New agent class
               </button>
             )}
           </div>
         }
       />
 
-      <div style={styles.notice} role="note">
-        Class fields are policy-bearing configuration. Applicable services are restricted to
-        validated canonical Ordinary Agent V1 service identifiers; leaving all services unchecked
-        saves <code>null</code>. Blank JSON fields are saved as <code>null</code>; no capability or
-        regulatory defaults are supplied. New classes default to inactive; activation must be
-        selected explicitly.
-      </div>
       {!canManage && (
         <div
           style={styles.governanceBanner}
           role="note"
           data-testid="agent-classes-readonly-governance"
         >
-          <strong>Read-Only Governance Mode:</strong> Your session is read-only or lacks{' '}
-          <code>agent.manage_classes</code>. Class catalogue creation and editing require{' '}
-          <code>agent.manage_classes</code> (granted to <code>AGENT_NETWORK_MANAGER</code> and{' '}
-          <code>SUPER_ADMIN</code>).
+          You can view agent classes but not change them.
         </div>
       )}
       {classUnconfirmed && (
         <div style={styles.warningBox} role="status">
-          The last class outcome is unconfirmed or conflicted. Refresh the catalogue and
-          independently inspect class records and available audit history before acting again. A
-          fresh catalogue or missing record cannot exclude a late commit. The local review lock is
-          lost on confirmed exit or session change.
+          We could not confirm that the last change was saved. Refresh the list and check the class
+          before you try again.{' '}
           {!classNeedsRefresh && !loading && !listError && (
             <button
               type="button"
@@ -835,7 +896,7 @@ const AgentClassesWorkspace: React.FC<{
                 if (
                   (creating || selected) &&
                   !window.confirm(
-                    'Acknowledge review and discard the local class editor? Copy any needed entries before continuing.',
+                    'Close the form you were editing? Anything not saved will be lost.',
                   )
                 )
                   return;
@@ -848,17 +909,17 @@ const AgentClassesWorkspace: React.FC<{
                 setClassUnconfirmed(false);
               }}
             >
-              I reviewed the class and audit history
+              I have checked it
             </button>
           )}
         </div>
       )}
       {listError && (
         <ErrorState
-          title="Agent class catalogue unavailable"
-          description={`${listError}. Draft values remain in this workspace; refresh before taking action.`}
+          title="Agent classes could not be loaded"
+          description="Check your connection and try again. Anything you typed is still here."
           onRetry={() => void loadClasses()}
-          retryLabel="Retry catalogue"
+          retryLabel="Try again"
         />
       )}
       {error && (loading || Boolean(listError) || !(creating || selected)) && (
@@ -872,37 +933,24 @@ const AgentClassesWorkspace: React.FC<{
         </div>
       )}
 
-      <div id="class-catalogue" className="mn-agent-class-catalogue-header">
-        <div>
-          <p>CLASS GOVERNANCE</p>
-          <h2>Class catalogue</h2>
-          <span>Review services, configuration and version before making changes.</span>
-        </div>
-        {!loading && !listError && (
-          <span className="mn-agent-class-count">
-            {matchingItems.length} of {items.length} {items.length === 1 ? 'class' : 'classes'}{' '}
-            shown
-          </span>
-        )}
-      </div>
-      <div className="mn-agent-class-filters">
+      <div id="class-catalogue" className="mn-agent-class-filters">
         <WorkspaceFilterTabs
           label="Class state"
           value={statusFilter}
           options={[
-            { value: 'all', label: 'All classes' },
+            { value: 'all', label: `All (${items.length})` },
             { value: 'active', label: 'Active' },
             { value: 'inactive', label: 'Inactive' },
           ]}
           onChange={setStatusFilter}
         />
         <label>
-          Search returned classes
+          Find a class
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Reference, code or name"
+            placeholder="Class name"
           />
         </label>
       </div>
@@ -910,49 +958,37 @@ const AgentClassesWorkspace: React.FC<{
         <LoadingState label="Loading Agent classes…" />
       ) : listError ? null : items.length === 0 ? (
         <EmptyState
-          title="No Agent classes returned by the authorized API."
-          description="The catalogue read succeeded and returned no classes in your authorized scope."
+          title="No agent classes yet"
+          description="Create the first class. Agents can only be registered once there is an active class."
         />
       ) : matchingItems.length === 0 ? (
-        <EmptyState
-          title="No returned classes match these filters."
-          description="The catalogue read succeeded; the applied filters returned no classes."
-          appliedFilters={[
-            ...(statusFilter !== 'all' ? [`Class state: ${statusFilter}`] : []),
-            ...(search.trim() ? [`Search: ${search.trim()}`] : []),
-          ]}
-        />
+        <EmptyState title="No class matches" description="Try another name, or show all classes." />
       ) : (
         <div style={styles.tableWrap} role="region" aria-label="Agent classes" tabIndex={0}>
           <table style={styles.table}>
             <thead>
               <tr>
-                <th>Reference / code</th>
-                <th>Name</th>
-                <th>State</th>
+                <th>Class</th>
                 <th>Services</th>
-                <th>Limits</th>
-                <th>Version</th>
-                <th>Action</th>
+                <th>Status</th>
+                <th>
+                  <span className="mn-visually-hidden">Open</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {matchingItems.map((item) => (
                 <tr key={item.id}>
                   <td>
-                    <strong>{item.reference}</strong>
-                    <br />
-                    <code>{item.code}</code>
+                    <strong>{item.name}</strong>
+                    {item.description ? <small>{item.description}</small> : null}
                   </td>
-                  <td>{item.name}</td>
+                  <td>{serviceNames(item.applicableServices)}</td>
                   <td>
-                    <span style={item.isActive ? styles.active : styles.inactive}>
-                      {item.isActive ? 'ACTIVE' : 'INACTIVE'}
+                    <span className={`th-status th-tone--${item.isActive ? 'active' : 'draft'}`}>
+                      {item.isActive ? 'Active' : 'Not active'}
                     </span>
                   </td>
-                  <td>{summarizeConfiguredServices(item.applicableServices)}</td>
-                  <td>{item.applicableLimits == null ? 'Not configured' : 'Configured'}</td>
-                  <td>{item.version}</td>
                   <td>
                     <button
                       type="button"
@@ -966,7 +1002,7 @@ const AgentClassesWorkspace: React.FC<{
                       }
                       style={styles.smallButton}
                     >
-                      {canManage ? 'Review / edit' : 'Review'}
+                      {canManage ? 'Edit' : 'View'}
                     </button>
                   </td>
                 </tr>
@@ -984,14 +1020,11 @@ const AgentClassesWorkspace: React.FC<{
         >
           <div className="mn-agent-class-editor-header" style={styles.editorHeader}>
             <div>
-              <p className="mn-agent-class-editor-eyebrow">
-                {creating ? 'NEW CONFIGURATION' : 'CLASS CONFIGURATION'}
-              </p>
-              <h3 style={styles.sectionTitle}>
-                {creating ? 'Create Agent class' : `${selected?.reference} — configuration`}
-              </h3>
+              <h2 style={styles.sectionTitle}>{creating ? 'New agent class' : selected?.name}</h2>
               <p className="mn-agent-class-editor-note">
-                Changes remain local until saved. Review policy-bearing fields before submitting.
+                {creating
+                  ? 'Name the class, choose its services, then save.'
+                  : 'Changes apply to every agent in this class.'}
               </p>
             </div>
             <button
@@ -1000,20 +1033,9 @@ const AgentClassesWorkspace: React.FC<{
               disabled={saving || classLimitsBusy || Boolean(pendingNavigation)}
               onClick={() => navigateEditor('close')}
             >
-              Close
+              Back to classes
             </button>
           </div>
-          <nav className="mn-agent-class-editor-nav" aria-label="Class configuration sections">
-            <a href="#class-catalogue">Catalogue</a>
-            <a href="#class-identity">{canManage ? 'Class details' : 'Configuration'}</a>
-            {canManage && (
-              <>
-                <a href="#class-services">Services</a>
-                <a href="#class-policy">Policy fields</a>
-              </>
-            )}
-            {!creating && selected && <a href="#class-limits">Limit assignments</a>}
-          </nav>
           {error && (
             <div style={styles.error} role="alert">
               {error}
@@ -1026,10 +1048,7 @@ const AgentClassesWorkspace: React.FC<{
           )}
           {pendingNavigation && (
             <div role="group" aria-label="Discard class changes" style={styles.warningBox}>
-              <p>
-                Discard the local class changes? Saved changes remain in the catalogue. Inspect a
-                refreshed catalogue after an unconfirmed outcome.
-              </p>
+              <p>Close without saving your changes?</p>
               <button
                 ref={keepEditingRef}
                 type="button"
@@ -1046,15 +1065,14 @@ const AgentClassesWorkspace: React.FC<{
                 style={styles.secondaryButton}
                 onClick={() => applyNavigation(pendingNavigation)}
               >
-                Discard changes
+                Leave
               </button>
             </div>
           )}
 
           {selectedStale && (
             <div style={styles.warningBox} role="alert">
-              The catalogue has changed or this class is no longer listed. Your draft is retained;
-              review and reselect the current class before saving. Reselecting replaces the draft.
+              Someone else changed this class. Close it and open it again before saving.
             </div>
           )}
           {canManage ? (
@@ -1068,35 +1086,7 @@ const AgentClassesWorkspace: React.FC<{
                   className="mn-agent-class-editor-section"
                   aria-labelledby="class-identity-title"
                 >
-                  <div className="mn-agent-class-section-heading">
-                    <div>
-                      <p className="mn-agent-class-editor-eyebrow">PROFILE</p>
-                      <h4 id="class-identity-title">Class details</h4>
-                    </div>
-                    <span>{creating ? 'New class' : `Version ${selected?.version}`}</span>
-                  </div>
-                  {creating && (
-                    <>
-                      <label style={styles.label}>
-                        Reference (optional; generated when blank)
-                        <input
-                          value={form.reference}
-                          onChange={(event) => changeField('reference', event.target.value)}
-                          style={styles.input}
-                          maxLength={80}
-                        />
-                      </label>
-                      <label style={styles.label}>
-                        Code (optional; uses reference when blank)
-                        <input
-                          value={form.code}
-                          onChange={(event) => changeField('code', event.target.value)}
-                          style={styles.input}
-                          maxLength={80}
-                        />
-                      </label>
-                    </>
-                  )}
+                  <h3 id="class-identity-title">Class details</h3>
                   <label style={styles.label}>
                     Name
                     <input
@@ -1124,18 +1114,12 @@ const AgentClassesWorkspace: React.FC<{
                       checked={form.isActive}
                       onChange={(event) => changeField('isActive', event.target.checked)}
                     />
-                    Class active
+                    Ready to use. Agents can be registered in this class.
                   </label>
                 </section>
 
-                <fieldset
-                  id="class-services"
-                  style={styles.serviceFieldset}
-                  aria-label="Canonical applicable services"
-                >
-                  <legend style={styles.serviceLegend}>
-                    Applicable services (validated canonical Ordinary Agent V1 set)
-                  </legend>
+                <fieldset id="class-services" style={styles.serviceFieldset} aria-label="Services">
+                  <legend style={styles.serviceLegend}>What agents in this class can do</legend>
                   <div style={styles.serviceActions}>
                     <button
                       type="button"
@@ -1147,36 +1131,20 @@ const AgentClassesWorkspace: React.FC<{
                         )
                       }
                     >
-                      Select all canonical services
+                      Choose all
                     </button>
                     <button
                       type="button"
                       style={styles.smallButton}
                       onClick={() => changeField('applicableServices', [])}
                     >
-                      Clear services (null)
+                      Clear
                     </button>
                   </div>
 
-                  {form.legacyAliasesMapped.length > 0 && (
-                    <div style={styles.governanceBanner} role="note">
-                      Legacy service alias mapped to canonical identifier:{' '}
-                      {form.legacyAliasesMapped
-                        .map((entry) => `${entry.from} → ${entry.to}`)
-                        .join(', ')}
-                      .
-                    </div>
-                  )}
-
                   {(form.unknownServiceTokens.length > 0 || form.nonArrayServicesConfigured) && (
                     <div style={styles.warningBox} role="note">
-                      <div>
-                        <strong>Non-canonical service data detected on existing class:</strong>{' '}
-                        {form.nonArrayServicesConfigured
-                          ? 'non-array service object'
-                          : form.unknownServiceTokens.join(', ')}
-                        . Only canonical service identifiers can be saved.
-                      </div>
+                      <div>This class has old service settings that are no longer used.</div>
                       <label style={{ ...styles.checkboxLabel, marginTop: 6 }}>
                         <input
                           type="checkbox"
@@ -1185,7 +1153,7 @@ const AgentClassesWorkspace: React.FC<{
                             changeField('discardNonCanonicalServices', event.target.checked)
                           }
                         />
-                        Discard non-canonical service tokens on save
+                        Remove the old settings when I save
                       </label>
                     </div>
                   )}
@@ -1197,15 +1165,17 @@ const AgentClassesWorkspace: React.FC<{
                         <label key={service.code} style={styles.serviceOption}>
                           <input
                             type="checkbox"
-                            aria-label={`Service ${service.code}`}
+                            aria-label={SERVICE_WORDS[service.code]?.[0] ?? service.label}
                             checked={checked}
                             onChange={(event) =>
                               toggleCanonicalService(service.code, event.target.checked)
                             }
                           />
                           <span>
-                            <strong>{service.label}</strong> <code>({service.code})</code>
-                            <span style={styles.serviceDesc}>{service.description}</span>
+                            <strong>{SERVICE_WORDS[service.code]?.[0] ?? service.label}</strong>
+                            <span style={styles.serviceDesc}>
+                              {SERVICE_WORDS[service.code]?.[1] ?? service.description}
+                            </span>
                           </span>
                         </label>
                       );
@@ -1213,39 +1183,23 @@ const AgentClassesWorkspace: React.FC<{
                   </div>
                 </fieldset>
 
-                <section
-                  id="class-policy"
-                  className="mn-agent-class-editor-section"
-                  aria-labelledby="class-policy-title"
-                >
-                  <div className="mn-agent-class-section-heading">
-                    <div>
-                      <p className="mn-agent-class-editor-eyebrow">POLICY CONFIGURATION</p>
-                      <h4 id="class-policy-title">Requirements &amp; limits</h4>
-                      <p>Blank fields are saved as null; enter valid JSON where configured.</p>
-                    </div>
-                  </div>
+                <section className="mn-agent-class-editor-section" aria-labelledby="class-needs">
+                  <h3 id="class-needs">What we ask for when registering an agent</h3>
                   <div style={styles.configGrid}>
-                    {JSON_FIELDS.map(({ key, label }) => (
-                      <label key={key} style={styles.label}>
-                        {label}
-                        <textarea
-                          aria-label={label}
-                          value={form[key]}
-                          onChange={(event) => changeField(key, event.target.value)}
-                          style={styles.jsonArea}
-                          spellCheck={false}
-                        />
-                      </label>
-                    ))}
+                    <RequirementList
+                      title="Documents"
+                      suggestions={DOCUMENTS}
+                      raw={form.requiredDocumentCategories}
+                      onChange={(value) => changeField('requiredDocumentCategories', value)}
+                    />
+                    <RequirementList
+                      title="Extra information"
+                      suggestions={INFORMATION}
+                      raw={form.requiredInformation}
+                      onChange={(value) => changeField('requiredInformation', value)}
+                    />
                   </div>
                 </section>
-                {!creating && (
-                  <p style={styles.versionNote}>
-                    Update uses expected version {selected?.version}. A stale edit is rejected;
-                    refresh before applying it again.
-                  </p>
-                )}
                 <button
                   type="submit"
                   style={styles.primaryButton}
@@ -1259,13 +1213,7 @@ const AgentClassesWorkspace: React.FC<{
                     Boolean(pendingNavigation)
                   }
                 >
-                  {saving
-                    ? 'Saving…'
-                    : creating
-                      ? form.isActive
-                        ? 'Create active class'
-                        : 'Create inactive class'
-                      : 'Save class'}
+                  {saving ? 'Saving…' : creating ? 'Create class' : 'Save changes'}
                 </button>
               </fieldset>
             </form>
@@ -1275,29 +1223,28 @@ const AgentClassesWorkspace: React.FC<{
               className="mn-agent-class-readonly"
               style={styles.readOnlyDetails}
             >
-              <div>
-                <strong>Name:</strong> {selected?.name}
-              </div>
-              <div>
-                <strong>Description:</strong> {selected?.description || '—'}
-              </div>
-              <div>
-                <strong>State:</strong> {selected?.isActive ? 'ACTIVE' : 'INACTIVE'} ·{' '}
-                <strong>Version:</strong> {selected?.version}
-              </div>
-              <div>
-                <strong>Applicable services:</strong>{' '}
-                {summarizeConfiguredServices(selected?.applicableServices ?? null)}
-              </div>
-              {JSON_FIELDS.map(({ key, label }) => (
-                <div key={key}>
-                  <strong>{label}:</strong>
-                  <pre style={styles.pre}>{formatJson(selected?.[key]) || 'null'}</pre>
+              <dl className="th-facts">
+                <div>
+                  <dt>Status</dt>
+                  <dd>{selected?.isActive ? 'Active' : 'Not active'}</dd>
                 </div>
-              ))}
-              <p>
-                Editing requires <code>agent.manage_classes</code>.
-              </p>
+                <div>
+                  <dt>Description</dt>
+                  <dd>{selected?.description || 'None'}</dd>
+                </div>
+                <div>
+                  <dt>Services</dt>
+                  <dd>{serviceNames(selected?.applicableServices ?? null)}</dd>
+                </div>
+                <div>
+                  <dt>Documents we ask for</dt>
+                  <dd>
+                    {extractClassRequirementKeys(selected?.requiredDocumentCategories)
+                      .map(plainWords)
+                      .join(', ') || 'None'}
+                  </dd>
+                </div>
+              </dl>
             </div>
           )}
 
@@ -1310,55 +1257,18 @@ const AgentClassesWorkspace: React.FC<{
             >
               <div style={styles.editorHeader}>
                 <div>
-                  <h4 style={styles.subSectionTitle}>
-                    Agent Class Limit Assignments (<code>AGENT_CLASS</code>)
-                  </h4>
+                  <h3>Limits for this class</h3>
                   <p style={styles.versionNote}>
-                    Class-level limit profiles apply across Agents in <code>{selected.code}</code>{' '}
-                    unless overridden by a higher-precedence per-Agent assignment.
+                    These apply to every agent in the class, unless an agent has a limit of their
+                    own.
                   </p>
                 </div>
-                {canViewLimits && (
-                  <button
-                    type="button"
-                    style={styles.smallButton}
-                    disabled={classLimitsLoading || classLimitsBusy || saving}
-                    onClick={() =>
-                      void loadClassLimitAssignments(selected.id, classLimitsPage?.page ?? 1)
-                    }
-                  >
-                    {classLimitsLoading
-                      ? 'Loading…'
-                      : classLimitsLoaded
-                        ? 'Refresh class limits'
-                        : 'Load class limit assignments'}
-                  </button>
-                )}
               </div>
-
-              {!canViewLimits && !canModifyLimits && (
-                <div style={styles.versionNote}>
-                  Viewing class limit assignments requires <code>limit.view</code>; creating or
-                  toggling class limit assignments requires <code>limit.modify</code>.
-                </div>
-              )}
-
-              {!canViewLimits && canModifyLimits && (
-                <div style={styles.governanceBanner} role="note">
-                  Your principal holds <code>limit.modify</code> without <code>limit.view</code>.
-                  You can assign a limit profile below, while reading existing assignments requires{' '}
-                  <code>limit.view</code>.
-                </div>
-              )}
 
               {limitUnconfirmedClassId && (
                 <div role="status" style={styles.warningBox}>
-                  A class limit outcome is unconfirmed for class{' '}
-                  <code>{limitUnconfirmedClassId}</code>. Inspect the relevant assignments and
-                  available audit history before further writes. A page or fresh read cannot prove
-                  absence or exclude a late commit. The local lock is lost on confirmed exit or
-                  session change. If you cannot view limits, use an independently authorized
-                  reviewer.
+                  We could not confirm the last limit change. Check the limits below before you try
+                  again.
                   {selected.id === limitUnconfirmedClassId &&
                     ((canViewLimits && classLimitsLoaded) || !canViewLimits) && (
                       <div>
@@ -1367,7 +1277,7 @@ const AgentClassesWorkspace: React.FC<{
                           style={styles.smallButton}
                           onClick={() => setLimitUnconfirmedClassId(null)}
                         >
-                          I reviewed the class limits and audit history
+                          I have checked them
                         </button>
                       </div>
                     )}
@@ -1387,30 +1297,18 @@ const AgentClassesWorkspace: React.FC<{
               {canViewLimits && classLimitsLoaded && (
                 <div style={{ marginTop: 8 }}>
                   {classLimits.length === 0 ? (
-                    <div style={styles.versionNote}>
-                      {classLimitsPage?.total === 0 ? (
-                        <>
-                          No <code>AGENT_CLASS</code> limit assignments configured for{' '}
-                          <code>{selected.reference}</code>.
-                        </>
-                      ) : (
-                        'No assignments on this page. Return to an earlier page to review current results.'
-                      )}
-                    </div>
+                    <div style={styles.versionNote}>No limits set for this class yet.</div>
                   ) : (
                     <ul style={styles.limitList}>
                       {classLimits.map((assignment) => (
                         <li key={assignment.id} style={styles.limitItem}>
                           <span>
-                            <code>{assignment.limitProfileCode}</code> ·{' '}
-                            <span style={assignment.isActive ? styles.active : styles.inactive}>
-                              {assignment.isActive ? 'ACTIVE' : 'INACTIVE'}
-                            </span>{' '}
-                            ·{' '}
-                            {Number.isSafeInteger(assignment.version) &&
-                            (assignment.version ?? 0) > 0
-                              ? `v${assignment.version}`
-                              : 'version unavailable'}
+                            {plainWords(assignment.limitProfileCode)}{' '}
+                            <span
+                              className={`th-status th-tone--${assignment.isActive ? 'active' : 'draft'}`}
+                            >
+                              {assignment.isActive ? 'Active' : 'Not active'}
+                            </span>
                           </span>
                           {canModifyLimits && (
                             <button
@@ -1434,9 +1332,7 @@ const AgentClassesWorkspace: React.FC<{
                               }
                               onClick={() => void toggleClassLimitAssignment(assignment)}
                             >
-                              {assignment.isActive
-                                ? 'Deactivate class limit'
-                                : 'Activate class limit'}
+                              {assignment.isActive ? 'Switch off' : 'Switch on'}
                             </button>
                           )}
                         </li>
@@ -1481,12 +1377,11 @@ const AgentClassesWorkspace: React.FC<{
                   style={styles.inlineLimitForm}
                   aria-label="Assign limit profile to Agent class"
                 >
-                  <input
-                    aria-label="Class limit profile code"
-                    placeholder="Profile code (e.g. AGENT_CLASS_STANDARD)"
+                  <RecordPicker
+                    kind="limitProfile"
+                    label="Add a limit profile"
                     value={classLimitProfileCode}
-                    onChange={(event) => setClassLimitProfileCode(event.target.value)}
-                    style={styles.inlineInput}
+                    onChange={(code) => setClassLimitProfileCode(code)}
                     disabled={classLimitsBusy || classLimitsLoading || saving}
                   />
                   <button
@@ -1501,7 +1396,7 @@ const AgentClassesWorkspace: React.FC<{
                       Boolean(pendingNavigation)
                     }
                   >
-                    Assign class limit
+                    Add limit
                   </button>
                 </form>
               )}

@@ -998,7 +998,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                     {tierProposals.map((proposal) => {
                       const isSelf = Boolean(
                         principal?.principalId &&
-                          proposal.requesterPrincipalId === principal.principalId,
+                        proposal.requesterPrincipalId === principal.principalId,
                       );
                       return (
                         <tr key={proposal.id}>

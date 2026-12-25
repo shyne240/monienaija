@@ -475,3 +475,162 @@
 .mn-shell__content .cm-effect-aside {
   min-width: 0;
 }
+
+/* ---- Registering an agent: the same page-of-its-own layout as registering a customer ---- */
+.mn-shell__content .agent-network--registering > :not(#agent-applications),
+.mn-shell__content
+  .agent-network--registering
+  #agent-applications
+  > :not(.agent-wizard, [role='alert'], [role='status']) {
+  display: none !important;
+}
+.mn-shell__content .agent-network--registering #agent-applications {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.agent-wizard [hidden] {
+  display: none;
+}
+.mn-shell__content .agent-wizard .cm-wizard-form > h3 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+.mn-shell__content .agent-wizard .agent-wizard__wide {
+  grid-column: 1 / -1;
+}
+.mn-shell__content .agent-wizard .agent-wizard__hint {
+  color: var(--mn-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+.agent-wizard__check {
+  margin: 0;
+}
+.agent-wizard__check > div {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--mn-border-subtle);
+  font-size: 14px;
+}
+.agent-wizard__check dt {
+  color: var(--mn-text-secondary);
+}
+.agent-wizard__check dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.agent-wizard__check button {
+  border: 0;
+  background: none;
+  color: var(--mn-text-link);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mn-shell__content .cm-wizard-stepper li.is-active > span {
+  background: var(--mn-action-primary);
+  color: #fff;
+}
+.mn-shell__content .cm-wizard-stepper li.is-active {
+  background: transparent;
+}
+.mn-shell__content .cm-wizard-stepper li small {
+  font-size: 12px;
+}
+.mn-shell__content :is(.cm-wizard-form, .cm-editor-form) label {
+  color: var(--mn-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mn-shell__content .cm-draft-context :is(dt, dd) {
+  font-size: 13px;
+}
+.agent-tabs {
+  margin-bottom: 16px;
+}
+.mn-shell__content .agent-directory-search {
+  border-radius: 12px;
+}
+.mn-shell__content #agent-applications {
+  padding: 20px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: 12px;
+  background: var(--mn-surface-raised);
+}
+.mn-shell__content .mn-operational table small {
+  display: block;
+  margin-top: 2px;
+  color: var(--mn-text-secondary);
+}
+
+/* ---- What a class asks for ---- */
+.mn-requirements {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+  font-size: 14px;
+}
+.mn-requirements label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.mn-requirements input[type='checkbox'],
+.mn-agent-class-editor input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--mn-action-primary);
+}
+.mn-requirements__add {
+  display: flex;
+  gap: 8px;
+}
+.mn-requirements__add input {
+  flex: 1;
+  padding: 0 12px;
+}
+.mn-requirements__add button {
+  padding: 0 14px;
+  border: 1px solid #9db0a8;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--mn-text-link);
+  font: inherit;
+  font-weight: 600;
+}
+
+/* ---- Agent classes: a plain filter row; the open class takes the page ---- */
+.mn-shell__content .mn-agent-class-filters {
+  align-items: end;
+  margin: 0 0 14px;
+  padding: 16px 20px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: 12px;
+  background: var(--mn-surface-raised);
+}
+.mn-shell__content .mn-agent-class-filters input {
+  padding: 0 12px;
+}
+.mn-shell__content
+  .mn-agent-classes--editing
+  > :is(.mn-agent-class-filters, .mn-page-header, [aria-label='Agent classes']) {
+  display: none !important;
+}
+.mn-shell__content .mn-agent-class-editor {
+  margin-top: 0 !important;
+}
+.mn-shell__content .mn-agent-class-editor-header h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+.mn-shell__content .mn-agent-class-editor-section > h3 {
+  margin: 0 0 14px;
+}

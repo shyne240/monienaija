@@ -48,6 +48,8 @@ import {
 } from '../../services/notification-management-api';
 import { ApiError } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
+import { lagosDateTime } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
 
 export type NotificationAdminTab =
   | 'overview'
@@ -76,7 +78,9 @@ function RecordedRequester({
   const isCurrent = Boolean(currentPrincipalId && currentPrincipalId === principalId);
   return (
     <span data-testid="recorded-requester" style={{ display: 'block', fontSize: 12 }}>
-      {isCurrent ? 'Recorded actor: current session' : 'Recorded actor: another workforce principal'}
+      {isCurrent
+        ? 'Recorded actor: current session'
+        : 'Recorded actor: another workforce principal'}
       {principalId && (
         <details data-testid="recorded-requester-diagnostics" style={{ marginTop: 2 }}>
           <summary style={{ cursor: 'pointer' }}>Diagnostics</summary>
@@ -184,17 +188,17 @@ const NotificationManagementWorkspace: React.FC<{
   const isWorkforcePrincipal = principal?.type === 'OPERATOR' || principal?.type === 'PRIVILEGED';
   const canProposeTriggerChange = Boolean(
     isWorkforcePrincipal &&
-      principal?.roles.includes('SUPER_ADMIN') &&
-      principal.scopes.includes('notification.view_deliveries') &&
-      principal.customerAccess === 'NONE' &&
-      !principal.readOnlyPrincipal &&
-      permissions.hasMfaAssurance,
+    principal?.roles.includes('SUPER_ADMIN') &&
+    principal.scopes.includes('notification.view_deliveries') &&
+    principal.customerAccess === 'NONE' &&
+    !principal.readOnlyPrincipal &&
+    permissions.hasMfaAssurance,
   );
   const hasNotificationCheckerIdentity = Boolean(
     isWorkforcePrincipal &&
-      permissions.canUseWorkforceApprovalEndpoint &&
-      principal?.customerAccess === 'NONE' &&
-      !principal?.readOnlyPrincipal,
+    permissions.canUseWorkforceApprovalEndpoint &&
+    principal?.customerAccess === 'NONE' &&
+    !principal?.readOnlyPrincipal,
   );
 
   const visibleTabs = useMemo(
@@ -249,7 +253,8 @@ const NotificationManagementWorkspace: React.FC<{
   const activeTopTab = topTabs.find((top) => top.members.includes(activeTab)) ?? topTabs[0];
   const activeSubTabs = activeTopTab && activeTopTab.members.length > 1 ? activeTopTab.members : [];
   const activeSendMessageTarget: NotificationAdminTab =
-    (topTabs.find((t) => t.key === 'sendMessage')?.members[0] as NotificationAdminTab | undefined) ?? 'audiences';
+    (topTabs.find((t) => t.key === 'sendMessage')?.members[0] as
+      NotificationAdminTab | undefined) ?? 'audiences';
   const [templateJump, setTemplateJump] = useState<{
     channel: ManagedNotificationChannel;
     eventType: string;
@@ -348,10 +353,10 @@ const NotificationManagementWorkspace: React.FC<{
   } | null>(null);
   const triggerDirty = Boolean(
     editingTriggerEvent &&
-      (triggerReason.trim() ||
-        draftEventEnabled !== (editingTriggerEvent.eventEnabled ?? false) ||
-        draftSmsEnabled !== (editingTriggerEvent.smsEnabled ?? false) ||
-        draftEmailEnabled !== (editingTriggerEvent.emailEnabled ?? false)),
+    (triggerReason.trim() ||
+      draftEventEnabled !== (editingTriggerEvent.eventEnabled ?? false) ||
+      draftSmsEnabled !== (editingTriggerEvent.smsEnabled ?? false) ||
+      draftEmailEnabled !== (editingTriggerEvent.emailEnabled ?? false)),
   );
 
   // Approvals & Governance State (Capability 8)
@@ -488,10 +493,10 @@ const NotificationManagementWorkspace: React.FC<{
     isSavingTrigger ||
     Boolean(
       checkerApprovalId.trim() ||
-        checkerComment.trim() ||
-        queueDecisionComment.trim() ||
-        queueNeedsRefresh ||
-        checkerBusy,
+      checkerComment.trim() ||
+      queueDecisionComment.trim() ||
+      queueNeedsRefresh ||
+      checkerBusy,
     );
   const notificationBusy =
     templateBusy || providerBusy || checkerBusy || isSavingTrigger || probeBusy;
@@ -1559,33 +1564,33 @@ const NotificationManagementWorkspace: React.FC<{
           the title floated to the far right.
         */}
         <div className="notification-redesign__intro">
-        <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
-          <span>Administration</span>
-          <span className="mn-cfg__crumb-sep" aria-hidden="true">
-            /
-          </span>
-          <span>Notification administration</span>
-          {activeTab !== 'overview' && (
-            <>
-              <span className="mn-cfg__crumb-sep" aria-hidden="true">
-                /
-              </span>
-              <span data-testid="notif-breadcrumb-tab">
-                {TABS.find((tab) => tab.key === activeTab)?.label.replace(/^\d+\.\s*/, '') ??
-                  activeTab}
-              </span>
-            </>
-          )}
-        </nav>
-        <h1 className="mn-cfg__title" data-testid="notif-page-title">
-          {activeTab === 'overview'
-            ? 'Notification administration'
-            : (TABS.find((tab) => tab.key === activeTab)?.label.replace(/^\d+\.\s*/, '') ??
-              'Notification administration')}
-        </h1>
-        <p className="mn-cfg__lede">
-          Templates, configuration, consent and delivery are different operational tasks.
-        </p>
+          <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
+            <span>Administration</span>
+            <span className="mn-cfg__crumb-sep" aria-hidden="true">
+              /
+            </span>
+            <span>Notification administration</span>
+            {activeTab !== 'overview' && (
+              <>
+                <span className="mn-cfg__crumb-sep" aria-hidden="true">
+                  /
+                </span>
+                <span data-testid="notif-breadcrumb-tab">
+                  {TABS.find((tab) => tab.key === activeTab)?.label.replace(/^\d+\.\s*/, '') ??
+                    activeTab}
+                </span>
+              </>
+            )}
+          </nav>
+          <h1 className="mn-cfg__title" data-testid="notif-page-title">
+            {activeTab === 'overview'
+              ? 'Notification administration'
+              : (TABS.find((tab) => tab.key === activeTab)?.label.replace(/^\d+\.\s*/, '') ??
+                'Notification administration')}
+          </h1>
+          <p className="mn-cfg__lede">
+            Templates, configuration, consent and delivery are different operational tasks.
+          </p>
         </div>
         <Button
           data-testid="refresh-notifications-console-btn"
@@ -1831,13 +1836,18 @@ const NotificationManagementWorkspace: React.FC<{
             {activeTab === 'overview' && (
               <div style={styles.sectionStack} data-testid="notif-panel-overview">
                 {/* Approved N01 overview composition: channel summary row, then Manage messages and Operational work. Navigation only; no new functions. */}
-                <div data-testid="notif-overview-composition" className="notification-redesign__overview">
+                <div
+                  data-testid="notif-overview-composition"
+                  className="notification-redesign__overview"
+                >
                   <div
                     data-testid="notif-overview-channel-row"
                     className="notification-redesign__channel-row"
                   >
                     <section style={styles.card} aria-label="SMS summary">
-                      <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>SMS</p>
+                      <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>
+                        SMS
+                      </p>
                       <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>
                         {!providerStatus
                           ? !permissions.canViewProviderStatus
@@ -1862,7 +1872,9 @@ const NotificationManagementWorkspace: React.FC<{
                       </small>
                     </section>
                     <section style={styles.card} aria-label="Email summary">
-                      <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>EMAIL</p>
+                      <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>
+                        EMAIL
+                      </p>
                       <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>
                         {emailChannelBlocked
                           ? 'Not configured'
@@ -1887,10 +1899,13 @@ const NotificationManagementWorkspace: React.FC<{
                       </small>
                     </section>
                     <section style={styles.card} aria-label="Push summary">
-                      <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>PUSH</p>
+                      <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>
+                        PUSH
+                      </p>
                       <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>Inactive</h3>
                       <small style={{ color: '#52655f' }}>
-                        Not supported in this release. Integration and device acceptance are not open.
+                        Not supported in this release. Integration and device acceptance are not
+                        open.
                       </small>
                     </section>
                   </div>
@@ -1899,44 +1914,82 @@ const NotificationManagementWorkspace: React.FC<{
                     className="notification-redesign__work-row"
                   >
                     <section style={styles.card} aria-labelledby="notif-manage-messages-heading">
-                      <h3 id="notif-manage-messages-heading" style={styles.cardTitle}>Manage messages</h3>
+                      <h3 id="notif-manage-messages-heading" style={styles.cardTitle}>
+                        Manage messages
+                      </h3>
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0' }}>
                         {visibleTabs.some((t) => t.key === 'events') && (
-                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab('events')}>
+                          <button
+                            type="button"
+                            style={styles.secondarySmallBtn}
+                            onClick={() => setActiveTab('events')}
+                          >
                             Event catalogue
                           </button>
                         )}
                         {visibleTabs.some((t) => t.key === 'smsTemplates') && (
-                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab('smsTemplates')}>
+                          <button
+                            type="button"
+                            style={styles.secondarySmallBtn}
+                            onClick={() => setActiveTab('smsTemplates')}
+                          >
                             SMS templates
                           </button>
                         )}
                         {visibleTabs.some((t) => t.key === 'emailTemplates') && (
-                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab('emailTemplates')}>
+                          <button
+                            type="button"
+                            style={styles.secondarySmallBtn}
+                            onClick={() => setActiveTab('emailTemplates')}
+                          >
                             Email templates
                           </button>
                         )}
                       </div>
-                      <div style={{ borderLeft: '3px solid #6c9881', padding: '8px 12px', background: '#f0f6f2', fontSize: 12 }}>
+                      <div
+                        style={{
+                          borderLeft: '3px solid #6c9881',
+                          padding: '8px 12px',
+                          background: '#f0f6f2',
+                          fontSize: 12,
+                        }}
+                      >
                         <strong>Configuration stages</strong>
-                        <div>Proposal, independent decision, then activation. No message is sent by editing or previewing a template.</div>
+                        <div>
+                          Proposal, independent decision, then activation. No message is sent by
+                          editing or previewing a template.
+                        </div>
                       </div>
                     </section>
                     <section style={styles.card} aria-labelledby="notif-operational-work-heading">
-                      <h3 id="notif-operational-work-heading" style={styles.cardTitle}>Operational work</h3>
+                      <h3 id="notif-operational-work-heading" style={styles.cardTitle}>
+                        Operational work
+                      </h3>
                       <div style={{ display: 'grid', gap: 8, margin: '10px 0' }}>
                         {visibleTabs.some((t) => t.key === 'deliveries') && (
-                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab('deliveries')}>
+                          <button
+                            type="button"
+                            style={styles.secondarySmallBtn}
+                            onClick={() => setActiveTab('deliveries')}
+                          >
                             Delivery history
                           </button>
                         )}
                         {visibleTabs.some((t) => t.key === 'providers') && (
-                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab('providers')}>
+                          <button
+                            type="button"
+                            style={styles.secondarySmallBtn}
+                            onClick={() => setActiveTab('providers')}
+                          >
                             Governed providers
                           </button>
                         )}
                         {topTabs.some((t) => t.key === 'sendMessage') && (
-                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab(activeSendMessageTarget)}>
+                          <button
+                            type="button"
+                            style={styles.secondarySmallBtn}
+                            onClick={() => setActiveTab(activeSendMessageTarget)}
+                          >
                             Custom messaging scope
                           </button>
                         )}
@@ -1952,445 +2005,457 @@ const NotificationManagementWorkspace: React.FC<{
                   <p role="note">
                     <strong>Governed operations.</strong> Changes require their existing
                     authorization and approval steps. Reference data, provider configuration and
-                    delivery outcomes are distinct; opening this workspace does not start workers
-                    or send tests.
+                    delivery outcomes are distinct; opening this workspace does not start workers or
+                    send tests.
                   </p>
-                <div className="notification-redesign__section-heading">
-                  <p>WORKSPACE OVERVIEW</p>
-                  <h2>Channel and service signals</h2>
-                  <span>
-                    Read each source independently. A configured provider or enabled trigger does
-                    not guarantee a delivery.
-                  </span>
-                </div>
-                <nav
-                  className="notification-redesign__overview-links"
-                  aria-label="Notification overview shortcuts"
-                >
-                  {(
-                    [
-                      ['events', 'Explore event catalogue', 'Review saved trigger gates'],
-                      ['providers', 'Review provider status', 'Inspect reported channel posture'],
-                      ['deliveries', 'Inspect deliveries', 'Review loaded delivery records'],
-                    ] as const
-                  )
-                    .filter(([key]) => visibleTabs.some((tab) => tab.key === key))
-                    .map(([key, label, description]) => (
-                      <button
-                        type="button"
-                        key={key}
-                        onClick={() => {
-                          setActiveTab(key);
-                          document.getElementById(`notification-tab-${key}`)?.focus();
-                        }}
-                      >
-                        <strong>
-                          {label} <span aria-hidden="true">→</span>
-                        </strong>
-                        <small>{description}</small>
-                      </button>
-                    ))}
-                </nav>
-                {/* Channel Status Cards */}
-                <div style={styles.cardGrid3}>
-                  <section style={styles.card} aria-label="SMS channel status">
-                    <div style={styles.cardTitleRow}>
-                      <h3 style={styles.cardTitle}>SMS Channel</h3>
-                      <span
-                        style={
-                          providerStatus?.sms?.operationalStatus === 'READY'
-                            ? styles.liveBadge
-                            : providerStatus?.sms?.operationalStatus === 'DEGRADED' ||
-                                providerStatus?.sms?.operationalStatus === 'MISCONFIGURED'
-                              ? styles.blockedBadge
-                              : styles.mutedBadge
-                        }
-                      >
-                        {providerStatus?.projectionScope === 'MINIMAL'
-                          ? providerStatus.sms.operationalStatus === 'READY'
-                            ? 'AVAILABLE (COARSE)'
-                            : 'UNAVAILABLE (COARSE)'
-                          : (providerStatus?.sms?.operationalStatus ??
-                            (!permissions.canViewProviderStatus
-                              ? 'SCOPE RESTRICTED'
-                              : loadingInitial
-                                ? 'LOADING…'
-                                : 'STATUS UNAVAILABLE'))}
-                      </span>
-                    </div>
-                    <p style={styles.cardDesc}>
-                      Outbox-driven transactional SMS via <code>NotificationDispatcherService</code>{' '}
-                      & <code>NotificationWorkerService</code> (Robase / Console provider seam).
-                    </p>
-                    <div style={styles.kvList}>
-                      <div>
-                        <strong>Ordinary events with SMS gate enabled:</strong>{' '}
-                        {eventsSource === 'LIVE'
-                          ? `${eventStats.smsEnabledCount} / ${eventStats.smsKnownCount} with known state`
-                          : 'Registry unavailable'}
-                      </div>
-                      <div>
-                        <strong>Security events in catalogue:</strong> {eventStats.security}{' '}
-                        (direct-send flows are managed separately)
-                      </div>
-                      <div>
-                        <strong>Agent SMS Note:</strong> Agent leg skipped until authoritative Agent
-                        phone model (D-N6)
-                      </div>
-                    </div>
-                  </section>
-
-                  <section style={styles.card} aria-label="Email channel status">
-                    <div style={styles.cardTitleRow}>
-                      <h3 style={styles.cardTitle}>Email Channel</h3>
-                      {emailChannelBlocked ? (
-                        <span
-                          style={styles.blockedBadge}
-                          data-testid="overview-email-blocked-badge"
+                  <div className="notification-redesign__section-heading">
+                    <p>WORKSPACE OVERVIEW</p>
+                    <h2>Channel and service signals</h2>
+                    <span>
+                      Read each source independently. A configured provider or enabled trigger does
+                      not guarantee a delivery.
+                    </span>
+                  </div>
+                  <nav
+                    className="notification-redesign__overview-links"
+                    aria-label="Notification overview shortcuts"
+                  >
+                    {(
+                      [
+                        ['events', 'Explore event catalogue', 'Review saved trigger gates'],
+                        ['providers', 'Review provider status', 'Inspect reported channel posture'],
+                        ['deliveries', 'Inspect deliveries', 'Review loaded delivery records'],
+                      ] as const
+                    )
+                      .filter(([key]) => visibleTabs.some((tab) => tab.key === key))
+                      .map(([key, label, description]) => (
+                        <button
+                          type="button"
+                          key={key}
+                          onClick={() => {
+                            setActiveTab(key);
+                            document.getElementById(`notification-tab-${key}`)?.focus();
+                          }}
                         >
-                          CHANNEL SUPPORT UNAVAILABLE
-                        </span>
-                      ) : !permissions.canViewProviderStatus ? (
-                        <span
-                          style={styles.mutedBadge}
-                          data-testid="overview-email-restricted-badge"
-                        >
-                          SCOPE RESTRICTED
-                        </span>
-                      ) : loadingInitial && !providerStatus ? (
-                        <span style={styles.mutedBadge} data-testid="overview-email-loading-badge">
-                          LOADING…
-                        </span>
-                      ) : !providerStatus ? (
-                        <span
-                          style={styles.blockedBadge}
-                          data-testid="overview-email-unavailable-badge"
-                        >
-                          STATUS UNAVAILABLE
-                        </span>
-                      ) : providerStatus.projectionScope === 'MINIMAL' ? (
-                        <span style={styles.mutedBadge} data-testid="overview-email-coarse-badge">
-                          {providerStatus.email.operationalStatus === 'READY'
-                            ? 'AVAILABLE (COARSE)'
-                            : 'UNAVAILABLE (COARSE)'}
-                        </span>
-                      ) : providerStatus.email.operationalStatus === 'NOT_CONFIGURED' ||
-                        String(providerStatus.email.provider).toUpperCase() === 'NONE' ? (
-                        <span style={styles.mutedBadge} data-testid="overview-email-disabled-badge">
-                          NOT CONFIGURED (DARK)
-                        </span>
-                      ) : (
+                          <strong>
+                            {label} <span aria-hidden="true">→</span>
+                          </strong>
+                          <small>{description}</small>
+                        </button>
+                      ))}
+                  </nav>
+                  {/* Channel Status Cards */}
+                  <div style={styles.cardGrid3}>
+                    <section style={styles.card} aria-label="SMS channel status">
+                      <div style={styles.cardTitleRow}>
+                        <h3 style={styles.cardTitle}>SMS Channel</h3>
                         <span
                           style={
-                            providerStatus.email.operationalStatus === 'READY'
+                            providerStatus?.sms?.operationalStatus === 'READY'
                               ? styles.liveBadge
-                              : providerStatus.email.operationalStatus === 'DEGRADED'
+                              : providerStatus?.sms?.operationalStatus === 'DEGRADED' ||
+                                  providerStatus?.sms?.operationalStatus === 'MISCONFIGURED'
                                 ? styles.blockedBadge
                                 : styles.mutedBadge
                           }
-                          data-testid="overview-email-live-badge"
                         >
-                          {providerStatus.email.operationalStatus}
+                          {providerStatus?.projectionScope === 'MINIMAL'
+                            ? providerStatus.sms.operationalStatus === 'READY'
+                              ? 'AVAILABLE (COARSE)'
+                              : 'UNAVAILABLE (COARSE)'
+                            : (providerStatus?.sms?.operationalStatus ??
+                              (!permissions.canViewProviderStatus
+                                ? 'SCOPE RESTRICTED'
+                                : loadingInitial
+                                  ? 'LOADING…'
+                                  : 'STATUS UNAVAILABLE'))}
                         </span>
-                      )}
-                    </div>
-                    <p style={styles.cardDesc}>
-                      Transactional Email with subject + body templates and verified{' '}
-                      <code>customer_contact_methods</code> EMAIL resolution.
-                    </p>
-                    <div style={styles.kvList}>
-                      <div>
-                        <strong>Ordinary events with Email gate enabled:</strong>{' '}
-                        {eventsSource === 'LIVE'
-                          ? `${eventStats.emailEnabledCount} / ${eventStats.emailKnownCount} with known state`
-                          : 'Registry unavailable'}
                       </div>
-                      <div>
-                        <strong>Customer Preference Column:</strong>{' '}
-                        <code>notification_email_enabled</code>
+                      <p style={styles.cardDesc}>
+                        Outbox-driven transactional SMS via{' '}
+                        <code>NotificationDispatcherService</code> &{' '}
+                        <code>NotificationWorkerService</code> (Robase / Console provider seam).
+                      </p>
+                      <div style={styles.kvList}>
+                        <div>
+                          <strong>Ordinary events with SMS gate enabled:</strong>{' '}
+                          {eventsSource === 'LIVE'
+                            ? `${eventStats.smsEnabledCount} / ${eventStats.smsKnownCount} with known state`
+                            : 'Registry unavailable'}
+                        </div>
+                        <div>
+                          <strong>Security events in catalogue:</strong> {eventStats.security}{' '}
+                          (direct-send flows are managed separately)
+                        </div>
+                        <div>
+                          <strong>Agent SMS Note:</strong> Agent leg skipped until authoritative
+                          Agent phone model (D-N6)
+                        </div>
                       </div>
-                      <div>
-                        <strong>Runtime Status:</strong>{' '}
-                        {emailChannelBlocked
-                          ? providerBlockedMsg
-                            ? 'Provider status unavailable; channel support not established'
-                            : 'EMAIL is not reported in the API channel list; database schema is not verified here'
-                          : !permissions.canViewProviderStatus
-                            ? 'Requires notification.provider.view or notification.view_deliveries'
-                            : !providerStatus
-                              ? loadingInitial
-                                ? 'Loading provider readiness…'
-                                : 'Provider status not loaded (unavailable)'
-                              : providerStatus.projectionScope === 'MINIMAL'
-                                ? providerStatus.email.operationalStatus === 'READY'
-                                  ? 'Available (coarse projection)'
-                                  : 'Unavailable (coarse projection; cause not reported)'
-                                : providerStatus.email.operationalStatus === 'NOT_CONFIGURED' ||
-                                    String(providerStatus.email.provider).toUpperCase() === 'NONE'
-                                  ? `Confirmed disabled / dark (${providerStatus.email.provider || 'NONE'})`
-                                  : `Provider: ${providerStatus.email.provider}`}
-                      </div>
-                    </div>
-                  </section>
+                    </section>
 
-                  <section style={styles.card} aria-label="Event catalogue and outbox health">
-                    <div style={styles.cardTitleRow}>
-                      <h3 style={styles.cardTitle}>Event & Outbox Health</h3>
-                      <span style={eventsSource === 'LIVE' ? styles.liveBadge : styles.mutedBadge}>
-                        {!permissions.canViewCatalogue
-                          ? 'SCOPE RESTRICTED'
-                          : eventsSource === 'LOADING'
-                            ? 'CHECKING REGISTRY'
-                            : eventsSource === 'LIVE'
-                              ? 'DB REGISTRY READ'
-                              : 'STATIC REFERENCE'}
-                      </span>
-                    </div>
-                    <div style={styles.kvList}>
-                      <div>
-                        <strong>Catalogue Events:</strong>{' '}
-                        {permissions.canViewCatalogue && eventsSource === 'LOADING' ? (
-                          'Checking registry…'
+                    <section style={styles.card} aria-label="Email channel status">
+                      <div style={styles.cardTitleRow}>
+                        <h3 style={styles.cardTitle}>Email Channel</h3>
+                        {emailChannelBlocked ? (
+                          <span
+                            style={styles.blockedBadge}
+                            data-testid="overview-email-blocked-badge"
+                          >
+                            CHANNEL SUPPORT UNAVAILABLE
+                          </span>
+                        ) : !permissions.canViewProviderStatus ? (
+                          <span
+                            style={styles.mutedBadge}
+                            data-testid="overview-email-restricted-badge"
+                          >
+                            SCOPE RESTRICTED
+                          </span>
+                        ) : loadingInitial && !providerStatus ? (
+                          <span
+                            style={styles.mutedBadge}
+                            data-testid="overview-email-loading-badge"
+                          >
+                            LOADING…
+                          </span>
+                        ) : !providerStatus ? (
+                          <span
+                            style={styles.blockedBadge}
+                            data-testid="overview-email-unavailable-badge"
+                          >
+                            STATUS UNAVAILABLE
+                          </span>
+                        ) : providerStatus.projectionScope === 'MINIMAL' ? (
+                          <span style={styles.mutedBadge} data-testid="overview-email-coarse-badge">
+                            {providerStatus.email.operationalStatus === 'READY'
+                              ? 'AVAILABLE (COARSE)'
+                              : 'UNAVAILABLE (COARSE)'}
+                          </span>
+                        ) : providerStatus.email.operationalStatus === 'NOT_CONFIGURED' ||
+                          String(providerStatus.email.provider).toUpperCase() === 'NONE' ? (
+                          <span
+                            style={styles.mutedBadge}
+                            data-testid="overview-email-disabled-badge"
+                          >
+                            NOT CONFIGURED (DARK)
+                          </span>
                         ) : (
-                          <>
-                            {eventStats.total} ({eventStats.security} Security ·{' '}
-                            {eventStats.transactional} Transactional · {eventStats.informational}{' '}
-                            Informational)
-                          </>
+                          <span
+                            style={
+                              providerStatus.email.operationalStatus === 'READY'
+                                ? styles.liveBadge
+                                : providerStatus.email.operationalStatus === 'DEGRADED'
+                                  ? styles.blockedBadge
+                                  : styles.mutedBadge
+                            }
+                            data-testid="overview-email-live-badge"
+                          >
+                            {providerStatus.email.operationalStatus}
+                          </span>
                         )}
                       </div>
-                      <div>
-                        <strong>Eligible Editable Triggers:</strong>{' '}
-                        {eventsSource === 'LIVE'
-                          ? `${eventStats.eligibleToggle} events`
-                          : 'Registry unavailable'}
+                      <p style={styles.cardDesc}>
+                        Transactional Email with subject + body templates and verified{' '}
+                        <code>customer_contact_methods</code> EMAIL resolution.
+                      </p>
+                      <div style={styles.kvList}>
+                        <div>
+                          <strong>Ordinary events with Email gate enabled:</strong>{' '}
+                          {eventsSource === 'LIVE'
+                            ? `${eventStats.emailEnabledCount} / ${eventStats.emailKnownCount} with known state`
+                            : 'Registry unavailable'}
+                        </div>
+                        <div>
+                          <strong>Customer Preference Column:</strong>{' '}
+                          <code>notification_email_enabled</code>
+                        </div>
+                        <div>
+                          <strong>Runtime Status:</strong>{' '}
+                          {emailChannelBlocked
+                            ? providerBlockedMsg
+                              ? 'Provider status unavailable; channel support not established'
+                              : 'EMAIL is not reported in the API channel list; database schema is not verified here'
+                            : !permissions.canViewProviderStatus
+                              ? 'Requires notification.provider.view or notification.view_deliveries'
+                              : !providerStatus
+                                ? loadingInitial
+                                  ? 'Loading provider readiness…'
+                                  : 'Provider status not loaded (unavailable)'
+                                : providerStatus.projectionScope === 'MINIMAL'
+                                  ? providerStatus.email.operationalStatus === 'READY'
+                                    ? 'Available (coarse projection)'
+                                    : 'Unavailable (coarse projection; cause not reported)'
+                                  : providerStatus.email.operationalStatus === 'NOT_CONFIGURED' ||
+                                      String(providerStatus.email.provider).toUpperCase() === 'NONE'
+                                    ? `Confirmed disabled / dark (${providerStatus.email.provider || 'NONE'})`
+                                    : `Provider: ${providerStatus.email.provider}`}
+                        </div>
                       </div>
-                      <div>
-                        <strong>Outbox Worker Posture:</strong>{' '}
-                        {providerStatus ? (
-                          providerStatus.projectionScope === 'MINIMAL' ||
-                          providerStatus.worker.redacted ? (
-                            <span data-testid="overview-worker-redacted-badge">
-                              REDACTED (MINIMAL PROJECTION)
-                            </span>
-                          ) : providerStatus.worker.enabled ? (
-                            'ENABLED (reported; running activity is not confirmed)'
+                    </section>
+
+                    <section style={styles.card} aria-label="Event catalogue and outbox health">
+                      <div style={styles.cardTitleRow}>
+                        <h3 style={styles.cardTitle}>Event & Outbox Health</h3>
+                        <span
+                          style={eventsSource === 'LIVE' ? styles.liveBadge : styles.mutedBadge}
+                        >
+                          {!permissions.canViewCatalogue
+                            ? 'SCOPE RESTRICTED'
+                            : eventsSource === 'LOADING'
+                              ? 'CHECKING REGISTRY'
+                              : eventsSource === 'LIVE'
+                                ? 'DB REGISTRY READ'
+                                : 'STATIC REFERENCE'}
+                        </span>
+                      </div>
+                      <div style={styles.kvList}>
+                        <div>
+                          <strong>Catalogue Events:</strong>{' '}
+                          {permissions.canViewCatalogue && eventsSource === 'LOADING' ? (
+                            'Checking registry…'
                           ) : (
-                            'DISABLED (reported configuration)'
-                          )
-                        ) : permissions.canViewProviderStatus ? (
-                          'Unloaded'
-                        ) : (
-                          'Requires provider status scope'
-                        )}
+                            <>
+                              {eventStats.total} ({eventStats.security} Security ·{' '}
+                              {eventStats.transactional} Transactional · {eventStats.informational}{' '}
+                              Informational)
+                            </>
+                          )}
+                        </div>
+                        <div>
+                          <strong>Eligible Editable Triggers:</strong>{' '}
+                          {eventsSource === 'LIVE'
+                            ? `${eventStats.eligibleToggle} events`
+                            : 'Registry unavailable'}
+                        </div>
+                        <div>
+                          <strong>Outbox Worker Posture:</strong>{' '}
+                          {providerStatus ? (
+                            providerStatus.projectionScope === 'MINIMAL' ||
+                            providerStatus.worker.redacted ? (
+                              <span data-testid="overview-worker-redacted-badge">
+                                REDACTED (MINIMAL PROJECTION)
+                              </span>
+                            ) : providerStatus.worker.enabled ? (
+                              'ENABLED (reported; running activity is not confirmed)'
+                            ) : (
+                              'DISABLED (reported configuration)'
+                            )
+                          ) : permissions.canViewProviderStatus ? (
+                            'Unloaded'
+                          ) : (
+                            'Requires provider status scope'
+                          )}
+                        </div>
+                        <div>
+                          <strong>Pending Shared Outbox:</strong>{' '}
+                          {diagnostics?.pendingOutbox !== undefined
+                            ? diagnostics.pendingOutbox
+                            : outboxRows
+                              ? `Unavailable; ${outboxRows.filter((r) => r.status === 'PENDING' || r.status === 'FAILED').length} pending or failed in loaded outbox sample (up to 25)`
+                              : permissions.canViewDiagnostics || permissions.canViewOutbox
+                                ? 'Unavailable'
+                                : 'Requires diagnostics.view / outbox.view'}
+                        </div>
+                        <div>
+                          <strong>Total Recorded Deliveries:</strong>{' '}
+                          {permissions.canViewDeliveries
+                            ? deliveryPageData &&
+                              !deliveryError &&
+                              !deliveryChannelBlockedMsg &&
+                              !deliveryLoading
+                              ? `${deliverySummary.totalAllPages} matching current filters`
+                              : deliveryLoading
+                                ? 'Loading…'
+                                : 'Unavailable'
+                            : 'Requires notification.view_deliveries'}
+                        </div>
                       </div>
-                      <div>
-                        <strong>Pending Shared Outbox:</strong>{' '}
-                        {diagnostics?.pendingOutbox !== undefined
-                          ? diagnostics.pendingOutbox
-                          : outboxRows
-                            ? `Unavailable; ${outboxRows.filter((r) => r.status === 'PENDING' || r.status === 'FAILED').length} pending or failed in loaded outbox sample (up to 25)`
-                            : permissions.canViewDiagnostics || permissions.canViewOutbox
-                              ? 'Unavailable'
-                              : 'Requires diagnostics.view / outbox.view'}
-                      </div>
-                      <div>
-                        <strong>Total Recorded Deliveries:</strong>{' '}
-                        {permissions.canViewDeliveries
-                          ? deliveryPageData &&
-                            !deliveryError &&
-                            !deliveryChannelBlockedMsg &&
-                            !deliveryLoading
-                            ? `${deliverySummary.totalAllPages} matching current filters`
-                            : deliveryLoading
-                              ? 'Loading…'
-                              : 'Unavailable'
-                          : 'Requires notification.view_deliveries'}
-                      </div>
+                    </section>
+                  </div>
+
+                  {/* Backend Coordination & Readiness Matrix (F-13 reconciled contracts) */}
+                  <section
+                    style={styles.card}
+                    aria-label="Backend integration readiness matrix"
+                    data-testid="backend-readiness-matrix"
+                  >
+                    <h3 style={styles.cardTitle}>Backend API Contract Reference</h3>
+                    <p style={styles.cardDesc}>
+                      Contract reference, not a live health check for every endpoint.
+                      Policy-deferred capabilities (manual delivery retry and single-step template
+                      activation without proposal) remain explicitly disabled.
+                    </p>
+                    <div
+                      style={{ overflowX: 'auto' }}
+                      role="region"
+                      aria-label="Notification records table"
+                      tabIndex={0}
+                    >
+                      <table style={styles.table}>
+                        <thead>
+                          <tr>
+                            <th style={styles.th}>Capability / Surface</th>
+                            <th style={styles.th}>Current Backend Contract</th>
+                            <th style={styles.th}>Governance / Scope</th>
+                            <th style={styles.th}>Evidence</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td style={styles.td}>
+                              Delivery Diagnostics & Outbox Materialization Receipts
+                            </td>
+                            <td style={styles.td}>
+                              <code>GET /internal/notifications/deliveries</code> ·{' '}
+                              <code>GET /internal/notifications/outbox-receipts</code>
+                            </td>
+                            <td style={styles.td}>
+                              <code>notification.view_deliveries</code>
+                            </td>
+                            <td style={styles.td}>
+                              <span style={styles.mutedBadge}>CONTRACT LISTED</span>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={styles.td}>
+                              Shared Outbox, Diagnostics & Safe Runtime Config
+                            </td>
+                            <td style={styles.td}>
+                              <code>GET /internal/outbox</code> ·{' '}
+                              <code>GET /internal/diagnostics</code> ·{' '}
+                              <code>GET /internal/configuration</code>
+                            </td>
+                            <td style={styles.td}>
+                              <code>outbox.view</code> · <code>diagnostics.view</code>
+                            </td>
+                            <td style={styles.td}>
+                              <span style={styles.mutedBadge}>CONTRACT LISTED</span>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={styles.td}>
+                              Two-Step Maker-Checker Approval & Proposal Execution
+                            </td>
+                            <td style={styles.td}>
+                              <code>GET /internal/notifications/changes</code> ·{' '}
+                              <code>
+                                POST /internal/a2/workforce/approvals/:approvalId/approve|reject
+                              </code>{' '}
+                              ·{' '}
+                              <code>POST /internal/notifications/changes/:approvalId/execute</code>
+                            </td>
+                            <td style={styles.td}>
+                              <code>privileged:approve</code> (MFA, Maker ≠ Checker)
+                            </td>
+                            <td style={styles.td}>
+                              {changeRequestsBlockedMsg ? (
+                                <span style={styles.blockedBadge}>BLOCKED</span>
+                              ) : globalLoadErrors.changeRequests ? (
+                                <span style={styles.blockedBadge}>UNAVAILABLE</span>
+                              ) : loadingInitial ? (
+                                <span style={styles.mutedBadge}>CHECKING</span>
+                              ) : permissions.canViewCatalogue ||
+                                permissions.canApproveTemplates ||
+                                permissions.canApproveConfiguration ? (
+                                <span style={styles.mutedBadge}>QUEUE READ</span>
+                              ) : (
+                                <span style={styles.mutedBadge}>NOT CHECKED</span>
+                              )}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={styles.td}>
+                              DB Event Catalogue & Eligible Trigger Proposals
+                            </td>
+                            <td style={styles.td}>
+                              <code>GET /internal/notifications/events</code> ·{' '}
+                              <code>POST /internal/notifications/changes</code>
+                            </td>
+                            <td style={styles.td}>
+                              <code>SUPER_ADMIN</code> · <code>notification.view_deliveries</code> ·
+                              MFA
+                            </td>
+                            <td style={styles.td}>
+                              {eventsBlockedMsg ? (
+                                <span style={styles.blockedBadge}>BLOCKED</span>
+                              ) : !permissions.canViewCatalogue ? (
+                                <span style={styles.mutedBadge}>NOT CHECKED</span>
+                              ) : eventsSource === 'LOADING' ? (
+                                <span style={styles.mutedBadge}>CHECKING</span>
+                              ) : eventsSource === 'LIVE' ? (
+                                <span style={styles.mutedBadge}>REGISTRY READ</span>
+                              ) : (
+                                <span style={styles.mutedBadge}>REFERENCE ONLY</span>
+                              )}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={styles.td}>
+                              Editable SMS & Email Template Registry & Fixed-Sample Preview
+                            </td>
+                            <td style={styles.td}>
+                              <code>GET /internal/notifications/templates</code> ·{' '}
+                              <code>POST /internal/notifications/changes</code> ·{' '}
+                              <code>POST /internal/notifications/templates/preview</code>
+                            </td>
+                            <td style={styles.td}>
+                              <code>notification.view_events</code> ·{' '}
+                              <code>notification.manage_templates</code>
+                            </td>
+                            <td style={styles.td}>
+                              {templateBlocked.SMS || templateBlocked.EMAIL ? (
+                                <span style={styles.blockedBadge}>BLOCKED</span>
+                              ) : templateErrors.SMS || templateErrors.EMAIL ? (
+                                <span style={styles.blockedBadge}>UNAVAILABLE</span>
+                              ) : loadedTemplateChannels.SMS && loadedTemplateChannels.EMAIL ? (
+                                <span style={styles.mutedBadge}>REGISTRY READ</span>
+                              ) : (
+                                <span>NOT FULLY CHECKED</span>
+                              )}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={styles.td}>
+                              Non-Secret Provider Status & Governed Provider Configs
+                            </td>
+                            <td style={styles.td}>
+                              <code>GET /internal/notifications/provider-status</code> ·{' '}
+                              <code>GET /internal/notifications/provider-config</code> ·{' '}
+                              <code>POST /internal/notifications/provider-config/proposals</code>
+                            </td>
+                            <td style={styles.td}>
+                              <code>notification.provider.view</code> ·{' '}
+                              <code>notification.provider.configure</code>
+                            </td>
+                            <td style={styles.td}>
+                              {providerBlockedMsg ? (
+                                <span style={styles.blockedBadge}>BLOCKED</span>
+                              ) : providerStatus ? (
+                                <span style={styles.mutedBadge}>STATUS READ</span>
+                              ) : loadingInitial && permissions.canViewProviderStatus ? (
+                                <span style={styles.mutedBadge}>CHECKING</span>
+                              ) : (
+                                <span style={styles.mutedBadge}>NOT VERIFIED</span>
+                              )}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={styles.td}>Controlled Connectivity Probe Test-Send</td>
+                            <td style={styles.td}>
+                              <code>POST /internal/notifications/test-send</code> (
+                              <code>channel</code> + <code>destination</code>)
+                            </td>
+                            <td style={styles.td}>
+                              <code>notification.test_send</code> (workforce, no customer access)
+                            </td>
+                            <td style={styles.td}>
+                              <span style={styles.mutedBadge}>CONTRACT LISTED</span>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
                     </div>
                   </section>
-                </div>
-
-                {/* Backend Coordination & Readiness Matrix (F-13 reconciled contracts) */}
-                <section
-                  style={styles.card}
-                  aria-label="Backend integration readiness matrix"
-                  data-testid="backend-readiness-matrix"
-                >
-                  <h3 style={styles.cardTitle}>Backend API Contract Reference</h3>
-                  <p style={styles.cardDesc}>
-                    Contract reference, not a live health check for every endpoint. Policy-deferred
-                    capabilities (manual delivery retry and single-step template activation without
-                    proposal) remain explicitly disabled.
-                  </p>
-                  <div
-                    style={{ overflowX: 'auto' }}
-                    role="region"
-                    aria-label="Notification records table"
-                    tabIndex={0}
-                  >
-                    <table style={styles.table}>
-                      <thead>
-                        <tr>
-                          <th style={styles.th}>Capability / Surface</th>
-                          <th style={styles.th}>Current Backend Contract</th>
-                          <th style={styles.th}>Governance / Scope</th>
-                          <th style={styles.th}>Evidence</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td style={styles.td}>
-                            Delivery Diagnostics & Outbox Materialization Receipts
-                          </td>
-                          <td style={styles.td}>
-                            <code>GET /internal/notifications/deliveries</code> ·{' '}
-                            <code>GET /internal/notifications/outbox-receipts</code>
-                          </td>
-                          <td style={styles.td}>
-                            <code>notification.view_deliveries</code>
-                          </td>
-                          <td style={styles.td}>
-                            <span style={styles.mutedBadge}>CONTRACT LISTED</span>
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={styles.td}>
-                            Shared Outbox, Diagnostics & Safe Runtime Config
-                          </td>
-                          <td style={styles.td}>
-                            <code>GET /internal/outbox</code> ·{' '}
-                            <code>GET /internal/diagnostics</code> ·{' '}
-                            <code>GET /internal/configuration</code>
-                          </td>
-                          <td style={styles.td}>
-                            <code>outbox.view</code> · <code>diagnostics.view</code>
-                          </td>
-                          <td style={styles.td}>
-                            <span style={styles.mutedBadge}>CONTRACT LISTED</span>
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={styles.td}>
-                            Two-Step Maker-Checker Approval & Proposal Execution
-                          </td>
-                          <td style={styles.td}>
-                            <code>GET /internal/notifications/changes</code> ·{' '}
-                            <code>
-                              POST /internal/a2/workforce/approvals/:approvalId/approve|reject
-                            </code>{' '}
-                            · <code>POST /internal/notifications/changes/:approvalId/execute</code>
-                          </td>
-                          <td style={styles.td}>
-                            <code>privileged:approve</code> (MFA, Maker ≠ Checker)
-                          </td>
-                          <td style={styles.td}>
-                            {changeRequestsBlockedMsg ? (
-                              <span style={styles.blockedBadge}>BLOCKED</span>
-                            ) : globalLoadErrors.changeRequests ? (
-                              <span style={styles.blockedBadge}>UNAVAILABLE</span>
-                            ) : loadingInitial ? (
-                              <span style={styles.mutedBadge}>CHECKING</span>
-                            ) : permissions.canViewCatalogue ||
-                              permissions.canApproveTemplates ||
-                              permissions.canApproveConfiguration ? (
-                              <span style={styles.mutedBadge}>QUEUE READ</span>
-                            ) : (
-                              <span style={styles.mutedBadge}>NOT CHECKED</span>
-                            )}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={styles.td}>DB Event Catalogue & Eligible Trigger Proposals</td>
-                          <td style={styles.td}>
-                            <code>GET /internal/notifications/events</code> ·{' '}
-                            <code>POST /internal/notifications/changes</code>
-                          </td>
-                          <td style={styles.td}>
-                            <code>SUPER_ADMIN</code> · <code>notification.view_deliveries</code> ·
-                            MFA
-                          </td>
-                          <td style={styles.td}>
-                            {eventsBlockedMsg ? (
-                              <span style={styles.blockedBadge}>BLOCKED</span>
-                            ) : !permissions.canViewCatalogue ? (
-                              <span style={styles.mutedBadge}>NOT CHECKED</span>
-                            ) : eventsSource === 'LOADING' ? (
-                              <span style={styles.mutedBadge}>CHECKING</span>
-                            ) : eventsSource === 'LIVE' ? (
-                              <span style={styles.mutedBadge}>REGISTRY READ</span>
-                            ) : (
-                              <span style={styles.mutedBadge}>REFERENCE ONLY</span>
-                            )}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={styles.td}>
-                            Editable SMS & Email Template Registry & Fixed-Sample Preview
-                          </td>
-                          <td style={styles.td}>
-                            <code>GET /internal/notifications/templates</code> ·{' '}
-                            <code>POST /internal/notifications/changes</code> ·{' '}
-                            <code>POST /internal/notifications/templates/preview</code>
-                          </td>
-                          <td style={styles.td}>
-                            <code>notification.view_events</code> ·{' '}
-                            <code>notification.manage_templates</code>
-                          </td>
-                          <td style={styles.td}>
-                            {templateBlocked.SMS || templateBlocked.EMAIL ? (
-                              <span style={styles.blockedBadge}>BLOCKED</span>
-                            ) : templateErrors.SMS || templateErrors.EMAIL ? (
-                              <span style={styles.blockedBadge}>UNAVAILABLE</span>
-                            ) : loadedTemplateChannels.SMS && loadedTemplateChannels.EMAIL ? (
-                              <span style={styles.mutedBadge}>REGISTRY READ</span>
-                            ) : (
-                              <span>NOT FULLY CHECKED</span>
-                            )}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={styles.td}>
-                            Non-Secret Provider Status & Governed Provider Configs
-                          </td>
-                          <td style={styles.td}>
-                            <code>GET /internal/notifications/provider-status</code> ·{' '}
-                            <code>GET /internal/notifications/provider-config</code> ·{' '}
-                            <code>POST /internal/notifications/provider-config/proposals</code>
-                          </td>
-                          <td style={styles.td}>
-                            <code>notification.provider.view</code> ·{' '}
-                            <code>notification.provider.configure</code>
-                          </td>
-                          <td style={styles.td}>
-                            {providerBlockedMsg ? (
-                              <span style={styles.blockedBadge}>BLOCKED</span>
-                            ) : providerStatus ? (
-                              <span style={styles.mutedBadge}>STATUS READ</span>
-                            ) : loadingInitial && permissions.canViewProviderStatus ? (
-                              <span style={styles.mutedBadge}>CHECKING</span>
-                            ) : (
-                              <span style={styles.mutedBadge}>NOT VERIFIED</span>
-                            )}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={styles.td}>Controlled Connectivity Probe Test-Send</td>
-                          <td style={styles.td}>
-                            <code>POST /internal/notifications/test-send</code> (
-                            <code>channel</code> + <code>destination</code>)
-                          </td>
-                          <td style={styles.td}>
-                            <code>notification.test_send</code> (workforce, no customer access)
-                          </td>
-                          <td style={styles.td}>
-                            <span style={styles.mutedBadge}>CONTRACT LISTED</span>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
                 </details>
               </div>
             )}
@@ -2785,7 +2850,10 @@ const NotificationManagementWorkspace: React.FC<{
                     aria-label="Event catalogue table"
                     tabIndex={0}
                   >
-                    <table style={{ ...styles.table, tableLayout: 'fixed', overflowWrap: 'anywhere' }} data-testid="notification-events-table">
+                    <table
+                      style={{ ...styles.table, tableLayout: 'fixed', overflowWrap: 'anywhere' }}
+                      data-testid="notification-events-table"
+                    >
                       <thead>
                         <tr>
                           <th style={{ ...styles.th, width: '24%' }}>Event</th>
@@ -2819,10 +2887,24 @@ const NotificationManagementWorkspace: React.FC<{
                                 <div>
                                   <code>{row.eventType}</code>
                                 </div>
-                                <div style={{ fontSize: 12, color: 'var(--mn-text-secondary, #52655f)', marginTop: 2 }}>
+                                <div
+                                  style={{
+                                    fontSize: 12,
+                                    color: 'var(--mn-text-secondary, #52655f)',
+                                    marginTop: 2,
+                                  }}
+                                >
                                   {row.description}
                                 </div>
-                                <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                                <div
+                                  style={{
+                                    marginTop: 6,
+                                    display: 'flex',
+                                    gap: 6,
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                  }}
+                                >
                                   <span
                                     style={
                                       row.deliveryClass === 'SECURITY'
@@ -2834,7 +2916,9 @@ const NotificationManagementWorkspace: React.FC<{
                                   >
                                     {row.deliveryClass}
                                   </span>
-                                  <span style={{ fontSize: 12 }} title="Runtime wiring">{row.runtimeTriggerState}</span>
+                                  <span style={{ fontSize: 12 }} title="Runtime wiring">
+                                    {row.runtimeTriggerState}
+                                  </span>
                                 </div>
                               </td>
                               <td style={styles.td}>{row.recipientTarget}</td>
@@ -2877,16 +2961,37 @@ const NotificationManagementWorkspace: React.FC<{
                                 </div>
                               </td>
                               <td style={styles.td}>
-                                <div data-testid={`effective-channels-${row.eventType}`} style={{ fontWeight: 600 }}>
-                                  {eventsSource === 'LIVE' ? effectiveConfiguredChannels(row) : 'Unavailable'}
+                                <div
+                                  data-testid={`effective-channels-${row.eventType}`}
+                                  style={{ fontWeight: 600 }}
+                                >
+                                  {eventsSource === 'LIVE'
+                                    ? effectiveConfiguredChannels(row)
+                                    : 'Unavailable'}
                                 </div>
-                                <div style={{ fontSize: 12, color: 'var(--mn-text-secondary, #52655f)', marginTop: 4 }}>
-                                  Configuration gate only. Recipient eligibility, preferences and provider state are
-                                  not evaluated here, so this is not a delivery guarantee.
+                                <div
+                                  style={{
+                                    fontSize: 12,
+                                    color: 'var(--mn-text-secondary, #52655f)',
+                                    marginTop: 4,
+                                  }}
+                                >
+                                  Configuration gate only. Recipient eligibility, preferences and
+                                  provider state are not evaluated here, so this is not a delivery
+                                  guarantee.
                                 </div>
                               </td>
                               <td style={{ ...styles.td, whiteSpace: 'normal' }}>
-                                <div style={{ display: 'flex', gap: 6, flexDirection: 'column', alignItems: 'flex-start', maxWidth: '100%', minWidth: 0 }}>
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    gap: 6,
+                                    flexDirection: 'column',
+                                    alignItems: 'flex-start',
+                                    maxWidth: '100%',
+                                    minWidth: 0,
+                                  }}
+                                >
                                   <Button
                                     size="sm"
                                     disabled={loadingInitial || eventsSource === 'LOADING'}
@@ -2962,7 +3067,10 @@ const NotificationManagementWorkspace: React.FC<{
                                 <div style={{ fontSize: 12, marginTop: 8 }}>
                                   <div>
                                     {isLocked ? (
-                                      <span title={row.lockReason ?? undefined} style={styles.lockedChip}>
+                                      <span
+                                        title={row.lockReason ?? undefined}
+                                        style={styles.lockedChip}
+                                      >
                                         LOCKED
                                       </span>
                                     ) : eventsSource !== 'LIVE' || !hasEditableTarget ? (
@@ -2971,19 +3079,26 @@ const NotificationManagementWorkspace: React.FC<{
                                       <span style={styles.eligibleChip}>ELIGIBLE</span>
                                     )}
                                   </div>
-                                  <div data-testid={`event-pending-${row.eventType}`} style={{ marginTop: 4 }}>
+                                  <div
+                                    data-testid={`event-pending-${row.eventType}`}
+                                    style={{ marginTop: 4 }}
+                                  >
                                     {pending.length > 0 ? (
                                       <>
                                         {pendingStatusWarning && <div>{pendingStatusWarning}</div>}
                                         {pending.map((request) => (
-                                          <div key={request.id} title={request.approvalId ?? undefined}>
+                                          <div
+                                            key={request.id}
+                                            title={request.approvalId ?? undefined}
+                                          >
                                             {describePendingConfigurationChange(request)}
                                           </div>
                                         ))}
                                       </>
                                     ) : loadingInitial ? (
                                       'Loading'
-                                    ) : changeRequestsBlockedMsg || globalLoadErrors.changeRequests ? (
+                                    ) : changeRequestsBlockedMsg ||
+                                      globalLoadErrors.changeRequests ? (
                                       'Approval status unavailable'
                                     ) : (
                                       'None in loaded queue'
@@ -3139,8 +3254,7 @@ const NotificationManagementWorkspace: React.FC<{
                         principalId={currentPrincipalId}
                         currentPrincipalId={currentPrincipalId}
                       />{' '}
-                      ·
-                      Roles: <code>{principal.roles.join(', ') || 'NONE'}</code> · Session
+                      · Roles: <code>{principal.roles.join(', ') || 'NONE'}</code> · Session
                       Assurance:{' '}
                       <strong
                         style={{ color: permissions.hasMfaAssurance ? '#166534' : '#B45309' }}
@@ -3503,7 +3617,7 @@ const NotificationManagementWorkspace: React.FC<{
                                         queueNeedsRefresh ||
                                         Boolean(
                                           changeRequestsBlockedMsg ||
-                                            globalLoadErrors.changeRequests,
+                                          globalLoadErrors.changeRequests,
                                         ) ||
                                         !changeRequests.some(
                                           (item) =>
@@ -3570,244 +3684,261 @@ const NotificationManagementWorkspace: React.FC<{
                       alignItems: 'start',
                     }}
                   >
-                  <section
-                    ref={reviewRef}
-                    tabIndex={-1}
-                    className="notification-redesign__change-review"
-                    style={styles.drawerCard}
-                    aria-label="Notification change inspection"
-                    data-testid="notification-change-inspector"
-                    onKeyDown={(event) => {
-                      if (event.key === 'Escape') {
-                        event.preventDefault();
-                        closeChangeInspection();
-                      }
-                    }}
-                  >
-                    <p className="notification-redesign__eyebrow">READ-ONLY QUEUE SNAPSHOT</p>
-                    <div style={styles.cardTitleRow}>
-                      <h3 style={styles.cardTitle}>Change inspection</h3>
-                      <button
-                        type="button"
-                        style={styles.secondarySmallBtn}
-                        onClick={closeChangeInspection}
-                      >
-                        Close inspection
-                      </button>
-                    </div>
-                    <p>
-                      Snapshot from the loaded queue. Frozen details may be unavailable; confirm the
-                      current proposal and policy before deciding.
-                    </p>
-                    <details data-testid="change-inspection-diagnostics" style={{ margin: '4px 0 8px' }}>
-                      <summary style={styles.cardDesc}>Diagnostics</summary>
-                      <p style={styles.cardDesc}>
-                        Approval ID: <code>{reviewedChange.approvalId ?? reviewedChange.id}</code>
+                    <section
+                      ref={reviewRef}
+                      tabIndex={-1}
+                      className="notification-redesign__change-review"
+                      style={styles.drawerCard}
+                      aria-label="Notification change inspection"
+                      data-testid="notification-change-inspector"
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') {
+                          event.preventDefault();
+                          closeChangeInspection();
+                        }
+                      }}
+                    >
+                      <p className="notification-redesign__eyebrow">READ-ONLY QUEUE SNAPSHOT</p>
+                      <div style={styles.cardTitleRow}>
+                        <h3 style={styles.cardTitle}>Change inspection</h3>
+                        <button
+                          type="button"
+                          style={styles.secondarySmallBtn}
+                          onClick={closeChangeInspection}
+                        >
+                          Close inspection
+                        </button>
+                      </div>
+                      <p>
+                        Snapshot from the loaded queue. Frozen details may be unavailable; confirm
+                        the current proposal and policy before deciding.
                       </p>
-                    </details>
-                    <dl className="notification-redesign__review-facts">
-                      <div>
-                        <dt>Event and channel</dt>
-                        <dd>
-                          {reviewedChange.eventType} · {reviewedChange.channel}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Type and status</dt>
-                        <dd>
-                          {reviewedChange.changeType} · {reviewedChange.status}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Requested by</dt>
-                        <dd>
-                          <RecordedRequester
-                            principalId={reviewedChange.requestedBy ?? ''}
-                            currentPrincipalId={currentPrincipalId}
-                          />
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Summary</dt>
-                        <dd>{reviewedChange.summary || 'Unavailable'}</dd>
-                      </div>
-                    </dl>
-                    {reviewedChange.proposedSubject && (
-                      <div>
-                        <strong>Proposed subject:</strong> {reviewedChange.proposedSubject}
-                      </div>
-                    )}
-                    {reviewedChange.proposedBody && (
-                      <div className="notification-redesign__review-body">
-                        <strong>Proposed body:</strong>
-                        <p>{reviewedChange.proposedBody}</p>
-                      </div>
-                    )}
-                    {(
-                      [
-                        'proposedEventEnabled',
-                        'proposedSmsEnabled',
-                        'proposedEmailEnabled',
-                      ] as const
-                    ).map((key) =>
-                      typeof reviewedChange[key] === 'boolean' ? (
-                        <div key={key}>
-                          {key === 'proposedEventEnabled'
-                            ? 'Event'
-                            : key === 'proposedSmsEnabled'
-                              ? 'SMS'
-                              : 'Email'}{' '}
-                          proposed: {reviewedChange[key] ? 'enabled' : 'disabled'}
-                        </div>
-                      ) : null,
-                    )}
-                    {(() => {
-                      const line = basedOnLine(
-                        reviewedChange,
-                        templates,
-                        reviewedChange.channel === 'SMS' || reviewedChange.channel === 'EMAIL'
-                          ? loadedTemplateChannels[reviewedChange.channel]
-                          : false,
-                      );
-                      return line ? (
-                        <p data-testid="change-based-on" style={{ ...styles.cardDesc, marginTop: 12 }}>
-                          {line}
+                      <details
+                        data-testid="change-inspection-diagnostics"
+                        style={{ margin: '4px 0 8px' }}
+                      >
+                        <summary style={styles.cardDesc}>Diagnostics</summary>
+                        <p style={styles.cardDesc}>
+                          Approval ID: <code>{reviewedChange.approvalId ?? reviewedChange.id}</code>
                         </p>
-                      ) : null;
-                    })()}
-                    {(() => {
-                      const rows = [
-                        ...gateComparisonRows(reviewedChange, events, eventsSource === 'LIVE'),
-                        ...templateComparisonRows(
-                          reviewedChange,
-                          templates,
-                          reviewedChange.channel === 'SMS' || reviewedChange.channel === 'EMAIL'
-                            ? loadedTemplateChannels[reviewedChange.channel]
-                            : false,
-                        ),
-                      ];
-                      return rows.length > 0 ? (
-                        <div data-testid="change-current-proposed" style={{ marginTop: 12 }}>
-                          <h4 style={styles.cardTitle}>Current | Proposed</h4>
-                          <p style={styles.cardDesc}>{CHANGE_REVIEW_NOTE}</p>
-                          <table style={styles.table} aria-label="Current and proposed values">
-                            <thead>
-                              <tr>
-                                <th style={styles.th}>Item</th>
-                                <th style={styles.th}>Current</th>
-                                <th style={styles.th}>Proposed</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {rows.map((row) => (
-                                <tr key={row.label} data-testid={`change-compare-${row.label.replace(/\s+/g, '-').toLowerCase()}`}>
-                                  <td style={styles.td}>{row.label}</td>
-                                  <td style={styles.td}>
-                                    {row.current}
-                                    {row.changed === true ? ' · differs' : ''}
-                                  </td>
-                                  <td style={styles.td}>{row.proposed}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                      </details>
+                      <dl className="notification-redesign__review-facts">
+                        <div>
+                          <dt>Event and channel</dt>
+                          <dd>
+                            {reviewedChange.eventType} · {reviewedChange.channel}
+                          </dd>
                         </div>
-                      ) : null;
-                    })()}
-                    <div data-testid="change-result-card" role="note" style={{ marginTop: 12 }}>
-                      <h4 style={styles.cardTitle}>Result</h4>
-                      <dl
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'minmax(180px, 240px) 1fr',
-                          gap: '8px 16px',
-                          margin: 0,
-                          fontSize: 14,
-                        }}
-                      >
-                        {changeResultRows(
+                        <div>
+                          <dt>Type and status</dt>
+                          <dd>
+                            {reviewedChange.changeType} · {reviewedChange.status}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Requested by</dt>
+                          <dd>
+                            <RecordedRequester
+                              principalId={reviewedChange.requestedBy ?? ''}
+                              currentPrincipalId={currentPrincipalId}
+                            />
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Summary</dt>
+                          <dd>{reviewedChange.summary || 'Unavailable'}</dd>
+                        </div>
+                      </dl>
+                      {reviewedChange.proposedSubject && (
+                        <div>
+                          <strong>Proposed subject:</strong> {reviewedChange.proposedSubject}
+                        </div>
+                      )}
+                      {reviewedChange.proposedBody && (
+                        <div className="notification-redesign__review-body">
+                          <strong>Proposed body:</strong>
+                          <p>{reviewedChange.proposedBody}</p>
+                        </div>
+                      )}
+                      {(
+                        [
+                          'proposedEventEnabled',
+                          'proposedSmsEnabled',
+                          'proposedEmailEnabled',
+                        ] as const
+                      ).map((key) =>
+                        typeof reviewedChange[key] === 'boolean' ? (
+                          <div key={key}>
+                            {key === 'proposedEventEnabled'
+                              ? 'Event'
+                              : key === 'proposedSmsEnabled'
+                                ? 'SMS'
+                                : 'Email'}{' '}
+                            proposed: {reviewedChange[key] ? 'enabled' : 'disabled'}
+                          </div>
+                        ) : null,
+                      )}
+                      {(() => {
+                        const line = basedOnLine(
                           reviewedChange,
                           templates,
                           reviewedChange.channel === 'SMS' || reviewedChange.channel === 'EMAIL'
                             ? loadedTemplateChannels[reviewedChange.channel]
                             : false,
-                        ).map((row) => (
-                          <React.Fragment key={row.label}>
-                            <dt style={{ fontWeight: 600 }}>{row.label}</dt>
-                            <dd style={{ margin: 0 }} data-testid={`change-result-${row.label.replace(/\s+/g, '-').toLowerCase()}`}>{row.value}</dd>
-                          </React.Fragment>
-                        ))}
-                      </dl>
-                    </div>
-                    <div data-testid="change-stage-card" role="note" style={{ marginTop: 12 }}>
-                      <h4 style={styles.cardTitle}>Stages</h4>
-                      <ol style={styles.cardDesc}>
-                        {changeStages(reviewedChange).map((stage) => (
-                          <li key={stage.stage} data-testid={`change-stage-${stage.stage.toLowerCase()}`}>
-                            <strong>{stage.stage}:</strong> {stage.state}. {stage.detail}
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
-                  </section>
-                  <div style={{ display: 'grid', gap: 12, alignItems: 'start' }}>
-                  {(() => {
-                    const act = activationAside(reviewedChange);
-                    if (!act) return null;
-                    const target = reopenTarget(reviewedChange);
-                    const canReopen =
-                      target !== null && visibleTabs.some((tab) => tab.key === target.tab);
-                    return (
-                      <aside
-                        data-testid="notification-review-activation"
-                        aria-label={act.title}
-                        style={{ ...styles.drawerCard, marginTop: 0 }}
-                      >
-                        <h3 style={styles.cardTitle}>{act.title}</h3>
-                        {act.lines.map((line) => (
-                          <p key={line} style={styles.cardDesc}>
+                        );
+                        return line ? (
+                          <p
+                            data-testid="change-based-on"
+                            style={{ ...styles.cardDesc, marginTop: 12 }}
+                          >
                             {line}
                           </p>
-                        ))}
-                        {reviewedChange.status === 'APPLIED' && canReopen && target && (
-                          <button
-                            type="button"
-                            data-testid="notification-review-reopen-btn"
-                            style={styles.secondarySmallBtn}
-                            onClick={() => setActiveTab(target.tab)}
+                        ) : null;
+                      })()}
+                      {(() => {
+                        const rows = [
+                          ...gateComparisonRows(reviewedChange, events, eventsSource === 'LIVE'),
+                          ...templateComparisonRows(
+                            reviewedChange,
+                            templates,
+                            reviewedChange.channel === 'SMS' || reviewedChange.channel === 'EMAIL'
+                              ? loadedTemplateChannels[reviewedChange.channel]
+                              : false,
+                          ),
+                        ];
+                        return rows.length > 0 ? (
+                          <div data-testid="change-current-proposed" style={{ marginTop: 12 }}>
+                            <h4 style={styles.cardTitle}>Current | Proposed</h4>
+                            <p style={styles.cardDesc}>{CHANGE_REVIEW_NOTE}</p>
+                            <table style={styles.table} aria-label="Current and proposed values">
+                              <thead>
+                                <tr>
+                                  <th style={styles.th}>Item</th>
+                                  <th style={styles.th}>Current</th>
+                                  <th style={styles.th}>Proposed</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {rows.map((row) => (
+                                  <tr
+                                    key={row.label}
+                                    data-testid={`change-compare-${row.label.replace(/\s+/g, '-').toLowerCase()}`}
+                                  >
+                                    <td style={styles.td}>{row.label}</td>
+                                    <td style={styles.td}>
+                                      {row.current}
+                                      {row.changed === true ? ' · differs' : ''}
+                                    </td>
+                                    <td style={styles.td}>{row.proposed}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : null;
+                      })()}
+                      <div data-testid="change-result-card" role="note" style={{ marginTop: 12 }}>
+                        <h4 style={styles.cardTitle}>Result</h4>
+                        <dl
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'minmax(180px, 240px) 1fr',
+                            gap: '8px 16px',
+                            margin: 0,
+                            fontSize: 14,
+                          }}
+                        >
+                          {changeResultRows(
+                            reviewedChange,
+                            templates,
+                            reviewedChange.channel === 'SMS' || reviewedChange.channel === 'EMAIL'
+                              ? loadedTemplateChannels[reviewedChange.channel]
+                              : false,
+                          ).map((row) => (
+                            <React.Fragment key={row.label}>
+                              <dt style={{ fontWeight: 600 }}>{row.label}</dt>
+                              <dd
+                                style={{ margin: 0 }}
+                                data-testid={`change-result-${row.label.replace(/\s+/g, '-').toLowerCase()}`}
+                              >
+                                {row.value}
+                              </dd>
+                            </React.Fragment>
+                          ))}
+                        </dl>
+                      </div>
+                      <div data-testid="change-stage-card" role="note" style={{ marginTop: 12 }}>
+                        <h4 style={styles.cardTitle}>Stages</h4>
+                        <ol style={styles.cardDesc}>
+                          {changeStages(reviewedChange).map((stage) => (
+                            <li
+                              key={stage.stage}
+                              data-testid={`change-stage-${stage.stage.toLowerCase()}`}
+                            >
+                              <strong>{stage.stage}:</strong> {stage.state}. {stage.detail}
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    </section>
+                    <div style={{ display: 'grid', gap: 12, alignItems: 'start' }}>
+                      {(() => {
+                        const act = activationAside(reviewedChange);
+                        if (!act) return null;
+                        const target = reopenTarget(reviewedChange);
+                        const canReopen =
+                          target !== null && visibleTabs.some((tab) => tab.key === target.tab);
+                        return (
+                          <aside
+                            data-testid="notification-review-activation"
+                            aria-label={act.title}
+                            style={{ ...styles.drawerCard, marginTop: 0 }}
                           >
-                            {`Reopen ${target.label}`}
-                          </button>
-                        )}
+                            <h3 style={styles.cardTitle}>{act.title}</h3>
+                            {act.lines.map((line) => (
+                              <p key={line} style={styles.cardDesc}>
+                                {line}
+                              </p>
+                            ))}
+                            {reviewedChange.status === 'APPLIED' && canReopen && target && (
+                              <button
+                                type="button"
+                                data-testid="notification-review-reopen-btn"
+                                style={styles.secondarySmallBtn}
+                                onClick={() => setActiveTab(target.tab)}
+                              >
+                                {`Reopen ${target.label}`}
+                              </button>
+                            )}
+                          </aside>
+                        );
+                      })()}
+                      <aside
+                        data-testid="notification-review-decision-checks"
+                        aria-label="Decision checks"
+                        style={{ ...styles.drawerCard, marginTop: 0 }}
+                      >
+                        <h3 style={styles.cardTitle}>Decision checks</h3>
+                        <ul style={styles.cardDesc}>
+                          <li>
+                            <strong>Independent checker.</strong> The approver must be a different
+                            authorized person from the requester. The server enforces this rule.
+                          </li>
+                          <li>
+                            <strong>Approval is not application.</strong> Approving does not execute
+                            or activate the change. Execution is a separate step.
+                          </li>
+                          <li>
+                            <strong>No send.</strong> Approval and execution send no message.
+                            Message sent: No.
+                          </li>
+                          <li>
+                            <strong>Channel unchanged.</strong> Channel enablement is separate and
+                            is not changed by this decision.
+                          </li>
+                        </ul>
                       </aside>
-                    );
-                  })()}
-                  <aside
-                    data-testid="notification-review-decision-checks"
-                    aria-label="Decision checks"
-                    style={{ ...styles.drawerCard, marginTop: 0 }}
-                  >
-                    <h3 style={styles.cardTitle}>Decision checks</h3>
-                    <ul style={styles.cardDesc}>
-                      <li>
-                        <strong>Independent checker.</strong> The approver must be a different
-                        authorized person from the requester. The server enforces this rule.
-                      </li>
-                      <li>
-                        <strong>Approval is not application.</strong> Approving does not execute or
-                        activate the change. Execution is a separate step.
-                      </li>
-                      <li>
-                        <strong>No send.</strong> Approval and execution send no message.
-                        Message sent: No.
-                      </li>
-                      <li>
-                        <strong>Channel unchanged.</strong> Channel enablement is separate and is
-                        not changed by this decision.
-                      </li>
-                    </ul>
-                  </aside>
-                  </div>
+                    </div>
                   </div>
                 )}
 
@@ -4541,17 +4672,12 @@ const NotificationManagementWorkspace: React.FC<{
                           />
                         </div>
                         <div>
-                          <label htmlFor="deliv-recipient-id" style={styles.label}>
-                            Recipient ID (UUID)
-                          </label>
-                          <input
+                          <RecordPicker
+                            kind="customer"
+                            label="Sent to customer"
                             id="deliv-recipient-id"
-                            aria-label="Recipient UUID filter"
-                            type="text"
-                            style={styles.input}
-                            placeholder="Customer or Agent UUID"
                             value={filterRecipientId}
-                            onChange={(e) => setFilterRecipientId(e.target.value)}
+                            onChange={(id) => setFilterRecipientId(id)}
                           />
                         </div>
                       </div>
@@ -4643,7 +4769,8 @@ const NotificationManagementWorkspace: React.FC<{
                       >
                         {(() => {
                           const view = describeDeliveryOutcome(selectedDelivery.status);
-                          const simulated = selectedDelivery.providerRef?.startsWith('console-') ?? false;
+                          const simulated =
+                            selectedDelivery.providerRef?.startsWith('console-') ?? false;
                           return (
                             <section
                               className="notification-redesign__delivery-inspector"
@@ -4656,7 +4783,9 @@ const NotificationManagementWorkspace: React.FC<{
                               }}
                             >
                               <div style={styles.card} data-testid="delivery-inspection-main">
-                                <p className="notification-redesign__eyebrow">DELIVERY INSPECTION</p>
+                                <p className="notification-redesign__eyebrow">
+                                  DELIVERY INSPECTION
+                                </p>
                                 <div
                                   style={{
                                     display: 'flex',
@@ -4684,7 +4813,14 @@ const NotificationManagementWorkspace: React.FC<{
                                 <p data-testid="delivery-meaning" style={{ margin: '8px 0' }}>
                                   {view.meaning}
                                 </p>
-                                <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '6px 16px', margin: 0 }}>
+                                <dl
+                                  style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'max-content 1fr',
+                                    gap: '6px 16px',
+                                    margin: 0,
+                                  }}
+                                >
                                   <dt>Event</dt>
                                   <dd>
                                     <code>{selectedDelivery.eventType}</code> · key{' '}
@@ -4710,12 +4846,12 @@ const NotificationManagementWorkspace: React.FC<{
                                   </dd>
                                   <dt>Timestamps</dt>
                                   <dd>
-                                    Created {new Date(selectedDelivery.createdAt).toLocaleString()}
+                                    Created {lagosDateTime(selectedDelivery.createdAt)}
                                     {selectedDelivery.sentAt
-                                      ? ` · Sent ${new Date(selectedDelivery.sentAt).toLocaleString()}`
+                                      ? ` · Sent ${lagosDateTime(selectedDelivery.sentAt)}`
                                       : ''}
                                     {selectedDelivery.failedAt
-                                      ? ` · Failed ${new Date(selectedDelivery.failedAt).toLocaleString()}`
+                                      ? ` · Failed ${lagosDateTime(selectedDelivery.failedAt)}`
                                       : ''}
                                   </dd>
                                   {selectedDelivery.errorCode && (
@@ -4728,11 +4864,14 @@ const NotificationManagementWorkspace: React.FC<{
                                   )}
                                 </dl>
                                 {simulated && (
-                                  <div data-testid="delivery-simulated-label" style={{ marginTop: 12 }}>
-                                    <strong>Simulated delivery:</strong> the provider reference uses the
-                                    console prefix. No handset received it, and handset receipt is not
-                                    confirmed. (Inferred from the reference; the delivery record does not
-                                    carry a provider field.)
+                                  <div
+                                    data-testid="delivery-simulated-label"
+                                    style={{ marginTop: 12 }}
+                                  >
+                                    <strong>Simulated delivery:</strong> the provider reference uses
+                                    the console prefix. No handset received it, and handset receipt
+                                    is not confirmed. (Inferred from the reference; the delivery
+                                    record does not carry a provider field.)
                                   </div>
                                 )}
                                 <div
@@ -4749,10 +4888,19 @@ const NotificationManagementWorkspace: React.FC<{
                                   <div>{view.recoveryNote}</div>
                                 </div>
                                 {selectedDelivery.status === 'FAILED' && (
-                                  <div data-testid="manual-retry-policy" role="note" style={{ marginTop: 12 }}>
-                                    Manual retry is outside the approved read-only scope. No retry or worker
-                                    action is started here.
-                                    <button type="button" data-testid="request-manual-retry-btn" disabled style={{ marginLeft: 8 }}>
+                                  <div
+                                    data-testid="manual-retry-policy"
+                                    role="note"
+                                    style={{ marginTop: 12 }}
+                                  >
+                                    Manual retry is outside the approved read-only scope. No retry
+                                    or worker action is started here.
+                                    <button
+                                      type="button"
+                                      data-testid="request-manual-retry-btn"
+                                      disabled
+                                      style={{ marginLeft: 8 }}
+                                    >
                                       Manual retry unavailable
                                     </button>
                                   </div>
@@ -4768,120 +4916,175 @@ const NotificationManagementWorkspace: React.FC<{
                                 >
                                   <span>Read-only view · no request is sent</span>
                                   <div style={{ display: 'flex', gap: 8 }}>
-                                  <button
-                                    type="button"
-                                    style={styles.secondarySmallBtn}
-                                    onClick={() => setSelectedDelivery(null)}
-                                  >
-                                    Close Inspector
-                                  </button>
-                                  <button
-                                    type="button"
-                                    data-testid="return-to-delivery-history-btn"
-                                    style={styles.secondarySmallBtn}
-                                    onClick={() => setSelectedDelivery(null)}
-                                  >
-                                    Return to delivery history
-                                  </button>
+                                    <button
+                                      type="button"
+                                      style={styles.secondarySmallBtn}
+                                      onClick={() => setSelectedDelivery(null)}
+                                    >
+                                      Close Inspector
+                                    </button>
+                                    <button
+                                      type="button"
+                                      data-testid="return-to-delivery-history-btn"
+                                      style={styles.secondarySmallBtn}
+                                      onClick={() => setSelectedDelivery(null)}
+                                    >
+                                      Return to delivery history
+                                    </button>
                                   </div>
                                 </div>
                               </div>
                               <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
-                              <aside style={styles.card} aria-label="Receipt boundary" data-testid="delivery-receipt-boundary">
-                                <h3 style={styles.cardTitle}>Receipt boundary</h3>
-                                <dl style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10, margin: 0 }}>
-                                  <div>
-                                    <dt>Adapter response</dt>
-                                    <dd>
-                                      {simulated
-                                        ? 'Simulated console classification only'
-                                        : `Recorded provider classification: ${view.label}`}
-                                    </dd>
-                                  </div>
-                                  <div>
-                                    <dt>Device receipt</dt>
-                                    <dd data-testid="delivery-device-receipt">Not verified</dd>
-                                  </div>
-                                  <div>
-                                    <dt>Raw token / binding secret</dt>
-                                    <dd>Never shown</dd>
-                                  </div>
-                                </dl>
-                              </aside>
-                              <section style={styles.card} aria-label="Attempt history" data-testid="delivery-attempt-history">
-                                <h3 style={styles.cardTitle}>Attempt history</h3>
-                                {(() => {
-                                  const current = deliveryDetail && deliveryDetail.id === selectedDelivery.id ? deliveryDetail : null;
-                                  if (!current || current.state === 'loading') {
-                                    return <p data-testid="delivery-attempts-loading">Loading attempt history…</p>;
-                                  }
-                                  if (current.state === 'unavailable') {
+                                <aside
+                                  style={styles.card}
+                                  aria-label="Receipt boundary"
+                                  data-testid="delivery-receipt-boundary"
+                                >
+                                  <h3 style={styles.cardTitle}>Receipt boundary</h3>
+                                  <dl
+                                    style={{
+                                      display: 'grid',
+                                      gridTemplateColumns: '1fr',
+                                      gap: 10,
+                                      margin: 0,
+                                    }}
+                                  >
+                                    <div>
+                                      <dt>Adapter response</dt>
+                                      <dd>
+                                        {simulated
+                                          ? 'Simulated console classification only'
+                                          : `Recorded provider classification: ${view.label}`}
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt>Device receipt</dt>
+                                      <dd data-testid="delivery-device-receipt">Not verified</dd>
+                                    </div>
+                                    <div>
+                                      <dt>Raw token / binding secret</dt>
+                                      <dd>Never shown</dd>
+                                    </div>
+                                  </dl>
+                                </aside>
+                                <section
+                                  style={styles.card}
+                                  aria-label="Attempt history"
+                                  data-testid="delivery-attempt-history"
+                                >
+                                  <h3 style={styles.cardTitle}>Attempt history</h3>
+                                  {(() => {
+                                    const current =
+                                      deliveryDetail && deliveryDetail.id === selectedDelivery.id
+                                        ? deliveryDetail
+                                        : null;
+                                    if (!current || current.state === 'loading') {
+                                      return (
+                                        <p data-testid="delivery-attempts-loading">
+                                          Loading attempt history…
+                                        </p>
+                                      );
+                                    }
+                                    if (current.state === 'unavailable') {
+                                      return (
+                                        <p
+                                          role="status"
+                                          data-testid="delivery-attempts-unavailable"
+                                        >
+                                          Attempt history unavailable. {current.message}
+                                        </p>
+                                      );
+                                    }
+                                    const detail = current.data;
                                     return (
-                                      <p role="status" data-testid="delivery-attempts-unavailable">
-                                        Attempt history unavailable. {current.message}
-                                      </p>
+                                      <>
+                                        {detail.attempts.length === 0 ? (
+                                          <p data-testid="delivery-attempts-empty">
+                                            No attempts recorded for this delivery.
+                                          </p>
+                                        ) : (
+                                          <ol
+                                            data-testid="delivery-attempts-list"
+                                            style={{ margin: 0, paddingLeft: 18 }}
+                                          >
+                                            {detail.attempts.map((attempt) => (
+                                              <li
+                                                key={attempt.attemptNumber}
+                                                style={{ marginBottom: 8 }}
+                                              >
+                                                <strong>Attempt {attempt.attemptNumber}</strong> ·{' '}
+                                                {attempt.status}
+                                                {attempt.reason ? (
+                                                  <>
+                                                    {' '}
+                                                    · <code>{attempt.reason}</code>
+                                                  </>
+                                                ) : null}
+                                                <div style={{ fontSize: 12 }}>
+                                                  {attempt.startedAt
+                                                    ? `Started ${lagosDateTime(attempt.startedAt)}`
+                                                    : 'Not started'}
+                                                  {attempt.finishedAt
+                                                    ? ` · Finished ${lagosDateTime(attempt.finishedAt)}`
+                                                    : ''}
+                                                </div>
+                                              </li>
+                                            ))}
+                                          </ol>
+                                        )}
+                                        <dl
+                                          style={{
+                                            display: 'grid',
+                                            gridTemplateColumns: '1fr',
+                                            gap: 8,
+                                            margin: '12px 0 0',
+                                          }}
+                                        >
+                                          <div>
+                                            <dt>Provider</dt>
+                                            <dd data-testid="delivery-provider-identity">
+                                              {detail.provider.provider ??
+                                                'Not returned by this view'}
+                                            </dd>
+                                          </div>
+                                          <div>
+                                            <dt>Provider projection</dt>
+                                            <dd>
+                                              {detail.provider.projectionScope ?? 'Not returned'}
+                                              {detail.provider.available === null
+                                                ? ''
+                                                : detail.provider.available
+                                                  ? ' · channel available'
+                                                  : ' · channel not available'}
+                                            </dd>
+                                          </div>
+                                          <div>
+                                            <dt>Manual retry</dt>
+                                            <dd data-testid="delivery-manual-retry-state">
+                                              {detail.retry.manualRetrySupported
+                                                ? 'Supported'
+                                                : 'Not supported by this API'}
+                                            </dd>
+                                          </div>
+                                          <div>
+                                            <dt>Automatic retry</dt>
+                                            <dd>
+                                              {detail.retry.automaticRetryState ??
+                                                'Not returned by this API'}
+                                            </dd>
+                                          </div>
+                                          <div>
+                                            <dt>Not returned</dt>
+                                            <dd>
+                                              Destinations, message bodies, lease tokens and raw
+                                              provider errors
+                                            </dd>
+                                          </div>
+                                        </dl>
+                                      </>
                                     );
-                                  }
-                                  const detail = current.data;
-                                  return (
-                                    <>
-                                      {detail.attempts.length === 0 ? (
-                                        <p data-testid="delivery-attempts-empty">No attempts recorded for this delivery.</p>
-                                      ) : (
-                                        <ol data-testid="delivery-attempts-list" style={{ margin: 0, paddingLeft: 18 }}>
-                                          {detail.attempts.map((attempt) => (
-                                            <li key={attempt.attemptNumber} style={{ marginBottom: 8 }}>
-                                              <strong>Attempt {attempt.attemptNumber}</strong> · {attempt.status}
-                                              {attempt.reason ? <> · <code>{attempt.reason}</code></> : null}
-                                              <div style={{ fontSize: 12 }}>
-                                                {attempt.startedAt
-                                                  ? `Started ${new Date(attempt.startedAt).toLocaleString()}`
-                                                  : 'Not started'}
-                                                {attempt.finishedAt
-                                                  ? ` · Finished ${new Date(attempt.finishedAt).toLocaleString()}`
-                                                  : ''}
-                                              </div>
-                                            </li>
-                                          ))}
-                                        </ol>
-                                      )}
-                                      <dl style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8, margin: '12px 0 0' }}>
-                                        <div>
-                                          <dt>Provider</dt>
-                                          <dd data-testid="delivery-provider-identity">
-                                            {detail.provider.provider ?? 'Not returned by this view'}
-                                          </dd>
-                                        </div>
-                                        <div>
-                                          <dt>Provider projection</dt>
-                                          <dd>
-                                            {detail.provider.projectionScope ?? 'Not returned'}
-                                            {detail.provider.available === null
-                                              ? ''
-                                              : detail.provider.available
-                                                ? ' · channel available'
-                                                : ' · channel not available'}
-                                          </dd>
-                                        </div>
-                                        <div>
-                                          <dt>Manual retry</dt>
-                                          <dd data-testid="delivery-manual-retry-state">
-                                            {detail.retry.manualRetrySupported ? 'Supported' : 'Not supported by this API'}
-                                          </dd>
-                                        </div>
-                                        <div>
-                                          <dt>Automatic retry</dt>
-                                          <dd>{detail.retry.automaticRetryState ?? 'Not returned by this API'}</dd>
-                                        </div>
-                                        <div>
-                                          <dt>Not returned</dt>
-                                          <dd>Destinations, message bodies, lease tokens and raw provider errors</dd>
-                                        </div>
-                                      </dl>
-                                    </>
-                                  );
-                                })()}
-                              </section>
+                                  })()}
+                                </section>
                               </div>
                             </section>
                           );
@@ -4937,8 +5140,13 @@ const NotificationManagementWorkspace: React.FC<{
                                     <div style={{ fontSize: 12 }}>
                                       <code>{row.eventKey}</code>
                                     </div>
-                                    <div style={{ fontSize: 12, color: 'var(--mn-text-secondary, #52655f)' }}>
-                                      Created {row.createdAt ? new Date(row.createdAt).toLocaleString() : '—'}
+                                    <div
+                                      style={{
+                                        fontSize: 12,
+                                        color: 'var(--mn-text-secondary, #52655f)',
+                                      }}
+                                    >
+                                      Created {row.createdAt ? lagosDateTime(row.createdAt) : '—'}
                                     </div>
                                   </td>
                                   <td style={styles.td}>{row.channel}</td>
@@ -4946,7 +5154,9 @@ const NotificationManagementWorkspace: React.FC<{
                                     <span data-testid={`delivery-recipient-type-${row.id}`}>
                                       {row.recipientType}
                                     </span>
-                                    <details data-testid={`delivery-recipient-diagnostics-${row.id}`}>
+                                    <details
+                                      data-testid={`delivery-recipient-diagnostics-${row.id}`}
+                                    >
                                       <summary>Diagnostics</summary>
                                       <div style={{ fontSize: 11 }}>
                                         Recipient identifier: <code>{row.recipientId}</code>
@@ -4971,7 +5181,8 @@ const NotificationManagementWorkspace: React.FC<{
                                       Recorded: <code>{row.status}</code> · attempts {row.attempts}
                                       {row.errorCode ? (
                                         <>
-                                          {' '}· error <code>{row.errorCode}</code>
+                                          {' '}
+                                          · error <code>{row.errorCode}</code>
                                         </>
                                       ) : null}
                                     </div>
@@ -4994,12 +5205,18 @@ const NotificationManagementWorkspace: React.FC<{
                           <div
                             role="note"
                             data-testid="delivery-recorded-state-boundary"
-                            style={{ marginTop: 12, padding: 12, borderLeft: '4px solid #2563EB', background: '#EFF6FF' }}
+                            style={{
+                              marginTop: 12,
+                              padding: 12,
+                              borderLeft: '4px solid #2563EB',
+                              background: '#EFF6FF',
+                            }}
                           >
                             <strong>Recorded state, not handset proof</strong>
                             <div>
-                              SENT, FAILED, SKIPPED, UNKNOWN and DEAD keep distinct meanings. A recorded state is
-                              not a device receipt. No manual resend is started from this table.
+                              SENT, FAILED, SKIPPED, UNKNOWN and DEAD keep distinct meanings. A
+                              recorded state is not a device receipt. No manual resend is started
+                              from this table.
                             </div>
                           </div>
                         </div>
@@ -5169,13 +5386,11 @@ const NotificationManagementWorkspace: React.FC<{
                                   <td style={styles.td}>{receipt.attempts}</td>
                                   <td style={styles.td}>
                                     {receipt.nextAttemptAt
-                                      ? new Date(receipt.nextAttemptAt).toLocaleString()
+                                      ? lagosDateTime(receipt.nextAttemptAt)
                                       : '—'}
                                   </td>
                                   <td style={styles.td}>
-                                    {receipt.updatedAt
-                                      ? new Date(receipt.updatedAt).toLocaleString()
-                                      : '—'}
+                                    {receipt.updatedAt ? lagosDateTime(receipt.updatedAt) : '—'}
                                   </td>
                                 </tr>
                               ))}
@@ -5315,7 +5530,9 @@ const NotificationManagementWorkspace: React.FC<{
                       <dt style={{ fontWeight: 600 }}>Provider acceptance</dt>
                       <dd style={{ margin: 0 }}>Not proof of handset receipt</dd>
                       <dt style={{ fontWeight: 600 }}>Simulation</dt>
-                      <dd style={{ margin: 0 }}>Labelled simulated when the provider is the console</dd>
+                      <dd style={{ margin: 0 }}>
+                        Labelled simulated when the provider is the console
+                      </dd>
                       <dt style={{ fontWeight: 600 }}>Refused before dispatch</dt>
                       <dd style={{ margin: 0 }}>Nothing was sent</dd>
                     </dl>

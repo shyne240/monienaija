@@ -17,6 +17,8 @@ import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { ServicingTargetPicker, contextualTarget } from '../../components/ServicingTargetPicker';
 import { AgentTransactionPinSupportPanel } from '../../components/AgentTransactionPinSupportPanel';
+import { lagosDateTime } from '../../utils/display-time';
+import { RecordPicker } from '../../components/RecordPicker';
 
 interface Ticket {
   id: string;
@@ -120,8 +122,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
   const { principal } = useAuthStore();
   const canView = Boolean(
     principal &&
-      ['SUPPORT', 'OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
-      principal.scopes.includes('customer.manage_support_case'),
+    ['SUPPORT', 'OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
+    principal.scopes.includes('customer.manage_support_case'),
   );
   const canChange = canView && !principal?.readOnlyPrincipal;
   const customerFilter = initialCustomerId || '';
@@ -1009,16 +1011,13 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 gap: 10,
               }}
             >
-              <label style={fieldLabel}>
-                Customer UUID (optional)
-                <input
-                  aria-label="Target customer UUID"
-                  value={newTargetCustomerId}
-                  onChange={(e) => setNewTargetCustomerId(e.target.value)}
-                  placeholder="Optional customer UUID"
-                  style={input}
-                />
-              </label>
+              <RecordPicker
+                kind="customer"
+                label="Customer (optional)"
+                value={newTargetCustomerId}
+                onChange={(id) => setNewTargetCustomerId(id)}
+                disabled={creatingTicket}
+              />
               <div>
                 <label style={fieldLabel}>
                   Agent link
@@ -1229,16 +1228,15 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 <option value="updated_at">Recently updated</option>
               </select>
             </label>
-            <label>
-              Agent ID
-              <input
-                aria-label="Filter by Agent ID"
-                placeholder="Agent UUID"
-                value={agentIdDraft}
-                onChange={(event) => setAgentIdDraft(event.target.value)}
-                style={input}
-              />
-            </label>
+            <RecordPicker
+              kind="agent"
+              value={agentIdDraft}
+              onChange={(id) => {
+                setAgentIdDraft(id);
+                setAppliedAgentFilter(id);
+                setPage(1);
+              }}
+            />
             <button
               type="button"
               style={smallBtn}
@@ -1831,7 +1829,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                             ? 'MonieNaija staff'
                             : plainWords(message.authorType)}
                         </strong>{' '}
-                        · {message.createdAt ? new Date(message.createdAt).toLocaleString() : '—'}
+                        · {message.createdAt ? lagosDateTime(message.createdAt) : '—'}
                         <span style={messageVisibility(message.isInternal)}>
                           {message.isInternal ? 'Internal' : recipientVisibleLabel}
                         </span>

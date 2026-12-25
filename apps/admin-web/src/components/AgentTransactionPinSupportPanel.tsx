@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import './agent-workspaces.css';
 import './agent-governance.css';
 import { ErrorState, LoadingState, ValidationState } from '../design-system/workflow-states';
+import { lagosDateTime } from '../utils/display-time';
 
 export interface AgentAdminPinStatus {
   agentId: string;
@@ -257,7 +258,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
               )}
               {pinState.lastChangedAt && (
                 <div>
-                  <strong>Last updated:</strong> {new Date(pinState.lastChangedAt).toLocaleString()}
+                  <strong>Last updated:</strong> {lagosDateTime(pinState.lastChangedAt)}
                 </div>
               )}
 

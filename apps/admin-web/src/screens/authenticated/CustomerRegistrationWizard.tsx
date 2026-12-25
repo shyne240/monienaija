@@ -31,6 +31,7 @@ import {
   CustomerFieldError,
   CustomerPhoneField,
 } from './CustomerFormFields';
+import { lagosDateTime } from '../../utils/display-time';
 
 type CustomerType = 'INDIVIDUAL' | 'BUSINESS';
 type ContactType = 'PHONE' | 'EMAIL';
@@ -185,17 +186,17 @@ export function validCreatedCustomerReceipt(value: unknown, customerType: Custom
   if (!isPlainRecord(value)) return false;
   return Boolean(
     isToken(value.id) &&
-      isToken(value.reference) &&
-      value.type === customerType &&
-      value.status === 'DRAFT' &&
-      isToken(value.kycLevel) &&
-      isToken(value.kycStatus) &&
-      Number.isSafeInteger(value.version) &&
-      (value.version as number) >= 1 &&
-      isVerifiedDateValue(value.createdAt) &&
-      isVerifiedDateValue(value.updatedAt) &&
-      Date.parse(value.createdAt as string) <= Date.parse(value.updatedAt as string) &&
-      value.deletedAt == null,
+    isToken(value.reference) &&
+    value.type === customerType &&
+    value.status === 'DRAFT' &&
+    isToken(value.kycLevel) &&
+    isToken(value.kycStatus) &&
+    Number.isSafeInteger(value.version) &&
+    (value.version as number) >= 1 &&
+    isVerifiedDateValue(value.createdAt) &&
+    isVerifiedDateValue(value.updatedAt) &&
+    Date.parse(value.createdAt as string) <= Date.parse(value.updatedAt as string) &&
+    value.deletedAt == null,
   );
 }
 
@@ -204,10 +205,10 @@ export function validRegistrationProfileReceipt(value: unknown, customerId: stri
   const optionalText = ['legalName', 'firstName', 'middleName', 'lastName'];
   return Boolean(
     isNonBlankText(value.displayName) &&
-      optionalText.every((field) => value[field] == null || isNonBlankText(value[field])) &&
-      (value.dateOfBirth == null || isVerifiedDateValue(value.dateOfBirth)) &&
-      (value.nationality == null ||
-        (typeof value.nationality === 'string' && /^[A-Za-z]{2,3}$/.test(value.nationality))),
+    optionalText.every((field) => value[field] == null || isNonBlankText(value[field])) &&
+    (value.dateOfBirth == null || isVerifiedDateValue(value.dateOfBirth)) &&
+    (value.nationality == null ||
+      (typeof value.nationality === 'string' && /^[A-Za-z]{2,3}$/.test(value.nationality))),
   );
 }
 
@@ -228,14 +229,14 @@ export function validIdentityDocumentReceipt(
       (!submitted || (receipt as string).slice(0, 10) === submitted.slice(0, 10)));
   return Boolean(
     value.type === expected.type &&
-      isNonBlankText(value.maskedDocumentNumber) &&
-      typeof value.issuingCountry === 'string' &&
-      value.issuingCountry.toUpperCase() === expected.issuingCountry.toUpperCase() &&
-      dateEchoes(value.issuedAt, expected.issuedAt) &&
-      dateEchoes(value.expiresAt, expected.expiresAt) &&
-      (value.issuedAt == null ||
-        value.expiresAt == null ||
-        Date.parse(value.issuedAt as string) <= Date.parse(value.expiresAt as string)),
+    isNonBlankText(value.maskedDocumentNumber) &&
+    typeof value.issuingCountry === 'string' &&
+    value.issuingCountry.toUpperCase() === expected.issuingCountry.toUpperCase() &&
+    dateEchoes(value.issuedAt, expected.issuedAt) &&
+    dateEchoes(value.expiresAt, expected.expiresAt) &&
+    (value.issuedAt == null ||
+      value.expiresAt == null ||
+      Date.parse(value.issuedAt as string) <= Date.parse(value.expiresAt as string)),
   );
 }
 
@@ -2159,7 +2160,7 @@ const CustomerRegistrationWorkspace = forwardRef<
         </dl>
         <p className="cm-muted cm-draft-review-source" role="status">
           {draftReview.status === 'ready'
-            ? `Assessment read from the registration review at ${new Date(draftReview.review.evaluatedAt).toLocaleString()}.`
+            ? `Assessment read from the registration review at ${lagosDateTime(draftReview.review.evaluatedAt)}.`
             : draftReview.status === 'loading'
               ? 'Checking the registration review…'
               : draftReview.status === 'unavailable'
