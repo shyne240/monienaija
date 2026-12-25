@@ -190,6 +190,8 @@ export interface CustomerInstitutionEnrolmentView {
   id: string;
   reference: string;
   customerId: string;
+  /** Only in the institution's own list, so staff see who it is. */
+  customerName?: string | null;
   institutionId: string;
   status: CustomerInstitutionEnrolmentStatus;
   statusReason: string | null;

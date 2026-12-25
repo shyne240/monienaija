@@ -19,6 +19,7 @@ import {
 import { governedChangeConsumptionError } from '../authorization/commercial-rule-governance.service';
 import { canonical, sha256 } from '../authorization/workforce-crypto';
 import { AuditService } from '../operations/audit.service';
+import { namesForApproval } from './approval-names';
 import {
   INSTITUTION_AFFILIATION_ACTION,
   INSTITUTION_AFFILIATION_EVIDENCE_TYPES,
@@ -153,6 +154,10 @@ export class InstitutionAffiliationService {
       reason: normalized.reason,
       approvalScope: definition.approvalScope,
       requestDetails: {
+        ...(await namesForApproval(this.dataSource, {
+          institutionId: normalized.institutionId,
+          agentId: normalized.agentId,
+        })),
         agentId: normalized.agentId,
         institutionId: normalized.institutionId,
         changeKind: normalized.changeKind,

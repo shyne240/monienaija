@@ -21,6 +21,7 @@ import { governedChangeConsumptionError } from '../authorization/commercial-rule
 import { canonical, sha256 } from '../authorization/workforce-crypto';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { AuditService } from '../operations/audit.service';
+import { namesForApproval } from './approval-names';
 import {
   AGENT_INSTITUTION_RESOLVER,
   type AgentInstitutionResolver,
@@ -205,6 +206,12 @@ export class WalletInstitutionAttributionService {
       reason: normalized.reason,
       approvalScope: definition.approvalScope,
       requestDetails: {
+        ...(await namesForApproval(this.dataSource, {
+          institutionId: normalized.institutionId,
+          ...(wallet.owner_class === 'AGENT'
+            ? { agentId: wallet.customer_id }
+            : { customerId: wallet.customer_id }),
+        })),
         walletId: normalized.walletId,
         ledgerAccountId: wallet.ledger_account_id,
         institutionId: normalized.institutionId,

@@ -21,6 +21,7 @@ import { governedChangeConsumptionError } from '../authorization/commercial-rule
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { CustomerKycLevel, CustomerKycStatus } from '../customer/customer.enums';
 import { AuditService } from '../operations/audit.service';
+import { namesForApproval } from './approval-names';
 import {
   CUSTOMER_INSTITUTION_ENROLMENT_CHANGE_ACTION,
   CustomerInstitutionEnrolmentStatus,
@@ -176,6 +177,10 @@ export class CustomerInstitutionEnrolmentService {
       reason: normalized.statusReason,
       approvalScope: definition.approvalScope,
       requestDetails: {
+        ...(await namesForApproval(this.dataSource, {
+          institutionId: normalized.institutionId,
+          customerId: normalized.customerId,
+        })),
         customerId: normalized.customerId,
         institutionId: normalized.institutionId,
         reference: normalized.reference,
@@ -308,12 +313,16 @@ export class CustomerInstitutionEnrolmentService {
   }
 
   async getForInstitution(institutionId: string): Promise<CustomerInstitutionEnrolmentView[]> {
-    const rows: EnrolmentRow[] = await this.dataSource.query(
-      `SELECT * FROM customer_institution_enrolments
-        WHERE institution_id = $1 ORDER BY created_at ASC`,
-      [this.uuid(institutionId, 'institutionId')],
-    );
-    return rows.map((row) => this.toView(row));
+    const rows: Array<EnrolmentRow & { customer_name: string | null }> =
+      await this.dataSource.query(
+        `SELECT e.*, (SELECT COALESCE(p.display_name, p.legal_name) FROM customer_profiles p
+                       WHERE p.customer_id = e.customer_id AND p.is_active = TRUE
+                         AND p.deleted_at IS NULL LIMIT 1) AS customer_name
+           FROM customer_institution_enrolments e
+          WHERE e.institution_id = $1 ORDER BY e.created_at ASC`,
+        [this.uuid(institutionId, 'institutionId')],
+      );
+    return rows.map((row) => ({ ...this.toView(row), customerName: row.customer_name }));
   }
 
   async listForCustomer(customerId: string): Promise<CustomerInstitutionEnrolmentView[]> {
