@@ -123,13 +123,11 @@ export class StaffCustomerNotificationService {
       },
       push: {
         available: false,
-        reason:
-          'Unavailable: customer device registration and a push provider are not implemented.',
+        reason: 'Phone notifications are not set up yet.',
       },
       inApp: {
         available: false,
-        reason:
-          'Unavailable: Customer Mobile has no inbox screen or staff-authored in-app delivery path.',
+        reason: 'The app has no message inbox yet.',
       },
       history,
     };
@@ -556,7 +554,7 @@ export class StaffCustomerNotificationService {
         providerConfigVersion: 0,
         simulated: false,
         mode: 'UNAVAILABLE',
-        reason: 'Notification provider configuration is unavailable. No message was sent.',
+        reason: 'The SMS settings could not be read. Nothing was sent.',
       };
     }
   }
@@ -567,31 +565,30 @@ export class StaffCustomerNotificationService {
     provider: SmsProviderState,
   ): string | null {
     if (!resolved.destination) return this.reasonForResolver(resolved.reason);
-    if (!eventEnabled) return 'SMS customer messages are disabled by notification policy.';
+    if (!eventEnabled) return 'Messages from staff are switched off under Messages.';
     if (!provider.available) return provider.reason ?? 'SMS delivery is unavailable.';
     return null;
   }
 
   private reasonForResolver(reason?: string): string {
     const messages: Record<string, string> = {
-      SMS_OPT_OUT: 'SMS notifications are turned off in the customer’s preferences.',
+      SMS_OPT_OUT: 'This customer switched off SMS messages in the app.',
       SMS_PREFERENCE_UNAVAILABLE:
-        'The customer’s SMS preference is not available; sending is blocked.',
-      CUSTOMER_PHONE_VERIFIED_MISSING: 'No verified phone number is available for SMS.',
-      CUSTOMER_PHONE_INVALID: 'The verified phone number is not valid for SMS.',
-      CUSTOMER_PHONE_AMBIGUOUS:
-        'The verified phone number is shared with another account; sending is blocked.',
-      CHANNEL_RESOLUTION_UNAVAILABLE: 'Customer contact and consent could not be verified.',
+        'This customer has not switched on SMS messages in the app, so none can be sent.',
+      CUSTOMER_PHONE_VERIFIED_MISSING: 'This customer has no confirmed phone.',
+      CUSTOMER_PHONE_INVALID: 'The confirmed phone cannot get SMS.',
+      CUSTOMER_PHONE_AMBIGUOUS: 'Another account uses the same phone, so no message can be sent.',
+      CHANNEL_RESOLUTION_UNAVAILABLE: 'The customer’s phone and choices could not be checked.',
     };
-    return messages[reason ?? ''] ?? 'A verified, consented SMS destination is unavailable.';
+    return messages[reason ?? ''] ?? 'There is no phone we may send to.';
   }
 
   private providerUnavailableReason(enabled: boolean, misconfigurationCode: string | null): string {
     if (misconfigurationCode === 'CONSOLE_FORBIDDEN_IN_PRODUCTION') {
       return 'The simulated console provider is not allowed in production.';
     }
-    if (enabled === false) return 'The SMS provider is disabled.';
-    return 'The SMS provider is not fully configured and ready.';
+    if (enabled === false) return 'SMS is switched off.';
+    return 'SMS is not fully set up.';
   }
 
   private async assertCustomerExists(customerId: string, manager?: EntityManager): Promise<void> {
