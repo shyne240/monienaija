@@ -215,7 +215,7 @@ export class BankBeneficiaryCreationService {
       );
 
       await manager.query(
-        `INSERT INTO audit_events (id, entity_type, entity_id, action, actor, old_values, new_values, occurred_at)
+        `INSERT INTO audit_events (id, entity_type, entity_id, action, actor, previous_values, new_values, occurred_at)
          VALUES ($1,'CUSTOMER_BENEFICIARY',$2,'CREATED',$3,NULL,$4,clock_timestamp())`,
         [
           randomUUID(),
@@ -235,7 +235,7 @@ export class BankBeneficiaryCreationService {
 
       // Beneficiary history
       await manager.query(
-        `INSERT INTO beneficiary_history (id, beneficiary_id, action, actor, previous_status, new_status, previous_verified, new_verified, metadata, created_at)
+        `INSERT INTO beneficiary_histories (id, beneficiary_id, action, actor, previous_status, new_status, previous_verified, new_verified, metadata, created_at)
          VALUES ($1,$2,'CREATED',$3,NULL,'ACTIVE',NULL,true,$4,clock_timestamp())`,
         [
           randomUUID(),

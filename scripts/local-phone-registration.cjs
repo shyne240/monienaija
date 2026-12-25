@@ -5,6 +5,13 @@ const { createHash, randomUUID, randomBytes, pbkdf2Sync } = require('node:crypto
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { assertPrivateTestDatabase, grantOpeningBalance } = require('./local-wallet-sandbox.cjs');
+
+// Test identity evidence expires like the real thing. Enrolled accounts are re-attested while the
+// server runs, so a tester is not locked out of transfers by a server left on for days.
+const ELIGIBILITY = { assessmentValidForSeconds: 7 * 86400, assessedBy: 'LOCAL_PHONE_TEST_ONLY' };
+const ELIGIBILITY_REFRESH_MS = 5 * 60 * 1000;
+
 function passwordHash(value) {
   const salt = randomBytes(16);
   return [
@@ -16,31 +23,31 @@ function passwordHash(value) {
   ].join('$');
 }
 async function installLocalPhoneRegistration(app, db, evidence) {
-  if (
-    process.env.NODE_ENV !== 'test' ||
-    db.options.host !== '127.0.0.1' ||
-    db.options.port !== 55432 ||
-    db.options.database !== 'monienaija_sms_test_utf8'
-  )
-    throw new Error('Local registration requires the private test database');
+  assertPrivateTestDatabase(db);
   const { makeCustomerFinanciallyEligible } = require('../test/support/kyc-test-fixtures');
   const { WalletService } = require('../src/wallet/wallet.service');
   const wallets = app.get(WalletService);
   await db.query(
     'CREATE TABLE IF NOT EXISTS local_phone_test_accounts (session_id uuid PRIMARY KEY,customer_id uuid UNIQUE NOT NULL REFERENCES customers(id),ready boolean NOT NULL DEFAULT false,created_at timestamptz NOT NULL DEFAULT now())',
   );
-  const prior = await db.query('SELECT customer_id FROM local_phone_test_accounts WHERE ready');
-  for (const row of prior) {
-    await makeCustomerFinanciallyEligible(db, row.customer_id, evidence, {
-      assessmentValidForSeconds: 86400,
-      assessedBy: 'LOCAL_PHONE_TEST_ONLY',
-    });
+  // Eligibility, wallet and opening balance are each idempotent, so this is safe to repeat.
+  const prepareAccount = async (customerId) => {
+    await makeCustomerFinanciallyEligible(db, customerId, evidence, ELIGIBILITY);
     await wallets.createWallet({
-      customerId: row.customer_id,
+      customerId,
       currency: 'NGN',
-      idempotencyKey: 'local-phone-test-' + row.customer_id,
+      idempotencyKey: 'local-phone-test-' + customerId,
     });
-  }
+    await grantOpeningBalance(app, db, customerId);
+  };
+  const enrolled = () =>
+    db.query(
+      "SELECT a.customer_id FROM local_phone_test_accounts a JOIN customers c ON c.id=a.customer_id WHERE a.ready AND c.status='ACTIVE' AND c.deleted_at IS NULL",
+    );
+  // Ledger and funding services finish their own setup in onModuleInit, before the first request.
+  const prepareEnrolledAccounts = async () => {
+    for (const row of await enrolled()) await prepareAccount(row.customer_id);
+  };
 
   const server = app.getHttpAdapter().getInstance();
   // The production authentication service accepts its ordinary identifiers. This
@@ -170,15 +177,7 @@ async function installLocalPhoneRegistration(app, db, evidence) {
       }
       const customerId = links[0].customer_id;
       if (!links[0].ready) {
-        await makeCustomerFinanciallyEligible(db, customerId, evidence, {
-          assessmentValidForSeconds: 86400,
-          assessedBy: 'LOCAL_PHONE_TEST_ONLY',
-        });
-        await wallets.createWallet({
-          customerId,
-          currency: 'NGN',
-          idempotencyKey: 'local-phone-test-' + customerId,
-        });
+        await prepareAccount(customerId);
         await runner.query('UPDATE local_phone_test_accounts SET ready=true WHERE session_id=$1', [
           b.sessionId,
         ]);
@@ -187,7 +186,7 @@ async function installLocalPhoneRegistration(app, db, evidence) {
         customerId,
         testOnly: true,
         identityChecksPerformed: false,
-        financialOperationsEnabled: false,
+        financialOperationsEnabled: true,
       };
     } catch (error) {
       const driver = error.driverError || error;
@@ -218,5 +217,20 @@ async function installLocalPhoneRegistration(app, db, evidence) {
       await runner.release();
     }
   });
+  return {
+    prepareEnrolledAccounts,
+    startEligibilityRefresh() {
+      const timer = setInterval(() => {
+        enrolled()
+          .then(async (rows) => {
+            for (const row of rows)
+              await makeCustomerFinanciallyEligible(db, row.customer_id, evidence, ELIGIBILITY);
+          })
+          .catch(() => console.error('Test eligibility refresh failed; it will be retried.'));
+      }, ELIGIBILITY_REFRESH_MS);
+      timer.unref();
+      return timer;
+    },
+  };
 }
 module.exports = { installLocalPhoneRegistration };

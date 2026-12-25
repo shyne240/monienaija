@@ -1,6 +1,41 @@
 'use strict';
 
-// This workstation profile exposes notification configuration, not financial writes.
+// This workstation profile exposes notification configuration, test registration and the customer
+// journeys below. Money stays inside the isolated ledger: the only bank it can reach is the
+// simulated one in local-bank-sandbox.cjs. Every other write stays shut.
+const UUID = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
+const route = (method, path) => [
+  method,
+  new RegExp('^/api/v1/customers/' + path.replaceAll(':id', UUID) + '$'),
+];
+// Matched exactly by both this server and the phone relay. Each one still passes the
+// application's own ownership, PIN, limit and idempotency checks.
+const CUSTOMER_JOURNEYS = [
+  route('POST', 'me/transfer-quotes'),
+  route('POST', 'me/transfer-quotes/:id/confirm'),
+  route('POST', 'me/banking/account-enquiry'),
+  route('POST', 'me/banking/beneficiaries/bank-accounts'),
+  route('PATCH', 'me/banking/beneficiaries/:id'),
+  route('POST', 'me/withdrawal-commitments'),
+  route('POST', 'me/beneficiaries'),
+  route('PATCH', 'me/beneficiaries/:id'),
+  route('POST', 'me/support/tickets'),
+  route('POST', 'me/support/tickets/:id/messages'),
+  route('POST', 'me/transaction-pin/change'),
+  route('POST', 'me/password'),
+  route('PATCH', 'me/profile'),
+  route('PATCH', ':id/preferences'),
+  route('POST', 'credential-recovery/challenges'),
+  route('POST', 'credential-recovery/challenges/verify'),
+  route('POST', 'credential-recovery/complete'),
+];
+const permittedCustomerJourney = (method, path) =>
+  CUSTOMER_JOURNEYS.some(([verb, pattern]) => verb === method && pattern.test(path));
+// Staff answer and progress the support cases customers raise here.
+const STAFF_SUPPORT_POST = new RegExp(
+  `^/api/v1/internal/support/tickets/${UUID}/(assign|status|resolve|close|messages)$`,
+);
+
 function permittedRequest(method, rawUrl) {
   const path = rawUrl.split('?')[0];
   if (/%|\\|\.\./.test(path)) return false;
@@ -13,6 +48,8 @@ function permittedRequest(method, rawUrl) {
   )
     return true;
   if (method === 'POST' && /^\/api\/v1\/customers\/sessions(?:\/logout)?$/.test(path)) return true;
+  if (permittedCustomerJourney(method, path)) return true;
+  if (method === 'POST' && STAFF_SUPPORT_POST.test(path)) return true;
   if (method === 'POST' && path === '/api/v1/internal/a2/workforce/local-admin-sessions')
     return true;
   if (
@@ -28,14 +65,27 @@ function permittedRequest(method, rawUrl) {
   return method === 'POST' && /^\/api\/v1\/internal\/notifications\//.test(path);
 }
 
+// The application's own credential-recovery text, word for word. No other message may be sent.
+const RECOVERY_MESSAGE =
+  /^MonieNaija: your recovery code to reset your (login passcode|transaction PIN) is \d{6}\. It expires in \d{1,2} minutes\. If you did not request this, contact support immediately\.$/;
+
 function permittedSmsRequest(url, init, authorizedPhones = []) {
-  if (url !== 'https://api.robase.dev/v1/otp/send' || init.method !== 'POST') return false;
+  const otp = url === 'https://api.robase.dev/v1/otp/send';
+  const recovery = url === 'https://api.robase.dev/v1/sms/send';
+  if ((!otp && !recovery) || init.method !== 'POST') return false;
   let body;
   try {
     body = JSON.parse(init.body);
   } catch {
     return false;
   }
+  if (recovery)
+    return (
+      body.metadata?.event_type === 'customer.credentials.recovery_otp' &&
+      authorizedPhones.includes(body.phone_number) &&
+      typeof body.message === 'string' &&
+      RECOVERY_MESSAGE.test(body.message)
+    );
   return (
     body.metadata?.event_type === 'customer.registration.phone_verification' &&
     /^\+234[789]\d{9}$/.test(body.phone_number) &&
@@ -48,4 +98,4 @@ function permittedSmsRequest(url, init, authorizedPhones = []) {
   );
 }
 
-module.exports = { permittedRequest, permittedSmsRequest };
+module.exports = { permittedCustomerJourney, permittedRequest, permittedSmsRequest };

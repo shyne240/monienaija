@@ -96,8 +96,10 @@ Object.assign(process.env, REQUIRED, {
 require('ts-node').register({ transpileOnly: true });
 require('reflect-metadata');
 
-let cluster, app, web;
+let cluster, app, web, refresh, bankWorker;
 async function stop() {
+  clearInterval(refresh);
+  await bankWorker?.stop();
   await new Promise((resolve) => (web ? web.close(resolve) : resolve()));
   if (app) await app.close();
   if (cluster) await cluster.stop();
@@ -148,7 +150,7 @@ async function main() {
   });
   await ds.initialize();
   await ds.runMigrations({ transaction: 'all' });
-  console.log('Local test database migrated. Notification configuration only.');
+  console.log('Local test database migrated.');
   const { Test } = require('@nestjs/testing');
   const { ValidationPipe } = require('@nestjs/common');
   const { FastifyAdapter } = require('@nestjs/platform-fastify');
@@ -256,25 +258,28 @@ async function main() {
     .useValue(config)
     .overrideProvider(NOTIFICATION_PROVIDER_HTTP_FETCH_TOKEN)
     .useValue(providerFetch);
+  const { installBankSandbox, overrideBankProvider } = require('./local-bank-sandbox.cjs');
+  overrideBankProvider(builder, ds);
   const mod = await overrideTrustedEvidenceReader(builder, testEvidence).compile();
   app = mod.createNestApplication(new FastifyAdapter(), { logger: ['error', 'warn'] });
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }),
   );
-  await require('./local-phone-registration.cjs').installLocalPhoneRegistration(
-    app,
-    ds,
-    testEvidence,
-  );
+  const phoneAccounts =
+    await require('./local-phone-registration.cjs').installLocalPhoneRegistration(
+      app,
+      ds,
+      testEvidence,
+    );
   app
     .getHttpAdapter()
     .getInstance()
     .addHook('onRequest', async (req, reply) => {
       if (!permittedRequest(req.method, req.raw.url || '/')) {
         return reply.code(403).send({
-          code: 'LOCAL_NOTIFICATION_SETUP_ONLY',
-          message: 'This local server permits notification configuration only.',
+          code: 'LOCAL_TEST_ACTION_BLOCKED',
+          message: 'This action is currently unavailable.',
         });
       }
       if (
@@ -287,6 +292,9 @@ async function main() {
       }
     });
   await app.init();
+  await phoneAccounts.prepareEnrolledAccounts();
+  bankWorker = (await installBankSandbox(app, ds)).startWorker();
+  refresh = phoneAccounts.startEligibilityRefresh();
   const {
     LocalAdminAuthenticationService,
   } = require('../src/local-admin-authentication/local-admin-authentication.service');
@@ -442,7 +450,8 @@ async function main() {
       'Password: ' + secrets.checkerPassword,
       '',
       'Use these only for this local test database. Enter the Robase key directly in Admin Web.',
-      'Registration, financial writes and background delivery remain blocked in this setup profile.',
+      'Simulated wallet-to-wallet transfers between enrolled test accounts are enabled.',
+      'Bank transfers, real payments, live identity checks and background delivery remain blocked.',
     ].join('\r\n'),
     { mode: 0o600 },
   );

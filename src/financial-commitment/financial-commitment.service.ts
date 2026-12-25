@@ -330,13 +330,15 @@ export class FinancialCommitmentService {
   private async commitWithRetry(
     plan: ParticipantPlan,
   ): Promise<{ commitment: FinancialCommitmentRecord; replayed: boolean }> {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 5; attempt++) {
       try {
         return await this.dataSource.transaction('SERIALIZABLE', (manager) =>
           this.initiateWithin(manager, plan),
         );
       } catch (error) {
-        if (!isRetryableTransactionError(error) || attempt === 2) throw error;
+        if (!isRetryableTransactionError(error) || attempt === 4) throw error;
+        // Let the conflicting settlement finish: an immediate retry usually meets it again.
+        await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
       }
     }
     throw new ConflictException('Commitment transaction could not complete');

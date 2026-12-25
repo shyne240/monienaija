@@ -4,6 +4,7 @@ const path = require('node:path');
 const https = require('node:https');
 const http = require('node:http');
 const os = require('node:os');
+const { permittedCustomerJourney } = require('./local-sms-config-policy.cjs');
 const address = '192.168.0.125';
 if (
   !Object.values(os.networkInterfaces())
@@ -63,6 +64,7 @@ https
       const allowed =
         !/%|\\|\.\./.test(route) &&
         ((req.method === 'GET' && /^\/api\/v1\/(health(?:\/ready)?|customers\/)/.test(route)) ||
+          permittedCustomerJourney(req.method, route) ||
           (req.method === 'POST' &&
             (/^\/api\/v1\/customers\/registration-sessions\/(start|status|otp|otp\/verify|test-complete|onboarding-state)$/.test(
               route,
@@ -70,7 +72,7 @@ https
               /^\/api\/v1\/customers\/sessions(?:\/logout)?$/.test(route))));
       if (!allowed) {
         res.writeHead(403, { 'Content-Type': 'application/json' });
-        res.end('{"message":"Phone OTP test only; action blocked"}');
+        res.end('{"message":"This action is currently unavailable."}');
         return;
       }
       const upstream = http.request(
