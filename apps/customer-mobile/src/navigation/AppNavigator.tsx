@@ -10,6 +10,7 @@ import { useAuthStore } from '../store/auth-store';
 import { SplashScreen } from '../screens/unauthenticated/SplashScreen';
 import { WelcomeScreen } from '../screens/unauthenticated/WelcomeScreen';
 import { LoginScreen } from '../screens/unauthenticated/LoginScreen';
+import { BlockAccountScreen } from '../screens/unauthenticated/BlockAccountScreen';
 import { RegistrationScreen } from '../screens/unauthenticated/RegistrationScreen';
 import { CredentialRecoveryScreen } from '../screens/unauthenticated/CredentialRecoveryScreen';
 import { CredentialRotationScreen } from '../screens/unauthenticated/CredentialRotationScreen';
@@ -32,6 +33,10 @@ import { AddMoneyScreen } from '../screens/authenticated/AddMoneyScreen';
 import { TransferStatusScreen } from '../screens/authenticated/TransferStatusScreen';
 import { BankWithdrawalScreen } from '../screens/authenticated/BankWithdrawalScreen';
 import { SavedBeneficiariesScreen } from '../screens/authenticated/SavedBeneficiariesScreen';
+import { ReceiveMoneyScreen } from '../screens/authenticated/ReceiveMoneyScreen';
+import { ScanCodeScreen } from '../screens/authenticated/ScanCodeScreen';
+import { SecurityScreen } from '../screens/authenticated/SecurityScreen';
+import { StatementScreen } from '../screens/authenticated/StatementScreen';
 import { NotificationsScreen } from '../screens/authenticated/NotificationsScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -96,6 +101,11 @@ export const AppNavigator: React.FC = () => {
         <>
           <Stack.Screen name="Welcome" component={WelcomeScreen} options={headerless} />
           <Stack.Screen name="Login" component={LoginScreen} options={{ title: '' }} />
+          <Stack.Screen
+            name="BlockAccount"
+            component={BlockAccountScreen}
+            options={{ title: '' }}
+          />
           <Stack.Screen
             name="Registration"
             component={RegistrationScreen}
@@ -171,6 +181,26 @@ export const AppNavigator: React.FC = () => {
             name="TransferStatus"
             component={TransferStatusScreen}
             options={{ title: 'Transfer status' }}
+          />
+          <Stack.Screen
+            name="ReceiveMoney"
+            component={ReceiveMoneyScreen}
+            options={{ title: 'Receive money' }}
+          />
+          <Stack.Screen
+            name="ScanCode"
+            component={ScanCodeScreen}
+            options={{ title: 'Scan code' }}
+          />
+          <Stack.Screen
+            name="Statement"
+            component={StatementScreen}
+            options={{ title: 'Account statement' }}
+          />
+          <Stack.Screen
+            name="Security"
+            component={SecurityScreen}
+            options={{ title: 'Security' }}
           />
           <Stack.Screen name="Profile" component={ProfileScreen} options={headerless} />
           <Stack.Screen

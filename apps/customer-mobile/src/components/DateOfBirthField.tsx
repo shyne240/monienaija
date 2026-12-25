@@ -117,10 +117,16 @@ interface DateOfBirthFieldProps {
   /** `YYYY-MM-DD`, or an empty string before a date has been chosen. */
   value: string;
   onChange: (value: string) => void;
+  /** Other dates that have already happened, such as a statement period, use the same selector. */
+  label?: string;
 }
 
 /** Date of birth chosen by scrolling day, month and year, so it can never be mistyped. */
-export const DateOfBirthField: React.FC<DateOfBirthFieldProps> = ({ value, onChange }) => {
+export const DateOfBirthField: React.FC<DateOfBirthFieldProps> = ({
+  value,
+  onChange,
+  label = 'Date of birth',
+}) => {
   const today = useMemo<Parts>(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
@@ -139,7 +145,9 @@ export const DateOfBirthField: React.FC<DateOfBirthFieldProps> = ({ value, onCha
 
   const display = chosen
     ? `${chosen.day} ${MONTHS[chosen.month - 1]} ${chosen.year}`
-    : 'Select your date of birth';
+    : label === 'Date of birth'
+      ? 'Select your date of birth'
+      : 'Select a date';
   const lastMonth = draft?.year === today.year ? today.month : 12;
   const lastDay =
     draft && draft.year === today.year && draft.month === today.month
@@ -163,11 +171,11 @@ export const DateOfBirthField: React.FC<DateOfBirthFieldProps> = ({ value, onCha
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>Date of birth</Text>
+      <Text style={styles.label}>{label}</Text>
       <Pressable
         testID="date-of-birth"
         accessibilityRole="button"
-        accessibilityLabel={chosen ? `Date of birth, ${display}` : 'Date of birth, not selected'}
+        accessibilityLabel={chosen ? `${label}, ${display}` : `${label}, not selected`}
         accessibilityHint="Opens the date selector"
         onPress={open}
         style={styles.field}
@@ -185,7 +193,7 @@ export const DateOfBirthField: React.FC<DateOfBirthFieldProps> = ({ value, onCha
           />
           {draft && (
             <View style={styles.sheet} accessibilityViewIsModal>
-              <Text style={styles.title}>Date of birth</Text>
+              <Text style={styles.title}>{label}</Text>
               <Text style={styles.preview} testID="dob-preview">
                 {`${draft.day} ${MONTHS[draft.month - 1]} ${draft.year}`}
               </Text>

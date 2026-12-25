@@ -3,6 +3,8 @@ export type RootStackParamList = {
   Splash: undefined;
   Welcome: undefined;
   Login: undefined;
+  /** Emergency block from another phone. */
+  BlockAccount: undefined;
   Registration: undefined;
   /**
    * ARENA 4 (C-9) — self-service credential recovery. Unauthenticated by design: it exists for a
@@ -19,7 +21,15 @@ export type RootStackParamList = {
   // Authenticated screens
   Home: undefined;
   /** `identifier` prefills the account number when To Banks hands over a MonieNaija account. */
-  SendMoney: { identifier?: string } | undefined;
+  SendMoney: { identifier?: string; amountMinor?: string; note?: string } | undefined;
+  /** The customer's own QR code, and a request that adds an amount and a reason. */
+  ReceiveMoney: undefined;
+  /** Camera scanner for MonieNaija codes. */
+  ScanCode: undefined;
+  /** Account statement as a PDF. */
+  Statement: undefined;
+  /** Fingerprint, other phones and the emergency account block. */
+  Security: undefined;
   /**
    * ARENA 20 (O06) — the Transfer footer entry. Exposes the two separate transfer routes
    * (To MonieNaija, To Banks) as distinct choices; never a shared Wallet/Bank mode toggle.

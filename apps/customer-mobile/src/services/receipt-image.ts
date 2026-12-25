@@ -1,10 +1,12 @@
 import type { RefObject } from 'react';
-import { Platform, type View } from 'react-native';
+import type { View } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
+
+import { savePdf, sharePdf } from './pdf-file';
 
 /** Draws the receipt card as a PNG named after its reference. */
 async function receiptImage(card: RefObject<View>, name: string): Promise<string> {
@@ -62,33 +64,15 @@ async function receiptPdf(card: RefObject<View>): Promise<string> {
   return uri;
 }
 
+const readBase64 = (uri: string) =>
+  FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+
 /** Opens the share sheet with the receipt as a PDF. */
 export async function shareReceiptPdf(card: RefObject<View>, name: string): Promise<void> {
-  const made = await receiptPdf(card);
-  const named = FileSystem.cacheDirectory ? `${FileSystem.cacheDirectory}${name}.pdf` : made;
-  if (named !== made) await FileSystem.copyAsync({ from: made, to: named });
-  if (!(await Sharing.isAvailableAsync())) throw new Error('SHARING_UNAVAILABLE');
-  await Sharing.shareAsync(named, {
-    mimeType: 'application/pdf',
-    UTI: 'com.adobe.pdf',
-    dialogTitle: 'Share receipt',
-  });
+  await sharePdf(await readBase64(await receiptPdf(card)), name);
 }
 
-/** Saves the PDF where the customer chooses. iPhones offer "Save to Files" in the share sheet. */
+/** Saves the receipt PDF where the customer chooses. */
 export async function saveReceiptPdf(card: RefObject<View>, name: string): Promise<void> {
-  if (Platform.OS !== 'android') return shareReceiptPdf(card, name);
-  const made = await receiptPdf(card);
-  const folder = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
-  if (!folder.granted) throw new Error('CANCELLED');
-  const target = await FileSystem.StorageAccessFramework.createFileAsync(
-    folder.directoryUri,
-    name,
-    'application/pdf',
-  );
-  await FileSystem.writeAsStringAsync(
-    target,
-    await FileSystem.readAsStringAsync(made, { encoding: FileSystem.EncodingType.Base64 }),
-    { encoding: FileSystem.EncodingType.Base64 },
-  );
+  await savePdf(await readBase64(await receiptPdf(card)), name);
 }

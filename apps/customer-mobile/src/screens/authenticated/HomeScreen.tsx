@@ -357,6 +357,18 @@ export const HomeScreen: React.FC = () => {
                 {receivingNumber ? (
                   <TouchableOpacity
                     accessibilityRole="button"
+                    accessibilityLabel="Show my QR code"
+                    onPress={() => navigation.navigate('ReceiveMoney')}
+                    style={[styles.copyButton, styles.qrButton]}
+                    testID="home-qr"
+                  >
+                    <Feather name="grid" size={16} color={theme.colors.board.greenDeep} />
+                    <Text style={styles.copyText}>QR</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {receivingNumber ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
                     accessibilityLabel="Copy receiving number"
                     onPress={copyReceivingNumber}
                     style={styles.copyButton}
@@ -814,6 +826,7 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.sm,
     lineHeight: 18,
   },
+  qrButton: { marginLeft: 0 },
   copyButton: {
     minHeight: 44,
     flexDirection: 'row',

@@ -90,6 +90,13 @@ interface QuoteStatus extends Quote {
   confirmationOutcome?: ConfirmationOutcome;
 }
 
+/** 150050 becomes 1500.50, the way the amount box holds it. */
+function amountFromMinor(minorUnits: string | undefined): string {
+  if (!minorUnits || !/^[1-9]\d{0,14}$/.test(minorUnits)) return '';
+  const digits = minorUnits.padStart(3, '0');
+  return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
 function maskNumber(value: string): string {
   return `MonieNaija · ••••\u00a0${value.slice(-4)}`;
 }
@@ -154,7 +161,7 @@ function currentCustomerSessionId(): string | null {
 
 /** One outstanding confirmation per owner. No PIN is persisted or put in navigation state. */
 export const QuotedSendMoneyScreen: React.FC<{
-  route?: { params?: { identifier?: string } };
+  route?: { params?: { identifier?: string; amountMinor?: string; note?: string } };
 }> = ({ route }) => {
   const ownerId = useAuthStore((s) => s.customerId);
   const sessionId = useAuthStore((s) => s.session?.sessionId ?? null);
@@ -165,6 +172,8 @@ export const QuotedSendMoneyScreen: React.FC<{
       key={`${ownerId ?? 'missing'}:${sessionId ?? 'missing'}`}
       ownerId={ownerId}
       initialIdentifier={route?.params?.identifier ?? ''}
+      initialAmount={amountFromMinor(route?.params?.amountMinor)}
+      initialNote={route?.params?.note ?? ''}
     />
   );
 };
@@ -173,7 +182,10 @@ const QuotedSendMoneyForOwner: React.FC<{
   ownerId: string | null | undefined;
   /** Set when "To Banks" hands over a MonieNaija account number. */
   initialIdentifier: string;
-}> = ({ ownerId, initialIdentifier }) => {
+  /** Set when a scanned request asks for an amount. The customer can change both. */
+  initialAmount: string;
+  initialNote: string;
+}> = ({ ownerId, initialIdentifier, initialAmount, initialNote }) => {
   const navigation = useNavigation<any>();
   const { width, height } = useWindowDimensions();
   const compactRecovery = width <= 340 && height <= 640;
@@ -184,8 +196,8 @@ const QuotedSendMoneyForOwner: React.FC<{
   const [terminalRejection, setTerminalRejection] = useState<Pending | null>(null);
   const [recipient, setRecipient] = useState<Recipient | null>(null);
   const [identifier, setIdentifier] = useState(initialIdentifier);
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
+  const [amount, setAmount] = useState(initialAmount);
+  const [note, setNote] = useState(initialNote);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [canRetry, setCanRetry] = useState(true);

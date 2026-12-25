@@ -40,6 +40,15 @@
       ]
     },
     "icon": "./assets/brand/current-icon.png",
-    "plugins": ["expo-notifications"]
+    "plugins": [
+      "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "MonieNaija uses the camera to scan payment codes.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ]
   }
 }

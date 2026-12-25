@@ -45,7 +45,7 @@ export function describeLoginFailure(error: unknown): LoginFeedback {
       case 401:
         return {
           title: 'Sign-in failed',
-          body: 'That phone number, Customer ID or password is not correct. Check it and try again.',
+          body: 'That phone number, Customer ID or passcode is not correct. Check it and try again. If you blocked your account, contact support.',
           tone: 'error',
         };
       case 403:
@@ -374,6 +374,15 @@ export const LoginScreen: React.FC = () => {
                   }
                 >
                   <Text style={styles.formLink}>Recover transaction PIN</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Lost your phone? Block my account"
+                  hitSlop={8}
+                  style={styles.formLinkTarget}
+                  onPress={() => navigation.navigate('BlockAccount')}
+                >
+                  <Text style={styles.formLink}>Lost your phone? Block my account</Text>
                 </TouchableOpacity>
               </View>
               <View style={styles.submitArea}>

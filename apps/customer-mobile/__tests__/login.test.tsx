@@ -64,7 +64,7 @@ describe('describeLoginFailure', () => {
     expect(unknownIdentifier).toEqual(wrongPasscode);
     expect(unknownIdentifier.title).toBe('Sign-in failed');
     expect(unknownIdentifier.body).toBe(
-      'That phone number, Customer ID or password is not correct. Check it and try again.',
+      'That phone number, Customer ID or passcode is not correct. Check it and try again. If you blocked your account, contact support.',
     );
     expect(JSON.stringify(unknownIdentifier)).not.toMatch(
       /restriction|retry|unlock|expires|lockout/i,
