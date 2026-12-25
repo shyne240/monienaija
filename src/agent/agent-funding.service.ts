@@ -33,6 +33,7 @@ import {
 } from '../commercial-decision/commercial-decision.defaults';
 
 import { AuditService } from '../operations/audit.service';
+import { nextPaymentReference } from '../payment/payment-reference.service';
 import { IdempotencyService } from '../operations/idempotency.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { WalletAccount } from '../wallet/wallet-account.entity';
@@ -258,7 +259,9 @@ export class AgentFundingService {
     const makerRole = await this.assertMakerPrincipal(principal, direction);
     await this.validateFundingTarget(payload, direction);
 
-    const requestHash = this.computeRequestHash({ direction, ...payload });
+    // Staff who type no reference get the next plain number, like every other transaction.
+    const numbered = !input.reference?.trim();
+    let requestHash = this.computeRequestHash({ direction, ...payload });
     const action = AGENT_FUNDING_ACTIONS[direction];
     const reason = requestReason?.trim() || input.reason?.trim() || payload.description;
     if (!reason || reason.length > 500) {
@@ -281,8 +284,11 @@ export class AgentFundingService {
       );
       const existing = existingRows[0];
       if (existing) {
+        const sent = numbered
+          ? this.computeRequestHash({ direction, ...payload, reference: existing.reference })
+          : requestHash;
         if (
-          existing.request_hash !== requestHash ||
+          existing.request_hash !== sent ||
           existing.maker_principal_id !== principal.principalId
         ) {
           throw new ConflictException(
@@ -290,6 +296,10 @@ export class AgentFundingService {
           );
         }
         return existing.id;
+      }
+      if (numbered) {
+        payload.reference = await nextPaymentReference(manager);
+        requestHash = this.computeRequestHash({ direction, ...payload });
       }
 
       const id = randomUUID();

@@ -231,6 +231,11 @@ export class FinanceOperationsService {
         OR EXISTS (SELECT 1 FROM transfers t WHERE t.journal_id = j.id AND (t.reference ILIKE ${like} ESCAPE '\\' OR t.payment_reference ILIKE ${like} ESCAPE '\\' OR t.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM deposits d WHERE d.journal_id = j.id AND (d.reference ILIKE ${like} ESCAPE '\\' OR d.payment_reference ILIKE ${like} ESCAPE '\\' OR d.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM withdrawals w WHERE w.journal_id = j.id AND (w.reference ILIKE ${like} ESCAPE '\\' OR w.payment_reference ILIKE ${like} ESCAPE '\\' OR w.id::text = ${exactId}))
+        OR EXISTS (SELECT 1 FROM financial_commitments fc
+                     JOIN external_operations eo ON eo.id = fc.external_operation_id
+                     JOIN withdrawals w ON w.id = eo.resource_id
+                    WHERE w.payment_reference ILIKE ${like} ESCAPE '\\'
+                      AND (j.id IN (fc.reservation_journal_id, fc.resolution_journal_id) OR j.reference = fc.id::text))
         OR EXISTS (SELECT 1 FROM customer_funding_requests c WHERE c.journal_id = j.id AND (c.short_reference ILIKE ${like} ESCAPE '\\' OR c.reference ILIKE ${like} ESCAPE '\\' OR c.external_reference ILIKE ${like} ESCAPE '\\' OR c.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM agent_funding_requests a WHERE a.journal_id = j.id AND (a.reference ILIKE ${like} ESCAPE '\\' OR a.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM cash_to_cash_transfers cc WHERE (cc.journal_id = j.id OR cc.claim_journal_id = j.id) AND (cc.reference ILIKE ${like} ESCAPE '\\' OR cc.id::text = ${exactId}))
@@ -1769,7 +1774,12 @@ export class FinanceOperationsService {
             LIMIT 1
          ) bo ON true
         WHERE fc.resolution_journal_id = $1 OR fc.reservation_journal_id = $1
-        ORDER BY (fc.resolution_journal_id = $1) DESC
+           -- The fee is held, earned or returned in entries of its own, keyed by the same transfer.
+           OR fc.id::text = (SELECT split_part(j.idempotency_key, ':', 2) FROM ledger_journals j
+                              WHERE j.id = $1
+                                AND split_part(j.idempotency_key, ':', 1) IN
+                                  ('wallet-to-bank-fee','wallet-to-bank-fee-hold','wallet-to-bank-fee-return'))
+        ORDER BY (fc.resolution_journal_id = $1) DESC NULLS LAST
         LIMIT 1`,
       [journalId],
     );
