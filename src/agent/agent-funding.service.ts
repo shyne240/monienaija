@@ -714,6 +714,8 @@ export class AgentFundingService {
     this.assertCheckerPrincipal(checker, request.direction);
     if (expectedInstruction) {
       const expectedPayload = this.normalizeFundingPayload(expectedInstruction, request.direction);
+      // No reference was typed, so the number given to the request is the one expected.
+      if (!expectedInstruction.reference?.trim()) expectedPayload.reference = request.reference;
       const expectedHash = this.computeRequestHash({
         direction: request.direction,
         ...expectedPayload,

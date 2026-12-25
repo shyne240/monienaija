@@ -91,7 +91,7 @@ function assertSafe(ds, config) {
 }
 
 /** Inserts only missing fixture rows; never changes existing credentials, assignments, role definitions or grants. */
-async function seedLocalRoles(ds, config, audit) {
+async function seedLocalRoles(ds, config, audit, { leaveExisting = false } = {}) {
   assertSafe(ds, config);
   return ds.transaction(async (manager) => {
     await manager.query("SELECT pg_advisory_xact_lock(hashtext('monienaija-local-dev-11-roles'))");
@@ -131,6 +131,12 @@ async function seedLocalRoles(ds, config, audit) {
         [email],
       );
       const existing = credentials[0];
+      // Once a login exists, its roles belong to whoever runs Admin Web: roles given or taken away
+      // there must neither be put back nor stop the server from starting.
+      if (existing && leaveExisting) {
+        results.push({ email, role, credentialCreated: false, assignmentCreated: false });
+        continue;
+      }
       const knownPassword = !existing || passwordMatches(password, existing.password_hash);
       const assignments = await manager.query(
         'SELECT id, role_key, status, effective_from, effective_to FROM a2_finance_role_assignments WHERE principal_id=$1 FOR UPDATE',

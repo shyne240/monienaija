@@ -393,11 +393,10 @@ async function main() {
         });
       }
       const assignments = await manager.query(
-        "SELECT role_key FROM a2_finance_role_assignments WHERE principal_id=$1 AND status='ACTIVE'",
+        'SELECT role_key FROM a2_finance_role_assignments WHERE principal_id=$1',
         [principal],
       );
-      if (assignments.some((row) => row.role_key !== roleKey))
-        throw new Error('Unexpected test staff role; fixture refused.');
+      // Any role on record, even one taken away since, means Admin Web decides from here on.
       if (!assignments.length) {
         const id = randomUUID();
         const ref = financeRoleAssignmentReference(principal, roleKey, config.environment);
@@ -424,7 +423,7 @@ async function main() {
   if (feePreparer)
     await seedStaff('fees@monienaija.local', secrets.preparerPassword, 'FINANCE_PREPARER');
   // Adds only what is missing; an existing login or a changed password is left alone.
-  if (elevenLogins) await seedLocalRoles(ds, config, audit);
+  if (elevenLogins) await seedLocalRoles(ds, config, audit, { leaveExisting: true });
   await app.listen({ host: '127.0.0.1', port: 3100 });
   const { ProductionReadinessService } = require('../src/production/production-readiness.service');
   const readiness = await app.get(ProductionReadinessService).getReadiness();
