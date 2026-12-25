@@ -1675,7 +1675,14 @@ export class ExternalSettlementService {
         }
       }
       if (!customerId && !agentId) return;
-      const refShort = (input.commitmentId ?? input.externalOperationId).slice(0, 8);
+      const saved: Array<{ payment_reference: string | null }> = await input.manager.query(
+        `SELECT w.payment_reference FROM external_operations eo
+           JOIN withdrawals w ON w.id = eo.resource_id WHERE eo.id=$1`,
+        [input.externalOperationId],
+      );
+      const refShort =
+        saved?.[0]?.payment_reference ??
+        (input.commitmentId ?? input.externalOperationId).slice(0, 8);
       await this.outboxService.enqueue(input.manager, {
         eventType: input.eventType,
         aggregateType: 'FINANCIAL_COMMITMENT',

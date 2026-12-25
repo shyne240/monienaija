@@ -69,13 +69,15 @@ function historySql(includeInvestigation: boolean) {
  ${includeInvestigation ? `jsonb_build_object('agentId',j.metadata->>'agentId','customerId',COALESCE(j.metadata->>'customerId',j.metadata->>'recipientCustomerId'))` : 'NULL::jsonb'}
  FROM ledger_journals j WHERE j.metadata->>'canonicalService' IN ('CASH_IN','CASH_OUT') AND j.reversal_of_journal_id IS NULL
  UNION ALL
- SELECT fc.id,'WALLET_TO_BANK',fc.state,COALESCE(bo.operation_reference,fc.id::text),fc.created_at,fc.resolved_at,
+ SELECT fc.id,'WALLET_TO_BANK',fc.state,COALESCE(wd.payment_reference,bo.operation_reference,fc.id::text),fc.created_at,fc.resolved_at,
  COALESCE(fb.beneficiary_amount_minor,fa.amount_minor)::text,fb.service_fee_minor::text,fb.tax_minor::text,fa.currency,
  j.institution_id,ARRAY[fc.reservation_journal_id,fc.resolution_journal_id]::uuid[],
- ${includeInvestigation ? `jsonb_build_object('principalType',fa.principal_type,'partyId',fa.principal_id,'walletId',fa.wallet_account_id,'providerReference',bo.provider_transaction_reference,'providerState',bo.state,'externalOperationId',fc.external_operation_id,'totalDebitMinor',fb.customer_debit_minor::text)` : 'NULL::jsonb'}
+ ${includeInvestigation ? `jsonb_build_object('principalType',fa.principal_type,'partyId',fa.principal_id,'walletId',fa.wallet_account_id,'operationReference',bo.operation_reference,'providerReference',bo.provider_transaction_reference,'providerState',bo.state,'externalOperationId',fc.external_operation_id,'totalDebitMinor',fb.customer_debit_minor::text)` : 'NULL::jsonb'}
  FROM financial_commitments fc JOIN financial_authorizations fa ON fa.id=fc.authorization_id
  JOIN ledger_journals j ON j.id=fc.reservation_journal_id
  LEFT JOIN LATERAL (SELECT b.* FROM banking_outbound_operations b WHERE b.external_operation_id=fc.external_operation_id ORDER BY b.created_at,b.id LIMIT 1) bo ON true
+ LEFT JOIN external_operations weo ON weo.id=fc.external_operation_id
+ LEFT JOIN withdrawals wd ON wd.id=weo.resource_id
  LEFT JOIN banking_operation_fee_bindings fb ON fb.external_operation_id=fc.external_operation_id
  UNION ALL
  SELECT r.id,'BANK_TO_WALLET',r.status,COALESCE(o.provider_reference,r.id::text),r.created_at,j.posted_at,
@@ -235,7 +237,11 @@ export class TransactionHistoryController {
     }
     if (q.reference) {
       if (q.reference.length > 255) throw new BadRequestException('Reference too long');
-      add('reference = ?', q.reference.trim());
+      // Staff may paste the customer's reference or the bank operation reference.
+      values.push(q.reference.trim());
+      conditions.push(
+        `(reference = $${values.length} OR (type='WALLET_TO_BANK' AND id IN (SELECT c.id FROM financial_commitments c JOIN banking_outbound_operations b ON b.external_operation_id=c.external_operation_id WHERE b.operation_reference = $${values.length})))`,
+      );
     }
     if (q.from) add('created_at >= ?::timestamptz', lagosBoundary(q.from));
     if (q.to) {

@@ -1224,6 +1224,7 @@ export class CustomerAppController {
       status: transfer.status,
       reference: transfer.reference,
       narration: transfer.narration,
+      note: transfer.narration,
       paymentReference: transfer.paymentReference,
       counterparty,
       counterpartyWalletId,

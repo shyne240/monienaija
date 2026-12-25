@@ -114,6 +114,7 @@ export function buildAuditedInternalTransferCompletedEvent(
     policyDecisionReference: transfer.policyDecisionReference,
     // Legacy operational consumers of the audited path already received this field.
     paymentReference: transfer.paymentReference,
+    ...(transfer.paymentReference ? { reference: transfer.paymentReference } : {}),
   };
 }
 
@@ -149,7 +150,7 @@ export function buildAuditedInternalTransferFailedEvent(
     amountMinor: transfer.amountMinor,
     currency: transfer.currency,
     failureCode,
-    reference: transfer.id.slice(0, 8),
+    reference: transfer.paymentReference ?? transfer.id.slice(0, 8),
   };
 }
 
@@ -231,6 +232,7 @@ export function buildTypedWalletTransferEvent(
     destinationWalletAccountId: transfer.destinationWalletId,
     amountMinor: transfer.amountMinor,
     currency: transfer.currency,
+    ...(transfer.paymentReference ? { reference: transfer.paymentReference } : {}),
     ...(outcome === 'completed'
       ? { journalId: transfer.journalId }
       : { failureCode: transfer.failureCode }),

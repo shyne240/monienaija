@@ -98,6 +98,29 @@ Object.assign(process.env, REQUIRED, {
 require('ts-node').register({ transpileOnly: true });
 require('reflect-metadata');
 
+// Every phone reaches this server through one relay, so the per-address caps count all testers
+// together. Raise only those here; the limits on codes and guesses per phone are unchanged.
+for (const rule of [
+  ...require('../src/customer-registration/customer-registration.constants')
+    .CUSTOMER_REGISTRATION_RATE_LIMITS,
+  ...require('../src/customer-recovery/customer-credential-recovery.constants')
+    .CUSTOMER_CREDENTIAL_RECOVERY_RATE_LIMITS,
+])
+  if (rule.category.endsWith('_PER_IP'))
+    Object.assign(rule, { capacity: 200, refillRatePerSecond: 200 / 3600 });
+{
+  const {
+    KycRegistrationSessionService,
+  } = require('../src/kyc-verification/kyc-registration-session.service');
+  const limit = KycRegistrationSessionService.prototype.limit;
+  KycRegistrationSessionService.prototype.limit = function (dimensions) {
+    return limit.call(
+      this,
+      dimensions.map((item) => (item.category.endsWith('-ip') ? { ...item, max: 200 } : item)),
+    );
+  };
+}
+
 let cluster, app, web, refresh, bankWorker;
 async function stop() {
   clearInterval(refresh);
@@ -172,15 +195,7 @@ async function main() {
     );
   });
   const providerFetch = (url, init) => {
-    const allowlistPath = path.join(STATE, 'otp-authorized-phones.json');
-    let phones = [];
-    try {
-      phones = JSON.parse(fs.readFileSync(allowlistPath, 'utf8'));
-    } catch {
-      /* Fail closed. */
-    }
-    if (!Array.isArray(phones) || !permittedSmsRequest(url, init, phones))
-      throw new Error('LOCAL_OTP_TEST_ONLY');
+    if (!permittedSmsRequest(url, init)) throw new Error('LOCAL_OTP_TEST_ONLY');
     return diagnosedFetch(url, init);
   };
   const config = {

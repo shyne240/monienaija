@@ -1753,7 +1753,10 @@ export class FinanceOperationsService {
       Array<{ id: string; reference: string | null; status: string; created_at: Date | string }>
     >(
       `SELECT fc.id::text AS id,
-              COALESCE(bo.operation_reference, fc.id::text) AS reference,
+              COALESCE((SELECT w.payment_reference FROM external_operations eo
+                          JOIN withdrawals w ON w.id=eo.resource_id
+                         WHERE eo.id=fc.external_operation_id),
+                       bo.operation_reference, fc.id::text) AS reference,
               fc.state::text AS status,
               COALESCE(fc.resolved_at, fc.created_at) AS created_at
          FROM financial_commitments fc

@@ -108,6 +108,8 @@ export interface SupportTicketView {
   assignedTo: string | null;
   /** Resolved staff name for `assignedTo`; null when unassigned or the principal is unknown. */
   assignedToName: string | null;
+  /** Who raised it, by name, so staff need not read record codes. Staff views only. */
+  customerName?: string | null;
   /**
    * KNOWN = the assignee resolves to a current workforce principal; UNRESOLVED = the ticket points
    * at a principal with no workforce evidence (older tickets, removed staff); UNASSIGNED = null.
@@ -1163,7 +1165,21 @@ export class SupportService {
   /** Batch-resolves assignee names once per page; never a per-row query. */
   private async toViews(rows: SupportTicketRow[]): Promise<SupportTicketView[]> {
     const descriptors = await this.assigneeDirectory.describe(rows.map((row) => row.assigned_to));
-    return rows.map((row) => this.buildView(row, this.descriptorFor(row, descriptors)));
+    const customerIds = [
+      ...new Set(rows.map((row) => row.customer_id).filter((id): id is string => !!id)),
+    ];
+    const people: Array<{ customer_id: string; display_name: string | null }> = customerIds.length
+      ? await this.dataSource.query(
+          `SELECT customer_id, display_name FROM customer_profiles
+            WHERE customer_id = ANY($1::uuid[]) AND is_active`,
+          [customerIds],
+        )
+      : [];
+    const names = new Map(people?.map((person) => [person.customer_id, person.display_name]));
+    return rows.map((row) => ({
+      ...this.buildView(row, this.descriptorFor(row, descriptors)),
+      customerName: (row.customer_id && names.get(row.customer_id)) || null,
+    }));
   }
 
   private async toView(row: SupportTicketRow): Promise<SupportTicketView> {

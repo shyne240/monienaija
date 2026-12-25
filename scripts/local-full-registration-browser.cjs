@@ -122,7 +122,6 @@ const output = 'C:/dev/monienaija-review-evidence/phone-test/full-registration-a
     }
     throw error;
   } finally {
-    fs.writeFileSync(path.join(state, 'otp-authorized-phones.json'), fixture.originalAllowlist);
     await browser.close();
   }
 })().catch((error) => {

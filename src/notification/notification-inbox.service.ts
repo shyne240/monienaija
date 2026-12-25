@@ -11,6 +11,111 @@ export interface NotificationInboxItem {
   reference: string | null;
   channel: string; // application-facing semantics, not provider detail
   status: string; // user-facing availability, not raw delivery mechanics
+  /** Set when the message is about one transaction, so the app can open it. */
+  transactionId?: string;
+}
+
+interface InboxRow {
+  id: string;
+  event_type: string;
+  payload: Record<string, unknown> | string;
+  message: string | null;
+  created_at: Date;
+  aggregate_id: string | null;
+}
+
+/**
+ * Events whose inbox message is written from the money record itself (see MONEY_MOVEMENTS). Their
+ * text-message copies are left out so one movement is never listed twice.
+ */
+const MONEY_EVENTS = [
+  'transfer.completed',
+  'wallet_transfer.completed',
+  'customer.funding.approved',
+  'external_bank_transfer.pending',
+  'external_bank_transfer.completed',
+  'external_bank_transfer.reversed',
+];
+
+/**
+ * Every finished movement of this customer's money, read from the records the balance is built on.
+ * The customer is told about it whether or not a text message was sent. $1 is the customer.
+ */
+const MONEY_MOVEMENTS = `
+  SELECT t.id, CASE WHEN s.customer_id=$1::text THEN 'money.sent' ELSE 'money.received' END AS event_type,
+         jsonb_build_object('amountMinor',t.amount_minor::text,'reference',t.payment_reference,
+           'note',t.narration,'name',p.display_name) AS payload,
+         NULL::text AS message, COALESCE(t.completed_at,t.created_at) AS created_at, t.id AS aggregate_id
+    FROM transfers t
+    JOIN wallet_accounts s ON s.id=t.source_wallet_id
+    JOIN wallet_accounts d ON d.id=t.destination_wallet_id
+    LEFT JOIN customer_profiles p
+      ON p.customer_id::text=CASE WHEN s.customer_id=$1::text THEN d.customer_id ELSE s.customer_id END
+     AND p.is_active
+   WHERE t.status='COMPLETED' AND s.customer_id<>d.customer_id
+     AND (s.customer_id=$1::text OR d.customer_id=$1::text)
+  UNION ALL
+  SELECT f.id,'money.funded',
+         jsonb_build_object('amountMinor',f.amount_minor::text,'reference',f.reference),
+         NULL, COALESCE(f.approved_at,f.created_at), f.id
+    FROM customer_funding_requests f WHERE f.customer_id=$1::uuid AND f.status='APPROVED'
+  UNION ALL
+  SELECT i.id,'money.bank_in',
+         jsonb_build_object('amountMinor',c.amount_minor::text,'reference',c.business_reference),
+         NULL, c.created_at, i.id
+    FROM bank_to_wallet_credits c
+    JOIN wallet_accounts w ON w.id=c.wallet_id
+    JOIN banking_inbound_payments i ON i.id=c.inbound_payment_id
+   WHERE w.customer_id=$1::text AND w.owner_class='CUSTOMER'
+  UNION ALL
+  SELECT fc.id, CASE fc.state WHEN 'SETTLED' THEN 'money.bank_sent' ELSE 'money.bank_returned' END,
+         jsonb_build_object('amountMinor',COALESCE(fb.beneficiary_amount_minor,fa.amount_minor)::text,
+           'reference',wd.payment_reference,'note',wd.narration,
+           'name',COALESCE(cb.display_name,cb.nickname)),
+         NULL, COALESCE(fc.resolved_at,fc.created_at), fc.id
+    FROM financial_commitments fc
+    JOIN financial_authorizations fa ON fa.id=fc.authorization_id
+    LEFT JOIN external_operations eo ON eo.id=fc.external_operation_id
+    LEFT JOIN withdrawals wd ON wd.id=eo.resource_id
+    LEFT JOIN banking_operation_fee_bindings fb ON fb.external_operation_id=eo.id
+    LEFT JOIN financial_commitment_destinations fcd ON fcd.commitment_id=fc.id
+    LEFT JOIN customer_beneficiaries cb ON cb.id=fcd.beneficiary_id
+   WHERE fa.customer_id=$1::uuid AND fa.principal_type='CUSTOMER' AND fc.state IN ('SETTLED','RELEASED')`;
+
+const INBOX = `WITH money AS (${MONEY_MOVEMENTS}
+), inbox AS (
+  SELECT n.id, n.event_type::text, n.payload, n.message::text, n.created_at, n.aggregate_id
+    FROM notification_deliveries n
+   WHERE n.recipient_type='CUSTOMER' AND n.recipient_id=$1::text AND n.status != 'SKIPPED'
+     AND NOT (n.event_type = ANY($2::text[])
+              AND EXISTS (SELECT 1 FROM money m WHERE m.aggregate_id=n.aggregate_id))
+  UNION ALL SELECT * FROM money
+)`;
+
+const naira = (minor: unknown): string =>
+  `₦${(Number(minor) / 100).toLocaleString('en-NG', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+/** Plain sentence for one movement of money. */
+function moneyMessage(eventType: string, payload: Record<string, unknown>): string {
+  const amount = naira(payload.amountMinor);
+  const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim() : null;
+  const note = typeof payload.note === 'string' && payload.note.trim() ? payload.note.trim() : null;
+  const said = note ? ` Note: ${note}.` : '';
+  switch (eventType) {
+    case 'money.received':
+      return `You received ${amount}${name ? ` from ${name}` : ''}.${said}`;
+    case 'money.sent':
+      return `You sent ${amount}${name ? ` to ${name}` : ''}.${said}`;
+    case 'money.bank_sent':
+      return `Your transfer of ${amount}${name ? ` to ${name}` : ''} was completed.${said}`;
+    case 'money.bank_returned':
+      return `Your transfer of ${amount}${name ? ` to ${name}` : ''} did not go through. The money is back in your wallet.`;
+    default:
+      return `${amount} was added to your wallet.`;
+  }
 }
 
 export interface NotificationInboxResult {
@@ -25,6 +130,7 @@ export interface NotificationInboxResult {
 }
 
 function toCategory(eventType: string): string {
+  if (eventType.startsWith('money.')) return 'TRANSACTION';
   if (eventType.startsWith('customer.funding') || eventType.startsWith('deposit.'))
     return 'FUNDING';
   if (eventType.startsWith('withdrawal.')) return 'WITHDRAWAL';
@@ -38,6 +144,12 @@ function toCategory(eventType: string): string {
 
 function toTitle(eventType: string): string {
   const map: Record<string, string> = {
+    'money.received': 'Money received',
+    'money.sent': 'Money sent',
+    'money.funded': 'Wallet funded',
+    'money.bank_in': 'Money received',
+    'money.bank_sent': 'Bank transfer completed',
+    'money.bank_returned': 'Bank transfer returned',
     'customer.funding.approved': 'Funding Approved',
     'customer.funding.rejected': 'Funding Rejected',
     'customer.funding.requested': 'Funding Request Received',
@@ -77,28 +189,17 @@ export class NotificationInboxService {
 
     // Count total for pagination — only CUSTOMER own notifications, exclude SKIPPED (not user-facing)
     const countRows: Array<{ count: string }> = await this.dataSource.query(
-      `SELECT count(*)::text AS count FROM notification_deliveries
-        WHERE recipient_type='CUSTOMER' AND recipient_id=$1 AND status != 'SKIPPED'`,
-      [customerId],
+      `${INBOX} SELECT count(*)::text AS count FROM inbox`,
+      [customerId, MONEY_EVENTS],
     );
     const total = Number(countRows[0]?.count ?? '0');
     const totalPages = total === 0 ? 0 : Math.ceil(total / normalizedLimit);
 
     // Fetch items — deterministic newest first
-    const rows: Array<{
-      id: string;
-      event_type: string;
-      payload: Record<string, unknown>;
-      message: string | null;
-      created_at: Date;
-      aggregate_id: string | null;
-    }> = await this.dataSource.query(
-      `SELECT id, event_type, payload, message, created_at, aggregate_id
-         FROM notification_deliveries
-        WHERE recipient_type='CUSTOMER' AND recipient_id=$1 AND status != 'SKIPPED'
-        ORDER BY created_at DESC, id DESC
-        LIMIT $2 OFFSET $3`,
-      [customerId, normalizedLimit, offset],
+    const rows: InboxRow[] = await this.dataSource.query(
+      `${INBOX} SELECT id, event_type, payload, message, created_at, aggregate_id
+         FROM inbox ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4`,
+      [customerId, MONEY_EVENTS, normalizedLimit, offset],
     );
 
     const items: NotificationInboxItem[] = rows.map((r) => {
@@ -128,11 +229,16 @@ export class NotificationInboxService {
         type: eventType,
         category: toCategory(eventType),
         title: toTitle(eventType),
-        message: r.message ?? '',
+        message: eventType.startsWith('money.')
+          ? moneyMessage(eventType, payload)
+          : (r.message ?? ''),
         createdAt: r.created_at,
         reference: reference ?? null,
         channel: 'IN_APP',
         status,
+        ...(eventType.startsWith('money.') && r.aggregate_id
+          ? { transactionId: r.aggregate_id }
+          : {}),
       };
     });
 

@@ -3,6 +3,23 @@ import { EntityManager } from 'typeorm';
 
 import { PaymentType } from './payment.enums';
 
+/**
+ * Customer-facing reference: MN and at least six digits, counting upwards (MN000091, MN000092 …).
+ * It grows to seven digits on its own after MN999999. Records made earlier keep their longer form.
+ */
+export async function nextPaymentReference(manager: EntityManager): Promise<string> {
+  const result: unknown = await manager.query(
+    `SELECT nextval('payment_reference_sequence')::text AS sequence`,
+  );
+  const first: unknown = Array.isArray(result) ? result[0] : undefined;
+  const sequence =
+    typeof first === 'object' && first !== null && 'sequence' in first ? first.sequence : undefined;
+  if (typeof sequence !== 'string' || sequence.length === 0) {
+    throw new ConflictException('Payment reference sequence is unavailable');
+  }
+  return `MN${sequence.padStart(6, '0')}`;
+}
+
 @Injectable()
 export class PaymentReferenceService {
   async nextReference(
@@ -10,20 +27,7 @@ export class PaymentReferenceService {
     paymentType: PaymentType,
     paymentId: string,
   ): Promise<string> {
-    const result: unknown = await manager.query(
-      `SELECT nextval('payment_reference_sequence')::text AS sequence`,
-    );
-    const rows = isUnknownArray(result) ? result : [];
-    const first = rows[0];
-    const sequence =
-      typeof first === 'object' && first !== null && 'sequence' in first
-        ? first.sequence
-        : undefined;
-    if (typeof sequence !== 'string' || sequence.length === 0) {
-      throw new ConflictException('Payment reference sequence is unavailable');
-    }
-
-    const reference = `MN${sequence.padStart(12, '0')}`;
+    const reference = await nextPaymentReference(manager);
     await manager.query(
       `INSERT INTO payment_references (reference, payment_type, payment_id)
        VALUES ($1, $2, $3)`,
@@ -31,8 +35,4 @@ export class PaymentReferenceService {
     );
     return reference;
   }
-}
-
-function isUnknownArray(value: unknown): value is unknown[] {
-  return Array.isArray(value);
 }

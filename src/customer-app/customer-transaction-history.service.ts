@@ -42,6 +42,8 @@ export interface UnifiedHistoryItem {
   completedAt: Date | null;
   reference: string | null;
   narration: string | null;
+  /** The short note the sender added, when there is one. */
+  note: string | null;
   feeMinor: string;
   vatMinor?: string;
   totalDebitMinor?: string | null;
@@ -267,7 +269,7 @@ export class CustomerTransactionHistoryService {
                   fc.state::text as status,
                   fa.amount_minor::text as amount_minor, fa.currency::text as currency,
                   fc.created_at, fc.resolved_at as completed_at,
-                  bo.operation_reference::text as reference,
+                  COALESCE(wd.payment_reference, bo.operation_reference)::text as reference,
                   bo.provider_transaction_reference::text as provider_reference,
                   eo.target_mapping_reference::text as internal_target_reference,
                   COALESCE(cb.display_name, cb.nickname, bo.operation_reference, eo.target_mapping_reference)::text as narration,
@@ -281,6 +283,7 @@ export class CustomerTransactionHistoryService {
                   fc.reservation_journal_id::text as reservation_journal_id,
                   substring(cb.destination_identifier from '.{0,6}(.{4})$')::text as destination_last4,
                   fcd.bank_code::text as bank_code,
+                  wd.narration::text as note,
                   COALESCE(fb.service_fee_minor::text,'0') as fee_minor,
                   COALESCE(fb.tax_minor::text,'0') as vat_minor,
                   COALESCE(fb.customer_debit_minor::text, fa.amount_minor::text) as total_debit_minor,
@@ -288,6 +291,7 @@ export class CustomerTransactionHistoryService {
            FROM financial_commitments fc
            JOIN financial_authorizations fa ON fa.id = fc.authorization_id
            LEFT JOIN external_operations eo ON eo.id = fc.external_operation_id
+           LEFT JOIN withdrawals wd ON wd.id = eo.resource_id
            LEFT JOIN banking_outbound_operations bo ON bo.external_operation_id = eo.id
            LEFT JOIN financial_commitment_destinations fcd ON fcd.commitment_id = fc.id
            LEFT JOIN customer_beneficiaries cb ON cb.id = fcd.beneficiary_id
@@ -585,8 +589,8 @@ export class CustomerTransactionHistoryService {
           displayName: r.narration ?? null,
           destinationInstitution: r.destination_institution ?? null,
           // Platform banking operation tracking reference (deterministic OP..., immutable) — the receipt/history trackable id
-          operationReference: r.reference ?? null,
-          platformReference: r.reference ?? null,
+          operationReference: r.banking_operation_reference ?? null,
+          platformReference: r.banking_operation_reference ?? null,
           // Provider-issued reference (e.g. Monnify transaction ref), only after provider confirms — never fabricated
           providerReference: r.provider_reference ?? r.banking_provider_reference ?? null,
           // Internal routing reference (a6-target:...) — never presented as provider-issued
@@ -654,6 +658,7 @@ export class CustomerTransactionHistoryService {
         completedAt,
         reference: r.reference ?? null,
         narration: r.narration ?? null,
+        note: r.note ?? (r.type === 'WALLET_TRANSFER' ? (r.narration ?? null) : null),
         feeMinor:
           r.type === 'EXTERNAL_BANK_TRANSFER'
             ? ((r.fee_minor as string | number | bigint | null | undefined)?.toString() ?? '0')
@@ -694,6 +699,7 @@ export class CustomerTransactionHistoryService {
         const haystack = [
           item.reference,
           item.narration,
+          item.note,
           searchableCounterpartyText(item.counterparty),
         ]
           .filter((value): value is string => typeof value === 'string' && value.length > 0)

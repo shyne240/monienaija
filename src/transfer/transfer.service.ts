@@ -92,6 +92,7 @@ import type {
   WalletTransactionHistoryView,
   WalletTransactionView,
 } from './transfer.types';
+import { normalizeTransferNote } from './transfer-note';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_HISTORY_PAGE = 1;
@@ -195,6 +196,7 @@ export class TransferService {
     quoteId: string,
     idempotencyKey: string,
     pin: string,
+    note?: string,
   ): Promise<TransferView> {
     if (
       !this.transferQuoteService ||
@@ -220,6 +222,7 @@ export class TransferService {
       idempotencyKey: scopedKey,
       ownership: walletOwnershipBinding(principal),
       confirmation: { quoteId: quote.quoteId, principal, pinAuditId },
+      narration: normalizeTransferNote(note),
     });
   }
 
@@ -1375,7 +1378,9 @@ export class TransferService {
       amountMinor,
       currency,
       reference,
-      narration,
+      // A customer's note moves no money. Leaving it out keeps the status check, which knows only
+      // the quote and the key, able to recognise the confirmed transfer.
+      ...(command.confirmation ? {} : { narration }),
       ...(command.confirmation ? { quoteId: command.confirmation.quoteId } : {}),
     });
 

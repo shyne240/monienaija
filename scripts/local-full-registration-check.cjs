@@ -11,8 +11,6 @@ const {
 } = require('../src/kyc-verification/kyc-registration-session.service');
 const state = path.join(process.env.LOCALAPPDATA, 'MonieNaija', 'sms-test');
 const secret = JSON.parse(fs.readFileSync(path.join(state, 'local-secrets.json'), 'utf8'));
-const listFile = path.join(state, 'otp-authorized-phones.json');
-const original = fs.readFileSync(listFile, 'utf8');
 const phone = '+234800' + String(Math.floor(Math.random() * 10000000)).padStart(7, '0');
 const db = new DataSource({
   type: 'postgres',
@@ -37,7 +35,6 @@ async function post(route, body, token) {
 (async () => {
   try {
     await db.initialize();
-    fs.writeFileSync(listFile, JSON.stringify([...JSON.parse(original), phone]));
     let code;
     const service = new KycRegistrationSessionService(
       db,
@@ -61,7 +58,6 @@ async function post(route, body, token) {
           session: s,
           authorization: proof.authorization,
           code,
-          originalAllowlist: original,
         }),
         { mode: 0o600 },
       );
@@ -118,7 +114,6 @@ async function post(route, body, token) {
       'PASS: verified-phone registration, no passcode bypass, normal sign-in, real profile/Home, logout revocation, re-login persistence, idempotent completion, financial refusal. OTP transport mocked; zero live SMS.',
     );
   } finally {
-    if (!process.argv.includes('--prepare-browser')) fs.writeFileSync(listFile, original);
     if (db.isInitialized) await db.destroy();
   }
 })().catch((error) => {

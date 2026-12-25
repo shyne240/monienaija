@@ -9,7 +9,7 @@ import {
   Post,
   UnauthorizedException,
 } from '@nestjs/common';
-import { IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 
 import { FinancialCommitmentService } from './financial-commitment.service';
 
@@ -32,6 +32,11 @@ class InitiateWithdrawalCommitmentDto {
   @Matches(/^\d{4,12}$/)
   @MaxLength(12)
   pin!: string;
+
+  /** Shown on the customer's own receipt; it is not sent to the bank. */
+  @IsOptional()
+  @IsString()
+  note?: string;
 }
 
 /** Customer-self initiation only. This never submits to a provider; unavailable execution
@@ -65,6 +70,8 @@ export class FinancialCommitmentController {
       replayed: result.replayed,
       /** Null when no banking dispatch intent exists for this commitment. */
       operationReference: result.operationReference,
+      /** The short reference the customer sees in the app and in messages. */
+      paymentReference: await this.commitments.paymentReference(result.commitment.withdrawal_id),
     };
   }
 

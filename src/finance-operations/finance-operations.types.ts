@@ -50,7 +50,7 @@ export type JournalSourceType =
   /**
    * Arena 3 / B11 — a wallet→bank commitment. The authoritative business record is
    * `financial_commitments.id`, and the reference is the banking operation reference the
-   * Transaction History projection publishes (`COALESCE(operation_reference, commitment id)`),
+   * Transaction History projection publishes (the customer's short reference),
    * so the journal's source row and the History row name the same transaction.
    */
   | 'WALLET_TO_BANK';

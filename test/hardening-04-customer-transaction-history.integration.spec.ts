@@ -1534,18 +1534,8 @@ describe('V1-HARDENING-04 Customer Transaction History Unification (real Postgre
     expect(filtered.body.pagination.total).toBe(0);
   });
 
-  // V1-CUSTOMER-07 — audit finding, intentionally NOT fixed in this task: the detail
-  // route `GET /customers/me/transactions/:id` is a thin alias over the Transfer-only
-  // `GET /customers/me/transfers/:id` lookup, so it only resolves WALLET_TRANSFER ids.
-  // It 404s for ids the unified LIST endpoint legitimately returns for the other four
-  // types (CASH_IN, CASH_OUT, CASH_TO_CASH, FUNDING). Customer Mobile does not call this
-  // route for those types — the list payload already carries everything the UI needs
-  // (type/status/amount/direction/counterparty/reference/narration/dates), so no new
-  // endpoint was added per the task's "do not add an unnecessary endpoint" instruction.
-  // This test pins down and documents the known gap rather than silently leaving it
-  // unverified; it should be revisited if a future client needs server-confirmed detail
-  // fetches for non-WALLET_TRANSFER unified history items.
-  it('26. [KNOWN GAP — documented, not fixed] detail route only resolves WALLET_TRANSFER ids; CASH_IN/CASH_OUT/CASH_TO_CASH/FUNDING ids from the unified list 404 on GET /customers/me/transactions/:id', async () => {
+  // Every row the customer can see in History opens, whatever its type.
+  it('26. the detail route opens every type the unified list returns, including cash-in', async () => {
     const c = await createCustomer();
     const w = await createWallet(c.customerId);
     const cashInId = await insertCashInOut({
@@ -1561,10 +1551,56 @@ describe('V1-HARDENING-04 Customer Transaction History Unification (real Postgre
       .expect(200);
     expect(listRes.body.items[0].id).toBe(cashInId);
 
-    // The very id the unified list just returned 404s on the detail alias today.
-    await request(app.getHttpServer())
+    const detail = await request(app.getHttpServer())
       .get(`/api/v1/customers/me/transactions/${cashInId}`)
       .set('Authorization', `Bearer ${c.token}`)
+      .expect(200);
+    expect(detail.body).toMatchObject({ id: cashInId, type: 'CASH_IN' });
+
+    // Someone else's row is still not found.
+    const other = await createCustomer();
+    await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/transactions/${cashInId}`)
+      .set('Authorization', `Bearer ${other.token}`)
       .expect(404);
+  });
+
+  it('27. both sides of a transfer are told once, in their own words, without any text message', async () => {
+    const sender = await createCustomer();
+    const receiver = await createCustomer();
+    const from = await createWallet(sender.customerId);
+    const to = await createWallet(receiver.customerId);
+    const transferId = await insertTransfer({
+      sourceWalletId: from.walletAccountId,
+      destWalletId: to.walletAccountId,
+      amountMinor: '70000',
+      status: 'COMPLETED',
+    });
+    await insertTransfer({
+      sourceWalletId: from.walletAccountId,
+      destWalletId: to.walletAccountId,
+      amountMinor: '80000',
+      status: 'FAILED',
+      failureCode: 'INSUFFICIENT_FUNDS',
+    });
+    interface Inbox {
+      items: Array<{ type: string; transactionId?: string; message: string }>;
+      pagination: { total: number };
+    }
+    const inbox = async (token: string): Promise<Inbox> => {
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/customers/me/notifications')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      return response.body as Inbox;
+    };
+    const [sent, received] = [await inbox(sender.token), await inbox(receiver.token)];
+    expect(sent.items).toHaveLength(1);
+    expect(sent.items[0]).toMatchObject({ type: 'money.sent', transactionId: transferId });
+    expect(sent.items[0]!.message).toContain('You sent ₦700.00');
+    expect(received.items).toHaveLength(1);
+    expect(received.items[0]).toMatchObject({ type: 'money.received', transactionId: transferId });
+    expect(received.items[0]!.message).toContain('You received ₦700.00');
+    expect(received.pagination.total).toBe(1);
   });
 });

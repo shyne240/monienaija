@@ -30,7 +30,7 @@ test('local provider configuration refuses financial and customer mutations', ()
     assert.equal(permittedRequest('POST', path), false);
   }
 });
-test('provider transport permits only registration OTP to explicitly authorized phones', () => {
+test('provider transport permits only registration OTP, to any Nigerian mobile', () => {
   const init = {
     method: 'POST',
     body: JSON.stringify({
@@ -41,16 +41,17 @@ test('provider transport permits only registration OTP to explicitly authorized 
       metadata: { event_type: 'customer.registration.phone_verification' },
     }),
   };
-  assert.equal(
-    permittedSmsRequest('https://api.robase.dev/v1/otp/send', init, ['+2348000000000']),
-    true,
-  );
-  assert.equal(
-    permittedSmsRequest('https://api.robase.dev/v1/sms/send', init, ['+2348000000000']),
-    false,
-  );
+  assert.equal(permittedSmsRequest('https://api.robase.dev/v1/otp/send', init), true);
+  assert.equal(permittedSmsRequest('https://api.robase.dev/v1/sms/send', init), false);
   assert.equal(permittedSmsRequest('https://api.robase.dev.example.com/v1/sms/send', init), false);
-  assert.equal(permittedSmsRequest('https://api.robase.dev/v1/otp/send', init), false);
+  for (const phone_number of ['+447700900123', '08012345678', '+2341234567'])
+    assert.equal(
+      permittedSmsRequest('https://api.robase.dev/v1/otp/send', {
+        ...init,
+        body: JSON.stringify({ ...JSON.parse(init.body), phone_number }),
+      }),
+      false,
+    );
   assert.equal(
     permittedSmsRequest('https://api.robase.dev/v1/sms/send', {
       ...init,
@@ -140,7 +141,7 @@ test('staff may only work support cases', () => {
     assert.equal(permittedRequest('POST', path), false, path);
 });
 
-test('recovery SMS is limited to its exact text and to authorized phones', () => {
+test('recovery SMS is limited to its exact text and to Nigerian mobiles', () => {
   const phone = '+2348000000000';
   const url = 'https://api.robase.dev/v1/sms/send';
   const message =
@@ -153,18 +154,7 @@ test('recovery SMS is limited to its exact text and to authorized phones', () =>
       metadata: { event_type: event },
     }),
   });
-  assert.equal(permittedSmsRequest(url, send(message), [phone]), true);
-  assert.equal(permittedSmsRequest(url, send(message), []), false);
-  assert.equal(permittedSmsRequest(url, send(message + ' Call me.'), [phone]), false);
-  assert.equal(permittedSmsRequest(url, send(message, 'payment.completed'), [phone]), false);
-});
-
-test('phone approvals accept the usual ways of writing a number and never duplicate', () => {
-  const { update } = require('./local-authorize-phone.cjs');
-  const phone = '+2348012345678';
-  for (const written of ['08012345678', '8012345678', '+234 801 234 5678', '234-8012345678'])
-    assert.deepEqual(update([phone], [written]), [phone]);
-  assert.deepEqual(update([phone], ['--remove', '08012345678']), []);
-  assert.throws(() => update([], ['12345']));
-  assert.throws(() => update([], ['--remove']));
+  assert.equal(permittedSmsRequest(url, send(message)), true);
+  assert.equal(permittedSmsRequest(url, send(message + ' Call me.')), false);
+  assert.equal(permittedSmsRequest(url, send(message, 'payment.completed')), false);
 });

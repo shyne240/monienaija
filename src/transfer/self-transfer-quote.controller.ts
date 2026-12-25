@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { TransferQuoteService } from './transfer-quote.service';
+import { normalizeTransferNote } from './transfer-note';
 import { TransferService } from './transfer.service';
 
 interface SelfRequest {
@@ -150,12 +151,13 @@ export class CustomerSelfTransferQuoteController {
   @HttpCode(201)
   confirm(@Req() req: SelfRequest, @Param('quoteId') quoteId: string, @Body() raw: unknown) {
     const principal = requirePrincipal(req, 'CUSTOMER');
-    const body = object(raw, ['pin']);
+    const body = object(raw, ['pin', 'note']);
     return this.transfers.createConfirmedTransfer(
       principal,
       quoteId,
       key(req),
       stringField(body, 'pin'),
+      body.note === undefined ? undefined : normalizeTransferNote(body.note),
     );
   }
 }

@@ -51,7 +51,7 @@ async function installLocalPhoneRegistration(app, db, evidence) {
 
   const server = app.getHttpAdapter().getInstance();
   // The production authentication service accepts its ordinary identifiers. This
-  // test adapter resolves only allowlisted locally registered test phone numbers.
+  // test adapter resolves only locally registered test phone numbers.
   server.addHook('preValidation', async (req) => {
     if (
       req.method !== 'POST' ||
@@ -109,19 +109,7 @@ async function installLocalPhoneRegistration(app, db, evidence) {
         "SELECT phone FROM kyc_registration_sessions WHERE id=$1 AND authorization_hash=$2 AND status='VERIFIED' AND expires_at>clock_timestamp()",
         [b.sessionId, createHash('sha256').update(token).digest('hex')],
       );
-      const phones = JSON.parse(
-        fs.readFileSync(
-          path.join(
-            process.env.LOCALAPPDATA,
-            'MonieNaija',
-            'sms-test',
-            'otp-authorized-phones.json',
-          ),
-          'utf8',
-        ),
-      );
-      if (!sessions[0] || !phones.includes('+234' + sessions[0].phone))
-        return reply.code(401).send({ message: 'Verified test phone required.' });
+      if (!sessions[0]) return reply.code(401).send({ message: 'Verified test phone required.' });
       let links = await runner.query(
         'SELECT customer_id,ready FROM local_phone_test_accounts WHERE session_id=$1',
         [b.sessionId],

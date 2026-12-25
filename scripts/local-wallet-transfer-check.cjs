@@ -19,9 +19,7 @@ const { OPENING_BALANCE_MINOR, openingBalanceKey } = require('./local-wallet-san
 const API = 'http://127.0.0.1:3100/api/v1/';
 const state = path.join(process.env.LOCALAPPDATA, 'MonieNaija', 'sms-test');
 const secret = JSON.parse(fs.readFileSync(path.join(state, 'local-secrets.json'), 'utf8'));
-const listFile = path.join(state, 'otp-authorized-phones.json');
 const diagnosticsFile = path.join(state, 'robase-diagnostics.jsonl');
-const originalList = fs.readFileSync(listFile, 'utf8');
 const providerCalls = () =>
   fs.existsSync(diagnosticsFile) ? fs.readFileSync(diagnosticsFile, 'utf8').length : 0;
 const db = new DataSource({
@@ -62,10 +60,6 @@ const pass = (message) => console.log('PASS  ' + message);
 
 async function enrol(firstName) {
   const phone = '+234800' + String(randomInt(0, 10_000_000)).padStart(7, '0');
-  fs.writeFileSync(
-    listFile,
-    JSON.stringify([...JSON.parse(fs.readFileSync(listFile, 'utf8')), phone]),
-  );
   let code;
   const sessions = new KycRegistrationSessionService(
     db,
@@ -487,7 +481,6 @@ async function staffToken() {
     pass('staff see the transfers and opening balances in transaction history');
     console.log('\nAll simulated wallet-transfer checks passed.');
   } finally {
-    fs.writeFileSync(listFile, originalList);
     if (db.isInitialized) await db.destroy();
   }
 })().catch((error) => {

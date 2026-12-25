@@ -41,6 +41,7 @@ import { SettlementAccountRole } from '../payment/payment.enums';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { CustomerFundingStatus } from './customer-funding.enums';
 import type { CustomerFundingRequest } from './customer-funding-request.entity';
+import { nextPaymentReference } from '../payment/payment-reference.service';
 
 // Raw query results use database column names and the PostgreSQL bigint wire type.
 interface CustomerFundingRow {
@@ -229,7 +230,7 @@ export class CustomerFundingService {
           }
 
           const id = randomUUID();
-          const reference = `CF-${id}`;
+          const reference = await nextPaymentReference(manager);
           const now = new Date();
           // Insert pending request
           await manager.query(

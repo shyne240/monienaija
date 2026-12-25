@@ -36,6 +36,9 @@ function stripControlCharacters(value: string): string {
 }
 
 /** Plain-text, allowlist-only templates. There is deliberately no expression or property evaluator. */
+/** MonieNaija's own transaction reference; never a code, so its digits are safe to show. */
+const TRANSACTION_REFERENCE = /^MN\d{6,12}$/;
+
 @Injectable()
 export class NotificationTemplateService {
   /**
@@ -345,12 +348,13 @@ export class NotificationTemplateService {
 
   private isSafePublicReference(candidate: string): boolean {
     const publicShape =
+      TRANSACTION_REFERENCE.test(candidate) ||
       /^(?:CF|FUND|SUP|TRF|REF|AG|SAMPLE|CASH_TO_CASH)-[A-Za-z0-9_-]+$/i.test(candidate) ||
       /^[a-f0-9]{8}$/i.test(candidate);
     if (
       !publicShape ||
       candidate.length > 20 ||
-      candidate.replace(/\D/g, '').length >= 6 ||
+      (!TRANSACTION_REFERENCE.test(candidate) && candidate.replace(/\D/g, '').length >= 6) ||
       /otp|pin|password|passcode|credential|secret|token|api.?key|ledger|journal|robe_/i.test(
         candidate,
       )
@@ -369,23 +373,28 @@ export class NotificationTemplateService {
     payload: Record<string, unknown>,
   ): Record<string, string> {
     const referenceSource =
-      eventType === 'transfer.completed' && typeof payload.transferId === 'string'
-        ? payload.transferId.slice(0, 8)
-        : typeof payload.reference === 'string'
-          ? payload.reference
-          : typeof payload.fundingRequestId === 'string'
-            ? payload.fundingRequestId.slice(0, 8)
-            : typeof payload.ticketId === 'string'
-              ? payload.ticketId.slice(0, 8)
-              : '';
+      typeof payload.reference === 'string' && TRANSACTION_REFERENCE.test(payload.reference)
+        ? payload.reference
+        : eventType === 'transfer.completed' && typeof payload.transferId === 'string'
+          ? payload.transferId.slice(0, 8)
+          : typeof payload.reference === 'string'
+            ? payload.reference
+            : typeof payload.fundingRequestId === 'string'
+              ? payload.fundingRequestId.slice(0, 8)
+              : typeof payload.ticketId === 'string'
+                ? payload.ticketId.slice(0, 8)
+                : '';
     const candidate = referenceSource.length > 20 ? referenceSource.slice(0, 8) : referenceSource;
     let reference = 'your request';
     // Restrict public references to known display-reference shapes or a short UUID prefix.
     // Never copy arbitrary user text, a long digit sequence, or a credential-looking value.
     const publicShape =
+      TRANSACTION_REFERENCE.test(candidate) ||
       /^(?:CF|FUND|SUP|TRF|REF|AG|SAMPLE|CASH_TO_CASH)-[A-Za-z0-9_-]+$/i.test(candidate) ||
       /^[a-f0-9]{8}$/i.test(candidate);
-    const digitCount = candidate.replace(/\D/g, '').length;
+    const digitCount = TRANSACTION_REFERENCE.test(candidate)
+      ? 0
+      : candidate.replace(/\D/g, '').length;
     const sensitiveWord =
       /otp|pin|password|passcode|credential|secret|token|api.?key|ledger|journal|robe_/i.test(
         candidate,

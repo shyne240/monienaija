@@ -438,7 +438,7 @@ describe('V1-001 Operations Customer Funding maker/checker (real PostgreSQL)', (
     expect(res.status).toBe('PENDING');
     expect(res.customerId).toBe(customerId);
     expect(res.amountMinor).toBe('50000');
-    expect(res.reference).toMatch(/^CF-/);
+    expect(res.reference).toMatch(/^MN\d{6,}$/);
     expect(res.makerId).toBe(supportMaker.principalId);
     expect(res.journalId).toBeNull();
     const rows: Array<any> = await dataSource.query(
@@ -879,7 +879,7 @@ describe('V1-001 Operations Customer Funding maker/checker (real PostgreSQL)', (
       (i: FundingHistoryFixture) => i.id === created.id,
     )!;
     expect(item).toBeDefined();
-    expect(item.reference).toMatch(/^CF-/);
+    expect(item.reference).toMatch(/^MN\d{6,}$/);
     expect(item.amountMinor).toBe('25000');
     expect(item.status).toBe('APPROVED');
     expect(item.externalReference).toBe('EXT-HIST-1');

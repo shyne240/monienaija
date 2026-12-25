@@ -400,6 +400,17 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     }
   }
 
+  async function shortReference(commitmentId: string): Promise<string> {
+    const [row] = await db.query<Array<{ payment_reference: string }>>(
+      `SELECT w.payment_reference FROM financial_commitments fc
+         JOIN external_operations eo ON eo.id=fc.external_operation_id
+         JOIN withdrawals w ON w.id=eo.resource_id WHERE fc.id=$1`,
+      [commitmentId],
+    );
+    expect(row!.payment_reference).toMatch(/^MN\d{6,}$/);
+    return row!.payment_reference;
+  }
+
   beforeAll(async () => {
     process.env.LOCAL_DEV_SEED_CONFIRM = 'disposable-local-database';
     process.env.NOTIFICATION_WORKER_ENABLED = 'false';
@@ -439,9 +450,8 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     agentId = executed.agent.id;
     pending = {
       commitmentId: executed.result.commitment.id,
-      // History projects `COALESCE(bo.operation_reference, fc.id::text)`. With no dispatch intent
-      // that is the commitment UUID — the reference staff actually search by.
-      reference: executed.result.operationReference ?? executed.result.commitment.id,
+      // History shows the customer's own short reference, the one staff are given and search by.
+      reference: await shortReference(executed.result.commitment.id),
       amountMinor: record.amount_minor,
       state: record.state,
       reservationJournalId: record.reservation_journal_id,
@@ -489,7 +499,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     );
     charged = {
       commitmentId: chargedExecuted.result.commitment.id,
-      reference: chargedExecuted.result.operationReference ?? chargedExecuted.result.commitment.id,
+      reference: await shortReference(chargedExecuted.result.commitment.id),
       amountMinor: chargedRecord.amount_minor,
       serviceFeeMinor,
       taxMinor,
@@ -502,7 +512,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     const foreignExecuted = await executeWalletToBank(foreignInstitutionId, '125000');
     foreign = {
       commitmentId: foreignExecuted.result.commitment.id,
-      reference: foreignExecuted.result.operationReference ?? foreignExecuted.result.commitment.id,
+      reference: await shortReference(foreignExecuted.result.commitment.id),
       reason:
         'Wallet to Bank rows carry the reservation journal institution, which is null for every customer and agent wallet in this tree; the foreign case is therefore asserted at the History scope predicate rather than produced from an attributed wallet.',
     };

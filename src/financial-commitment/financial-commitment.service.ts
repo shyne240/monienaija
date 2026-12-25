@@ -43,12 +43,15 @@ import {
   FinancialCommitmentRepository,
   type FinancialCommitmentRecord,
 } from './financial-commitment.repository';
+import { normalizeTransferNote } from '../transfer/transfer-note';
 
 export interface InitiateFinancialCommitment {
   /** A real customer session token; never persisted. */
   token: string;
   /** Customer transaction PIN; never persisted. */
   pin: string;
+  /** The customer's own note, kept with the withdrawal record. */
+  note?: string;
   walletAccountId: string;
   amountMinor: string;
   currency: string;
@@ -95,6 +98,7 @@ interface ParticipantPlan {
   target: string;
   beneficiaryId: string;
   scopedKey: string;
+  note?: string;
   requestHash: string;
 }
 
@@ -202,6 +206,8 @@ export class FinancialCommitmentService {
     const key = input.idempotencyKey.trim();
     if (!key || key.length > 255) throw new BadRequestException('Idempotency key is required');
     const scopedKey = `withdrawal-commitment:${this.hash(`${principal.customerId}:${key}`)}`;
+    // Moves no money, so it is not part of the request identity; checked before the PIN is used.
+    const note = normalizeTransferNote(input.note);
     const requestHash = this.hash(
       JSON.stringify({ customerId: principal.customerId, walletId, amountMinor, currency, target }),
     );
@@ -233,6 +239,7 @@ export class FinancialCommitmentService {
       target,
       beneficiaryId,
       scopedKey,
+      note,
       requestHash,
     };
     return this.commitWithRetry(plan);
@@ -403,6 +410,14 @@ export class FinancialCommitmentService {
     if (!authRows[0] || authRows[0].agent_id !== agentId) return null;
     const opRef = await this.lookupBankingOperationReference(commitment.external_operation_id);
     return { commitment, operationReference: opRef };
+  }
+
+  async paymentReference(withdrawalId: string): Promise<string | null> {
+    const rows = await this.dataSource.query<Array<{ payment_reference: string | null }>>(
+      `SELECT payment_reference FROM withdrawals WHERE id=$1`,
+      [withdrawalId],
+    );
+    return rows?.[0]?.payment_reference ?? null;
   }
 
   private async lookupBankingOperationReference(
@@ -585,6 +600,7 @@ export class FinancialCommitmentService {
       amountMinor: input.amountMinor,
       currency: input.currency,
       idempotencyKey: input.scopedKey,
+      ...(input.note ? { narration: input.note } : {}),
     });
     const commitmentId = randomUUID();
     const context = { requestId: commitmentId, correlationId: commitmentId, traceId: commitmentId };
@@ -717,7 +733,11 @@ export class FinancialCommitmentService {
     if (this.outboxService) {
       try {
         const amountMinor = input.amountMinor;
-        const refShort = commitmentId.slice(0, 8);
+        const saved = await manager.query<Array<{ payment_reference: string | null }>>(
+          `SELECT payment_reference FROM withdrawals WHERE id=$1`,
+          [withdrawalId],
+        );
+        const refShort = saved[0]?.payment_reference ?? commitmentId.slice(0, 8);
         await this.outboxService.enqueue(manager, {
           eventType: 'external_bank_transfer.pending',
           aggregateType: 'FINANCIAL_COMMITMENT',

@@ -69,7 +69,9 @@ function permittedRequest(method, rawUrl) {
 const RECOVERY_MESSAGE =
   /^MonieNaija: your recovery code to reset your (login passcode|transaction PIN) is \d{6}\. It expires in \d{1,2} minutes\. If you did not request this, contact support immediately\.$/;
 
-function permittedSmsRequest(url, init, authorizedPhones = []) {
+// Any Nigerian mobile may receive its own registration or recovery code. Nothing else is sent.
+const NIGERIAN_MOBILE = /^\+234[789]\d{9}$/;
+function permittedSmsRequest(url, init) {
   const otp = url === 'https://api.robase.dev/v1/otp/send';
   const recovery = url === 'https://api.robase.dev/v1/sms/send';
   if ((!otp && !recovery) || init.method !== 'POST') return false;
@@ -82,14 +84,13 @@ function permittedSmsRequest(url, init, authorizedPhones = []) {
   if (recovery)
     return (
       body.metadata?.event_type === 'customer.credentials.recovery_otp' &&
-      authorizedPhones.includes(body.phone_number) &&
+      NIGERIAN_MOBILE.test(body.phone_number) &&
       typeof body.message === 'string' &&
       RECOVERY_MESSAGE.test(body.message)
     );
   return (
     body.metadata?.event_type === 'customer.registration.phone_verification' &&
-    /^\+234[789]\d{9}$/.test(body.phone_number) &&
-    authorizedPhones.includes(body.phone_number) &&
+    NIGERIAN_MOBILE.test(body.phone_number) &&
     /^\d{6}$/.test(body.code) &&
     body.code_length === 6 &&
     Number.isInteger(body.ttl_seconds) &&

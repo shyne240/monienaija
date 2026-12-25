@@ -293,10 +293,12 @@ describe('V1-006 Customer Notification Inbox (real PostgreSQL)', () => {
       .expect(200);
     expect(inbox.body.items.length).toBe(1);
     const item = inbox.body.items[0];
-    expect(item.type).toBe('customer.funding.approved');
-    expect(item.category).toBe('FUNDING');
-    expect(item.title).toBe('Funding Approved');
-    expect(item.message).toContain('NGN');
+    expect(item.type).toBe('money.funded');
+    expect(item.category).toBe('TRANSACTION');
+    expect(item.title).toBe('Wallet funded');
+    expect(item.message).toMatch(/^₦[\d,]+\.\d{2} was added to your wallet\.$/);
+    expect(item.reference).toMatch(/^MN\d{6,}$/);
+    expect(item.transactionId).toBeDefined();
     expect(item.message).not.toMatch(/pin|otp|password/i);
     expect(item.reference).toBeDefined();
     expect(item.channel).toBe('IN_APP');
