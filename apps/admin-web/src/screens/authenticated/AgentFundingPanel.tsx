@@ -117,10 +117,22 @@ interface CheckerHandoffToken {
   currency?: string;
 }
 
+/** One plain word for where a request stands. */
+function requestState(row: { status: string; approvalStatus: string }): string {
+  if (row.status === 'EXECUTED') return 'Done, the money has moved';
+  if (row.status === 'REJECTED' || row.approvalStatus === 'REJECTED') return 'Refused';
+  if (row.approvalStatus === 'EXPIRED') return 'Expired';
+  if (row.approvalStatus === 'CANCELLED') return 'Cancelled';
+  if (row.approvalStatus === 'APPROVED') return 'Approved, the money has not moved yet';
+  return 'Waiting for approval';
+}
+
 export interface SelectedFundingInboxTarget {
   agentId: string;
   idempotencyKey?: string;
   requestId?: string;
+  /** The name the approver's list showed, so questions name the agent and not a code. */
+  agentName?: string;
   revision: number;
 }
 
@@ -178,6 +190,9 @@ export function parseCheckerHandoffInput(raw: string): {
 
 interface AgentFundingPanelProps {
   agentId?: string;
+  /** The agent's own name and code, when the page already knows them. */
+  agentName?: string | null;
+  agentCode?: string | null;
   initialIdempotencyKey?: string;
   selectedInboxTarget?: SelectedFundingInboxTarget | null;
   onCheckerOutcome?: (outcome: AgentFundingCheckerOutcome) => void;
@@ -211,6 +226,8 @@ export function AgentFundingPanel(props: AgentFundingPanelProps) {
 
 function AgentFundingWorkspace({
   agentId: suppliedAgentId,
+  agentName,
+  agentCode,
   initialIdempotencyKey,
   selectedInboxTarget = null,
   onCheckerOutcome,
@@ -248,14 +265,17 @@ function AgentFundingWorkspace({
   const [submittedRequest, setSubmittedRequest] = useState<FundingRequest | null>(null);
   const [submittedAt, setSubmittedAt] = useState<number>(() => Date.now());
   /** Business name/reference of the Agent chosen in the B1 picker, for the form and preview. */
-  const [selectedCandidateName, setSelectedCandidateName] = useState<string | null>(null);
-  const [selectedCandidateReference, setSelectedCandidateReference] = useState<string | null>(null);
+  const [selectedCandidateName, setSelectedCandidateName] = useState<string | null>(
+    agentName ?? null,
+  );
+  const [selectedCandidateReference, setSelectedCandidateReference] = useState<string | null>(
+    agentCode ?? null,
+  );
   const [reference, setReference] = useState('');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
   const [handoffInput, setHandoffInput] = useState('');
-  const [handoffCopied, setHandoffCopied] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [draft, setDraft] = useState<Instruction | null>(null);
   const [storageError, setStorageError] = useState(false);
@@ -406,7 +426,6 @@ function AgentFundingWorkspace({
     setSelected(selectedRow);
     setReviewed(false);
     setRejectionReason('');
-    setHandoffCopied(false);
     if (preferredRequestId && !selectedRow)
       setMessage('That request could not be found. Refresh the list.');
     else if (!rows.length)
@@ -432,8 +451,8 @@ function AgentFundingWorkspace({
       }
       setMessage(
         attemptedWrite.current
-          ? `${error instanceof Error ? error.message : 'Request failed'}. It may have gone through. Refresh and open the same request. Do not send a new one.`
-          : `${error instanceof Error ? error.message : 'Request failed'}. No funding write was attempted by this action.`,
+          ? `${error instanceof Error ? error.message : 'It did not work'}. It may have gone through. Refresh and open the same request. Do not send a new one.`
+          : `${error instanceof Error ? error.message : 'Request failed'}. Nothing was sent.`,
       );
     } finally {
       inFlight.current = false;
@@ -445,7 +464,6 @@ function AgentFundingWorkspace({
     setItems([]);
     setSelected(null);
     setReviewed(false);
-    setHandoffCopied(false);
     setMessage('');
     try {
       const stored = localStorage.getItem(key);
@@ -534,7 +552,7 @@ function AgentFundingWorkspace({
       // anything it cannot represent, so an unreadable amount can never become a plausible one.
       const derivedMinor = nairaToMinor(amountNaira);
       if (!trimmedAgentId || !derivedMinor || !/^[1-9]\d*$/.test(derivedMinor) || !reason.trim()) {
-        throw new Error('Agent, a positive naira amount and a reason are required');
+        throw new Error('Choose an agent, type an amount and give a reason');
       }
       setAmount(derivedMinor);
       instruction = {
@@ -548,11 +566,11 @@ function AgentFundingWorkspace({
       };
     }
     if (instruction.agentId !== trimmedAgentId || instruction.direction !== direction) {
-      throw new Error('Retained instruction does not match the selected Agent and direction');
+      throw new Error('The saved request is for a different agent');
     }
     if (
       !window.confirm(
-        `${plainWords(instruction.direction)} for agent ${shortReference(instruction.agentId)}: ${formatFinancialAmount(instruction.amountMinor, instruction.currency)}? Reason: ${instruction.reason}. Someone else has to approve it.`,
+        `${plainWords(instruction.direction)} for ${agentLabel(instruction.agentId)}: ${formatFinancialAmount(instruction.amountMinor, instruction.currency)}? Reason: ${instruction.reason}. Someone else has to approve it.`,
       )
     )
       return;
@@ -588,7 +606,16 @@ function AgentFundingWorkspace({
     setSubmittedAt(Date.now());
     setItems((old) => [created, ...old.filter((row) => row.id !== created.id)]);
     setMessage(
-      `Instruction ${shortReference(created.id)}: ${plainWords(created.approvalStatus)}. ${created.approvalStatus === 'REQUESTED' ? 'Someone else has to approve it.' : 'Review the current instruction state before any further action.'}`,
+      `Sent. ${created.approvalStatus === 'REQUESTED' ? 'Someone else has to approve it.' : 'Check the request before you do anything else.'}`,
+    );
+  }
+
+  function agentLabel(id: string): string {
+    return (
+      selectedInboxTarget?.agentName ??
+      agentName ??
+      selectedCandidateName ??
+      `agent ${shortReference(id)}`
     );
   }
 
@@ -611,14 +638,14 @@ function AgentFundingWorkspace({
 
     if (
       !window.confirm(
-        `${action === 'reject' ? 'Refuse' : 'Approve'} request ${shortReference(selected.id)}: ${plainWords(selected.direction)} ${formatFinancialAmount(selected.amountMinor, selected.currency)} for agent ${shortReference(selected.agentId)}? Reason: ${selected.reason}${action === 'reject' ? `. Why you refuse: ${rejectionReason.trim()}` : ''}`,
+        `${action === 'reject' ? 'Refuse' : 'Approve'}: ${plainWords(selected.direction)} ${formatFinancialAmount(selected.amountMinor, selected.currency)} for ${agentLabel(selected.agentId)}? Reason: ${selected.reason}${action === 'reject' ? `. Why you refuse: ${rejectionReason.trim()}` : ''}`,
       )
     )
       return;
     let decision: 'APPROVED' | 'REJECTED';
     if (action === 'reject') {
       const rejection = rejectionReason.trim();
-      if (!rejection) throw new Error('A rejection reason is required');
+      if (!rejection) throw new Error('Say why you refuse');
       attemptedWrite.current = {
         agentId: selected.agentId,
         idempotencyKey: selected.idempotencyKey,
@@ -643,7 +670,7 @@ function AgentFundingWorkspace({
         result.status !== 'REJECTED' ||
         result.approvalStatus !== 'REJECTED'
       ) {
-        throw new Error('Funding rejection is not confirmed');
+        throw new Error('We could not confirm the refusal');
       }
       decision = 'REJECTED';
       setRejectionReason('');
@@ -663,7 +690,7 @@ function AgentFundingWorkspace({
         reason: string;
         approval?: { id: string; status: string };
       }>(`/internal/a2/workforce/approvals/${selected.approvalId}/approve`, {
-        comment: 'Reviewed Agent, amount, direction and business reason in funding workflow',
+        comment: 'I checked the agent, the amount and the reason',
       });
       if (!mounted.current) return;
       if (
@@ -674,7 +701,9 @@ function AgentFundingWorkspace({
         result.approval?.status !== 'APPROVED'
       ) {
         throw new Error(
-          result?.reason && result.reason !== 'APPROVED' ? result.reason : 'Decision not confirmed',
+          result?.reason && result.reason !== 'APPROVED'
+            ? result.reason
+            : 'We could not confirm it',
         );
       }
       decision = 'APPROVED';
@@ -688,7 +717,7 @@ function AgentFundingWorkspace({
     }
     if (!mounted.current) return;
     setMessage(
-      `Decision confirmed: ${plainWords(decision)}${refreshFailed ? '. Refresh failed; reload the instruction before another action' : ''}`,
+      `Done: ${plainWords(decision)}${refreshFailed ? '. Refresh failed; reload the instruction before another action' : ''}`,
     );
     onCheckerOutcome?.({
       action: decision,
@@ -712,16 +741,16 @@ function AgentFundingWorkspace({
           selected.status === 'EXECUTED' &&
           selected.checkerPrincipalId === principal?.principalId)
       ) ||
-      !reviewed ||
+      (!reviewed && selected.status !== 'EXECUTED') ||
       !hasFunction(selected.direction)
     )
       return;
     if (selected.agentId !== trimmedAgentId)
-      throw new Error('Agent does not match the approved instruction');
+      throw new Error('This is not the agent that was approved');
 
     if (
       !window.confirm(
-        `Complete request ${shortReference(selected.id)}: ${plainWords(selected.direction)} ${formatFinancialAmount(selected.amountMinor, selected.currency)} for agent ${shortReference(selected.agentId)}? Check that it was approved first.`,
+        `Move the money now? ${plainWords(selected.direction)} ${formatFinancialAmount(selected.amountMinor, selected.currency)} for ${agentLabel(selected.agentId)}.`,
       )
     )
       return;
@@ -753,7 +782,7 @@ function AgentFundingWorkspace({
       result.idempotencyKey !== selected.idempotencyKey ||
       result.requestHash !== selected.requestHash
     ) {
-      throw new Error('Posting is not confirmed');
+      throw new Error('We could not confirm that the money moved');
     }
     let refreshFailed = false;
     try {
@@ -763,7 +792,7 @@ function AgentFundingWorkspace({
     }
     if (!mounted.current) return;
     setMessage(
-      `${plainWords(result.status)} is done. Record ${shortReference(result.journalId)}.${refreshFailed ? ' Refresh failed; reload the instruction before another action.' : ''}`,
+      `Done. The money has moved. Record ${shortReference(result.journalId)}.${refreshFailed ? 'The page could not be refreshed. Refresh before you do anything else.' : ''}`,
     );
     onCheckerOutcome?.({
       action: 'EXECUTED',
@@ -772,6 +801,7 @@ function AgentFundingWorkspace({
     });
   }
 
+  const inInbox = Boolean(selectedInboxTarget);
   const selectedTerminal =
     selected &&
     (['CANCELLED', 'EXPIRED'].includes(selected.approvalStatus) ||
@@ -808,28 +838,17 @@ function AgentFundingWorkspace({
   const visibleItems = items.filter((row) =>
     statusFilter === 'ALL' ? true : row.approvalStatus === statusFilter,
   );
-  const handoffToken = selected
-    ? JSON.stringify({
-        agentId: selected.agentId,
-        requestId: selected.id,
-        approvalId: selected.approvalId,
-        idempotencyKey: selected.idempotencyKey,
-        direction: selected.direction,
-        amountMinor: selected.amountMinor,
-        currency: selected.currency,
-      })
-    : null;
 
   return (
-    <section className="mn-funding" aria-label="Agent funding workflow">
-      <h3>Add or take back agent money</h3>
+    <section className="mn-funding" aria-label="Agent money">
+      <h3>{inInbox ? 'Your answer' : 'Add or take back agent money'}</h3>
       {!mfa && <p role="alert">Sign in again before you handle agent money.</p>}
       {storageError && (
         <p role="alert">
           Your last request could not be read. Check what happened to it before you make another.
         </p>
       )}
-      {isChecker && !suppliedAgentId && (
+      {isChecker && !suppliedAgentId && !inInbox && (
         <div style={{ marginBottom: 10 }}>
           <label>
             Request code
@@ -883,7 +902,7 @@ function AgentFundingWorkspace({
         target a specific known Agent. It is disclosed rather than dominant, and it does not imply
         the design's name-based flow.
       */}
-      {!suppliedAgentId && (
+      {!suppliedAgentId && !inInbox && (
         <details className="mn-funding__direct">
           <summary>Type an agent code</summary>
           <label>
@@ -908,14 +927,18 @@ function AgentFundingWorkspace({
       )}
       {/* Choosing an Agent in the picker loads its instructions immediately; this button remains as
           the recovery path after a failed read and for the direct-entry field above. */}
-      <button disabled={busy || !trimmedAgentId || !mfa} onClick={() => void guarded(() => load())}>
-        {selected ? 'Reload funding instructions' : 'Load funding instructions'}
+      <button
+        hidden={inInbox && Boolean(selected)}
+        disabled={busy || !trimmedAgentId || !mfa}
+        onClick={() => void guarded(() => load())}
+      >
+        {selected ? 'Refresh requests' : 'Show requests'}
       </button>
 
       {reviewLock && (
         <div role="alert" data-testid="funding-review-lock">
-          <strong>Funding {plainWords(reviewLock.action)} needs checking first.</strong> Agent{' '}
-          <code>{<RecordNumber value={reviewLock.agentId} />}</code>, instruction key{' '}
+          <strong>Money {plainWords(reviewLock.action)} needs checking first.</strong> Agent{' '}
+          <code>{<RecordNumber value={reviewLock.agentId} />}</code>, request{' '}
           <code>{reviewLock.idempotencyKey}</code>
           {reviewLock.requestId && (
             <>
@@ -933,7 +956,7 @@ function AgentFundingWorkspace({
               )
             }
           >
-            Refresh affected funding instruction
+            Refresh this request
           </button>
           <button
             type="button"
@@ -946,7 +969,7 @@ function AgentFundingWorkspace({
               }
             }}
           >
-            Acknowledge independent funding review
+            I have checked
           </button>
           <button
             type="button"
@@ -963,18 +986,18 @@ function AgentFundingWorkspace({
               }
             }}
           >
-            Acknowledge authorized external funding review
+            I have checked another way
           </button>
         </div>
       )}
-      {draft && (
+      {draft && !submittedRequest && !selected && (
         <div>
-          <p>Retained instruction key: {draft.idempotencyKey}</p>
+          <p>You have a request you did not finish.</p>
           <button
             disabled={busy || !mfa}
             onClick={() => void guarded(() => load(draft.idempotencyKey))}
           >
-            Recover retained instruction
+            Open my last request
           </button>
         </div>
       )}
@@ -1062,10 +1085,10 @@ function AgentFundingWorkspace({
               reference={reference}
               agentBusinessName={selectedCandidateName}
               agentReference={selectedCandidateReference}
-              approvalTtlSeconds={900}
+              approvalTtlSeconds={86_400}
               submitterLabel={
                 principal?.roles.includes('AGENT_NETWORK_MANAGER')
-                  ? 'this Agent Network Manager'
+                  ? 'you'
                   : (principal?.roles[0] ?? 'this operator')
               }
               onBack={() => setShowReview(false)}
@@ -1096,7 +1119,7 @@ function AgentFundingWorkspace({
               }
               onClick={() => void guarded(initiate)}
             >
-              Retry original approval request
+              Send the same request again
             </button>
           )}
           {draft && selected && selectedTerminal && (
@@ -1116,32 +1139,32 @@ function AgentFundingWorkspace({
                 setReason('');
               }}
             >
-              Start another instruction
+              Start another request
             </button>
           )}
         </div>
       )}
 
-      {items.length > 0 && (
+      {!inInbox && items.length > 1 && (
         <label>
-          Filter approval state
+          Show
           <select
-            aria-label="Filter funding approval status"
+            aria-label="Show"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
             disabled={busy}
           >
-            <option value="ALL">All instructions</option>
+            <option value="ALL">All requests</option>
             <option value="REQUESTED">Waiting for approval</option>
             <option value="APPROVED">Approved</option>
             <option value="CONSUMED">Done</option>
-            <option value="REJECTED">Rejected</option>
+            <option value="REJECTED">Refused</option>
             <option value="EXPIRED">Expired</option>
           </select>
         </label>
       )}
 
-      <ul>
+      <ul hidden={inInbox}>
         {visibleItems.map((row) => (
           <li key={row.id}>
             <button
@@ -1150,11 +1173,10 @@ function AgentFundingWorkspace({
                 setSelected(row);
                 setReviewed(false);
                 setRejectionReason('');
-                setHandoffCopied(false);
               }}
             >
-              {<RecordNumber value={row.id} />} — {plainWords(row.direction)} —{' '}
-              {plainWords(row.status)} / {plainWords(row.approvalStatus)}
+              {plainWords(row.direction)} {formatFinancialAmount(row.amountMinor, row.currency)} ·{' '}
+              {requestState(row)}
             </button>
           </li>
         ))}
@@ -1163,42 +1185,18 @@ function AgentFundingWorkspace({
       {selected && (
         <div>
           <p>
-            Status: {plainWords(selected.status)} / {plainWords(selected.approvalStatus)}; expires:{' '}
-            {lagosDateTime(selected.approvalExpiresAt)}
+            {requestState(selected)}
+            {['REQUESTED', 'APPROVED'].includes(selected.approvalStatus)
+              ? `. Ends ${lagosDateTime(selected.approvalExpiresAt)}`
+              : ''}
           </p>
           <p>
             {plainWords(selected.direction)}{' '}
-            {formatFinancialAmount(selected.amountMinor, selected.currency)} for agent{' '}
-            {<RecordNumber value={selected.agentId} />}. Asked by:{' '}
+            {formatFinancialAmount(selected.amountMinor, selected.currency)} for{' '}
+            {agentLabel(selected.agentId)}. Asked by:{' '}
             <PersonName id={selected.requesterPrincipalId} />
           </p>
-          <p>Business reason: {selected.reason}</p>
-          {handoffToken && ['REQUESTED', 'APPROVED'].includes(selected.approvalStatus) && (
-            <div
-              style={{
-                margin: '8px 0',
-                padding: 8,
-                background: 'var(--mn-surface-canvas, #f5f8f6)',
-                border: '1px solid var(--mn-border-subtle, #dde7e2)',
-              }}
-            >
-              <strong>To send to the approver:</strong>{' '}
-              <code data-testid="funding-checker-handoff-token">{handoffToken}</code>{' '}
-              {typeof navigator !== 'undefined' && navigator.clipboard && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard
-                      .writeText(handoffToken)
-                      .then(() => setHandoffCopied(true))
-                      .catch(() => setHandoffCopied(false));
-                  }}
-                >
-                  {handoffCopied ? 'Copied handoff' : 'Copy'}
-                </button>
-              )}
-            </div>
-          )}
+          <p>Reason: {selected.reason}</p>
           {selected.approvalStatus === 'EXPIRED' && (
             <p role="note">Too late. This request has expired.</p>
           )}
@@ -1207,27 +1205,29 @@ function AgentFundingWorkspace({
             selected.requesterPrincipalId === principal?.principalId && (
               <p role="note">You asked for this, so a finance controller has to decide.</p>
             )}
-          <label className="mn-funding__review">
-            <input
-              type="checkbox"
-              checked={reviewed}
-              onChange={(event) => setReviewed(event.target.checked)}
-              disabled={busy}
-            />
-            I reviewed this Agent, amount, direction and business reason
-          </label>
+          {(canDecide || canExecute) && (
+            <label className="mn-funding__review">
+              <input
+                type="checkbox"
+                checked={reviewed}
+                onChange={(event) => setReviewed(event.target.checked)}
+                disabled={busy}
+              />
+              I have checked the agent, the amount and the reason
+            </label>
+          )}
           {canDecide && (
             <>
               <button
                 disabled={busy || !mfa || !reviewed}
                 onClick={() => void guarded(() => decide('approve'))}
               >
-                Approve funding instruction
+                Approve
               </button>
               <label>
-                Rejection reason
+                Why you refuse
                 <input
-                  aria-label="Funding rejection reason"
+                  aria-label="Why you refuse"
                   value={rejectionReason}
                   onChange={(event) => setRejectionReason(event.target.value)}
                   disabled={busy}
@@ -1238,7 +1238,7 @@ function AgentFundingWorkspace({
                 disabled={busy || !mfa || !reviewed || !rejectionReason.trim()}
                 onClick={() => void guarded(() => decide('reject'))}
               >
-                Reject funding instruction
+                Refuse
               </button>
             </>
           )}
@@ -1247,8 +1247,8 @@ function AgentFundingWorkspace({
               Move the money now
             </button>
           )}
-          {canRecover && (
-            <button disabled={busy || !mfa || !reviewed} onClick={() => void guarded(execute)}>
+          {canRecover && !selected.journalId && (
+            <button disabled={busy || !mfa} onClick={() => void guarded(execute)}>
               Find the result
             </button>
           )}
@@ -1289,8 +1289,7 @@ function AgentFundingWorkspace({
             selected.approvalStatus === 'CONSUMED' && (
               <p role="note" data-testid="funding-journal-not-returned">
                 This is done. Only the person who completed it can see the record number. Ask them,
-                or someone who can see <code>see accounting records</code> — to open the posting for
-                the instruction listed above.
+                or someone who can see <code>see accounting records</code> for the request above.
               </p>
             )
           )}

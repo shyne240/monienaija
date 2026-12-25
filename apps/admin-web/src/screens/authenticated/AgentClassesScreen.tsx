@@ -207,7 +207,7 @@ function parseJsonField(raw: string, label: string): unknown | null {
   try {
     return JSON.parse(raw);
   } catch {
-    throw new Error(`${label} must contain valid JSON, or be left blank for null.`);
+    throw new Error(`${label} is not written correctly.`);
   }
 }
 
@@ -378,7 +378,7 @@ const AgentClassesWorkspace: React.FC<{
       if (request === listGeneration.current) {
         setItems([]);
         setListError(
-          loadError instanceof Error ? loadError.message : 'Failed to load Agent classes.',
+          loadError instanceof Error ? loadError.message : 'The agent classes could not be loaded.',
         );
       }
     } finally {
@@ -522,7 +522,7 @@ const AgentClassesWorkspace: React.FC<{
       setClassLimitsLoaded(true);
     } catch (err: any) {
       if (request === limitGeneration.current)
-        setClassLimitsError(err?.message || 'Failed to load Agent class limit assignments.');
+        setClassLimitsError(err?.message || 'The limits for this class could not be loaded.');
     } finally {
       if (request === limitGeneration.current) setClassLimitsLoading(false);
     }
@@ -647,7 +647,7 @@ const AgentClassesWorkspace: React.FC<{
       )
         throw new Error('We could not confirm it. Refresh and check.');
       setClassLimitsMsg(
-        `Class limit ${plainWords(assignment.limitProfileCode)} ${assignment.isActive ? 'deactivated' : 'activated'}.`,
+        `${plainWords(assignment.limitProfileCode)}: ${assignment.isActive ? 'deactivated' : 'activated'}.`,
       );
       if (canViewLimits) {
         await loadClassLimitAssignments(selected.id, classLimitsPage?.page ?? 1);
@@ -714,10 +714,10 @@ const AgentClassesWorkspace: React.FC<{
         requiredInformation: parseJsonField(form.requiredInformation, 'Required information'),
         requiredDocumentCategories: parseJsonField(
           form.requiredDocumentCategories,
-          'Required document categories',
+          'Papers we ask for',
         ),
         applicableServices: form.applicableServices.length > 0 ? form.applicableServices : null,
-        applicableLimits: parseJsonField(form.applicableLimits, 'Applicable limits'),
+        applicableLimits: parseJsonField(form.applicableLimits, 'Limits'),
       };
       setSaving(true);
 
@@ -748,7 +748,7 @@ const AgentClassesWorkspace: React.FC<{
           (form.reference.trim() && created.reference !== form.reference.trim()) ||
           (form.code.trim() && created.code !== form.code.trim())
         )
-          throw new Error('Class creation response is incomplete.');
+          throw new Error('We could not confirm the new class. Refresh and check.');
         setMessage(
           form.isActive
             ? `${created.name} is ready. You can register agents in this class.`
@@ -782,7 +782,7 @@ const AgentClassesWorkspace: React.FC<{
           !Number.isSafeInteger(updated.version) ||
           updated.version <= selected.version
         )
-          throw new Error('Class update response is incomplete.');
+          throw new Error('We could not confirm the change. Refresh and check.');
         setMessage(`${updated.name} is saved.`);
         setSelected(updated);
         formBaseline.current = toForm(updated);
@@ -798,7 +798,7 @@ const AgentClassesWorkspace: React.FC<{
       }
       if (request === mutationGeneration.current)
         setError(
-          `${saveError instanceof Error ? saveError.message : 'Unable to save Agent class.'} ` +
+          `${saveError instanceof Error ? saveError.message : 'The class could not be saved.'} ` +
             'Refresh the list and check before you try again.',
         );
     } finally {
@@ -1249,7 +1249,7 @@ const AgentClassesWorkspace: React.FC<{
               id="class-limits"
               className="mn-agent-class-limits"
               style={styles.classLimitsSection}
-              aria-label="Agent class limit assignments"
+              aria-label="Limits for this class"
             >
               <div style={styles.editorHeader}>
                 <div>
@@ -1337,7 +1337,7 @@ const AgentClassesWorkspace: React.FC<{
                   )}
                   {classLimitsPage &&
                     (classLimitsPage.totalPages > 1 || classLimitsPage.page > 1) && (
-                      <nav aria-label="Class limit assignment pages" style={styles.inlineLimitForm}>
+                      <nav aria-label="Pages of limits" style={styles.inlineLimitForm}>
                         <button
                           type="button"
                           style={styles.smallButton}
@@ -1350,7 +1350,7 @@ const AgentClassesWorkspace: React.FC<{
                         </button>
                         <span>
                           Page {classLimitsPage.page} of {Math.max(classLimitsPage.totalPages, 1)} ·{' '}
-                          {classLimitsPage.total} assignments
+                          {classLimitsPage.total} limits
                         </span>
                         <button
                           type="button"

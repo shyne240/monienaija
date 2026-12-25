@@ -77,14 +77,14 @@ export function deriveLadder(request: SubmittedFundingRequest): LadderStep[] {
     },
     {
       key: 'approval',
-      title: 'Awaiting approval',
+      title: 'Waiting for approval',
       detail: rejected
-        ? 'Rejected by the Controller'
+        ? 'Refused'
         : expired
-          ? 'Window closed'
+          ? 'Expired'
           : approved
-            ? 'Approved by the Controller'
-            : 'Finance Controller, independent',
+            ? 'Approved'
+            : 'Finance controller',
       state: rejected || expired ? 'failed' : approved ? 'done' : 'current',
     },
     {
@@ -96,7 +96,7 @@ export function deriveLadder(request: SubmittedFundingRequest): LadderStep[] {
           ? 'The request and the payment record do not agree'
           : executionWindowClosed
             ? 'It expired first'
-            : 'Same Controller, separate step',
+            : 'Same person, second step',
       state:
         rejected || expired
           ? 'pending'
@@ -129,11 +129,12 @@ function isPast(iso: string): boolean {
 /** Remaining window in the frame's own phrasing. Overdue is stated, never negative. */
 export function remainingLabel(expiresAt: string, now: number): string {
   const at = Date.parse(expiresAt);
-  if (Number.isNaN(at)) return 'Expiry unreadable';
+  if (Number.isNaN(at)) return 'The time limit could not be read';
   const ms = at - now;
-  if (ms <= 0) return 'Window closed';
+  if (ms <= 0) return 'Expired';
   const minutes = Math.floor(ms / 60_000);
   const seconds = Math.floor((ms % 60_000) / 1000);
+  if (minutes >= 120) return `${Math.floor(minutes / 60)} hours`;
   if (minutes >= 1) return `${minutes} min ${seconds} s`;
   return `${Math.max(1, seconds)} s`;
 }
@@ -169,9 +170,7 @@ export function AgentFundingSubmittedCard({
   const awaiting = request.approvalStatus === 'REQUESTED' && !expired;
   const conflicts: string[] = [];
   if (request.direction !== 'FUND' && request.direction !== 'DEFUND') {
-    conflicts.push(
-      'The direction is neither FUND nor DEFUND, so no fund or defund action is assumed.',
-    );
+    conflicts.push('We could not tell if money is being added or taken back.');
   }
   if (
     !rejected &&
@@ -184,23 +183,23 @@ export function AgentFundingSubmittedCard({
     conflicts.push('The record says refused, but also shows a payment. Please check it.');
   }
   const title = rejected
-    ? 'Funding request rejected'
+    ? 'Refused'
     : executed
       ? 'The money has moved'
       : approved
         ? 'Approved, money not moved yet'
         : expired
-          ? 'Funding request expired'
-          : 'Request submitted — waiting on Finance';
+          ? 'Expired'
+          : 'Sent. Waiting for a finance controller';
   const directionLabel =
     request.direction === 'FUND'
-      ? 'Fund'
+      ? 'Add money:'
       : request.direction === 'DEFUND'
-        ? 'Defund'
-        : 'Direction not verified for';
+        ? 'Take money back:'
+        : 'Not clear:';
 
   return (
-    <section className="mn-fsub" aria-label="Funding request submitted">
+    <section className="mn-fsub" aria-label="Request">
       <div className="mn-fsub__head">
         <div>
           <h3 className="mn-fsub__title">{title}</h3>
@@ -208,7 +207,7 @@ export function AgentFundingSubmittedCard({
             {executed
               ? 'This request is done and the payment is recorded.'
               : rejected
-                ? 'The independent Finance Controller rejected this request. Nothing has moved.'
+                ? 'A finance controller refused it. No money moved.'
                 : approved
                   ? 'Approved. Nothing moves until the same finance controller completes it.'
                   : 'No money has moved. A finance controller will see your request under Approvals.'}
@@ -222,22 +221,9 @@ export function AgentFundingSubmittedCard({
             <div className="mn-fsub__summary">
               <div>
                 <p className="mn-fsub__summary-title">
-                  {directionLabel}{' '}
-                  {agentBusinessName?.trim() || 'an Agent without a recorded business name'}
+                  {directionLabel} {agentBusinessName?.trim() || 'an agent with no name recorded'}
                 </p>
-                <p className="mn-fsub__summary-meta">
-                  Request{' '}
-                  <code>
-                    {isText(request.reference) ? (
-                      request.reference
-                    ) : isText(request.id) ? (
-                      <RecordNumber value={request.id} />
-                    ) : (
-                      'not verified'
-                    )}
-                  </code>
-                  {agentReference ? ` · ${agentReference}` : ''}
-                </p>
+                <p className="mn-fsub__summary-meta">{agentReference ?? ''}</p>
               </div>
               <div className="mn-fsub__summary-right">
                 <span className={`mn-fsub__pill mn-fsub__pill--${statusTone(request)}`}>
@@ -245,7 +231,7 @@ export function AgentFundingSubmittedCard({
                     ? plainWords(request.approvalStatus)
                     : isText(request.status)
                       ? plainWords(request.status)
-                      : 'STATUS NOT VERIFIED'}
+                      : 'Status not known'}
                 </span>
                 <p className="mn-fsub__summary-amount">
                   {formatMinor(request.amountMinor, request.currency)}
@@ -253,7 +239,7 @@ export function AgentFundingSubmittedCard({
               </div>
             </div>
 
-            <ol className="mn-fsub__ladder" aria-label="Request progress">
+            <ol className="mn-fsub__ladder" aria-label="Where it is">
               {ladder.map((step) => (
                 <li
                   key={step.key}
@@ -269,21 +255,19 @@ export function AgentFundingSubmittedCard({
 
             {conflicts.length > 0 ? (
               <ErrorState
-                title="This funding record could not be verified"
+                title="This request could not be checked"
                 description={conflicts.join(' ')}
               />
             ) : null}
             {rejected ? (
               <p className="mn-fsub__muted" data-testid="funding-rejection-reason">
-                Rejection reason:{' '}
-                {isText(request.rejectionReason)
-                  ? request.rejectionReason
-                  : 'No rejection reason recorded.'}
+                Why it was refused:{' '}
+                {isText(request.rejectionReason) ? request.rejectionReason : 'No reason was given.'}
               </p>
             ) : null}
 
             <div className="mn-fsub__note" role="note">
-              <strong>Your job on this request is finished.</strong>
+              <strong>There is nothing more for you to do.</strong>
               <span>
                 {executed
                   ? 'Done. Open the request to see the payment record.'
@@ -291,47 +275,24 @@ export function AgentFundingSubmittedCard({
                     ? 'This request cannot be completed. Make a new one if you still need it.'
                     : expired
                       ? 'Too late. It expired. Make a new request.'
-                      : 'You may read it at any time, and a rejection reason is shown here. If the approval window closes first, the request expires and you prepare a new one.'}
+                      : 'You can open it any time. If it expires, make a new request.'}
               </span>
             </div>
-          </section>
-
-          <section className="mn-fsub__card">
-            <h4 className="mn-fsub__card-title">Requests you prepared</h4>
-            {/*
-              No global maker-list contract exists: the only list route is per-Agent
-              (`GET /internal/agents/:agentId/funding-requests`), so a seven-day cross-Agent list
-              cannot be produced honestly here. Naming the gap beats an empty table that reads as
-              "you have prepared nothing".
-            */}
-            <p className="mn-fsub__muted" data-testid="funding-prepared-list-unavailable">
-              A last-7-days list across Agents is not available: this revision exposes prepared
-              requests per Agent only. Open the request below to read its current state.
-            </p>
-            <button
-              type="button"
-              className="mn-fsub__secondary"
-              onClick={onOpenRequest}
-              disabled={busy}
-            >
-              Read this request
-            </button>
           </section>
         </div>
 
         <aside className="mn-fsub__aside">
           <section className="mn-fsub__card">
-            <h4 className="mn-fsub__card-title">Approval window</h4>
+            <h4 className="mn-fsub__card-title">Time to approve</h4>
             <p className="mn-fsub__window" data-testid="funding-window-remaining">
               {awaiting || approved
                 ? remainingLabel(request.approvalExpiresAt, now)
                 : isText(request.approvalStatus)
                   ? plainWords(request.approvalStatus)
-                  : 'STATUS NOT VERIFIED'}
+                  : 'Status not known'}
             </p>
             <p className="mn-fsub__muted">
-              The clock starts at submission and cannot be extended. Shown to you and to the
-              Controller, so nobody is guessing at the deadline.
+              The time starts when you send it and cannot be made longer.
             </p>
           </section>
 
@@ -340,7 +301,7 @@ export function AgentFundingSubmittedCard({
             <ul className="mn-fsub__actions">
               <li>
                 <span>
-                  <strong>Read the request</strong>
+                  <strong>Open the request</strong>
                   <span className="mn-fsub__muted">It cannot be changed after you send it.</span>
                 </span>
                 <button
@@ -354,8 +315,8 @@ export function AgentFundingSubmittedCard({
               </li>
               <li>
                 <span>
-                  <strong>Prepare another request</strong>
-                  <span className="mn-fsub__muted">For a different Agent, or this one later.</span>
+                  <strong>Make another request</strong>
+                  <span className="mn-fsub__muted">For another agent, or this one later.</span>
                 </span>
                 <button
                   type="button"

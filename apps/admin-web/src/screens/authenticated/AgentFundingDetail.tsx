@@ -1,3 +1,5 @@
+import { lagosDateTime } from '../../utils/display-time';
+import { plainWords } from '../../utils/plain-words';
 import { PersonName } from '../../components/PersonName';
 import { RecordNumber } from '../../components/RecordNumber';
 import './agent-funding-detail.css';
@@ -63,12 +65,10 @@ const isText = (value: unknown): value is string =>
 export function fundingRecordConflicts(request: FundingDetailRequest): string[] {
   const conflicts: string[] = [];
   if (request.direction !== 'FUND' && request.direction !== 'DEFUND') {
-    conflicts.push(
-      'The direction is neither FUND nor DEFUND, so no fund or defund action is assumed.',
-    );
+    conflicts.push('We could not tell if money is being added or taken back.');
   }
   if (!/^\d+$/.test(request.amountMinor ?? '') || !isText(request.currency)) {
-    conflicts.push('The amount or currency could not be verified.');
+    conflicts.push('The amount could not be checked.');
   }
   const rejected = request.approvalStatus === 'REJECTED' || request.status === 'REJECTED';
   const executedClaim = request.status === 'EXECUTED' || request.approvalStatus === 'CONSUMED';
@@ -135,13 +135,13 @@ export function deriveVerification(
 
   return [
     {
-      label: 'Two people needed',
+      label: 'Sent by someone else',
       value:
         callerKnown && request.requesterPrincipalId === callerPrincipalId
-          ? 'You submitted this request'
+          ? 'No, you sent this request'
           : callerKnown
-            ? 'You did not submit this request'
-            : 'Not verified — you did not submit this request is not confirmed without a caller identity',
+            ? 'Yes'
+            : 'We could not tell who sent this',
       // A Controller viewing their OWN request is the one case that must read as a failure, because
       // the server will refuse the decision. Telling them before they click is the point.
       state: !callerKnown
@@ -151,31 +151,23 @@ export function deriveVerification(
           : 'verified',
     },
     {
-      label: 'Check code of the request',
-      value: maskDigest(request.requestHash),
-      state: isText(request.requestHash) ? 'verified' : 'pending',
-    },
-    {
-      label: 'Check code of the approval',
-      value: maskDigest(request.approvalFingerprint),
-      state: isText(request.approvalFingerprint) ? 'verified' : 'pending',
-    },
-    {
-      label: 'Decision recorded',
+      label: 'Decided',
       value: decided
-        ? `By ${shortPrincipal(request.approvalApprovedBy ?? '')}`
+        ? request.approvalApprovedBy === callerPrincipalId
+          ? 'You approved it'
+          : 'Another finance controller approved it'
         : isText(request.approvalApprovedBy) && !rejected
-          ? 'Approver recorded, but the approval state does not confirm the decision'
+          ? 'Someone decided, but the decision is not clear'
           : rejected
             ? 'Rejected'
             : expired
-              ? 'Window closed — no decision'
-              : 'No decision recorded yet',
+              ? 'Expired before anyone decided'
+              : 'Not decided yet',
       state: decided ? 'verified' : rejected || expired ? 'failed' : 'pending',
     },
     {
-      label: 'Instruction since submission',
-      value: 'Unchanged — no amendment route exists',
+      label: 'Changed since it was sent',
+      value: 'No',
       // True by construction: there is no update or amend route for a funding request in this
       // revision, so the instruction the checker reads is the instruction the server will execute.
       state: 'verified',
@@ -183,10 +175,10 @@ export function deriveVerification(
     {
       label: 'Money moved',
       value: executed
-        ? `Journal ${shortPrincipal(request.journalId ?? '')}`
+        ? 'Yes, it is in the accounts'
         : executedClaim || isText(request.journalId)
           ? 'The request and the payment record do not agree. Please check.'
-          : 'Not moved',
+          : 'No money moved',
       state: executed ? 'verified' : 'pending',
     },
   ];
@@ -220,21 +212,21 @@ export function AgentFundingDetail({
     !rejected;
   const directionLabel =
     request.direction === 'FUND'
-      ? 'Fund'
+      ? 'Add money:'
       : request.direction === 'DEFUND'
-        ? 'Defund'
-        : 'Direction not verified for';
+        ? 'Take money back:'
+        : 'Not clear:';
   const statusLabel = isText(request.approvalStatus)
     ? request.approvalStatus === 'REQUESTED'
-      ? 'AWAITING APPROVAL'
-      : request.approvalStatus
-    : 'STATUS NOT VERIFIED';
+      ? 'Waiting for approval'
+      : (plainWords(request.approvalStatus) as string)
+    : 'Status not known';
 
   return (
-    <section className="mn-fdet" aria-label="Funding request detail">
+    <section className="mn-fdet" aria-label="Request">
       <div className="mn-fdet__head">
         <button type="button" className="mn-fdet__back" onClick={onBack}>
-          ← Back to inbox
+          ← Back to the list
         </button>
       </div>
 
@@ -242,10 +234,7 @@ export function AgentFundingDetail({
         <div>
           <h2 className="mn-fdet__title">
             {directionLabel}{' '}
-            {agentBusinessName?.trim() ||
-              (agentReference
-                ? agentReference
-                : `Agent ${isText(request.agentId) ? `${request.agentId.slice(0, 8)}…` : 'not verified'}`)}
+            {agentBusinessName?.trim() || (agentReference ? agentReference : 'agent')}
           </h2>
           <p className="mn-fdet__meta">
             <span
@@ -253,17 +242,7 @@ export function AgentFundingDetail({
             >
               {statusLabel}
             </span>{' '}
-            Request{' '}
-            <code>
-              {isText(request.reference) ? (
-                request.reference
-              ) : isText(request.id) ? (
-                <RecordNumber value={request.id} />
-              ) : (
-                'not verified'
-              )}
-            </code>{' '}
-            · prepared by <PersonName id={request.requesterPrincipalId} /> ·{' '}
+            Asked by <PersonName id={request.requesterPrincipalId} /> ·{' '}
             {formatTimestamp(request.createdAt)}
           </p>
         </div>
@@ -271,25 +250,22 @@ export function AgentFundingDetail({
       </div>
 
       {conflicts.length > 0 ? (
-        <ErrorState
-          title="This funding record could not be verified"
-          description={conflicts.join(' ')}
-        />
+        <ErrorState title="This request could not be checked" description={conflicts.join(' ')} />
       ) : null}
 
       <div className="mn-fdet__columns">
         <div className="mn-fdet__main">
           <section className="mn-fdet__card">
-            <h3 className="mn-fdet__card-title">The instruction you are approving</h3>
+            <h3 className="mn-fdet__card-title">What you are approving</h3>
             <dl className="mn-fdet__rows">
               <Row
-                label="Action"
+                label="What to do"
                 value={
                   request.direction === 'FUND'
-                    ? 'FUND — credit the Agent float from the platform pool'
+                    ? 'Add money to the agent’s wallet'
                     : request.direction === 'DEFUND'
-                      ? 'DEFUND — debit the Agent float back to the pool'
-                      : 'Not verified — the direction is neither FUND nor DEFUND'
+                      ? 'Take money from the agent’s wallet'
+                      : 'Not known'
                 }
               />
               <Row
@@ -297,45 +273,33 @@ export function AgentFundingDetail({
                 value={
                   agentBusinessName?.trim()
                     ? `${agentBusinessName.trim()}${agentReference ? ` · ${agentReference}` : ''}`
-                    : `Agent ${isText(request.agentId) ? request.agentId : 'not verified'} · your role cannot see the business name`
+                    : (agentReference ?? 'Name not known')
                 }
               />
               <Row label="Amount" value={formatMinor(request.amountMinor, request.currency)} />
               <Row
-                label="Kobo"
+                label="Reference given"
                 value={
-                  /^\d+$/.test(request.amountMinor ?? '') && isText(request.currency)
-                    ? `${request.amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} · ${request.currency}`
-                    : 'Not verified'
+                  isText(request.reference) && !/^FUND-|^DEFUND-/.test(request.reference)
+                    ? request.reference
+                    : 'None'
                 }
               />
               <Row
-                label="Agent float now → after posting"
-                value="Not shown — a projected figure would invite arithmetic that fees may change at execution"
-              />
-              <Row
-                label="Fees and commission"
-                value="Computed by the posting, not by this request"
-              />
-              <Row
-                label="Internal reference"
-                value={isText(request.reference) ? request.reference : 'None'}
-              />
-              <Row
                 label="Reason given"
-                value={isText(request.reason) ? request.reason : 'No reason recorded'}
+                value={isText(request.reason) ? request.reason : 'No reason was given'}
                 stacked
               />
               {isText(request.rejectionReason) ? (
-                <Row label="Rejection reason" value={request.rejectionReason} stacked />
+                <Row label="Why it was refused" value={request.rejectionReason} stacked />
               ) : rejected ? (
-                <Row label="Rejection reason" value="No rejection reason recorded" stacked />
+                <Row label="Why it was refused" value="No reason was given" stacked />
               ) : null}
             </dl>
           </section>
 
           <section className="mn-fdet__card">
-            <h3 className="mn-fdet__card-title">What the platform verified</h3>
+            <h3 className="mn-fdet__card-title">What we checked</h3>
             <ul className="mn-fdet__checks">
               {verification.map((line) => (
                 <li key={line.label} className={`mn-fdet__check mn-fdet__check--${line.state}`}>
@@ -349,10 +313,12 @@ export function AgentFundingDetail({
                 </li>
               ))}
             </ul>
-            <p className="mn-fdet__note">
-              The agent and the balance are checked again when the money moves. If anything has
-              changed, nothing is moved.
-            </p>
+            {executed || request.status === 'REJECTED' ? null : (
+              <p className="mn-fdet__note">
+                The agent and the balance are checked again when the money moves. If anything has
+                changed, nothing is moved.
+              </p>
+            )}
           </section>
         </div>
 
@@ -365,13 +331,15 @@ export function AgentFundingDetail({
               >
                 <span className="mn-fdet__step-n">1</span>
                 <span>
-                  <strong>Approve or reject</strong>
+                  <strong>Approve or refuse</strong>
                   <span className="mn-fdet__step-detail">
-                    {approved
-                      ? 'Saved. No money has moved yet.'
-                      : rejected
-                        ? 'Refused. No money moved.'
-                        : 'Your decision is saved. No money moves at this step.'}
+                    {executed
+                      ? 'Approved.'
+                      : approved
+                        ? 'Saved. No money has moved yet.'
+                        : rejected
+                          ? 'Refused. No money moved.'
+                          : 'Your decision is saved. No money moves at this step.'}
                   </span>
                 </span>
               </li>
@@ -381,18 +349,20 @@ export function AgentFundingDetail({
                   <strong>Move the money</strong>
                   <span className="mn-fdet__step-detail">
                     {executed
-                      ? 'Done. The payment record is attached.'
+                      ? 'Done. The money has moved.'
                       : approved
-                        ? 'Unlocked. A second, deliberate action you take on this request.'
-                        : 'Unlocks after step 1. A second, deliberate action you take on this request.'}
+                        ? 'You can do this now.'
+                        : 'You can do this after step 1.'}
                   </span>
                 </span>
               </li>
             </ol>
-            <p className="mn-fdet__note">
-              Approval expires {formatTimestamp(request.approvalExpiresAt)} —{' '}
-              {remaining(request.approvalExpiresAt, now)}. After that, a new request is needed.
-            </p>
+            {executed || request.status === 'REJECTED' ? null : (
+              <p className="mn-fdet__note">
+                Expires {formatTimestamp(request.approvalExpiresAt)} —{' '}
+                {remaining(request.approvalExpiresAt, now)}. After that, a new request is needed.
+              </p>
+            )}
           </section>
         </aside>
       </div>
@@ -416,6 +386,7 @@ export function remaining(expiresAt: string, now: number): string {
   const ms = at - now;
   if (ms <= 0) return 'window closed';
   const minutes = Math.floor(ms / 60_000);
+  if (minutes >= 120) return `${Math.floor(minutes / 60)} hours left`;
   if (minutes >= 1) return `${minutes} min left`;
   return `${Math.max(1, Math.ceil(ms / 1000))} s left`;
 }
@@ -428,8 +399,5 @@ function formatMinor(minor: string, currency: string): string {
 }
 
 function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return '—';
-  const at = Date.parse(value);
-  if (Number.isNaN(at)) return '—';
-  return new Date(at).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  return value ? lagosDateTime(value) : '—';
 }

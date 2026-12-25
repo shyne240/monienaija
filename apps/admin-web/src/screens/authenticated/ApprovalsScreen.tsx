@@ -431,37 +431,16 @@ const ApprovalsWorkspace: React.FC<{
                 agentId: targetAgentId,
                 idempotencyKey: idemKey,
                 requestId: selection?.requestId,
+                agentName: selection?.agentName,
                 revision: (prev?.revision ?? 0) + 1,
               }));
               return true;
             }}
+            onCloseRequest={() => {
+              if (mayChangeFundingTarget()) setSelectedInboxTarget(null);
+            }}
           />
-          {selectedInboxTarget && (
-            <div style={styles.fundingNote} data-testid="funding-inbox-selected-banner">
-              The request you chose is open below.{' '}
-              <button
-                type="button"
-                style={{
-                  marginLeft: 8,
-                  padding: '3px 8px',
-                  borderRadius: 4,
-                  border: '1px solid #93C5FD',
-                  background: '#FFFFFF',
-                  color: '#1E3A8A',
-                  cursor: 'pointer',
-                  fontSize: 11,
-                  fontWeight: 600,
-                }}
-                onClick={() => {
-                  if (mayChangeFundingTarget()) setSelectedInboxTarget(null);
-                }}
-              >
-                Close it
-              </button>
-            </div>
-          )}
-          <details open={Boolean(selectedInboxTarget)} className="approvals-agent-answer">
-            <summary>{selectedInboxTarget ? 'Your answer' : 'Open a request by its code'}</summary>
+          <div hidden={!selectedInboxTarget && !fundingReview} className="approvals-agent-answer">
             <AgentFundingPanel
               selectedInboxTarget={selectedInboxTarget}
               onFundingGuardChange={reportFundingGuard}
@@ -471,7 +450,7 @@ const ApprovalsWorkspace: React.FC<{
               onCheckerOutcome={() => setInboxRefreshTrigger((n) => n + 1)}
               onOpenJournal={onOpenJournal}
             />
-          </details>
+          </div>
         </section>
       )}
 

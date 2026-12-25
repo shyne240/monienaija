@@ -243,7 +243,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
       }
     } catch {
       setCopied(false);
-      setError('The one-time value could not be copied. Copy it manually before hiding it.');
+      setError('It could not be copied. Copy it by hand before you hide it.');
     }
   };
 
@@ -331,7 +331,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
       {credential && credential.agentId === agentId && (
         <div style={styles.secretCard} aria-label="Temporary password (shown once)">
           <div>
-            <strong>One-time temporary password</strong> (Agent{' '}
+            <strong>Temporary password (shown once)</strong> (Agent{' '}
             <code>{<RecordNumber value={credential.agentId} />}</code>)
           </div>
           <code style={styles.secret} data-testid="temporary-agent-password">
@@ -339,8 +339,8 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
           </code>
           <div>
             <strong>Number:</strong> <code>{<RecordNumber value={credential.credentialId} />}</code>{' '}
-            · <strong>Rotation required:</strong>{' '}
-            {credential.rotationRequired ? 'Yes (first login)' : 'No'}
+            · <strong>Must be changed:</strong>{' '}
+            {credential.rotationRequired ? 'Yes, when they first sign in' : 'No'}
           </div>
           <div>
             <strong>Expires:</strong>{' '}
@@ -356,7 +356,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
                 className="mn-agent-workspace__button"
                 onClick={() => void copySecret()}
               >
-                {copied ? 'Copied' : 'Copy one-time value'}
+                {copied ? 'Copied' : 'Copy'}
               </button>
             )}
             <button
@@ -367,7 +367,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
                 setCopied(false);
               }}
             >
-              Hide one-time value
+              Hide
             </button>
           </div>
         </div>

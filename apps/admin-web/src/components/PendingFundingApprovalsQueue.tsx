@@ -11,6 +11,7 @@ export interface PendingFundingQueueItem {
   approvalId: string;
   agentId: string;
   agentReference?: string | null;
+  agentBusinessName?: string | null;
   aggregatorId?: string | null;
   isAggregatorFunding?: boolean;
   direction: 'FUND' | 'DEFUND';
@@ -58,6 +59,7 @@ export interface AgentFundingInboxPage {
 }
 
 export interface FundingInboxSelection {
+  agentName?: string;
   agentId: string;
   idempotencyKey?: string;
   requestId: string;
@@ -89,6 +91,8 @@ export interface PendingFundingApprovalsQueueProps {
   loadInboxPage?: (query: AgentFundingInboxQuery) => Promise<AgentFundingInboxPage>;
   /** Legacy array loader compatibility for isolated component tests. */
   loadQueue?: () => Promise<PendingFundingQueueItem[]>;
+  /** Closing the open request also closes its answer. */
+  onCloseRequest?: () => void;
   onSelectRequest: (
     agentId: string,
     idempotencyKey?: string,
@@ -131,12 +135,13 @@ function formatMinor(value: string, currency: string): string {
  * it, and a countdown that went negative would suggest the opposite.
  */
 export function remainingWindow(expiresAt: string | null | undefined, now: number): string {
-  if (!expiresAt) return 'No expiry recorded';
+  if (!expiresAt) return 'No time limit recorded';
   const at = Date.parse(expiresAt);
-  if (Number.isNaN(at)) return 'Expiry unreadable';
+  if (Number.isNaN(at)) return 'The time limit could not be read';
   const ms = at - now;
   if (ms <= 0) return 'Expired';
   const minutes = Math.floor(ms / 60_000);
+  if (minutes >= 120) return `Expires in ${Math.floor(minutes / 60)} hours`;
   if (minutes >= 1) return `Expires in ${minutes} min`;
   return `Expires in ${Math.max(1, Math.ceil(ms / 1000))} s`;
 }
@@ -157,6 +162,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
   loadInboxPage,
   loadQueue,
   onSelectRequest,
+  onCloseRequest,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'REJECTED' | 'EXECUTED'>(
     'PENDING',
@@ -259,7 +265,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
         if (!valid()) return;
         setItems([]);
         const status = (err as { status?: number } | null)?.status;
-        const msg = err instanceof Error ? err.message : 'Failed to load global funding inbox.';
+        const msg = err instanceof Error ? err.message : 'The requests could not be loaded.';
         if (status === 403) {
           setItems([]);
           setTotal(0);
@@ -298,13 +304,32 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
     forbiddenMessage,
   ]);
 
+  /**
+   * After an answer the open request must show what happened, even when it no longer matches the
+   * list's filter, so it is read again on its own.
+   */
+  const openId = detailItem?.id ?? null;
+  useEffect(() => {
+    if (!openId || !refreshTrigger || !canReviewFunding || !canAccessGlobalInbox) return;
+    let live = true;
+    effectiveLoader({ page: 1, limit: 50 })
+      .then((res) => {
+        const fresh = res?.items?.find((row) => row.id === openId);
+        if (live && fresh) setDetailItem((cur) => (cur?.id === fresh.id ? fresh : cur));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [openId, refreshTrigger, canReviewFunding, canAccessGlobalInbox, effectiveLoader]);
+
   if (!canReviewFunding) return null;
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return (
     <section
-      aria-label="Global pending funding discovery queue"
+      aria-label="Agent money requests"
       className="mn-agent-workspace"
       data-testid="global-funding-inbox"
     >
@@ -343,7 +368,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
             <label className="mn-agent-workspace__field">
               Show
               <select
-                aria-label="Funding inbox status filter"
+                aria-label="Status"
                 value={statusFilter}
                 disabled={loading}
                 onChange={(e) => {
@@ -362,7 +387,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
             <label className="mn-agent-workspace__field">
               Kind
               <select
-                aria-label="Funding inbox direction filter"
+                aria-label="Added or taken back"
                 value={directionFilter}
                 disabled={loading}
                 onChange={(e) => {
@@ -380,7 +405,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
             <label className="mn-agent-workspace__field">
               Rows
               <select
-                aria-label="Funding inbox page size"
+                aria-label="How many to show"
                 value={String(limit)}
                 disabled={loading}
                 onChange={(e) => {
@@ -389,9 +414,9 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                 }}
                 className="mn-agent-workspace__input"
               >
-                <option value="10">10 per page</option>
-                <option value="20">20 per page</option>
-                <option value="50">50 per page</option>
+                <option value="10">10 a page</option>
+                <option value="20">20 a page</option>
+                <option value="50">50 a page</option>
               </select>
             </label>
           </div>
@@ -424,7 +449,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
               <div
                 className="mn-agent-workspace__scroll"
                 role="region"
-                aria-label="Funding instructions table"
+                aria-label="Agent money requests"
                 tabIndex={0}
               >
                 <table className="mn-agent-workspace__table">
@@ -469,7 +494,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                             */}
                             {item.agentReference ? (
                               <>
-                                <strong>{item.agentReference}</strong>
+                                <strong>{item.agentBusinessName ?? item.agentReference}</strong>
                               </>
                             ) : (
                               <>
@@ -520,24 +545,22 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                             <div style={styles.actionGroup}>
                               <button
                                 type="button"
-                                className="mn-agent-workspace__button"
-                                onClick={() =>
-                                  setDetailItem((cur) => (cur?.id === item.id ? null : item))
-                                }
-                              >
-                                {detailItem?.id === item.id ? 'Close' : 'See details'}
-                              </button>
-                              <button
-                                type="button"
                                 className="mn-agent-workspace__button mn-agent-workspace__button--primary"
-                                onClick={() =>
-                                  onSelectRequest(item.agentId, item.idempotencyKey, {
-                                    agentId: item.agentId,
-                                    idempotencyKey: item.idempotencyKey,
-                                    requestId: item.id,
-                                    approvalId: item.approvalId,
-                                  })
-                                }
+                                onClick={() => {
+                                  const opened = onSelectRequest(
+                                    item.agentId,
+                                    item.idempotencyKey,
+                                    {
+                                      agentId: item.agentId,
+                                      idempotencyKey: item.idempotencyKey,
+                                      requestId: item.id,
+                                      approvalId: item.approvalId,
+                                      agentName:
+                                        item.agentBusinessName ?? item.agentReference ?? undefined,
+                                    },
+                                  );
+                                  if (opened !== false) setDetailItem(item);
+                                }}
                               >
                                 {item.status === 'PENDING' ? 'Answer' : 'Open'}
                               </button>
@@ -586,9 +609,12 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
             <AgentFundingDetail
               now={now}
               callerPrincipalId={callerPrincipalId}
-              agentBusinessName={null}
+              agentBusinessName={detailItem.agentBusinessName ?? null}
               agentReference={detailItem.agentReference ?? null}
-              onBack={() => setDetailItem(null)}
+              onBack={() => {
+                setDetailItem(null);
+                onCloseRequest?.();
+              }}
               request={{
                 id: detailItem.id,
                 approvalId: detailItem.approvalId,

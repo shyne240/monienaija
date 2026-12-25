@@ -31,7 +31,7 @@ type UsageRow = Record<string, any>;
 type ReservationRow = Record<string, any>;
 
 const errorText = (err: any) =>
-  typeof err?.message === 'string' ? err.message : 'Request failed.';
+  typeof err?.message === 'string' ? err.message : 'It did not work.';
 
 const toPage = (value: any, page: number): Page<any> => {
   // A malformed page is an unverified read, never an empty/zero result.
@@ -51,13 +51,13 @@ const toPage = (value: any, page: number): Page<any> => {
 };
 
 const minor = (value: unknown): string => {
-  if (value === null || value === undefined || value === '') return 'Not reported';
+  if (value === null || value === undefined || value === '') return 'Not known';
   const n = Number(value);
-  return Number.isFinite(n) ? `${n.toLocaleString('en-NG')} kobo` : 'Not reported';
+  return Number.isFinite(n) ? `${n.toLocaleString('en-NG')} kobo` : 'Not known';
 };
 
 const text = (value: unknown): string =>
-  value === null || value === undefined || value === '' ? 'Not reported' : String(value);
+  value === null || value === undefined || value === '' ? 'Not known' : String(value);
 
 type LoadState<T> =
   { status: 'loading' } | { status: 'error'; message: string } | { status: 'ok'; data: Page<T> };
@@ -120,9 +120,9 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
 
   if (!canRead) {
     return (
-      <section aria-label="Usage and reservations" style={panel}>
+      <section aria-label="Limits used" style={panel}>
         <DeniedState
-          title="Usage and reservations are not available"
+          title="Your role cannot see this"
           description="Your role cannot see limits."
           requiredFunction="limit.view"
         />
@@ -131,47 +131,47 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
   }
 
   return (
-    <section aria-label="Usage and reservations" style={panel} data-testid="agent-usage-panel">
+    <section aria-label="Limits used" style={panel} data-testid="agent-usage-panel">
       <p style={eyebrow}>LIMITS USED</p>
-      <h3 style={heading}>Usage and reservations</h3>
+      <h3 style={heading}>Limits used</h3>
       <p style={muted}>
         What this agent has used, and what is on hold. It is not what they have left.
       </p>
 
-      <h4 style={subheading}>Recorded usage</h4>
+      <h4 style={subheading}>What they have used</h4>
       {usage.status === 'loading' ? (
         <div data-testid="agent-usage-loading">
-          <LoadingState label="Loading recorded usage…" rows={3} />
+          <LoadingState label="Loading…" rows={3} />
         </div>
       ) : usage.status === 'error' ? (
         <div data-testid="agent-usage-error">
           <ErrorState
-            title="Usage could not be read"
-            description={`${usage.message}. Missing values are not shown as zero.`}
+            title="This could not be read"
+            description={`${usage.message}. A missing figure is not zero.`}
             onRetry={() => void loadUsage(usagePage)}
-            retryLabel="Reload usage"
+            retryLabel="Try again"
           />
         </div>
       ) : usage.data.total === 0 ? (
         <div data-testid="agent-usage-empty">
           <EmptyState
-            title="No usage rows are recorded for this Agent."
-            description="This is a successful read with no records; it is not a zero balance."
+            title="This agent has not used any limit yet."
+            description=""
             appliedFilters={[`Agent: ${agentId}`]}
           />
         </div>
       ) : (
         <>
           <div style={tableWrap}>
-            <table style={table} aria-label="Recorded usage rows" data-testid="agent-usage-table">
+            <table style={table} aria-label="What they have used" data-testid="agent-usage-table">
               <thead>
                 <tr>
-                  <th>Profile</th>
-                  <th>Product</th>
+                  <th>Set of limits</th>
+                  <th>Service</th>
                   <th>Limit</th>
-                  <th>Window</th>
+                  <th>Period</th>
                   <th>Used</th>
-                  <th>Reserved</th>
+                  <th>On hold</th>
                 </tr>
               </thead>
               <tbody>
@@ -200,24 +200,24 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
         </>
       )}
 
-      <h4 style={subheading}>Reservations</h4>
+      <h4 style={subheading}>Money on hold</h4>
       {reservations.status === 'loading' ? (
         <div data-testid="agent-reservations-loading">
-          <LoadingState label="Loading reservations…" rows={3} />
+          <LoadingState label="Loading…" rows={3} />
         </div>
       ) : reservations.status === 'error' ? (
         <div data-testid="agent-reservations-error">
           <ErrorState
-            title="Reservations could not be read"
-            description={`${reservations.message}. Missing values are not shown as zero.`}
+            title="This could not be read"
+            description={`${reservations.message}. A missing figure is not zero.`}
             onRetry={() => void loadReservations(reservationPage)}
-            retryLabel="Reload reservations"
+            retryLabel="Try again"
           />
         </div>
       ) : reservations.data.total === 0 ? (
         <div data-testid="agent-reservations-empty">
           <EmptyState
-            title="No reservations are recorded for this Agent."
+            title="Nothing is on hold for this agent."
             description="Nothing is being held."
             appliedFilters={[`Agent: ${agentId}`]}
           />
@@ -225,14 +225,14 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
       ) : (
         <>
           <div style={tableWrap}>
-            <table style={table} aria-label="Reservations" data-testid="agent-reservations-table">
+            <table style={table} aria-label="Money on hold" data-testid="agent-reservations-table">
               <thead>
                 <tr>
                   <th>Status</th>
-                  <th>Product</th>
-                  <th>Window</th>
+                  <th>Service</th>
+                  <th>Period</th>
                   <th>Amount</th>
-                  <th>Reserved at</th>
+                  <th>On hold since</th>
                   <th>Check</th>
                 </tr>
               </thead>
@@ -253,7 +253,7 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
                           minutes. That alone does not prove a problem.
                         </span>
                       ) : (
-                        'Not flagged'
+                        'Fine'
                       )}
                     </td>
                   </tr>

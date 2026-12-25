@@ -613,8 +613,8 @@ export interface AgentNetworkScreenProps {
 }
 
 function formatMinor(minorRaw: string | undefined | null, currency?: string): string {
-  if (minorRaw === undefined || minorRaw === null) return 'Amount unavailable';
-  if (!currency) return `${formatMinorUnits(minorRaw, '').trim()} (currency unavailable)`;
+  if (minorRaw === undefined || minorRaw === null) return 'No amount';
+  if (!currency) return `${formatMinorUnits(minorRaw, '').trim()}`;
   if (currency !== 'NGN') return formatMinorUnits(minorRaw, currency);
   try {
     const minor = BigInt(minorRaw);
@@ -712,7 +712,7 @@ function EstateAggregatorField({
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
       />
-      <small>Checks an active relationship to this Agent; it does not change ownership.</small>
+      <small>The group head must already work with this agent.</small>
     </label>
   );
 }
@@ -737,6 +737,38 @@ const EMPTY_TERMINAL_FORM = {
   label: '',
   serialNumber: '',
 };
+
+/** Where an application is, and what happens next. */
+const APPLICATION_STEP: Record<string, [string, string]> = {
+  DRAFT: ['Not sent yet', 'It has not been sent for approval.'],
+  SUBMITTED: ['Waiting for approval', 'Someone other than the sender must decide.'],
+  UNDER_REVIEW: ['Being checked', 'Someone other than the sender must decide.'],
+  APPROVED: ['Approved', 'Approving does not start the agent. That is the next step.'],
+  REJECTED: ['Refused', 'The reason is kept with the application.'],
+};
+const ANSWER_WORDS: Record<string, string> = {
+  contactPersonName: 'Owner',
+  contactPhone: 'Phone number',
+  businessAddress: 'Shop address',
+  city: 'Town or city',
+  state: 'State',
+  kycDocumentReference: 'ID number',
+  cacNumber: 'CAC number',
+};
+/** The answers and papers on an application, one line each, never as raw data. */
+function applicationAnswers(entries: Array<[string, unknown]>): Array<[string, string]> {
+  return entries.flatMap(([key, value]): Array<[string, string]> => {
+    if (value && typeof value === 'object')
+      return Object.entries(value as Record<string, unknown>).map(([name, inner]) => [
+        plainWords(name),
+        typeof inner === 'object' ? 'Given' : String(inner),
+      ]);
+    const label =
+      ANSWER_WORDS[key] ??
+      key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase());
+    return [[label, String(value ?? '—')]];
+  });
+}
 
 export const AgentNetworkScreen: React.FC<AgentNetworkScreenProps> = (props) => {
   const { principal, sessionId } = useAuthStore();
@@ -1145,11 +1177,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       );
       if (request !== positionRequest.current || selectedAgentId.current !== agentId) return;
       if (!validAgentFinancialPosition(pos, agentId))
-        throw new Error('Financial position did not match the selected Agent.');
+        throw new Error('This money is for a different agent. Refresh.');
       setPosition(pos);
     } catch (e: any) {
       if (request === positionRequest.current && selectedAgentId.current === agentId)
-        setDetailError(e?.message || 'Failed to load financial position');
+        setDetailError(e?.message || 'The balance could not be loaded');
     }
   };
 
@@ -1171,7 +1203,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       )
         return;
       if (!readiness || readiness.agentId !== agentId || !Array.isArray(readiness.deniedServices))
-        throw new Error('Class readiness response could not be verified.');
+        throw new Error('The class could not be read.');
       setClassReadiness(readiness);
     } catch (e: any) {
       if (
@@ -1181,7 +1213,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       )
         return;
       setClassReadiness(null);
-      setClassReadinessError(e?.message || 'Unable to read Agent class readiness.');
+      setClassReadinessError(e?.message || 'The class could not be read.');
     }
   };
 
@@ -1198,7 +1230,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         !mountedRef.current
       )
         return;
-      if (!Array.isArray(rows)) throw new Error('Class history response could not be verified.');
+      if (!Array.isArray(rows)) throw new Error('The class history could not be read.');
       setClassHistory(rows);
     } catch (e: any) {
       if (
@@ -1208,7 +1240,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       )
         return;
       setClassHistory(null);
-      setClassHistoryError(e?.message || 'Unable to read Agent class history.');
+      setClassHistoryError(e?.message || 'The class history could not be read.');
     } finally {
       if (generation === classHistoryGeneration.current && mountedRef.current)
         setClassHistoryLoading(false);
@@ -1230,7 +1262,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       )
         return;
       if (!impact || impact.agentId !== agentId || impact.targetClass?.id !== targetClassId)
-        throw new Error('Impact preview did not match the selected Agent and class.');
+        throw new Error('This is for a different agent or class. Try again.');
       setClassImpact(impact);
     } catch (e: any) {
       if (
@@ -1240,7 +1272,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       )
         return;
       setClassImpact(null);
-      setClassImpactError(e?.message || 'Unable to preview the impact of this class change.');
+      setClassImpactError(e?.message || 'We could not show what would change.');
     } finally {
       if (generation === classImpactGeneration.current && mountedRef.current)
         setClassImpactLoading(false);
@@ -1254,7 +1286,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
    */
   const reclassifyAgent = async (agentId: string, targetClassId: string, reason: string) => {
     if (!canManageClasses) throw new Error('Your role does not include changing agent classes.');
-    if (selectedAgentId.current !== agentId) throw new Error('The inspected Agent has changed.');
+    if (selectedAgentId.current !== agentId) throw new Error('You have opened another agent.');
     const current = agents.find((row) => row.id === agentId) ?? selected;
     const result = await switchAgentClass(agentId, {
       targetClassId,
@@ -1264,7 +1296,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         : {}),
     });
     if (!mountedRef.current || selectedAgentId.current !== agentId)
-      throw new Error('The inspected Agent changed before the switch completed.');
+      throw new Error('You opened another agent before this finished.');
     if (!result || result.agentId !== agentId || result.currentClassId !== targetClassId)
       throw new Error('We could not confirm the new class. Refresh and check.');
     setSelected((row) =>
@@ -1378,7 +1410,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           fetched.id.toLowerCase() !== id.toLowerCase() ||
           !validAgentDetail(fetched, id)
         )
-          throw new Error('Agent detail did not match the requested Agent.');
+          throw new Error('This is not the agent you asked for.');
         setDetailLookup(null);
         // Use the current write/draft guards, not those captured when the request started.
         await openCurrentDetail.current(fetched);
@@ -1391,7 +1423,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               ? 'Your role cannot see this agent.'
               : e?.status === 404
                 ? 'Agent not found.'
-                : e?.message || 'Failed to open Agent details.',
+                : e?.message || 'The agent could not be opened.',
         });
       }
     })();
@@ -1458,7 +1490,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setAgents(res.data);
       setTotal(res.total);
     } catch (e: any) {
-      if (valid()) setError(e?.message || 'Failed to load agents');
+      if (valid()) setError(e?.message || 'The agents could not be loaded');
     } finally {
       if (valid()) setLoading(false);
     }
@@ -1490,7 +1522,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       const rows = Array.isArray(res) ? res : res?.data || [];
       setClassCatalog(Array.isArray(rows) ? rows : []);
     } catch (e: any) {
-      setClassCatalogError(e?.message || 'Failed to load Agent class catalog');
+      setClassCatalogError(e?.message || 'The agent classes could not be loaded');
     } finally {
       setClassCatalogLoading(false);
     }
@@ -1545,7 +1577,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             typeof (row as AgentApplicationRecord).agentClassId !== 'string',
         )
       )
-        throw new Error('Application queue response could not be verified.');
+        throw new Error('The applications could not be read.');
       if (!mountedRef.current || generation !== applicationsReadGeneration.current) return;
       setApplications(rows as AgentApplicationRecord[]);
       setApplicationsLoaded(true);
@@ -1557,7 +1589,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       if (!mountedRef.current || generation !== applicationsReadGeneration.current) return;
       setApplicationsLoaded(false);
       setApplicationsNeedRefresh(true);
-      setApplicationsError(e?.message || 'Failed to load Agent applications');
+      setApplicationsError(e?.message || 'The applications could not be loaded');
     } finally {
       if (mountedRef.current && generation === applicationsReadGeneration.current)
         setApplicationsLoading(false);
@@ -1630,7 +1662,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         !Number.isSafeInteger(fresh.version) ||
         (fresh.version ?? 0) < 1
       )
-        throw new Error('Draft details could not be verified. Refresh the queue before editing.');
+        throw new Error('This form could not be read. Refresh the list first.');
       setOnboardingUnconfirmed(false);
       setEditingDraftId(fresh.id);
       setEditingDraftRef(fresh.reference);
@@ -1640,8 +1672,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setApplicationForm(initial);
       setOnboardingOpen(true);
     } catch (e: any) {
-      if (mountedRef.current)
-        setApplicationsError(e?.message || 'Failed to open draft application for editing');
+      if (mountedRef.current) setApplicationsError(e?.message || 'The form could not be opened');
     } finally {
       applicationActionRef.current = false;
       if (mountedRef.current) setOnboardingBusy(false);
@@ -1687,50 +1718,50 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       ...Object.values(applicationForm.documentEvidence),
     ];
     if (textFields.some((value) => CONTROL_CHARACTER_PATTERN.test(value))) {
-      return 'Application fields must not contain control characters.';
+      return 'Type plain text only.';
     }
     if (!editingDraftId) {
       const ref = applicationForm.applicantReference.trim();
       if (ref.length < 3 || ref.length > 160) {
-        return 'Applicant reference is required (3–160 characters) and becomes the canonical Agent reference on approval.';
+        return 'The agent code needs at least 3 letters or numbers.';
       }
     }
     if (!applicationForm.agentClassId.trim() && !applicationForm.agentClassReference.trim()) {
-      return 'An active Agent Class selection (or class reference) is required.';
+      return 'Choose an agent class.';
     }
     if (
       applicationForm.contactEmail.trim() &&
       !SIMPLE_EMAIL_PATTERN.test(applicationForm.contactEmail.trim())
     ) {
-      return 'Contact email must be a valid email address.';
+      return 'Type a correct email address.';
     }
     if (mode === 'submit') {
       if (!applicationForm.businessName.trim()) {
-        return 'Business / trading name is required before submitting an application.';
+        return 'Type the business name.';
       }
       if (!applicationForm.contactEmail.trim()) {
-        return 'Contact email is required before submitting an application.';
+        return 'Type the email address.';
       }
       if (!applicationForm.contactPersonName.trim()) {
         return 'Enter the contact person’s name.';
       }
       if (!applicationForm.contactPhone.trim()) {
-        return 'Contact phone is required before submitting an application.';
+        return 'Type the phone number.';
       }
       if (!applicationForm.businessAddress.trim()) {
-        return 'Operating address is required before submitting an application.';
+        return 'Type the shop address.';
       }
       if (!applicationForm.kycDocumentReference.trim()) {
-        return 'Primary KYC / evidence reference is required before submitting an application.';
+        return 'Type the ID number.';
       }
       for (const infoKey of requiredInfoKeys) {
         if (!(applicationForm.classInformation[infoKey] || '').trim()) {
-          return `Class-required applicant information "${infoKey}" must be completed before submission.`;
+          return `Fill in “${infoKey}” before you send.`;
         }
       }
       for (const docKey of requiredDocKeys) {
         if (!(applicationForm.documentEvidence[docKey] || '').trim()) {
-          return `Class-required document evidence "${docKey}" must be provided before submission.`;
+          return `Add “${docKey}” before you send.`;
         }
       }
     }
@@ -1750,7 +1781,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         contactEmail: applicationForm.contactEmail || undefined,
         payload,
       });
-      if (!mountedRef.current) throw new Error('Workspace changed before draft was confirmed.');
+      if (!mountedRef.current) throw new Error('You moved to another page before this was saved.');
       setEditingDraftId(created.id);
       setEditingDraftRef(created.reference);
       setEditingDraftVersion(created.version);
@@ -1764,7 +1795,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       payload,
       expectedVersion: editingDraftVersion,
     });
-    if (!mountedRef.current) throw new Error('Workspace changed before draft was confirmed.');
+    if (!mountedRef.current) throw new Error('You moved to another page before this was saved.');
     setEditingDraftRef(updated.reference);
     setEditingDraftVersion(updated.version);
     return updated;
@@ -1793,9 +1824,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       const saved = await persistDraftInternal();
       if (!mountedRef.current) return;
       applicationBaseline.current = applicationForm;
-      setApplicationsMsg(
-        `Draft application ${saved.reference} saved${saved.version != null ? ` (v${saved.version})` : ''}.`,
-      );
+      setApplicationsMsg(`Saved.`);
       await loadApplications();
     } catch (e: any) {
       if (mountedRef.current) {
@@ -1844,9 +1873,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setEditingDraftRef(null);
       setEditingDraftVersion(undefined);
       setApplicationForm(EMPTY_APPLICATION_FORM);
-      setApplicationsMsg(
-        `Application ${submitted.reference || savedDraft.reference} submitted for review.`,
-      );
+      setApplicationsMsg('Sent. Another staff member must approve it.');
       await loadApplications();
     } catch (e: any) {
       if (mountedRef.current) {
@@ -1882,7 +1909,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     try {
       await submitAgentApplicationDraft(app.id, app.reference);
       if (!mountedRef.current) return;
-      setApplicationsMsg(`Draft application ${app.reference} submitted for review.`);
+      setApplicationsMsg('Sent. Another staff member must approve it.');
       await loadApplications();
     } catch (e: any) {
       if (mountedRef.current) {
@@ -2003,7 +2030,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setC2cHistoryState('failed');
       errors.push(
         c2cOutcome.status === 'rejected'
-          ? (c2cOutcome.reason as Error)?.message || 'Failed to load Cash-to-Cash history'
+          ? (c2cOutcome.reason as Error)?.message || 'Cash to Cash history could not be loaded'
           : 'Cash to Cash history could not be read.',
       );
     }
@@ -2018,7 +2045,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setWalletHistoryState('failed');
       errors.push(
         walletOutcome.status === 'rejected'
-          ? (walletOutcome.reason as Error)?.message || 'Failed to load wallet transfers'
+          ? (walletOutcome.reason as Error)?.message || 'The wallet transfers could not be loaded'
           : 'Wallet history could not be read.',
       );
     }
@@ -2064,7 +2091,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     setActionErr('');
     setActionMsg('');
     try {
-      const reasonText = lifecycleReason.trim() || `${plainWords(action)} via Admin Web`;
+      const reasonText = lifecycleReason.trim() || `Done by staff in Admin Web`;
       const payload = action === 'suspend' || action === 'terminate' ? { reason: reasonText } : {};
       const updated: any = await ApiClient.post(
         `/internal/admin/agents/${encodeURIComponent(id)}/${action}`,
@@ -2096,7 +2123,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       if (!mountedRef.current || selectedAgentId.current !== id) return;
       const status = typeof e?.status === 'number' ? e.status : undefined;
       if (status === 400 || status === 401 || status === 403 || status === 404 || status === 422) {
-        setActionErr(e?.message || `${plainWords(action)} was rejected.`);
+        setActionErr(e?.message || `${plainWords(action)} was refused.`);
       } else {
         setLifecycleUnconfirmed(true);
         setLifecycleReviewStatus(null);
@@ -2121,9 +2148,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       const fresh = await ApiClient.get<Agent>(`/internal/agents/${encodeURIComponent(id)}`);
       if (!mountedRef.current || selectedAgentId.current !== id) return;
       if (!validAgentRecord(fresh) || fresh.id !== id || fresh.reference !== selected.reference)
-        throw new Error(
-          'Agent review response did not match the selected Agent or a known status.',
-        );
+        throw new Error('The agent could not be read. Refresh.');
       setSelected((current) =>
         current && current.id === id
           ? {
@@ -2139,7 +2164,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setActionErr('');
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === id)
-        setActionErr(e?.message || 'Unable to load the Agent for review.');
+        setActionErr(e?.message || 'The agent could not be loaded.');
     } finally {
       lifecycleInFlight.current = false;
       if (mountedRef.current) setLifecycleReviewBusy(false);
@@ -2168,14 +2193,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       );
       if (!valid()) return;
       if (!view || view.agentId !== agentId)
-        throw new Error('Receiving number response did not match the selected Agent.');
+        throw new Error('This number is for a different agent. Refresh.');
       setReceivingInfo(view);
     } catch (e: any) {
       if (!valid()) return;
       if (e?.status === 403) {
         setReceivingNotEntitled(true);
       } else {
-        setReceivingError(e?.message || 'Failed to load receiving number');
+        setReceivingError(e?.message || 'The number could not be loaded');
       }
     } finally {
       if (valid()) setReceivingLoading(false);
@@ -2221,7 +2246,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       });
     } catch (e: any) {
       if (valid()) {
-        setOutletsError(e?.message || 'Failed to load outlets and terminals');
+        setOutletsError(e?.message || 'The outlets and POS could not be loaded');
         setOutletsLoaded(false);
       }
     } finally {
@@ -2241,7 +2266,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       mountedRef.current &&
       selectedAgentId.current === agentId &&
       generation === estateInspectionGeneration.current;
-    const label = kind === 'outlet' ? 'Outlet record details' : 'Terminal record details';
+    const label = kind === 'outlet' ? 'Outlet details' : 'POS details';
     const id = encodeURIComponent(row.id);
     setEstateInspection({ label });
     try {
@@ -2260,7 +2285,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           ) ||
           hasDuplicateEstateIdentity(assigned)
         )
-          throw new Error('Outlet and terminal details did not match the selected records.');
+          throw new Error('These details do not match what you opened. Refresh.');
         data = { kind, outlet, terminals: assigned };
       } else {
         const terminal = await ApiClient.get<TerminalRecord>(`/internal/terminals/${id}`);
@@ -2270,13 +2295,13 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           !('outletId' in row) ||
           terminal.outletId !== row.outletId
         )
-          throw new Error('Terminal details did not match the selected record.');
+          throw new Error('These details do not match what you opened. Refresh.');
         data = { kind, terminal };
       }
       if (valid()) setEstateInspection({ label, data });
     } catch (e: any) {
       if (valid())
-        setEstateInspection({ label, error: e?.message || 'Unable to load record details.' });
+        setEstateInspection({ label, error: e?.message || 'The details could not be loaded.' });
     }
   };
 
@@ -2287,7 +2312,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setOutletsError(
         `We could not confirm ${plainWords(operation)}. Refresh and check before you try again.${error?.message ? ` ${error.message}` : ''}`,
       );
-    } else setOutletsError(error?.message || `${plainWords(operation)} was rejected.`);
+    } else setOutletsError(error?.message || `${plainWords(operation)} was refused.`);
   };
 
   const createOutlet = async (event: React.FormEvent) => {
@@ -2311,11 +2336,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     const name = outletForm.name.trim();
     const code = outletForm.code.trim();
     if (reference.length < 3 || name.length < 2) {
-      setOutletsError('Outlet reference (min 3 chars) and name (min 2 chars) are required.');
+      setOutletsError('Type a reference (at least 3 letters) and a name.');
       return;
     }
     if (code && (code.length < 3 || code.length > 80)) {
-      setOutletsError('Outlet code must be 3–80 characters when provided.');
+      setOutletsError('The outlet code needs 3 to 80 letters.');
       return;
     }
     const aggregatorId = outletForm.aggregatorId.trim();
@@ -2358,11 +2383,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       )
         throw new Error('We could not confirm the outlet. Refresh and check.');
       setOutletForm(EMPTY_OUTLET_FORM);
-      setOutletsMsg(`Outlet ${reference} created.`);
+      setOutletsMsg(`Outlet ${reference} added.`);
       await loadOutletsAndTerminals(selected.id);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
-        outletFailure(e, 'Outlet creation');
+        outletFailure(e, 'Adding the outlet');
     } finally {
       outletWriteInFlight.current = false;
       if (mountedRef.current) setOutletBusy(false);
@@ -2374,7 +2399,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     if (editingOutletId === outlet.id && !editingTerminalId) return;
     if (
       (editingOutletId || editingTerminalId) &&
-      !window.confirm('Discard the current outlet or terminal editor before opening another?')
+      !window.confirm('Close what you are editing and open another?')
     )
       return;
     setEditingTerminalId(null);
@@ -2416,7 +2441,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     )
       return;
     if (editingOutletForm.name.trim().length < 2) {
-      setOutletsError('Outlet name must be at least 2 characters.');
+      setOutletsError('The outlet name needs at least 2 letters.');
       return;
     }
     outletWriteInFlight.current = true;
@@ -2455,11 +2480,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       )
         throw new Error('We could not confirm the outlet details. Refresh and check.');
       setEditingOutletId(null);
-      setOutletsMsg(`Outlet ${outlet.reference} metadata updated.`);
+      setOutletsMsg(`Outlet ${outlet.reference} saved.`);
       await loadOutletsAndTerminals(selected.id);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
-        outletFailure(e, 'Outlet metadata update');
+        outletFailure(e, 'Saving the outlet');
     } finally {
       outletWriteInFlight.current = false;
       if (mountedRef.current) setOutletBusy(false);
@@ -2496,7 +2521,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       return;
     if (
       action === 'terminate' &&
-      !window.confirm(`Terminate outlet ${current.reference}? This action cannot be undone.`)
+      !window.confirm(`Stop outlet ${current.reference} for good? This cannot be undone.`)
     )
       return;
     outletWriteInFlight.current = true;
@@ -2522,7 +2547,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.version !== current.version + 1
       )
         throw new Error('We could not confirm the outlet change. Refresh and check.');
-      setOutletsMsg(`Outlet ${plainWords(action)} succeeded.`);
+      setOutletsMsg(`Outlet ${plainWords(action)} done.`);
       await loadOutletsAndTerminals(selected.id);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
@@ -2554,15 +2579,15 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     const code = terminalForm.code.trim();
     const outletId = terminalForm.outletId.trim();
     if (reference.length < 3 || !outletId) {
-      setOutletsError('Terminal reference (min 3 chars) and an outlet selection are required.');
+      setOutletsError('Type a reference (at least 3 letters) and choose an outlet.');
       return;
     }
     if (!outlets.some((outlet) => outlet.id === outletId && outlet.status === 'ACTIVE')) {
-      setOutletsError('Select an active outlet assigned to this Agent.');
+      setOutletsError('Choose one of this agent’s working outlets.');
       return;
     }
     if (code && (code.length < 3 || code.length > 80)) {
-      setOutletsError('Terminal code must be 3–80 characters when provided.');
+      setOutletsError('The POS code needs 3 to 80 letters.');
       return;
     }
     const aggregatorId = terminalForm.aggregatorId.trim();
@@ -2606,11 +2631,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         label: '',
         serialNumber: '',
       }));
-      setOutletsMsg(`Terminal ${reference} created.`);
+      setOutletsMsg(`POS ${reference} added.`);
       await loadOutletsAndTerminals(selected.id);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
-        outletFailure(e, 'Terminal creation');
+        outletFailure(e, 'Adding the POS');
     } finally {
       outletWriteInFlight.current = false;
       if (mountedRef.current) setOutletBusy(false);
@@ -2622,7 +2647,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     if (editingTerminalId === terminal.id && !editingOutletId) return;
     if (
       (editingOutletId || editingTerminalId) &&
-      !window.confirm('Discard the current outlet or terminal editor before opening another?')
+      !window.confirm('Close what you are editing and open another?')
     )
       return;
     setEditingOutletId(null);
@@ -2687,11 +2712,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       )
         throw new Error('We could not confirm the POS details. Refresh and check.');
       setEditingTerminalId(null);
-      setOutletsMsg(`Terminal ${terminal.reference} metadata updated.`);
+      setOutletsMsg(`POS ${terminal.reference} saved.`);
       await loadOutletsAndTerminals(selected.id);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
-        outletFailure(e, 'Terminal metadata update');
+        outletFailure(e, 'Saving the POS');
     } finally {
       outletWriteInFlight.current = false;
       if (mountedRef.current) setOutletBusy(false);
@@ -2732,7 +2757,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       return;
     if (
       action === 'terminate' &&
-      !window.confirm(`Terminate terminal ${current.reference}? This action cannot be undone.`)
+      !window.confirm(`Stop POS ${current.reference} for good? This cannot be undone.`)
     )
       return;
     outletWriteInFlight.current = true;
@@ -2759,7 +2784,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.outletId !== current.outletId
       )
         throw new Error('We could not confirm the POS change. Refresh and check.');
-      setOutletsMsg(`Terminal ${plainWords(action)} succeeded.`);
+      setOutletsMsg(`POS ${plainWords(action)} done.`);
       await loadOutletsAndTerminals(selected.id);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
@@ -2813,7 +2838,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     } catch (e: any) {
       if (valid()) {
         setLimitsLoaded(false);
-        setLimitsError(e?.message || 'Failed to load agent limit assignments');
+        setLimitsError(e?.message || 'The agent’s limits could not be loaded');
       }
     } finally {
       if (valid()) setLimitsLoading(false);
@@ -2827,7 +2852,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setLimitsError(
         `We could not confirm ${plainWords(operation)}. Check the limits before you try again.${error?.message ? ` ${error.message}` : ''}`,
       );
-    } else setLimitsError(error?.message || `${plainWords(operation)} was rejected.`);
+    } else setLimitsError(error?.message || `${plainWords(operation)} was refused.`);
   };
 
   const assignAgentLimit = async (event: React.FormEvent) => {
@@ -2876,7 +2901,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       if (canViewLimitCatalog) await loadAgentLimits(selected.id, 1);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
-        limitFailure(e, 'Limit assignment');
+        limitFailure(e, 'Giving the limits');
     } finally {
       limitWriteInFlight.current = false;
       if (mountedRef.current) setLimitsBusy(false);
@@ -2925,7 +2950,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       await loadAgentLimits(selected.id, limitPage);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
-        limitFailure(e, 'Limit update');
+        limitFailure(e, 'Changing the limits');
     } finally {
       limitWriteInFlight.current = false;
       if (mountedRef.current) setLimitsBusy(false);
@@ -2947,14 +2972,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         typeof detail.reference !== 'string' ||
         typeof detail.status !== 'string'
       )
-        throw new Error('Application details could not be verified.');
+        throw new Error('The application could not be read.');
       inspectedIdRef.current = detail.id;
       setInspectedApplication(detail);
     } catch (e: any) {
       if (mountedRef.current) {
         inspectedIdRef.current = null;
         setInspectedApplication(null);
-        setApplicationsError(e?.message || 'Failed to load application details');
+        setApplicationsError(e?.message || 'The application could not be loaded');
       }
     } finally {
       if (mountedRef.current) setInspectAppLoading(false);
@@ -2979,7 +3004,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     )
       return;
     if (action === 'reject' && !(rejectReasons[app.id] || '').trim()) {
-      setApplicationsError('A rejection reason is required before rejecting an application.');
+      setApplicationsError('Say why you refuse.');
       return;
     }
     /*
@@ -2989,7 +3014,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
      */
     if (app.selfSubmitted === true && (action === 'approve' || action === 'reject')) {
       setApplicationsError(
-        'Separation of duties: you submitted this application, so you cannot approve or reject it. ' +
+        'You sent this application, so someone else has to decide it.' +
           'Someone else has to decide it.',
       );
       return;
@@ -3021,9 +3046,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           agentId: activated.id,
           reference: activated.reference,
         });
-        setApplicationsMsg(
-          `Application ${app.reference} activated as Agent ${activated.reference}.`,
-        );
+        setApplicationsMsg(`Agent ${activated.reference} can now work.`);
         await Promise.all([loadApplications(), refreshDirectory.current()]);
       } else if (action === 'reject') {
         const rejected = await ApiClient.post<AgentApplicationRecord>(
@@ -3036,7 +3059,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         if (!rejected || rejected.id !== app.id || rejected.status !== 'REJECTED')
           throw new Error('We could not confirm the refusal. Refresh and check.');
         setRejectReasons((cur) => ({ ...cur, [app.id]: '' }));
-        setApplicationsMsg(`Application ${app.reference} rejected.`);
+        setApplicationsMsg(`Refused.`);
         await loadApplications();
       } else {
         const receipt = await ApiClient.post<AgentApplicationRecord>(
@@ -3049,11 +3072,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           receipt.status !== (action === 'review' ? 'UNDER_REVIEW' : 'APPROVED')
         )
           throw new Error('We could not confirm the decision. Refresh and check.');
-        setApplicationsMsg(
-          action === 'review'
-            ? `Application ${app.reference} marked under review.`
-            : `Application ${app.reference} approved.`,
-        );
+        setApplicationsMsg(action === 'review' ? `Marked as being checked.` : `Approved.`);
         await loadApplications();
       }
     } catch (e: any) {
@@ -3122,8 +3141,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         {canManageFunding ? (
           <header className="agent-network-header">
             <div>
-              <p className="agent-network-eyebrow">FINANCE OPERATIONS</p>
-              <h2>Agent funding and defunding</h2>
+              <p className="agent-network-eyebrow">FINANCE</p>
+              <h2>Add or take back agent money</h2>
               <p>
                 Ask for money to be added to an agent, or taken back. Your role does not include
                 agents’ own details.
@@ -3132,8 +3151,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           </header>
         ) : (
           <div style={denied} data-testid="agent-directory-not-entitled">
-            <strong>Your role cannot see:</strong> Agent directory and Agent receiving-number lookup
-            require <code>agents</code>. Your roles: {principal?.roles.join(', ')}
+            <strong>Your role cannot see:</strong> To see agents and their numbers, your role needs{' '}
+            <code>agents</code>. Your roles: {principal?.roles.join(', ')}
           </div>
         )}
         {canManageFunding && (
@@ -3155,7 +3174,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       style={detailLookup.error ? errBox : loadingBox}
       role={detailLookup.error ? 'alert' : 'status'}
     >
-      {detailLookup.error || 'Loading Agent details…'}{' '}
+      {detailLookup.error || 'Loading agent…'}{' '}
       {detailLookup.error && (
         <button
           type="button"
@@ -3163,7 +3182,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           disabled={agentBusy}
           onClick={() => findAgentDetail(detailLookup.id)}
         >
-          Retry opening Agent
+          Try again
         </button>
       )}
     </div>
@@ -3187,7 +3206,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         title={view === 'applications' ? 'Agent applications' : 'Agents'}
         description={
           view === 'applications'
-            ? 'Check each new agent, then approve or reject. A second person must approve.'
+            ? 'Check each new agent, then approve or refuse. A second person must approve.'
             : 'Find an agent by business name, phone number or agent code.'
         }
         actions={
@@ -3233,7 +3252,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
 
       {selected && (
         <section
-          aria-label="Agent workspace"
+          aria-label="Agent"
           className="agent-network-workspace"
           data-testid="agent-record-workspace"
         >
@@ -3257,24 +3276,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   data-testid="open-agent-support-tickets"
                   onClick={() => onNavigateToSupportTickets(selected.id)}
                 >
-                  Support tickets
+                  Support cases
                 </button>
               )}
               {canManageFunding && (
-                <button
-                  type="button"
-                  style={smallBtn}
-                  onClick={() => {
-                    if (fundingTargetAgentId !== selected.id && mayChangeFundingTarget()) {
-                      setFundingTargetAgentId(selected.id);
-                      setFundingTargetIdentity({
-                        reference: selected.reference,
-                        businessName: selected.businessName?.trim() ? selected.businessName : null,
-                      });
-                    }
-                  }}
-                >
-                  Target in funding
+                <button type="button" style={smallBtn} onClick={() => setRecordTab('funding')}>
+                  Add money
                 </button>
               )}
               <button
@@ -3283,17 +3290,17 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 disabled={agentBusy || detailGuard || !!(detailLookup && !detailLookup.error)}
                 onClick={() => findAgentDetail(selected.id)}
               >
-                Refresh agent record
+                Refresh
               </button>
               <button type="button" disabled={detailBusy} onClick={closeDetail} style={smallBtn}>
-                Back to directory
+                All agents
               </button>
             </div>
           </div>
           <div className="agent-network-drawer__body" style={drawerBody}>
             <div
               role="tablist"
-              aria-label="Agent record sections"
+              aria-label="Agent pages"
               className="agent-record-tabs"
               data-testid="agent-record-tabs"
               onKeyDown={(event) => {
@@ -3404,7 +3411,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 }
                 onClick={() => setRecordTab('funding')}
               >
-                Funding
+                Money
               </button>
               <button
                 type="button"
@@ -3421,7 +3428,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 }
                 onClick={() => setRecordTab('access')}
               >
-                Access & support
+                Sign-in and support
               </button>
             </div>
             <div
@@ -3446,7 +3453,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               this record; a value that has not loaded is named as not loaded, never shown as
               zero, so "balance not read" can never be mistaken for "wallet empty".
             */}
-                <div className="agent-record-summary" aria-label="Agent record summary">
+                <div className="agent-record-summary" aria-label="Agent at a glance">
                   <div className="agent-record-summary__card">
                     <span className="agent-record-summary__label">Wallet balance</span>
                     {position ? (
@@ -3471,9 +3478,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     </strong>
                     <span className="agent-record-summary__hint">
                       {selected.status === 'ACTIVE'
-                        ? 'May operate within its assigned services'
+                        ? 'Can work'
                         : selected.status === 'SUSPENDED'
-                          ? 'Operational services blocked; receiving number retained'
+                          ? 'Blocked. Their number is kept'
                           : 'What can be done depends on the status'}
                     </span>
                   </div>
@@ -3483,21 +3490,19 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       {(() => {
                         const matched = classCatalog.find((c) => c.id === selected.agentClassId);
                         if (matched) return matched.name;
-                        if (selected.agentClassId) return 'Class name unavailable';
+                        if (selected.agentClassId) return 'Class name not known';
                         return 'None assigned';
                       })()}
                     </strong>
                     <span className="agent-record-summary__hint">
-                      {selected.agentClassId
-                        ? 'From their class'
-                        : 'No class is in force for this Agent'}
+                      {selected.agentClassId ? 'From their class' : 'No class'}
                     </span>
                   </div>
                 </div>
                 {classCatalogError ? (
                   <div style={errBox} role="status" data-testid="agent-class-catalog-error">
-                    Agent classes could not be loaded: {classCatalogError} Class names and target
-                    choices may be incomplete.
+                    Agent classes could not be loaded: {classCatalogError} Some class names may be
+                    missing.
                   </div>
                 ) : null}
                 <div>
@@ -3507,7 +3512,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     return matched
                       ? matched.name
                       : selected.agentClassId
-                        ? 'Class name unavailable'
+                        ? 'Class name not known'
                         : 'None assigned';
                   })()}{' '}
                   <button
@@ -3519,7 +3524,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     {classCatalogLoading
                       ? 'Loading classes…'
                       : classCatalog.length > 0
-                        ? 'Refresh class catalog'
+                        ? 'Refresh classes'
                         : 'Find the class name'}
                   </button>
                 </div>
@@ -3561,8 +3566,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 </details>
                 {classReadinessError ? (
                   <div style={errBox} role="alert" data-testid="agent-class-readiness-error">
-                    Class readiness could not be read: {classReadinessError} Nothing is assumed to
-                    be permitted.
+                    The class could not be read: {classReadinessError} We do not assume anything is
+                    allowed.
                   </div>
                 ) : null}
                 <AgentClassAssignmentPanel
@@ -3604,7 +3609,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       {classHistoryLoading
                         ? 'Loading…'
                         : classHistory === null
-                          ? 'Load class history'
+                          ? 'Show class history'
                           : 'Refresh class history'}
                     </button>
                   </div>
@@ -3657,30 +3662,22 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               >
                 {position ? (
                   <div style={card}>
-                    <strong>
-                      Financial Position ({position.currency || 'currency unavailable'} from our
-                      records)
-                    </strong>
                     <div>
-                      Wallet:{' '}
-                      {position.walletExists ? (
-                        <code>{<RecordNumber value={position.walletId} />}</code>
-                      ) : (
-                        'none'
-                      )}
-                      {position.status ? ` (${position.status})` : ''} — Balance:{' '}
+                      {position.walletExists === false ? 'This agent has no wallet yet. ' : ''}
+                      Balance:{' '}
                       <strong>{formatMinor(position.balanceMinor, position.currency)}</strong>
-                      {position.availableBalanceMinor !== undefined && (
-                        <>
-                          {' '}
-                          · Available:{' '}
-                          {formatMinor(position.availableBalanceMinor, position.currency)}
-                        </>
-                      )}
+                      {position.availableBalanceMinor !== undefined &&
+                        position.availableBalanceMinor !== position.balanceMinor && (
+                          <>
+                            {' '}
+                            · Can use:{' '}
+                            {formatMinor(position.availableBalanceMinor, position.currency)}
+                          </>
+                        )}
                     </div>
                   </div>
                 ) : !detailError ? (
-                  <div style={loadingBox}>Loading position…</div>
+                  <div style={loadingBox}>Loading balance…</div>
                 ) : null}
               </div>
               <div
@@ -3693,7 +3690,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               >
                 <div style={card}>
                   <div style={sectionHead}>
-                    <strong>Agent Receiving Number</strong>
+                    <strong>Agent’s number</strong>
                     <button
                       type="button"
                       style={smallBtn}
@@ -3704,7 +3701,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         ? 'Your role cannot see this'
                         : receivingLoading
                           ? 'Loading…'
-                          : 'Load receiving number'}
+                          : 'Show the number'}
                     </button>
                   </div>
                   {(!canViewReceivingNumber || receivingNotEntitled) && (
@@ -3722,8 +3719,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       data-testid="receiving-number-not-entitled"
                     >
                       <strong>Your role cannot see:</strong> Your role cannot see this agent’s
-                      number (<code>staff</code>, <code>SERVICE</code>, or <code>PRIVILEGED</code>)
-                      with <code>agents</code>. Forbidden requests are not retried.
+                      number (<code>staff</code>, <code>Service</code>, or <code>Owner</code>) with{' '}
+                      <code>agents</code>.
                     </div>
                   )}
                   {receivingError && (
@@ -3733,7 +3730,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   )}
                   {canViewReceivingNumber && !receivingNotEntitled && receivingInfo && (
                     <div style={{ marginTop: 6 }}>
-                      Number: <strong>{receivingInfo.receivingNumber ?? 'Not allocated'}</strong> ·
+                      Number: <strong>{receivingInfo.receivingNumber ?? 'No number yet'}</strong> ·
                       Status:{' '}
                       <span style={badge(receivingInfo.status)}>
                         {plainWords(receivingInfo.status)}
@@ -3754,7 +3751,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   <div style={card}>
                     <strong>Block, stop or restart</strong>
                     <p style={{ ...smallMuted, marginTop: 4, marginBottom: 8 }}>
-                      <strong>Consequences:</strong> Blocking stops the agent from working but keeps
+                      <strong>What happens:</strong> Blocking stops the agent from working but keeps
                       their number. Stopping is for good and their number stops working. Money left
                       in their account is never moved by itself.
                     </p>
@@ -3798,7 +3795,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             onClick={() => void doLifecycle('suspend', selected.id)}
                             style={warnBtn}
                           >
-                            Suspend
+                            Block
                           </button>
                         )}
                         {canTerminate && (
@@ -3821,7 +3818,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             onClick={() => void doLifecycle('terminate', selected.id)}
                             style={dangerBtn}
                           >
-                            Terminate
+                            Stop for good
                           </button>
                         )}
                         {canReactivate && (
@@ -3844,7 +3841,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             onClick={() => void doLifecycle('reactivate', selected.id)}
                             style={successBtn}
                           >
-                            Reactivate
+                            Unblock
                           </button>
                         )}
                         {canActivate && (
@@ -3867,7 +3864,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             onClick={() => void doLifecycle('activate', selected.id)}
                             style={successBtn}
                           >
-                            Activate
+                            Start
                           </button>
                         )}
                       </div>
@@ -3895,11 +3892,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         disabled={lifecycleBusy || lifecycleReviewBusy}
                         onClick={() => void reviewLifecycle()}
                       >
-                        {lifecycleReviewBusy ? 'Loading Agent…' : 'Refresh Agent for review'}
+                        {lifecycleReviewBusy ? 'Loading agent…' : 'Refresh this agent'}
                       </button>
                       {lifecycleReviewStatus && (
                         <>
-                          <span>Reviewed Agent status: {plainWords(lifecycleReviewStatus)}</span>
+                          <span>Status now: {plainWords(lifecycleReviewStatus)}</span>
                           <button
                             type="button"
                             style={smallBtn}
@@ -3955,19 +3952,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 }
                 data-record-tab-panel="outlets"
               >
-                <section
-                  style={card}
-                  className="agent-sites"
-                  aria-label="Agent outlets and terminals"
-                >
+                <section style={card} className="agent-sites" aria-label="Outlets and POS">
                   <div className="agent-sites__heading">
                     <div>
-                      <p className="agent-network-eyebrow">NETWORK INFRASTRUCTURE</p>
-                      <h3>Outlets &amp; terminals</h3>
+                      <p className="agent-network-eyebrow">SHOPS AND POS</p>
+                      <h3>Outlets and POS</h3>
                       <p>
-                        Review locations and their devices for this Agent. Changes to a parent do
-                        not automatically change its existing children. Reactivation requires an
-                        active Agent and, for a terminal, an active assigned outlet.
+                        The shops this agent works from, and the POS machines in them. Blocking an
+                        outlet does not block its POS machines.
                       </p>
                     </div>
                     <button
@@ -3976,11 +3968,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       disabled={outletsLoading || outletBusy}
                       onClick={() => {
                         if (!outletUnconfirmed && (editingOutletId || editingTerminalId)) {
-                          if (
-                            !window.confirm(
-                              'Refreshing closes the current metadata editor and discards its changes. Continue?',
-                            )
-                          )
+                          if (!window.confirm('Refreshing closes what you are editing. Go on?'))
                             return;
                           setEditingOutletId(null);
                           setEditingTerminalId(null);
@@ -3991,14 +3979,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       {outletsLoading
                         ? 'Loading…'
                         : outletsLoaded
-                          ? 'Refresh outlets & terminals'
-                          : 'Load outlets & terminals'}
+                          ? 'Refresh outlets and POS'
+                          : 'Show outlets and POS'}
                     </button>
                   </div>
                   {outletUnconfirmed && (
                     <div style={boundaryBox} role="status">
-                      <strong>Outlet and terminal review required.</strong> The last change may have
-                      gone through. Refresh both lists and check before you try again.
+                      <strong>Check outlets and POS first.</strong> The last change may have gone
+                      through. Refresh both lists and check before you try again.
                       {outletReviewReady && (
                         <button
                           type="button"
@@ -4007,7 +3995,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             if (
                               (editingOutletId || editingTerminalId) &&
                               !window.confirm(
-                                'Acknowledge review and discard the prior metadata editor? Copy any needed changes first; start a fresh editor from the refreshed record.',
+                                'Have you checked? Copy anything you need first, because the form will close.',
                               )
                             )
                               return;
@@ -4049,12 +4037,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   )}
                   {!outletsLoaded && !outletsLoading && !outletsError && (
                     <p className="agent-sites__notice">
-                      Load the current records to review locations, devices and available actions.
+                      Press the button to see the outlets and POS.
                     </p>
                   )}
                   {outletsLoading && (
                     <p role="status" className="agent-sites__notice">
-                      Loading outlet and terminal records…
+                      Loading outlets and POS…
                     </p>
                   )}
                   {outletsLoaded && (
@@ -4064,13 +4052,13 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           <div style={actionRow}>
                             <h4>{estateInspection.label}</h4>
                             <button type="button" style={smallBtn} onClick={closeEstateInspection}>
-                              Close record details
+                              Close
                             </button>
                           </div>
                           {estateInspection.error ? (
                             <p role="alert">{estateInspection.error}</p>
                           ) : !estateInspection.data ? (
-                            <p role="status">Loading record details…</p>
+                            <p role="status">Loading details…</p>
                           ) : estateInspection.data.kind === 'outlet' ? (
                             <>
                               <p>
@@ -4085,9 +4073,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 </code>{' '}
                                 · Version {estateInspection.data.outlet.version}
                               </p>
-                              <strong>Assigned terminals</strong>
+                              <strong>POS in this outlet</strong>
                               {estateInspection.data.terminals.length === 0 ? (
-                                <p>No terminals assigned to this outlet.</p>
+                                <p>No POS in this outlet.</p>
                               ) : (
                                 <ul>
                                   {estateInspection.data.terminals.map((terminal) => (
@@ -4120,15 +4108,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             </>
                           )}
                           <p style={smallMuted}>
-                            Status is administrative; it does not indicate device connectivity or
-                            payment readiness.
+                            This is our own record. It does not show if the machine is switched on.
                           </p>
                         </section>
                       )}
-                      <section className="agent-sites__group" aria-label="Outlet records">
+                      <section className="agent-sites__group" aria-label="Outlets">
                         <div className="agent-sites__group-heading">
                           <div>
-                            <p className="agent-network-eyebrow">LOCATIONS</p>
+                            <p className="agent-network-eyebrow">SHOPS</p>
                             <h4>Outlets</h4>
                           </div>
                           <span>
@@ -4136,7 +4123,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           </span>
                         </div>
                         {outlets.length === 0 ? (
-                          <div style={smallMuted}>No outlets registered for this Agent.</div>
+                          <div style={smallMuted}>This agent has no outlets yet.</div>
                         ) : (
                           <ul style={compactList}>
                             {outlets.map((outlet) => (
@@ -4200,7 +4187,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                           }
                                           onClick={() => startEditOutlet(outlet)}
                                         >
-                                          Edit outlet
+                                          Change
                                         </button>
                                       )}
                                       <button
@@ -4218,7 +4205,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         }
                                         onClick={() => void doOutletLifecycle(outlet.id, 'suspend')}
                                       >
-                                        Suspend outlet
+                                        Block
                                       </button>
                                       <button
                                         type="button"
@@ -4238,7 +4225,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                           void doOutletLifecycle(outlet.id, 'reactivate')
                                         }
                                       >
-                                        Reactivate outlet
+                                        Unblock
                                       </button>
                                       <button
                                         type="button"
@@ -4257,7 +4244,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                           void doOutletLifecycle(outlet.id, 'terminate')
                                         }
                                       >
-                                        Terminate outlet
+                                        Stop for good
                                       </button>
                                     </span>
                                   )}
@@ -4267,12 +4254,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   <form
                                     onSubmit={(e) => void saveOutletMetadata(e, outlet)}
                                     className="agent-sites__editor"
-                                    aria-label={`Edit outlet ${outlet.reference}`}
+                                    aria-label={`Change outlet ${outlet.reference}`}
                                   >
                                     <label className="agent-sites__field">
                                       <span>Name</span>
                                       <input
-                                        aria-label={`Edit outlet name for ${outlet.reference}`}
+                                        aria-label={`Name of outlet ${outlet.reference}`}
                                         placeholder="Outlet name"
                                         value={editingOutletForm.name}
                                         onChange={(e) =>
@@ -4292,10 +4279,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       />
                                     </label>
                                     <label className="agent-sites__field">
-                                      <span>Display name</span>
+                                      <span>Name customers see</span>
                                       <input
-                                        aria-label={`Edit outlet display name for ${outlet.reference}`}
-                                        placeholder="Display name"
+                                        aria-label={`Name customers see for ${outlet.reference}`}
+                                        placeholder="Name customers see"
                                         value={editingOutletForm.displayName}
                                         onChange={(e) =>
                                           setEditingOutletForm((c) => ({
@@ -4316,7 +4303,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     <label className="agent-sites__field">
                                       <span>Address</span>
                                       <input
-                                        aria-label={`Edit outlet address for ${outlet.reference}`}
+                                        aria-label={`Address of ${outlet.reference}`}
                                         placeholder="Street address"
                                         value={editingOutletForm.addressLine}
                                         onChange={(e) =>
@@ -4338,7 +4325,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     <label className="agent-sites__field">
                                       <span>City</span>
                                       <input
-                                        aria-label={`Edit outlet city for ${outlet.reference}`}
+                                        aria-label={`City of ${outlet.reference}`}
                                         placeholder="City"
                                         value={editingOutletForm.city}
                                         onChange={(e) =>
@@ -4360,7 +4347,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     <label className="agent-sites__field">
                                       <span>State</span>
                                       <input
-                                        aria-label={`Edit outlet state for ${outlet.reference}`}
+                                        aria-label={`State of ${outlet.reference}`}
                                         placeholder="State"
                                         value={editingOutletForm.state}
                                         onChange={(e) =>
@@ -4382,7 +4369,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     <label className="agent-sites__field">
                                       <span>Country</span>
                                       <input
-                                        aria-label={`Edit outlet country for ${outlet.reference}`}
+                                        aria-label={`Country of ${outlet.reference}`}
                                         placeholder="Country"
                                         value={editingOutletForm.country}
                                         onChange={(e) =>
@@ -4413,7 +4400,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         lifecycleUnconfirmed
                                       }
                                     >
-                                      Save outlet changes
+                                      Save
                                     </button>
                                     <button
                                       type="button"
@@ -4427,7 +4414,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         lifecycleUnconfirmed
                                       }
                                       onClick={() => {
-                                        if (window.confirm('Discard outlet metadata changes?'))
+                                        if (window.confirm('Clear your changes?'))
                                           setEditingOutletId(null);
                                       }}
                                     >
@@ -4441,18 +4428,18 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         )}
                       </section>
 
-                      <section className="agent-sites__group" aria-label="Terminal records">
+                      <section className="agent-sites__group" aria-label="POS">
                         <div className="agent-sites__group-heading">
                           <div>
-                            <p className="agent-network-eyebrow">DEVICES</p>
-                            <h4>Terminals</h4>
+                            <p className="agent-network-eyebrow">POS</p>
+                            <h4>POS</h4>
                           </div>
                           <span>
                             {terminals.length} {terminals.length === 1 ? 'record' : 'records'}
                           </span>
                         </div>
                         {terminals.length === 0 ? (
-                          <div style={smallMuted}>No terminals registered for this Agent.</div>
+                          <div style={smallMuted}>This agent has no POS yet.</div>
                         ) : (
                           <ul style={compactList}>
                             {terminals.map((terminal) => (
@@ -4519,7 +4506,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                           }
                                           onClick={() => startEditTerminal(terminal)}
                                         >
-                                          Edit terminal
+                                          Change
                                         </button>
                                       )}
                                       <button
@@ -4539,7 +4526,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                           void doTerminalLifecycle(terminal.id, 'suspend')
                                         }
                                       >
-                                        Suspend terminal
+                                        Block
                                       </button>
                                       <button
                                         type="button"
@@ -4562,7 +4549,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                           void doTerminalLifecycle(terminal.id, 'reactivate')
                                         }
                                       >
-                                        Reactivate terminal
+                                        Unblock
                                       </button>
                                       <button
                                         type="button"
@@ -4581,7 +4568,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                           void doTerminalLifecycle(terminal.id, 'terminate')
                                         }
                                       >
-                                        Terminate terminal
+                                        Stop for good
                                       </button>
                                     </span>
                                   )}
@@ -4591,12 +4578,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   <form
                                     onSubmit={(e) => void saveTerminalMetadata(e, terminal)}
                                     className="agent-sites__editor"
-                                    aria-label={`Edit terminal ${terminal.reference}`}
+                                    aria-label={`Change POS ${terminal.reference}`}
                                   >
                                     <label className="agent-sites__field">
                                       <span>Label</span>
                                       <input
-                                        aria-label={`Edit terminal label for ${terminal.reference}`}
+                                        aria-label={`Name of POS ${terminal.reference}`}
                                         placeholder="Label"
                                         value={editingTerminalForm.label}
                                         onChange={(e) =>
@@ -4618,7 +4605,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     <label className="agent-sites__field">
                                       <span>Serial number</span>
                                       <input
-                                        aria-label={`Edit terminal serial number for ${terminal.reference}`}
+                                        aria-label={`Serial number of POS ${terminal.reference}`}
                                         placeholder="Serial number"
                                         value={editingTerminalForm.serialNumber}
                                         onChange={(e) =>
@@ -4649,7 +4636,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         lifecycleUnconfirmed
                                       }
                                     >
-                                      Save terminal changes
+                                      Save
                                     </button>
                                     <button
                                       type="button"
@@ -4663,7 +4650,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         lifecycleUnconfirmed
                                       }
                                       onClick={() => {
-                                        if (window.confirm('Discard terminal metadata changes?'))
+                                        if (window.confirm('Clear your changes?'))
                                           setEditingTerminalId(null);
                                       }}
                                     >
@@ -4685,22 +4672,19 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       {canManageOutletsTerminals &&
                         (selected.status !== 'ACTIVE' ? (
                           <div style={smallMuted}>
-                            Outlet and terminal creation requires an ACTIVE Agent.
+                            The agent must be active before you add an outlet or POS.
                           </div>
                         ) : (
                           <div className="agent-sites__creation">
                             <form
                               onSubmit={createOutlet}
                               className="agent-sites__form"
-                              aria-label="Create outlet form"
+                              aria-label="Add an outlet"
                             >
                               <div className="agent-sites__form-heading">
-                                <p className="agent-network-eyebrow">NEW LOCATION</p>
-                                <h4>Create an outlet</h4>
-                                <p>
-                                  Reference and name are required. Country defaults to NG when left
-                                  blank.
-                                </p>
+                                <p className="agent-network-eyebrow">NEW OUTLET</p>
+                                <h4>Add an outlet</h4>
+                                <p>Type a reference and a name.</p>
                               </div>
                               <div className="agent-sites__fields">
                                 <EstateAggregatorField
@@ -4722,7 +4706,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   <span>Reference (required)</span>
                                   <input
                                     aria-label="Outlet reference"
-                                    placeholder="Outlet ref (e.g. OUT-ABJ-01)"
+                                    placeholder="For example OUT-ABJ-01"
                                     value={outletForm.reference}
                                     onChange={(e) =>
                                       setOutletForm((c) => ({ ...c, reference: e.target.value }))
@@ -4757,10 +4741,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   />
                                 </label>
                                 <label className="agent-sites__field">
-                                  <span>Display name (optional)</span>
+                                  <span>Name customers see (optional)</span>
                                   <input
-                                    aria-label="Outlet display name"
-                                    placeholder="Display name (optional)"
+                                    aria-label="Name customers see"
+                                    placeholder="Name customers see (optional)"
                                     value={outletForm.displayName}
                                     onChange={(e) =>
                                       setOutletForm((c) => ({ ...c, displayName: e.target.value }))
@@ -4797,10 +4781,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   />
                                 </label>
                                 <label className="agent-sites__field">
-                                  <span>Address line (optional)</span>
+                                  <span>Address (optional)</span>
                                   <input
-                                    aria-label="Outlet address line"
-                                    placeholder="Address line (optional)"
+                                    aria-label="Address"
+                                    placeholder="Address (optional)"
                                     value={outletForm.addressLine}
                                     onChange={(e) =>
                                       setOutletForm((c) => ({ ...c, addressLine: e.target.value }))
@@ -4819,7 +4803,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 <label className="agent-sites__field">
                                   <span>City (optional)</span>
                                   <input
-                                    aria-label="Outlet city"
+                                    aria-label="City"
                                     placeholder="City (optional)"
                                     value={outletForm.city}
                                     onChange={(e) =>
@@ -4839,7 +4823,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 <label className="agent-sites__field">
                                   <span>State (optional)</span>
                                   <input
-                                    aria-label="Outlet state"
+                                    aria-label="State"
                                     placeholder="State (optional)"
                                     value={outletForm.state}
                                     onChange={(e) =>
@@ -4859,8 +4843,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 <label className="agent-sites__field">
                                   <span>Country (optional)</span>
                                   <input
-                                    aria-label="Outlet country"
-                                    placeholder="Country (optional, e.g. NG)"
+                                    aria-label="Country"
+                                    placeholder="NG"
                                     value={outletForm.country}
                                     onChange={(e) =>
                                       setOutletForm((c) => ({ ...c, country: e.target.value }))
@@ -4891,7 +4875,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     Boolean(editingOutletId || editingTerminalId)
                                   }
                                 >
-                                  Create outlet
+                                  Add outlet
                                 </button>
                                 <button
                                   type="button"
@@ -4906,33 +4890,30 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     !Object.values(outletForm).some((value) => value.trim())
                                   }
                                   onClick={() => {
-                                    if (window.confirm('Discard the unsaved outlet entry?'))
+                                    if (window.confirm('Clear what you typed?'))
                                       setOutletForm(EMPTY_OUTLET_FORM);
                                   }}
                                 >
-                                  Clear outlet entry
+                                  Clear
                                 </button>
                               </div>
                             </form>
 
                             {activeOutlets.length === 0 && (
                               <p className="agent-sites__notice">
-                                Create an active outlet before adding a terminal.
+                                Add an outlet before you add a POS.
                               </p>
                             )}
                             {activeOutlets.length > 0 && (
                               <form
                                 onSubmit={createTerminal}
                                 className="agent-sites__form"
-                                aria-label="Create terminal form"
+                                aria-label="Add a POS"
                               >
                                 <div className="agent-sites__form-heading">
-                                  <p className="agent-network-eyebrow">NEW DEVICE</p>
-                                  <h4>Create a terminal</h4>
-                                  <p>
-                                    Reference and an active parent outlet are required. A later
-                                    outlet status change does not cascade.
-                                  </p>
+                                  <p className="agent-network-eyebrow">NEW POS</p>
+                                  <h4>Add a POS</h4>
+                                  <p>Type a reference and choose the outlet it is in.</p>
                                 </div>
                                 <div className="agent-sites__fields">
                                   <EstateAggregatorField
@@ -4953,8 +4934,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   <label className="agent-sites__field">
                                     <span>Reference (required)</span>
                                     <input
-                                      aria-label="Terminal reference"
-                                      placeholder="Terminal ref (e.g. TRM-001)"
+                                      aria-label="POS reference"
+                                      placeholder="For example POS-001"
                                       value={terminalForm.reference}
                                       onChange={(e) =>
                                         setTerminalForm((c) => ({
@@ -4975,8 +4956,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   <label className="agent-sites__field">
                                     <span>Code (optional)</span>
                                     <input
-                                      aria-label="Terminal code"
-                                      placeholder="Terminal code (optional)"
+                                      aria-label="POS code"
+                                      placeholder="POS code (optional)"
                                       value={terminalForm.code}
                                       onChange={(e) =>
                                         setTerminalForm((c) => ({ ...c, code: e.target.value }))
@@ -4993,9 +4974,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     />
                                   </label>
                                   <label className="agent-sites__field">
-                                    <span>Parent outlet (required)</span>
+                                    <span>Outlet (required)</span>
                                     <select
-                                      aria-label="Terminal outlet"
+                                      aria-label="Outlet of the POS"
                                       value={terminalForm.outletId}
                                       onChange={(e) =>
                                         setTerminalForm((c) => ({ ...c, outletId: e.target.value }))
@@ -5009,7 +4990,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         lifecycleUnconfirmed
                                       }
                                     >
-                                      <option value="">Select an active outlet</option>
+                                      <option value="">Choose an outlet</option>
                                       {activeOutlets.map((o) => (
                                         <option key={o.id} value={o.id}>
                                           {o.reference} ({plainWords(o.status)})
@@ -5020,7 +5001,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   <label className="agent-sites__field">
                                     <span>Label (optional)</span>
                                     <input
-                                      aria-label="Terminal label"
+                                      aria-label="POS name"
                                       placeholder="Label (optional)"
                                       value={terminalForm.label}
                                       onChange={(e) =>
@@ -5040,7 +5021,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   <label className="agent-sites__field">
                                     <span>Serial number (optional)</span>
                                     <input
-                                      aria-label="Terminal serial number"
+                                      aria-label="POS serial number"
                                       placeholder="Serial number (optional)"
                                       value={terminalForm.serialNumber}
                                       onChange={(e) =>
@@ -5075,7 +5056,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       Boolean(editingOutletId || editingTerminalId)
                                     }
                                   >
-                                    Create terminal
+                                    Add POS
                                   </button>
                                   <button
                                     type="button"
@@ -5092,14 +5073,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       )
                                     }
                                     onClick={() => {
-                                      if (window.confirm('Discard the unsaved terminal entry?'))
+                                      if (window.confirm('Clear what you typed?'))
                                         setTerminalForm((cur) => ({
                                           ...EMPTY_TERMINAL_FORM,
                                           outletId: cur.outletId,
                                         }));
                                     }}
                                   >
-                                    Clear terminal entry
+                                    Clear
                                   </button>
                                 </div>
                               </form>
@@ -5160,7 +5141,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             <thead>
                               <tr>
                                 <th scope="col">Service</th>
-                                <th scope="col">Class capability</th>
+                                <th scope="col">About services</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -5186,12 +5167,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       })()}
                     </div>
                     <aside className="agent-services__aside">
-                      <h4>Class assignment is separate</h4>
-                      <p>
-                        Post-activation reclassification remains unavailable where V1 policy blocks
-                        it. Limit usage and reservations are read in the limit assignments section,
-                        not here.
-                      </p>
+                      <h4>Change the class to change these</h4>
+                      <p>To change what this agent can do, change their class.</p>
                     </aside>
                   </div>
                 </section>
@@ -5200,15 +5177,15 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   <section
                     style={card}
                     className="agent-sites agent-limits"
-                    aria-label="Agent limit assignments"
+                    aria-label="This agent’s limits"
                   >
                     <div className="agent-sites__heading">
                       <div>
-                        <p className="agent-network-eyebrow">RISK CONTROLS</p>
-                        <h3>Agent limit assignments</h3>
+                        <p className="agent-network-eyebrow">LIMITS</p>
+                        <h3>This agent’s limits</h3>
                         <p>
-                          Review profile assignments for this Agent or submit a new profile code.
-                          Assignment status is not a usage or reservation balance.
+                          The limits given to this agent. To see how much they have used, look under
+                          Limits used.
                         </p>
                       </div>
                       {canViewLimitCatalog && (
@@ -5223,24 +5200,24 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           {limitsLoading
                             ? 'Loading…'
                             : limitsLoaded
-                              ? 'Refresh agent limits'
-                              : 'Load agent limits'}
+                              ? 'Refresh limits'
+                              : 'Show limits'}
                         </button>
                       )}
                     </div>
                     {!canViewLimitCatalog && canAssignLimit && (
                       <div style={boundaryBox} role="note" data-testid="agent-limits-view-required">
-                        Your role can <code>give limits</code> without <code>see limits</code>.
-                        Reading existing per-Agent limit assignments requires{' '}
-                        <code>see limits</code>; you can still give limits below.
+                        Your role can <code>give limits</code> without <code>see limits</code>. To
+                        see limits already given, your role needs <code>see limits</code>; you can
+                        still give limits below.
                       </div>
                     )}
                     {limitUnconfirmed && (
                       <div style={boundaryBox} role="status">
-                        <strong>Limit assignment review required.</strong> The change may have gone
-                        through. Check the limits before you try again.{' '}
+                        <strong>Check the limits first.</strong> The change may have gone through.
+                        Check the limits before you try again.{' '}
                         {canViewLimitCatalog
-                          ? 'Refresh the list; pages not displayed may contain other assignments.'
+                          ? 'Refresh the list and look at every page.'
                           : 'Your role cannot see limits already given. Ask someone who can.'}{' '}
                         Check before you try again.
                         {(!canViewLimitCatalog || limitReviewReady) && (
@@ -5269,32 +5246,29 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       </div>
                     )}
                     {canViewLimitCatalog && !limitsLoaded && !limitsLoading && !limitsError && (
-                      <p className="agent-sites__notice">
-                        Load assignments to review current records.
-                      </p>
+                      <p className="agent-sites__notice">Press the button to see the limits.</p>
                     )}
                     {limitsLoading && (
                       <p className="agent-sites__notice" role="status">
-                        Loading assignments…
+                        Loading limits…
                       </p>
                     )}
                     {canViewLimitCatalog && limitsLoaded && (
                       <section
                         className="agent-sites__group agent-limits__records"
-                        aria-label="Agent assignment records"
+                        aria-label="This agent’s limits"
                       >
                         <div className="agent-sites__group-heading">
                           <div>
-                            <p className="agent-network-eyebrow">ASSIGNMENTS</p>
-                            <h4>Current page</h4>
+                            <p className="agent-network-eyebrow">LIMITS GIVEN</p>
+                            <h4>This page</h4>
                           </div>
                         </div>
                         <p style={smallMuted}>
-                          Page {limitPage} · {limitTotal} total assignments. A page alone does not
-                          establish that an assignment is absent.
+                          Page {limitPage} · {limitTotal} in all. Look at every page.
                         </p>
                         {agentLimits.length === 0 ? (
-                          <div style={smallMuted}>No limit assignments on this page.</div>
+                          <div style={smallMuted}>No limits here.</div>
                         ) : (
                           <ul style={compactList}>
                             {agentLimits.map((item) => (
@@ -5321,7 +5295,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     }
                                     onClick={() => void toggleAgentLimit(item)}
                                   >
-                                    {item.isActive ? 'Deactivate limit' : 'Activate limit'}
+                                    {item.isActive ? 'Switch off' : 'Switch on'}
                                   </button>
                                 )}
                               </li>
@@ -5335,7 +5309,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             disabled={limitsBusy || limitsLoading || limitPage <= 1}
                             onClick={() => void loadAgentLimits(selected.id, limitPage - 1)}
                           >
-                            Previous limit page
+                            Previous page
                           </button>
                           <button
                             type="button"
@@ -5343,7 +5317,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             disabled={limitsBusy || limitsLoading || !limitHasNext}
                             onClick={() => void loadAgentLimits(selected.id, limitPage + 1)}
                           >
-                            Next limit page
+                            Next page
                           </button>
                         </div>
                       </section>
@@ -5353,17 +5327,17 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       <form
                         onSubmit={assignAgentLimit}
                         className="agent-sites__form agent-limits__form"
-                        aria-label="Assign agent limit form"
+                        aria-label="Give limits"
                       >
                         <div className="agent-sites__form-heading">
-                          <p className="agent-network-eyebrow">NEW ASSIGNMENT</p>
-                          <h4>Assign a profile</h4>
+                          <p className="agent-network-eyebrow">GIVE LIMITS</p>
+                          <h4>Give this agent limits</h4>
                           <p>Choose a set of limits for this agent.</p>
                         </div>
                         <div className="agent-sites__fields">
                           {canViewLimitCatalog && limitCatalogLoaded && limitCatalog.length > 0 && (
                             <label className="agent-sites__field">
-                              <span>Choose a loaded profile (optional)</span>
+                              <span>Choose from the list</span>
                               <select
                                 aria-label="Choose a set of limits"
                                 value={
@@ -5383,7 +5357,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   lifecycleUnconfirmed
                                 }
                               >
-                                <option value="">Choose catalog profile…</option>
+                                <option value="">Choose a set of limits…</option>
                                 {limitCatalog.map((profile) => (
                                   <option key={profile.code} value={profile.code}>
                                     {plainWords(profile.code)}
@@ -5394,7 +5368,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             </label>
                           )}
                           <label className="agent-sites__field">
-                            <span>Profile code (required)</span>
+                            <span>Set of limits (required)</span>
                             <input
                               aria-label="Set of limits"
                               placeholder="Set of limits"
@@ -5422,10 +5396,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               }
                             >
                               {limitCatalogLoading
-                                ? 'Loading catalog…'
+                                ? 'Loading limits…'
                                 : limitCatalogLoaded
-                                  ? 'Refresh limit catalog'
-                                  : 'Load limit catalog'}
+                                  ? 'Refresh the list'
+                                  : 'Show the list'}
                             </button>
                           )}
                           <button
@@ -5456,7 +5430,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 setNewLimitProfileCode('');
                             }}
                           >
-                            Clear limit entry
+                            Clear
                           </button>
                         </div>
                         {limitCatalogError && (
@@ -5467,8 +5441,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         {limitCatalogLoaded && (
                           <div className="agent-limits__catalog-page" aria-label="Pages of limits">
                             <p>
-                              Page {limitCatalogPage} · {limitCatalogTotal} total profiles.
-                              Selection is limited to this page; entered codes remain in the field.
+                              Page {limitCatalogPage} · {limitCatalogTotal} in all.
                             </p>
                             <div className="agent-sites__actions">
                               <button
@@ -5504,9 +5477,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 data-record-tab-panel="activity"
               >
                 {canViewTransactions && (
-                  <section style={card} aria-label="Agent transaction and Cash-to-Cash visibility">
+                  <section style={card} aria-label="Transactions and Cash to Cash">
                     <div style={sectionHead}>
-                      <strong>Agent Transaction &amp; Cash-to-Cash Visibility</strong>
+                      <strong>Transactions and Cash to Cash</strong>
                       <button
                         type="button"
                         style={smallBtn}
@@ -5516,8 +5489,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         {agentHistoryLoading
                           ? 'Loading…'
                           : agentHistoryLoaded
-                            ? 'Refresh Agent transactions'
-                            : 'Load Agent transactions'}
+                            ? 'Refresh transactions'
+                            : 'Show transactions'}
                       </button>
                     </div>
                     {agentHistoryError && (
@@ -5530,15 +5503,15 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}
                       >
                         <div>
-                          <strong>Wallet transfers · first page (up to 10)</strong>
+                          <strong>Latest wallet transfers (up to 10)</strong>
                           {walletHistoryState === 'unavailable' ? (
                             <div style={smallMuted}>
-                              Wallet position is unavailable; wallet transfers could not be queried.
+                              The wallet could not be read, so transfers cannot be shown.
                             </div>
                           ) : walletHistoryState === 'no-wallet' ? (
                             <div style={smallMuted}>This agent has no naira wallet.</div>
                           ) : walletHistoryState === 'failed' ? (
-                            <div style={smallMuted}>Wallet transfers are unavailable.</div>
+                            <div style={smallMuted}>The wallet transfers could not be loaded.</div>
                           ) : walletTransfers.length === 0 ? (
                             <div style={smallMuted}>No wallet transfers here.</div>
                           ) : (
@@ -5558,9 +5531,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         </div>
 
                         <div>
-                          <strong>Cash-to-Cash transfers · first page (up to 10)</strong>
+                          <strong>Latest Cash to Cash transfers (up to 10)</strong>
                           {c2cHistoryState === 'failed' ? (
-                            <div style={smallMuted}>Cash-to-Cash transfers are unavailable.</div>
+                            <div style={smallMuted}>
+                              Cash to Cash transfers could not be loaded.
+                            </div>
                           ) : agentC2CRows.length === 0 ? (
                             <div style={smallMuted}>No Cash to Cash transfers here.</div>
                           ) : (
@@ -5585,7 +5560,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 )}
 
                 {(canViewUnifiedHistory || unifiedHistoryRestricted) && (
-                  <section style={card} aria-label="Unified Agent history section">
+                  <section style={card} aria-label="All transactions">
                     <AgentUnifiedHistoryPanel
                       agentId={selected.id}
                       canViewAgent={canView && isOperatorOrPrivilegedWorkforce}
@@ -5723,14 +5698,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             />
           ) : error ? (
             <div style={errBox} role="alert" data-testid="agent-directory-stale">
-              {error} The agent rows below are the last confirmed read and may be out of date.
+              {error} These may be old.
             </div>
           ) : null}
           {loading && agents.length === 0 ? (
             <LoadingState label="Loading agents…" rows={6} />
           ) : loading ? (
             <div style={loadingBox} role="status" aria-live="polite">
-              Refreshing agent records — the rows below are the last confirmed read.
+              Refreshing. These may be old.
             </div>
           ) : null}
           {!loading && !error && agents.length === 0 ? (
@@ -5794,7 +5769,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           // The technical ID stays in diagnostics, never in the class column.
                           return (
                             <span>
-                              <span style={muted}>Class details unavailable</span>
+                              <span style={muted}>Class not shown</span>
                               <details style={muted}>
                                 <summary>More details</summary>
                                 <code data-testid={`agent-class-id-${a.id}`}>
@@ -5815,7 +5790,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           onClick={() => void openDetail(a)}
                           style={smallBtn}
                         >
-                          Open Agent
+                          Open agent
                         </button>
                       </td>
                     </tr>
@@ -5851,7 +5826,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         <section
           id="agent-applications"
           className="agent-network-section"
-          aria-label="Agent applications governance"
+          aria-label="Agent applications"
         >
           <div style={sectionHead}>
             <div>
@@ -5870,7 +5845,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   <option value="SUBMITTED">Waiting for review</option>
                   <option value="UNDER_REVIEW">Being reviewed</option>
                   <option value="APPROVED">Approved</option>
-                  <option value="REJECTED">Rejected</option>
+                  <option value="REJECTED">Refused</option>
                 </select>
               )}
               <button
@@ -6102,8 +6077,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       Approve
                                     </button>
                                     <input
-                                      aria-label={`Rejection reason for ${app.reference}`}
-                                      placeholder="Reason, if rejecting"
+                                      aria-label={`Why you refuse ${app.reference}`}
+                                      placeholder="Reason, if you refuse"
                                       value={rejectReasons[app.id] || ''}
                                       onChange={(e) =>
                                         setRejectReasons((cur) => ({
@@ -6120,7 +6095,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       disabled={busy || !(rejectReasons[app.id] || '').trim()}
                                       onClick={() => void handleApplicationAction(app, 'reject')}
                                     >
-                                      Reject
+                                      Refuse
                                     </button>
                                   </>
                                 )}
@@ -6146,7 +6121,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       disabled={busy}
                                       onClick={() => void handleApplicationAction(app, 'activate')}
                                     >
-                                      Activate
+                                      Start
                                     </button>
                                   </>
                                 )}
@@ -6187,13 +6162,6 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               const reasonText = (rejectReasons[app.id] || '').trim();
               const payloadEntries = app.payload ? Object.entries(app.payload) : [];
               const detailClass = classCatalog.find((c) => c.id === app.agentClassId);
-              const authorityText: Record<string, string> = {
-                DRAFT: 'Not yet submitted. Submit the saved draft for review.',
-                SUBMITTED: 'Waiting for someone else to decide.',
-                UNDER_REVIEW: 'Being checked. Someone other than the sender must decide.',
-                APPROVED: 'Approved. Activation is a separate step and creates the Agent.',
-                REJECTED: 'Rejected. The rejection reason is recorded on the application.',
-              };
               /*
                * Approval creates a PENDING Agent linked to the application; activation moves it to
                * ACTIVE. The detail projection does not carry the linked status, so take it from the
@@ -6212,10 +6180,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 <section
                   style={{ ...card, marginTop: 12 }}
                   data-testid="inspected-agent-application"
-                  aria-label={`Review Agent application ${app.reference}`}
+                  aria-label={`Application ${app.reference}`}
                 >
                   <div style={sectionHead}>
-                    <strong>Review Agent application</strong>
+                    <strong>Agent application</strong>
                     <button
                       type="button"
                       style={smallBtn}
@@ -6224,291 +6192,171 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         setInspectedApplication(null);
                       }}
                     >
-                      Close detail
+                      Close
                     </button>
                   </div>
-                  <div className="agent-review-body" data-testid="application-review-detail">
-                    <div className="agent-review-main">
-                      <h4 className="agent-review-title">Application · {app.reference}</h4>
-                      <dl className="agent-review-facts">
-                        <div>
-                          <dt>Business</dt>
-                          <dd>{app.businessName || '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>Applicant</dt>
-                          <dd>{app.applicantReference}</dd>
-                        </div>
-                        <div>
-                          <dt>New class</dt>
-                          <dd>
-                            {detailClass ? (
-                              `${detailClass.name} (${detailClass.code})`
-                            ) : (
-                              <code>{<RecordNumber value={app.agentClassId} />}</code>
-                            )}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Contact email</dt>
-                          <dd>{app.contactEmail || '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>Status</dt>
-                          <dd>
-                            <span style={badge(app.status)}>{plainWords(app.status)}</span>
-                          </dd>
-                        </div>
-                      </dl>
-
-                      {canDecide && (
-                        <div className="agent-review-decision">
-                          <label htmlFor="agent-review-reason">
-                            <strong>Rejection reason</strong>
-                          </label>
-                          <input
-                            id="agent-review-reason"
-                            aria-label={`Rejection reason for ${app.reference}`}
-                            placeholder="Required to reject. Not recorded on approve."
-                            value={rejectReasons[app.id] || ''}
-                            onChange={(e) =>
-                              setRejectReasons((cur) => ({ ...cur, [app.id]: e.target.value }))
-                            }
-                            style={inlineInput}
-                            disabled={panelBusy}
-                          />
-                          {selfSubmittedHere && (
-                            <p style={smallMuted} data-testid="application-sod-blocked">
-                              You sent this application, so someone else has to decide it.
-                            </p>
+                  <div data-testid="application-review-detail">
+                    <h4 className="agent-review-title">{app.businessName || 'New agent'}</h4>
+                    <dl className="agent-review-facts">
+                      <div>
+                        <dt>Status</dt>
+                        <dd>
+                          <span style={badge(app.status)}>
+                            {APPLICATION_STEP[app.status]?.[0] ?? plainWords(app.status)}
+                          </span>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Agent code</dt>
+                        <dd>{app.applicantReference}</dd>
+                      </div>
+                      <div>
+                        <dt>Class</dt>
+                        <dd>
+                          {detailClass ? (
+                            detailClass.name
+                          ) : (
+                            <RecordNumber value={app.agentClassId} />
                           )}
-                          <div style={actionRow}>
-                            {canReview && (
-                              <button
-                                type="button"
-                                style={smallBtn}
-                                disabled={panelBusy}
-                                onClick={() => void handleApplicationAction(app, 'review')}
-                              >
-                                Mark under review
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              style={successBtn}
-                              disabled={panelBusy || selfSubmittedHere}
-                              aria-disabled={selfSubmittedHere}
-                              onClick={() => void handleApplicationAction(app, 'approve')}
-                            >
-                              Approve application
-                            </button>
-                            <button
-                              type="button"
-                              style={dangerBtn}
-                              disabled={panelBusy || selfSubmittedHere || !reasonText}
-                              aria-disabled={selfSubmittedHere}
-                              onClick={() => void handleApplicationAction(app, 'reject')}
-                            >
-                              Reject application
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Email</dt>
+                        <dd>{app.contactEmail || '—'}</dd>
+                      </div>
+                    </dl>
+                    {payloadEntries.length > 0 && (
+                      <section aria-label="What they gave us">
+                        <h5>What they gave us</h5>
+                        <dl className="agent-review-facts" data-testid="application-evidence-list">
+                          {applicationAnswers(payloadEntries).map(([label, value]) => (
+                            <div key={label}>
+                              <dt>{label}</dt>
+                              <dd>{value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </section>
+                    )}
+                    <p style={smallMuted}>{APPLICATION_STEP[app.status]?.[1] ?? ''}</p>
 
-                      {activatable && (
-                        <div className="agent-review-callout" role="note">
-                          <strong>Approval is not activation</strong>
-                          <p>
-                            The applicant does not become an operational Agent merely because the
-                            review was approved. Activation is a separate, permitted step below.
+                    {canDecide && (
+                      <div className="agent-review-decision">
+                        <label htmlFor="agent-review-reason">
+                          <strong>Why you refuse</strong>
+                        </label>
+                        <input
+                          id="agent-review-reason"
+                          aria-label={`Why you refuse ${app.businessName || app.reference}`}
+                          placeholder="Needed only if you refuse"
+                          value={rejectReasons[app.id] || ''}
+                          onChange={(e) =>
+                            setRejectReasons((cur) => ({ ...cur, [app.id]: e.target.value }))
+                          }
+                          style={inlineInput}
+                          disabled={panelBusy}
+                        />
+                        {selfSubmittedHere && (
+                          <p style={smallMuted} data-testid="application-sod-blocked">
+                            You sent this application, so someone else has to decide it.
                           </p>
-                        </div>
-                      )}
-
-                      <section
-                        className="agent-activation-body"
-                        aria-label="Activation review"
-                        data-testid="application-activation-review"
-                      >
-                        <div className="agent-activation-main">
-                          <h5>Approved application · activate</h5>
-                          {!activatable && !linkedToAgent && (
-                            <p style={smallMuted} data-testid="activation-not-available">
-                              Activation is not available until the application is APPROVED. It is
-                              currently {plainWords(app.status)}.
-                            </p>
-                          )}
-                          {activatable && (
-                            <>
-                              <dl className="agent-review-facts">
-                                <div>
-                                  <dt>Application</dt>
-                                  <dd>{app.reference}</dd>
-                                </div>
-                                <div>
-                                  <dt>Business</dt>
-                                  <dd>{app.businessName || '—'}</dd>
-                                </div>
-                                <div>
-                                  <dt>Approved class</dt>
-                                  <dd>
-                                    {detailClass ? (
-                                      detailClass.name
-                                    ) : (
-                                      <RecordNumber value={app.agentClassId} />
-                                    )}
-                                  </dd>
-                                </div>
-                                <div>
-                                  <dt>Linked Agent</dt>
-                                  <dd>
-                                    {app.agentId ? (
-                                      <>
-                                        <code>{<RecordNumber value={app.agentId} />}</code> ·
-                                        PENDING
-                                      </>
-                                    ) : (
-                                      'Created on activation'
-                                    )}
-                                  </dd>
-                                </div>
-                                <div>
-                                  <dt>State</dt>
-                                  <dd>
-                                    <span style={badge('APPROVED')}>Approved</span>
-                                  </dd>
-                                </div>
-                              </dl>
-                              <div className="agent-review-callout" role="note">
-                                <strong>Activation creates the operational result</strong>
-                                <p>
-                                  Use the real activation response. An expired or changed
-                                  application cannot be silently substituted.
-                                </p>
-                              </div>
-                              <AgentOnboardingPreActivationPanel
-                                agentClassId={app.agentClassId}
-                                agentClass={
-                                  detailClass
-                                    ? {
-                                        id: detailClass.id,
-                                        code: detailClass.code,
-                                        name: detailClass.name,
-                                        isActive: detailClass.isActive,
-                                        applicableServices: detailClass.applicableServices,
-                                      }
-                                    : null
-                                }
-                              />
-                              {canActivate ? (
-                                <button
-                                  type="button"
-                                  style={successBtn}
-                                  disabled={panelBusy}
-                                  onClick={() =>
-                                    void handleApplicationAction(
-                                      { ...app, linkedAgentStatus: linkedStatus },
-                                      'activate',
-                                    )
-                                  }
-                                >
-                                  Activate approved Agent
-                                </button>
-                              ) : (
-                                <p style={smallMuted}>
-                                  Your role does not hold permission to activate Agents.
-                                </p>
-                              )}
-                            </>
-                          )}
-                          {linkedToAgent && (
-                            <p style={smallMuted}>
-                              Linked Agent: <code>{<RecordNumber value={app.agentId} />}</code>
-                              {linkedStatus ? ` · ${linkedStatus}` : ''}
-                            </p>
-                          )}
-                        </div>
-                        <aside className="agent-activation-aside" aria-label="After activation">
-                          <h5>After activation</h5>
-                          <dl className="agent-review-facts agent-review-facts--stack">
-                            <div>
-                              <dt>Agent reference</dt>
-                              <dd data-testid="activation-agent-reference">
-                                {activatedHere
-                                  ? activatedHere.reference
-                                  : app.agentId
-                                    ? 'Linked (see Agent record)'
-                                    : 'From our records'}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt>Wallet / receiving number</dt>
-                              <dd>Only if there is one</dd>
-                            </div>
-                            <div>
-                              <dt>Password</dt>
-                              <dd>Given separately</dd>
-                            </div>
-                          </dl>
-                          {activatedHere && (
-                            <div
-                              className="agent-review-callout agent-review-callout--ok"
-                              role="status"
-                              data-testid="activation-result"
-                            >
-                              <strong>Activated</strong>
-                              <p>
-                                Agent <code>{activatedHere.reference}</code> was created from this
-                                application and is ACTIVE.
-                              </p>
-                            </div>
-                          )}
-                          {!!app.agentId && (
+                        )}
+                        <div style={actionRow}>
+                          {canReview && (
                             <button
                               type="button"
                               style={smallBtn}
-                              disabled={agentBusy}
-                              onClick={() => app.agentId && findAgentDetail(app.agentId)}
+                              disabled={panelBusy}
+                              onClick={() => void handleApplicationAction(app, 'review')}
                             >
-                              Open Agent record
+                              I am checking this
                             </button>
                           )}
-                        </aside>
-                      </section>
-                    </div>
+                          <button
+                            type="button"
+                            style={successBtn}
+                            disabled={panelBusy || selfSubmittedHere}
+                            aria-disabled={selfSubmittedHere}
+                            onClick={() => void handleApplicationAction(app, 'approve')}
+                          >
+                            Approve this agent
+                          </button>
+                          <button
+                            type="button"
+                            style={dangerBtn}
+                            disabled={panelBusy || selfSubmittedHere || !reasonText}
+                            aria-disabled={selfSubmittedHere}
+                            onClick={() => void handleApplicationAction(app, 'reject')}
+                          >
+                            Refuse
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
-                    <aside className="agent-review-evidence" aria-label="Review evidence">
-                      <h5>Review evidence</h5>
-                      <dl className="agent-review-facts agent-review-facts--stack">
-                        <div>
-                          <dt>Submitted items</dt>
-                          <dd>{payloadEntries.length}</dd>
-                        </div>
-                        <div>
-                          <dt>Version</dt>
-                          <dd>{app.version != null ? `v${app.version}` : '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>Current authority</dt>
-                          <dd>{authorityText[app.status] || plainWords(app.status)}</dd>
-                        </div>
-                      </dl>
-                      {payloadEntries.length > 0 && (
-                        <>
-                          <h6>Submitted questionnaire / evidence metadata</h6>
-                          <ul style={compactList} data-testid="application-evidence-list">
-                            {payloadEntries.map(([k, v]) => (
-                              <li key={k} style={compactListItem}>
-                                <span>
-                                  <code>{k}</code>
-                                </span>
-                                <span>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </>
-                      )}
-                    </aside>
+                    {(activatable || linkedToAgent || activatedHere) && (
+                      <section aria-label="Start work" data-testid="application-activation-review">
+                        <h5>Start work</h5>
+                        {activatable && (
+                          <>
+                            <AgentOnboardingPreActivationPanel
+                              agentClassId={app.agentClassId}
+                              agentClass={
+                                detailClass
+                                  ? {
+                                      id: detailClass.id,
+                                      code: detailClass.code,
+                                      name: detailClass.name,
+                                      isActive: detailClass.isActive,
+                                      applicableServices: detailClass.applicableServices,
+                                    }
+                                  : null
+                              }
+                            />
+                            {canActivate ? (
+                              <button
+                                type="button"
+                                style={successBtn}
+                                disabled={panelBusy}
+                                onClick={() =>
+                                  void handleApplicationAction(
+                                    { ...app, linkedAgentStatus: linkedStatus },
+                                    'activate',
+                                  )
+                                }
+                              >
+                                Let this agent start
+                              </button>
+                            ) : (
+                              <p style={smallMuted}>Your role cannot let an agent start.</p>
+                            )}
+                          </>
+                        )}
+                        {activatedHere && (
+                          <div
+                            className="agent-review-callout agent-review-callout--ok"
+                            role="status"
+                            data-testid="activation-result"
+                          >
+                            <strong>This agent can now work</strong>
+                            <p>
+                              Agent code <strong>{activatedHere.reference}</strong>. Next, open the
+                              agent and make their first password.
+                            </p>
+                          </div>
+                        )}
+                        {!!app.agentId && (
+                          <button
+                            type="button"
+                            style={smallBtn}
+                            disabled={agentBusy}
+                            onClick={() => app.agentId && findAgentDetail(app.agentId)}
+                          >
+                            Open this agent
+                          </button>
+                        )}
+                      </section>
+                    )}
                   </div>
                 </section>
               );
@@ -6516,47 +6364,15 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         </section>
       )}
 
-      {canManageFunding && (
-        <div>
-          {fundingTargetAgentId && (
-            <div style={noteBox}>
-              Funding panel targeted to Agent{' '}
-              {fundingTargetName ? (
-                <>
-                  <strong>{fundingTargetName}</strong> (
-                  <code>
-                    {fundingTargetReference || <RecordNumber value={fundingTargetAgentId} />}
-                  </code>
-                  ).{' '}
-                </>
-              ) : (
-                <>
-                  <code>
-                    {fundingTargetReference || <RecordNumber value={fundingTargetAgentId} />}
-                  </code>
-                  .{' '}
-                </>
-              )}
-              <button
-                type="button"
-                style={smallBtn}
-                onClick={() => {
-                  if (mayChangeFundingTarget()) {
-                    setFundingTargetAgentId('');
-                    setFundingTargetIdentity({ reference: null, businessName: null });
-                  }
-                }}
-              >
-                Clear target
-              </button>
-            </div>
-          )}
-          <AgentFundingPanel
-            agentId={fundingTargetAgentId || undefined}
-            onFundingGuardChange={reportFundingGuard}
-            onOpenJournal={onOpenJournal}
-          />
-        </div>
+      {canManageFunding && selected && recordTab === 'funding' && (
+        <AgentFundingPanel
+          key={selected.id}
+          agentId={selected.id}
+          agentName={selected.businessName}
+          agentCode={selected.reference}
+          onFundingGuardChange={reportFundingGuard}
+          onOpenJournal={onOpenJournal}
+        />
       )}
 
       {!selected && detailLookupNotice}

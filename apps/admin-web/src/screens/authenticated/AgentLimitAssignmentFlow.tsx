@@ -45,7 +45,7 @@ const asList = (value: any): any[] => {
   if (Array.isArray(value)) return value;
   if (Array.isArray(value?.data)) return value.data;
   if (Array.isArray(value?.items)) return value.items;
-  throw new Error('The response could not be verified.');
+  throw new Error('This could not be read.');
 };
 const isText = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
@@ -58,22 +58,22 @@ function verifyAssignments(value: any, agentId: string): Assignment[] {
   const ids = new Set<string>();
   let active = 0;
   for (const row of rows) {
-    if (!isRecord(row)) throw new Error('The current assignment could not be verified.');
+    if (!isRecord(row)) throw new Error('The limits could not be read.');
     if (row.id !== undefined && row.id !== null) {
       if (!isText(row.id) || ids.has(row.id)) {
-        throw new Error('The current assignment could not be verified.');
+        throw new Error('The limits could not be read.');
       }
       ids.add(row.id);
     }
     if (row.isActive !== undefined && typeof row.isActive !== 'boolean') {
-      throw new Error('The current assignment could not be verified.');
+      throw new Error('The limits could not be read.');
     }
     if (
       row.version !== undefined &&
       row.version !== null &&
       (!Number.isSafeInteger(row.version) || row.version < 0)
     ) {
-      throw new Error('The current assignment could not be verified.');
+      throw new Error('The limits could not be read.');
     }
     if (row.isActive === true) {
       active += 1;
@@ -82,7 +82,7 @@ function verifyAssignments(value: any, agentId: string): Assignment[] {
         row.subjectId !== agentId ||
         !isText(row.limitProfileCode)
       ) {
-        throw new Error('The current assignment could not be verified for this Agent.');
+        throw new Error('This agent’s limits could not be read.');
       }
     }
   }
@@ -108,20 +108,20 @@ function verifyProfiles(value: any): ProfileOption[] {
 }
 
 function verifyAgent(value: any, agentId: string): any {
-  if (!isRecord(value)) throw new Error('The Agent record could not be verified.');
+  if (!isRecord(value)) throw new Error('The agent could not be read.');
   if (value.id !== undefined && value.id !== null && value.id !== agentId) {
-    throw new Error('The Agent record did not match the selected Agent.');
+    throw new Error('This is not the agent you chose.');
   }
   for (const field of ['businessName', 'name', 'reference', 'status']) {
     if (value[field] !== undefined && value[field] !== null && !isText(value[field])) {
-      throw new Error('The Agent record could not be verified.');
+      throw new Error('The agent could not be read.');
     }
   }
   return value;
 }
 
 const errorText = (err: any) =>
-  typeof err?.message === 'string' ? err.message : 'Request failed.';
+  typeof err?.message === 'string' ? err.message : 'It did not work.';
 
 export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = ({
   initialAgentId,
@@ -327,7 +327,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
         </div>
       )}
 
-      <form onSubmit={chooseAgent} style={row} aria-label="Select Agent">
+      <form onSubmit={chooseAgent} style={row} aria-label="Choose an agent">
         <RecordPicker
           kind="agent"
           id="agent-limit-agent-id"
@@ -338,31 +338,31 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
           }}
         />
         <button type="submit" style={btn}>
-          Select Agent
+          Choose an agent
         </button>
       </form>
       {validation && (
         <ValidationState
           id="agent-limit-validation"
-          issues={[{ field: 'Agent limit assignment', message: validation }]}
+          issues={[{ field: 'Give this agent limits', message: validation }]}
         />
       )}
-      {agentId && agentLoading && <LoadingState label="Loading the selected Agent" rows={2} />}
+      {agentId && agentLoading && <LoadingState label="Loading the agent" rows={2} />}
       {agentError &&
         (agentDenied ? (
-          <DeniedState title="The selected Agent could not be read" description={agentError} />
+          <DeniedState title="The agent could not be read" description={agentError} />
         ) : (
           <ErrorState
-            title="The selected Agent could not be loaded"
+            title="The agent could not be loaded"
             description={agentError}
             onRetry={() => setReloadNonce((nonce) => nonce + 1)}
-            retryLabel="Reload Agent"
+            retryLabel="Try again"
           />
         ))}
 
       {agentId && agent && (
         <div style={subject} data-testid="agent-limit-subject">
-          <strong>{agentName ?? 'Selected Agent'}</strong>
+          <strong>{agentName ?? 'Agent'}</strong>
           <div style={muted}>
             {<RecordNumber value={agentId} />}
             {agent.status ? ` · ${agent.status}` : ''}
@@ -373,7 +373,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       {agentId && (
         <div style={summary}>
           <div>
-            <span style={label}>Current assignment</span>
+            <span style={label}>Limits now</span>
             <span data-testid="agent-current-assignment">
               {currentError
                 ? `Unavailable: ${currentError}`
@@ -385,7 +385,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
             </span>
           </div>
           <div>
-            <span style={label}>Usage</span>
+            <span style={label}>Limits used</span>
             <button
               type="button"
               style={{ ...btn, justifySelf: 'start' }}
@@ -393,7 +393,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
               aria-controls="agent-usage-panel-region"
               onClick={() => setShowUsage((open) => !open)}
             >
-              {showUsage ? 'Hide usage & reservations' : 'See what is used and on hold'}
+              {showUsage ? 'Hide what is used and on hold' : 'See what is used and on hold'}
             </button>
           </div>
         </div>
@@ -403,16 +403,16 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
         currentError &&
         (currentDenied ? (
           <DeniedState
-            title="The current assignment could not be read"
+            title="The limits could not be read"
             description={currentError}
             requiredFunction={canRead ? undefined : 'limit.view'}
           />
         ) : (
           <ErrorState
-            title="The current assignment could not be loaded"
+            title="The limits could not be loaded"
             description={currentError}
             onRetry={() => setReloadNonce((nonce) => nonce + 1)}
-            retryLabel="Reload current assignment"
+            retryLabel="Try again"
           />
         ))}
 
@@ -423,7 +423,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       )}
 
       {agentId && step === 'select' && (
-        <form onSubmit={review} aria-label="Choose Agent profile" style={row}>
+        <form onSubmit={review} aria-label="Choose a set of limits" style={row}>
           <label style={field}>
             Set of limits
             <select
@@ -437,7 +437,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
               disabled={!canAssign || profiles.length === 0}
             >
               <option value="">
-                {profiles.length ? 'Choose a profile' : 'No authorised Agent profile'}
+                {profiles.length ? 'Choose a set of limits' : 'No limits to choose from'}
               </option>
               {profiles.map((p) => (
                 <option key={p.code} value={p.code}>
@@ -447,7 +447,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
             </select>
           </label>
           <button type="submit" style={btn} disabled={!canAssign || uncertain}>
-            Review assignment
+            Check
           </button>
         </form>
       )}
@@ -469,7 +469,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       {agentId && profilesLoaded && !profilesError && profiles.length === 0 && (
         <div data-testid="agent-profiles-empty">
           <EmptyState
-            title="No authorised Agent profile"
+            title="No limits to choose from"
             description="There are no limits for agents yet. Make them under Pricing, then Limits."
             appliedFilters={['kind: AGENT', 'status: ACTIVE', 'enabled: true']}
           />
@@ -478,13 +478,13 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
 
       {agentId && step === 'review' && (
         <div data-testid="agent-limit-review" style={panelInner}>
-          <h3 style={subTitle}>Assignment review</h3>
+          <h3 style={subTitle}>Check before you save</h3>
           <dl style={dl}>
-            <dt>Subject</dt>
+            <dt>For</dt>
             <dd>{agentName ?? <RecordNumber value={agentId} />} · Agent</dd>
-            <dt>Current profile</dt>
+            <dt>Limits now</dt>
             <dd>{plainWords(activeRow?.limitProfileCode) ?? 'Not set up'}</dd>
-            <dt>Requested profile</dt>
+            <dt>New limits</dt>
             <dd>{profileName}</dd>
           </dl>
           <div style={row}>
@@ -498,7 +498,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
               disabled={busy || uncertain || !canAssign}
               data-testid="agent-limit-save"
             >
-              {busy ? 'Saving…' : 'Save assignment'}
+              {busy ? 'Saving…' : 'Save'}
             </button>
           </div>
         </div>
@@ -511,8 +511,8 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       )}
       {saved && (
         <div role="status" style={successBox} data-testid="agent-limit-saved">
-          Recorded: {plainWords(saved.limitProfileCode)} for this agent (version{' '}
-          {saved.version ?? '—'}). The list below is up to date.
+          Saved: {plainWords(saved.limitProfileCode)} for this agent (version {saved.version ?? '—'}
+          ). The list below is up to date.
         </div>
       )}
     </section>

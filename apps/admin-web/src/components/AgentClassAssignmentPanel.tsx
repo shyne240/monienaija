@@ -197,18 +197,17 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
     const issues: string[] = [];
     if (!classesValid) issues.push('Agent classes could not be checked.');
     if (!targetClassId || targetClassId === currentClassId)
-      issues.push('Select a different active Agent class before submitting.');
+      issues.push('Choose a different class.');
     else if (!activeChoices.some((cls) => cls.id === targetClassId))
-      issues.push('Select a different active Agent class before submitting.');
+      issues.push('Choose a different class.');
     if (!reason.trim()) issues.push('Give a reason before you change the class.');
-    if (impactPreviewLoading)
-      issues.push('Wait for the impact preview for the selected class before submitting.');
+    if (impactPreviewLoading) issues.push('Wait while we check what would change.');
     else if (impactPreviewError || !previewValid)
-      issues.push('The impact preview for the selected class could not be verified.');
+      issues.push('We could not check what would change.');
     else if (matchedPreview && !matchedPreview.canSwitch)
-      issues.push('The selected class switch is blocked by the impact preview.');
+      issues.push('This change cannot be made. See why above.');
     if (needsAcknowledgement && !acknowledged)
-      issues.push('Acknowledge the withdrawn services before submitting.');
+      issues.push('Tick the box about the services they will lose.');
     if (issues.length > 0) {
       setValidation(issues);
       return;
@@ -229,36 +228,32 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
       setReceipt({
         agentId,
         targetClassId,
-        targetClassName: targetClass?.name ?? 'Selected class',
+        targetClassName: targetClass?.name ?? 'New class',
         targetClassCode: targetClass?.code ?? targetClassId,
         reason: reason.trim(),
       });
       setReason('');
       setAcknowledged(false);
     } catch (err) {
-      if (valid()) setError(err instanceof Error ? err.message : 'Unable to update Agent class.');
+      if (valid()) setError(err instanceof Error ? err.message : 'The class could not be changed.');
     } finally {
       if (valid()) setBusy(false);
     }
   };
 
   return (
-    <section
-      aria-label="Agent class governance assignment"
-      className="mn-agent-workspace agent-governance"
-    >
+    <section aria-label="Change this agent’s class" className="mn-agent-workspace agent-governance">
       <div className="agent-governance__header">
         <div>
-          <p className="agent-governance__eyebrow">AGENT GOVERNANCE</p>
-          <h4 className="mn-agent-workspace__title">Class Governance &amp; Reclassification</h4>
+          <p className="agent-governance__eyebrow">CLASS</p>
+          <h4 className="mn-agent-workspace__title">This agent’s class</h4>
           <p className="mn-agent-workspace__description">
-            Review the Agent’s assigned class, what that class currently permits, and the exact
-            effect of moving the Agent to another class.
+            The class decides what services, fees and limits this agent gets.
           </p>
         </div>
       </div>
       <div className="agent-governance__fact">
-        <span>Current assigned class</span>
+        <span>Class now</span>
         <strong>
           {/* Class name only; the technical code is in the record's Diagnostics disclosure. */}
           {currentClass
@@ -266,20 +261,20 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             : readinessValid && readiness?.currentClass
               ? readiness.currentClass.name
               : currentClassId
-                ? 'Class name unavailable'
+                ? 'Class name not known'
                 : 'Unassigned'}
         </strong>
       </div>
 
       {/* Readiness — what the LIVE gate says right now, service by service. */}
       {readiness && !readinessValid ? (
-        <ErrorState description="Agent class readiness could not be verified for this Agent and current class. Nothing is assumed to be permitted." />
+        <ErrorState description="We could not check what this agent can do." />
       ) : readiness ? (
         <div className="agent-governance__fact" data-testid="agent-class-readiness">
-          <span>Operating readiness</span>
+          <span>What this agent can do</span>
           <div>
             {readiness.canOperate ? (
-              <strong>All {readiness.allowedServices.length} Agent services are permitted.</strong>
+              <strong>All {readiness.allowedServices.length} services are allowed.</strong>
             ) : (
               <strong>
                 {readiness.deniedServices.length} service
@@ -290,7 +285,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             <ul className="agent-governance__list">
               {readiness.allowedServices.map((service) => (
                 <li key={`allow-${service}`} data-testid={`agent-class-allowed-${service}`}>
-                  <code>{service}</code> — permitted
+                  <code>{service}</code> : allowed
                 </li>
               ))}
               {readiness.deniedServices.map((denial) => (
@@ -304,8 +299,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               ))}
             </ul>
             <p className="mn-agent-workspace__description">
-              Checked {lagosDateTime(readiness.evaluatedAt)} against the same gate that authorizes
-              live Agent operations. Reading this did not attempt any operation.
+              Checked {lagosDateTime(readiness.evaluatedAt)} . Checking does not change anything.
             </p>
             {/*
               Configuration the class still needs. Kept separate from the permitted/denied service
@@ -338,16 +332,15 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             role="note"
             data-testid="agent-reclassify-dependency"
           >
-            <strong>Policy-Blocked Capability:</strong> Changing the class (
-            <code>Change the class</code>) is not available here. Your role needs{' '}
-            <code>“Change agent classes”</code> to do it.
+            <strong>Not available:</strong> Changing the class (<code>Change the class</code>) is
+            not available here. Your role needs <code>“Change agent classes”</code> to do it.
           </div>
           <button
             type="button"
             disabled
             className="mn-agent-workspace__button agent-governance__blocked-action"
           >
-            Reclassify Agent (Policy blocked)
+            Change the class (not available)
           </button>
         </div>
       ) : !canManageClasses ? (
@@ -365,14 +358,14 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             <ErrorState description="Agent classes could not be loaded, so the class cannot be changed now." />
           ) : activeChoices.length === 0 ? (
             <EmptyState
-              title="No active Agent class is available for reclassification."
+              title="There is no other class to move to."
               description="There are no agent classes in use."
             />
           ) : null}
           <label className="mn-agent-workspace__field">
-            Target active class
+            New class
             <select
-              aria-label="Target Agent class"
+              aria-label="New class"
               value={targetClassId}
               onChange={(e) => {
                 setTargetClassId(e.target.value);
@@ -384,7 +377,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               className="mn-agent-workspace__input"
               disabled={busy}
             >
-              <option value="">Select active class…</option>
+              <option value="">Choose a class…</option>
               {activeChoices.map((cls) => (
                 <option key={cls.id} value={cls.id}>
                   {cls.name} ({plainWords(cls.code)}){cls.id === currentClassId ? ' — current' : ''}
@@ -395,15 +388,15 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
 
           {/* Impact preview: read-only, server-computed, and explicit about what it did NOT do. */}
           {impactPreviewLoading ? (
-            <LoadingState label="Reading the impact of this change…" rows={2} />
+            <LoadingState label="Checking what would change…" rows={2} />
           ) : null}
           {impactPreviewError ? <ErrorState description={impactPreviewError} /> : null}
           {previewApplicable && impactPreview && !previewValid ? (
-            <ErrorState description="The impact preview did not match this Agent and selected class, so it is not shown and the switch cannot be submitted from it." />
+            <ErrorState description="This is for a different agent or class, so it is not shown." />
           ) : null}
           {matchedPreview ? (
             <div className="agent-governance__boundary" data-testid="agent-class-impact-preview">
-              <strong>What will change:</strong> moving this Agent to{' '}
+              <strong>What will change:</strong> moving this agent to{' '}
               <code>{plainWords(matchedPreview.targetClass.code)}</code>
               {matchedPreview.canSwitch ? '' : ' is blocked'}.
               {matchedPreview.blockingReasons.length > 0 ? (
@@ -417,13 +410,13 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               ) : null}
               {matchedPreview.gains.length > 0 ? (
                 <div>
-                  <strong>Would permit:</strong>{' '}
+                  <strong>They will get:</strong>{' '}
                   {matchedPreview.gains.map((gain) => gain.service).join(', ')}
                 </div>
               ) : null}
               {matchedPreview.losses.length > 0 ? (
                 <div data-testid="agent-class-impact-losses">
-                  <strong>Would WITHDRAW:</strong>{' '}
+                  <strong>They will LOSE:</strong>{' '}
                   {matchedPreview.losses.map((loss) => loss.service).join(', ')}
                 </div>
               ) : null}
@@ -445,21 +438,21 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             <label className="mn-agent-workspace__field agent-governance__acknowledgement">
               <input
                 type="checkbox"
-                aria-label="Acknowledge withdrawn services"
+                aria-label="I understand what they will lose"
                 checked={acknowledged}
                 onChange={(e) => setAcknowledged(e.target.checked)}
                 disabled={busy}
               />{' '}
               I understand {withdrawalCount} service{withdrawalCount === 1 ? '' : 's'} will stop
-              being permitted for this Agent immediately.
+              straight away for this agent.
             </label>
           ) : null}
 
           <label className="mn-agent-workspace__field">
-            Governance reason
+            Reason
             <input
-              aria-label="Class change reason"
-              placeholder="Reason for tier/class change"
+              aria-label="Reason for the change"
+              placeholder="Why are you changing the class?"
               value={reason}
               onChange={(e) => {
                 setReason(e.target.value);
@@ -480,7 +473,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             className="mn-agent-workspace__button mn-agent-workspace__button--primary"
             disabled={busy}
           >
-            {busy ? 'Updating…' : 'Reclassify Agent'}
+            {busy ? 'Updating…' : 'Change class'}
           </button>
           {agentVersion !== undefined ? (
             <p className="mn-agent-workspace__description">
@@ -492,27 +485,27 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
           {receipt && receipt.agentId === agentId ? (
             currentClassId === receipt.targetClassId ? (
               <ResultReceipt
-                title="Agent class updated."
+                title="Class changed."
                 description="Saved."
                 facts={[
                   {
-                    label: 'Saved class',
+                    label: 'Class saved',
                     value: `${receipt.targetClassName} (${receipt.targetClassCode})`,
                   },
-                  { label: 'Governance reason', value: receipt.reason },
+                  { label: 'Reason', value: receipt.reason },
                 ]}
               />
             ) : (
               <ResultReceipt
                 tone="warning"
-                title="Agent class change submitted"
+                title="Sent"
                 description="We could not confirm the new class yet. Open the agent again to check."
                 facts={[
                   {
-                    label: 'Submitted class',
+                    label: 'Class',
                     value: `${receipt.targetClassName} (${receipt.targetClassCode})`,
                   },
-                  { label: 'Governance reason', value: receipt.reason },
+                  { label: 'Reason', value: receipt.reason },
                 ]}
               />
             )

@@ -1,3 +1,4 @@
+import { formatFinancialAmount } from '../../utils/financial-display';
 import { plainWords } from '../../utils/plain-words';
 import './agent-funding-review.css';
 import React, { useEffect, useState } from 'react';
@@ -82,12 +83,12 @@ export function AgentFundingReviewStep({
   })();
   const instructionIssues = [
     ...(direction !== 'FUND' && direction !== 'DEFUND'
-      ? ['The direction is neither FUND nor DEFUND, so no defund instruction is assumed.']
+      ? ['We could not tell if money is being added or taken back.']
       : []),
     ...(!amountPairConsistent ? ['The amounts do not agree. Please check.'] : []),
-    ...(reason.trim().length === 0 ? ['No business reason is recorded for this instruction.'] : []),
+    ...(reason.trim().length === 0 ? ['No reason was given.'] : []),
     ...(!Number.isSafeInteger(approvalTtlSeconds) || approvalTtlSeconds <= 0
-      ? ['The approval window could not be verified.']
+      ? ['The time limit could not be read.']
       : []),
   ];
   const handleSubmit = () => {
@@ -98,30 +99,23 @@ export function AgentFundingReviewStep({
 
   const rows: Array<[string, string]> = [
     [
-      'Direction',
+      'What to do',
       direction === 'FUND'
-        ? 'Fund — credit the Agent float from the pool'
+        ? 'Add money to the agent’s wallet'
         : direction === 'DEFUND'
-          ? 'Defund — debit the Agent float back to the pool'
-          : 'Not verified — neither FUND nor DEFUND',
+          ? 'Take money from the agent’s wallet'
+          : 'Not known',
     ],
-    ['Amount', amountPairConsistent ? `₦${amountNaira}` : 'Not verified'],
-    [
-      'Exact amount',
-      amountMinorValid
-        ? `${amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} kobo · NGN`
-        : 'Not verified',
-    ],
-    ['Agent float after posting', 'Not shown — see note'],
-    ['Internal reference', reference.trim() || 'None'],
+    ['Amount', amountPairConsistent ? formatFinancialAmount(amountMinor, 'NGN') : 'Not known'],
+    ['Your reference', reference.trim() || 'None'],
   ];
 
   const steps = [
     ['1', 'Your request is saved. No money has moved', 'Someone has to approve it first.'],
     [
       '2',
-      'A Finance Controller decides independently',
-      'A Controller who is not you sees this reason and this amount.',
+      'A finance controller decides',
+      'They see this reason and this amount. It cannot be you.',
     ],
     [
       '3',
@@ -132,37 +126,31 @@ export function AgentFundingReviewStep({
   ];
 
   return (
-    <div className="mn-frev" role="group" aria-label="Review before submitting">
+    <div className="mn-frev" role="group" aria-label="Check before you send">
       <div className="mn-frev__intro">
-        <h3 className="mn-frev__title">Review before you submit</h3>
+        <h3 className="mn-frev__title">Check before you send</h3>
         <p className="mn-frev__lede">
-          This is the instruction the Controller will approve. After submission you can read it but
-          not change it — a change needs a new request and a new approval.
+          You cannot change it after you send it. To change it, send a new request.
         </p>
       </div>
 
-      <section className="mn-frev__card" aria-label="Instruction summary">
+      <section className="mn-frev__card" aria-label="Your request">
         <div className="mn-frev__headline">
           <div>
             <p className="mn-frev__agent">
-              {direction === 'FUND'
-                ? 'Fund'
-                : direction === 'DEFUND'
-                  ? 'Defund'
-                  : 'Direction not verified for'}{' '}
-              {agentBusinessName?.trim() || 'an Agent without a recorded business name'}
+              {agentBusinessName?.trim() || 'an agent with no name recorded'}
               <span
                 className={`mn-frev__tag mn-frev__tag--${direction === 'FUND' || direction === 'DEFUND' ? direction.toLowerCase() : 'unknown'}`}
               >
                 {direction === 'FUND' || direction === 'DEFUND'
                   ? plainWords(direction)
-                  : 'NOT VERIFIED'}
+                  : 'NOT KNOWN'}
               </span>
             </p>
-            <p className="mn-frev__agent-meta">{agentReference ?? 'Reference unavailable'}</p>
+            <p className="mn-frev__agent-meta">{agentReference ?? 'No reference'}</p>
           </div>
           <p className="mn-frev__big-amount">
-            {amountPairConsistent ? `₦${amountNaira}` : 'Amount not verified'}
+            {amountPairConsistent ? formatFinancialAmount(amountMinor, 'NGN') : 'Amount not clear'}
           </p>
         </div>
 
@@ -174,14 +162,14 @@ export function AgentFundingReviewStep({
             </div>
           ))}
           <div className="mn-frev__row mn-frev__row--stacked">
-            <dt>Business reason</dt>
-            <dd>{reason.trim() || 'No reason recorded'}</dd>
+            <dt>Reason</dt>
+            <dd>{reason.trim() || 'No reason was given'}</dd>
           </div>
         </dl>
 
         {instructionIssues.length > 0 ? (
           <ErrorState
-            title="This instruction could not be verified"
+            title="This request could not be checked"
             description={instructionIssues.join(' ')}
           />
         ) : null}
@@ -192,8 +180,8 @@ export function AgentFundingReviewStep({
       </section>
 
       <div className="mn-frev__columns">
-        <section className="mn-frev__card" aria-label="What happens when you submit">
-          <h4 className="mn-frev__card-title">What happens when you submit</h4>
+        <section className="mn-frev__card" aria-label="What happens next">
+          <h4 className="mn-frev__card-title">What happens next</h4>
           <ol className="mn-frev__steps">
             {steps.map(([n, title, body]) => (
               <li key={n}>
@@ -211,20 +199,14 @@ export function AgentFundingReviewStep({
           </div>
         </section>
 
-        <section className="mn-frev__card" aria-label="Before you submit">
-          <h4 className="mn-frev__card-title">Before you submit</h4>
+        <section className="mn-frev__card" aria-label="Before you send">
+          <h4 className="mn-frev__card-title">Before you send</h4>
           <div className="mn-frev__attestations">
             {(
               [
-                [
-                  'checkedBusiness',
-                  'I checked the Agent is the business I mean, not a similarly named one.',
-                ],
-                ['checkedAmount', 'The amount is the amount I intend, in naira, not kobo.'],
-                [
-                  'checkedReason',
-                  'The reason states the operational need, so an independent Controller can judge it.',
-                ],
+                ['checkedBusiness', 'This is the right agent, not another with a similar name.'],
+                ['checkedAmount', 'The amount is right, in naira.'],
+                ['checkedReason', 'The reason is clear enough for someone else to decide.'],
               ] as Array<[keyof FundingReviewAttestations, string]>
             ).map(([field, label]) => (
               <label key={field} className="mn-frev__attestation">
@@ -241,31 +223,7 @@ export function AgentFundingReviewStep({
               </label>
             ))}
           </div>
-          <p className="mn-frev__submitter">
-            Submitting as <strong>{submitterLabel}</strong>
-          </p>
         </section>
-      </div>
-
-      <div className="mn-frev__timeline" aria-label="Objects created by this submission">
-        <div>
-          <strong>1 Funding request</strong>
-          <span>You get a number when you send it</span>
-        </div>
-        <div>
-          <strong>2 Approval</strong>
-          <span>
-            Opened at the same instant · TTL{' '}
-            {Number.isSafeInteger(approvalTtlSeconds) && approvalTtlSeconds > 0
-              ? `${approvalTtlSeconds} s`
-              : 'not verified'}{' '}
-            · one decision required
-          </span>
-        </div>
-        <div>
-          <strong>3 Payment record</strong>
-          <span>Made only when the money moves</span>
-        </div>
       </div>
 
       {attempted && (!allAttested || instructionIssues.length > 0) ? (
@@ -277,7 +235,7 @@ export function AgentFundingReviewStep({
               : [
                   {
                     field: 'Attestations',
-                    message: 'Answer all three checks to submit.',
+                    message: 'Tick all three to send.',
                   },
                 ]),
             ...instructionIssues.map((message) => ({ field: 'Instruction', message })),
@@ -287,11 +245,11 @@ export function AgentFundingReviewStep({
 
       <div className="mn-frev__footer">
         <button type="button" className="mn-frev__back" onClick={onBack} disabled={busy}>
-          ← Back to details
+          ← Back
         </button>
         <div className="mn-frev__footer-right">
           <span className="mn-frev__footer-note">
-            {allAttested ? `Submits as ${submitterLabel}` : 'Answer all three checks to submit.'}
+            {allAttested ? 'Ready to send.' : 'Tick all three to send.'}
           </span>
           <button
             type="button"
@@ -299,7 +257,7 @@ export function AgentFundingReviewStep({
             onClick={handleSubmit}
             disabled={busy || disabled}
           >
-            Submit for independent approval
+            Send for approval
           </button>
         </div>
       </div>

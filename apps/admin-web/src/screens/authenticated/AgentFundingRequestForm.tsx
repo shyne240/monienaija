@@ -18,12 +18,12 @@ import { ValidationState } from '../../design-system/workflow-states';
  *      commercial rules resolved at execution; this screen has no contract that would price them,
  *      and the frame is explicit that an estimate disagreeing with the posting is worse than none.
  *
- * The approval window is real: `PrivilegedActionApprovalService.normalizeTtl` defaults to 900
+ * The approval window is real: `PrivilegedActionApprovalService.normalizeTtl` defaults to 86,400
  * seconds and this screen states that default rather than inventing a value.
  */
 
 /** The server's default approval TTL, confirmed at privileged-action-approval.service.ts:1127. */
-const DEFAULT_APPROVAL_TTL_SECONDS = 900;
+const DEFAULT_APPROVAL_TTL_SECONDS = 86_400;
 
 const QUICK_AMOUNTS_NAIRA = [20_000, 50_000, 100_000, 200_000] as const;
 const REASON_MAX = 500;
@@ -74,7 +74,7 @@ export function AgentFundingRequestForm({
   disabled,
   onSubmit,
   submitDisabled,
-  submitLabel = 'Review request',
+  submitLabel = 'Check your request',
 }: {
   direction: 'FUND' | 'DEFUND';
   onDirectionChange: (next: 'FUND' | 'DEFUND') => void;
@@ -125,8 +125,8 @@ export function AgentFundingRequestForm({
     ...(reason.trim().length === 0
       ? [
           {
-            field: 'Business reason',
-            message: 'Enter the business reason the approver will read.',
+            field: 'Reason',
+            message: 'Say why. The approver will read this.',
             fieldId: 'funding-reason',
           },
         ]
@@ -134,8 +134,8 @@ export function AgentFundingRequestForm({
     ...(reason.length > REASON_MAX
       ? [
           {
-            field: 'Business reason',
-            message: `Shorten the reason to ${REASON_MAX} characters or fewer; it is not truncated for you.`,
+            field: 'Reason',
+            message: `The reason can have at most ${REASON_MAX} letters.`,
             fieldId: 'funding-reason',
           },
         ]
@@ -143,9 +143,8 @@ export function AgentFundingRequestForm({
     ...(reference.length > 120
       ? [
           {
-            field: 'Internal reference',
-            message:
-              'Shorten the reference to 120 characters or fewer; it is not truncated for you.',
+            field: 'Their own reference',
+            message: 'The reference can have at most 120 letters.',
             fieldId: 'funding-reference',
           },
         ]
@@ -158,20 +157,21 @@ export function AgentFundingRequestForm({
   };
 
   const previewRows: Array<[string, string]> = [
-    ['Agent', agentBusinessName?.trim() || 'Business name not recorded'],
+    ['Agent', agentBusinessName?.trim() || 'Name not recorded'],
     ['Reference', agentReference ?? '—'],
-    ['Direction', direction === 'FUND' || direction === 'DEFUND' ? direction : 'Not verified'],
+    [
+      'What to do',
+      direction === 'FUND' ? 'Add money' : direction === 'DEFUND' ? 'Take money back' : 'Not known',
+    ],
     ['Amount', amountMinor && !amountZero ? minorToNaira(amountMinor) : '—'],
-    ['Kobo', amountMinor && !amountZero ? amountMinor : '—'],
-    ['Currency', 'NGN'],
-    ['Fee', 'Not estimated here'],
-    ['Commission', 'Not estimated here'],
+    ['Fee', 'Worked out when the money moves'],
+    ['Commission', 'Worked out when the money moves'],
   ];
 
   return (
     <div className="mn-freq">
       <div className="mn-freq__intro">
-        <h3 className="mn-freq__title">Prepare a funding request</h3>
+        <h3 className="mn-freq__title">Add or take back agent money</h3>
         <p className="mn-freq__lede">
           You are asking, not moving money. A finance controller must approve it and then move the
           money.
@@ -180,22 +180,22 @@ export function AgentFundingRequestForm({
 
       <div className="mn-freq__columns">
         <div className="mn-freq__main">
-          <section className="mn-freq__card" aria-label="Request details">
-            <h4 className="mn-freq__card-title">Request details</h4>
+          <section className="mn-freq__card" aria-label="What you want to do">
+            <h4 className="mn-freq__card-title">What you want to do</h4>
 
             <fieldset className="mn-freq__fieldset" disabled={disabled}>
-              <legend className="mn-freq__label">Direction</legend>
+              <legend className="mn-freq__label">What to do</legend>
               <div className="mn-freq__directions">
                 {[
                   {
                     value: 'FUND' as const,
-                    title: 'Fund the Agent',
-                    help: 'Credits the Agent float from the platform funding pool.',
+                    title: 'Add money',
+                    help: 'Put money into the agent’s wallet.',
                   },
                   {
                     value: 'DEFUND' as const,
-                    title: 'Defund the Agent',
-                    help: 'Debits the Agent float back to the pool.',
+                    title: 'Take money back',
+                    help: 'Take money out of the agent’s wallet.',
                   },
                 ].map((option) => (
                   <label
@@ -231,7 +231,7 @@ export function AgentFundingRequestForm({
                 <input
                   id="funding-amount"
                   className="mn-freq__amount"
-                  aria-label="Funding amount in naira"
+                  aria-label="Amount in naira"
                   aria-invalid={attempted && issues.some((issue) => issue.field === 'Amount')}
                   aria-describedby={
                     attempted && issues.length > 0 ? 'funding-form-validation' : undefined
@@ -242,24 +242,24 @@ export function AgentFundingRequestForm({
                   inputMode="decimal"
                   placeholder="0.00"
                 />
-                <span className="mn-freq__currency">NGN</span>
+                <span className="mn-freq__currency">₦</span>
               </span>
               <span
                 className={`mn-freq__amount-note${amountInvalid ? ' mn-freq__amount-note--error' : ''}`}
                 role={amountInvalid ? 'alert' : undefined}
               >
                 {amountInvalid
-                  ? 'Enter a whole naira amount with at most two decimal places. Nothing is submitted while this is unreadable.'
+                  ? 'Type the amount in naira, for example 5000 or 5000.50.'
                   : amountZero
                     ? 'Enter an amount greater than zero. Nothing is submitted for a zero amount.'
                     : amountMinor
-                      ? `${amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} kobo.`
+                      ? minorToNaira(amountMinor)
                       : 'Type the amount in naira.'}
               </span>
             </label>
 
             <div className="mn-freq__quick">
-              <span className="mn-freq__label">Quick amounts</span>
+              <span className="mn-freq__label">Common amounts</span>
               <div className="mn-freq__quick-row">
                 {QUICK_AMOUNTS_NAIRA.map((value) => (
                   <button
@@ -277,19 +277,16 @@ export function AgentFundingRequestForm({
 
             <label className="mn-freq__field">
               <span className="mn-freq__label-row">
-                <span className="mn-freq__label">Business reason</span>
+                <span className="mn-freq__label">Reason</span>
                 <span className="mn-freq__counter">
-                  The approver reads this box and nothing else about your intent · {reason.length} /{' '}
-                  {REASON_MAX}
+                  The approver will read this · {reason.length} / {REASON_MAX}
                 </span>
               </span>
               <textarea
                 id="funding-reason"
                 className="mn-freq__textarea"
-                aria-label="Funding reason"
-                aria-invalid={
-                  attempted && issues.some((issue) => issue.field === 'Business reason')
-                }
+                aria-label="Reason"
+                aria-invalid={attempted && issues.some((issue) => issue.field === 'Reason')}
                 aria-describedby={
                   attempted && issues.length > 0 ? 'funding-form-validation' : undefined
                 }
@@ -300,25 +297,22 @@ export function AgentFundingRequestForm({
               />
               {reasonRemaining < 0 ? (
                 <span className="mn-freq__amount-note mn-freq__amount-note--error" role="alert">
-                  {Math.abs(reasonRemaining)} characters over the {REASON_MAX} limit. Shorten it;
-                  nothing is truncated for you.
+                  {Math.abs(reasonRemaining)} letters over the {REASON_MAX} limit.
                 </span>
               ) : reasonRemaining < 60 ? (
-                <span className="mn-freq__amount-note">
-                  {reasonRemaining} characters remaining.
-                </span>
+                <span className="mn-freq__amount-note">{reasonRemaining} letters left.</span>
               ) : null}
             </label>
 
             <div className="mn-freq__pair">
               <label className="mn-freq__field">
-                <span className="mn-freq__label">Internal reference (optional)</span>
+                <span className="mn-freq__label">Your own reference (optional)</span>
                 <input
                   id="funding-reference"
                   className="mn-freq__input"
-                  aria-label="Internal reference"
+                  aria-label="Their own reference"
                   aria-invalid={
-                    attempted && issues.some((issue) => issue.field === 'Internal reference')
+                    attempted && issues.some((issue) => issue.field === 'Their own reference')
                   }
                   value={reference}
                   onChange={(event) => onReferenceChange(event.target.value)}
@@ -328,28 +322,11 @@ export function AgentFundingRequestForm({
                   Kept with the request so you can find it later.
                 </span>
               </label>
-              <div className="mn-freq__field">
-                <span className="mn-freq__label">Retry key</span>
-                <div className="mn-freq__captured" data-testid="funding-retry-key">
-                  {idempotencyKey ? (
-                    <>
-                      <span className="mn-freq__captured-dot" aria-hidden="true" />
-                      Captured automatically
-                    </>
-                  ) : (
-                    'Issued when you submit'
-                  )}
-                </div>
-                <span className="mn-freq__amount-note">
-                  The screen holds the retry key, so a dropped response cannot create a second
-                  request.
-                </span>
-              </div>
             </div>
           </section>
         </div>
 
-        <aside className="mn-freq__aside" aria-label="Approver preview">
+        <aside className="mn-freq__aside" aria-label="What the approver sees">
           <section className="mn-freq__card">
             <h4 className="mn-freq__card-title">What the approver will see</h4>
             <dl className="mn-freq__preview">
@@ -366,15 +343,12 @@ export function AgentFundingRequestForm({
           </section>
 
           <section className="mn-freq__card">
-            <h4 className="mn-freq__card-title">The approval window</h4>
+            <h4 className="mn-freq__card-title">Time to approve</h4>
             <p className="mn-freq__aside-headline">
               <span className="mn-freq__dot" aria-hidden="true" />
-              {DEFAULT_APPROVAL_TTL_SECONDS / 60} minutes by default
+              {DEFAULT_APPROVAL_TTL_SECONDS / 3600} hours
             </p>
-            <p className="mn-freq__aside-note">
-              The approval expires {DEFAULT_APPROVAL_TTL_SECONDS} seconds after you send it. If
-              nobody decides in time, make a new request.
-            </p>
+            <p className="mn-freq__aside-note">If nobody decides in time, make a new request.</p>
           </section>
 
           <section className="mn-freq__card">

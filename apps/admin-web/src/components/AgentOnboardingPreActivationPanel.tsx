@@ -267,13 +267,13 @@ export const AgentOnboardingPreActivationPanel: React.FC<
             const preview = verifiedPreview(body);
             setPreviews((cur) => ({
               ...cur,
-              [productCode]: preview ?? { error: 'Preview response could not be verified.' },
+              [productCode]: preview ?? { error: 'This could not be read.' },
             }));
           } catch (e: any) {
             if (!valid()) return;
             setPreviews((cur) => ({
               ...cur,
-              [productCode]: { error: e?.message || 'Preview unavailable.' },
+              [productCode]: { error: e?.message || 'This could not be loaded.' },
             }));
           }
         }),
@@ -302,14 +302,14 @@ export const AgentOnboardingPreActivationPanel: React.FC<
     gaps.push({
       code: 'CLASS_INACTIVE',
       surface: 'AGENT_CLASSES',
-      detail: 'This class is inactive; activation will be refused or produce an unusable Agent.',
+      detail: 'This class is switched off, so the agent cannot start with it.',
     });
   }
   if (resolvedClass && services.length === 0) {
     gaps.push({
       code: 'NO_APPLICABLE_SERVICES',
       surface: 'AGENT_CLASSES',
-      detail: 'This class permits no services, so the Agent could not transact at all.',
+      detail: 'This class has no services, so the agent could not do anything.',
     });
   }
   if (limits !== null && limits.length === 0) {
@@ -327,8 +327,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
     <div style={box} data-testid="onboarding-pre-activation">
       <p style={heading}>What this agent will get</p>
       <p style={muted}>
-        Activation is when the class stops being a label and starts governing money. Review what
-        this Agent will be permitted to do, and what it will be charged, before you activate.
+        See what this agent will be able to do, and what it costs, before you let them start.
       </p>
       <button
         type="button"
@@ -341,7 +340,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
 
       {expanded ? (
         <div style={{ marginTop: 10 }}>
-          <p style={heading}>Selected class</p>
+          <p style={heading}>Class</p>
           <p style={muted} data-testid="pre-activation-class">
             {resolvedClass ? (
               <>
@@ -358,10 +357,10 @@ export const AgentOnboardingPreActivationPanel: React.FC<
             )}
           </p>
 
-          <p style={heading}>Eligible services</p>
+          <p style={heading}>Services</p>
           {services.length === 0 ? (
             <p style={warn} data-testid="pre-activation-services">
-              None. This class permits no services.
+              None. This class has no services.
             </p>
           ) : (
             <p style={muted} data-testid="pre-activation-services">
@@ -371,11 +370,11 @@ export const AgentOnboardingPreActivationPanel: React.FC<
 
           <p style={heading}>Limits in use</p>
           {loading && limits === null && !limitsError ? (
-            <LoadingState label="Reading limit assignments…" rows={2} />
+            <LoadingState label="Loading limits…" rows={2} />
           ) : limitsError ? (
             <div data-testid="pre-activation-limits">
               <ErrorState
-                description={`Limits could not be read: ${limitsError} Treat them as unknown, not as unlimited.`}
+                description={`The limits could not be loaded: ${limitsError}`}
                 onRetry={() => void load(agentClassId)}
                 retryLabel="Refresh limits"
               />
@@ -416,7 +415,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
             <table style={table} data-testid="pre-activation-pricing">
               <thead>
                 <tr>
-                  <th style={th}>Product</th>
+                  <th style={th}>Service</th>
                   <th style={th}>Fee</th>
                   <th style={th}>Commission</th>
                 </tr>
@@ -433,9 +432,9 @@ export const AgentOnboardingPreActivationPanel: React.FC<
                       </td>
                       <td style={td} data-testid={`pre-activation-fee-${productCode}`}>
                         {entry?.error ? (
-                          <span style={warn}>unavailable: {entry.error}</span>
+                          <span style={warn}>could not be loaded: {entry.error}</span>
                         ) : !fee ? (
-                          <span style={muted}>reading…</span>
+                          <span style={muted}>loading…</span>
                         ) : fee.status === 'RESOLVED' || fee.computed?.status === 'APPLIED' ? (
                           <>
                             {formatMinor(fee.computed?.feeMinor)}
@@ -455,16 +454,16 @@ export const AgentOnboardingPreActivationPanel: React.FC<
                         ) : (
                           <span style={warn}>
                             {fee.status === 'MISSING'
-                              ? 'no fee rule — charge undefined, not zero'
+                              ? 'no fee set'
                               : `${fee.status ?? 'unresolved'}${fee.note ? `: ${fee.note}` : ''}`}
                           </span>
                         )}
                       </td>
                       <td style={td} data-testid={`pre-activation-commission-${productCode}`}>
                         {entry?.error ? (
-                          <span style={warn}>unavailable: {entry.error}</span>
+                          <span style={warn}>could not be loaded: {entry.error}</span>
                         ) : !commission ? (
-                          <span style={muted}>reading…</span>
+                          <span style={muted}>loading…</span>
                         ) : commission.status === 'RESOLVED' ? (
                           <>
                             {formatMinor(commission.computed?.feeMinor)}

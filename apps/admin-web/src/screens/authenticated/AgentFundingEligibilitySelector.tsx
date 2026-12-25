@@ -99,32 +99,32 @@ export function deriveEligibility(
   if (!ELIGIBLE_STATUSES.has(candidate.status)) {
     return {
       kind: 'ineligible',
-      reason: `Agent status is ${candidate.status}. Only an ACTIVE Agent can be funded from the pool.`,
+      reason: `This agent is ${candidate.status}. Only an active agent can get money.`,
     };
   }
   if (positionFailed) {
     return {
       kind: 'unknown',
-      reason: 'Financial position could not be read, so fundability is unconfirmed.',
+      reason: 'The balance could not be read.',
     };
   }
   if (!position) {
-    return { kind: 'unknown', reason: 'Financial position is still loading.' };
+    return { kind: 'unknown', reason: 'Loading the balance.' };
   }
   if (!position.walletExists) {
     return {
       kind: 'eligible',
-      reason: 'Eligible — no NGN wallet yet, so funding would create the first one.',
+      reason: 'Ready. Their wallet is made with the first money.',
     };
   }
   const walletStatus = position.status?.trim();
   if (walletStatus && !['ACTIVE', 'OPEN'].includes(walletStatus.toUpperCase())) {
     return {
       kind: 'ineligible',
-      reason: `NGN wallet status is ${walletStatus}, so it cannot receive platform float.`,
+      reason: `Their wallet is ${walletStatus}, so it cannot get money.`,
     };
   }
-  return { kind: 'eligible', reason: 'Eligible — ACTIVE Agent with an open platform float pool' };
+  return { kind: 'eligible', reason: 'Ready' };
 }
 
 const STATUS_FILTERS = [
@@ -164,7 +164,7 @@ export function AgentFundingEligibilitySelector({
       );
       if (request !== requestRef.current) return;
       if (!response || !Array.isArray(response.data)) {
-        throw new Error('The Agent search response was not a list of Agents.');
+        throw new Error('The agents could not be read.');
       }
       setCandidates(response.data);
     } catch {
@@ -172,7 +172,7 @@ export function AgentFundingEligibilitySelector({
       // A failed search is not an empty search. The list is cleared so a stale row cannot be
       // selected as though it matched the new term.
       setCandidates(null);
-      setListError('Agent records could not be loaded.');
+      setListError('The agents could not be loaded.');
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
@@ -218,21 +218,21 @@ export function AgentFundingEligibilitySelector({
   const term = search.trim();
 
   return (
-    <section className="mn-fund" aria-label="Agent funding — choose an Agent">
+    <section className="mn-fund" aria-label="Choose an agent">
       <div className="mn-fund__intro">
-        <h2 className="mn-fund__title">Who are you funding?</h2>
+        <h2 className="mn-fund__title">Which agent?</h2>
         <p className="mn-fund__lede">
-          Search by business name or agent code, then choose the business.
+          Search by business name or agent code, then choose the agent.
         </p>
       </div>
 
       <div className="mn-fund__filters">
         <label className="mn-fund__field">
-          <span className="mn-fund__label">Find an Agent</span>
+          <span className="mn-fund__label">Find an agent</span>
           <input
             className="mn-fund__input"
-            aria-label="Search Agents by business name or reference"
-            placeholder="Business name or Agent reference"
+            aria-label="Search agents by business name or code"
+            placeholder="Business name or agent code"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             disabled={disabled}
@@ -242,7 +242,7 @@ export function AgentFundingEligibilitySelector({
           <span className="mn-fund__label">Status</span>
           <select
             className="mn-fund__input"
-            aria-label="Agent status filter"
+            aria-label="Agent status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
             disabled={disabled}
@@ -258,30 +258,28 @@ export function AgentFundingEligibilitySelector({
 
       {listError ? (
         <div className="mn-fund__state" role="alert">
-          <p className="mn-fund__state-title">Agent records could not be loaded</p>
-          <p className="mn-fund__state-body">
-            A failed search is not an empty one. No Agent can be selected until the search succeeds.
-          </p>
+          <p className="mn-fund__state-title">The agents could not be loaded</p>
+          <p className="mn-fund__state-body">Try again before you go on.</p>
           <button type="button" className="mn-fund__retry" onClick={() => void loadCandidates()}>
             Try again
           </button>
         </div>
       ) : loading && !candidates ? (
         <p className="mn-fund__hint" role="status">
-          Searching Agent records…
+          Searching…
         </p>
       ) : candidates && candidates.length === 0 ? (
         <div className="mn-fund__state">
-          <p className="mn-fund__state-title">No Agent matches this search</p>
+          <p className="mn-fund__state-title">No agent found</p>
           <p className="mn-fund__state-body">
             No agent matches
-            {term ? ` “${term}”` : ' this status filter'}. Widen the search or change the status.
+            {term ? ` “${term}”` : ' this status filter'}. Check the name or change the status.
           </p>
         </div>
       ) : null}
 
       {candidates && candidates.length > 0 ? (
-        <ul className="mn-fund__candidates" aria-label="Funding candidates">
+        <ul className="mn-fund__candidates" aria-label="Agents">
           {candidates.map((candidate) => {
             const eligibility = deriveEligibility(
               candidate,
@@ -320,14 +318,14 @@ export function AgentFundingEligibilitySelector({
                       {candidate.businessName?.trim() ? (
                         candidate.businessName
                       ) : (
-                        <em className="mn-fund__unnamed">Business name not recorded</em>
+                        <em className="mn-fund__unnamed">Name not recorded</em>
                       )}
                       <span className="mn-fund__ref">{candidate.reference}</span>
                     </span>
                     <span className="mn-fund__meta">Status: {plainWords(candidate.status)}</span>
                   </span>
                   <span className="mn-fund__float">
-                    <span className="mn-fund__float-label">NGN float</span>
+                    <span className="mn-fund__float-label">Balance</span>
                     <span className="mn-fund__float-value">
                       {position
                         ? position.walletExists && position.balanceMinor
@@ -345,8 +343,8 @@ export function AgentFundingEligibilitySelector({
                     {eligibility.kind === 'eligible'
                       ? eligibility.reason
                       : eligibility.kind === 'ineligible'
-                        ? `Ineligible — ${eligibility.reason}`
-                        : `Unconfirmed — ${eligibility.reason}`}
+                        ? `Cannot get money: ${eligibility.reason}`
+                        : `Not sure: ${eligibility.reason}`}
                   </span>
                 </label>
               </li>
@@ -357,10 +355,7 @@ export function AgentFundingEligibilitySelector({
 
       {candidates && candidates.length > 0 ? (
         <div className="mn-fund__footer" role="status">
-          <p className="mn-fund__footer-note">
-            Eligibility is read from this Agent’s live funding position and is checked again when
-            you submit. An Agent whose eligibility is unconfirmed cannot be selected.
-          </p>
+          <p className="mn-fund__footer-note">The agent is checked again when you send.</p>
           <p className="mn-fund__footer-note mn-fund__footer-note--limit">
             {POOL_RULES_NOT_READABLE}
           </p>
@@ -373,7 +368,7 @@ export function AgentFundingEligibilitySelector({
 /** Exact naira from minor units. Kept local so this file has no dependency on display helpers. */
 function formatNaira(minor: string): string {
   const digits = minor.replace(/[^\d-]/g, '');
-  if (!digits || !/^-?\d+$/.test(digits)) return 'Unreadable amount';
+  if (!digits || !/^-?\d+$/.test(digits)) return 'Not known';
   const negative = digits.startsWith('-');
   const absolute = negative ? digits.slice(1) : digits;
   const padded = absolute.padStart(3, '0');

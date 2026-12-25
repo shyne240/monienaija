@@ -318,13 +318,10 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
   if (!agentId || (!entitled && !restricted)) return null;
   if (restricted) {
     return (
-      <section
-        className="mn-agent-workspace agent-history"
-        aria-label="Unified Agent transaction stream"
-      >
+      <section className="mn-agent-workspace agent-history" aria-label="All transactions">
         <div className="agent-history__header">
           <div>
-            <p className="agent-history__eyebrow">AGENT ACTIVITY · READ ONLY</p>
+            <p className="agent-history__eyebrow">ACTIVITY</p>
             <h4 className="mn-agent-workspace__title">All transactions</h4>
           </div>
         </div>
@@ -368,9 +365,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
         setError('');
       } else {
         setData(null);
-        setError(
-          err instanceof Error ? err.message : 'Unable to load unified Agent transaction history.',
-        );
+        setError(err instanceof Error ? err.message : 'The transactions could not be loaded.');
       }
     } finally {
       if (isCurrent()) setLoading(false);
@@ -378,13 +373,10 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
   };
 
   return (
-    <section
-      className="mn-agent-workspace agent-history"
-      aria-label="Unified Agent transaction stream"
-    >
+    <section className="mn-agent-workspace agent-history" aria-label="All transactions">
       <div className="agent-history__header">
         <div>
-          <p className="agent-history__eyebrow">AGENT ACTIVITY · READ ONLY</p>
+          <p className="agent-history__eyebrow">ACTIVITY</p>
           <h4 className="mn-agent-workspace__title">All transactions</h4>
           <p className="agent-history__intro">
             This agent’s transactions, with fees and commission.
@@ -396,14 +388,14 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
           disabled={loading || forbidden}
           onClick={() => void fetchPage(1, limit, typeFilter)}
         >
-          {loading ? 'Loading…' : data ? 'Refresh unified stream' : 'Load unified stream'}
+          {loading ? 'Loading…' : data ? 'Refresh' : 'Show transactions'}
         </button>
       </div>
       <div className="agent-history__filters">
         <label className="mn-agent-workspace__field">
           Service
           <select
-            aria-label="Unified history service filter"
+            aria-label="Service"
             value={typeFilter}
             disabled={loading || forbidden}
             onChange={(e) => {
@@ -422,9 +414,9 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
           </select>
         </label>
         <label className="mn-agent-workspace__field">
-          Page size
+          How many to show
           <select
-            aria-label="Unified history page size"
+            aria-label="How many to show"
             value={String(limit)}
             disabled={loading || forbidden}
             onChange={(e) => {
@@ -434,27 +426,26 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
             }}
             className="mn-agent-workspace__input"
           >
-            <option value="10">10 per page</option>
-            <option value="20">20 per page</option>
-            <option value="50">50 per page</option>
+            <option value="10">10 a page</option>
+            <option value="20">20 a page</option>
+            <option value="50">50 a page</option>
           </select>
         </label>
       </div>
       {!loading && !forbidden && !error && !data && (
         <p className="agent-history__initial">
-          Choose a service or page size, then load the stream. This view does not initiate
-          transactions.
+          Choose a service if you like, then press Show transactions.
         </p>
       )}
       {loading && (
         <div data-testid="agent-unified-history-loading">
-          <LoadingState label="Loading unified Agent transaction history…" rows={3} />
+          <LoadingState label="Loading transactions…" rows={3} />
         </div>
       )}
       {forbidden && (
         <div data-testid="agent-unified-history-forbidden">
           <DeniedState
-            description="You are not authorized to view unified transaction history for this Agent (403 Forbidden)."
+            description="Your role cannot see this agent’s transactions."
             requiredFunction="transaction.view"
           />
         </div>
@@ -462,10 +453,10 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
       {!forbidden && error && (
         <div data-testid="agent-unified-history-error">
           <ErrorState
-            title="Unified Agent history could not be loaded"
+            title="The transactions could not be loaded"
             description={error}
             onRetry={() => void fetchPage(page, limit, typeFilter)}
-            retryLabel="Load unified stream again"
+            retryLabel="Try again"
           />
         </div>
       )}
@@ -482,8 +473,8 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
               <EmptyState
                 title={
                   data.pagination.page === 1 && data.pagination.total === 0
-                    ? 'No unified Agent history entries found.'
-                    : 'No unified Agent history entries found on this page.'
+                    ? 'No transactions.'
+                    : 'No transactions on this page.'
                 }
                 description="Nothing here for what you chose."
                 appliedFilters={[
@@ -522,7 +513,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
                       {item.narration && <small>{item.narration}</small>}
                     </div>
                     <div>
-                      <dt>Counterparty</dt>
+                      <dt>With</dt>
                       <dd>{formatCounterparty(item.counterparty)}</dd>
                     </div>
                     {((item.feeMinor && item.feeMinor !== '0') || item.commission) && (
@@ -542,7 +533,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
                     )}
                     {(item.failureCode || item.failureMessage) && (
                       <div className="agent-history__failure">
-                        <dt>Failure detail</dt>
+                        <dt>Why it failed</dt>
                         <dd>
                           {[item.failureCode, item.failureMessage].filter(Boolean).join(': ')}
                         </dd>
@@ -558,7 +549,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
               Page {data.pagination.page}
               {data.pagination.page <= Math.max(1, data.pagination.totalPages)
                 ? ` of ${Math.max(1, data.pagination.totalPages)}`
-                : ' (beyond last page)'}{' '}
+                : '(past the last page)'}{' '}
               ({data.pagination.total} total)
             </span>
             <div>
