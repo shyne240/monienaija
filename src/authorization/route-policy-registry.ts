@@ -1346,7 +1346,11 @@ export class RoutePolicyRegistry {
       if (isRead) {
         requiredFunction = path.startsWith('/api/v1/internal/institutions/attribution-gaps')
           ? 'institution.attribution.view'
-          : 'institution.view';
+          : /\/enrolments\/customer-options$/.test(path)
+            ? 'institution.enrolment.prepare'
+            : /\/wallet-attributions\/options$/.test(path)
+              ? 'institution.attribution.prepare'
+              : 'institution.view';
       } else if (/\/workforce(?:\/|$)/.test(path)) {
         requiredFunction = 'institution.workforce.assign';
       } else if (/\/lifecycle\/request$/.test(path)) {

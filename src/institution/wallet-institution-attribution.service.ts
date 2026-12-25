@@ -140,6 +140,39 @@ export class WalletInstitutionAttributionService {
     return this.protectedAuthority?.dataSource ?? this.dataSource;
   }
 
+  /** Wallets `requestAttribution` would accept for this institution, named by their owner. */
+  async listAttributable(institutionId: string): Promise<{
+    items: Array<{ id: string; ownerClass: string; name: string | null; currency: string }>;
+  }> {
+    const items = await this.dataSource.query<
+      Array<{ id: string; ownerClass: string; name: string | null; currency: string }>
+    >(
+      `SELECT w.id, w.owner_class AS "ownerClass", w.currency,
+              CASE w.owner_class
+                WHEN 'CUSTOMER' THEN (SELECT COALESCE(p.display_name, p.legal_name)
+                  FROM customer_profiles p WHERE p.customer_id::text = w.customer_id
+                   AND p.is_active = TRUE AND p.deleted_at IS NULL LIMIT 1)
+                ELSE (SELECT o.business_name FROM agents g
+                  JOIN agent_applications o ON o.id = g.origin_application_id
+                 WHERE g.id::text = w.customer_id)
+              END AS name
+         FROM wallet_accounts w
+        WHERE w.institution_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM ledger_lines l WHERE l.ledger_account_id = w.ledger_account_id)
+          AND ((w.owner_class = 'CUSTOMER' AND EXISTS (
+                 SELECT 1 FROM customer_institution_enrolments e
+                  WHERE e.customer_id::text = w.customer_id AND e.institution_id = $1
+                    AND e.status = 'ACTIVE' AND e.financial_eligibility = 'ELIGIBLE'))
+            OR (w.owner_class = 'AGENT' AND EXISTS (
+                 SELECT 1 FROM institution_agent_affiliations a
+                  WHERE a.agent_id::text = w.customer_id AND a.institution_id = $1 AND a.status = 'ACTIVE')))
+        ORDER BY name NULLS LAST, w.id
+        LIMIT 200`,
+      [institutionId],
+    );
+    return { items };
+  }
+
   async requestAttribution(
     command: RequestWalletAttributionCommand,
   ): Promise<{ approvalId: string; status: string; actionFingerprint: string; expiresAt: string }> {

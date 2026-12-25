@@ -117,6 +117,24 @@ export class InstitutionFinancialOwnershipController {
     });
   }
 
+  /** Finds one customer by the whole phone number, so whoever may ask for a link can name them. */
+  @Get(':institutionId/enrolments/customer-options')
+  async enrolmentCustomerOptions(
+    @Param('institutionId') institutionId: string,
+    @Query('phone') phone: string | undefined,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const principal = this.requirePrincipal(req);
+    await this.authorization.requireFunction(
+      principal,
+      'institution.enrolment.prepare',
+      'institution-enrolment-prepare',
+      WORKFORCE_TYPES,
+    );
+    await this.scope.assertCanAccessInstitution(principal, institutionId);
+    return this.enrolments.findCustomerByPhone(phone);
+  }
+
   @Get(':institutionId/enrolments')
   async listEnrolments(
     @Param('institutionId') institutionId: string,
@@ -186,6 +204,23 @@ export class InstitutionFinancialOwnershipController {
       expiresInSeconds: dto.expiresInSeconds,
       principal,
     });
+  }
+
+  /** Only wallets the request would accept: this institution's own people, and never used. */
+  @Get(':institutionId/wallet-attributions/options')
+  async attributionOptions(
+    @Param('institutionId') institutionId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const principal = this.requirePrincipal(req);
+    await this.authorization.requireFunction(
+      principal,
+      'institution.attribution.prepare',
+      'institution-attribution-prepare',
+      WORKFORCE_TYPES,
+    );
+    await this.scope.assertCanAccessInstitution(principal, institutionId);
+    return this.attributions.listAttributable(institutionId);
   }
 
   @Get(':institutionId/wallet-attributions')

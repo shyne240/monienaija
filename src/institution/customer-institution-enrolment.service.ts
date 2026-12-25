@@ -6,6 +6,7 @@ import {
   Optional,
   NotFoundException,
 } from '@nestjs/common';
+import { completePhone, ownsPhoneSql } from '../customer-registration/phone-search';
 import { DataSource, EntityManager } from 'typeorm';
 
 import { PrivilegedActionApproval } from '../authorization/privileged-action-approval.entity';
@@ -120,6 +121,24 @@ export class CustomerInstitutionEnrolmentService {
    */
   private get authoritySource(): DataSource {
     return this.protectedAuthority?.dataSource ?? this.dataSource;
+  }
+
+  /** Name and last four digits only, and only for someone who already has the whole number. */
+  async findCustomerByPhone(
+    typed: string | undefined,
+  ): Promise<{ items: Array<{ id: string; name: string | null; phoneEnding: string }> }> {
+    const phone = completePhone(typeof typed === 'string' ? typed : '');
+    if (!phone) throw new BadRequestException('Type the whole phone number.');
+    const rows = await this.dataSource.query<Array<{ id: string; name: string | null }>>(
+      `SELECT c.id, (SELECT COALESCE(p.display_name, p.legal_name) FROM customer_profiles p
+                      WHERE p.customer_id = c.id AND p.is_active = TRUE AND p.deleted_at IS NULL
+                      LIMIT 1) AS name
+         FROM customers c
+        WHERE c.deleted_at IS NULL AND ${ownsPhoneSql('c.id', '$1')}
+        LIMIT 5`,
+      [phone],
+    );
+    return { items: rows.map((row) => ({ ...row, phoneEnding: phone.slice(-4) })) };
   }
 
   async requestChange(
