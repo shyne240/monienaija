@@ -369,6 +369,10 @@ const QuotedSendMoneyForOwner: React.FC<{
     })();
     // selectedSaved is in the dependency list so clearing it re-verifies the same number.
   }, [identifier, selectedSaved, pending, receipt, storageError, lookupRetry]);
+  // The server refuses this too; saying so here saves the customer three wasted steps.
+  const isOwnAccount = Boolean(
+    recipient && (recipient.ownerId === ownerId || recipient.walletId === walletId),
+  );
   const alreadySaved =
     !!recipient &&
     book.saved.some(
@@ -1327,6 +1331,12 @@ const QuotedSendMoneyForOwner: React.FC<{
           />
         ) : lookup === 'unavailable' ? (
           <UnavailableNotice testID="send-error" />
+        ) : isOwnAccount ? (
+          <NoMatchNotice
+            testID="send-error"
+            title="This is your own account"
+            body="Enter the account number of the person you want to send money to."
+          />
         ) : recipient ? (
           <>
             <FoundNotice
@@ -1346,7 +1356,7 @@ const QuotedSendMoneyForOwner: React.FC<{
         ) : undefined
       }
       footer={
-        lookup === 'noMatch' ? (
+        lookup === 'noMatch' || isOwnAccount ? (
           <>
             <Button label="Check another number" onPress={() => setIdentifier('')} />
             {backHome}

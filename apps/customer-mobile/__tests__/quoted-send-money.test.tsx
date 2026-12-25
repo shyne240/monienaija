@@ -479,3 +479,18 @@ test('an account number handed over by To Banks is checked straight away', async
   const screen = render(<QuotedSendMoneyScreen route={{ params: { identifier: '8000000001' } }} />);
   await waitFor(() => expect(screen.getByTestId('recipient-name')).toBeTruthy());
 });
+
+test.each([
+  ['the signed-in owner', { ownerId: 'owner-test' }],
+  ['the sending wallet', { walletId: 'source' }],
+])('refuses the customer’s own account when it matches %s', async (_name, own) => {
+  const usual = (ApiClient.get as jest.Mock).getMockImplementation()!;
+  (ApiClient.get as jest.Mock).mockImplementation(async (path: string) =>
+    path.includes('transfer-recipient') ? { ...recipient, ...own } : usual(path),
+  );
+  const screen = render(<QuotedSendMoneyScreen />);
+  await waitFor(() => expect(screen.getByTestId('recipient-number')).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId('recipient-number'), '8000000001');
+  expect(await screen.findByText('This is your own account')).toBeTruthy();
+  expect(screen.queryByText('Select recipient')).toBeNull();
+});
