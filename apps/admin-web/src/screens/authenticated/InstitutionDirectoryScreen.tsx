@@ -589,7 +589,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
             description={`There are ${rows.length} institutions, but none match what you chose.`}
             appliedFilters={[
               search.trim() ? `Search: “${search.trim()}”` : null,
-              statusFilter !== 'ALL' ? `Status: ${statusFilter.replace(/_/g, ' ')}` : null,
+              statusFilter !== 'ALL' ? `Status: ${plainWords(statusFilter)}` : null,
             ].filter((label): label is string => Boolean(label))}
             action={
               <Button
@@ -626,7 +626,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                     <td>{institutionTypeWords(row.institutionType)}</td>
                     <td>
                       <StatusBadge tone={STATUS_TONES[row.status]}>
-                        {row.status.replace(/_/g, ' ')}
+                        {plainWords(row.status)}
                       </StatusBadge>
                     </td>
                     <td>
@@ -701,9 +701,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                 <ul className="mn-inst__gap-list">
                   {gaps.map((gap) => (
                     <li key={gap.gapReason}>
-                      <span className="mn-inst__gap-reason">
-                        {gap.gapReason.replace(/_/g, ' ')}
-                      </span>
+                      <span className="mn-inst__gap-reason">{plainWords(gap.gapReason)}</span>
                       <StatusBadge tone="warning">{gap.agentCount} agents</StatusBadge>
                     </li>
                   ))}

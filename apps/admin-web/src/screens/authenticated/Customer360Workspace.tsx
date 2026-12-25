@@ -471,7 +471,7 @@ export function validDirectoryCustomer(
 /** C18/C19 actor label: only a well-formed recorded role may name the actor. */
 export function recordedChangeActor(roles: unknown): string {
   const role = Array.isArray(roles) ? roles[0] : undefined;
-  return isSingleToken(role) ? `${role.replace(/_/g, ' ').toLowerCase()} (you)` : 'You';
+  return isSingleToken(role) ? `${plainWords(role)} (you)` : 'You';
 }
 
 /**
@@ -1176,7 +1176,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     const haystack = [
       transactionReference(transaction),
       transaction.type,
-      transaction.type.replace(/_/g, ' '),
+      plainWords(transaction.type),
       transaction.status,
       transaction.direction,
       transaction.narration ?? '',
@@ -1893,7 +1893,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 transactionItems.length > 0
                   ? {
                       reference: transactionReference(transactionItems[0]),
-                      type: transactionItems[0].type.replace(/_/g, ' '),
+                      type: plainWords(transactionItems[0].type),
                       amount: formatMinorAmount(
                         transactionItems[0].amountMinor,
                         transactionItems[0].currency,
@@ -2722,7 +2722,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                         {Array.from(new Set(transactionItems.map((item) => item.type))).map(
                           (type) => (
                             <option key={type} value={type}>
-                              {type.replace(/_/g, ' ')}
+                              {plainWords(type)}
                             </option>
                           ),
                         )}

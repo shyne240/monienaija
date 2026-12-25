@@ -1382,7 +1382,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                             >
                               {CANDIDATE_CATEGORIES.map((option) => (
                                 <option key={option} value={option}>
-                                  {option.replace(/_/g, ' ')}
+                                  {plainWords(option)}
                                 </option>
                               ))}
                             </select>
@@ -1677,7 +1677,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                       <article className="cm-poa-document" key={document.id}>
                         <div className="cm-poa-document-heading">
                           <div>
-                            <p className="cm-eyebrow">{document.category.replace(/_/g, ' ')}</p>
+                            <p className="cm-eyebrow">{plainWords(document.category)}</p>
                             <h3>
                               {documentTypeLabel(document)} · revision {document.revisionNumber}
                             </h3>
@@ -1691,7 +1691,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                           <span
                             className={`cm-status ${document.documentStatus === 'AVAILABLE' ? 'cm-status-active' : ''}`}
                           >
-                            {document.documentStatus.replace(/_/g, ' ')}
+                            {plainWords(document.documentStatus)}
                           </span>
                         </div>
 
@@ -1724,7 +1724,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                           </div>
                           <div>
                             <dt>Review metadata</dt>
-                            <dd>{document.reviewStatus.replace(/_/g, ' ')}</dd>
+                            <dd>{plainWords(document.reviewStatus)}</dd>
                           </div>
                           <div>
                             <dt>Detected format</dt>
@@ -1886,14 +1886,14 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                               <ol className="cm-poa-history-list">
                                 {history.items.map((event) => (
                                   <li key={event.id}>
-                                    <strong>{event.action.replace(/_/g, ' ')}</strong>
+                                    <strong>{plainWords(event.action)}</strong>
                                     <span>
                                       {formatDate(event.createdAt)} ·{' '}
                                       {plainWords(event.actorRoleKey)}
                                     </span>
                                     <span>
                                       {event.previousDocumentStatus
-                                        ? `${event.previousDocumentStatus.replace(/_/g, ' ')} → `
+                                        ? `${plainWords(event.previousDocumentStatus)} → `
                                         : ''}
                                       {event.newDocumentStatus?.replace(/_/g, ' ') ??
                                         'No status change'}

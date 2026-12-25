@@ -466,7 +466,7 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
         {platformGaps > 0 && !gapSummary.error ? (
           <p className="mn-inst__hint">
             {(gapSummary.data ?? [])
-              .map((row) => `${row.gapReason.replace(/_/g, ' ')}: ${row.agentCount}`)
+              .map((row) => `${plainWords(row.gapReason)}: ${row.agentCount}`)
               .join(' · ')}
           </p>
         ) : null}
@@ -731,7 +731,7 @@ const LifecycleTab: React.FC<{
         </h2>
         <p className="mn-inst__panel-note">
           <StatusBadge tone={STATUS_TONES[institution.status]}>
-            {institution.status.replace(/_/g, ' ')}
+            {plainWords(institution.status)}
           </StatusBadge>{' '}
           {guidance.summary}
         </p>

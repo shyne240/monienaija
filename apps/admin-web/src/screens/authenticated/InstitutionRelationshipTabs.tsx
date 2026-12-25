@@ -136,7 +136,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
           )
         : Promise.resolve([]),
     [institution.id, mode, canReadDirectory],
-    'The platform agent directory could not be loaded.',
+    'The list of agents could not be loaded.',
   );
 
   const history = useConsoleData<InstitutionAffiliation[]>(
@@ -164,7 +164,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
       return;
     }
     if (requestForm.reason.trim().length < 10) {
-      setError('A reason of at least 10 characters is required.');
+      setError('Write a reason of at least 10 letters.');
       return;
     }
     setBusy(true);
@@ -276,8 +276,8 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 <tr>
                   <th scope="col">Agent</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Change</th>
-                  <th scope="col">Evidence</th>
+                  <th scope="col">What happens</th>
+                  <th scope="col">Paper checked</th>
                   <th scope="col">In use</th>
                   <th scope="col">Approval</th>
                   <th scope="col">
@@ -296,9 +296,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                     </td>
                     <td>{plainWords(row.changeKind)}</td>
                     <td>
-                      <span className="mn-inst__secondary">
-                        {row.evidenceType.replace(/_/g, ' ')}
-                      </span>
+                      <span className="mn-inst__secondary">{plainWords(row.evidenceType)}</span>
                       <span className="mn-inst__secondary">{row.evidenceReference}</span>
                     </td>
                     <td className="mn-inst__mono">
@@ -349,7 +347,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                   <span className="mn-inst__mono">{formatTimestamp(row.executedAt)}</span>{' '}
                   <strong>{plainWords(row.changeKind)}</strong> → {plainWords(row.status)} ·
                   institution <span className="mn-inst__mono">{shortId(row.institutionId)}</span> ·
-                  evidence {row.evidenceType.replace(/_/g, ' ')} {row.evidenceReference}
+                  paper {plainWords(row.evidenceType)} {row.evidenceReference}
                 </li>
               ))}
             </ul>
@@ -393,23 +391,21 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
           </div>
         </div>
         {!canReadDirectory ? (
-          <p className="mn-inst__hint">
-            The platform directory requires. You can still see the agents linked here.
-          </p>
+          <p className="mn-inst__hint">To see every agent, your role needs</p>
         ) : directory.error ? (
-          <Alert tone="danger" title="Directory unavailable">
+          <Alert tone="danger" title="List not available">
             {directory.error}
           </Alert>
         ) : directory.loading && !directory.data ? (
-          <LoadingState label="Loading directory…" rows={3} />
+          <LoadingState label="Loading…" rows={3} />
         ) : (
-          <ScrollRegion label="Agent directory" hint="Scroll sideways to see everything.">
+          <ScrollRegion label="All agents" hint="Scroll sideways to see everything.">
             <table className="mn-inst__table">
               <thead>
                 <tr>
                   <th scope="col">Agent</th>
                   <th scope="col">Agent status</th>
-                  <th scope="col">Relationship</th>
+                  <th scope="col">Kind</th>
                   <th scope="col">Institution</th>
                   <th scope="col">Group head</th>
                   <th scope="col">
@@ -468,7 +464,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                             setExecuteForm((current) => ({ ...current, agentId: row.agentId }));
                           }}
                         >
-                          Use agent
+                          Use this agent
                         </Button>
                       </td>
                     </tr>
@@ -498,7 +494,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
               onChange={(id) => setRequestForm({ ...requestForm, agentId: id })}
               required
             />
-            <Field label="Change kind" htmlFor="inst-affiliate-kind">
+            <Field label="What should happen" htmlFor="inst-affiliate-kind">
               <select
                 id="inst-affiliate-kind"
                 className="mn-input"
@@ -517,7 +513,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 ))}
               </select>
             </Field>
-            <Field label="Evidence type" htmlFor="inst-affiliate-evidence-type">
+            <Field label="Which paper you checked" htmlFor="inst-affiliate-evidence-type">
               <select
                 id="inst-affiliate-evidence-type"
                 className="mn-input"
@@ -531,12 +527,12 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
               >
                 {AFFILIATION_EVIDENCE.map((type) => (
                   <option key={type} value={type}>
-                    {type.replace(/_/g, ' ')}
+                    {plainWords(type)}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Evidence reference" htmlFor="inst-affiliate-evidence-ref">
+            <Field label="Document number" htmlFor="inst-affiliate-evidence-ref">
               <input
                 id="inst-affiliate-evidence-ref"
                 className="mn-input"
@@ -548,7 +544,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 required
               />
             </Field>
-            <Field label="Reason" htmlFor="inst-affiliate-reason" hint="At least 10 characters.">
+            <Field label="Reason" htmlFor="inst-affiliate-reason" hint="At least 10 letters.">
               <textarea
                 id="inst-affiliate-reason"
                 className="mn-input"
@@ -573,7 +569,9 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
           <h2 id="mn-inst-affiliate-execute" className="mn-inst__panel-title">
             Put an approved change into use
           </h2>
-          <p className="mn-inst__panel-note">Fill it in exactly as it was approved.</p>
+          <p className="mn-inst__panel-note">
+            Choose the approved request. The rest must be the same as in it.
+          </p>
           <form className="mn-inst__grid" onSubmit={submitExecute}>
             <RecordPicker
               kind="agent"
@@ -588,7 +586,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
               value={executeForm.approvalId}
               onChange={(approvalId) => setExecuteForm({ ...executeForm, approvalId })}
             />
-            <Field label="Change kind" htmlFor="inst-affiliate-exec-kind">
+            <Field label="What should happen" htmlFor="inst-affiliate-exec-kind">
               <select
                 id="inst-affiliate-exec-kind"
                 className="mn-input"
@@ -607,7 +605,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 ))}
               </select>
             </Field>
-            <Field label="Evidence type" htmlFor="inst-affiliate-exec-evidence-type">
+            <Field label="Which paper you checked" htmlFor="inst-affiliate-exec-evidence-type">
               <select
                 id="inst-affiliate-exec-evidence-type"
                 className="mn-input"
@@ -621,13 +619,13 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
               >
                 {AFFILIATION_EVIDENCE.map((type) => (
                   <option key={type} value={type}>
-                    {type.replace(/_/g, ' ')}
+                    {plainWords(type)}
                   </option>
                 ))}
               </select>
             </Field>
             <Field
-              label="Evidence reference (as approved)"
+              label="Document number (same as in the request)"
               htmlFor="inst-affiliate-exec-evidence-ref"
             >
               <input
@@ -641,7 +639,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 required
               />
             </Field>
-            <Field label="Reason (as approved)" htmlFor="inst-affiliate-exec-reason">
+            <Field label="Reason (same as in the request)" htmlFor="inst-affiliate-exec-reason">
               <textarea
                 id="inst-affiliate-exec-reason"
                 className="mn-input"
@@ -662,12 +660,12 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
       ) : null}
 
       {error ? (
-        <Alert tone="danger" title="Not completed">
+        <Alert tone="danger" title="Not done">
           {error}
         </Alert>
       ) : null}
       {notice ? (
-        <Alert tone="success" title="Change">
+        <Alert tone="success" title="What happens">
           {notice}
         </Alert>
       ) : null}
@@ -713,7 +711,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
       setPrincipalId('');
       assignments.reload();
     } catch (caught) {
-      setError(describeError(caught, 'The assignment was refused.'));
+      setError(describeError(caught, 'That did not work.'));
     } finally {
       setBusy(false);
     }
@@ -736,7 +734,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
       setNotice('Removed. The history is kept.');
       assignments.reload();
     } catch (caught) {
-      setError(describeError(caught, 'The revocation was refused.'));
+      setError(describeError(caught, 'That did not work.'));
     } finally {
       setBusy(false);
     }
@@ -764,27 +762,24 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
           </Button>
         </div>
         {assignments.error ? (
-          <Alert tone="danger" title="Assignments unavailable">
+          <Alert tone="danger" title="The staff could not be loaded">
             {assignments.error}
           </Alert>
         ) : assignments.loading && !assignments.data ? (
-          <LoadingState label="Loading assignments…" rows={3} />
+          <LoadingState label="Loading…" rows={3} />
         ) : (assignments.data ?? []).length === 0 ? (
           <EmptyState
             title="Nobody added"
             description="Only head-office staff can work on this institution for now."
           />
         ) : (
-          <ScrollRegion
-            label="Staff at this institution"
-            hint="Scroll horizontally for all columns."
-          >
+          <ScrollRegion label="Staff at this institution" hint="Scroll sideways to see everything.">
             <table className="mn-inst__table">
               <thead>
                 <tr>
                   <th scope="col">Staff member</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Granted</th>
+                  <th scope="col">Added</th>
                   <th scope="col">Ended</th>
                   <th scope="col">
                     <span className="mn-inst__sr-only">Actions</span>
@@ -862,7 +857,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
       )}
 
       {error ? (
-        <Alert tone="danger" title="Not completed">
+        <Alert tone="danger" title="Not done">
           {error}
         </Alert>
       ) : null}
@@ -912,12 +907,10 @@ function enrolmentPayload(form: EnrolmentPayloadFields) {
   ];
   const filled = kycFields.filter(Boolean).length;
   if (filled > 0 && filled < 3) {
-    throw new Error(
-      'KYC reuse is all-or-nothing: evidence reference, consent reference and policy reference are required together.',
-    );
+    throw new Error('To use KYC papers from before, fill in all three numbers or none of them.');
   }
   if (!form.targetStatus) {
-    throw new Error('A target status is required.');
+    throw new Error('Choose what should happen.');
   }
   return {
     customerId: form.customerId.trim(),
@@ -1034,7 +1027,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
       return;
     }
     if (payload.statusReason.length < 10) {
-      setError('A status reason of at least 10 characters is required.');
+      setError('Write a reason of at least 10 letters.');
       return;
     }
     setBusy(true);
@@ -1116,13 +1109,11 @@ export const InstitutionEnrolmentsTab: React.FC<{
       return;
     }
     if (change.statusReason.length < 10) {
-      setExecutionError('A status reason of at least 10 characters is required.');
+      setExecutionError('Write a reason of at least 10 letters.');
       return;
     }
     if (change.institutionId && change.institutionId !== institution.id) {
-      setExecutionError(
-        'This approved change belongs to a different institution than the one open here.',
-      );
+      setExecutionError('This change is for another institution.');
       return;
     }
     const kycFields = [
@@ -1133,7 +1124,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
     const kycFilled = kycFields.filter(Boolean).length;
     if (change.kycReuseAuthorized && kycFilled !== 3) {
       setExecutionError(
-        'This approved change reused KYC evidence. All three references are required together, exactly as the requester submitted them.',
+        'This change used KYC papers from before. Fill in all three numbers exactly as they were sent.',
       );
       return;
     }
@@ -1183,7 +1174,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
       const rows = await InstitutionAdminApi.customerEnrolments(lookupId.trim());
       setLookup(rows);
     } catch (caught) {
-      setLookupError(describeError(caught, 'The search was refused.'));
+      setLookupError(describeError(caught, 'That did not work.'));
     }
   };
 
@@ -1191,8 +1182,8 @@ export const InstitutionEnrolmentsTab: React.FC<{
     <div className="mn-inst__stack">
       <Alert tone="info" title="Being linked is not the same as being allowed to hold money">
         Linking a customer here only records the relationship. Whether they can hold money here is
-        decided separately (<code>waiting for KYC</code>, <code>ELIGIBLE</code>,{' '}
-        <code>RESTRICTED</code>). It never makes a second account for the same person.
+        decided separately (<code>waiting for KYC</code>, <code>ALLOWED</code>,{' '}
+        <code>NOT ALLOWED</code>). It never makes a second account for the same person.
       </Alert>
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-enrolments">
@@ -1223,16 +1214,16 @@ export const InstitutionEnrolmentsTab: React.FC<{
         ) : (
           <ScrollRegion
             label="Customers at this institution"
-            hint="Scroll horizontally for all columns."
+            hint="Scroll sideways to see everything."
           >
             <table className="mn-inst__table">
               <thead>
                 <tr>
-                  <th scope="col">Reference</th>
+                  <th scope="col">Number</th>
                   <th scope="col">Customer</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Financial eligibility</th>
-                  <th scope="col">KYC reuse</th>
+                  <th scope="col">Can hold money</th>
+                  <th scope="col">KYC papers used again</th>
                   <th scope="col">In use</th>
                   <th scope="col">Approval</th>
                 </tr>
@@ -1249,12 +1240,12 @@ export const InstitutionEnrolmentsTab: React.FC<{
                     </td>
                     <td>
                       <StatusBadge tone={ELIGIBILITY_TONES[row.financialEligibility] ?? 'neutral'}>
-                        {row.financialEligibility.replace(/_/g, ' ')}
+                        {plainWords(row.financialEligibility)}
                       </StatusBadge>
                     </td>
                     <td>
                       {row.kycReuseAuthorized ? (
-                        <StatusBadge tone="info">Reuse declared</StatusBadge>
+                        <StatusBadge tone="info">Yes</StatusBadge>
                       ) : (
                         <span className="mn-inst__secondary">None</span>
                       )}
@@ -1293,7 +1284,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
               onChange={(id) => setForm({ ...form, customerId: id })}
               required
             />
-            <Field label="Reference" htmlFor="inst-enrol-reference" hint="3–80 characters.">
+            <Field label="Number" htmlFor="inst-enrol-reference" hint="3 to 80 letters or numbers.">
               <input
                 id="inst-enrol-reference"
                 className="mn-input"
@@ -1303,7 +1294,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
                 required
               />
             </Field>
-            <Field label="Target status" htmlFor="inst-enrol-status">
+            <Field label="What should happen" htmlFor="inst-enrol-status">
               <select
                 id="inst-enrol-status"
                 className="mn-input"
@@ -1320,7 +1311,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
               </select>
             </Field>
             <Field
-              label="Financial eligibility (optional)"
+              label="Can hold money (optional)"
               htmlFor="inst-enrol-eligibility"
               hint="Decided separately from the link."
             >
@@ -1338,12 +1329,12 @@ export const InstitutionEnrolmentsTab: React.FC<{
                 <option value="">Leave unchanged</option>
                 {ELIGIBILITIES.map((value) => (
                   <option key={value} value={value}>
-                    {value.replace(/_/g, ' ')}
+                    {plainWords(value)}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Status reason" htmlFor="inst-enrol-reason" hint="At least 10 characters.">
+            <Field label="Reason" htmlFor="inst-enrol-reason" hint="At least 10 letters.">
               <textarea
                 id="inst-enrol-reason"
                 className="mn-input"
@@ -1354,7 +1345,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
                 required
               />
             </Field>
-            <Field label="KYC reuse evidence (optional)" htmlFor="inst-enrol-kyc-evidence">
+            <Field label="KYC paper number (optional)" htmlFor="inst-enrol-kyc-evidence">
               <input
                 id="inst-enrol-kyc-evidence"
                 className="mn-input"
@@ -1363,7 +1354,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
                 onChange={(event) => setForm({ ...form, kycEvidenceReference: event.target.value })}
               />
             </Field>
-            <Field label="KYC reuse consent (optional)" htmlFor="inst-enrol-kyc-consent">
+            <Field label="KYC permission number (optional)" htmlFor="inst-enrol-kyc-consent">
               <input
                 id="inst-enrol-kyc-consent"
                 className="mn-input"
@@ -1373,9 +1364,9 @@ export const InstitutionEnrolmentsTab: React.FC<{
               />
             </Field>
             <Field
-              label="KYC reuse policy (optional)"
+              label="KYC rule number (optional)"
               htmlFor="inst-enrol-kyc-policy"
-              hint="All three KYC-reuse references are required together, or none."
+              hint="Fill in all three or none."
             >
               <input
                 id="inst-enrol-kyc-policy"
@@ -1424,13 +1415,13 @@ export const InstitutionEnrolmentsTab: React.FC<{
             </div>
           ) : null}
           {approved.status === 'error' ? (
-            <Alert tone="danger" title="Approved change unavailable">
+            <Alert tone="danger" title="The approved change could not be opened">
               {approved.error}
             </Alert>
           ) : null}
           {approved.status === 'ready' && approved.change ? (
             <div data-testid="approved-enrolment-change">
-              <h3 className="mn-inst__subtitle">Approved change (frozen)</h3>
+              <h3 className="mn-inst__subtitle">The approved change</h3>
               <p className="mn-inst__panel-note">
                 This is exactly what was approved. It cannot be changed here.
               </p>
@@ -1448,32 +1439,32 @@ export const InstitutionEnrolmentsTab: React.FC<{
                   </dd>
                 </div>
                 <div>
-                  <dt>Reference</dt>
+                  <dt>Number</dt>
                   <dd data-testid="approved-enrolment-reference">{approved.change.reference}</dd>
                 </div>
                 <div>
-                  <dt>Target status</dt>
+                  <dt>What should happen</dt>
                   <dd data-testid="approved-enrolment-status">
                     {plainWords(approved.change.targetStatus) || '—'}
                   </dd>
                 </div>
                 <div>
-                  <dt>Financial eligibility</dt>
+                  <dt>Can hold money</dt>
                   <dd data-testid="approved-enrolment-eligibility">
                     {approved.change.financialEligibility
-                      ? approved.change.financialEligibility.replace(/_/g, ' ')
+                      ? plainWords(approved.change.financialEligibility)
                       : 'Leave unchanged'}
                   </dd>
                 </div>
                 <div>
-                  <dt>Status reason</dt>
+                  <dt>Reason</dt>
                   <dd data-testid="approved-enrolment-reason">{approved.change.statusReason}</dd>
                 </div>
                 <div>
-                  <dt>KYC reuse</dt>
+                  <dt>KYC papers used again</dt>
                   <dd data-testid="approved-enrolment-kyc-reuse">
                     {approved.change.kycReuseAuthorized
-                      ? 'Declared by the approved change'
+                      ? 'As written in the approved change'
                       : 'None'}
                   </dd>
                 </div>
@@ -1485,7 +1476,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
                     they were sent.
                   </p>
                   <div className="mn-inst__grid">
-                    <Field label="KYC reuse evidence" htmlFor="inst-enrol-exec-kyc-evidence">
+                    <Field label="KYC paper number" htmlFor="inst-enrol-exec-kyc-evidence">
                       <input
                         id="inst-enrol-exec-kyc-evidence"
                         className="mn-input"
@@ -1499,7 +1490,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
                         }
                       />
                     </Field>
-                    <Field label="KYC reuse consent" htmlFor="inst-enrol-exec-kyc-consent">
+                    <Field label="KYC permission number" htmlFor="inst-enrol-exec-kyc-consent">
                       <input
                         id="inst-enrol-exec-kyc-consent"
                         className="mn-input"
@@ -1514,9 +1505,9 @@ export const InstitutionEnrolmentsTab: React.FC<{
                       />
                     </Field>
                     <Field
-                      label="KYC reuse policy"
+                      label="KYC rule number"
                       htmlFor="inst-enrol-exec-kyc-policy"
-                      hint="All three KYC-reuse references are required together, or none."
+                      hint="Fill in all three or none."
                     >
                       <input
                         id="inst-enrol-exec-kyc-policy"
@@ -1553,7 +1544,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
           ) : null}
         </section>
       ) : (
-        <p className="mn-inst__hint">Requesting requires</p>
+        <p className="mn-inst__hint">To ask for this your role needs</p>
       )}
 
       {canCrossRead ? (
@@ -1587,8 +1578,8 @@ export const InstitutionEnrolmentsTab: React.FC<{
                 {lookup.map((row) => (
                   <li key={row.id}>
                     institution <span className="mn-inst__mono">{shortId(row.institutionId)}</span>{' '}
-                    · {plainWords(row.status)} · {row.financialEligibility.replace(/_/g, ' ')} ·
-                    since {formatTimestamp(row.effectiveFrom)}
+                    · {plainWords(row.status)} · {plainWords(row.financialEligibility)} · since{' '}
+                    {formatTimestamp(row.effectiveFrom)}
                   </li>
                 ))}
               </ul>
@@ -1598,7 +1589,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
       ) : null}
 
       {error ? (
-        <Alert tone="danger" title="Not completed">
+        <Alert tone="danger" title="Not done">
           {error}
         </Alert>
       ) : null}
@@ -1707,7 +1698,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
       return;
     }
     if (attributionForm.reason.trim().length < 10) {
-      setError('A reason of at least 10 characters is required.');
+      setError('Write a reason of at least 10 letters.');
       return;
     }
     if (mode === 'execute' && !attributionForm.approvalId.trim()) {
@@ -1774,11 +1765,11 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
           </Button>
         </div>
         {accounts.error ? (
-          <Alert tone="danger" title="Accounts unavailable">
+          <Alert tone="danger" title="The accounts could not be loaded">
             {accounts.error}
           </Alert>
         ) : accounts.loading && !accounts.data ? (
-          <LoadingState label="Loading accounts…" rows={3} />
+          <LoadingState label="Loading…" rows={3} />
         ) : (accounts.data ?? []).length === 0 ? (
           <EmptyState
             title="No accounts yet"
@@ -1791,7 +1782,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                 <tr>
                   <th scope="col">Code</th>
                   <th scope="col">Name</th>
-                  <th scope="col">Type</th>
+                  <th scope="col">Kind</th>
                   <th scope="col">Goes up with</th>
                   <th scope="col">Currency</th>
                   <th scope="col">Purpose</th>
@@ -1830,7 +1821,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
             Open an account
           </h2>
           <form className="mn-inst__grid" onSubmit={openAccount}>
-            <Field label="Code" htmlFor="inst-account-code" hint="3–100 characters.">
+            <Field label="Code" htmlFor="inst-account-code" hint="3 to 100 letters or numbers.">
               <input
                 id="inst-account-code"
                 className="mn-input"
@@ -1850,7 +1841,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                 required
               />
             </Field>
-            <Field label="Account type" htmlFor="inst-account-type">
+            <Field label="Kind of account" htmlFor="inst-account-type">
               <select
                 id="inst-account-type"
                 className="mn-input"
@@ -1869,7 +1860,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                 ))}
               </select>
             </Field>
-            <Field label="Normal balance" htmlFor="inst-account-normal">
+            <Field label="Goes up with" htmlFor="inst-account-normal">
               <select
                 id="inst-account-normal"
                 className="mn-input"
@@ -1885,7 +1876,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                 <option value="CREDIT">Money in</option>
               </select>
             </Field>
-            <Field label="Currency" htmlFor="inst-account-currency" hint="ISO 4217, e.g. NGN.">
+            <Field label="Currency" htmlFor="inst-account-currency" hint="NGN is naira.">
               <input
                 id="inst-account-currency"
                 className="mn-input"
@@ -1941,7 +1932,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
             {attributions.error}
           </Alert>
         ) : attributions.loading && !attributions.data ? (
-          <LoadingState label="Loading wallets…" rows={3} />
+          <LoadingState label="Loading…" rows={3} />
         ) : (attributions.data ?? []).length === 0 ? (
           <EmptyState title="No wallets yet" description="No wallet belongs to this institution." />
         ) : (
@@ -1954,7 +1945,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                 <tr>
                   <th scope="col">Wallet</th>
                   <th scope="col">Owner</th>
-                  <th scope="col">Evidence</th>
+                  <th scope="col">Paper checked</th>
                   <th scope="col">Done</th>
                   <th scope="col">By</th>
                   <th scope="col">Approval</th>
@@ -1969,9 +1960,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                       <span className="mn-inst__secondary">{row.ownerReference}</span>
                     </td>
                     <td>
-                      <span className="mn-inst__secondary">
-                        {row.evidenceType.replace(/_/g, ' ')}
-                      </span>
+                      <span className="mn-inst__secondary">{plainWords(row.evidenceType)}</span>
                       <span className="mn-inst__secondary">{row.evidenceReference}</span>
                     </td>
                     <td className="mn-inst__mono">{formatTimestamp(row.executedAt)}</td>
@@ -2015,7 +2004,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                   ))}
               </select>
             </Field>
-            <Field label="Evidence type" htmlFor="inst-attr-evidence-type">
+            <Field label="Which paper you checked" htmlFor="inst-attr-evidence-type">
               <select
                 id="inst-attr-evidence-type"
                 className="mn-input"
@@ -2029,12 +2018,12 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
               >
                 {ATTRIBUTION_EVIDENCE.map((type) => (
                   <option key={type} value={type}>
-                    {type.replace(/_/g, ' ')}
+                    {plainWords(type)}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Evidence reference" htmlFor="inst-attr-evidence-ref">
+            <Field label="Document number" htmlFor="inst-attr-evidence-ref">
               <input
                 id="inst-attr-evidence-ref"
                 className="mn-input"
@@ -2046,7 +2035,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                 required
               />
             </Field>
-            <Field label="Reason" htmlFor="inst-attr-reason" hint="At least 10 characters.">
+            <Field label="Reason" htmlFor="inst-attr-reason" hint="At least 10 letters.">
               <textarea
                 id="inst-attr-reason"
                 className="mn-input"
@@ -2160,7 +2149,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
       ) : null}
 
       {error ? (
-        <Alert tone="danger" title="Not completed">
+        <Alert tone="danger" title="Not done">
           {error}
         </Alert>
       ) : null}

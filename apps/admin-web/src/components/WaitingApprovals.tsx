@@ -44,6 +44,12 @@ function finishTarget(item: Item): ReturnType<typeof resolveCommercialExecutionT
       },
       requiredFunction: 'institution.affiliation.approve',
     };
+  if (item.actionType === 'LEDGER_JOURNAL_REVERSAL' && item.resourceId)
+    return {
+      path: `/ledger/journals/${encodeURIComponent(item.resourceId)}/reversal`,
+      body: base,
+      requiredFunction: 'privileged:approve',
+    };
   return resolveCommercialExecutionTarget(item);
 }
 
@@ -164,7 +170,9 @@ export const WaitingApprovals: React.FC<{
         ? decision === 'reject'
           ? 'Refused. Nothing changes.'
           : list.length === 1
-            ? 'Approved. It is now in use.'
+            ? list[0]!.actionType === 'LEDGER_JOURNAL_REVERSAL'
+              ? 'Approved. The payment is reversed in the books.'
+              : 'Approved. It is now in use.'
             : `${count('done')} approved and now in use.`
         : '',
       count('approved')

@@ -2,6 +2,7 @@ import type { PrivilegedApprovalItem } from './CommercialApprovalInbox';
 import { commissionRate } from './CommissionTerms';
 import { bandWords, plainNaira, type Band } from '../screens/authenticated/pricing-wizard';
 import { plainWords } from '../utils/plain-words';
+import { shortReference } from '../utils/short-reference';
 
 export interface ApprovalWords {
   title: string;
@@ -145,6 +146,18 @@ export function approvalWords(
       facts: [
         ['Institution', words(details.institutionReference) || 'Not named'],
         ['Status now', plainWords(words(details.currentStatus))],
+      ],
+    };
+  if (item.actionType === 'LEDGER_JOURNAL_REVERSAL')
+    return {
+      title: 'Reverse a payment in the books',
+      facts: [
+        ...(details.transactionNumber
+          ? [['Transaction', shortReference(words(details.transactionNumber))] as [string, string]]
+          : []),
+        ...(has(details.amountMinor)
+          ? [['Amount', money(details.amountMinor)] as [string, string]]
+          : []),
       ],
     };
   if (item.actionType === 'INSTITUTION_AGENT_AFFILIATION_CHANGE')

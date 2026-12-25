@@ -278,9 +278,9 @@ export function AgentFundingDetail({
               />
               <Row label="Amount" value={formatMinor(request.amountMinor, request.currency)} />
               <Row
-                label="Reference given"
+                label="Number"
                 value={
-                  isText(request.reference) && !/^FUND-|^DEFUND-/.test(request.reference)
+                  isText(request.reference) && !/^(DE)?FUND-/.test(request.reference)
                     ? request.reference
                     : 'None'
                 }

@@ -1077,7 +1077,7 @@ const TransactionWorkspace: React.FC<
                               <strong>Status of the record:</strong>{' '}
                               {plainWords(journalLink.journal.status)}{' '}
                               {journalLink.journal.reversal.kind !== 'NORMAL' &&
-                                `· ${journalLink.journal.reversal.kind.replace(/_/g, ' ').toLowerCase()}`}
+                                `· ${plainWords(journalLink.journal.reversal.kind)}`}
                             </p>
                             <button
                               type="button"

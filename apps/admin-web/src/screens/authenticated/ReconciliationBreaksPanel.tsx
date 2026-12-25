@@ -526,7 +526,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                 <p style={styles.sourceLabel}>{item.label}</p>
                 <p style={styles.sourceValue}>
                   <span style={availabilityStyle(item.availability)}>{item.availability}</span> ·{' '}
-                  {item.result.replace(/_/g, ' ')}
+                  {plainWords(item.result)}
                 </p>
                 <p style={styles.sourceDetail}>{item.detail}</p>
                 <p style={styles.sourceMeta}>
@@ -638,7 +638,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                         <td style={styles.td}>
                           {breaker.title}
                           <div style={styles.rowSub}>
-                            <code>{breaker.checkName}</code> · {breaker.source.replace(/_/g, ' ')}
+                            <code>{breaker.checkName}</code> · {plainWords(breaker.source)}
                           </div>
                         </td>
                         <td style={styles.td}>

@@ -352,6 +352,8 @@ const SOURCE_NAMES: Record<string, string> = {
   CUSTOMER_FUNDING: 'Money added by staff',
   DEPOSIT: 'Cash paid in with an agent',
   WITHDRAWAL: 'Cash paid out by an agent',
+  AGENT_FUNDING: 'Money added to an agent',
+  AGENT_DEFUNDING: 'Money taken back from an agent',
 };
 function sourceName(type: string): string {
   return SOURCE_NAMES[type] ?? plainWords(type);
@@ -688,8 +690,7 @@ const LedgerWorkspace: React.FC<{
     else
       setJournalDetailError(
         `We could not find what this record belongs to: ${
-          ((detail as PromiseRejectedResult).reason as any)?.message ??
-          'Finance operations service unavailable.'
+          ((detail as PromiseRejectedResult).reason as any)?.message ?? 'The server did not answer.'
         }`,
       );
     if (
@@ -702,7 +703,7 @@ const LedgerWorkspace: React.FC<{
       setJournalDetailError(
         (current) =>
           current ||
-          `Reversal eligibility unavailable: ${
+          `We could not tell if this can be reversed: ${
             ((eligible as PromiseRejectedResult).reason as any)?.message ??
             'Finance operations service unavailable.'
           }`,
@@ -815,7 +816,7 @@ const LedgerWorkspace: React.FC<{
       if (request === generations.current.journal) {
         setReviewedJournalReads((current) => ({ ...current, [id]: false }));
         setJournalError(
-          `The record could not be refreshed: ${err?.message || 'Service unavailable.'}`,
+          `The record could not be refreshed: ${err?.message || 'The server did not answer.'}`,
         );
       }
     } finally {
@@ -860,7 +861,7 @@ const LedgerWorkspace: React.FC<{
 
     try {
       if (isController && !globalThis.crypto?.getRandomValues)
-        throw new Error('Secure reversal key generation unavailable.');
+        throw new Error('Your browser could not prepare this. Use another browser.');
       const idempotencyKey = isController
         ? `rev-${journal.id}-${Array.from(globalThis.crypto.getRandomValues(new Uint8Array(24)), (value) => value.toString(16).padStart(2, '0')).join('')}`
         : '';
@@ -926,7 +927,7 @@ const LedgerWorkspace: React.FC<{
           if (generation === generations.current.reversal) {
             setJournal(null);
             setJournalError(
-              `It was reversed, but the page could not be refreshed: ${refreshError?.message || 'Service unavailable.'}`,
+              `It was reversed, but the page could not be refreshed: ${refreshError?.message || 'The server did not answer.'}`,
             );
           }
         }
@@ -960,9 +961,7 @@ const LedgerWorkspace: React.FC<{
           throw new Error('We could not confirm the request. Refresh and check.');
         setReviewedJournalReads((current) => ({ ...current, [journalId]: false }));
         setReversalReviews((current) => ({ ...current, [journalId]: 'requested' }));
-        setReversalSuccess(
-          `Sent for approval. Request ${shortReference(request.approvalId)}. A finance controller must approve it.`,
-        );
+        setReversalSuccess(`Sent for approval. A finance controller must approve it.`);
         setReversalRecord({
           kind: 'requested',
           originalJournalId: journalId,
@@ -979,13 +978,13 @@ const LedgerWorkspace: React.FC<{
       if (generation === generations.current.reversal) {
         setReviewedJournalReads((current) => ({ ...current, [journalId]: false }));
         if ([400, 403, 404, 409, 422].includes(err?.status)) {
-          setReversalError(`Reversal action refused: ${err.message}`);
+          setReversalError(`That did not work: ${err.message}`);
           void refreshContext(journalId);
           return;
         }
         setReversalReviews((current) => ({ ...current, [journalId]: 'uncertain' }));
         setReversalError(
-          `We could not confirm the reversal. Check the record before you try again. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm the reversal. Check the record before you try again. ${err?.message || 'The server did not answer.'}`,
         );
       }
     } finally {
@@ -1044,11 +1043,6 @@ const LedgerWorkspace: React.FC<{
     .filter((l) => l.direction === 'CREDIT')
     .reduce((acc, l) => acc + BigInt(l.amountMinor), 0n);
   const postingBalanced = postingLines.length > 0 && debitTotal === creditTotal;
-  const journalHeadingOrigin =
-    journalDetail?.source?.reference ||
-    (journalDetail?.source?.type ? journalDetail.source.type.replace(/_/g, ' ') : null) ||
-    journal?.reference ||
-    null;
 
   return (
     <div className="mn-operational mn-ledger" style={styles.container}>
@@ -1057,7 +1051,7 @@ const LedgerWorkspace: React.FC<{
         title="Accounting records"
         description="Every movement of money, as it was written in the books. Mistakes are corrected with a reversal, never by editing."
       />
-      {Object.keys(reversalReviews).length > 0 && (
+      {Object.values(reversalReviews).includes('uncertain') && (
         <div role="status" style={styles.gapWarning}>
           We could not confirm your last reversal. Open the entry again and check it before you
           retry.
@@ -1078,7 +1072,7 @@ const LedgerWorkspace: React.FC<{
         data-testid="ledger-record-search"
         style={styles.recordSearchPanel}
       >
-        <p className="mn-ledger__eyebrow">SEARCH</p>
+        <p className="mn-ledger__eyebrow">FIND</p>
         <h2 style={styles.sectionTitle}>Find an entry</h2>
         <p className="mn-ledger__hint">
           Type the reference from the transaction, or leave it empty to see the latest entries.
@@ -1220,9 +1214,11 @@ const LedgerWorkspace: React.FC<{
                         </td>
                         <td style={styles.td}>{record.institution?.name ?? 'MonieNaija'}</td>
                         <td style={styles.td}>
-                          {record.source
-                            ? sourceName(record.source.type)
-                            : 'Not linked to a transaction'}
+                          {/^Bank transfer fee/.test(record.description ?? '')
+                            ? record.description
+                            : record.source
+                              ? sourceName(record.source.type)
+                              : 'Not linked to a transaction'}
                         </td>
                         <td style={styles.td}>
                           {plainWords(record.status)}
@@ -1410,11 +1406,18 @@ const LedgerWorkspace: React.FC<{
                 <dl className="th-facts">
                   <div>
                     <dt>Reference</dt>
-                    <dd>{journal.reference || 'None'}</dd>
+                    <dd>
+                      {shortReference(journalDetail?.source?.reference || journal.reference) ||
+                        'None'}
+                    </dd>
                   </div>
                   <div>
                     <dt>What for</dt>
-                    <dd>{journalHeadingOrigin || 'Not recorded'}</dd>
+                    <dd>
+                      {journalDetail?.source
+                        ? sourceName(journalDetail.source.type)
+                        : 'Not recorded'}
+                    </dd>
                   </div>
                   <div>
                     <dt>Institution</dt>
@@ -1690,7 +1693,7 @@ const LedgerWorkspace: React.FC<{
         >
           <p className="mn-ledger__eyebrow">ACCOUNTS</p>
           <div className="mn-ledger__section-head" style={styles.sectionHeader}>
-            <h2 style={styles.sectionTitle}>Chart of Accounts</h2>
+            <h2 style={styles.sectionTitle}>All accounts</h2>
             <select
               aria-label="Account currency"
               style={styles.select}
@@ -1775,7 +1778,7 @@ const LedgerWorkspace: React.FC<{
         >
           <header className="mn-ledger__drawer-header">
             <div>
-              <p className="mn-ledger__eyebrow">CHART OF ACCOUNTS</p>
+              <p className="mn-ledger__eyebrow">ACCOUNTS</p>
               <h2>Account details</h2>
             </div>
             <button
