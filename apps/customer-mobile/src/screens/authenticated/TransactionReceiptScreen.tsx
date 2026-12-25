@@ -1,18 +1,8 @@
 import React, { useCallback, useRef, useState } from 'react';
-import {
-  SafeAreaView,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
-import * as FileSystem from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 
 import { theme } from '../../theme';
 import { BrandWordmark } from '../../components/BrandWordmark';
@@ -20,13 +10,15 @@ import { Button } from '../../components/Button';
 import { LoadingState } from '../../components/LoadingState';
 import { StatusBadge } from '../../components/StatusBadge';
 import { CustomerAccountApi, type TransactionDetail } from '../../services/customer-account';
+import { useBankName } from '../../services/bank-directory';
+import { statusTone } from '../../services/presentation';
+import { saveReceiptImage, shareReceiptImage } from '../../services/receipt-image';
 import {
-  formatDateTime,
-  formatMinor,
-  statusLabel,
-  statusTone,
-  transactionTypeLabel,
-} from '../../services/presentation';
+  breakable,
+  describeTransaction,
+  maskNumber,
+  receiptLines,
+} from '../../services/receipt-view';
 import { RootStackParamList } from '../../navigation/types';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -35,11 +27,16 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Transaction
 
 const SCALLOP_DOTS = Array.from({ length: 16 }, (_, index) => index);
 
+/** Lets the screen redraw before the picture is taken. */
+const nextFrame = () =>
+  new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+
 /**
- * ARENA 20 — Board 02 receipt: official wordmark, scalloped ticket edge, recipient hero with the
- * human status pill, Amount / Date / Reference rows with an icon copy control, and the approved
- * Download (pale mint) + Share (orange) action pair. The amount is a clean naira figure — the
- * currency code is never prefixed onto `formatMinor`.
+ * The receipt card: official wordmark, scalloped edge, who the money went to or came from, then
+ * every recorded fact. Download saves this card to the phone's photos and Share sends the same
+ * picture; the copy control stays on screen but is left out of the picture.
  */
 export const TransactionReceiptScreen: React.FC = () => {
   const route = useRoute<ScreenRoute>();
@@ -49,7 +46,14 @@ export const TransactionReceiptScreen: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [busy, setBusy] = useState<'download' | 'share' | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [owner, setOwner] = useState<{ name: string | null; number: string | null }>({
+    name: null,
+    number: null,
+  });
+  const cardRef = useRef<View>(null);
+  const bankName = useBankName();
   const [shareError, setShareError] = useState('');
   const [downloadError, setDownloadError] = useState('');
   const [copyError, setCopyError] = useState('');
@@ -64,6 +68,13 @@ export const TransactionReceiptScreen: React.FC = () => {
       const next = await CustomerAccountApi.transaction(transactionId);
       detailRef.current = next;
       setDetail(next);
+      // The customer's own name completes the From and To lines. Without it the receipt still shows
+      // everything recorded about the transaction itself.
+      const home = await CustomerAccountApi.dashboard().catch(() => null);
+      setOwner({
+        name: home?.profile?.displayName ?? home?.profile?.legalName ?? null,
+        number: home?.receivingIdentity ?? null,
+      });
     } catch (caught) {
       setError(
         caught instanceof Error && caught.message
@@ -82,34 +93,23 @@ export const TransactionReceiptScreen: React.FC = () => {
   );
 
   const reference = detail?.paymentReference ?? detail?.reference ?? preview?.reference ?? null;
-  const amountMinor = detail?.amountMinor ?? preview?.amountMinor ?? null;
-  const status = detail?.status ?? preview?.status ?? null;
-  const narration = detail?.narration ?? preview?.narration ?? null;
-  const type = detail?.type ?? preview?.type ?? null;
-  const createdAt = detail?.createdAt ?? preview?.createdAt ?? null;
-  const recipientName = detail?.counterparty?.displayName ?? narration ?? null;
-  const fullTitle =
-    type === 'FUNDING'
-      ? 'Wallet funding'
-      : type === 'WALLET_TRANSFER'
-        ? recipientName
-          ? `Transfer to ${recipientName}`
-          : 'Wallet transfer'
-        : transactionTypeLabel(type);
-  const showStackedTitle = type === 'WALLET_TRANSFER' && Boolean(recipientName);
-  // Board 02 shows a clean naira amount; formatMinor already carries the symbol.
-  const amount = formatMinor(amountMinor);
-  const receivingNumber =
-    detail?.counterparty?.receivingNumber ?? detail?.counterparty?.beneficiaryPhone ?? null;
-  const receivingDigits = receivingNumber?.replace(/\D/g, '') ?? '';
-  const maskedNumber = receivingDigits ? `•••• ${receivingDigits.slice(-4)}` : null;
+  const shown = (detail ??
+    (preview ? { id: transactionId, ...preview } : null)) as TransactionDetail | null;
+  const status = shown?.status ?? null;
+  const wording = describeTransaction(
+    shown?.type,
+    shown?.direction,
+    shown?.counterparty?.displayName,
+    status,
+  );
+  const lines = shown ? receiptLines(shown, owner, bankName) : [];
+  const maskedNumber = maskNumber(
+    detail?.counterparty?.receivingNumber ?? detail?.counterparty?.beneficiaryPhone,
+  );
   const receiptText = [
     'MonieNaija receipt',
-    fullTitle,
-    maskedNumber,
-    `Amount: ${amount}`,
-    `Date: ${formatDateTime(createdAt)}`,
-    status ? `Status: ${statusLabel(status)}` : null,
+    [wording.lead, wording.title].filter(Boolean).join(' '),
+    ...lines.map((line) => `${line.label}: ${line.value.replace(/\n/g, ', ')}`),
     reference ? `Reference: ${reference}` : null,
   ]
     .filter(Boolean)
@@ -128,45 +128,35 @@ export const TransactionReceiptScreen: React.FC = () => {
     }
   }, [detail, receiptText]);
 
-  const shareReceipt = useCallback(async () => {
-    if (!detail) return;
-    setShareError('');
-    try {
-      await Share.share({
-        title: 'MonieNaija receipt',
-        message: receiptText,
-      });
-    } catch {
-      setShareError('The receipt could not be shared on this device.');
-    }
-  }, [detail, receiptText]);
-
-  const downloadReceipt = useCallback(async () => {
-    if (!detail) return;
-    setDownloadError('');
-    setIsDownloading(true);
-    try {
-      const directory = FileSystem.documentDirectory ?? FileSystem.cacheDirectory;
-      if (!directory) throw new Error('No local receipt directory is available.');
-      const safeReference = (reference ?? transactionId)
-        .replace(/[^a-zA-Z0-9_-]/g, '-')
-        .slice(0, 80);
-      const fileUri = `${directory}MonieNaija-${safeReference}.txt`;
-      await FileSystem.writeAsStringAsync(fileUri, receiptText);
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error('File sharing is not available.');
+  const withPicture = useCallback(
+    async (
+      action: 'download' | 'share',
+      run: (card: React.RefObject<View>, name: string) => Promise<void>,
+    ) => {
+      if (!detail) return;
+      setShareError('');
+      setDownloadError('');
+      setSaved(false);
+      setBusy(action);
+      try {
+        await nextFrame();
+        const name = (reference ?? transactionId).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80);
+        await run(cardRef, `MonieNaija-${name}`);
+        if (action === 'download') setSaved(true);
+      } catch (caught) {
+        if (action === 'share') setShareError('The receipt could not be shared on this device.');
+        else
+          setDownloadError(
+            caught instanceof Error && caught.message === 'PHOTO_PERMISSION'
+              ? 'Allow MonieNaija to save photos, then try again. You can also use Share.'
+              : 'The receipt could not be downloaded on this device.',
+          );
+      } finally {
+        setBusy(null);
       }
-      await Sharing.shareAsync(fileUri, {
-        mimeType: 'text/plain',
-        UTI: 'public.plain-text',
-        dialogTitle: 'Save receipt',
-      });
-    } catch {
-      setDownloadError('The receipt could not be downloaded on this device.');
-    } finally {
-      setIsDownloading(false);
-    }
-  }, [detail, receiptText, reference, transactionId]);
+    },
+    [detail, reference, transactionId],
+  );
 
   if (isLoading) {
     return <LoadingState message="Loading receipt…" />;
@@ -192,7 +182,7 @@ export const TransactionReceiptScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.ticketWrap}>
+        <View ref={cardRef} collapsable={false} style={styles.ticketWrap}>
           <View style={styles.ticket}>
             <View style={styles.brandRow}>
               <BrandWordmark />
@@ -202,17 +192,15 @@ export const TransactionReceiptScreen: React.FC = () => {
 
             <View style={styles.hero}>
               <View style={styles.heroTile}>
-                <Feather name="send" size={22} color={theme.colors.board.green} />
+                <Feather
+                  name={wording.direction === 'IN' ? 'arrow-down-left' : 'send'}
+                  size={22}
+                  color={theme.colors.board.green}
+                />
               </View>
               <View style={styles.heroTitleBlock}>
-                {showStackedTitle ? (
-                  <>
-                    <Text style={styles.heroTitleSmall}>Transfer to</Text>
-                    <Text style={styles.heroTitle}>{recipientName}</Text>
-                  </>
-                ) : (
-                  <Text style={styles.heroTitle}>{fullTitle}</Text>
-                )}
+                {wording.lead ? <Text style={styles.heroTitleSmall}>{wording.lead}</Text> : null}
+                <Text style={styles.heroTitle}>{wording.title}</Text>
                 {maskedNumber ? <Text style={styles.maskedNumber}>{maskedNumber}</Text> : null}
               </View>
               {status ? <StatusBadge status={statusTone(status)} /> : null}
@@ -220,30 +208,33 @@ export const TransactionReceiptScreen: React.FC = () => {
 
             <View style={styles.rule} />
 
-            <ReceiptRow label="Amount" value={amount} strong />
-            <ReceiptRow label="Date" value={formatDateTime(createdAt)} />
+            {lines.map((line) => (
+              <ReceiptRow key={line.label} {...line} />
+            ))}
             {reference ? (
               <View style={styles.row}>
                 <Text style={styles.rowLabel}>Reference</Text>
                 <View style={styles.referenceValueRow}>
                   <Text style={styles.referenceValue} selectable>
-                    {reference}
+                    {breakable(reference)}
                   </Text>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="Copy receipt"
-                    accessibilityState={{ disabled: !detail }}
-                    disabled={!detail}
-                    onPress={copyReceipt}
-                    style={[styles.copyButton, !detail && styles.copyButtonDisabled]}
-                    hitSlop={8}
-                  >
-                    <Feather
-                      name={copied ? 'check' : 'copy'}
-                      size={20}
-                      color={copied ? theme.colors.board.green : theme.colors.board.greenDeep}
-                    />
-                  </TouchableOpacity>
+                  {busy ? null : (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="Copy receipt"
+                      accessibilityState={{ disabled: !detail }}
+                      disabled={!detail}
+                      onPress={copyReceipt}
+                      style={[styles.copyButton, !detail && styles.copyButtonDisabled]}
+                      hitSlop={8}
+                    >
+                      <Feather
+                        name={copied ? 'check' : 'copy'}
+                        size={20}
+                        color={copied ? theme.colors.board.green : theme.colors.board.greenDeep}
+                      />
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             ) : null}
@@ -286,6 +277,11 @@ export const TransactionReceiptScreen: React.FC = () => {
             {copyError}
           </Text>
         ) : null}
+        {saved ? (
+          <Text style={styles.copyDone} accessibilityLiveRegion="polite">
+            Receipt saved to your photos.
+          </Text>
+        ) : null}
         {copied && !copyError ? (
           <Text style={styles.copyDone} accessibilityLiveRegion="polite">
             Receipt copied.
@@ -298,9 +294,9 @@ export const TransactionReceiptScreen: React.FC = () => {
             icon="download"
             variant="mint"
             testID="download-receipt"
-            onPress={downloadReceipt}
-            disabled={!detail}
-            loading={isDownloading}
+            onPress={() => void withPicture('download', saveReceiptImage)}
+            disabled={!detail || busy !== null}
+            loading={busy === 'download'}
             style={styles.actionButton}
           />
           <Button
@@ -308,8 +304,9 @@ export const TransactionReceiptScreen: React.FC = () => {
             icon="share-2"
             variant="accent"
             testID="share-receipt"
-            onPress={shareReceipt}
-            disabled={!detail}
+            onPress={() => void withPicture('share', shareReceiptImage)}
+            disabled={!detail || busy !== null}
+            loading={busy === 'share'}
             style={styles.actionButton}
           />
         </View>
@@ -325,14 +322,15 @@ const ReceiptRow: React.FC<{ label: string; value: string; strong?: boolean }> =
 }) => (
   <View style={styles.row}>
     <Text style={styles.rowLabel}>{label}</Text>
-    <Text style={strong ? styles.rowValueStrong : styles.rowValue}>{value}</Text>
+    <Text style={strong ? styles.rowValueStrong : styles.rowValue}>{breakable(value)}</Text>
   </View>
 );
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.neutral.white },
   content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.huge, gap: theme.spacing.md },
-  ticketWrap: { position: 'relative' },
+  // Plain white with room for the scalloped edge, so the saved picture has clean margins.
+  ticketWrap: { position: 'relative', backgroundColor: theme.colors.neutral.white, padding: 10 },
   ticket: {
     backgroundColor: theme.colors.surface.white,
     borderRadius: 18,
@@ -347,8 +345,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  edgeTop: { top: -8, left: 12, right: 12 },
-  edgeBottom: { bottom: -8, left: 12, right: 12 },
+  edgeTop: { top: 2, left: 22, right: 22 },
+  edgeBottom: { bottom: 2, left: 22, right: 22 },
   scallopDot: {
     width: 16,
     height: 16,
@@ -406,7 +404,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     paddingVertical: theme.spacing.sm + 2,
     gap: theme.spacing.md,
   },

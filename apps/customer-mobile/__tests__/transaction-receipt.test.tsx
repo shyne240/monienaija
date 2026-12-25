@@ -1,10 +1,8 @@
 import { formatDateTime } from '../src/services/presentation';
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import * as FileSystem from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
+import { saveReceiptImage, shareReceiptImage } from '../src/services/receipt-image';
 
 import { TransactionReceiptScreen } from '../src/screens/authenticated/TransactionReceiptScreen';
 import { ApiClient, ApiError } from '../src/services/api-client';
@@ -21,15 +19,12 @@ jest.mock('expo-clipboard', () => ({
   setStringAsync: jest.fn().mockResolvedValue(true),
 }));
 
-jest.mock('expo-file-system', () => ({
-  documentDirectory: 'file:///documents/',
-  cacheDirectory: 'file:///cache/',
-  writeAsStringAsync: jest.fn().mockResolvedValue(undefined),
+jest.mock('../src/services/receipt-image', () => ({
+  saveReceiptImage: jest.fn().mockResolvedValue(undefined),
+  shareReceiptImage: jest.fn().mockResolvedValue(undefined),
 }));
-
-jest.mock('expo-sharing', () => ({
-  isAvailableAsync: jest.fn().mockResolvedValue(true),
-  shareAsync: jest.fn().mockResolvedValue(undefined),
+jest.mock('../src/services/bank-directory', () => ({
+  useBankName: () => (code: string) => (code === 'LTB001' ? 'Cedar Test Bank' : 'Bank'),
 }));
 
 const mockNavigate = jest.fn();
@@ -43,8 +38,6 @@ jest.mock('@react-navigation/native', () => ({
     ReactLocal.useEffect(() => effect(), [effect]);
   },
 }));
-
-const shareSpy = jest.spyOn(Share, 'share');
 
 const receipt = {
   id: 'receipt-1',
@@ -61,10 +54,8 @@ const receipt = {
 describe('TransactionReceiptScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    shareSpy.mockResolvedValue({ action: 'sharedAction' });
-    (FileSystem.writeAsStringAsync as jest.Mock).mockResolvedValue(undefined);
-    (Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(true);
-    (Sharing.shareAsync as jest.Mock).mockResolvedValue(undefined);
+    (saveReceiptImage as jest.Mock).mockResolvedValue(undefined);
+    (shareReceiptImage as jest.Mock).mockResolvedValue(undefined);
     mockParams = { transactionId: 'receipt-1' };
   });
 
@@ -82,9 +73,7 @@ describe('TransactionReceiptScreen', () => {
 
     fireEvent.press(getByTestId('share-receipt'));
     await waitFor(() =>
-      expect(shareSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ message: expect.stringContaining('MNJ-RECEIPT-1') }),
-      ),
+      expect(shareReceiptImage).toHaveBeenCalledWith(expect.anything(), 'MonieNaija-MNJ-RECEIPT-1'),
     );
   });
 
@@ -94,24 +83,15 @@ describe('TransactionReceiptScreen', () => {
       narration: null,
       counterparty: { receivingNumber: '08030000001' },
     });
-    const { getByText, queryByText, getByTestId, getByLabelText } = render(
-      <TransactionReceiptScreen />,
-    );
+    const { getByText, queryByText, getByLabelText } = render(<TransactionReceiptScreen />);
 
     await waitFor(() => expect(getByText('Wallet transfer')).toBeTruthy());
     expect(getByText('•••• 0001')).toBeTruthy();
     expect(queryByText('08030000001')).toBeNull();
-    fireEvent.press(getByTestId('share-receipt'));
-    await waitFor(() => expect(shareSpy).toHaveBeenCalled());
-    const message = shareSpy.mock.calls[0][0].message as string;
-    expect(message).toContain('•••• 0001');
-    expect(message).not.toContain('08030000001');
-
     await act(async () => {
       fireEvent.press(getByLabelText('Copy receipt'));
     });
     const copiedText = (Clipboard.setStringAsync as jest.Mock).mock.calls[0][0] as string;
-    expect(copiedText).toBe(message);
     expect(copiedText).toContain('MNJ-RECEIPT-1');
     expect(copiedText).toContain('•••• 0001');
     expect(copiedText).not.toContain('08030000001');
@@ -127,61 +107,75 @@ describe('TransactionReceiptScreen', () => {
     expect(queryByText('+234 803-000-0001')).toBeNull();
   });
 
-  test('downloads the exact receipt as a local file and opens the save/share sheet', async () => {
+  test('downloads the receipt as a picture and says where it went', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(receipt);
-    const { getByTestId } = render(<TransactionReceiptScreen />);
-
-    await waitFor(() => expect(getByTestId('download-receipt')).toBeTruthy());
-    fireEvent.press(getByTestId('download-receipt'));
-
-    await waitFor(() =>
-      expect(FileSystem.writeAsStringAsync).toHaveBeenCalledWith(
-        'file:///documents/MonieNaija-MNJ-RECEIPT-1.txt',
-        expect.stringContaining('MNJ-RECEIPT-1'),
-      ),
-    );
-    expect(Sharing.shareAsync).toHaveBeenCalledWith(
-      'file:///documents/MonieNaija-MNJ-RECEIPT-1.txt',
-      expect.objectContaining({ mimeType: 'text/plain', dialogTitle: 'Save receipt' }),
-    );
-  });
-
-  test('reports a local write failure without opening the save/share sheet', async () => {
-    (ApiClient.get as jest.Mock).mockResolvedValue(receipt);
-    (FileSystem.writeAsStringAsync as jest.Mock).mockRejectedValue(new Error('Disk is full'));
     const { getByTestId, findByText } = render(<TransactionReceiptScreen />);
-
     await waitFor(() => expect(getByTestId('download-receipt')).toBeTruthy());
     fireEvent.press(getByTestId('download-receipt'));
-
-    expect(await findByText('The receipt could not be downloaded on this device.')).toBeTruthy();
-    expect(Sharing.isAvailableAsync).not.toHaveBeenCalled();
-    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    expect(await findByText('Receipt saved to your photos.')).toBeTruthy();
+    expect(saveReceiptImage).toHaveBeenCalledWith(expect.anything(), 'MonieNaija-MNJ-RECEIPT-1');
   });
 
-  test('reports unavailable file sharing after writing the local receipt', async () => {
+  test.each([
+    ['PHOTO_PERMISSION', /Allow MonieNaija to save photos/],
+    ['Disk is full', /could not be downloaded/],
+  ])('explains a failed download (%s) without claiming success', async (reason, copy) => {
     (ApiClient.get as jest.Mock).mockResolvedValue(receipt);
-    (Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(false);
-    const { getByTestId, findByText } = render(<TransactionReceiptScreen />);
-
-    await waitFor(() => expect(getByTestId('download-receipt')).toBeTruthy());
-    fireEvent.press(getByTestId('download-receipt'));
-
-    expect(await findByText('The receipt could not be downloaded on this device.')).toBeTruthy();
-    expect(FileSystem.writeAsStringAsync).toHaveBeenCalled();
-    expect(Sharing.shareAsync).not.toHaveBeenCalled();
-  });
-
-  test('reports a cancelled or failed save/share sheet without claiming success', async () => {
-    (ApiClient.get as jest.Mock).mockResolvedValue(receipt);
-    (Sharing.shareAsync as jest.Mock).mockRejectedValue(new Error('Share sheet cancelled'));
+    (saveReceiptImage as jest.Mock).mockRejectedValue(new Error(reason));
     const { getByTestId, findByText, queryByText } = render(<TransactionReceiptScreen />);
-
     await waitFor(() => expect(getByTestId('download-receipt')).toBeTruthy());
     fireEvent.press(getByTestId('download-receipt'));
+    expect(await findByText(copy)).toBeTruthy();
+    expect(queryByText('Receipt saved to your photos.')).toBeNull();
+  });
 
-    expect(await findByText('The receipt could not be downloaded on this device.')).toBeTruthy();
-    expect(queryByText('Receipt downloaded')).toBeNull();
+  const home = { profile: { displayName: 'Ada Tester' }, receivingIdentity: '8004903056' };
+  const answer = (detail: unknown) =>
+    (ApiClient.get as jest.Mock).mockImplementation(async (path: string) =>
+      path.endsWith('/dashboard') ? home : detail,
+    );
+
+  test('states who paid, who received, the fee and the total', async () => {
+    answer({
+      ...receipt,
+      direction: 'SENT',
+      feeMinor: '1000',
+      vatMinor: '75',
+      totalDebitMinor: '126075',
+    });
+    const { findByText, getByText } = render(<TransactionReceiptScreen />);
+    expect(await findByText('Ada Tester\nMonieNaija\n•••• 3056')).toBeTruthy();
+    expect(getByText('Chidi Okeke\nMonieNaija\n•••• 0001')).toBeTruthy();
+    expect(getByText('Amount sent')).toBeTruthy();
+    expect(getByText('₦10.00')).toBeTruthy();
+    expect(getByText('₦0.75')).toBeTruthy();
+    expect(getByText('₦1,260.75')).toBeTruthy();
+    expect(getByText('Rent split')).toBeTruthy();
+  });
+
+  test('money received is never described as sent', async () => {
+    answer({ ...receipt, direction: 'RECEIVED' });
+    const { findByText, getByText, queryByText } = render(<TransactionReceiptScreen />);
+    expect(await findByText('Received from')).toBeTruthy();
+    expect(getByText('Amount received')).toBeTruthy();
+    expect(queryByText('Transfer to')).toBeNull();
+    expect(queryByText('Total')).toBeNull();
+  });
+
+  test('a bank transfer names the bank', async () => {
+    answer({
+      ...receipt,
+      type: 'EXTERNAL_BANK_TRANSFER',
+      direction: 'DEBIT',
+      narration: 'TEST RECIPIENT 4321',
+      counterparty: {
+        displayName: 'TEST RECIPIENT 4321',
+        bankCode: 'LTB001',
+        maskedAccountNumber: '****4321',
+      },
+    });
+    const { findByText } = render(<TransactionReceiptScreen />);
+    expect(await findByText('TEST RECIPIENT 4321\nCedar Test Bank\n•••• 4321')).toBeTruthy();
   });
 
   test('copies the complete receipt without exposing the full recipient number', async () => {
@@ -196,10 +190,13 @@ describe('TransactionReceiptScreen', () => {
       [
         'MonieNaija receipt',
         'Transfer to Chidi Okeke',
-        '•••• 0001',
-        'Amount: ₦1,250.00',
-        `Date: ${formatDateTime(receipt.createdAt)}`,
+        'Amount sent: ₦1,250.00',
         'Status: Completed',
+        'Transaction type: Wallet transfer',
+        'From: MonieNaija',
+        'To: Chidi Okeke, MonieNaija, •••• 0001',
+        'Description: Rent split',
+        `Date: ${formatDateTime(receipt.createdAt)}`,
         'Reference: MNJ-RECEIPT-1',
       ].join('\n'),
     );
@@ -231,9 +228,8 @@ describe('TransactionReceiptScreen', () => {
     fireEvent.press(getByTestId('share-receipt'));
     fireEvent.press(getByTestId('download-receipt'));
     fireEvent.press(getByLabelText('Copy receipt'));
-    expect(shareSpy).not.toHaveBeenCalled();
-    expect(FileSystem.writeAsStringAsync).not.toHaveBeenCalled();
-    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    expect(shareReceiptImage).not.toHaveBeenCalled();
+    expect(saveReceiptImage).not.toHaveBeenCalled();
     expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
   });
 });

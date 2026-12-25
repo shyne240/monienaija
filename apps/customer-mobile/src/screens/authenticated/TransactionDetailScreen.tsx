@@ -18,13 +18,8 @@ import { Button } from '../../components/Button';
 import { LoadingState } from '../../components/LoadingState';
 import { StatusBadge } from '../../components/StatusBadge';
 import { CustomerAccountApi, type TransactionDetail } from '../../services/customer-account';
-import {
-  formatDateTime,
-  formatMinor,
-  statusLabel,
-  statusTone,
-  transactionTypeLabel,
-} from '../../services/presentation';
+import { formatDateTime, formatMinor, statusLabel, statusTone } from '../../services/presentation';
+import { describeTransaction } from '../../services/receipt-view';
 import { RootStackParamList } from '../../navigation/types';
 import { customerFailureCopy } from '../../services/transfer-view';
 
@@ -171,17 +166,11 @@ export const TransactionDetailScreen: React.FC = () => {
   );
 
   const recipientName = detail?.counterparty?.displayName ?? null;
-  const fullTitle =
-    type === 'FUNDING'
-      ? 'Wallet funding'
-      : type === 'WALLET_TRANSFER'
-        ? recipientName
-          ? `Transfer to ${recipientName}`
-          : 'Wallet transfer'
-        : transactionTypeLabel(type);
+  const wording = describeTransaction(type, detail?.direction, recipientName, status);
+  const fullTitle = [wording.lead, wording.title].filter(Boolean).join(' ');
   const compactLongName = width <= 340 && (recipientName?.length ?? 0) > 20;
   const compactLongReference = width <= 340 && (reference?.length ?? 0) > 25;
-  const showStackedTitle = type === 'WALLET_TRANSFER' && Boolean(recipientName);
+  const showStackedTitle = Boolean(wording.lead);
 
   const feeMinor = detail?.feeMinor ?? null;
   const vatMinor = detail?.vatMinor ?? null;
@@ -212,12 +201,16 @@ export const TransactionDetailScreen: React.FC = () => {
         <View style={styles.hero}>
           <View style={styles.heroTop}>
             <View style={styles.heroTile}>
-              <Feather name="send" size={22} color={theme.colors.board.green} />
+              <Feather
+                name={wording.direction === 'IN' ? 'arrow-down-left' : 'send'}
+                size={22}
+                color={theme.colors.board.green}
+              />
             </View>
             <View style={styles.heroTitleBlock}>
               {showStackedTitle ? (
                 <>
-                  <Text style={styles.heroTitleSmall}>Transfer to</Text>
+                  <Text style={styles.heroTitleSmall}>{wording.lead}</Text>
                   <Text style={styles.heroTitle}>{recipientName}</Text>
                 </>
               ) : (
@@ -246,19 +239,18 @@ export const TransactionDetailScreen: React.FC = () => {
         <View style={styles.card}>
           <View style={styles.row}>
             <Text style={styles.rowLabel}>
-              {definitiveRejection ||
-              ['FAILED', 'CANCELLED', 'EXPIRED', 'REJECTED'].includes(normalizedStatus)
-                ? 'Attempted amount'
-                : 'Amount sent'}
+              {definitiveRejection ? 'Attempted amount' : wording.amountLabel}
             </Text>
             <Text style={styles.rowValue}>{formatMinor(amountMinor)}</Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Fee</Text>
-            <Text style={styles.rowValue}>
-              {definitiveRejection ? '₦0.00' : feeKnown ? formatMinor(feeMinor) : '—'}
-            </Text>
-          </View>
+          {wording.direction === 'IN' && !definitiveRejection ? null : (
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>Fee</Text>
+              <Text style={styles.rowValue}>
+                {definitiveRejection ? '₦0.00' : feeKnown ? formatMinor(feeMinor) : '—'}
+              </Text>
+            </View>
+          )}
           {numericVat > 0 && !definitiveRejection ? (
             <View style={styles.row}>
               <Text style={styles.rowLabel}>VAT</Text>
@@ -270,7 +262,7 @@ export const TransactionDetailScreen: React.FC = () => {
               <Text style={styles.totalLabel}>Nothing debited</Text>
               <Text style={styles.totalValue}>{formatMinor(0)}</Text>
             </View>
-          ) : (
+          ) : wording.direction === 'IN' ? null : (
             <View style={[styles.row, styles.totalRow]}>
               <Text style={styles.totalLabel}>Total</Text>
               <Text style={styles.totalValue}>{formatMinor(totalMinor)}</Text>
