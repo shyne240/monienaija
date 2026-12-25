@@ -1,0 +1,126 @@
+/*
+ * The approved Admin Web frame: people-symbol rail, wordmark panel showing the current section,
+ * compact search, and one page margin for every workspace. Loaded after the older shell styles,
+ * so this file is the single place to adjust the frame.
+ */
+.one-command-search kbd {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: 5px;
+  color: var(--mn-text-muted);
+  font-family: var(--mn-font-mono, monospace);
+  font-size: 11px;
+}
+
+@media (min-width: 1024px) {
+  .one-rail__logo {
+    width: 40px;
+    height: 40px;
+    padding: 3px;
+    box-sizing: border-box;
+    background: #fff;
+    border-radius: 11px;
+  }
+  .one-rail__button {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+  }
+  .one-rail__button--end {
+    margin-top: auto;
+  }
+  .mn-shell--collapsed .one-rail__button--end {
+    margin-bottom: 40px;
+  }
+  .one-nav-wordmark {
+    display: block;
+    width: 152px;
+    height: auto;
+  }
+  .one-nav-heading {
+    align-items: center;
+  }
+  .one-nav-heading .mn-shell__brand {
+    padding: 2px 0 26px;
+  }
+  .one-nav-collapse {
+    margin-top: -22px;
+  }
+
+  /* The rail chooses the section; the panel lists only that section's destinations. */
+  .mn-shell__sidebar .mn-nav__group:not(.mn-nav__group--current) {
+    display: none;
+  }
+  .mn-shell__sidebar .mn-nav__group-toggle {
+    padding: 8px 10px 10px;
+    color: var(--mn-text-secondary);
+    font-size: 11px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .mn-shell__sidebar .mn-nav__items {
+    gap: 4px;
+  }
+  .one-nav-note {
+    flex: none;
+    display: grid;
+    gap: 5px;
+    margin: 12px 6px 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--mn-border-subtle);
+    color: var(--mn-text-secondary);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .one-nav-note strong {
+    font-size: 11px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .one-command-search {
+    width: min(100%, 420px);
+  }
+}
+
+.one-account__role {
+  font-weight: 700;
+}
+.one-command-avatar {
+  background: var(--mn-selected-soft);
+  color: var(--mn-selected-text);
+}
+
+/* These workspaces were drawn without a page margin and sat against the menu. */
+.mn-shell__content:is(
+  [data-view='institutions'],
+  [data-view='institutionWorkspace'],
+  [data-view='platformFunds'],
+  [data-view='bankingOperations'],
+  [data-view='bankingCredentials'],
+  [data-view='kycProviders'],
+  [data-view='kycTierPolicies'],
+  [data-view='notificationOperations'],
+  [data-view='workforceDirectory'],
+  [data-view='auditInspection']
+) {
+  padding: 24px 26px 30px;
+}
+
+@media (max-width: 640px) {
+  .mn-shell__content:is(
+    [data-view='institutions'],
+    [data-view='institutionWorkspace'],
+    [data-view='platformFunds'],
+    [data-view='bankingOperations'],
+    [data-view='bankingCredentials'],
+    [data-view='kycProviders'],
+    [data-view='kycTierPolicies'],
+    [data-view='notificationOperations'],
+    [data-view='workforceDirectory'],
+    [data-view='auditInspection']
+  ) {
+    padding: 16px;
+  }
+}
