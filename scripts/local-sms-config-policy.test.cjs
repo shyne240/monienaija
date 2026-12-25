@@ -158,3 +158,13 @@ test('recovery SMS is limited to its exact text and to authorized phones', () =>
   assert.equal(permittedSmsRequest(url, send(message + ' Call me.'), [phone]), false);
   assert.equal(permittedSmsRequest(url, send(message, 'payment.completed'), [phone]), false);
 });
+
+test('phone approvals accept the usual ways of writing a number and never duplicate', () => {
+  const { update } = require('./local-authorize-phone.cjs');
+  const phone = '+2348012345678';
+  for (const written of ['08012345678', '8012345678', '+234 801 234 5678', '234-8012345678'])
+    assert.deepEqual(update([phone], [written]), [phone]);
+  assert.deepEqual(update([phone], ['--remove', '08012345678']), []);
+  assert.throws(() => update([], ['12345']));
+  assert.throws(() => update([], ['--remove']));
+});

@@ -69,6 +69,8 @@ for (const key of Object.keys(process.env)) {
 }
 Object.assign(process.env, REQUIRED, {
   NODE_ENV: 'test',
+  // Real recovery rules: a code to the verified phone plus identity evidence on file.
+  CUSTOMER_CREDENTIAL_RECOVERY_ENABLED: 'true',
   PROCESS_ROLE: 'api',
   PORT: '3100',
   DB_HOST: '127.0.0.1',
