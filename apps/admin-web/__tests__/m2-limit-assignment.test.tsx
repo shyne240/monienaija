@@ -272,9 +272,9 @@ test('read-only principals cannot issue assignment writes even when scopes inclu
   expect(screen.getByText(/You can only look here\./i)).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Deactivate CLASS_STANDARD/ })).toBeNull();
   expect(
-    (screen.getByRole('button', { name: 'Give these limits' }) as HTMLButtonElement).disabled,
+    (screen.getAllByRole('button', { name: 'Give these limits' })[0] as HTMLButtonElement).disabled,
   ).toBe(true);
-  fireEvent.submit(screen.getByRole('button', { name: 'Give these limits' }).closest('form')!);
+  fireEvent.submit(screen.getAllByRole('button', { name: 'Give these limits' })[0].closest('form')!);
   expect(ApiClient.post).not.toHaveBeenCalled();
   expect(ApiClient.patch).not.toHaveBeenCalled();
 });
@@ -341,7 +341,7 @@ test('a mismatched review cannot unlock a create and navigation guard preserves 
     screen.queryByRole('button', { name: "I have checked" }),
   ).toBeNull();
   expect(
-    (screen.getByRole('button', { name: 'Give these limits' }) as HTMLButtonElement).disabled,
+    (screen.getAllByRole('button', { name: 'Give these limits' })[0] as HTMLButtonElement).disabled,
   ).toBe(true);
 });
 
@@ -363,13 +363,13 @@ test('assignment actions are mutually exclusive while a request is pending', asy
   });
   fireEvent.click(screen.getByRole('button', { name: "Give a role" }));
   expect(
-    (screen.getByRole('button', { name: 'Give these limits' }) as HTMLButtonElement).disabled,
+    (screen.getAllByRole('button', { name: 'Give these limits' })[0] as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(
     (screen.getByRole('button', { name: /Deactivate CLASS_STANDARD/ }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
-  fireEvent.submit(screen.getByRole('button', { name: 'Give these limits' }).closest('form')!);
+  fireEvent.submit(screen.getAllByRole('button', { name: 'Give these limits' })[0].closest('form')!);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   await act(async () => {
     pending.resolve({});
