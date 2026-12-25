@@ -1275,14 +1275,13 @@ export class CustomerAppController {
     }
     const wallets = await this.walletService.listWallets(principal.customerId);
     const receiving = await this.getReceivingIdentity(req);
-    // Recent transactions: last 5
-    let recent: Awaited<ReturnType<CustomerAppController['listTransfers']>> = {
-      items: [],
-      pagination: { page: 1, limit: 5, total: 0, totalPages: 0, hasNextPage: false },
-    };
-    if (wallets.length > 0) {
-      recent = await this.listTransfers(req, '1', '5');
-    }
+    // The five latest entries of the same unified history the customer sees under History, so
+    // funding and bank transfers appear here too, not only wallet-to-wallet transfers.
+    const recent = await this.transactionHistoryService.listUnified({
+      customerId: customer.id,
+      page: 1,
+      limit: 5,
+    });
     return {
       identity: {
         id: customer.id,
