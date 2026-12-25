@@ -46,7 +46,7 @@ export function describeLoginFailure(error: unknown): LoginFeedback {
       case 401:
         return {
           title: 'Sign-in failed',
-          body: 'That phone number, Customer ID or passcode is not correct. Check it and try again. If you blocked your account, contact support.',
+          body: 'That phone number, Customer ID or passcode is not correct. Check it and try again. After 5 wrong tries sign-in locks; use Forgot passcode to open it. If you blocked your account, contact support.',
           tone: 'error',
         };
       case 403:

@@ -376,9 +376,7 @@ export const CredentialRecoveryScreen: React.FC = () => {
       return (
         <View style={styles.form}>
           <Text style={styles.helperText}>
-            MonieNaija will send a six-digit code to the phone number on your account. The code
-            alone does not reset anything: the server also checks the verification evidence it
-            already holds for you.
+            We will send a 6-digit code to the phone number on your account.
           </Text>
           <Input
             ref={phoneRef}
@@ -541,8 +539,7 @@ export const CredentialRecoveryScreen: React.FC = () => {
               </Text>
               <Text style={styles.purposeTitle}>{copy.title}</Text>
               <Text style={styles.purposeNote}>
-                Recovery is a separate, evidence-based process. It never grants financial access and
-                never overrides a compliance hold or session restriction.
+                We send a code to your phone. MonieNaija staff will never ask you for it.
               </Text>
             </View>
           )}
