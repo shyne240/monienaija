@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 
 import { LoginScreen } from '../src/screens/unauthenticated/LoginScreen';
@@ -9,7 +10,9 @@ import {
   disableFingerprint,
   enableFingerprint,
   fingerprintOwner,
+  readWithFingerprint,
 } from '../src/services/fingerprint-sign-in';
+import { SecureStorage } from '../src/services/secure-storage';
 import { useAuthStore } from '../src/store/auth-store';
 
 jest.mock('expo-secure-store', () => ({
@@ -17,6 +20,9 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn().mockResolvedValue(undefined),
   getItemAsync: jest.fn().mockResolvedValue(null),
   deleteItemAsync: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock('expo-local-authentication', () => ({
+  authenticateAsync: jest.fn().mockResolvedValue({ success: true }),
 }));
 jest.mock('../src/services/api-client', () => ({
   ...jest.requireActual('../src/services/api-client'),
@@ -31,6 +37,7 @@ const saved = JSON.stringify({ customerId: 'c1', passcode: '482915' });
 describe('fingerprint sign-in', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
+    await SecureStorage.removeDurable('fingerprint.mode');
     useAuthStore.setState({ isLoading: false, isAuthenticated: false, session: null });
     await enableFingerprint('c1', '482915');
   });
@@ -94,5 +101,39 @@ describe('fingerprint sign-in', () => {
     const again = render(<FingerprintCard customerId="c1" offer />);
     await act(async () => undefined);
     expect(again.queryByText('Use your fingerprint next time?')).toBeNull();
+  });
+
+  test('a phone that accepts the finger but refuses the chip key still works', async () => {
+    (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(
+      new Error("Could not encrypt the value for key 'x'. Caused by: Key user not authenticated"),
+    );
+    await enableFingerprint('c1', '482915');
+    // The finger was already accepted once, so the customer is not asked a second time.
+    expect(LocalAuthentication.authenticateAsync).not.toHaveBeenCalled();
+    expect(await fingerprintOwner()).toBe('c1');
+
+    (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(saved);
+    await expect(readWithFingerprint()).resolves.toEqual({ customerId: 'c1', passcode: '482915' });
+    expect(LocalAuthentication.authenticateAsync).toHaveBeenCalledTimes(1);
+
+    (LocalAuthentication.authenticateAsync as jest.Mock).mockResolvedValueOnce({
+      success: false,
+      error: 'user_cancel',
+    });
+    (SecureStore.getItemAsync as jest.Mock).mockClear();
+    await expect(readWithFingerprint()).rejects.toThrow();
+    expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+  });
+
+  test('cancelling while turning it on saves nothing', async () => {
+    await disableFingerprint();
+    (SecureStore.setItemAsync as jest.Mock)
+      .mockClear()
+      .mockRejectedValueOnce(
+        new Error('Could not Authenticate the user: User canceled the authentication'),
+      );
+    await expect(enableFingerprint('c1', '482915')).rejects.toThrow();
+    expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(1);
+    expect(await fingerprintOwner()).toBeNull();
   });
 });

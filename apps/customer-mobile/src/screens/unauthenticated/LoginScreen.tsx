@@ -198,7 +198,7 @@ export const LoginScreen: React.FC = () => {
       setFingerprintReady(false);
       setFailure({
         title: 'Use your passcode',
-        body: 'The fingerprints on this phone have changed. Sign in with your passcode, then turn fingerprint sign-in on again in Profile.',
+        body: 'Your fingerprint setup on this phone needs to be done again. Sign in with your passcode, then turn it on in Profile, Security and fingerprint.',
         tone: 'warning',
       });
       return;

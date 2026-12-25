@@ -5,6 +5,7 @@ import { ApiClient, ApiError } from '../services/api-client';
 import {
   disableFingerprint,
   enableFingerprint,
+  FingerprintDeclined,
   fingerprintOwner,
   fingerprintSupported,
 } from '../services/fingerprint-sign-in';
@@ -127,8 +128,14 @@ export const FingerprintCard: React.FC<{ customerId: string | null; offer?: bool
       setAsking(false);
       setPasscode('');
       if (offer) closeOffer();
-    } catch {
-      setError('Your fingerprint was not confirmed, so nothing was changed.');
+    } catch (caught) {
+      setError(
+        caught instanceof FingerprintDeclined
+          ? 'Your fingerprint was not confirmed, so nothing was changed. Try again.'
+          : `Fingerprint sign-in could not be saved on this phone. Send this to support: ${
+              caught instanceof Error ? caught.message.slice(0, 160) : 'unknown'
+            }`,
+      );
     } finally {
       setBusy(false);
     }
