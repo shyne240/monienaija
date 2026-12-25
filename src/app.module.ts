@@ -81,6 +81,7 @@ import { ProductionModule } from './production/production.module';
 import { ProductGovernanceModule } from './product-governance/product-governance.module';
 import { QuoteModule } from './quote/quote.module';
 import { ReconciliationModule } from './reconciliation/reconciliation.module';
+import { ScheduledTransferModule } from './scheduled-transfer/scheduled-transfer.module';
 import { TransferModule } from './transfer/transfer.module';
 import { VirtualAccountModule } from './virtual-account/virtual-account.module';
 import { WithdrawalModule } from './withdrawal/withdrawal.module';
@@ -203,6 +204,7 @@ import { WorkforceVisibilityModule } from './workforce-visibility/workforce-visi
     QuoteModule,
     ReconciliationModule,
     TransferModule,
+    ScheduledTransferModule,
     VirtualAccountModule,
     WalletModule,
     WithdrawalModule,

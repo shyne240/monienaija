@@ -25,6 +25,8 @@ const CUSTOMER_JOURNEYS = [
   route('POST', 'me/password'),
   route('PATCH', 'me/profile'),
   route('POST', 'me/block'),
+  route('POST', 'me/scheduled-transfers'),
+  route('POST', 'me/scheduled-transfers/:id/cancel'),
   route('POST', 'me/sessions/revoke-others'),
   route('PATCH', ':id/preferences'),
   route('POST', 'credential-recovery/challenges'),

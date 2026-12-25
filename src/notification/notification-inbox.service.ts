@@ -80,7 +80,15 @@ const MONEY_MOVEMENTS = `
     LEFT JOIN banking_operation_fee_bindings fb ON fb.external_operation_id=eo.id
     LEFT JOIN financial_commitment_destinations fcd ON fcd.commitment_id=fc.id
     LEFT JOIN customer_beneficiaries cb ON cb.id=fcd.beneficiary_id
-   WHERE fa.customer_id=$1::uuid AND fa.principal_type='CUSTOMER' AND fc.state IN ('SETTLED','RELEASED')`;
+   WHERE fa.customer_id=$1::uuid AND fa.principal_type='CUSTOMER' AND fc.state IN ('SETTLED','RELEASED')
+  UNION ALL
+  SELECT r.id,'money.schedule_failed',
+         jsonb_build_object('amountMinor',st.amount_minor::text,'name',st.recipient_name,
+           'reason',r.reason,'stopped',st.status='STOPPED'),
+         NULL, r.created_at, NULL::uuid
+    FROM scheduled_transfer_runs r
+    JOIN scheduled_transfers st ON st.id=r.schedule_id
+   WHERE st.customer_id=$1::uuid AND r.outcome='FAILED'`;
 
 const INBOX = `WITH money AS (${MONEY_MOVEMENTS}
 ), inbox AS (
@@ -113,6 +121,10 @@ function moneyMessage(eventType: string, payload: Record<string, unknown>): stri
       return `Your transfer of ${amount}${name ? ` to ${name}` : ''} was completed.${said}`;
     case 'money.bank_returned':
       return `Your transfer of ${amount}${name ? ` to ${name}` : ''} did not go through. The money is back in your wallet.`;
+    case 'money.schedule_failed':
+      return `Your scheduled transfer of ${amount}${name ? ` to ${name}` : ''} was not sent because ${
+        typeof payload.reason === 'string' ? payload.reason : 'it could not be completed'
+      }. Nothing was taken.${payload.stopped === true ? ' It has now been stopped.' : ''}`;
     default:
       return `${amount} was added to your wallet.`;
   }
@@ -150,6 +162,7 @@ function toTitle(eventType: string): string {
     'money.bank_in': 'Money received',
     'money.bank_sent': 'Bank transfer completed',
     'money.bank_returned': 'Bank transfer returned',
+    'money.schedule_failed': 'Scheduled transfer not sent',
     'customer.funding.approved': 'Funding Approved',
     'customer.funding.rejected': 'Funding Rejected',
     'customer.funding.requested': 'Funding Request Received',

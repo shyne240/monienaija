@@ -201,9 +201,9 @@ describe('Agent application submitter attribution — identity renumber upgrade 
       );
 
       // This simulates the integration database with the full current chain through 1301, but
-      // without the 0809 attribution identity being repaired (188 - 1 = 187 migrations).
+      // without the 0809 attribution identity being repaired (189 - 1 = 188 migrations).
       const baseRun = await upgrade.runMigrations({ transaction: 'all' });
-      expect(baseRun).toHaveLength(187);
+      expect(baseRun).toHaveLength(188);
       const beforeColumn: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM information_schema.columns
           WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,
@@ -213,8 +213,8 @@ describe('Agent application submitter attribution — identity renumber upgrade 
         `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 1`,
       );
       expect(baseHead[0]).toEqual({
-        timestamp: '1785753601401',
-        name: 'ValidateBankRecipientIdentity1785753601401',
+        timestamp: '1785753601500',
+        name: 'ScheduledTransfers1785753601500',
       });
 
       upgrade.migrations.splice(0, upgrade.migrations.length, ...completeInventory);
@@ -224,7 +224,7 @@ describe('Agent application submitter attribution — identity renumber upgrade 
       const inventory: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM typeorm_migrations`,
       );
-      expect(inventory[0]!.count).toBe('188');
+      expect(inventory[0]!.count).toBe('189');
       const upgradedColumn: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM information_schema.columns
           WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,

@@ -87,6 +87,13 @@ export const environmentSchema = z
       .default(220_752_000),
     BUILD_TIMESTAMP: z.string().trim().min(1).max(64).default('unknown'),
     SHUTDOWN_DRAIN_TIMEOUT_SECONDS: z.coerce.number().int().min(1).max(300).default(30),
+    SCHEDULED_TRANSFER_WORKER_ENABLED: booleanFromEnvironment.default(false),
+    SCHEDULED_TRANSFER_WORKER_POLL_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .max(3_600_000)
+      .default(60_000),
     CASH_TO_CASH_EXPIRY_WORKER_ENABLED: booleanFromEnvironment.default(false),
     CASH_TO_CASH_EXPIRY_WORKER_POLL_INTERVAL_MS: z.coerce
       .number()
