@@ -224,3 +224,70 @@
   font-weight: 600;
   border-radius: 6px;
 }
+
+/* ---- Customer 360: breadcrumb, page title, then the green identity card ---- */
+.cm-360-crumbs {
+  color: var(--mn-text-secondary);
+  font-size: 12px;
+}
+.cm-360-title {
+  margin: 8px 0 4px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.mn-shell__content .cm-360-lede {
+  margin: 0 0 16px;
+  color: var(--mn-text-secondary);
+}
+.mn-shell__content .cm-profile-header {
+  align-items: center;
+  margin: 0 0 14px;
+  padding: 18px 20px;
+  border: 1px solid #cfe3d6;
+  border-radius: 12px;
+  background: #e9f4ec;
+}
+.mn-shell__content .cm-profile-header .cm-avatar {
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: #cfe6d7;
+  font-size: 17px;
+}
+.mn-shell__content .cm-profile-header h1 {
+  margin: 0 0 8px;
+  font-size: 23px;
+}
+.mn-shell__content .cm-profile-chips {
+  border: 0;
+  background: transparent;
+  gap: 8px;
+}
+.mn-shell__content [role='tabpanel'][class] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mn-shell__content .cm-status,
+.mn-shell__content .cm-chip {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+  border-radius: 6px;
+}
+.mn-shell__content .cm-status-returned,
+.mn-shell__content .th-tone--returned {
+  background: #eaf0f7;
+  color: #35506f;
+}
+.mn-shell__content .th-tone--active {
+  background: #e3f4eb;
+  color: #116447;
+}
+.mn-shell__content .th-tone--suspended {
+  background: #fdece9;
+  color: #ab392d;
+}

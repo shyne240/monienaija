@@ -13,6 +13,12 @@
   font-size: 11px;
 }
 
+@media (max-width: 640px) {
+  .one-command-search kbd {
+    display: none;
+  }
+}
+
 @media (min-width: 1024px) {
   .one-rail__logo {
     width: 40px;

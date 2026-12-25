@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { plainWords } from '../../utils/plain-words';
+import { movementTone, plainWords } from '../../utils/plain-words';
 import { PageHeader } from '../../design-system/primitives';
 import {
   DeniedState,
@@ -671,7 +671,9 @@ function History({
                     </td>
                     <td>{types[row.type as keyof typeof types] || row.type}</td>
                     <td>
-                      <span className={`th-status th-status--${row.status.toLowerCase()}`}>
+                      <span
+                        className={`th-status th-status--${row.status.toLowerCase()} th-tone--${movementTone(row.status)}`}
+                      >
                         {plainWords(row.status)}
                       </span>
                     </td>

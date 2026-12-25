@@ -1065,7 +1065,7 @@ const LedgerWorkspace: React.FC<{
               id="ledger-record-reference"
               data-testid="ledger-record-reference"
               type="text"
-              style={styles.input}
+              style={{ ...styles.input, flex: 'none' }}
               placeholder="e.g. TRF-2026-000123 or a journal UUID"
               value={recordReference}
               onChange={(e) => {
@@ -1085,7 +1085,7 @@ const LedgerWorkspace: React.FC<{
               id="ledger-record-from"
               data-testid="ledger-record-from"
               type="date"
-              style={styles.input}
+              style={{ ...styles.input, flex: 'none' }}
               value={recordFrom}
               onChange={(e) => {
                 setRecordFrom(e.target.value);
@@ -1104,7 +1104,7 @@ const LedgerWorkspace: React.FC<{
               id="ledger-record-to"
               data-testid="ledger-record-to"
               type="date"
-              style={styles.input}
+              style={{ ...styles.input, flex: 'none' }}
               value={recordTo}
               onChange={(e) => {
                 setRecordTo(e.target.value);
@@ -2385,7 +2385,7 @@ const styles = {
   },
   recordSearchForm: {
     display: 'grid',
-    gridTemplateColumns: 'minmax(220px, 2fr) repeat(2, minmax(140px, 1fr)) auto',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
     gap: '12px',
     alignItems: 'end',
     marginBottom: '16px',

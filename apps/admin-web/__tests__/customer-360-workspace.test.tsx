@@ -287,7 +287,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(await view.findAllByText('₦3,500.50')).toEqual(expect.arrayContaining([]));
     expect((await view.findAllByText('₦3,500.50')).length).toBeGreaterThan(0);
     openTab(view, 'Activity');
-    expect((await view.findAllByText('WALLET TRANSFER')).length).toBeGreaterThan(0);
+    expect((await view.findAllByText('Wallet transfer')).length).toBeGreaterThan(0);
     expect(await view.findByText(/••••••1234/)).toBeTruthy();
     expect(view.queryByText('+2340000001234')).toBeNull();
     expect(view.queryByText(fullPhone)).toBeNull();
@@ -2067,7 +2067,7 @@ test('C07 Recorded activity filters only the returned page and keeps the custome
     target: { value: 'MN-DEMO-0582' },
   });
   expect(within(view.getByRole('table')).queryByText('WITHDRAWAL')).toBeNull();
-  expect(within(view.getByRole('table')).getByText('WALLET TRANSFER')).toBeTruthy();
+  expect(within(view.getByRole('table')).getByText('Wallet transfer')).toBeTruthy();
 
   fireEvent.change(view.getByPlaceholderText('Search returned customer records'), {
     target: { value: 'nothing-matches' },
@@ -2081,7 +2081,7 @@ test('C07 Recorded activity filters only the returned page and keeps the custome
   fireEvent.change(view.getByLabelText('Filter returned records by type'), {
     target: { value: 'WITHDRAWAL' },
   });
-  expect(within(view.getByRole('table')).queryByText('WALLET TRANSFER')).toBeNull();
+  expect(within(view.getByRole('table')).queryByText('Wallet transfer')).toBeNull();
   fireEvent.click(within(view.getByRole('table')).getByRole('button', { name: 'Inspect' }));
   expect(onNavigate).toHaveBeenCalledWith('transfers', customer.id);
 });
