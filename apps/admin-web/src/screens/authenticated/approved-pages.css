@@ -291,3 +291,187 @@
   background: #fdece9;
   color: #ab392d;
 }
+
+/* ---- Customer registration (C10-C14): a page of its own while it is open ---- */
+.mn-shell__content
+  .customer-management--registering
+  > :not(.mn-dir-registration, .mn-dir-registration-notice) {
+  display: none;
+}
+.mn-shell__content .mn-dir-table__kyc {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+.mn-shell__content .cm-registration-wizard.cm-create-panel {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mn-shell__content .cm-registration-wizard .cm-wizard-heading h2 {
+  margin: 8px 0 4px;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+}
+.mn-shell__content .cm-registration-wizard .cm-wizard-heading h2:focus {
+  outline: none;
+}
+.mn-shell__content .cm-registration-wizard .cm-wizard-heading p {
+  margin: 0;
+  color: var(--mn-text-secondary);
+  font-size: 13px;
+}
+.mn-shell__content .cm-registration-context {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mn-shell__content .cm-wizard-stepper {
+  gap: 0;
+  margin: 18px 0 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: 10px;
+  background: var(--mn-surface-raised);
+}
+.mn-shell__content .cm-wizard-stepper li {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mn-shell__content .cm-wizard-stepper .cm-wizard-step-state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mn-shell__content .cm-wizard-stepper li.is-visited > span {
+  background: #e3f4eb;
+  color: #116447;
+}
+.mn-shell__content .cm-wizard-split > .cm-wizard-content {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.mn-shell__content .cm-wizard-content > .cm-wizard-form {
+  margin: 0;
+  padding: 20px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: 12px;
+  background: var(--mn-surface-raised);
+}
+.mn-shell__content .cm-wizard-form :is(.cm-required-indicator, .cm-optional-indicator) {
+  display: inline;
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.mn-shell__content .cm-wizard-form > .cm-actions-row:last-child {
+  flex-direction: row;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mn-border-subtle);
+}
+.mn-shell__content .cm-draft-context .cm-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.mn-shell__content .cm-draft-context .cm-detail-grid > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--mn-border-subtle);
+}
+.mn-shell__content .cm-draft-context dd {
+  margin: 0;
+  text-align: right;
+}
+.mn-shell__content .cm-draft-context .cm-policy-note {
+  margin-top: 14px;
+}
+.mn-shell__content .customer-management--registering .mn-dir-registration-notice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mn-shell__content
+  .cm-wizard-form
+  label:has(> :is(.cm-required-indicator, .cm-optional-indicator)) {
+  position: relative;
+}
+.mn-shell__content .cm-wizard-form label > :is(.cm-required-indicator, .cm-optional-indicator) {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  margin: 0;
+}
+.mn-shell__content .cm-wizard-field-grid > :has(input[type='tel']) {
+  grid-column: 1 / -1;
+}
+.mn-shell__content .cm-wizard-content .cm-actions-row + .cm-actions-row {
+  margin-top: 10px;
+}
+
+/* ---- Customer edit tasks (C04, C24-C26, C29): the open form takes the page ---- */
+.mn-shell__content .cm-personal-grid:has(.cm-editor-form) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mn-shell__content
+  .cm-personal-grid:has(.cm-editor-form)
+  .cm-personal-column:not(:has(.cm-editor-form)),
+.mn-shell__content
+  .cm-personal-column:has(.cm-editor-form)
+  > :not(
+    :has(.cm-editor-form),
+    .cm-editor-form,
+    .cm-personal-draft-banner,
+    [role='alert'],
+    [role='status']
+  ) {
+  display: none;
+}
+.mn-shell__content .cm-editor-form {
+  padding: 20px;
+  border: 0;
+  background: transparent;
+}
+.mn-shell__content
+  .cm-editor-form
+  label:has(> :is(.cm-required-indicator, .cm-optional-indicator)) {
+  position: relative;
+}
+.mn-shell__content .cm-editor-form label > :is(.cm-required-indicator, .cm-optional-indicator) {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  margin: 0;
+}
+.mn-shell__content .cm-before-after {
+  min-width: 0;
+  overflow-x: auto;
+  padding: 16px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: 10px;
+}
+.mn-shell__content .cm-before-after table {
+  width: 100%;
+}
+.mn-shell__content .cm-effect-aside {
+  min-width: 0;
+}

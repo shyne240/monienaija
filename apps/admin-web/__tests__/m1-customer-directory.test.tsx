@@ -342,13 +342,17 @@ describe('M1 Customer Directory — privacy, permissions and actions', () => {
     expect(
       view.getByRole('button', { name: 'Close registration' }).getAttribute('aria-controls'),
     ).toBe('mn-dir-registration');
-    expect(view.getByRole('heading', { name: 'Customer details' })).toBeTruthy();
+    expect(
+      view.getByRole('heading', { name: 'Register customer · Customer details' }),
+    ).toBeTruthy();
     expect(
       view.container.querySelector('#mn-dir-registration .cm-registration-wizard'),
     ).not.toBeNull();
 
     fireEvent.click(view.getByRole('button', { name: 'Close registration' }));
-    expect(view.queryByRole('heading', { name: 'Customer details' })).toBeNull();
+    expect(
+      view.queryByRole('heading', { name: 'Register customer · Customer details' }),
+    ).toBeNull();
     expect(
       (ApiClient.get as jest.Mock).mock.calls.every((call) =>
         String(call[0]).startsWith('/internal/customers'),
@@ -464,7 +468,9 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     expect((view.getByLabelText(/First name/) as HTMLInputElement).value).toBe('Unsaved synthetic');
     fireEvent.click(close);
     fireEvent.click(view.getByRole('button', { name: 'Discard unsaved changes and leave' }));
-    expect(view.queryByRole('heading', { name: 'Customer details' })).toBeNull();
+    expect(
+      view.queryByRole('heading', { name: 'Register customer · Customer details' }),
+    ).toBeNull();
     expect(rowAction.disabled).toBe(false);
   });
 });

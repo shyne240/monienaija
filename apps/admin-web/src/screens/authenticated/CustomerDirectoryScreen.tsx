@@ -437,7 +437,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
     totalKnown && rangeStart !== null ? Math.min(currentPage * currentLimit, total) : null;
 
   return (
-    <main className="customer-management">
+    <main className={`customer-management${createOpen ? ' customer-management--registering' : ''}`}>
       {/*
         Approved frame C01 — crumb and lede. The frame's instruction is about sequence, not layout:
         "Find the customer, then continue with their full servicing context." An operator should
@@ -448,6 +448,23 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
         breadcrumb={['Customers', 'Customer directory']}
         title="Customer directory"
         description="Find the customer, then continue with their full servicing context."
+        actions={
+          canCreateCustomer ? (
+            <Button
+              variant="primary"
+              ref={createButtonRef}
+              onClick={() => {
+                if (createOpen) registrationRef.current?.requestClose();
+                else setCreateOpen(true);
+              }}
+              disabled={registrationBusy}
+              aria-expanded={createOpen}
+              aria-controls={createOpen ? 'mn-dir-registration' : undefined}
+            >
+              {createOpen ? 'Close registration' : 'Register a customer'}
+            </Button>
+          ) : undefined
+        }
       />
 
       {createOpen && (
@@ -810,23 +827,6 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               </Button>
             </div>
           </nav>
-          {canCreateCustomer && (
-            <div className="mn-dir-card-footer">
-              <Button
-                variant="primary"
-                ref={createButtonRef}
-                onClick={() => {
-                  if (createOpen) registrationRef.current?.requestClose();
-                  else setCreateOpen(true);
-                }}
-                disabled={registrationBusy}
-                aria-expanded={createOpen}
-                aria-controls={createOpen ? 'mn-dir-registration' : undefined}
-              >
-                {createOpen ? 'Close registration' : 'Register a customer'}
-              </Button>
-            </div>
-          )}
         </section>
         {previewCustomer && (
           <WorkspaceDrawer

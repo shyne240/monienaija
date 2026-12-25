@@ -153,7 +153,9 @@ describe('Batch 1 customer directory', () => {
     const view = render(<CustomerDirectoryScreen />);
     await view.findByText('Synthetic Directory Alpha');
     fireEvent.click(view.getByRole('button', { name: 'Register a customer' }));
-    expect(await view.findByRole('heading', { name: 'Customer details' })).toBeTruthy();
+    expect(
+      await view.findByRole('heading', { name: 'Register customer · Customer details' }),
+    ).toBeTruthy();
     expect(view.queryByLabelText('Customer reference')).toBeNull();
     expect(view.queryByLabelText(/Display name/)).toBeNull();
     expect(view.queryByLabelText(/Legal name/)).toBeNull();
@@ -163,7 +165,7 @@ describe('Batch 1 customer directory', () => {
 
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Draft Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
 
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith('/customers', { type: 'INDIVIDUAL' });
