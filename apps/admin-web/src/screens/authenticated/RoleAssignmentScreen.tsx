@@ -549,8 +549,8 @@ const RoleWorkspace: React.FC<{
     canManageFinanceRoles && canManageOperationalRoles
       ? 'Staff roles'
       : canManageOperationalRoles
-        ? 'Operational Role Assignments'
-        : 'Finance Role Assignments';
+        ? 'Who has an everyday role'
+        : 'Who has a finance role';
 
   return (
     <div className="mn-operational mn-role-workspace role-redesign" style={styles.container}>
@@ -719,8 +719,8 @@ const RoleWorkspace: React.FC<{
           <div style={styles.card}>
             <h2 style={styles.cardTitle}>
               {action === 'assign'
-                ? `Create ${domain === 'finance' ? 'Finance' : 'Operational'} Role Assignment`
-                : `Revoke ${domain === 'finance' ? 'Finance' : 'Operational'} Role Assignment`}
+                ? `Give a ${domain === 'finance' ? 'finance' : 'everyday'} role`
+                : `Take away a ${domain === 'finance' ? 'finance' : 'everyday'} role`}
             </h2>
             <p className="role-redesign__form-help">Choose the person, the role and the dates.</p>
             <form onSubmit={handleRoleAction} style={styles.form}>

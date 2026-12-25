@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { plainWords } from '../../utils/plain-words';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { colors } from './tokens';
@@ -118,7 +119,7 @@ export const TransactionSummaryWidget: React.FC<{ actions?: React.ReactNode }> =
   return (
     <WidgetCard
       title="Transaction Summary"
-      description="Completed-transaction volume (count), value, success rate and fee revenue for the selected period, broken down by transaction type (W2W/C2W/W2C/C2C)."
+      description="How many payments, how much, and how many went through."
       loading={loading}
       error={error}
       actions={
@@ -476,7 +477,7 @@ export const ReconciliationStatusWidget: React.FC<{ actions?: React.ReactNode }>
   return (
     <WidgetCard
       title="Reconciliation Status"
-      description="Independent reconciliation and trial-balance reports, generated separately."
+      description="Whether the books add up."
       loading={loading}
       error={error}
       actions={actions}
@@ -547,7 +548,7 @@ export const WorkforceOverviewWidget: React.FC<{ actions?: React.ReactNode }> = 
             <ul style={styles.list}>
               {data.roleDistribution.map((r) => (
                 <li key={r.roleKey} style={styles.listItem}>
-                  {r.roleKey}: <strong>{r.count}</strong>
+                  {plainWords(r.roleKey)}: <strong>{r.count}</strong>
                 </li>
               ))}
             </ul>
@@ -713,6 +714,13 @@ export const AuditTrailWidget: React.FC<{
   );
 };
 
+/** One table cell as people read it: codes in words, old long case numbers cut to their last part. */
+const cellWords = (value: unknown): string => {
+  const text = String(value ?? '');
+  if (/^SUP-[0-9a-f-]{36}$/i.test(text)) return `SUP-${text.slice(-6).toUpperCase()}`;
+  return plainWords(shortReference(text));
+};
+
 /** Direct sources use explicit projections; no arbitrary payload fields or PII are surfaced. */
 export const GenericDirectWidget: React.FC<{
   title: string;
@@ -751,13 +759,14 @@ export const GenericDirectWidget: React.FC<{
     >
       {isMetrics && data && (
         <>
-          <p style={styles.note}>
-            Metrics only, generated {formatDate(data.generatedAt)}. Diagnostics and outbox are not
-            included in this widget.
-          </p>
+          <p style={styles.note}>Checked {formatDate(data.generatedAt)}.</p>
           <div style={styles.kpiRow}>
             {metrics.slice(0, 8).map(([key, value]) => (
-              <KpiTile key={key} label={key} value={value} />
+              <KpiTile
+                key={key}
+                label={plainWords(key.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase())}
+                value={value}
+              />
             ))}
           </div>
           {metrics.length > 8 && <p style={styles.note}>Showing 8 of {metrics.length} metrics.</p>}
@@ -766,11 +775,7 @@ export const GenericDirectWidget: React.FC<{
       {!isMetrics && data && (
         <>
           <p style={styles.note}>
-            Recent records, all statuses. Showing {Math.min(rows.length, 10)}
-            {data.total !== undefined
-              ? ` of ${data.total} matching records`
-              : ` of ${rows.length} returned records`}
-            .
+            The latest {Math.min(rows.length, 10)} of {data.total ?? rows.length}.
           </p>
           <ScrollRegion label={`${title} records`} hint="Scroll horizontally to view all columns.">
             <table style={styles.table}>
@@ -788,7 +793,7 @@ export const GenericDirectWidget: React.FC<{
                   <tr key={String(row.id ?? index)}>
                     {columns.map((column) => (
                       <td key={column.key} style={styles.td}>
-                        {String(row[column.key])}
+                        {cellWords(row[column.key])}
                       </td>
                     ))}
                   </tr>
@@ -838,11 +843,7 @@ export const DirectoryLinkWidget: React.FC<{
 export const IdentitySessionWidget: React.FC = () => {
   const principal = useAuthStore((state) => state.principal);
   return (
-    <WidgetCard
-      title="Your login"
-      description="Who you are signed in as."
-      source="Authenticated session (no data request)"
-    >
+    <WidgetCard title="Your login" description="Who you are signed in as.">
       {principal ? (
         <ul style={styles.list} data-testid="identity-session-values">
           <li style={styles.listItem}>
@@ -882,8 +883,7 @@ export const EntitlementsWidget: React.FC = () => {
       title="What you can do"
       description="Your role and permissions."
       empty={roles.length === 0 && scopes.length === 0}
-      emptyLabel="Measured zero — this session carries no roles or functions, so every data card is restricted."
-      source="Session token claims (no data request)"
+      emptyLabel="Your login has no role yet."
     >
       <div style={styles.kpiRow}>
         <KpiTile label="Roles" value={String(roles.length)} />
@@ -1210,20 +1210,20 @@ export const WidgetRenderer: React.FC<{
         const isAgentApplicationsQueue = widget.widgetKey === 'agent-applications-queue';
         const directCopy: Record<DirectWidgetKey, { title: string; description: string }> = {
           'system-health': {
-            title: 'Operational Metrics',
-            description: 'Metrics from the operational metrics endpoint.',
+            title: 'System health',
+            description: 'How the system is running.',
           },
           'role-governance-queue': {
-            title: 'Role Definition Proposals',
-            description: 'Recent proposals across all returned statuses.',
+            title: 'Changes to roles',
+            description: 'The latest requests to make or change a role.',
           },
           'agent-applications-queue': {
-            title: 'Agent Applications',
-            description: 'Recent applications across all returned statuses.',
+            title: 'People asking to be agents',
+            description: 'The latest applications.',
           },
           'support-ticket-queue': {
-            title: 'Support Tickets',
-            description: 'Recent tickets across all returned statuses.',
+            title: 'Support cases',
+            description: 'The latest cases from customers.',
           },
         };
         return (

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { plainWords } from '../../utils/plain-words';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
 import './operational-surfaces.css';
 import './dashboard-settings-workspace.css';
@@ -211,6 +212,8 @@ const DashboardSettingsWorkspace: React.FC<{
 
   const widgetName = (widgetKey: string) =>
     registry.find((w) => w.widgetKey === widgetKey)?.displayName || widgetKey;
+  const templateName = (key: string) =>
+    templates.find((t) => t.templateKey === key)?.displayName ?? plainWords(key);
   const activeTemplates = templates.filter((t) => t.isActive);
   const assignedRoleKeys = new Set(assignments.map((assignment) => assignment.roleKey));
   const assignmentRows = [
@@ -296,14 +299,17 @@ const DashboardSettingsWorkspace: React.FC<{
       });
       setFeedbackByRole((prev) => ({
         ...prev,
-        [roleKey]: { kind: 'success', message: `Dashboard for ${roleKey} is now ${templateKey}.` },
+        [roleKey]: {
+          kind: 'success',
+          message: `${plainWords(roleKey)} now sees ${templateName(templateKey)}.`,
+        },
       }));
     } catch (err: any) {
       if (request !== generation.current) return;
       const rejected = err instanceof ApiError && [400, 401, 403, 404, 422].includes(err.status);
       const message = rejected
         ? err.message
-        : 'The assignment outcome could not be confirmed. Reload configuration and review the current assignment before retrying.';
+        : 'We could not confirm that change. Press Refresh and check before trying again.';
       if (!rejected) {
         setNeedsReview((prev) => ({ ...prev, [roleKey]: 'refresh' }));
         setUncertainRoles((prev) => ({ ...prev, [roleKey]: true }));
@@ -322,7 +328,7 @@ const DashboardSettingsWorkspace: React.FC<{
       <div className="mn-operational" style={styles.container}>
         <div style={styles.stateBox} role="status">
           <div style={styles.spinner} />
-          <span>Loading dashboard configuration…</span>
+          <span>Loading…</span>
         </div>
       </div>
     );
@@ -335,8 +341,7 @@ const DashboardSettingsWorkspace: React.FC<{
           <h2 style={styles.title}>Dashboard Settings</h2>
         </div>
         <div style={styles.forbiddenBox} role="alert">
-          🔒 You do not have permission to view dashboard configuration. This requires the{' '}
-          <code style={styles.code}>workforce.dashboard.view</code> function.
+          Your role does not include this page.
         </div>
       </div>
     );
@@ -363,20 +368,11 @@ const DashboardSettingsWorkspace: React.FC<{
       <div style={styles.header}>
         <PageHeader
           breadcrumb={['Overview', 'Dashboard Settings']}
-          eyebrow="WORKFORCE CONFIGURATION"
-          title="Dashboard Settings"
-          description="Review templates and role assignments."
+          title="Dashboard settings"
+          description="Choose the first page each role sees when they sign in."
         />
         <p style={styles.subtitle}>
-          Assign which dashboard template each role displays. Assigning a template never grants or
-          changes any permission — it only changes which widgets that role's dashboard shows.
-        </p>
-        <p style={styles.note}>
-          Changes and outcome safeguards are local to this workspace and are lost on navigation,
-          browser refresh or session change. Assignments do not use an optimistic version. Reload
-          and independently review the current assignment and audit history before making changes;
-          another operator may change it concurrently, and a fresh read cannot exclude a late
-          commit.
+          This changes only what a role sees first. It never gives anyone a new permission.
         </p>
         <button
           type="button"
@@ -384,183 +380,9 @@ const DashboardSettingsWorkspace: React.FC<{
           disabled={savingRole !== null || confirmRole !== null}
           onClick={() => void load()}
         >
-          Reload configuration
+          Refresh
         </button>
       </div>
-
-      <nav className="mn-dashboard-settings__nav" aria-label="Dashboard settings sections">
-        <a href="#dashboard-configuration-scope">Your configuration scope</a>
-        <a href="#dashboard-template-catalogue">Template catalogue</a>
-        <a href="#dashboard-role-assignments">Role assignments</a>
-        <a href="#dashboard-widget-coverage">Widget coverage</a>
-      </nav>
-
-      <section
-        id="dashboard-configuration-scope"
-        tabIndex={-1}
-        className="mn-dashboard-settings__panel"
-        aria-label="Your configuration scope"
-      >
-        <p className="mn-dashboard-settings__eyebrow">WHAT THIS ROLE MAY CONFIGURE</p>
-        <h2 style={styles.sectionHeader}>Your configuration scope</h2>
-        <p style={styles.note}>
-          This panel is computed from your own session claims and the server-side widget registry.
-          It states the limit of what this screen can change for you, so that a control which is
-          absent is not mistaken for a feature that is broken — and so that a control which is
-          present is not mistaken for a permission grant.
-        </p>
-        <ul style={styles.scopeList} data-testid="dashboard-scope-list">
-          <li>
-            <code style={styles.code}>workforce.dashboard.view</code>{' '}
-            {principal?.scopes.includes('workforce.dashboard.view') ? (
-              <strong>held</strong>
-            ) : (
-              <strong>not held</strong>
-            )}{' '}
-            — reading templates, assignments and the widget registry.
-          </li>
-          <li>
-            <code style={styles.code}>workforce.dashboard.assign</code>{' '}
-            {principal?.scopes.includes('workforce.dashboard.assign') ? (
-              <strong>held</strong>
-            ) : (
-              <strong>not held</strong>
-            )}{' '}
-            — changing which template a role displays. Without it this workspace is read-only and
-            every control below stays disabled, because the backend refuses the write regardless of
-            what the browser renders.
-          </li>
-          <li>
-            {principal?.readOnlyPrincipal ? (
-              <>
-                <strong>Read-only principal.</strong> This session cannot submit configuration
-                writes at all, independently of the functions above.
-              </>
-            ) : (
-              <>
-                This session is not flagged read-only, so an assignment write is permitted wherever{' '}
-                <code style={styles.code}>workforce.dashboard.assign</code> is held.
-              </>
-            )}
-          </li>
-          <li>
-            <strong>Not configurable here, by design:</strong> a template&rsquo;s widget list and a
-            widget&rsquo;s required functions live in the source-controlled registry (
-            <code style={styles.code}>dashboard-widget-registry.ts</code>), and assigning a template
-            never grants or revokes a function. Roles and function grants are governed by Workforce
-            access and Role governance, which use their own maker/checker rules.
-          </li>
-          <li>
-            <strong>Governance of the write itself:</strong> a dashboard assignment is single-actor
-            (no maker/checker) and fully audited — the catalogue records that reasoning for{' '}
-            <code style={styles.code}>workforce.dashboard.assign</code>. Configuration changes that
-            <em> do</em> require approval, such as notification provider settings and templates,
-            stay in those workspaces and are not reachable from here.
-          </li>
-          <li>
-            Your roles:{' '}
-            {principal?.roles.length ? principal.roles.join(', ') : 'none on this session'}. Your
-            dashboard is resolved from the first role with an active assignment, so this screen
-            shows the assignments available to you rather than your own layout.
-          </li>
-        </ul>
-      </section>
-      <section
-        id="dashboard-widget-coverage"
-        tabIndex={-1}
-        className="mn-dashboard-settings__panel"
-        aria-label="Widget coverage for this role"
-      >
-        <p className="mn-dashboard-settings__eyebrow">REGISTRY COVERAGE</p>
-        <h2 style={styles.sectionHeader}>
-          Widgets this role can see, and what they open ({registry.length})
-        </h2>
-        <p style={styles.note}>
-          One row per registered widget. &ldquo;Visible to you&rdquo; answers whether this session
-          holds every function the widget requires — the same check the backend applies per widget
-          before it returns data, so a row marked no is genuinely restricted and not a load failure.
-          &ldquo;In a template&rdquo; answers whether any template places the widget at all: a
-          widget that is visible but placed nowhere is an unconfigured source, which is a different
-          fact from &ldquo;there is nothing to show&rdquo;.
-        </p>
-        <div className="mn-dashboard-settings__scroll" style={styles.registryWrap}>
-          <table style={styles.registryTable}>
-            <thead>
-              <tr>
-                <th scope="col">Widget</th>
-                <th scope="col">Requires</th>
-                <th scope="col">Visible to you</th>
-                <th scope="col">In a template</th>
-                <th scope="col">Drill-down target</th>
-              </tr>
-            </thead>
-            <tbody>
-              {registry.map((entry) => {
-                const required = entry.requiredFunctions ?? [];
-                const visible =
-                  required.length === 0 ||
-                  required.every((fn) => principal?.scopes.includes(fn) ?? false);
-                const placed = templates.filter((template) =>
-                  template.layout.widgets.some((w) => w.widgetKey === entry.widgetKey),
-                );
-                return (
-                  <tr key={entry.widgetKey} data-testid={`registry-row-${entry.widgetKey}`}>
-                    <th scope="row">
-                      {entry.displayName}
-                      <span style={styles.muted}>
-                        {' '}
-                        <code style={styles.code}>{entry.widgetKey}</code>
-                      </span>
-                    </th>
-                    <td>
-                      {required.length === 0 ? (
-                        <span style={styles.muted}>no function (own session data)</span>
-                      ) : (
-                        required.map((fn) => (
-                          <code key={fn} style={styles.code}>
-                            {fn}
-                          </code>
-                        ))
-                      )}
-                    </td>
-                    <td>
-                      <span
-                        style={visible ? styles.pillOk : styles.pillRestricted}
-                        data-testid={`registry-visible-${entry.widgetKey}`}
-                      >
-                        {visible ? 'authorized' : 'restricted'}
-                      </span>
-                    </td>
-                    <td>
-                      {placed.length === 0 ? (
-                        <span
-                          style={styles.pillUnconfigured}
-                          data-testid={`registry-placed-${entry.widgetKey}`}
-                        >
-                          not placed
-                        </span>
-                      ) : (
-                        <span data-testid={`registry-placed-${entry.widgetKey}`}>
-                          {placed.map((template) => template.templateKey).join(', ')}
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      {(entry as { drilldown?: { view: string; label: string } }).drilldown ? (
-                        <code style={styles.code}>
-                          {(entry as { drilldown: { view: string } }).drilldown.view}
-                        </code>
-                      ) : (
-                        <span style={styles.muted}>none</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
 
       <section
         id="dashboard-template-catalogue"
@@ -568,37 +390,27 @@ const DashboardSettingsWorkspace: React.FC<{
         className="mn-dashboard-settings__panel"
         aria-label="Dashboard templates"
       >
-        <p className="mn-dashboard-settings__eyebrow">TEMPLATE CATALOGUE</p>
-        <h2 style={styles.sectionHeader}>Dashboard Templates ({templates.length})</h2>
-        <p style={styles.note}>
-          Templates are read-only in this release — only the role → template assignment below can be
-          changed. Creating or editing a template's widget list requires a source change (see the
-          task report).
-        </p>
+        <h2 style={styles.sectionHeader}>Dashboards you can choose from ({templates.length})</h2>
         <div className="mn-dashboard-settings__filter">
           <label>
-            Search loaded templates
+            Find a dashboard
             <input
               type="search"
               value={templateSearch}
               onChange={(event) => setTemplateSearch(event.target.value)}
-              placeholder="Name or template key"
+              placeholder="Name"
             />
           </label>
           <button type="button" disabled={!templateSearch} onClick={() => setTemplateSearch('')}>
             Clear search
           </button>
         </div>
-        <p className="mn-dashboard-settings__count" role="status">
-          Showing {visibleTemplates.length} of {templates.length} loaded templates. Assignment
-          choices are not filtered.
-        </p>
         <div style={styles.templateList}>
           {visibleTemplates.length === 0 && (
             <p className="mn-dashboard-settings__empty">
               {templates.length
-                ? 'No loaded templates match this search.'
-                : 'No dashboard templates were returned.'}
+                ? 'No dashboard matches that name.'
+                : 'There are no dashboards yet.'}
             </p>
           )}
           {visibleTemplates.map((t) => (
@@ -613,15 +425,14 @@ const DashboardSettingsWorkspace: React.FC<{
                 }
               >
                 <div>
-                  <span style={styles.templateKey}>{t.templateKey}</span>{' '}
                   <span style={styles.templateDisplayName}>{t.displayName}</span>
                 </div>
                 <div style={styles.templateMeta}>
                   <span style={t.isActive ? styles.activeBadge : styles.inactiveBadge}>
-                    {t.isActive ? 'ACTIVE' : 'INACTIVE'}
+                    {t.isActive ? 'In use' : 'Not in use'}
                   </span>
                   <span style={styles.widgetCount}>
-                    {t.layout.widgets.length} {t.layout.widgets.length === 1 ? 'widget' : 'widgets'}
+                    {t.layout.widgets.length} {t.layout.widgets.length === 1 ? 'card' : 'cards'}
                   </span>
                   <span aria-hidden="true" style={styles.expandIcon}>
                     {expandedTemplate === t.templateKey ? '▲' : '▼'}
@@ -637,8 +448,7 @@ const DashboardSettingsWorkspace: React.FC<{
                       .sort((a, b) => a.order - b.order)
                       .map((w) => (
                         <li key={w.widgetKey} style={styles.widgetListItem}>
-                          {w.title || widgetName(w.widgetKey)}{' '}
-                          <span style={styles.widgetKeyLabel}>({w.widgetKey})</span>
+                          {w.title || widgetName(w.widgetKey)}
                         </li>
                       ))}
                   </ul>
@@ -654,9 +464,8 @@ const DashboardSettingsWorkspace: React.FC<{
         className="mn-dashboard-settings__panel"
         aria-label="Role dashboard assignments"
       >
-        <p className="mn-dashboard-settings__eyebrow">ROLE CONFIGURATION</p>
-        <h2 style={styles.sectionHeader}>Role → Dashboard Assignment ({assignmentRows.length})</h2>
-        {!canAssign && <p role="note">Assignment controls are unavailable for this session.</p>}
+        <h2 style={styles.sectionHeader}>What each role sees first</h2>
+        {!canAssign && <p role="note">Your role can look here but cannot change it.</p>}
         {Object.keys(needsReview)
           .filter((role) => !assignmentRows.some((a) => a.roleKey === role))
           .map((role) => (
@@ -712,10 +521,10 @@ const DashboardSettingsWorkspace: React.FC<{
               <thead>
                 <tr>
                   <th style={styles.th}>Role</th>
-                  <th style={styles.th}>Current Template</th>
+                  <th style={styles.th}>Sees now</th>
                   {canAssign && (
                     <>
-                      <th style={styles.th}>Change To</th>
+                      <th style={styles.th}>Change to</th>
                       <th style={styles.th}>Reason</th>
                       <th style={styles.th} />
                     </>
@@ -728,9 +537,11 @@ const DashboardSettingsWorkspace: React.FC<{
                   return (
                     <tr key={a.roleKey}>
                       <td style={styles.td}>
-                        <strong>{a.roleKey}</strong>
+                        <strong>{plainWords(a.roleKey)}</strong>
                       </td>
-                      <td style={styles.td}>{a.templateKey || 'No dashboard assigned'}</td>
+                      <td style={styles.td}>
+                        {a.templateKey ? templateName(a.templateKey) : 'Nothing chosen'}
+                      </td>
                       {canAssign && (
                         <>
                           <td style={styles.td}>
@@ -754,12 +565,12 @@ const DashboardSettingsWorkspace: React.FC<{
                               {a.templateKey &&
                                 !activeTemplates.some((t) => t.templateKey === a.templateKey) && (
                                   <option value={a.templateKey} disabled>
-                                    {a.templateKey} (not active)
+                                    {templateName(a.templateKey)} (not in use)
                                   </option>
                                 )}
                               {activeTemplates.map((t) => (
                                 <option key={t.templateKey} value={t.templateKey}>
-                                  {t.templateKey}
+                                  {t.displayName}
                                 </option>
                               ))}
                             </select>
@@ -807,8 +618,8 @@ const DashboardSettingsWorkspace: React.FC<{
                             {needsReview[a.roleKey] && (
                               <div role="status" className="mn-dashboard-settings__review">
                                 {needsReview[a.roleKey] === 'refresh'
-                                  ? 'Reload configuration before reviewing this unconfirmed outcome.'
-                                  : 'Independently review the current assignment, audit history and your retained draft. A fresh read does not exclude a late commit or prevent concurrent changes.'}
+                                  ? 'We could not confirm that change. Press Refresh first.'
+                                  : 'Check what this role sees now before you try again.'}
                                 {needsReview[a.roleKey] === 'ack' && (
                                   <div>
                                     <button
@@ -826,7 +637,7 @@ const DashboardSettingsWorkspace: React.FC<{
                                         });
                                       }}
                                     >
-                                      I reviewed {a.roleKey}
+                                      I have checked
                                     </button>
                                   </div>
                                 )}
@@ -859,9 +670,8 @@ const DashboardSettingsWorkspace: React.FC<{
             className="mn-dashboard-settings__review"
           >
             <p>
-              Change {confirmRole} from{' '}
-              {assignments.find((a) => a.roleKey === confirmRole)?.templateKey ?? 'no dashboard'} to{' '}
-              {pendingTemplateByRole[confirmRole]}.
+              {plainWords(confirmRole)} will see “
+              {templateName(pendingTemplateByRole[confirmRole] ?? '')}” first.
             </p>
             <p>Reason: {reasonByRole[confirmRole]?.trim() || 'Not provided'}</p>
             <button
@@ -875,7 +685,7 @@ const DashboardSettingsWorkspace: React.FC<{
               Keep editing
             </button>{' '}
             <button type="button" onClick={() => void handleSave(confirmRole)}>
-              Confirm assignment
+              Change it
             </button>
           </div>
         )}

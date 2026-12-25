@@ -1737,7 +1737,7 @@ const LedgerWorkspace: React.FC<{
                     {matchingAccounts.map((acc) => (
                       <tr key={acc.id}>
                         <td>
-                          <strong>{acc.name}</strong>
+                          <strong>{shortReference(acc.name)}</strong>
                         </td>
                         <td>{ACCOUNT_WORDS[acc.accountType] ?? plainWords(acc.accountType)}</td>
                         <td>
@@ -1786,7 +1786,7 @@ const LedgerWorkspace: React.FC<{
           <div className="mn-ledger__drawer-body">
             <dl>
               <dt>Account</dt>
-              <dd>{selectedAccount.name}</dd>
+              <dd>{shortReference(selectedAccount.name)}</dd>
               <dt>Code</dt>
               <dd>{selectedAccount.code}</dd>
               <dt>Type</dt>

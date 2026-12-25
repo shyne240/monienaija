@@ -1267,15 +1267,15 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   <option value="">All Rows</option>
                   <option value="EXCEPTIONS_ONLY">All Unmatched / Exceptions</option>
                   <option value="PENDING_REVIEW">Pending Controller Review</option>
-                  <option value="MATCHED">MATCHED</option>
-                  <option value="MISSING_INTERNAL">MISSING_INTERNAL</option>
-                  <option value="MISSING_IN_PROVIDER">MISSING_IN_PROVIDER</option>
-                  <option value="AMOUNT_MISMATCH">AMOUNT_MISMATCH</option>
-                  <option value="FEE_MISMATCH">FEE_MISMATCH</option>
-                  <option value="STATUS_MISMATCH">STATUS_MISMATCH</option>
-                  <option value="DATE_WINDOW_MISMATCH">DATE_WINDOW_MISMATCH</option>
-                  <option value="DUPLICATE_PROVIDER_ROW">DUPLICATE_PROVIDER_ROW</option>
-                  <option value="AMBIGUOUS_CANDIDATES">AMBIGUOUS_CANDIDATES</option>
+                  <option value="MATCHED">Matched</option>
+                  <option value="MISSING_INTERNAL">Missing internal</option>
+                  <option value="MISSING_IN_PROVIDER">Missing in provider</option>
+                  <option value="AMOUNT_MISMATCH">Amount mismatch</option>
+                  <option value="FEE_MISMATCH">Fee mismatch</option>
+                  <option value="STATUS_MISMATCH">Status mismatch</option>
+                  <option value="DATE_WINDOW_MISMATCH">Date window mismatch</option>
+                  <option value="DUPLICATE_PROVIDER_ROW">Duplicate provider row</option>
+                  <option value="AMBIGUOUS_CANDIDATES">Ambiguous candidates</option>
                 </select>
                 <input
                   aria-label="Search transaction matches"
@@ -1686,13 +1686,13 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   <option value="">All Settlement Batches</option>
                   <option value="OPEN_BREAKS">Open Settlement Breaks</option>
                   <option value="PENDING_REVIEW">Pending Controller Review</option>
-                  <option value="RECONCILED">RECONCILED</option>
-                  <option value="STATEMENT_UNMATCHED">STATEMENT_UNMATCHED</option>
-                  <option value="MISSING_COLLECTION_DETAIL">MISSING_COLLECTION_DETAIL</option>
-                  <option value="NET_AMOUNT_MISMATCH">NET_AMOUNT_MISMATCH</option>
-                  <option value="FEE_MISMATCH">FEE_MISMATCH</option>
-                  <option value="PAYOUT_FAILED_OR_PENDING">PAYOUT_FAILED_OR_PENDING</option>
-                  <option value="AMBIGUOUS">AMBIGUOUS</option>
+                  <option value="RECONCILED">Reconciled</option>
+                  <option value="STATEMENT_UNMATCHED">Statement unmatched</option>
+                  <option value="MISSING_COLLECTION_DETAIL">Missing collection detail</option>
+                  <option value="NET_AMOUNT_MISMATCH">Net amount mismatch</option>
+                  <option value="FEE_MISMATCH">Fee mismatch</option>
+                  <option value="PAYOUT_FAILED_OR_PENDING">Payout failed or pending</option>
+                  <option value="AMBIGUOUS">Ambiguous</option>
                 </select>
                 <input
                   aria-label="Search settlement reference"
@@ -2061,9 +2061,9 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   <option value="PROVIDER_CONFIRMED_UNMATCHED_INTERNAL">
                     PROVIDER_CONFIRMED_UNMATCHED_INTERNAL
                   </option>
-                  <option value="AMOUNT_OR_FEE_VARIANCE">AMOUNT_OR_FEE_VARIANCE</option>
-                  <option value="AMBIGUOUS">AMBIGUOUS</option>
-                  <option value="RECONCILED">RECONCILED</option>
+                  <option value="AMOUNT_OR_FEE_VARIANCE">Amount or fee variance</option>
+                  <option value="AMBIGUOUS">Ambiguous</option>
+                  <option value="RECONCILED">Reconciled</option>
                 </select>
                 <input
                   aria-label="Search return and dispute cases"

@@ -969,8 +969,8 @@ const RegistrySection: React.FC<{
           {precedence && <p className="commercial-precedence">{precedence}</p>}
           {!canStart && (
             <p className="mn-hint-box" role="note">
-              Your login can look here but cannot start a change. A finance preparer starts it, then
-              a finance controller approves it.
+              Your role can look here but cannot start a change. To allow it, tick the box for it on
+              the role under Staff, then Staff roles.
             </p>
           )}
         </div>

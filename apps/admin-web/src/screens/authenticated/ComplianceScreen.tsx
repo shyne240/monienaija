@@ -1525,7 +1525,7 @@ const ComplianceWorkspace: React.FC<
                     >
                       {NON_FRAUD_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
-                          {cat}
+                          {plainWords(cat)}
                         </option>
                       ))}
                     </select>
@@ -1537,10 +1537,10 @@ const ComplianceWorkspace: React.FC<
                       value={newCaseSeverity}
                       onChange={(e) => setNewCaseSeverity(e.target.value)}
                     >
-                      <option value="CRITICAL">CRITICAL</option>
-                      <option value="HIGH">HIGH</option>
-                      <option value="MEDIUM">MEDIUM</option>
-                      <option value="LOW">LOW</option>
+                      <option value="CRITICAL">Critical</option>
+                      <option value="HIGH">High</option>
+                      <option value="MEDIUM">Medium</option>
+                      <option value="LOW">Low</option>
                     </select>
                   </label>
                 </div>
@@ -1596,12 +1596,12 @@ const ComplianceWorkspace: React.FC<
                 >
                   <option value="ALL">All statuses</option>
                   <option value="ACTIVE">Active (Unresolved)</option>
-                  <option value="ESCALATED">ESCALATED</option>
-                  <option value="OPEN">OPEN</option>
-                  <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-                  <option value="PENDING_CUSTOMER">PENDING_CUSTOMER</option>
-                  <option value="RESOLVED">RESOLVED</option>
-                  <option value="CLOSED">CLOSED</option>
+                  <option value="ESCALATED">Escalated</option>
+                  <option value="OPEN">Open</option>
+                  <option value="UNDER_REVIEW">Under review</option>
+                  <option value="PENDING_CUSTOMER">Pending customer</option>
+                  <option value="RESOLVED">Resolved</option>
+                  <option value="CLOSED">Closed</option>
                 </select>
               </label>
               <label style={inlineFilterLabel}>
@@ -1617,10 +1617,10 @@ const ComplianceWorkspace: React.FC<
                   }}
                 >
                   <option value="ALL">All severities</option>
-                  <option value="CRITICAL">CRITICAL</option>
-                  <option value="HIGH">HIGH</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="LOW">LOW</option>
+                  <option value="CRITICAL">Critical</option>
+                  <option value="HIGH">High</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="LOW">Low</option>
                 </select>
               </label>
               <label style={inlineFilterLabel}>
@@ -1638,7 +1638,7 @@ const ComplianceWorkspace: React.FC<
                   <option value="ALL">All types</option>
                   {NON_FRAUD_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
-                      {cat}
+                      {plainWords(cat)}
                     </option>
                   ))}
                 </select>
@@ -2032,8 +2032,8 @@ const ComplianceWorkspace: React.FC<
                     value={verifyKind}
                     onChange={(event) => setVerifyKind(event.target.value)}
                   >
-                    <option value="BVN">BVN</option>
-                    <option value="NIN">NIN</option>
+                    <option value="BVN">Bvn</option>
+                    <option value="NIN">Nin</option>
                   </select>
                 </label>
                 <label style={{ display: 'grid', gap: 4, maxWidth: 320 }}>
@@ -2356,14 +2356,14 @@ const ComplianceWorkspace: React.FC<
                   }}
                 >
                   <option value="ALL">All types compliance cases</option>
-                  <option value="AML">AML</option>
-                  <option value="KYC">KYC</option>
-                  <option value="SANCTIONS">SANCTIONS</option>
-                  <option value="PEP">PEP</option>
-                  <option value="DOCUMENT">DOCUMENT</option>
-                  <option value="ACCOUNT_REVIEW">ACCOUNT_REVIEW</option>
-                  <option value="MANUAL_REVIEW">MANUAL_REVIEW</option>
-                  <option value="OTHER">OTHER</option>
+                  <option value="AML">Aml</option>
+                  <option value="KYC">Kyc</option>
+                  <option value="SANCTIONS">Sanctions</option>
+                  <option value="PEP">Pep</option>
+                  <option value="DOCUMENT">Document</option>
+                  <option value="ACCOUNT_REVIEW">Account review</option>
+                  <option value="MANUAL_REVIEW">Manual review</option>
+                  <option value="OTHER">Other</option>
                 </select>
               </label>
             </div>

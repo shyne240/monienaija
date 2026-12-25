@@ -3126,8 +3126,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               <p className="agent-network-eyebrow">FINANCE OPERATIONS</p>
               <h2>Agent funding and defunding</h2>
               <p>
-                This workspace is limited to funding actions granted to your role. Agent directory,
-                profile and receiving-number details are not loaded without <code>agent.view</code>.
+                Ask for money to be added to an agent, or taken back. Your role does not include
+                agents’ own details.
               </p>
             </div>
           </header>

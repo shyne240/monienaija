@@ -471,9 +471,7 @@ const FraudWorkspace: React.FC<
             <div>
               <p className="compliance-workspace__eyebrow">FRAUD INVESTIGATION QUEUE</p>
               <h2 id="fraud-queue-heading">All fraud cases</h2>
-              <p>
-                Institution-scoped queue strictly bounded to <code>FRAUD</code>-category cases.
-              </p>
+              <p>Cases that may be fraud, newest first.</p>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {canMutate && (
@@ -565,10 +563,10 @@ const FraudWorkspace: React.FC<
                     value={newFraudSeverity}
                     onChange={(e) => setNewFraudSeverity(e.target.value)}
                   >
-                    <option value="CRITICAL">CRITICAL</option>
-                    <option value="HIGH">HIGH</option>
-                    <option value="MEDIUM">MEDIUM</option>
-                    <option value="LOW">LOW</option>
+                    <option value="CRITICAL">Critical</option>
+                    <option value="HIGH">High</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="LOW">Low</option>
                   </select>
                 </label>
               </div>
@@ -624,12 +622,12 @@ const FraudWorkspace: React.FC<
               >
                 <option value="ALL">All statuses</option>
                 <option value="ACTIVE">Active (Unresolved)</option>
-                <option value="ESCALATED">ESCALATED</option>
-                <option value="OPEN">OPEN</option>
-                <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-                <option value="PENDING_CUSTOMER">PENDING_CUSTOMER</option>
-                <option value="RESOLVED">RESOLVED</option>
-                <option value="CLOSED">CLOSED</option>
+                <option value="ESCALATED">Escalated</option>
+                <option value="OPEN">Open</option>
+                <option value="UNDER_REVIEW">Under review</option>
+                <option value="PENDING_CUSTOMER">Pending customer</option>
+                <option value="RESOLVED">Resolved</option>
+                <option value="CLOSED">Closed</option>
               </select>
             </label>
             <label style={inlineFilterLabel}>
@@ -645,10 +643,10 @@ const FraudWorkspace: React.FC<
                 }}
               >
                 <option value="ALL">All severities</option>
-                <option value="CRITICAL">CRITICAL</option>
-                <option value="HIGH">HIGH</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="LOW">LOW</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
               </select>
             </label>
             <label style={inlineFilterLabel}>
@@ -711,7 +709,7 @@ const FraudWorkspace: React.FC<
           {!queueLoading && queueLoaded && !queueError && queueCases.length === 0 && (
             <EmptyState
               title="No FRAUD cases match"
-              description="The successful, institution-scoped FRAUD queue read returned no cases for the current filters."
+              description="No fraud cases match what you chose."
               appliedFilters={[
                 ...(queueStatus !== 'ALL' ? [`Status: ${queueStatus}`] : []),
                 ...(queueSeverity !== 'ALL' ? [`Severity: ${queueSeverity}`] : []),

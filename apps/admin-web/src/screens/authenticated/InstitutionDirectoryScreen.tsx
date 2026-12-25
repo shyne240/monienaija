@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { plainWords } from '../../utils/plain-words';
 
 import {
   Alert,
@@ -612,11 +613,9 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                   <tr key={row.id}>
                     <td>
                       <span className="mn-inst__primary">{row.displayName || row.legalName}</span>
-                      <span className="mn-inst__secondary">
-                        {row.reference} · {row.code}
-                      </span>
+                      <span className="mn-inst__secondary">{row.reference}</span>
                     </td>
-                    <td>{row.institutionType.replace(/_/g, ' ').toLowerCase()}</td>
+                    <td>{plainWords(row.institutionType)}</td>
                     <td>
                       <StatusBadge tone={STATUS_TONES[row.status]}>
                         {row.status.replace(/_/g, ' ')}

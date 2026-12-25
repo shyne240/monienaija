@@ -284,8 +284,7 @@ export const BankingOperationsScreen: React.FC<{
 
       {!canViewProviderConfiguration ? (
         <p className="mn-muted" data-testid="banking-reconciliation-only-access">
-          Reconciliation-only access: provider readiness, adapter capabilities and provider
-          governance require <code>banking.provider.view</code> and are not requested in this view.
+          Your role checks bank transfers only. Setting up the bank connection is not part of it.
         </p>
       ) : (
         <ScrollRegion label="Provider readiness">
@@ -293,7 +292,7 @@ export const BankingOperationsScreen: React.FC<{
             <p className="mn-muted">Choose an institution to see its bank connection.</p>
           ) : readiness.length === 0 ? (
             <Alert tone="warning" title="No banking provider is configured">
-              No provider is registered for this deployment, so no banking capability is available.
+              No bank is connected yet.
               {registered.length === 0
                 ? ' The registry is empty: banking is disabled unless credentials and approval are both present.'
                 : null}
@@ -532,11 +531,11 @@ export const BankingOperationsScreen: React.FC<{
                 {capabilities.map((capability) => (
                   <tr key={capability.providerKey}>
                     <td>{capability.displayName}</td>
-                    <td>{capability.environment}</td>
+                    <td>{capability.environment === 'sandbox' ? 'Test' : 'Live'}</td>
                     <td>
                       {Object.entries(capability.capabilities)
                         .filter(([, enabled]) => enabled)
-                        .map(([name]) => name)
+                        .map(([name]) => plainWords(name))
                         .join(', ') || 'None'}
                     </td>
                   </tr>

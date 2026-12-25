@@ -1,4 +1,6 @@
 import './operational-surfaces.css';
+import { shortReference } from '../../utils/short-reference';
+import { plainWords } from '../../utils/plain-words';
 import './limit-assignment.css';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
@@ -1089,14 +1091,23 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                         canModifyLimits);
                     return (
                       <tr key={assignment.id}>
-                        <td style={mono}>
-                          {assignment.subjectType}:{' '}
-                          {assignment.subjectId || assignment.segmentCode || '-'}
+                        <td>
+                          {assignment.subjectType === 'GLOBAL'
+                            ? 'Every customer'
+                            : `${plainWords(assignment.subjectType)}: ${
+                                assignment.segmentCode
+                                  ? plainWords(assignment.segmentCode)
+                                  : shortReference(assignment.subjectId) || 'not recorded'
+                              }`}
                         </td>
-                        <td>{assignment.limitProfileCode || '-'}</td>
+                        <td>
+                          {assignment.limitProfileCode
+                            ? plainWords(assignment.limitProfileCode)
+                            : 'None'}
+                        </td>
                         <td>
                           <span style={badge(assignment.isActive ? 'ACTIVE' : 'INACTIVE')}>
-                            {assignment.isActive ? 'ACTIVE' : 'INACTIVE'}
+                            {assignment.isActive ? 'In use' : 'Not in use'}
                           </span>
                         </td>
                         <td>

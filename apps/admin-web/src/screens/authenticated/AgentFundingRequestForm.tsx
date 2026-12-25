@@ -384,12 +384,12 @@ export function AgentFundingRequestForm({
             <h4 className="mn-freq__card-title">Before you go further</h4>
             <ol className="mn-freq__steps">
               <li>
-                <strong>You prepare, a Controller decides.</strong> Preparing needs the maker
-                function. Approving needs a different function, which this role does not hold.
+                <strong>You ask, a finance controller decides.</strong> Nothing moves until they
+                approve it.
               </li>
               <li>
-                <strong>They execute separately, and only they can.</strong> Execution re-verifies
-                the request and requires the approving Controller. Nobody else can post it.
+                <strong>They send the money.</strong> The person who approves it is the only one who
+                can complete it.
               </li>
             </ol>
           </section>
