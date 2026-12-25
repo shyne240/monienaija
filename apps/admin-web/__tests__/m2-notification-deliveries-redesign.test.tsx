@@ -64,7 +64,7 @@ test('latest applied delivery filter wins over a late earlier read and inspector
     .mockResolvedValueOnce(page([delivery('fresh', 'FAILED')]));
   jest.spyOn(NotificationManagementApi, 'listOutboxReceipts').mockResolvedValue(page([]));
   render(<NotificationManagementScreen initialTab="deliveries" />);
-  fireEvent.change(screen.getByLabelText('Delivery status'), { target: { value: 'FAILED' } });
+  fireEvent.change(screen.getByLabelText("A phone with no account"), { target: { value: 'FAILED' } });
   fireEvent.click(screen.getByTestId('apply-delivery-filters-btn'));
   expect(await screen.findByTestId('delivery-row-fresh')).toBeTruthy();
   await act(async () => {
@@ -156,7 +156,7 @@ test('malformed or wrong-context diagnostic pages are not shown as empty results
         : Promise.reject(new Error('unavailable')),
   );
   render(<NotificationManagementScreen initialTab="deliveries" />);
-  expect(await screen.findByText('Delivery records unavailable.')).toBeTruthy();
+  expect(await screen.findByText("The sent messages could not be loaded.")).toBeTruthy();
   expect(await screen.findByText("Could not be loaded.")).toBeTruthy();
   expect(screen.queryByTestId('notification-deliveries-pager')).toBeNull();
   expect(screen.queryByTestId('outbox-receipts-pager')).toBeNull();

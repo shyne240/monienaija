@@ -22,7 +22,7 @@ jest.mock('../src/services/api-client', () => ({
  * is a change in one place rather than six.
  */
 function submitThroughReview(view: ReturnType<typeof render>) {
-  fireEvent.click(view.getByRole('button', { name: 'Review request' }));
+  fireEvent.click(view.getByRole('button', { name: "Check your request" }));
   const boxes = view.getAllByRole('checkbox');
   boxes.forEach((box) => fireEvent.click(box));
   fireEvent.click(view.getByRole('button', { name: 'Submit for independent approval' }));
@@ -101,8 +101,8 @@ describe('Agent funding maker-checker panel', () => {
     (ApiClient.post as jest.Mock).mockResolvedValue(fundingRequest('REQUESTED'));
     const view = render(<AgentFundingPanel agentId="agent-1" />);
 
-    fireEvent.change(view.getByLabelText('Funding amount in naira'), { target: { value: '125' } });
-    fireEvent.change(view.getByLabelText('Funding reason'), {
+    fireEvent.change(view.getByLabelText("Amount in naira"), { target: { value: '125' } });
+    fireEvent.change(view.getByLabelText("Reason"), {
       target: { value: 'Liquidity allocation' },
     });
     submitThroughReview(view);
@@ -154,7 +154,7 @@ describe('Agent funding maker-checker panel', () => {
     });
 
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     const pendingRow = await view.findByRole('button', {
       name: new RegExp(`${REQUEST_ID}.*REQUESTED`),
     });
@@ -227,7 +227,7 @@ describe('Agent funding maker-checker panel', () => {
     );
 
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
       await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*REQUESTED`) }),
     );
@@ -285,7 +285,7 @@ describe('Agent funding maker-checker panel', () => {
     (ApiClient.get as jest.Mock).mockResolvedValueOnce([fundingRequest('REQUESTED')]);
 
     const selfCheck = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.click(selfCheck.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(selfCheck.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
       await selfCheck.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*REQUESTED`) }),
     );
@@ -312,7 +312,7 @@ describe('Agent funding maker-checker panel', () => {
       { ...fundingRequest('REQUESTED'), agentId: 'other-agent' },
     ]);
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     expect(await view.findByText(/The request could not be read/i)).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Approve funding instruction' })).toBeNull();
   });
@@ -339,7 +339,7 @@ describe('Agent funding maker-checker panel', () => {
     });
     const outcome = jest.fn();
     const view = render(<AgentFundingPanel agentId="agent-1" onCheckerOutcome={outcome} />);
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
       await view.findByLabelText('I reviewed this Agent, amount, direction and business reason'),
     );
@@ -365,9 +365,9 @@ describe('Agent funding maker-checker panel', () => {
     });
     const outcome = jest.fn();
     const view = render(<AgentFundingPanel agentId="agent-1" onCheckerOutcome={outcome} />);
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
-      await view.findByLabelText('I reviewed this Agent, amount, direction and business reason'),
+      await view.findByLabelText("I have checked the agent, the amount and the reason"),
     );
     fireEvent.click(view.getByRole('button', { name: "Move the money now" }));
     expect(await view.findByText(/Posting confirmed.*Refresh failed/)).toBeTruthy();
@@ -397,7 +397,7 @@ describe('Agent funding maker-checker panel', () => {
       direction: 'DEFUND',
     });
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.click(view.getByRole('button', { name: 'Retry original approval request' }));
+    fireEvent.click(view.getByRole('button', { name: "Send the same request again" }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
         '/internal/agents/agent-1/defund-request',
@@ -413,7 +413,7 @@ describe('Agent funding maker-checker panel', () => {
     const view = render(<AgentFundingPanel agentId="agent-1" />);
     expect(view.getByText(/Your last request could not be read\. Check what happened to it before you make another\./i)).toBeTruthy();
     expect(
-      (view.getByRole('button', { name: 'Review request' }) as HTMLButtonElement)
+      (view.getByRole('button', { name: "Check your request" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
     expect(ApiClient.post).not.toHaveBeenCalled();
@@ -425,7 +425,7 @@ describe('Agent funding maker-checker panel', () => {
     const pending = new Promise<any>((r) => (resolve = r));
     (ApiClient.get as jest.Mock).mockReturnValue(pending);
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     act(() =>
       useAuthStore.setState((state) => ({
         principal: { ...state.principal!, sessionId: 'new-session' },
@@ -452,7 +452,7 @@ describe('Agent funding maker-checker panel', () => {
     });
     const outcome = jest.fn();
     const view = render(<AgentFundingPanel agentId="agent-1" onCheckerOutcome={outcome} />);
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
       await view.findByLabelText('I reviewed this Agent, amount, direction and business reason'),
     );
@@ -469,8 +469,8 @@ describe('Agent funding maker-checker panel', () => {
       amountMinor: '999',
     });
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.change(view.getByLabelText('Funding amount in naira'), { target: { value: '125' } });
-    fireEvent.change(view.getByLabelText('Funding reason'), {
+    fireEvent.change(view.getByLabelText("Amount in naira"), { target: { value: '125' } });
+    fireEvent.change(view.getByLabelText("Reason"), {
       target: { value: 'Liquidity allocation' },
     });
     submitThroughReview(view);
@@ -489,7 +489,7 @@ describe('Agent funding maker-checker panel', () => {
     }));
     (ApiClient.get as jest.Mock).mockResolvedValue([fundingRequest('REQUESTED')]);
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
       await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*REQUESTED`) }),
     );
@@ -506,14 +506,14 @@ describe('Agent funding maker-checker panel', () => {
     (ApiClient.get as jest.Mock).mockResolvedValue([fundingRequest('REQUESTED')]);
     (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
       await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*REQUESTED`) }),
     );
     fireEvent.click(
-      view.getByLabelText('I reviewed this Agent, amount, direction and business reason'),
+      view.getByLabelText("I have checked the agent, the amount and the reason"),
     );
-    fireEvent.click(view.getByRole('button', { name: 'Approve funding instruction' }));
+    fireEvent.click(view.getByRole('button', { name: "Approve" }));
     expect(await view.findByText(/Outcome may be uncertain/)).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Approve funding instruction' })).toBeNull();
     expect(view.getByTestId('funding-review-lock').textContent).toMatch(
@@ -553,7 +553,7 @@ describe('Agent funding maker-checker panel', () => {
       principal: { ...state.principal!, readOnlyPrincipal: true },
     }));
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.change(view.getByLabelText('Funding amount in naira'), { target: { value: '1' } });
+    fireEvent.change(view.getByLabelText("Amount in naira"), { target: { value: '1' } });
     fireEvent.change(view.getByLabelText('Funding reason'), { target: { value: 'review' } });
     expect(
       (view.getByRole('button', { name: 'Review request' }) as HTMLButtonElement)
@@ -571,12 +571,12 @@ describe('Agent funding maker-checker panel', () => {
     (ApiClient.post as jest.Mock).mockRejectedValue(new Error('offline'));
     const guard = jest.fn();
     const view = render(<AgentFundingPanel agentId="agent-1" onFundingGuardChange={guard} />);
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*REQUESTED`) });
     fireEvent.click(
-      view.getByLabelText('I reviewed this Agent, amount, direction and business reason'),
+      view.getByLabelText("I have checked the agent, the amount and the reason"),
     );
-    fireEvent.click(view.getByRole('button', { name: 'Approve funding instruction' }));
+    fireEvent.click(view.getByRole('button', { name: "Approve" }));
     await view.findByTestId('funding-review-lock');
     expect(guard).toHaveBeenLastCalledWith(true, false, true);
     const event = new Event('beforeunload', { cancelable: true });
@@ -606,8 +606,8 @@ describe('Agent funding maker-checker panel', () => {
     setPrincipal('AGENT_NETWORK_MANAGER', 'maker-1', ['agent.fund']);
     (window.confirm as jest.Mock).mockReturnValue(false);
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.change(view.getByLabelText('Funding amount in naira'), { target: { value: '125' } });
-    fireEvent.change(view.getByLabelText('Funding reason'), {
+    fireEvent.change(view.getByLabelText("Amount in naira"), { target: { value: '125' } });
+    fireEvent.change(view.getByLabelText("Reason"), {
       target: { value: 'Liquidity allocation' },
     });
     submitThroughReview(view);
@@ -625,7 +625,7 @@ describe('Agent funding maker-checker panel', () => {
     const openJournal = jest.fn();
     const view = render(<AgentFundingPanel agentId="agent-1" onOpenJournal={openJournal} />);
 
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
       await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXECUTED`) }),
     );
@@ -646,7 +646,7 @@ describe('Agent funding maker-checker panel', () => {
     const openJournal = jest.fn();
     const view = render(<AgentFundingPanel agentId="agent-1" onOpenJournal={openJournal} />);
 
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
       await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXECUTED`) }),
     );
@@ -671,7 +671,7 @@ describe('Agent funding maker-checker panel', () => {
     const openJournal = jest.fn();
     const view = render(<AgentFundingPanel agentId="agent-1" onOpenJournal={openJournal} />);
 
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
       await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXECUTED`) }),
     );
@@ -689,7 +689,7 @@ describe('Agent funding maker-checker panel', () => {
     const openJournal = jest.fn();
     const view = render(<AgentFundingPanel agentId="agent-1" onOpenJournal={openJournal} />);
 
-    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(view.getByRole('button', { name: "Show requests" }));
     fireEvent.click(
       await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXECUTED`) }),
     );

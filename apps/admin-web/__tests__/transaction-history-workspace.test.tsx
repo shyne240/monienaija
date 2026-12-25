@@ -105,7 +105,7 @@ test('empty and failure states are explicit', async () => {
     .mockRejectedValueOnce(new Error('Forbidden: institution permission'));
   render(<TransactionHistoryScreen />);
   await screen.findByText("No transactions found");
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh history' }));
+  fireEvent.click(screen.getByRole('button', { name: "Refresh" }));
   await screen.findByRole('alert');
   expect(screen.getByText('Forbidden: institution permission')).toBeTruthy();
 });

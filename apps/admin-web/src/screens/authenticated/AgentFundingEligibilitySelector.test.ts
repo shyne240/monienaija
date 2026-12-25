@@ -66,7 +66,7 @@ describe('deriveEligibility', () => {
       false,
     );
     expect(verdict.kind).toBe('eligible');
-    expect(verdict.reason).toMatch(/create/i);
+    expect(verdict.reason).toMatch(/Ready\. Their wallet is made with the first money\./i);
   });
 
   it('marks an ACTIVE Agent with an open wallet as eligible', () => {

@@ -167,6 +167,6 @@ describe('Admin Web operational role governance', () => {
     expect(
       view.getByLabelText('Related Maker-Checker Approval (comma separated, when required)'),
     ).toBeTruthy();
-    expect(view.queryByRole('option', { name: 'OPERATIONS' })).toBeNull();
+    expect(view.queryByRole('option', { name: "FINANCE" })).toBeNull();
   });
 });

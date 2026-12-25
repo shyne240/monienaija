@@ -712,7 +712,7 @@ describe('CustomerRegistrationWizard', () => {
       target: { value: '1 Synthetic Crescent' },
     });
     fireEvent.change(view.getByLabelText(/^City/), { target: { value: 'Abuja' } });
-    fireEvent.change(view.getByLabelText(/State \/ province/), { target: { value: 'FCT' } });
+    fireEvent.change(view.getByLabelText(/Status/i), { target: { value: 'FCT' } });
     await chooseCountry('Country', 'Kenya', 'Kenya (KE)');
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByRole('heading', { name: 'Register customer · Identity documents' });

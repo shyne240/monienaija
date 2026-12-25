@@ -367,7 +367,7 @@ describe('governed authoring drawer', () => {
     });
     fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: '50.00' } });
-    fireEvent.change(screen.getByLabelText('Entry timezone'), { target: { value: 'UTC' } });
+    fireEvent.change(screen.getByLabelText("Time zone"), { target: { value: 'UTC' } });
     fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-03-01T00:00' },
     });
@@ -424,7 +424,7 @@ describe('governed authoring drawer', () => {
     fireEvent.change(screen.getByLabelText(/Set of limits/i), {
       target: { value: 'standard' },
     });
-    fireEvent.change(screen.getByLabelText(/^Wallet/i), { target: { value: 'TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/^Most a wallet can hold/i), { target: { value: 'TRANSFER' } });
     fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Limit/i), { target: { value: 'DAILY_AMOUNT' } });
     fireEvent.change(screen.getByLabelText(/Amount \(₦\)/i), { target: { value: '500000' } });
@@ -466,7 +466,7 @@ describe('governed authoring drawer', () => {
     fireEvent.change(screen.getByLabelText(/Set of limits/i), {
       target: { value: 'STANDARD' },
     });
-    fireEvent.change(screen.getByLabelText(/^Wallet/i), { target: { value: 'TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/^Most a wallet can hold/i), { target: { value: 'TRANSFER' } });
     fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Limit/i), { target: { value: 'DAILY_COUNT' } });
     fireEvent.change(screen.getByLabelText(/Money in or out/i), { target: { value: '5' } });
@@ -508,7 +508,7 @@ describe('governed authoring drawer', () => {
     fireEvent.change(screen.getByLabelText(/Reason for this change/), {
       target: { value: 'R8 Case A reason-only attempt' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Send for approval/i }));
 
     await waitFor(() =>
       expect(screen.getByLabelText(/Set of limits/i).getAttribute('aria-invalid')).toBe(
@@ -519,7 +519,7 @@ describe('governed authoring drawer', () => {
       /Limit profile code/,
       /^Product/,
       /Currency/,
-      /Dimension/,
+      /Limit/i,
       /Starts/i,
     ]) {
       const control = screen.getByLabelText(label);
@@ -625,7 +625,7 @@ describe('governed authoring drawer', () => {
     fireEvent.change(screen.getByLabelText(/Reason for this change/), {
       target: { value: 'Adjust priority on unlimited rule' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Send for approval/i }));
 
     await waitFor(() => expect(ApiClient.patch).toHaveBeenCalledTimes(1));
     const [path, body] = (ApiClient.patch as jest.Mock).mock.calls[0];
@@ -651,7 +651,7 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    expect(screen.getByText(/Nothing is written until two people agree/i)).toBeTruthy();
+    expect(screen.getByText(/Two people have to agree/i)).toBeTruthy();
     expect(screen.getByText(/A finance controller approves it under Approvals\. You cannot approve your own request\./i)).toBeTruthy();
     expect(screen.getByText(/This only sets the fee\. Nothing is charged now\./i)).toBeTruthy();
   });
@@ -686,7 +686,7 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    expect((screen.getByLabelText(/Wallet/i) as HTMLElement).hasAttribute('disabled')).toBe(
+    expect((screen.getByLabelText(/Loading…/i) as HTMLElement).hasAttribute('disabled')).toBe(
       true,
     );
     expect((screen.getByLabelText(/Fee/i) as HTMLElement).hasAttribute('disabled')).toBe(true);
@@ -776,7 +776,7 @@ describe('governed authoring drawer', () => {
 
     expect(screen.getByText(/does not hold limit.modify/)).toBeTruthy();
     expect(
-      (screen.getByRole('button', { name: /submit for approval/i }) as HTMLElement).hasAttribute(
+      (screen.getByRole('button', { name: /Send for approval/i }) as HTMLElement).hasAttribute(
         'disabled',
       ),
     ).toBe(true);

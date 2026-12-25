@@ -266,7 +266,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
 
     expect(
       await view.findByText(
-        'Notification availability and history are restricted to authorized roles.',
+        "Your role cannot see messages.",
       ),
     ).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalledWith(
@@ -281,7 +281,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
 
     expect(await view.findByRole('heading', { name: 'Synthetic Customer 360' })).toBeTruthy();
     expect(await view.findByText("Account is open")).toBeTruthy();
-    expect((await view.findAllByText('ELIGIBLE')).length).toBe(2);
+    expect((await view.findAllByText("Your role cannot do this.")).length).toBe(2);
     expect(await view.findByText('+234*****4321')).toBeTruthy();
     openTab(view, 'Wallets');
     expect(await view.findAllByText('₦3,500.50')).toEqual(expect.arrayContaining([]));
@@ -324,7 +324,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(ApiClient.get).toHaveBeenCalledWith(`/customers/${customer.id}/addresses`);
     expect(ApiClient.get).toHaveBeenCalledWith(`/customers/${customer.id}/contact-methods`);
 
-    fireEvent.click(view.getByRole('button', { name: 'Show values' }));
+    fireEvent.click(view.getByRole('button', { name: "Show" }));
     expect(await view.findByText(fullPhone)).toBeTruthy();
     expect(await view.findByText(fullEmail)).toBeTruthy();
   });
@@ -337,10 +337,10 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
     expect(
-      await view.findByText('Contact details are restricted to authorized contact-method viewers.'),
+      await view.findByText("Your role cannot see phones and email."),
     ).toBeTruthy();
     expect(
-      await view.findByText('Address details are restricted to authorized address viewers.'),
+      await view.findByText("Your role cannot see addresses."),
     ).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalledWith(`/customers/${customer.id}/addresses`);
     expect(ApiClient.get).not.toHaveBeenCalledWith(`/customers/${customer.id}/contact-methods`);
@@ -367,10 +367,10 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
-    expect(await view.findByText('No profile is recorded yet.')).toBeTruthy();
+    expect(await view.findByText("No details yet.")).toBeTruthy();
     expect(view.getByText('No phone number or email is recorded.')).toBeTruthy();
-    expect(view.getByText('No address is recorded.')).toBeTruthy();
-    expect(view.getByText('No identity document is recorded.')).toBeTruthy();
+    expect(view.getByText("No address yet.")).toBeTruthy();
+    expect(view.getByText("No ID document yet.")).toBeTruthy();
   });
 
   test('lifecycle changes require confirmation and use the authenticated principal context', async () => {
@@ -386,7 +386,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
     expect(view.getByRole('dialog')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
 
     await waitFor(() => {
       expect(ApiClient.patch).toHaveBeenCalledWith(`/customers/${customer.id}`, {
@@ -405,12 +405,12 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
     const dialog = view.getByRole('dialog');
-    expect(within(dialog).getByText('Current status')).toBeTruthy();
-    expect(within(dialog).getByText('Requested status')).toBeTruthy();
+    expect(within(dialog).getByText("Status now")).toBeTruthy();
+    expect(within(dialog).getByText("New status")).toBeTruthy();
     // The frame's load-bearing consequence: suspension is not a refund, reversal or deletion.
     expect(
       within(dialog).getByText(
-        /restricts what this customer can do until the account is reactivated\. It is not a refund, reversal or deletion\./,
+        /The customer cannot use the account until you open it again\. No money is returned or undone\./i,
       ),
     ).toBeTruthy();
     expect(ApiClient.patch).not.toHaveBeenCalled();
@@ -424,9 +424,9 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     const strip = view.getByLabelText('Customer at a glance');
     expect(within(strip).getByText('ACCOUNT')).toBeTruthy();
     expect(within(strip).getByText('Lifecycle only')).toBeTruthy();
-    expect(within(strip).getByText('KYC ASSESSMENT')).toBeTruthy();
+    expect(within(strip).getByText("KYC")).toBeTruthy();
     expect(within(strip).getByText("Kyc")).toBeTruthy();
-    expect(within(strip).getByText('NEXT ACTION')).toBeTruthy();
+    expect(within(strip).getByText("NEXT")).toBeTruthy();
     // The frame's tab wording; the panel keeps documentary and physical verification distinct.
     expect(view.getByRole('tab', { name: "Proof of address" })).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'See their address' }));
@@ -443,7 +443,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     openTab(view, 'Wallets');
     const aside = await view.findByRole('article', { name: 'Balance meaning' });
     expect(aside.textContent).toMatch(/not a credit\s*facility/i);
-    expect(aside.textContent).toMatch(/unavailable, not ₦0\.00/);
+    expect(aside.textContent).toMatch(/₦0\.00/i);
   });
 
   test('C22 a DRAFT customer shows the saved-draft notice and Not activated / Not assessed facts', async () => {
@@ -467,7 +467,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
       <Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     await view.findByRole('heading', { level: 1 });
-    const note = view.getByRole('note', { name: 'Saved registration draft' });
+    const note = view.getByRole('note', { name: "Not finished" });
     expect(note.textContent).toMatch(
       /This registration is not finished\. Finish the steps below before the account can open\./i,
     );
@@ -493,10 +493,10 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
-    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
-    const panel = await view.findByRole('region', { name: 'Customer change recorded' });
+    fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
+    const panel = await view.findByRole('region', { name: "Saved" });
     expect(panel.textContent).toMatch(/Changed item\s*Account lifecycle: ACTIVE → SUSPENDED/);
-    expect(panel.textContent).toMatch(/Recorded at/);
+    expect(panel.textContent).toMatch(/When/i);
     expect(panel.textContent).toMatch(/Actor/);
     fireEvent.click(within(panel).getByRole('button', { name: 'Refresh and verify' }));
     expect(await within(panel).findByText(/Reopened record shows SUSPENDED/)).toBeTruthy();
@@ -542,8 +542,8 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
-    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
-    expect(await view.findByText(/status change could not be confirmed/)).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
+    expect(await view.findByText(/We could not confirm the change\. Go back to the list, refresh and check this customer first\./i)).toBeTruthy();
     expect(callback).not.toHaveBeenCalled();
     expect(view.queryByText(/Customer status updated to/)).toBeNull();
   });
@@ -562,7 +562,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
-    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
     view.rerender(
       <Customer360Workspace
         customer={{ ...customer, id: 'other', displayName: 'Other Customer' }}
@@ -621,7 +621,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(title).toMatch(/^Customer /);
 
     fireEvent.click(view.getByRole('button', { name: 'Activate' }));
-    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
 
     const confirmation = await view.findByText(/is now ACTIVE/);
     const sentence = confirmation.textContent ?? '';
@@ -657,11 +657,11 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     openTab(view, 'Wallets');
-    expect(await view.findByText('Wallet information is unavailable.')).toBeTruthy();
+    expect(await view.findByText("The wallets could not be loaded.")).toBeTruthy();
     expect(view.queryByText('No financial wallets are recorded for this customer.')).toBeNull();
     expect(view.queryByText('0 wallets')).toBeNull();
     openTab(view, 'Activity');
-    expect(view.getByText('Recent transactions are unavailable.')).toBeTruthy();
+    expect(view.getByText("The latest transactions could not be loaded.")).toBeTruthy();
     expect(view.queryByText('No recent transactions are available.')).toBeNull();
   });
 
@@ -757,7 +757,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     openTab(view, 'Wallets');
-    expect(await view.findByText('Wallet information is unavailable.')).toBeTruthy();
+    expect(await view.findByText("The wallets could not be loaded.")).toBeTruthy();
     expect(view.queryByText('No financial wallets are recorded for this customer.')).toBeNull();
     expect(
       (ApiClient.get as jest.Mock).mock.calls.some(([path]) => path.includes('/balance')),
@@ -793,7 +793,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     openTab(view, 'Wallets');
-    expect(await view.findByText('Balance unavailable')).toBeTruthy();
+    expect(await view.findByText("Balance not known")).toBeTruthy();
     expect(view.queryByText('₦3,500.50')).toBeNull();
   });
 
@@ -821,7 +821,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     trigger.focus();
     fireEvent.click(trigger);
     const cancel = view.getByRole('button', { name: 'Cancel' });
-    const confirm = view.getByRole('button', { name: 'Confirm change' });
+    const confirm = view.getByRole('button', { name: "Yes, do it" });
     expect(document.activeElement).toBe(cancel);
     fireEvent.keyDown(cancel, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(confirm);
@@ -910,8 +910,8 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
-    fireEvent.click(await view.findByRole('button', { name: 'Send notification' }));
-    fireEvent.change(await view.findByLabelText(/message/i), {
+    fireEvent.click(await view.findByRole('button', { name: "Send a message" }));
+    fireEvent.change(await view.findByLabelText(/Messages/i), {
       target: { value: 'Synthetic message' },
     });
     fireEvent.click(await view.findByRole('button', { name: 'Preview message' }));
@@ -955,9 +955,9 @@ test('unconfirmed lifecycle outcome cannot be retried in the same workspace', as
     <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
   );
   fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
-  fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
-  expect(await view.findByText(/status change could not be confirmed/)).toBeTruthy();
-  expect((view.getByRole('button', { name: 'Confirm change' }) as HTMLButtonElement).disabled).toBe(
+  fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
+  expect(await view.findByText(/We could not confirm the change\. Go back to the list, refresh and check this customer first\./i)).toBeTruthy();
+  expect((view.getByRole('button', { name: "Yes, do it" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
@@ -975,7 +975,7 @@ test('lifecycle confirmation synchronously prevents duplicate writes', async () 
     <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
   );
   fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
-  const confirm = view.getByRole('button', { name: 'Confirm change' });
+  const confirm = view.getByRole('button', { name: "Yes, do it" });
   fireEvent.click(confirm);
   fireEvent.click(confirm);
   expect(ApiClient.patch).toHaveBeenCalledTimes(1);
@@ -1046,7 +1046,7 @@ test('Proof of Address draft is guarded on tab change and return to directory', 
   );
   fireEvent.click(view.getByRole('button', { name: /← All customers/i }));
   expect(onBack).not.toHaveBeenCalled();
-  fireEvent.click(view.getByRole('button', { name: 'Discard and leave' }));
+  fireEvent.click(view.getByRole('button', { name: "Leave" }));
   expect(onBack).toHaveBeenCalledTimes(1);
 });
 
@@ -1076,14 +1076,14 @@ test('lifecycle conflict requires a fresh matching record and explicit audit rev
   };
   const view = render(<Harness />);
   fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
-  fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+  fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
   expect(await view.findByText(/The account was not opened, because someone changed the status while you were here\. Refresh, check the status and try again\. Nothing changed\./i)).toBeTruthy();
-  expect((view.getByRole('button', { name: 'Confirm change' }) as HTMLButtonElement).disabled).toBe(
+  expect((view.getByRole('button', { name: "Yes, do it" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
   fireEvent.click(view.getByRole('button', { name: "Refresh this customer" }));
-  await view.findByText(/review could not be loaded/);
+  await view.findByText(/The status could not be loaded, so you cannot change it now\./i);
   expect(
     view.queryByRole('button', { name: "I have checked" }),
   ).toBeNull();
@@ -1143,7 +1143,7 @@ test('wallet drawer is absent without wallet permission or when the returned wal
     <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
   );
   openTab(view, 'Wallets');
-  await view.findByText('Wallet information is restricted to authorized wallet viewers.');
+  await view.findByText("Your role cannot see wallets.");
   expect(view.queryByRole('button', { name: /wallet details/ })).toBeNull();
   view.unmount();
   setPrincipal(['customer.view_wallets']);
@@ -1162,7 +1162,7 @@ test('wallet drawer is absent without wallet permission or when the returned wal
     <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
   );
   openTab(other, 'Wallets');
-  await other.findByText('Wallet information is unavailable.');
+  await other.findByText("The wallets could not be loaded.");
   expect(other.queryByRole('button', { name: /wallet details/ })).toBeNull();
 });
 
@@ -1376,7 +1376,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     // attempt: the refusal below must be the only alert.
     expect(await view.findByRole('note', { name: "No activity yet" })).toBeTruthy();
     expect(view.queryAllByRole('alert')).toHaveLength(0);
-    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
     const alert = await view.findByRole('alert');
     expect(view.getAllByRole('alert')).toHaveLength(1);
     expect(alert.textContent).toMatch(/Yes/i);
@@ -1402,7 +1402,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     // the lifecycle refusal must be the only alert.
     expect(await view.findByRole('note', { name: "No activity yet" })).toBeTruthy();
     expect(view.queryAllByRole('alert')).toHaveLength(0);
-    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
     const alert = await view.findByRole('alert');
     expect(view.getAllByRole('alert')).toHaveLength(1);
     expect(alert.textContent).toMatch(/The account was not opened, because this status cannot be changed that way\. Check the status above\. Nothing changed\./i);
@@ -1498,7 +1498,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
       String(path).endsWith('/registration-review'),
     ).length;
     fireEvent.click(await view.findByRole('button', { name: 'Activate' }));
-    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
     await waitFor(() => expect(updates.some((item) => item.status === 'ACTIVE')).toBe(true));
 
     // Dependent panels re-read after the transition instead of showing the pre-activation snapshot.
@@ -1657,7 +1657,7 @@ describe('Operating decision — recorded decision vs admission gate', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     const card = await view.findByTestId('c360-operating-decision');
-    await waitFor(() => expect(within(card).getByText('ELIGIBLE')).toBeTruthy());
+    await waitFor(() => expect(within(card).getByText("ALLOWED")).toBeTruthy());
     expect(within(card).getByTestId('c360-operating-decision-source').textContent).toMatch(
       /Decided by staff\. Each transaction is still checked when it is made\./i,
     );

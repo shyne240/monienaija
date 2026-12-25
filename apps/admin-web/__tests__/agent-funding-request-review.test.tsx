@@ -24,14 +24,14 @@ const formProps = (overrides: Record<string, unknown> = {}) => ({
 test('G16 zero amount and missing reason are validation, and nothing is submitted', () => {
   const props = formProps();
   render(<AgentFundingRequestForm {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Review request' }));
+  fireEvent.click(screen.getByRole('button', { name: "Check your request" }));
   // Scope to the validation alert: the amount field's inline note repeats
   // "Enter an amount greater than zero…" outside it, so an unscoped
   // getByText matches both and throws.
   const validation = within(screen.getByRole('alert'));
   expect(validation.getByText(/Enter an amount greater than zero/)).toBeTruthy();
-  expect(validation.getByText(/Enter the business reason/)).toBeTruthy();
-  expect(screen.getByLabelText('Funding amount in naira').getAttribute('aria-invalid')).toBe(
+  expect(validation.getByText(/Say why\. The approver will read this\./i)).toBeTruthy();
+  expect(screen.getByLabelText("Amount in naira").getAttribute('aria-invalid')).toBe(
     'true',
   );
   expect(screen.getByLabelText('Funding reason').getAttribute('aria-invalid')).toBe('true');
@@ -41,7 +41,7 @@ test('G16 zero amount and missing reason are validation, and nothing is submitte
 test('G16 a valid defunding draft submits to review', () => {
   const props = formProps({ amount: '125.50', reason: 'Return excess float' });
   render(<AgentFundingRequestForm {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Review request' }));
+  fireEvent.click(screen.getByRole('button', { name: "Check your request" }));
   expect(props.onSubmit).toHaveBeenCalledTimes(1);
 });
 
@@ -67,7 +67,7 @@ test('G19 mismatched naira and minor units cannot be attested or submitted', () 
   render(<AgentFundingReviewStep {...props} />);
   expect(screen.getByText(/do not agree/)).toBeTruthy();
   screen.getAllByRole('checkbox').forEach((box) => fireEvent.click(box));
-  fireEvent.click(screen.getByRole('button', { name: 'Submit for independent approval' }));
+  fireEvent.click(screen.getByRole('button', { name: "Send for approval" }));
   expect(props.onSubmit).not.toHaveBeenCalled();
 });
 
@@ -87,12 +87,12 @@ test('G19 changing the instruction clears prior attestations', () => {
   screen
     .getAllByRole('checkbox')
     .forEach((box) => expect((box as HTMLInputElement).checked).toBe(false));
-  fireEvent.click(screen.getByRole('button', { name: 'Submit for independent approval' }));
+  fireEvent.click(screen.getByRole('button', { name: "Send for approval" }));
   // Scope to the validation alert: the footer note repeats "Answer all
   // three checks to submit." outside it, so an unscoped getByText matches
   // both and throws.
   expect(
-    within(screen.getByRole('alert')).getByText(/Answer all three checks to submit/),
+    within(screen.getByRole('alert')).getByText(/Tick all three to send\./i),
   ).toBeTruthy();
   expect(props.onSubmit).not.toHaveBeenCalled();
 });

@@ -113,7 +113,7 @@ test('G03 six-tab Agent workspace: approved tab order, each block in its panel, 
   const tablist = await screen.findByRole('tablist', { name: 'Agent record sections' });
   const tabs = within(tablist).getAllByRole('tab');
   expect(tabs.map((t) => t.textContent)).toEqual([
-    'Overview',
+    "Details",
     'Services & limits',
     'Outlets',
     'Activity',

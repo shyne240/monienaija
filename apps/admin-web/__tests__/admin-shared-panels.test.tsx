@@ -159,7 +159,7 @@ describe('Admin Web shared-screen improvements', () => {
     );
     expect(view.container.querySelector('pre')).toBeNull();
 
-    fireEvent.change(view.getByLabelText("Try again"), { target: { value: 'FAILED' } });
+    fireEvent.change(view.getByLabelText("Press Refresh to try again."), { target: { value: 'FAILED' } });
     fireEvent.change(view.getByLabelText('Event type'), { target: { value: 'KYC_APPROVED' } });
     fireEvent.click(view.getByRole('button', { name: 'Search' }));
     await waitFor(() => {

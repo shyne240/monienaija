@@ -94,9 +94,9 @@ test('reject review captures the decision and comment, traps focus and cancels w
   fireEvent.change(screen.getByLabelText('Comment (optional)'), {
     target: { value: 'reviewed' },
   });
-  const trigger = screen.getByRole('button', { name: 'Refuse' });
+  const trigger = screen.getByRole('button', { name: "Refused" });
   fireEvent.click(trigger);
-  const dialog = screen.getByRole('dialog', { name: 'Refuse' });
+  const dialog = screen.getByRole('dialog', { name: "Refused" });
   expect(dialog.textContent).toContain('synthetic-id');
   expect(dialog.textContent).toContain('reviewed');
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
@@ -270,7 +270,7 @@ test('an unconfirmed funding decision blocks generic checker decisions in the sa
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<ApprovalsScreen />);
   fireEvent.change(screen.getByLabelText("Type an agent code"), { target: { value: 'agent-one' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Load funding instructions' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show requests" }));
   await screen.findByRole('button', { name: /request-one.*REQUESTED/ });
   fireEvent.click(
     screen.getByLabelText('I reviewed this Agent, amount, direction and business reason'),

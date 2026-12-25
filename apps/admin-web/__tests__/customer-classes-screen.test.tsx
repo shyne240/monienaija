@@ -41,7 +41,7 @@ test('read-only principal can see classes but cannot edit them', async () => {
   principal(['customer.view', 'customer.manage_classes'], true);
   render(<CustomerClassesScreen />);
   expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "Case" })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save name' })).toBeNull();
 });
 

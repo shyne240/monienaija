@@ -79,7 +79,7 @@ test('a changed active template retains but blocks an edited draft until reset',
   expect(screen.getByText(/Load the wording in use now and check it before you send\. What you typed is kept\./i)).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: "Load the latest one" }));
-  fireEvent.click(screen.getByRole('button', { name: 'Replace draft' }));
+  fireEvent.click(screen.getByRole('button', { name: "Replace it" }));
   expect((screen.getByTestId('template-body-textarea') as HTMLTextAreaElement).value).toBe(
     'Current text version 2',
   );
@@ -208,10 +208,10 @@ test('a pending active-version replacement cannot use a stale snapshot', () => {
   fireEvent.click(screen.getByRole('button', { name: "Load the latest one" }));
   view.rerender(<NotificationTemplateWorkspace {...props(3)} />);
   expect(
-    (screen.getByRole('button', { name: 'Replace draft' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Replace it" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(screen.getByText(/Someone changed this while you had it open\. What you typed is kept\. Look at the latest wording first\./i)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Keep draft' }));
+  fireEvent.click(screen.getByRole('button', { name: "Keep writing" }));
   expect(body.value).toBe('Unsaved text');
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

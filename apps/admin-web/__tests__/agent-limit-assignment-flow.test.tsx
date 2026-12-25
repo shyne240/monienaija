@@ -44,7 +44,7 @@ test('G03 malformed assignment read is an error, never Not configured', async ()
     { code: 'STANDARD', name: 'Standard', kind: 'AGENT', enabled: true },
   ]);
   render(<AgentLimitAssignmentFlow initialAgentId={AGENT_ID} />);
-  expect(await screen.findByText(/current assignment could not be loaded/i)).toBeTruthy();
+  expect(await screen.findByText(/The limits could not be loaded/i)).toBeTruthy();
   expect(screen.getByTestId('agent-current-assignment').textContent).not.toMatch(/None/i);
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -66,7 +66,7 @@ test('G03 reviewing without a verified profile is validation and sends no write'
   mockReads([], [{ code: 'STANDARD', name: 'Standard', kind: 'AGENT', enabled: true }]);
   render(<AgentLimitAssignmentFlow initialAgentId={AGENT_ID} />);
   await screen.findByRole('option', { name: /Standard/ });
-  fireEvent.click(screen.getByRole('button', { name: 'Review assignment' }));
+  fireEvent.click(screen.getByRole('button', { name: "Check" }));
   expect(screen.getByText(/Choose a set of limits from the list\./i)).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

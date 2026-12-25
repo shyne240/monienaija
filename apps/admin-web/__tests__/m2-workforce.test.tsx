@@ -48,7 +48,7 @@ test('late one-time credential never crosses principal or scope changes', async 
   const previous = deferred();
   (ApiClient.post as jest.Mock).mockReturnValue(previous.promise);
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByLabelText('Their email'), {
+  fireEvent.change(screen.getByLabelText("Login name"), {
     target: { value: 'synthetic' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
@@ -75,7 +75,7 @@ test('incomplete provisioning response is not presented as a valid one-time cred
   principal('one', ['workforce.user.create']);
   (ApiClient.post as jest.Mock).mockResolvedValue({ username: 'synthetic', supportUserId: 'id' });
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByLabelText('Their email'), {
+  fireEvent.change(screen.getByLabelText("Login name"), {
     target: { value: 'synthetic' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
@@ -112,7 +112,7 @@ test('a new session for the same operator clears one-time credentials', async ()
     passwordExpiresAt: '2027-01-01',
   });
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByLabelText('Their email'), {
+  fireEvent.change(screen.getByLabelText("Login name"), {
     target: { value: 'synthetic' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
@@ -193,7 +193,7 @@ test('provisioning is single-flight, mutually exclusive, and locks on mismatched
   const previous = deferred();
   (ApiClient.post as jest.Mock).mockReturnValue(previous.promise);
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByLabelText('Their email'), {
+  fireEvent.change(screen.getByLabelText("Login name"), {
     target: { value: 'USER' },
   });
   const form = screen.getByRole('button', { name: 'Create login' }).closest('form')!;
@@ -237,7 +237,7 @@ test('a visible one-time credential cannot be replaced or dismissed without conf
     passwordExpiresAt: '2027-01-01',
   });
   render(<WorkforceAdminScreen onWorkforceGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText('Their email'), {
+  fireEvent.change(screen.getByLabelText("Login name"), {
     target: { value: 'USER' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
@@ -270,7 +270,7 @@ test('shell navigation warns before losing a visible one-time credential', async
   });
   const view = render(<Layout />);
   fireEvent.click(view.getByTestId('nav-workforceAccess'));
-  fireEvent.change(view.getByLabelText('Their email'), { target: { value: 'user' } });
+  fireEvent.change(view.getByLabelText("Login name"), { target: { value: 'user' } });
   fireEvent.click(view.getByRole('button', { name: 'Create login' }));
   await view.findByText(/synthetic-secret/);
   fireEvent.click(view.getByTestId('nav-dashboard'));
@@ -294,7 +294,7 @@ test('filters only returned role totals without changing support drafts or makin
   });
   render(<WorkforceAdminScreen />);
   await screen.findByText('OPERATIONS');
-  fireEvent.change(screen.getByLabelText('Their email'), {
+  fireEvent.change(screen.getByLabelText("Login name"), {
     target: { value: 'local-draft' },
   });
   const calls = (ApiClient.get as jest.Mock).mock.calls.length;

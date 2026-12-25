@@ -35,7 +35,7 @@ afterEach(() => jest.restoreAllMocks());
 test('code reference versions never claim confirmed runtime activation when registry is unavailable', () => {
   render(<NotificationTemplateWorkspace {...props} />);
   expect(screen.getByText(/Active SMS: Not confirmed/)).toBeTruthy();
-  expect(screen.getByText('REFERENCE · activation unconfirmed')).toBeTruthy();
+  expect(screen.getByText("Standard wording")).toBeTruthy();
   expect(
     within(screen.getByTestId('template-version-history-table')).queryByText("In use"),
   ).toBeNull();

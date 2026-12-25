@@ -112,8 +112,8 @@ test('session change clears selected data and ignores late message reads', async
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByLabelText('Message');
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'secret draft' } });
+  await screen.findByLabelText("Refresh");
+  fireEvent.change(screen.getByLabelText("Refresh"), { target: { value: 'secret draft' } });
   act(() => session('two'));
   await act(async () => {
     late.resolve([message('A')]);
@@ -136,8 +136,8 @@ test('mismatched message receipt is uncertain, single-flight and requires reload
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByLabelText('Message');
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Customer reply' } });
+  await screen.findByLabelText("Refresh");
+  fireEvent.change(screen.getByLabelText("Refresh"), { target: { value: 'Customer reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   // Pre-send review: nothing posted (and no attempt/key created) before confirmation.
   expect(screen.getByTestId('support-message-review')).toBeTruthy();
@@ -175,7 +175,7 @@ test('invalid detail or cross-ticket messages are rejected rather than showing s
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
   await screen.findByText("The case could not be read.");
-  expect(screen.queryByLabelText('Message')).toBeNull();
+  expect(screen.queryByLabelText("Refresh")).toBeNull();
   (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
     path.includes('?')
       ? Promise.resolve({ items: [ticket('A')], pagination: { total: 1 } })
@@ -202,7 +202,7 @@ test('status updates require a matching newer version before confirmation', asyn
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByLabelText('Message');
+  await screen.findByLabelText("Refresh");
   fireEvent.click(screen.getByRole('button', { name: "Mark as solved" }));
   expect(screen.getByTestId('support-status-review')).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -236,7 +236,7 @@ test('late mutation receipt after a session change cannot confirm or refresh old
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByLabelText('Message');
+  await screen.findByLabelText("Refresh");
   fireEvent.click(screen.getByRole('button', { name: "Mark as solved" }));
   confirmResolution();
   act(() => session('two'));
@@ -263,7 +263,7 @@ test('unconfirmed message retains a single idempotency key across reload and ret
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
   await screen.findByText('No messages yet');
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Customer reply' } });
+  fireEvent.change(screen.getByLabelText("Refresh"), { target: { value: 'Customer reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   confirmSend();
   await screen.findByText(/Network lost/);
@@ -303,7 +303,7 @@ test('failed history reload does not unlock an uncertain message retry', async (
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
   await screen.findByText('No messages yet');
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Customer reply' } });
+  fireEvent.change(screen.getByLabelText("Refresh"), { target: { value: 'Customer reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   confirmSend();
   await screen.findByText(/Network lost/);
@@ -352,7 +352,7 @@ test('expired message retry key is not reused after its retention window', async
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
   await screen.findByText('No messages yet');
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Reply' } });
+  fireEvent.change(screen.getByLabelText("Refresh"), { target: { value: 'Reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   confirmSend();
   await screen.findByText(/Network lost/);
@@ -386,7 +386,7 @@ test('dirty ticket close retains the draft and restores focus when kept', async 
   fireEvent.click(views()[0]);
   await screen.findByText('No messages yet');
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Ticket T-A' }));
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Draft reply' } });
+  fireEvent.change(screen.getByLabelText("Refresh"), { target: { value: 'Draft reply' } });
   const close = screen.getAllByRole('button', { name: "Back to classes" })[0];
   close.focus();
   fireEvent.click(close);
@@ -472,7 +472,7 @@ test('shell navigation protects support message drafts', async () => {
   await view.findByText('T-A');
   fireEvent.click(view.getAllByRole('button', { name: "Open" })[0]);
   await view.findByText('No messages yet');
-  fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Draft message' } });
+  fireEvent.change(view.getByLabelText("Refresh"), { target: { value: 'Draft message' } });
   fireEvent.click(view.getByTestId('nav-dashboard'));
   expect(view.getByRole('dialog', { name: 'Leave support ticket review?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
@@ -495,7 +495,7 @@ test('ticket drawer traps focus and Escape respects unsaved-message protection',
   const trigger = views()[0];
   trigger.focus();
   fireEvent.click(trigger);
-  const dialog = await screen.findByRole('dialog', { name: 'Support ticket detail' });
+  const dialog = await screen.findByRole('dialog', { name: "Support case" });
   expect(dialog.getAttribute('aria-modal')).toBe('true');
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'unsent draft' } });
   fireEvent.keyDown(document, { key: 'Escape' });
@@ -514,7 +514,7 @@ test('the primary queue status control uses the existing server-side filter', as
   });
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
-  fireEvent.change(screen.getByLabelText('Filter support queue by status'), {
+  fireEvent.change(screen.getByLabelText("Status"), {
     target: { value: 'OPEN' },
   });
   await waitFor(() =>
@@ -577,7 +577,7 @@ test('S02: the composer states which mode it is in, and the request carries isIn
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByLabelText('Message');
+  await screen.findByLabelText("Refresh");
 
   // Default is a customer-visible reply, and the composer says so.
   expect(screen.getByText('Customer-visible reply')).toBeTruthy();

@@ -67,8 +67,8 @@ test('redesigned activity cards preserve exact amount, status and reference; emp
       loadTransactions={load}
     />,
   );
-  expect(screen.getByText(/This view does not initiate transactions/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  expect(screen.getByText(/Choose a service if you like, then press Show transactions\./i)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
   expect(await screen.findByText('NGN 9,007,199,254,740,993.01')).toBeTruthy();
   expect(screen.getByText("Failed")).toBeTruthy();
   expect(screen.getByText('TX-1')).toBeTruthy();
@@ -76,7 +76,7 @@ test('redesigned activity cards preserve exact amount, status and reference; emp
     within(screen.getByTestId('agent-unified-history-pager')).getByRole('button', { name: 'Next' }),
   );
   expect(
-    await screen.findByText('No unified Agent history entries found on this page.'),
+    await screen.findByText("No transactions on this page."),
   ).toBeTruthy();
   expect(screen.getByText(/beyond last page/)).toBeTruthy();
   fireEvent.click(
@@ -108,9 +108,9 @@ test('filters issue page one requests and malformed counterparty data is rejecte
       loadTransactions={load}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
   await screen.findByText('TX-1');
-  fireEvent.change(screen.getByLabelText('Unified history service filter'), {
+  fireEvent.change(screen.getByLabelText("Service"), {
     target: { value: 'CASH_OUT' },
   });
   expect(await screen.findByText("The transactions could not be read.")).toBeTruthy();
@@ -129,7 +129,7 @@ test('session change hides old stream and ignores late results', async () => {
       loadTransactions={load}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
   act(() => session('two'));
   await act(async () => {
     late.resolve({
@@ -139,7 +139,7 @@ test('session change hides old stream and ignores late results', async () => {
     await late.promise;
   });
   expect(screen.queryByText('TX-1')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Load unified stream' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: "Show transactions" })).toBeTruthy();
 });
 
 test('G17 failed stream load is not empty and retry recovers', async () => {
@@ -158,10 +158,10 @@ test('G17 failed stream load is not empty and retry recovers', async () => {
       loadTransactions={load}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
   expect(await screen.findByText('stream unavailable')).toBeTruthy();
   expect(screen.queryByText(/No unified Agent history entries/)).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream again' }));
+  fireEvent.click(screen.getByRole('button', { name: "Try again" }));
   expect(await screen.findByText('TX-1')).toBeTruthy();
 });
 
@@ -175,7 +175,7 @@ test('G17 forbidden stream names transaction.view and shows no entries', async (
       loadTransactions={load}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
   const forbidden = await screen.findByTestId('agent-unified-history-forbidden');
   expect(forbidden.textContent).toMatch(/transaction\.view/);
   expect(screen.queryByText('TX-1')).toBeNull();

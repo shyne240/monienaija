@@ -57,7 +57,7 @@ test('G07 an unverified fee preview errors instead of reading forever', async ()
   // so scope the query to the fee cell instead of matching the whole panel.
   expect(
     await within(screen.getByTestId('pre-activation-fee-CASH_TO_WALLET')).findByText(
-      /Preview response could not be verified/,
+      /This could not be read\./i,
     ),
   ).toBeTruthy();
   expect(screen.getByTestId('pre-activation-fee-CASH_TO_WALLET').textContent).not.toContain(

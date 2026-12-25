@@ -171,7 +171,7 @@ describe('Batch 1 Customer 360° workspace', () => {
 
     expect(await view.findByRole('heading', { name: 'Synthetic Customer 360' })).toBeTruthy();
     expect(await view.findByText("Account is open")).toBeTruthy();
-    expect((await view.findAllByText('ELIGIBLE')).length).toBe(2);
+    expect((await view.findAllByText("Now:")).length).toBe(2);
     expect(await view.findByText('+234*****4321')).toBeTruthy();
     // Wallets and Activity are their own Customer 360 tabs (frames C06/C07).
     fireEvent.click(view.getByRole('tab', { name: 'Wallets' }));
@@ -214,7 +214,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     expect(ApiClient.get).toHaveBeenCalledWith(`/customers/${customer.id}/addresses`);
     expect(ApiClient.get).toHaveBeenCalledWith(`/customers/${customer.id}/contact-methods`);
 
-    fireEvent.click(view.getByRole('button', { name: 'Show values' }));
+    fireEvent.click(view.getByRole('button', { name: "Show" }));
     expect(await view.findByText(fullPhone)).toBeTruthy();
     expect(await view.findByText(fullEmail)).toBeTruthy();
   });
@@ -227,10 +227,10 @@ describe('Batch 1 Customer 360° workspace', () => {
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
     expect(
-      await view.findByText('Contact details are restricted to authorized contact-method viewers.'),
+      await view.findByText("Your role cannot see phones and email."),
     ).toBeTruthy();
     expect(
-      await view.findByText('Address details are restricted to authorized address viewers.'),
+      await view.findByText("Your role cannot see addresses."),
     ).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalledWith(`/customers/${customer.id}/addresses`);
     expect(ApiClient.get).not.toHaveBeenCalledWith(`/customers/${customer.id}/contact-methods`);
@@ -260,9 +260,9 @@ describe('Batch 1 Customer 360° workspace', () => {
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
-    expect(await view.findByText('No profile is recorded yet.')).toBeTruthy();
+    expect(await view.findByText("No details yet.")).toBeTruthy();
     expect(view.getByText('No phone number or email is recorded.')).toBeTruthy();
-    expect(view.getByText('No address is recorded.')).toBeTruthy();
+    expect(view.getByText("No address yet.")).toBeTruthy();
   });
 
   test('lifecycle changes require confirmation and use the authenticated principal context', async () => {
@@ -278,7 +278,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
     expect(view.getByRole('dialog')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    fireEvent.click(view.getByRole('button', { name: "Yes, do it" }));
 
     await waitFor(() => {
       expect(ApiClient.patch).toHaveBeenCalledWith(`/customers/${customer.id}`, {

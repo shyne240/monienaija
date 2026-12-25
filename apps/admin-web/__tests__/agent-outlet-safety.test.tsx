@@ -191,7 +191,7 @@ test('a late prior-Agent outlet read cannot populate a new Agent workspace', asy
   await screen.findByText('AG-one');
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
-  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   await screen.findByRole('button', { name: 'Edit outlet' });

@@ -156,7 +156,7 @@ describe('batch20 verified state', () => {
         id: 'app-20',
         status: 'DRAFT',
       }),
-    ).toThrow(/could not be verified/);
+    ).toThrow(/We could not confirm the application\./i);
   });
 
   test('G05 draft hydration never coerces recorded evidence into guessed text', () => {

@@ -143,7 +143,7 @@ describe('CustomerPersonalInformationPanel', () => {
       target: { value: 'Synthetic Revised Customer' },
     });
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Revised' } });
-    fireEvent.click(view.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
 
     await waitFor(() => {
       expect(ApiClient.patch).toHaveBeenCalledWith(
@@ -193,8 +193,8 @@ describe('CustomerPersonalInformationPanel', () => {
     expect(view.queryByRole('button', { name: 'Verify phone' })).toBeNull();
     fireEvent.click(view.getAllByRole('button', { name: 'Edit' })[0]!);
     expect((view.getByLabelText(/Phone number/) as HTMLInputElement).value).toBe('');
-    fireEvent.click(view.getByLabelText('Mark as primary'));
-    fireEvent.click(view.getByRole('button', { name: 'Save contact' }));
+    fireEvent.click(view.getByLabelText("Main one"));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
 
     await waitFor(() =>
       expect(ApiClient.patch).toHaveBeenCalledWith(
@@ -224,16 +224,16 @@ describe('CustomerPersonalInformationPanel', () => {
     fireEvent.click(view.getByRole('button', { name: 'Add profile' }));
     expect(view.getByText('Nigeria (NG)')).toBeTruthy();
     fireEvent.click(within(profileCard).getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(view.getByRole('button', { name: 'Discard draft' }));
+    fireEvent.click(view.getByRole('button', { name: "Leave" }));
 
     const addressHeading = await view.findByRole('heading', {
-      name: 'Residential and mailing addresses',
+      name: "Addresses",
     });
     const addressCard = addressHeading.closest('article') as HTMLElement;
     fireEvent.click(view.getByRole('button', { name: 'Add address' }));
     expect(within(addressCard).getByText('Nigeria (NG)')).toBeTruthy();
     fireEvent.click(within(addressCard).getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(view.getByRole('button', { name: 'Discard draft' }));
+    fireEvent.click(view.getByRole('button', { name: "Leave" }));
 
     const identityHeading = await view.findByRole('heading', {
       name: 'Supported identity metadata',
@@ -288,12 +288,12 @@ describe('CustomerPersonalInformationPanel', () => {
     expect(within(profileCard).queryByText('USA')).toBeNull();
 
     const addressHeading = await view.findByRole('heading', {
-      name: 'Residential and mailing addresses',
+      name: "Addresses",
     });
     const addressCard = addressHeading.closest('article') as HTMLElement;
     expect(within(addressCard).getByText('United Kingdom')).toBeTruthy();
     const identityHeading = await view.findByRole('heading', {
-      name: 'Supported identity metadata',
+      name: "ID documents",
     });
     const identityCard = identityHeading.closest('article') as HTMLElement;
     expect(within(identityCard).getByText(/Issuing country: United Kingdom/)).toBeTruthy();
@@ -304,7 +304,7 @@ describe('CustomerPersonalInformationPanel', () => {
     fireEvent.change(view.getByLabelText(/Display name/), {
       target: { value: 'Synthetic Country Customer' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
     await waitFor(() =>
       expect(ApiClient.patch).toHaveBeenCalledWith('/customers/synthetic-customer-id/profile', {
         displayName: 'Synthetic Country Customer',
@@ -377,7 +377,7 @@ describe('CustomerPersonalInformationPanel', () => {
     expect(view.queryByLabelText(/Issue date/)).toBeNull();
     expect(view.queryByLabelText(/Expiry date/)).toBeNull();
     fireEvent.change(documentNumber, { target: { value: '00000000002' } });
-    fireEvent.click(view.getByRole('button', { name: 'Save identity details' }));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
 
     await waitFor(() => {
       expect(ApiClient.patch).toHaveBeenCalledWith(
@@ -449,7 +449,7 @@ describe('CustomerPersonalInformationPanel', () => {
     );
     const initialReadCount = (ApiClient.get as jest.Mock).mock.calls.length;
     const identityHeading = await view.findByRole('heading', {
-      name: 'Supported identity metadata',
+      name: "ID documents",
     });
     const identityCard = identityHeading.closest('article');
     expect(identityCard).not.toBeNull();
@@ -461,7 +461,7 @@ describe('CustomerPersonalInformationPanel', () => {
       within(identityCard as HTMLElement).getAllByRole('button', { name: 'Edit' })[1],
     );
     fireEvent.change(view.getByLabelText(/Document number/), { target: { value: '00000000003' } });
-    fireEvent.click(view.getByRole('button', { name: 'Save identity details' }));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
     await waitFor(() =>
       expect(ApiClient.patch).toHaveBeenCalledWith(
         '/customers/synthetic-customer-id/identity-documents/synthetic-identity-second',
@@ -482,7 +482,7 @@ describe('CustomerPersonalInformationPanel', () => {
       expect(view.queryByText('Loading authorized personal-information sections…')).toBeNull(),
     );
     const refreshedIdentityCard = (
-      await view.findByRole('heading', { name: 'Supported identity metadata' })
+      await view.findByRole('heading', { name: "ID documents" })
     ).closest('article') as HTMLElement;
 
     fireEvent.click(within(refreshedIdentityCard).getByRole('button', { name: 'Add document' }));
@@ -528,7 +528,7 @@ describe('CustomerPersonalInformationPanel', () => {
     fireEvent.change(view.getByLabelText(/Document number/), {
       target: { value: '00000000002' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save identity details' }));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
 
     await waitFor(() => {
       const identityCorrection = (ApiClient.patch as jest.Mock).mock.calls.find(([path]) =>
@@ -562,10 +562,10 @@ describe('CustomerPersonalInformationPanel', () => {
     );
 
     expect(await view.findByText(/Primary · Not verified/)).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+    fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
     await view.findByLabelText('One-time code');
     fireEvent.change(view.getByLabelText('One-time code'), { target: { value: '123456' } });
-    fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+    fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
 
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith('/customers/registration/otp', {
@@ -603,7 +603,7 @@ describe('CustomerPersonalInformationPanel', () => {
     await view.findByText('Synthetic Customer');
     fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
     fireEvent.change(view.getByLabelText(/Display name/), { target: { value: 'Changed' } });
-    fireEvent.click(view.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
     expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(callback).not.toHaveBeenCalled();
     expect(view.queryByText(/Personal information saved/)).toBeNull();
@@ -644,14 +644,14 @@ describe('CustomerPersonalInformationPanel', () => {
       />,
     );
     const addressCard = (
-      await view.findByRole('heading', { name: 'Residential and mailing addresses' })
+      await view.findByRole('heading', { name: "Addresses" })
     ).closest('article')!;
     fireEvent.click(within(addressCard).getByRole('button', { name: 'Edit' }));
     fireEvent.change(view.getByLabelText(/Address line 1/), { target: { value: 'Changed road' } });
-    fireEvent.click(view.getByRole('button', { name: 'Save address' }));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
     expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(view.queryByText(/Address correction saved/)).toBeNull();
-    expect((view.getByRole('button', { name: 'Save address' }) as HTMLButtonElement).disabled).toBe(
+    expect((view.getByRole('button', { name: "Save" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
     fireEvent.click(view.getByRole('button', { name: 'Refresh personal records for review' }));
@@ -680,11 +680,11 @@ describe('CustomerPersonalInformationPanel', () => {
       />,
     );
     const identityCard = (
-      await view.findByRole('heading', { name: 'Supported identity metadata' })
+      await view.findByRole('heading', { name: "ID documents" })
     ).closest('article')!;
     fireEvent.click(within(identityCard).getByRole('button', { name: 'Edit' }));
     fireEvent.change(view.getByLabelText(/Document number/), { target: { value: '00000000002' } });
-    fireEvent.click(view.getByRole('button', { name: 'Save identity details' }));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
     expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(view.queryByText(/Identity metadata saved/)).toBeNull();
   });
@@ -711,10 +711,10 @@ describe('CustomerPersonalInformationPanel', () => {
       />,
     );
     await view.findByText(/Primary · Not verified/);
-    fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+    fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
     await view.findByLabelText('One-time code');
     fireEvent.change(view.getByLabelText('One-time code'), { target: { value: '123456' } });
-    fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+    fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
     expect(
       await view.findByText(/We could not confirm the phone check\. Refresh and look before you try again\./i),
     ).toBeTruthy();
@@ -752,7 +752,7 @@ describe('CustomerPersonalInformationPanel', () => {
     fireEvent.change(view.getByLabelText(/Display name/), {
       target: { value: 'Old customer edited' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
     view.rerender(
       <CustomerPersonalInformationPanel
         customerId="new-customer"
@@ -786,10 +786,10 @@ describe('CustomerPersonalInformationPanel', () => {
       />,
     );
     await view.findByText(/Primary · Not verified/);
-    fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+    fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
     await view.findByLabelText('One-time code');
     fireEvent.change(view.getByLabelText('One-time code'), { target: { value: '123456' } });
-    fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+    fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
     const principal = useAuthStore.getState().principal!;
     act(() =>
       useAuthStore.setState({
@@ -814,7 +814,7 @@ describe('CustomerPersonalInformationPanel', () => {
       />,
     );
     await view.findByText(/Primary · Not verified/);
-    fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+    fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
     expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(view.queryByText(/OTP request accepted/)).toBeNull();
     expect(view.queryByLabelText('One-time code')).toBeNull();
@@ -834,10 +834,10 @@ describe('CustomerPersonalInformationPanel', () => {
       />,
     );
     await view.findByText(/Primary · Not verified/);
-    fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+    fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
     await view.findByLabelText('One-time code');
     fireEvent.change(view.getByLabelText('One-time code'), { target: { value: '123456' } });
-    fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+    fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
     expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(ApiClient.patch).not.toHaveBeenCalled();
   });
@@ -1066,7 +1066,7 @@ describe('personal information draft and outcome safety', () => {
       'Unfinished synthetic draft',
     );
     fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(view.getByRole('button', { name: 'Discard draft' }));
+    fireEvent.click(view.getByRole('button', { name: "Leave" }));
     expect(view.queryByLabelText(/Display name/)).toBeNull();
     expect((view.getByRole('button', { name: 'Add address' }) as HTMLButtonElement).disabled).toBe(
       false,
@@ -1087,10 +1087,10 @@ describe('personal information draft and outcome safety', () => {
     fireEvent.change(view.getByLabelText(/Display name/), {
       target: { value: 'Pending synthetic name' },
     });
-    const form = view.getByRole('button', { name: 'Save profile' }).closest('form')!;
+    const form = view.getByRole('button', { name: "Save" }).closest('form')!;
     fireEvent.submit(form);
     fireEvent.submit(form);
-    await view.findByRole('heading', { name: 'Review an unconfirmed or conflicting action' });
+    await view.findByRole('heading', { name: "Check what happened first" });
     fireEvent.submit(form);
     expect(ApiClient.patch).toHaveBeenCalledTimes(1);
     const originalGet = (ApiClient.get as jest.Mock).getMockImplementation()!;
@@ -1134,8 +1134,8 @@ describe('personal information draft and outcome safety', () => {
     fireEvent.change(view.getByLabelText(/Display name/), {
       target: { value: 'Pending synthetic name' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save profile' }));
-    await view.findByRole('heading', { name: 'Review an unconfirmed or conflicting action' });
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
+    await view.findByRole('heading', { name: "Check what happened first" });
     const old = (ApiClient.get as jest.Mock).getMockImplementation()!;
     (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
       path.endsWith('/profile')
@@ -1158,9 +1158,9 @@ describe('personal information draft and outcome safety', () => {
         onProfileUpdated={jest.fn()}
       />,
     );
-    fireEvent.click(await view.findByRole('button', { name: 'Verify phone' }));
-    await view.findByRole('heading', { name: 'Review an unconfirmed or conflicting action' });
-    expect((view.getByRole('button', { name: 'Verify phone' }) as HTMLButtonElement).disabled).toBe(
+    fireEvent.click(await view.findByRole('button', { name: "Confirm phone" }));
+    await view.findByRole('heading', { name: "Check what happened first" });
+    expect((view.getByRole('button', { name: "Confirm phone" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
     fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
@@ -1189,11 +1189,11 @@ test('phone verification save failure locks the one-time proof until fresh conta
       onProfileUpdated={jest.fn()}
     />,
   );
-  fireEvent.click(await view.findByRole('button', { name: 'Verify phone' }));
+  fireEvent.click(await view.findByRole('button', { name: "Confirm phone" }));
   fireEvent.change(await view.findByLabelText('One-time code'), { target: { value: '123456' } });
-  fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+  fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
   await view.findByText(/We could not confirm the phone check\. Refresh and look before you try again\./i);
-  const retry = view.getByRole('button', { name: 'Retry verification save' });
+  const retry = view.getByRole('button', { name: "Try again" });
   expect((retry as HTMLButtonElement).disabled).toBe(true);
   fireEvent.submit(retry.closest('form')!);
   expect(ApiClient.patch).toHaveBeenCalledTimes(1);
@@ -1238,7 +1238,7 @@ test('draft navigation keeps the local profile edit and its discard safeguard', 
   await view.findByText('Synthetic Customer');
   fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
   fireEvent.change(view.getByLabelText(/Display name/), { target: { value: 'Local draft' } });
-  const jump = view.getByRole('link', { name: 'Return to draft' });
+  const jump = view.getByRole('link', { name: "Go back to it" });
   expect(jump.getAttribute('href')).toBe('#c360-profile-editor');
   expect(view.getByLabelText(/Display name/)).toHaveProperty('value', 'Local draft');
   fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
@@ -1259,7 +1259,7 @@ test('C04 Before and after lists only changed fields and states the effect befor
   );
   await view.findByText('Synthetic Customer');
   fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
-  const review = view.getByRole('region', { name: 'Before and after' });
+  const review = view.getByRole('region', { name: "NOW AND NEW" });
   expect(review.textContent).toMatch(/No changes to save yet/);
   fireEvent.change(view.getByLabelText(/Middle name/), { target: { value: 'Ngozi' } });
   const table = review.querySelector('table')!;
@@ -1283,7 +1283,7 @@ test('C24/C25 contact and address editors state that saving is not verification'
   );
   await view.findByText('Synthetic Customer');
   fireEvent.click(view.getByRole('button', { name: 'Add contact' }));
-  const contactNote = view.getByText(/Ownership is separate\./);
+  const contactNote = view.getByText(/Confirming\./i);
   expect(contactNote.parentElement?.textContent).toMatch(
     /unverified until the configured challenge and binding write succeed/,
   );
@@ -1309,11 +1309,11 @@ test('C26 identity editor states metadata is not verification and how the identi
   );
   await view.findByText('Synthetic Customer');
   fireEvent.click(view.getByRole('button', { name: 'Add document' }));
-  const note = view.getByText(/Metadata is not verification\./);
+  const note = view.getByText(/Saving is not checking\./i);
   expect(note.parentElement?.textContent).toMatch(
     /Saving this is not a BVN or NIN check\. That is done separately\./i,
   );
-  const handling = view.getByLabelText('Sensitive data handling');
+  const handling = view.getByLabelText("How it is protected");
   expect(handling.textContent).toMatch(/Evidence export\s*Always redacted/);
   expect(handling.textContent).toMatch(/Verification\s*Separate governed process/);
   expect(ApiClient.post as jest.Mock).not.toHaveBeenCalled();
@@ -1331,8 +1331,8 @@ test('C28 saved confirmation names the changed section and refuses to imply elig
   await view.findByText('Synthetic Customer');
   fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
   fireEvent.change(view.getByLabelText(/Display name/), { target: { value: 'Revised Name' } });
-  fireEvent.click(view.getByRole('button', { name: 'Save profile' }));
-  const card = await view.findByRole('region', { name: 'Customer information saved' });
+  fireEvent.click(view.getByRole('button', { name: "Save" }));
+  const card = await view.findByRole('region', { name: "Saved" });
   expect(card.textContent).toMatch(/Changed section\s*profile/);
   expect(card.textContent).toMatch(/What was saved/i);
   expect(card.textContent).toMatch(/No KYC, lifecycle, tier or financial\s*eligibility is inferred/);
@@ -1350,8 +1350,8 @@ test('C29 profile editor carries the unsaved-draft note and current vs proposed 
   );
   await view.findByText('Synthetic Customer');
   fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
-  const note = view.getByRole('note', { name: 'Unsaved local draft' });
-  expect(note.textContent).toMatch(/Changing a field does not save automatically/);
-  const name = view.getByLabelText('Current saved name');
+  const note = view.getByRole('note', { name: "Not saved yet" });
+  expect(note.textContent).toMatch(/Press Save to keep your changes\./i);
+  const name = view.getByLabelText("Name now");
   expect(name.textContent).toMatch(/Before/);
 });

@@ -224,8 +224,8 @@ test('P18 reward editor page omits tabs, proposal panel and apply panel, places 
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
 
-  const page = await screen.findByRole('region', { name: 'Reward rule editor' });
-  expect(within(page).getByRole('heading', { level: 1, name: 'Reward rule editor' })).toBeTruthy();
+  const page = await screen.findByRole('region', { name: "Reward" });
+  expect(within(page).getByRole('heading', { level: 1, name: "Reward" })).toBeTruthy();
   expect(within(page).getByRole('heading', { level: 2, name: 'Rule-specific draft' })).toBeTruthy();
   expect(screen.queryByRole('tablist', { name: "Pricing pages" })).toBeNull();
   expect(screen.queryByRole('region', { name: "Put an approved change into use" })).toBeNull();
@@ -552,7 +552,7 @@ test('P17 commission editor page keeps maker receipt open and shows persisted pe
 
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   fireEvent.click(await screen.findByRole('button', { name: /Change this/i }));
-  const page = await screen.findByRole('region', { name: 'Commission rule editor' });
+  const page = await screen.findByRole('region', { name: "Commission" });
   fireEvent.change(within(page).getByLabelText(/Priority/i), { target: { value: '11' } });
   fireEvent.change(within(page).getByLabelText(/Reason/i), {
     target: { value: 'Synthetic P17 priority check' },

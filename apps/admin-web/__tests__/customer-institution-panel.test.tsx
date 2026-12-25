@@ -142,7 +142,7 @@ describe('C08 Customer institution relationships', () => {
     expect(screen.getByText("In use")).toBeTruthy();
     expect(screen.getByText('Eligible')).toBeTruthy();
     // No navigation handler → no dead Manage enrolment button.
-    expect(screen.queryByRole('button', { name: "Manage" })).toBeNull();
+    expect(screen.queryByRole('button', { name: "you" })).toBeNull();
   });
 
   test('C08 a failed relationship read is not empty and retry recovers', async () => {

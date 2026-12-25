@@ -178,7 +178,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     expect(inboxCalls[0]).toBe('/internal/agents/funding-requests?page=1&limit=20&status=PENDING');
 
     // 2. Server-side filter & pagination controls
-    fireEvent.change(view.getByLabelText('Funding inbox direction filter'), {
+    fireEvent.change(view.getByLabelText("Added or taken back"), {
       target: { value: 'FUND' },
     });
     await waitFor(() =>
@@ -187,7 +187,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
       ),
     );
 
-    fireEvent.change(view.getByLabelText('Funding inbox page size'), {
+    fireEvent.change(view.getByLabelText("How many to show"), {
       target: { value: '10' },
     });
     await waitFor(() =>
@@ -215,7 +215,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     await waitFor(() => expect(view.getByRole('button', { name: "Back to classes" })).toBeTruthy());
     // Scoped to the detail surface: the queue row behind it still shows the same request id and
     // maker, so an unscoped text query matches twice and proves nothing about what opened.
-    const detailPanel = view.getByRole('region', { name: 'Funding request detail' });
+    const detailPanel = view.getByRole('region', { name: "Request" });
     // The detail shows the human reference when one exists and falls back to the internal id;
     // maker and amount come from the same record.
     expect(detailPanel.textContent).toContain('FUND-INBOX-101');
@@ -936,7 +936,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     });
 
     const view = render(<AgentUnifiedHistoryPanel agentId="agent-bridge-1" canViewAgent canViewTransactions />);
-    fireEvent.click(view.getByRole('button', { name: 'Load unified stream' }));
+    fireEvent.click(view.getByRole('button', { name: "Show transactions" }));
     expect(await view.findByText('S3-C2C-REF')).toBeTruthy();
     // Masked beneficiary phone + backend ownerType surface (no raw phone, no undefined fields).
     expect(view.getAllByText('803***6543 \u00b7 CUSTOMER').length).toBeGreaterThanOrEqual(1);

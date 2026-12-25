@@ -396,7 +396,7 @@ test('shell navigation protects an unfinished assignment draft', async () => {
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
   expect((view.getByLabelText('Agent UUID') as HTMLInputElement).value).toBe('draft-agent');
   fireEvent.click(view.getByTestId('nav-dashboard'));
-  fireEvent.click(view.getByRole('button', { name: 'Discard and leave' }));
+  fireEvent.click(view.getByRole('button', { name: "Leave" }));
   expect(view.queryByLabelText('Agent UUID')).toBeNull();
 });
 

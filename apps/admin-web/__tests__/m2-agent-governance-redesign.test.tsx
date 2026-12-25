@@ -12,7 +12,7 @@ test('production-style class panel identifies the current class and keeps reclas
       canManageClasses
     />,
   );
-  expect(screen.getByText('Current assigned class')).toBeTruthy();
+  expect(screen.getByText("Class now")).toBeTruthy();
   // Panel shows the class name only; the technical code lives in Diagnostics (identifier rule).
   expect(screen.getByText('Standard')).toBeTruthy();
   // Without an injected reclassification workflow the panel stays a presentational boundary — it
@@ -50,10 +50,10 @@ test('injected status-only workflow makes lack of unlock action explicit', async
   const load = jest.fn().mockResolvedValue({ agentId: 'agent', status: 'LOCKED' });
   render(<AgentTransactionPinSupportPanel agentId="agent" canManageSupport loadPinStatus={load} />);
   expect(screen.getByText(/Check the PIN first\./i)).toBeTruthy();
-  expect(screen.getByText(/Lockout reset is unavailable/)).toBeTruthy();
+  expect(screen.getByText(/You cannot unlock the PIN from here\./i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: "Check the PIN" }));
   expect(await screen.findByText('LOCKED')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Clear PIN Lockout' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "Unlock the PIN" })).toBeNull();
 });
 
 test('panels preserve their permission restrictions', () => {
@@ -97,7 +97,7 @@ test('G15 unlock success with a failed refresh is not reported as a failed unloc
   fireEvent.change(screen.getByLabelText("Why you are unlocking it"), {
     target: { value: 'Verified identity on SUP-1' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Clear PIN Lockout' }));
+  fireEvent.click(screen.getByRole('button', { name: "Unlock the PIN" }));
   expect(await screen.findByText(/lockout cleared for Agent agent/i)).toBeTruthy();
   expect(await screen.findByText(/The PIN was unlocked, but this page could not be refreshed\. Check it again\./i)).toBeTruthy();
   expect(screen.queryByText(/Unable to unlock/i)).toBeNull();
@@ -110,6 +110,6 @@ test('G15 an unverified PIN status is an error, not a rendered status', async ()
   const load = jest.fn().mockResolvedValue({ agentId: 'agent', status: 'SOMETHING_ELSE' });
   render(<AgentTransactionPinSupportPanel agentId="agent" canManageSupport loadPinStatus={load} />);
   fireEvent.click(screen.getByRole('button', { name: "Check the PIN" }));
-  expect(await screen.findByText(/did not match the selected Agent/i)).toBeTruthy();
+  expect(await screen.findByText(/This PIN is for a different agent\. Refresh\./i)).toBeTruthy();
   expect(screen.queryByText('SOMETHING_ELSE')).toBeNull();
 });

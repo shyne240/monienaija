@@ -317,9 +317,9 @@ describe('ARENA 4 institutional console — registration → evidence → approv
     );
     await screen.findByRole('heading', { name: 'Example MMO' });
     fireEvent.click(screen.getByRole('tab', { name: 'Status and approval' }));
-    expect(await screen.findByText(/Authority flag disagrees with status/i)).toBeTruthy();
+    expect(await screen.findByText(/This record does not agree with itself/i)).toBeTruthy();
     expect(screen.getByTestId('institution-lifecycle-guidance').textContent).toMatch(
-      /investigate before acting/i,
+      /\)\. Treat it as not approved and ask support\./i,
     );
   });
 
@@ -433,7 +433,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
 describe('ARENA 4 institutional console — workspace', () => {
   test('asks for an institution instead of guessing one', () => {
     render(<InstitutionWorkspaceScreen institutionId={undefined} onBackToDirectory={jest.fn()} />);
-    expect(screen.getByText(/Select an institution from the directory/i)).toBeTruthy();
+    expect(screen.getByText(/Choose an institution from the list first\./i)).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalled();
   });
 
@@ -462,7 +462,7 @@ describe('ARENA 4 institutional console — workspace', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Status and approval' }));
     const reason = await screen.findByLabelText('Reason');
     fireEvent.change(reason, { target: { value: 'Regulator confirmed the operational licence.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Request change' }));
+    fireEvent.click(screen.getByRole('button', { name: "Ask for the change" }));
 
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
@@ -989,7 +989,7 @@ describe('ARENA 4 institutional console — workspace', () => {
       screen.getByText(/This request has expired, so it cannot be decided\./i),
     ).toBeTruthy();
     expect(await screen.findByText(/Approved version:/i)).toBeTruthy();
-    expect(screen.getByText(/In force:/).parentElement?.textContent).toMatch(
+    expect(screen.getByText(/In use:/i).parentElement?.textContent).toMatch(
       /No, switched off/,
     );
     expect(screen.getByTestId('institution-kyc-limit-lifecycle').textContent).toMatch(

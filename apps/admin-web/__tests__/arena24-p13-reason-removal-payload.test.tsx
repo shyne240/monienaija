@@ -29,7 +29,7 @@ describe('P13 review: Reason input removed; save payload has no reason', () => {
     render(<AgentLimitAssignmentFlow initialAgentId={AGENT} />);
     await waitFor(() => expect(screen.getByLabelText("Set of limits")).toBeTruthy());
     fireEvent.change(screen.getByLabelText("Set of limits"), { target: { value: 'SYN_AGENT_LIMIT_P11' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Review assignment' }));
+    fireEvent.click(screen.getByRole('button', { name: "Check" }));
     await waitFor(() => expect(screen.getByTestId('agent-limit-save')).toBeTruthy());
     expect(screen.queryByLabelText('Assignment reason')).toBeNull();
     expect(screen.queryByTestId('agent-reason-note')).toBeNull();
@@ -41,7 +41,7 @@ describe('P13 review: Reason input removed; save payload has no reason', () => {
     render(<AgentLimitAssignmentFlow initialAgentId={AGENT} />);
     await waitFor(() => expect(screen.getByLabelText("Set of limits")).toBeTruthy());
     fireEvent.change(screen.getByLabelText("Set of limits"), { target: { value: 'SYN_AGENT_LIMIT_P11' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Review assignment' }));
+    fireEvent.click(screen.getByRole('button', { name: "Check" }));
     await waitFor(() => expect(screen.getByTestId('agent-limit-save')).toBeTruthy());
     fireEvent.click(screen.getByTestId('agent-limit-save'));
     await waitFor(() => expect(ApiClient.post).toHaveBeenCalledTimes(1));

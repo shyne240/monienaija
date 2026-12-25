@@ -211,7 +211,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     expect(await view.findByText('AG-001')).toBeTruthy();
     expect(view.getByText('AG-002')).toBeTruthy();
 
-    fireEvent.change(view.getByLabelText('Funding inbox direction filter'), {
+    fireEvent.change(view.getByLabelText("Added or taken back"), {
       target: { value: 'DEFUND' },
     });
     await waitFor(() => expect(view.queryByText('AG-001')).toBeNull());
@@ -651,7 +651,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     fireEvent.change(view.getByLabelText('Filter by Agent ID'), {
       target: { value: 'agent-locked-1' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Filter Agent' }));
+    fireEvent.click(view.getByRole('button', { name: "Agent" }));
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
         '/internal/support/tickets?page=1&limit=20&agentId=agent-locked-1',

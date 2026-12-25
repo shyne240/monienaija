@@ -435,7 +435,7 @@ describe('ARENA 18 follow-up — the console applies the frozen approved change'
       />,
     );
 
-    expect(await screen.findByText(/approved change unavailable/i)).toBeTruthy();
+    expect(await screen.findByText(/The approved change could not be opened/i)).toBeTruthy();
     expect(screen.queryByTestId('approved-enrolment-change')).toBeNull();
     expect(screen.queryByRole('button', { name: /Put into use enrolment change/i })).toBeNull();
     expect(ApiClient.post).not.toHaveBeenCalled();

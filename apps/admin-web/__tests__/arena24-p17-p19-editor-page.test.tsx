@@ -48,7 +48,7 @@ describe('approved P17–P19 editor composition', () => {
       />,
     );
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1, name: 'Commission rule editor' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: "Commission" })).toBeTruthy();
     // Not a dialog: the editor is a page section.
     expect(screen.queryByRole('dialog')).toBeNull();
     const side = container.querySelector('.commercial-editor-page__side');
@@ -81,7 +81,7 @@ describe('approved P17–P19 editor composition', () => {
         onRequested={jest.fn()}
       />,
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Reward rule editor' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: "Reward" })).toBeTruthy();
     unmount();
     render(
       <CommercialAuthoringDrawer
@@ -93,6 +93,6 @@ describe('approved P17–P19 editor composition', () => {
         onRequested={jest.fn()}
       />,
     );
-    expect(screen.getByRole('heading', { level: 1, name: "Change a product" })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: "Change a service" })).toBeTruthy();
   });
 });

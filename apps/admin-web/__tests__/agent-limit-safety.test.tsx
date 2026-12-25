@@ -353,7 +353,7 @@ test('late catalogue response from another Agent cannot replace the current work
   fireEvent.click(screen.getByRole('button', { name: 'Load agent limits' }));
   await screen.findByText("Agent std");
   fireEvent.click(screen.getByRole('button', { name: 'Load limit catalog' }));
-  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   fireEvent.click(screen.getByRole('button', { name: 'Load agent limits' }));
   await screen.findByText("Agent std");

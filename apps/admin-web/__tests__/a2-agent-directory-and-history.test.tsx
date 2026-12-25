@@ -170,12 +170,12 @@ test('review queue opens an off-page Agent and only offers activation for a conf
     return offPage;
   });
   render(<AgentNetworkScreen initialOpenApplications />);
-  fireEvent.click(await screen.findByRole('button', { name: "Activate" }));
+  fireEvent.click(await screen.findByRole('button', { name: "Start" }));
   await screen.findByText(/activated as Agent/);
   await waitFor(() => expect(screen.queryByRole('button', { name: "Activate" })).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Open agent' }));
   expect(
-    await within(await screen.findByRole('region', { name: 'Agent workspace' })).findByText(
+    await within(await screen.findByRole('region', { name: "An agent" })).findByText(
       offPage.reference,
     ),
   ).toBeTruthy();
@@ -208,7 +208,7 @@ test('a later selection supersedes an in-flight direct lookup', async () => {
   render(<AgentNetworkScreen initialAgentId={offPage.id} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Open Agent' }));
   await act(async () => older.resolve(offPage));
-  const dialog = within(screen.getByRole('region', { name: 'Agent workspace' }));
+  const dialog = within(screen.getByRole('region', { name: "An agent" }));
   expect(dialog.getByText(onPage.reference)).toBeTruthy();
   expect(dialog.queryByText(offPage.reference)).toBeNull();
   expect(get).not.toHaveBeenCalledWith(`/internal/agents/${offPage.id}/financial-position`);
@@ -289,9 +289,9 @@ test('both transfer types use the history API filter; changing type resets pagin
     };
   });
   render(<AgentUnifiedHistoryPanel agentId={offPage.id} canViewAgent canViewTransactions />);
-  const filter = screen.getByLabelText('Unified history service filter');
+  const filter = screen.getByLabelText("Service");
   fireEvent.change(filter, { target: { value: 'WALLET_TRANSFER' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
   await screen.findByText('TRANSFER-PAGE-1');
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await screen.findByText('TRANSFER-PAGE-2');

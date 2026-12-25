@@ -59,7 +59,7 @@ test('submits the visible assignment version and requires refresh after conflict
   render(<CustomerClassAssignmentPanel customerId="one" canManage />);
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   expect(screen.queryByRole('option', { name: 'Unavailable (NOT_READY)' })).toBeNull();
-  fireEvent.change(screen.getByLabelText(/New class/i), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/Class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
   await screen.findByRole('alert');
@@ -83,7 +83,7 @@ test('late assignment response cannot overwrite the next customer', async () => 
   );
   const view = render(<CustomerClassAssignmentPanel customerId="one" canManage />);
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
-  fireEvent.change(screen.getByLabelText(/New class/i), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/Class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
   view.rerender(<CustomerClassAssignmentPanel customerId="two" canManage />);
@@ -163,7 +163,7 @@ test('"Unresolved class" is kept for the customer with no class in force at all'
   ).toBeTruthy();
   expect(screen.queryByText(/Staff have made no explicit assignment/)).toBeNull();
   // This is the one state where the operator is being asked to act.
-  expect(screen.getByText(/This customer needs a class before they can send money\./i)).toBeTruthy();
+  expect(screen.getByText(/They use the fees and limits for everyone\. Give a class only if they need different ones\./i)).toBeTruthy();
   expect(screen.queryByText(/Nothing to do\. Their KYC level already gives them a class\. Change it only if they need a different one\./i)).toBeNull();
 });
 
@@ -175,7 +175,7 @@ test('a successful switch tells the workspace to reload the panels that resolve 
     <CustomerClassAssignmentPanel customerId="one" canManage onClassChanged={onClassChanged} />,
   );
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
-  fireEvent.change(screen.getByLabelText(/New class/i), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/Class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
   await waitFor(() => expect(onClassChanged).toHaveBeenCalledTimes(1));
@@ -188,7 +188,7 @@ test('a refused switch does not claim the class changed', async () => {
     <CustomerClassAssignmentPanel customerId="one" canManage onClassChanged={onClassChanged} />,
   );
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
-  fireEvent.change(screen.getByLabelText(/New class/i), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/Class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
   await screen.findByRole('alert');

@@ -63,7 +63,7 @@ describe('deriveLadder', () => {
   it('marks the approval step failed once the window closes, not still current', () => {
     const ladder = deriveLadder(at({ approvalStatus: 'EXPIRED' }));
     expect(ladder[1].state).toBe('failed');
-    expect(ladder[1].detail).toMatch(/closed/i);
+    expect(ladder[1].detail).toMatch(/Expired/i);
   });
 
   it('treats a REQUESTED approval past its expiry as closed rather than current', () => {
@@ -90,12 +90,12 @@ describe('remainingLabel', () => {
   });
 
   it('says the window closed once past, never a negative value', () => {
-    expect(remainingLabel('2026-12-13T22:41:59.000Z', NOW)).toBe('Window closed');
-    expect(remainingLabel('2026-12-13T22:42:00.000Z', NOW)).toBe('Window closed');
+    expect(remainingLabel('2026-12-13T22:41:59.000Z', NOW)).toBe("Expired");
+    expect(remainingLabel('2026-12-13T22:42:00.000Z', NOW)).toBe("Expired");
   });
 
   it('distinguishes an unreadable expiry', () => {
-    expect(remainingLabel('not-a-date', NOW)).toBe('Expiry unreadable');
+    expect(remainingLabel('not-a-date', NOW)).toBe("The time limit could not be read");
   });
 });
 

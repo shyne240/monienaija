@@ -44,11 +44,11 @@ test('K05 a failed comments read is not an empty comment history and retry recov
     return record;
   });
   render(<ComplianceCaseDrawer record={record} onClose={jest.fn()} />);
-  expect(await screen.findByText(/investigation comments could not be loaded/i)).toBeTruthy();
+  expect(await screen.findByText(/The notes could not be loaded/i)).toBeTruthy();
   expect(screen.queryByText(/No investigation comments recorded yet/i)).toBeNull();
   // The other sections still show their own truthful empty states.
-  expect(await screen.findByText(/No evidence references attached yet/i)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Reload investigation comments' }));
+  expect(await screen.findByText(/No documents yet/i)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Try again" }));
   expect(await screen.findByText(/No investigation comments recorded yet/i)).toBeTruthy();
 });
 
@@ -73,7 +73,7 @@ test('K05 subresource rows for another case are unverified, never shown', async 
     return record;
   });
   render(<ComplianceCaseDrawer record={record} onClose={jest.fn()} />);
-  expect(await screen.findByText(/case evidence could not be loaded/i)).toBeTruthy();
+  expect(await screen.findByText(/The documents could not be loaded/i)).toBeTruthy();
   expect(screen.queryByText(/Other case evidence/i)).toBeNull();
   expect(screen.queryByText(/No evidence references attached yet/i)).toBeNull();
 });

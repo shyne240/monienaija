@@ -77,7 +77,7 @@ function mockFundingReads() {
 async function loadExecutedRow(view: ReturnType<typeof render>) {
   const agentInput = view.queryByLabelText("An agent");
   if (agentInput) fireEvent.change(agentInput, { target: { value: AGENT_ID } });
-  fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+  fireEvent.click(view.getByRole('button', { name: "Show requests" }));
   fireEvent.click(
     await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXECUTED`) }),
   );

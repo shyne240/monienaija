@@ -156,7 +156,7 @@ test('applies server-side filters including bounded search', async () => {
   render(<NotificationOperationsScreen />);
   await screen.findByText("Payment received");
 
-  fireEvent.change(screen.getByLabelText("Account"), { target: { value: 'FAILED' } });
+  fireEvent.change(screen.getByLabelText("Status"), { target: { value: 'FAILED' } });
   fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'SMS' } });
   fireEvent.change(screen.getByLabelText('Find a message'), {
     target: { value: 'evt-1' },

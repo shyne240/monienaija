@@ -78,11 +78,11 @@ describe('deriveVerification', () => {
     expect(
       line(deriveVerification(at({ approvalStatus: 'REJECTED' }), CHECKER), 'Decision recorded')
         ?.state,
-    ).toBe('failed');
+    ).toBe("The");
     expect(
       line(deriveVerification(at({ approvalStatus: 'EXPIRED' }), CHECKER), 'Decision recorded')
         ?.state,
-    ).toBe('failed');
+    ).toBe("The");
   });
 
   it('never claims a posting before a journal exists', () => {

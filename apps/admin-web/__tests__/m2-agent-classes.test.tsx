@@ -105,7 +105,7 @@ test('missing optimistic limit version is not invented for an action', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   expect(await screen.findByText('SYNTHETIC_PROFILE')).toBeTruthy();
   expect(
-    within(screen.getByLabelText('Agent class limit assignments')).getByText(/version unavailable/),
+    within(screen.getByLabelText("Limits for this class")).getByText(/version unavailable/),
   ).toBeTruthy();
   expect(
     (screen.getByRole('button', { name: 'Switch off' }) as HTMLButtonElement).disabled,

@@ -41,8 +41,8 @@ test('overview distinguishes an unresolved registry from an actual read and labe
   expect(screen.getByText("Checking…")).toBeTruthy();
   expect(screen.queryByText("LOADED")).toBeNull();
   const matrix = screen.getByTestId('backend-readiness-matrix');
-  expect(within(matrix).getByText('Evidence')).toBeTruthy();
-  expect(within(matrix).getAllByText('CONTRACT LISTED').length).toBeGreaterThan(0);
+  expect(within(matrix).getByText("Where it is seen")).toBeTruthy();
+  expect(within(matrix).getAllByText("LISTED").length).toBeGreaterThan(0);
   expect(matrix.textContent).toContain("Message wording");
   expect(matrix.textContent).toContain('POST /internal/notifications/changes');
   expect(matrix.textContent).toContain('/internal/notifications/provider-config/proposals');
@@ -59,7 +59,7 @@ test('restricted catalogue is not advertised as live and manual tab navigation p
   render(<NotificationManagementScreen />);
   expect(
     within(screen.getByRole('region', { name: 'When we send and outbox health' })).getByText(
-      "NOT FOR YOUR ROLE",
+      "HIDDEN FOR YOUR ROLE",
     ),
   ).toBeTruthy();
   expect(screen.queryByText("LOADED")).toBeNull();
@@ -95,7 +95,7 @@ test('refresh does not present an earlier provider observation as current while 
   fireEvent.click(refresh);
   expect(screen.queryByText('CONSOLE_ONLY')).toBeNull();
   expect(
-    within(screen.getByRole('region', { name: 'SMS channel status' })).getByText('LOADING…'),
+    within(screen.getByRole('region', { name: "SMS" })).getByText('LOADING…'),
   ).toBeTruthy();
   await act(async () => {
     pending.resolve({ status: 'LIVE', data: status });

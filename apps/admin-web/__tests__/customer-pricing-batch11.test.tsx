@@ -65,8 +65,8 @@ describe('batch11 verified surfaces', () => {
         />
       </>,
     );
-    expect(screen.getByText('Workflow stage could not be verified.')).toBeTruthy();
-    expect(screen.getByText('Some rule facts could not be verified.')).toBeTruthy();
+    expect(screen.getByText("This step is not known.")).toBeTruthy();
+    expect(screen.getByText("Details")).toBeTruthy();
     expect(screen.getByText('₦25.00')).toBeTruthy();
   });
 

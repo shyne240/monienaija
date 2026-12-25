@@ -823,7 +823,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
     expect((offline.getByTestId(`configure-trigger-${A}`) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect(offline.getByTestId(`effective-channels-${A}`).textContent).toBe('Unavailable');
+    expect(offline.getByTestId(`effective-channels-${A}`).textContent).toBe("Not loaded");
     fireEvent.click(offline.getByRole('button', { name: `Inspect event ${A}` }));
     expect(
       offline.getByRole('dialog', { name: 'When we send inspection' }).textContent,
@@ -1126,7 +1126,7 @@ test('event catalogue filters, empty state and drawer focus remain keyboard disc
   seedPrincipal();
   const view = render(<NotificationManagementScreen initialTab="events" />);
   await ready(view);
-  const search = view.getByLabelText('Search event or description');
+  const search = view.getByLabelText("Message");
   fireEvent.change(search, { target: { value: 'no-synthetic-match' } });
   expect(view.getByText('Nothing matches.')).toBeTruthy();
   expect(view.getByText(/Showing 0 of \d+ catalogue events/)).toBeTruthy();

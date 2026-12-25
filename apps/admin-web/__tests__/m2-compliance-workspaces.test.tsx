@@ -34,7 +34,7 @@ test('KYC response for a previous lookup cannot appear after changing the custom
   fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: 'old' } });
   fireEvent.click(screen.getByRole('button', { name: "Choose a customer above." }));
   fireEvent.change(screen.getByLabelText("customer"), { target: { value: 'new' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  fireEvent.click(screen.getByRole('button', { name: "FIND" }));
   expect(await screen.findByText(/Level LEVEL_2/)).toBeTruthy();
   await act(async () => {
     old.resolve({ customerId: 'old', level: 'LEVEL_3', status: 'APPROVED' });
@@ -172,7 +172,7 @@ test('an incomplete case row or a case for another customer is an error, not an 
   fireEvent.click(screen.getByRole('button', { name: "Find a case" }));
   expect(await screen.findByText("The compliance record could not be read.")).toBeTruthy();
   expect(screen.queryByText(/No compliance cases match/)).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  fireEvent.click(screen.getByRole('button', { name: "FIND" }));
   expect(await screen.findByText("The compliance record could not be read.")).toBeTruthy();
 });
 test('MFA KYC reviewers can load and open customer-scoped tier-review queue items', async () => {

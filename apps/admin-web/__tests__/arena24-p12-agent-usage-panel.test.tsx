@@ -108,7 +108,7 @@ describe('P12 Agent usage and reservations panel (read-only)', () => {
     );
     render(<AgentLimitUsagePanel agentId={AGENT} canRead />);
     await waitFor(() => expect(screen.getByTestId('agent-usage-table')).toBeTruthy());
-    expect(screen.getByTestId('agent-usage-table').textContent).toContain('Not reported');
+    expect(screen.getByTestId('agent-usage-table').textContent).toContain("Not known");
     expect(screen.getByTestId('agent-reservation-stale').textContent).toContain("minutes. That alone does not prove a problem.");
     expect(screen.queryByRole('button', { name: /release/i })).toBeNull();
     expect(screen.queryByText(/^remaining/i)).toBeNull();
@@ -148,7 +148,7 @@ describe('P12 batch5 unverified reads', () => {
     render(<AgentLimitUsagePanel agentId={AGENT} canRead />);
     await waitFor(() => expect(screen.getByTestId('agent-usage-error')).toBeTruthy());
     expect(screen.queryByTestId('agent-usage-empty')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Reload usage' }));
+    fireEvent.click(screen.getByRole('button', { name: "Try again" }));
     await waitFor(() => expect(screen.getByTestId('agent-usage-empty')).toBeTruthy());
   });
 });

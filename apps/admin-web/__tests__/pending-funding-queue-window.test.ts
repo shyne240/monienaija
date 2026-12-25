@@ -31,9 +31,9 @@ describe('remainingWindow', () => {
   });
 
   it('distinguishes a missing expiry from an unreadable one', () => {
-    expect(remainingWindow(null, NOW)).toBe('No expiry recorded');
-    expect(remainingWindow(undefined, NOW)).toBe('No expiry recorded');
-    expect(remainingWindow('not-a-date', NOW)).toBe('Expiry unreadable');
+    expect(remainingWindow(null, NOW)).toBe("No time limit recorded");
+    expect(remainingWindow(undefined, NOW)).toBe("No time limit recorded");
+    expect(remainingWindow('not-a-date', NOW)).toBe("The time limit could not be read");
     expect(remainingWindow('', NOW)).toBe('No expiry recorded');
   });
 });

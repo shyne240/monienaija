@@ -655,8 +655,8 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     (ApiClient.get as jest.Mock).mockRejectedValue(new ApiError('Service unavailable', 503));
     const view = render(<NotificationManagementScreen />);
     await waitFor(() => expect(view.getByTestId('notification-global-load-errors')).toBeTruthy());
-    const sms = within(view.getByRole('region', { name: 'SMS channel status' }));
-    expect(sms.getByText('STATUS UNAVAILABLE')).toBeTruthy();
+    const sms = within(view.getByRole('region', { name: "SMS" }));
+    expect(sms.getByText("Not known")).toBeTruthy();
     expect(sms.queryByText('PIPELINE ACTIVE')).toBeNull();
     const health = view.getByRole('region', { name: 'When we send and outbox health' });
     expect(health.textContent).toMatch(/Pending Shared Outbox:\s*Unavailable/);
@@ -1866,7 +1866,7 @@ test('offline template baselines are references, not confirmation of an active r
     />,
   );
   expect(view.getByText(/Active SMS:/).textContent).toContain("The wording could not be loaded, so it cannot be changed now.");
-  expect(view.getByText('REFERENCE · activation unconfirmed')).toBeTruthy();
+  expect(view.getByText("Standard wording")).toBeTruthy();
   expect(view.queryByText("In use")).toBeNull();
 });
 
@@ -1945,11 +1945,11 @@ test('template event switching protects a draft and reason without issuing a pro
   expect((view.getByTestId('submit-template-version-btn') as HTMLButtonElement).disabled).toBe(
     true,
   );
-  fireEvent.click(view.getByRole('button', { name: 'Keep draft' }));
+  fireEvent.click(view.getByRole('button', { name: "Keep writing" }));
   expect(document.activeElement).toBe(selector);
   expect(body.value).toBe('Draft {{reference}}');
   fireEvent.change(selector, { target: { value: 'cash_to_cash.created' } });
-  fireEvent.click(view.getByRole('button', { name: 'Discard and switch' }));
+  fireEvent.click(view.getByRole('button', { name: "Leave it" }));
   expect(selector.value).toBe('cash_to_cash.created');
   expect(document.activeElement).toBe(selector);
   expect(view.getByTestId('template-c2c-nondisclosure-banner')).toBeTruthy();

@@ -40,12 +40,12 @@ test('history response from a prior Agent does not appear for the newly selected
   const view = render(
     <AgentUnifiedHistoryPanel agentId="old" canViewAgent canViewTransactions loadTransactions={load} />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
   expect(
-    (screen.getByLabelText('Unified history service filter') as HTMLSelectElement).disabled,
+    (screen.getByLabelText("Service") as HTMLSelectElement).disabled,
   ).toBe(true);
   view.rerender(<AgentUnifiedHistoryPanel agentId="new" canViewAgent canViewTransactions loadTransactions={load} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
   expect(await screen.findByText('No unified Agent history entries found.')).toBeTruthy();
   await act(async () => {
     previous.resolve({ ...empty, pagination: { ...empty.pagination, total: 42 } });
@@ -57,7 +57,7 @@ test('history response from a prior Agent does not appear for the newly selected
 test('invalid history data is reported as an error rather than empty results', async () => {
   const load = jest.fn().mockResolvedValue({});
   render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent canViewTransactions loadTransactions={load} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
   expect(await screen.findByText("The transactions could not be read.")).toBeTruthy();
   expect(screen.queryByText('No unified Agent history entries found.')).toBeNull();
 });
@@ -288,8 +288,8 @@ test('late financial position from another Agent never replaces the selected Age
   await screen.findByText('AG-old');
   const views = screen.getAllByRole('button', { name: 'Open Agent' });
   fireEvent.click(views[0]);
-  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
-  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: "All agents" }));
+  if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   expect((await screen.findAllByText('USD 12,345 minor units')).length).toBeGreaterThan(0);
   await act(async () => {
@@ -332,7 +332,7 @@ test('Agent list discards a late response from the previous filter', async () =>
   );
   render(<AgentNetworkScreen />);
   // Status filter is a select in the G01 directory row (same ACTIVE value and handler as before).
-  fireEvent.change(screen.getByLabelText("Account"), { target: { value: 'ACTIVE' } });
+  fireEvent.change(screen.getByLabelText("Status"), { target: { value: 'ACTIVE' } });
   const row = (id: string) => ({
     id,
     reference: `REF-${id}`,
@@ -430,11 +430,11 @@ test('late Agent reclassification completion does not change the new Agent works
       onReclassify={reclassify}
     />,
   );
-  fireEvent.change(screen.getByLabelText('Target Agent class'), { target: { value: 'two' } });
-  fireEvent.change(screen.getByLabelText('Class change reason'), {
+  fireEvent.change(screen.getByLabelText("New class"), { target: { value: 'two' } });
+  fireEvent.change(screen.getByLabelText("Reason for the change"), {
     target: { value: 'Synthetic reason' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Reclassify Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Change class" }));
   expect(reclassify).toHaveBeenCalledWith('old', 'two', 'Synthetic reason');
   view.rerender(
     <AgentClassAssignmentPanel
@@ -629,7 +629,7 @@ test('uncertain Agent access action warns before changing the selected Agent or 
   await screen.findByText(/We could not confirm it\. Check the agent before you try again\./i);
   // The full-page workspace has no directory row to open while a record is open: leaving it is the
   // only way to change Agent, and that leave is the guarded action.
-  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/We could not confirm it\. Check the agent before you try again\./i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
@@ -779,8 +779,8 @@ test('Agent detail drawer closes with Back to directory and restores focus witho
   const trigger = screen.getByRole('button', { name: 'Open Agent' });
   trigger.focus();
   fireEvent.click(trigger);
-  expect(screen.getByRole('region', { name: 'Agent workspace' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  expect(screen.getByRole('region', { name: "An agent" })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   expect(screen.queryByRole('region', { name: 'Agent workspace' })).toBeNull();
   // The directory row that opened the record is unmounted on return, so focus moves to the directory heading.
   expect(document.activeElement).toBe(document.getElementById('agent-directory'));
@@ -827,10 +827,10 @@ test('funding inspection respects checker guard, restores focus and hands off wi
    * the Checker and posts nothing itself — is preserved below against the reachable path.
    */
   fireEvent.click(await screen.findByRole('button', { name: 'See details' }));
-  const detail = await screen.findByRole('region', { name: 'Funding request detail' });
+  const detail = await screen.findByRole('region', { name: "Request" });
   expect(detail.textContent).toContain('request');
   fireEvent.click(screen.getByRole('button', { name: /Back to inbox/ }));
-  expect(screen.queryByRole('region', { name: 'Funding request detail' })).toBeNull();
+  expect(screen.queryByRole('region', { name: "Request" })).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: "Answer" }));
   expect(choose).toHaveBeenCalledWith('agent', undefined, {

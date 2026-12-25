@@ -272,7 +272,7 @@ test('notification diagnostic details discard unexpected message and payload fie
         ),
   );
   render(<SystemHealthScreen />);
-  await screen.findAllByText('EVENT');
+  await screen.findAllByText("Refresh");
   fireEvent.click(screen.getByRole('button', { name: 'Show' }));
   await screen.findAllByText("Details");
   for (const secret of [

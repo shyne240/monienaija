@@ -121,7 +121,7 @@ test('sends actor, action, resource, outcome, institution and bounded time filte
   render(<AuditInspectionScreen />);
   await screen.findByText("Role assignment approved");
 
-  fireEvent.change(screen.getByLabelText('Actor'), { target: { value: 'workforce-principal-a' } });
+  fireEvent.change(screen.getByLabelText("Who"), { target: { value: 'workforce-principal-a' } });
   fireEvent.change(screen.getByLabelText("Event code"), { target: { value: 'role.assignment' } });
   fireEvent.change(screen.getByLabelText("Record type code"), {
     target: { value: 'authorization_decision' },

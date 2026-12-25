@@ -284,7 +284,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'View history' }));
-    expect(await screen.findByText('UPLOADED')).toBeTruthy();
+    expect(await screen.findByText("A paper that has been uploaded is not yet approved. Visiting an address needs an officer and a second person, and is not available yet.")).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith(
       `${rootPath}/${documentRecord().id}/history?page=1&limit=20`,
     );
@@ -791,7 +791,7 @@ test('uncertain withdrawal is locked until a fresh record and its history are re
     ).disabled,
   ).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'View history' }));
-  await screen.findByText('UPLOADED');
+  await screen.findByText("A paper that has been uploaded is not yet approved. Visiting an address needs an officer and a second person, and is not available yet.");
   expect(
     (
       screen.getByRole('button', {

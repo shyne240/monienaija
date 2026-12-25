@@ -135,7 +135,7 @@ test('a saved edit shows its version and reopens the saved profile from the serv
   fireEvent.click(await screen.findByText('View details'));
   fireEvent.click(screen.getByRole('button', { name: "Change this set of limits" }));
   fireEvent.change(screen.getByLabelText("Name of the limits"), { target: { value: 'Renamed' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+  fireEvent.click(screen.getByRole('button', { name: "Save" }));
 
   const banner = await screen.findByRole('status', { name: "Limits saved" });
   expect(banner.textContent).toContain('Saved limit profile CUSTOMER_STD (version 4)');

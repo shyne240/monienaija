@@ -49,7 +49,7 @@ describe('capability matrix is grounded in the baseline routes', () => {
   test('every authorable contract states what it does NOT do financially', () => {
     expect(AUTHORING_CONTRACTS.fees.note).toMatch(/This only sets the fee\. Nothing is charged now\./i);
     expect(AUTHORING_CONTRACTS.commissions.note).toMatch(/This only sets the rule\. Nothing is paid now\./i);
-    expect(AUTHORING_CONTRACTS.rewards.note).toMatch(/No cashback credit/);
+    expect(AUTHORING_CONTRACTS.rewards.note).toMatch(/This only sets the rule\. Nothing is paid now\./i);
     for (const contract of Object.values(AUTHORING_CONTRACTS)) {
       expect(contract.reasonRequired).toBe(true);
     }
@@ -385,8 +385,8 @@ describe('payloads match the backend maker bodies', () => {
     for (const model of UNAUTHORED_REWARD_MODELS) expect(REWARD_MODELS).not.toContain(model);
     const field = AUTHORING_FIELDS.commissions.find((f) => f.key === 'calculationModel');
     expect(field?.options).toBe(COMMISSION_MODELS);
-    expect(field?.hint).toMatch(/TIERED/);
-    expect(field?.hint).toMatch(/tier bands/);
+    expect(field?.hint).toMatch(/For amounts by range, use New on the list instead\./i);
+    expect(field?.hint).toMatch(/For amounts by range, use New on the list instead\./i);
   });
 
   test('a missing or oversized reason is refused before any call is made', () => {
@@ -739,8 +739,8 @@ describe('change-state explanation separates proposed, approved and effective', 
       isActive: false,
       now: NOW,
     });
-    expect(inactive.headline).toBe('Applied, inactive');
-    expect(inactive.detail).toMatch(/active flag is off/);
+    expect(inactive.headline).toBe("Approved, switched off");
+    expect(inactive.detail).toMatch(/Approved, but it is switched off, so it does nothing\./i);
   });
 
   test('windowState reads the loaded-at instant, not the browser clock', () => {

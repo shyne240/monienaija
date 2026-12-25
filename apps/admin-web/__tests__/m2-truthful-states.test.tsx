@@ -64,9 +64,9 @@ test('failed agent refresh does not leave an old empty result as current', async
       loadTransactions={load}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
-  expect(await screen.findByText('No unified Agent history entries found.')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh unified stream' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
+  expect(await screen.findByText("No transactions.")).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Refresh" }));
   expect(await screen.findByText('Agent history unavailable')).toBeTruthy();
   expect(screen.queryByText('No unified Agent history entries found.')).toBeNull();
 });

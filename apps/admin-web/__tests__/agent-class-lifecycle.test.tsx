@@ -277,7 +277,7 @@ test('a blocked target class disables the switch and names every blocking reason
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-300');
   fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
-  fireEvent.change(await screen.findByLabelText('Target Agent class'), {
+  fireEvent.change(await screen.findByLabelText("Class"), {
     target: { value: NO_FUNDING_CLASS },
   });
   expect(await screen.findByTestId('agent-class-blocked-TARGET_CLASS_INACTIVE')).toBeTruthy();
@@ -325,9 +325,9 @@ test('a late class projection for the previous Agent never lands in the new draw
   await screen.findByText('AG-400');
   const views = screen.getAllByRole('button', { name: 'Open Agent' });
   fireEvent.click(views[0]);
-  if (screen.queryByRole('button', { name: 'Back to directory' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
-  if (screen.queryByRole('button', { name: 'Back to directory' }))
+  if (screen.queryByRole('button', { name: "All agents" }))
+    fireEvent.click(screen.getByRole('button', { name: "All agents" }));
+  if (screen.queryByRole('button', { name: "All agents" }))
     fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
 
@@ -361,7 +361,7 @@ test('without agent.manage_classes the console never offers the switch form', as
   // Reads stay available (SUPPORT/agent.view may investigate)…
   expect(await screen.findByTestId('agent-class-readiness')).toBeTruthy();
   // …but no write surface is rendered.
-  expect(screen.queryByLabelText('Target Agent class')).toBeNull();
+  expect(screen.queryByLabelText("Class")).toBeNull();
   expect(screen.queryByRole('button', { name: 'Reclassify Agent' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

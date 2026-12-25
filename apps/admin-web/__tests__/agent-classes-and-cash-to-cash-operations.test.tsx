@@ -244,7 +244,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     expect((await view.findByTestId('temporary-agent-password')).textContent).toContain(
       'one-time-only-secret',
     );
-    fireEvent.click(view.getByRole('button', { name: 'Hide one-time value' }));
+    fireEvent.click(view.getByRole('button', { name: "Hide" }));
     expect(view.queryByTestId('temporary-agent-password')).toBeNull();
 
     const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);

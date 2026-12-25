@@ -60,9 +60,9 @@ test('minimal provider projection presents only coarse availability, not invente
 test('unavailable provider and diagnostics reads do not invent runtime defaults', async () => {
   principal(['notification.view_deliveries', 'diagnostics.view']);
   render(<NotificationManagementScreen initialTab="providers" />);
-  await screen.findByText('No current SMS provider observation is available.');
+  await screen.findByText("Nothing known about the SMS company now.");
   const worker = screen.getByRole('region', { name: "Sending and trying again" });
-  expect(within(worker).getByText("NOT SEEN")).toBeTruthy();
+  expect(within(worker).getByText("NOT KNOWN")).toBeTruthy();
   expect(worker.textContent).toContain('Outbox Retry Delay: Unavailable');
   expect(worker.textContent).toContain('Live Pending Outbox: Unavailable');
   expect(worker.textContent).not.toContain('0.1.0');
@@ -157,7 +157,7 @@ test('local probe draft can be cleared without sending or retaining attestation'
   const destination = screen.getByTestId('test-send-destination-input') as HTMLInputElement;
   const attestation = screen.getByTestId('test-send-workforce-attestation') as HTMLInputElement;
   const clear = screen.getByRole('button', {
-    name: 'Clear local probe draft',
+    name: "Clear",
   }) as HTMLButtonElement;
   expect(clear.disabled).toBe(true);
   fireEvent.change(destination, { target: { value: 'invalid' } });

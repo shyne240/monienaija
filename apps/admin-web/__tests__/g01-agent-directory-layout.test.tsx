@@ -115,7 +115,7 @@ test('an unresolved class shows "Class details unavailable" and keeps the techni
   session(['AGENT_NETWORK_MANAGER'], ['agent.view']);
   render(<AgentNetworkScreen />);
   const row = (await screen.findByTestId(`agent-business-name-${agentRow.id}`)).closest('tr')!;
-  expect(within(row).getByText('Class details unavailable')).toBeTruthy();
+  expect(within(row).getByText("Class not shown")).toBeTruthy();
   // The raw id is present only inside the diagnostics disclosure, not as the class name.
   const diag = within(row).getByTestId(`agent-class-id-${agentRow.id}`);
   expect(diag.closest('details')).not.toBeNull();

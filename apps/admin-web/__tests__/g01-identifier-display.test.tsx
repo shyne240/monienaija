@@ -107,7 +107,7 @@ test('the record drawer shows the class name, and the Agent ID and class code on
   const diag = await screen.findByTestId('agent-record-diagnostics');
   expect(diag.hasAttribute('open')).toBe(false);
   expect(within(diag).getByTestId('agent-record-id').textContent).toBe(agentRow.id);
-  expect(within(diag).getByTestId('agent-record-class-code').textContent).toBe('STD_AGENT_L1');
+  expect(within(diag).getByTestId('agent-record-class-code').textContent).toBe("Std agent l1");
   // Outside the collapsed Diagnostics disclosures, the page must not show the raw Agent ID or the class code.
   const page = visibleText(document.body);
   expect(page).not.toContain(agentRow.id);

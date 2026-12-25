@@ -253,11 +253,11 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
 
     render(<ComplianceScreen mode="cases" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Load compliance queue' }));
+    fireEvent.click(screen.getByRole('button', { name: "Show the cases" }));
     expect(await screen.findByText('cc-ops-aml-0001')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Inspect queue case cc-ops-aml-0001' }));
-    expect(await screen.findByText('AUTHORIZED CASE RECORD')).toBeTruthy();
+    expect(await screen.findByText("CASE")).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Case overview' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Permitted case actions' })).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Case evidence and activity' })).toBeTruthy();
