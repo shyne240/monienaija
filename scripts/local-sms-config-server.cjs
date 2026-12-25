@@ -256,7 +256,18 @@ async function main() {
       checkerEligible: ['FINANCE_CONTROLLER', 'SUPER_ADMIN'].includes(roleKey),
       administrativeCapability: roleKey === 'SUPER_ADMIN',
     })),
-    makerCheckerRules: [],
+    // The documented standard rule (.env.example): a Super Admin asks, a finance controller approves.
+    makerCheckerRules: ['FINANCE_ROLE_ASSIGN', 'FINANCE_ROLE_REVOKE'].map((action) => ({
+      action,
+      initiatingRoles: ['SUPER_ADMIN'],
+      approvingRoles: ['FINANCE_CONTROLLER'],
+      minimumApprovals: 1,
+      separationRequired: true,
+      selfApprovalProhibited: true,
+      mfaRequired: true,
+      minimumAssurance: 'MFA',
+      materialityRequired: false,
+    })),
     rateLimits: [
       'workforce-authentication',
       'workforce-bootstrap',

@@ -207,6 +207,14 @@ export class A2WorkforceAdministrationController {
         customerAccess: 'NONE',
       },
       resource: { type: 'A2_FINANCE_ROLE_ASSIGNMENT', id: resourceId },
+      // What the approver reads and the requester's form is filled from when they come back.
+      requestDetails: {
+        targetPrincipalId: b.targetPrincipalId,
+        roleKey: b.roleKey,
+        effectiveFrom: new Date(b.effectiveFrom).toISOString(),
+        effectiveTo: new Date(b.effectiveTo).toISOString(),
+      },
+      requestDetailsIdentityKeys: ['targetPrincipalId', 'roleKey'],
       actionFingerprint,
       reason: b.reason,
       ...(b.approvalScope === undefined ? {} : { approvalScope: b.approvalScope }),
