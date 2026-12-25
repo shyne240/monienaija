@@ -399,6 +399,30 @@ const ACCOUNT_WORDS: Record<string, string> = {
   EQUITY: 'Owners’ funds',
 };
 
+/** Why an entry can or cannot be reversed, by the server's reason code. */
+const REVERSAL_WORDS: Record<string, string> = {
+  ELIGIBLE_TO_REQUEST: 'This entry can be reversed. Ask for it below.',
+  LEDGER_VIEW_REQUIRED: 'Your role cannot see this entry.',
+  JOURNAL_IS_A_REVERSAL: 'This entry is itself a reversal, so it cannot be reversed again.',
+  ALREADY_REVERSED: 'This entry has already been reversed.',
+  JOURNAL_NOT_POSTED: 'This entry is not complete, so it cannot be reversed.',
+  PROVIDER_RECOVERY_REQUIRED:
+    'The bank has already handled this payment. Fix it under Bank transfers instead.',
+  APPROVAL_PENDING: 'A reversal has been asked for. A finance controller must approve it.',
+  APPROVED_AWAITING_EXECUTION: 'The reversal is approved. You can carry it out now.',
+  APPROVED_EXECUTOR_REQUIRED:
+    'The reversal is approved. The finance controller who approved it must carry it out.',
+  PREVIOUS_REQUEST_CLOSED: 'The last request for this entry is closed. Send a new one if needed.',
+  REQUEST_ENTITLEMENT_REQUIRED: 'Your role cannot ask for a reversal.',
+  READ_ONLY_PRINCIPAL: 'Your role can only look here.',
+};
+const NEXT_STEP_WORDS: Record<string, string> = {
+  NONE: 'Nothing to do',
+  REQUEST_REVERSAL: 'You can ask for a reversal',
+  AWAIT_APPROVAL: 'Waiting for approval',
+  EXECUTE_REVERSAL: 'Ready to carry out',
+};
+
 export const LedgerOperationsScreen: React.FC<LedgerOperationsScreenProps> = ({
   onLedgerGuardChange,
   initialJournalId,
@@ -997,7 +1021,7 @@ const LedgerWorkspace: React.FC<{
     ? journalDetail
       ? journalDetail.lines.map((l) => ({
           key: l.id,
-          label: `${l.accountCode} ${l.accountName}`,
+          label: shortReference(l.accountName),
           sub: `${l.accountType} · ${l.institutionalScope}${l.institutionId ? ` · ${l.institutionId}` : ''}`,
           direction: l.direction,
           amountMinor: l.amountMinor,
@@ -1436,17 +1460,12 @@ const LedgerWorkspace: React.FC<{
                 <div style={styles.eligibilityBox} data-testid="reversal-eligibility">
                   <p style={styles.eligibilityHead}>
                     <strong data-testid="reversal-next-action">
-                      {eligibility.nextActionLabel}
+                      {NEXT_STEP_WORDS[eligibility.nextAction] ?? eligibility.nextActionLabel}
                     </strong>
                   </p>
-                  <p style={styles.gapText}>{eligibility.reason}</p>
-                  {eligibility.blockers.length > 0 && (
-                    <ul style={styles.blockerList}>
-                      {eligibility.blockers.map((blocker) => (
-                        <li key={blocker.code}>{blocker.message}</li>
-                      ))}
-                    </ul>
-                  )}
+                  <p style={styles.gapText}>
+                    {REVERSAL_WORDS[eligibility.reasonCode] ?? plainWords(eligibility.reasonCode)}
+                  </p>
                   {eligibility.approval && (
                     <div style={styles.approvalBox} data-testid="reversal-approval">
                       <p>
@@ -1483,8 +1502,8 @@ const LedgerWorkspace: React.FC<{
                   <thead>
                     <tr style={styles.thRow}>
                       <th style={styles.th}>Account</th>
-                      <th style={styles.th}>Debit</th>
-                      <th style={styles.th}>Credit</th>
+                      <th style={styles.th}>Money out</th>
+                      <th style={styles.th}>Money in</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1512,20 +1531,20 @@ const LedgerWorkspace: React.FC<{
                         </td>
                         <td colSpan={2}>
                           {postingBalanced
-                            ? `Debit ${formatFinancialAmount(
+                            ? `Out ${formatFinancialAmount(
                                 debitTotal.toString(),
                                 postingCurrency,
-                              )} = credit ${formatFinancialAmount(
+                              )} = in ${formatFinancialAmount(
                                 creditTotal.toString(),
                                 postingCurrency,
                               )}`
-                            : `Debit ${formatFinancialAmount(
+                            : `Out ${formatFinancialAmount(
                                 debitTotal.toString(),
                                 postingCurrency,
-                              )} · Credit ${formatFinancialAmount(
+                              )} · In ${formatFinancialAmount(
                                 creditTotal.toString(),
                                 postingCurrency,
-                              )} — not balanced`}
+                              )}. These should be the same`}
                         </td>
                       </tr>
                     </tfoot>

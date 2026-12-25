@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import {
   NotificationDeliveryDetailView,
   parseDeliveryDetail,
@@ -697,7 +698,7 @@ function mapRegistryEvent(item: RegistryEventItem): NotificationEventCatalogueIt
   return {
     eventType: item.eventType,
     category: baseline?.category ?? 'TRANSFER',
-    description: baseline?.description ?? `Notification event ${item.eventType}`,
+    description: baseline?.description ?? plainWords(item.eventType),
     deliveryClass:
       (item.deliveryClass as NotificationEventCatalogueItem['deliveryClass']) ?? 'TRANSACTIONAL',
     recipientTarget: baseline?.recipientTarget ?? 'CUSTOMER',

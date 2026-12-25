@@ -28,9 +28,27 @@ const SAID_AS: Record<string, string> = {
   CREDIT: 'Money in',
 };
 
+/** Messages with a clearer name than the words in their code. */
+const MESSAGES: Record<string, string> = {
+  'deposit.completed': 'Money was added',
+  'deposit.failed': 'Adding money failed',
+  'withdrawal.completed': 'Money was sent out',
+  'withdrawal.failed': 'Sending money out failed',
+  'transfer.unknown': 'A transfer is still being checked',
+  'external_bank_transfer.pending': 'A bank transfer is on its way',
+  'external_bank_transfer.settled': 'A bank transfer arrived',
+  'external_bank_transfer.reversed': 'A bank transfer was returned',
+  'customer.staff_message': 'A message from staff',
+  'customer.credentials.recovery_otp': 'Code to reset a passcode',
+};
+
 export function plainWords(value: string): string;
 export function plainWords(value: string | null | undefined): string | null | undefined;
 export function plainWords(value: string | null | undefined): string | null | undefined {
+  if (value && MESSAGES[value]) return MESSAGES[value];
+  // Dotted event names such as `transfer.completed`.
+  if (value && /^[a-z]+(?:_[a-z0-9]+)*(?:\.[a-z0-9_]+)+$/.test(value) && !/\.(com|ng|local|dev)$/.test(value))
+    return plainWords(value.toUpperCase());
   if (!value || !/^[A-Z][A-Z0-9]*(?:[_.][A-Z0-9]+)*$/.test(value) || KEEP.has(value)) return value;
   if (SAID_AS[value]) return SAID_AS[value];
   const words = value.split(/[_.]/).map((word) => (KEEP.has(word) ? word : word.toLowerCase()));

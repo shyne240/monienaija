@@ -1,3 +1,5 @@
+import { CodeSelect } from '../../components/CodeSelect';
+import { activityPerson, activityWords } from '../../utils/activity-words';
 import { shortReference } from '../../utils/short-reference';
 import { RecordNumber } from '../../components/RecordNumber';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -188,7 +190,7 @@ export const InstitutionWorkspaceScreen: React.FC<InstitutionWorkspaceScreenProp
       <PageHeader
         title={institution.displayName || institution.legalName}
         breadcrumb={['Institutions', institution.displayName || institution.legalName]}
-        description={`${plainWords(institution.institutionType)} · ${institution.code}`}
+        description={`${plainWords(institution.institutionType)} · ${plainWords(institution.code)}`}
         actions={
           <div className="mn-inst__head-actions">
             <StatusBadge tone={STATUS_TONES[institution.status]}>
@@ -757,7 +759,7 @@ const LifecycleTab: React.FC<{
                 <tr>
                   <th scope="col">Action</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Requester</th>
+                  <th scope="col">Asked by</th>
                   <th scope="col">Reason</th>
                   <th scope="col">Requested</th>
                   <th scope="col">Expires</th>
@@ -1089,15 +1091,6 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
     'The history could not be loaded.',
   );
 
-  const columns = useMemo(() => {
-    const keys = new Set<string>();
-    (events.data ?? []).slice(0, 25).forEach((row) => {
-      Object.keys(row).forEach((key) => {
-        if (typeof row[key] !== 'object') keys.add(key);
-      });
-    });
-    return Array.from(keys).slice(0, 7);
-  }, [events.data]);
 
   if (!canRead) {
     return (
@@ -1135,21 +1128,17 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
             <table className="mn-inst__table">
               <thead>
                 <tr>
-                  {columns.map((column) => (
-                    <th key={column} scope="col">
-                      {column.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())}
-                    </th>
-                  ))}
+                  <th scope="col">What happened</th>
+                  <th scope="col">Who</th>
+                  <th scope="col">When</th>
                 </tr>
               </thead>
               <tbody>
                 {(events.data ?? []).map((row, index) => (
                   <tr key={String(row.id ?? row.eventId ?? index)}>
-                    {columns.map((column) => (
-                      <td key={column} className="mn-inst__cell">
-                        {String(row[column] ?? '—')}
-                      </td>
-                    ))}
+                    <td>{activityWords(String(row.entityType ?? ''), String(row.action ?? ''))}</td>
+                    <td>{activityPerson(String(row.actor ?? ''), null)}</td>
+                    <td>{formatTimestamp(String(row.occurredAt ?? row.createdAt ?? ''))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1807,8 +1796,8 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               <thead>
                 <tr>
                   <th scope="col">Tier</th>
-                  <th scope="col">Daily cumulative outflow</th>
-                  <th scope="col">Cumulative wallet balance</th>
+                  <th scope="col">Most out in one day</th>
+                  <th scope="col">Most a wallet can hold</th>
                   <th scope="col">Status</th>
                 </tr>
               </thead>
@@ -1913,8 +1902,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           !limitProfilesState.error &&
           eligibleProfiles.length === 0 && (
             <p role="status">
-              You have no limits in use for {product.trim().toUpperCase()}/
-              {currency.trim().toUpperCase()} at {effectiveFrom}. You cannot send this until there
+              There are no limits for {plainWords(product.trim().toUpperCase())} yet. You cannot send this until there
               is a set of limits to choose. Make one under Pricing, then Limits.
             </p>
           )}
@@ -1926,36 +1914,17 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             </p>
           )}
         <form onSubmit={submitProposal} className="mn-inst__form">
-          <Field label="Product code" htmlFor="kyc-limit-product">
-            <input
-              id="kyc-limit-product"
-              aria-label="Tier policy product code"
-              value={product}
-              onChange={(e) => {
-                setProduct(e.target.value);
-                setLevel1Profile('');
-                setLevel2Profile('');
-                setLevel3Profile('');
-              }}
-              disabled={!policyCanBeProposed || busy}
-              required
-            />
-          </Field>
-          <Field label="Currency" htmlFor="kyc-limit-currency">
-            <input
-              id="kyc-limit-currency"
-              aria-label="Tier policy currency"
-              value={currency}
-              onChange={(e) => {
-                setCurrency(e.target.value);
-                setLevel1Profile('');
-                setLevel2Profile('');
-                setLevel3Profile('');
-              }}
-              disabled={!policyCanBeProposed || busy}
-              required
-            />
-          </Field>
+          <CodeSelect
+            kind="service"
+            label="Service"
+            value={product}
+            onChange={(code) => {
+              setProduct(code);
+              setLevel1Profile('');
+              setLevel2Profile('');
+              setLevel3Profile('');
+            }}
+          />
           <Field label="Limits for Level 1" htmlFor="kyc-limit-l1">
             <select
               id="kyc-limit-l1"

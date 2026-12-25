@@ -1,3 +1,4 @@
+import { shortReference } from '../../utils/short-reference';
 import type { StatusTone } from '../../design-system/primitives';
 import type {
   AffiliationStatus,
@@ -122,5 +123,5 @@ export function describeError(error: unknown, fallback: string): string {
 }
 
 export function shortId(value: string): string {
-  return value.length > 12 ? `${value.slice(0, 8)}…` : value;
+  return shortReference(value);
 }

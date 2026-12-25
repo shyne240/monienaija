@@ -358,22 +358,8 @@ const NotificationOperationsWorkspace: React.FC<{
          * operator who changes a field sees the boundary description change with it.
          */
         <p className="a4-ops__muted" data-testid="a4-applied-window">
-          Applied window: {applied.from || 'any time'}
-          {' → '}
-          {applied.to || 'no upper bound'}
-          {' · '}
-          <code>
-            {deliveries?.window?.boundary ??
-              'the queue did not report which upper bound it used — treat this count as inclusive of the end of the window'}
-          </code>
-          {appliedExclusive && applied.to && serverConfirmedExclusiveUpperBound ? (
-            <span data-testid="a4-applied-window-card-match">
-              {
-                ' — the same interval the dashboard exception card aggregated, so the two counts are meant '
-              }
-              to be equal.
-            </span>
-          ) : null}
+          Showing messages from {applied.from ? lagosDateTime(applied.from) : 'the start'} to{' '}
+          {applied.to ? lagosDateTime(applied.to) : 'now'}.
         </p>
       ) : null}
 

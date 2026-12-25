@@ -4096,7 +4096,9 @@ const NotificationManagementWorkspace: React.FC<{
                         </div>
                         <div>
                           <strong>Delivery proof:</strong>{' '}
-                          {providerStatus.sms.deliveryReceiptTracking}
+                          {String(providerStatus.sms.deliveryReceiptTracking) === 'ACCEPTED_BY_PROVIDER_ONLY'
+ ? 'We only know that the company accepted it'
+ : plainWords(String(providerStatus.sms.deliveryReceiptTracking))}
                         </div>
                       </div>
                     ) : (
@@ -4166,10 +4168,10 @@ const NotificationManagementWorkspace: React.FC<{
                         </div>
                         <div>
                           <strong>Email domain checks:</strong>{' '}
-                          {providerStatus.email.domainVerificationStatus}
+                          {plainWords(providerStatus.email.domainVerificationStatus)}
                         </div>
                         <div>
-                          Customer email preferences apply to applicable non-security events;
+                          Customers can switch off emails that are not about security;
                           security-critical events can bypass them.
                         </div>
                       </div>
@@ -4844,14 +4846,14 @@ const NotificationManagementWorkspace: React.FC<{
                     >
                       <h3>Messages</h3>
                       <p>
-                        Filters applied: {plainWords(appliedFilters.status) || 'All statuses'} ·{' '}
+                        Showing: {plainWords(appliedFilters.status) || 'All statuses'} ·{' '}
                         {plainWords(appliedFilters.channel) || 'All channels'} ·{' '}
-                        {plainWords(appliedFilters.recipientType) || 'All recipient types'}
-                        {appliedFilters.eventType ? ` · ${appliedFilters.eventType}` : ''}
+                        {plainWords(appliedFilters.recipientType) || 'Everyone'}
+                        {appliedFilters.eventType ? ` · ${plainWords(appliedFilters.eventType)}` : ''}
                         {appliedFilters.recipientId ? ` · ${appliedFilters.recipientId}` : ''}
                       </p>
                       {deliveryLoading ? (
-                        <div style={styles.emptyBox}>Loading notification deliveries…</div>
+                        <div style={styles.emptyBox}>Loading messages…</div>
                       ) : deliveryError || deliveryChannelBlockedMsg || !deliveryPageData ? (
                         <div style={styles.emptyBox}>Delivery records unavailable.</div>
                       ) : deliveryRows.length === 0 ? (

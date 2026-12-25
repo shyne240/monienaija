@@ -1,3 +1,7 @@
+import { ApprovedRequestPicker } from '../../components/ApprovedRequestPicker';
+import { RecordPicker } from '../../components/RecordPicker';
+import { formatFinancialAmount } from '../../utils/financial-display';
+import { shortReference } from '../../utils/short-reference';
 import { plainWords } from '../../utils/plain-words';
 import { RecordNumber } from '../../components/RecordNumber';
 import React, { useEffect, useState } from 'react';
@@ -487,17 +491,14 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
             the agent to this institution.
           </p>
           <form className="mn-inst__grid" onSubmit={submitRequest}>
-            <Field label="Agent" htmlFor="inst-affiliate-agent">
-              <input
-                id="inst-affiliate-agent"
-                className="mn-input mn-inst__mono"
-                value={requestForm.agentId}
-                onChange={(event) =>
-                  setRequestForm({ ...requestForm, agentId: event.target.value })
-                }
-                required
-              />
-            </Field>
+            <RecordPicker
+              kind="agent"
+              label="Agent"
+              id="inst-affiliate-agent"
+              value={requestForm.agentId}
+              onChange={(id) => setRequestForm({ ...requestForm, agentId: id })}
+              required
+            />
             <Field label="Change kind" htmlFor="inst-affiliate-kind">
               <select
                 id="inst-affiliate-kind"
@@ -575,28 +576,19 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
           </h2>
           <p className="mn-inst__panel-note">Fill it in exactly as it was approved.</p>
           <form className="mn-inst__grid" onSubmit={submitExecute}>
-            <Field label="Agent" htmlFor="inst-affiliate-exec-agent">
-              <input
-                id="inst-affiliate-exec-agent"
-                className="mn-input mn-inst__mono"
-                value={executeForm.agentId}
-                onChange={(event) =>
-                  setExecuteForm({ ...executeForm, agentId: event.target.value })
-                }
-                required
-              />
-            </Field>
-            <Field label="Approved request" htmlFor="inst-affiliate-exec-approval">
-              <input
-                id="inst-affiliate-exec-approval"
-                className="mn-input mn-inst__mono"
-                value={executeForm.approvalId}
-                onChange={(event) =>
-                  setExecuteForm({ ...executeForm, approvalId: event.target.value })
-                }
-                required
-              />
-            </Field>
+            <RecordPicker
+              kind="agent"
+              label="Agent"
+              id="inst-affiliate-exec-agent"
+              value={executeForm.agentId}
+              onChange={(id) => setExecuteForm({ ...executeForm, agentId: id })}
+              required
+            />
+            <ApprovedRequestPicker
+              actionType="INSTITUTION_AGENT_AFFILIATION_CHANGE"
+              value={executeForm.approvalId}
+              onChange={(approvalId) => setExecuteForm({ ...executeForm, approvalId })}
+            />
             <Field label="Change kind" htmlFor="inst-affiliate-exec-kind">
               <select
                 id="inst-affiliate-exec-kind"
@@ -846,19 +838,14 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
             Add a staff member
           </h2>
           <form className="mn-inst__grid" onSubmit={grant}>
-            <Field
-              label="Staff login"
-              htmlFor="inst-workforce-principal"
-              hint="They must already have a staff login."
-            >
-              <input
-                id="inst-workforce-principal"
-                className="mn-input mn-inst__mono"
-                value={principalId}
-                onChange={(event) => setPrincipalId(event.target.value)}
-                required
-              />
-            </Field>
+            <RecordPicker
+              kind="staff"
+              label="Staff member"
+              id="inst-workforce-principal"
+              value={principalId}
+              onChange={(id) => setPrincipalId(id)}
+              required
+            />
             <div className="mn-inst__form-actions">
               <Button type="submit" variant="primary" disabled={busy}>
                 {busy ? 'Assigning…' : 'Add'}
@@ -1294,15 +1281,14 @@ export const InstitutionEnrolmentsTab: React.FC<{
               void submitRequest();
             }}
           >
-            <Field label="Customer" htmlFor="inst-enrol-customer">
-              <input
-                id="inst-enrol-customer"
-                className="mn-input mn-inst__mono"
-                value={form.customerId}
-                onChange={(event) => setForm({ ...form, customerId: event.target.value })}
-                required
-              />
-            </Field>
+            <RecordPicker
+              kind="customer"
+              label="Customer"
+              id="inst-enrol-customer"
+              value={form.customerId}
+              onChange={(id) => setForm({ ...form, customerId: id })}
+              required
+            />
             <Field label="Reference" htmlFor="inst-enrol-reference" hint="3–80 characters.">
               <input
                 id="inst-enrol-reference"
@@ -1569,18 +1555,18 @@ export const InstitutionEnrolmentsTab: React.FC<{
       {canCrossRead ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-enrolment-lookup">
           <h2 id="mn-inst-enrolment-lookup" className="mn-inst__panel-title">
-            Customer-anchored lookup (platform only)
+            Which institutions is a customer linked to?
           </h2>
           <p className="mn-inst__panel-note">See every institution this customer is linked to.</p>
           <div className="mn-inst__execute-row">
-            <Field label="Customer" htmlFor="inst-enrol-lookup">
-              <input
-                id="inst-enrol-lookup"
-                className="mn-input mn-inst__mono"
-                value={lookupId}
-                onChange={(event) => setLookupId(event.target.value)}
-              />
-            </Field>
+            <RecordPicker
+              kind="customer"
+              label="Customer"
+              id="inst-enrol-lookup"
+              value={lookupId}
+              onChange={(id) => setLookupId(id)}
+              required
+            />
             <Button onClick={() => void runLookup()} disabled={!lookupId.trim()}>
               Find
             </Button>
@@ -1802,7 +1788,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                   <th scope="col">Code</th>
                   <th scope="col">Name</th>
                   <th scope="col">Type</th>
-                  <th scope="col">Normal balance</th>
+                  <th scope="col">Goes up with</th>
                   <th scope="col">Currency</th>
                   <th scope="col">Purpose</th>
                   <th scope="col">For</th>
@@ -1815,9 +1801,9 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                     <td className="mn-inst__mono">{plainWords(row.code)}</td>
                     <td>{row.name}</td>
                     <td>{plainWords(row.accountType)}</td>
-                    <td>{row.normalBalance}</td>
+                    <td>{plainWords(row.normalBalance)}</td>
                     <td>{row.currency}</td>
-                    <td>{row.institutionalPurpose?.replace(/_/g, ' ') ?? '—'}</td>
+                    <td>{plainWords(row.institutionalPurpose) ?? '—'}</td>
                     <td>
                       <StatusBadge
                         tone={row.institutionalScope === 'INSTITUTION' ? 'success' : 'neutral'}
@@ -2003,15 +1989,25 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
             }}
           >
             <Field label="Wallet" htmlFor="inst-attr-wallet">
-              <input
+              <select
                 id="inst-attr-wallet"
-                className="mn-input mn-inst__mono"
+                className="mn-input"
                 value={attributionForm.walletId}
                 onChange={(event) =>
                   setAttributionForm({ ...attributionForm, walletId: event.target.value })
                 }
                 required
-              />
+              >
+                <option value="">Choose a wallet with no institution</option>
+                {(unattributed.data ?? [])
+                  .filter((row) => row.entity === 'WALLET' && row.ledgerLineCount === 0)
+                  .map((row) => (
+                    <option key={row.entityId} value={row.entityId}>
+                      {plainWords(row.ownerClass) ?? 'Wallet'} · {shortReference(row.entityId)} ·{' '}
+                      {row.currency}
+                    </option>
+                  ))}
+              </select>
             </Field>
             <Field label="Evidence type" htmlFor="inst-attr-evidence-type">
               <select
@@ -2067,16 +2063,11 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
 
         {canExecute ? (
           <div className="mn-inst__execute-row">
-            <Field label="Approved request" htmlFor="inst-attr-approval">
-              <input
-                id="inst-attr-approval"
-                className="mn-input mn-inst__mono"
-                value={attributionForm.approvalId}
-                onChange={(event) =>
-                  setAttributionForm({ ...attributionForm, approvalId: event.target.value })
-                }
-              />
-            </Field>
+            <ApprovedRequestPicker
+              actionType="WALLET_INSTITUTION_ATTRIBUTION"
+              value={attributionForm.approvalId}
+              onChange={(approvalId) => setAttributionForm({ ...attributionForm, approvalId })}
+            />
             <Button
               variant="danger"
               disabled={busy}
@@ -2087,8 +2078,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
           </div>
         ) : (
           <p className="mn-inst__hint">
-            Your role cannot put this into use. and an approval bound to the same wallet, evidence
-            and reason.
+            Your role cannot put this into use.
           </p>
         )}
       </section>
@@ -2126,27 +2116,29 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
               <table className="mn-inst__table">
                 <thead>
                   <tr>
-                    <th scope="col">Entity</th>
+                    <th scope="col">What it is</th>
                     <th scope="col">Owner</th>
                     <th scope="col">Currency</th>
                     <th scope="col">Status</th>
                     <th scope="col">Payment lines</th>
-                    <th scope="col">Balance (kobo)</th>
+                    <th scope="col">Balance</th>
                     <th scope="col">Can be given</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(unattributed.data ?? []).map((row) => (
                     <tr key={`${row.entity}-${row.entityId}`}>
-                      <td>{row.entity}</td>
+                      <td>{plainWords(row.entity)}</td>
                       <td>
-                        {row.ownerClass ?? '—'}
-                        <span className="mn-inst__secondary">{row.ownerReference ?? ''}</span>
+                        {plainWords(row.ownerClass) ?? '—'}
+                        <span className="mn-inst__secondary">
+                          {shortReference(row.ownerReference)}
+                        </span>
                       </td>
                       <td>{row.currency}</td>
                       <td>{plainWords(row.status)}</td>
                       <td className="mn-inst__mono">{row.ledgerLineCount}</td>
-                      <td className="mn-inst__mono">{row.balanceMinor}</td>
+                      <td>{formatFinancialAmount(row.balanceMinor, row.currency)}</td>
                       <td>
                         {row.ledgerLineCount > 0 ? (
                           <StatusBadge tone="warning">Has transactions, cannot move</StatusBadge>

@@ -1,3 +1,4 @@
+import { humanizeKey } from '../StructuredData';
 import { RecordNumber } from '../RecordNumber';
 import React, { useState } from 'react';
 import { plainWords } from '../../utils/plain-words';
@@ -74,6 +75,18 @@ function deltaTone(value: number | null | undefined): 'positive' | 'negative' | 
   if (value === null || value === undefined || value === 0) return 'neutral';
   return value > 0 ? 'positive' : 'negative';
 }
+
+const HEALTH_WORDS: Record<string, string> = {
+  'transfers.completed': 'Transfers done',
+  'transfers.failed': 'Transfers failed',
+  'deposits.completed': 'Money added',
+  'deposits.failed': 'Adding money failed',
+  'withdrawals.completed': 'Sent to banks',
+  'withdrawals.failed': 'Sending to banks failed',
+  'journals.posted': 'Records written',
+  'idempotency.hits': 'Repeats stopped',
+  retries: 'Tried again',
+};
 
 export const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
   const s = status.toUpperCase();
@@ -765,7 +778,7 @@ export const GenericDirectWidget: React.FC<{
             {metrics.slice(0, 8).map(([key, value]) => (
               <KpiTile
                 key={key}
-                label={plainWords(key.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase())}
+                label={HEALTH_WORDS[key] ?? humanizeKey(key.replace(/\./g, ' '))}
                 value={value}
               />
             ))}
