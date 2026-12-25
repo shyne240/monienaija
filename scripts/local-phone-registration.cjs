@@ -30,9 +30,49 @@ async function installLocalPhoneRegistration(app, db, evidence) {
   await db.query(
     'CREATE TABLE IF NOT EXISTS local_phone_test_accounts (session_id uuid PRIMARY KEY,customer_id uuid UNIQUE NOT NULL REFERENCES customers(id),ready boolean NOT NULL DEFAULT false,created_at timestamptz NOT NULL DEFAULT now())',
   );
-  // Eligibility, wallet and opening balance are each idempotent, so this is safe to repeat.
+  const {
+    CustomerTierDefaultClassService,
+  } = require('../src/customer-class/customer-tier-default-class.service');
+  const {
+    CustomerClassAssignmentService,
+  } = require('../src/customer-class/customer-class-assignment.service');
+  const tierDefaults = app.get(CustomerTierDefaultClassService, { strict: false });
+  const classes = app.get(CustomerClassAssignmentService, { strict: false });
+  // The starting class for each KYC level ships waiting for approval, so in a fresh test copy
+  // nobody would inherit one. This accepts them as shipped, once. A row staff have touched in
+  // Admin Web (version above 1) is left alone.
+  await db.query(
+    `UPDATE customer_tier_default_classes
+        SET status='APPROVED', approved_at=now(), approved_by='LOCAL_PHONE_TEST_ONLY',
+            updated_by='LOCAL_PHONE_TEST_ONLY', version=version+1, updated_at=now()
+      WHERE status='PENDING_APPROVAL' AND version=1 AND created_by LIKE 'MIGRATION_%'`,
+  );
+  // Test registration skips the real activation step, which is where a customer inherits the class
+  // of their KYC level. This does the same thing with the same services. A class already given,
+  // by staff or by an earlier start, is never replaced.
+  const inheritClass = (customerId) =>
+    db.transaction(async (manager) => {
+      const [customer] = await manager.query(
+        `SELECT c.kyc_level FROM customers c WHERE c.id=$1 AND NOT EXISTS (
+           SELECT 1 FROM customer_class_assignments a
+            WHERE a.customer_id=c.id AND a.is_active AND a.deleted_at IS NULL)`,
+        [customerId],
+      );
+      const starting =
+        customer && (await tierDefaults.getApprovedDefaultForTier(manager, customer.kyc_level));
+      if (starting)
+        await classes.assignInManager(manager, {
+          customerId,
+          classId: starting.classId,
+          source: 'TIER_DEFAULT',
+          reason: `Class for KYC ${customer.kyc_level.replace('_', ' ').toLowerCase()}`,
+          actor: 'LOCAL_PHONE_TEST_ONLY',
+        });
+    });
+  // Eligibility, class, wallet and opening balance are each idempotent, so this is safe to repeat.
   const prepareAccount = async (customerId) => {
     await makeCustomerFinanciallyEligible(db, customerId, evidence, ELIGIBILITY);
+    await inheritClass(customerId);
     await wallets.createWallet({
       customerId,
       currency: 'NGN',

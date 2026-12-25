@@ -162,6 +162,27 @@ describe('Limit-rule maker/checker governance (real PostgreSQL)', () => {
     expect(await catalog.countRules()).toBe(0);
   });
 
+  it('starts the limits of a class with the first approved amount, not when they are sent', async () => {
+    const add = (code: string, version: number) =>
+      dataSource.query(
+        `INSERT INTO limit_assignments (limit_profile_code, subject_type, segment_code, precedence, is_active, created_by, version)
+         VALUES ('GOV_PROFILE', 'SEGMENT', $1, 10, false, 'test', $2)`,
+        [code, version],
+      );
+    const active = async () =>
+      (
+        await dataSource.query(
+          `SELECT segment_code FROM limit_assignments WHERE is_active ORDER BY segment_code`,
+        )
+      ).map((row: any) => row.segment_code);
+    await add('PREMIUM', 1);
+    await add('SWITCHED_OFF_LATER', 3);
+    const approvalId = await proposeAndApproveCreate();
+    expect(await active()).toEqual([]);
+    await limitGovernance.executeCreate(checker, approvalId, 'GOV_PROFILE', createDto() as any);
+    expect(await active()).toEqual(['PREMIUM']);
+  });
+
   it('rejects altered payloads, unauthorized execution, and replay without a second mutation', async () => {
     const approvalId = await proposeAndApproveCreate();
     await expect(

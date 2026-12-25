@@ -29,6 +29,8 @@ export interface FeeClassChoice {
   name: string;
   reference: string;
   code: string;
+  /** KYC levels whose customers get this class by themselves; left out when there are none. */
+  kycLevels?: string[];
 }
 
 /** Only fee identities; no customer records, assignments, class settings, audit fields or catalogue grant. */
@@ -100,7 +102,15 @@ export class FeeProposalTargetsService {
       ORDER BY (lower(code)=lower($1) OR lower(reference)=lower($1)) DESC, (lower(name)=lower($1)) DESC, name, code LIMIT $2`,
       [search?.trim() ?? '', PAGE_SIZE + 1],
     );
-    return { items: rows.slice(0, PAGE_SIZE), hasMore: rows.length > PAGE_SIZE };
+    const starting = await this.db.query<Array<{ tier: string; code: string }>>(
+      `SELECT m.tier, c.code FROM customer_tier_default_classes m
+         JOIN customer_classes c ON c.id=m.class_id WHERE m.status='APPROVED' ORDER BY m.tier`,
+    );
+    const items = rows.slice(0, PAGE_SIZE).map((row) => {
+      const kycLevels = starting.filter((item) => item.code === row.code).map((item) => item.tier);
+      return kycLevels.length ? { ...row, kycLevels } : row;
+    });
+    return { items, hasMore: rows.length > PAGE_SIZE };
   }
 
   async admit(

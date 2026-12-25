@@ -8,6 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository, QueryFailedError } from 'typeorm';
 
 import { AuditService } from '../operations/audit.service';
+import { LimitAssignment } from './limit-assignment.entity';
 import { LimitProfile } from './limit-profile.entity';
 import { limitProfileAuditEntityId } from './limit-audit-identity';
 import { LimitRule } from './limit-rule.entity';
@@ -206,6 +207,37 @@ export class LimitCatalogService {
     return this.dataSource.transaction((manager) =>
       this.createRuleInTransaction(manager, input, actor),
     );
+  }
+
+  /**
+   * Staff set a class's limits before anyone approves them. The link between the class and its
+   * limits is saved switched off, and starts here with the first approved amount. Otherwise the
+   * class would lose everyone's limits, and have none of its own, while the approval waits.
+   * Only links nobody has touched since (version 1) are started; one switched off later stays off.
+   */
+  async startWaitingAssignmentsInTransaction(
+    manager: EntityManager,
+    limitProfileCode: string,
+    actor: string,
+  ): Promise<void> {
+    const repo = manager.getRepository(LimitAssignment);
+    const waiting = await repo.find({
+      where: { limitProfileCode, isActive: false, version: 1 },
+      lock: { mode: 'pessimistic_write' },
+    });
+    for (const row of waiting) {
+      row.isActive = true;
+      row.updatedBy = actor;
+      await repo.save(row);
+      await this.auditService.record(manager, {
+        entityType: 'LIMIT_ASSIGNMENT',
+        entityId: row.id,
+        action: 'UPDATED',
+        actor,
+        previousValues: { isActive: false },
+        newValues: { isActive: true },
+      });
+    }
   }
 
   /**

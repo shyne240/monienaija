@@ -114,7 +114,17 @@ export class LimitRuleGovernanceService {
         priority: payload.priority as number,
         createdBy: principal.principalId,
       };
-      return this.catalog.createRuleInTransaction(manager, input, principal.principalId);
+      const rule = await this.catalog.createRuleInTransaction(
+        manager,
+        input,
+        principal.principalId,
+      );
+      await this.catalog.startWaitingAssignmentsInTransaction(
+        manager,
+        input.limitProfileCode,
+        principal.principalId,
+      );
+      return rule;
     });
   }
 

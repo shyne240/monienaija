@@ -58,6 +58,7 @@ function harness() {
   };
   const governance = { requestChange: jest.fn().mockResolvedValue({ approvalId: approval.id }) };
   const catalog = {
+    startWaitingAssignmentsInTransaction: jest.fn(async () => undefined),
     createRuleInTransaction: jest.fn().mockResolvedValue({ id: 'new-rule' }),
     updateRuleInTransaction: jest.fn().mockResolvedValue({ id: 'updated-rule' }),
   };
