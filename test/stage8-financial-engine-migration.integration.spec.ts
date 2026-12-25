@@ -217,17 +217,17 @@ describe('Stage 8 consolidated financial-engine migration acceptance (real Postg
       expect(appliedNames).toContain('CreateGovernedLedgerReversalExecutions1785753600117');
       expect(appliedNames).toContain('CreateFinancialCommitments1785753600140');
       expect(appliedNames).toContain('LinkA7InboundExecution1785753600146');
-      expect(appliedNames.at(-14)).toBe('CreatePlatformFundsBankComparisons1785753600813');
-      expect(appliedNames.at(-13)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
-      expect(appliedNames.at(-12)).toBe('BankToWalletMonnifyJourney1785753600900');
-      expect(appliedNames.at(-11)).toBe('BankToWalletReturnRefunds1785753600901');
-      expect(appliedNames.at(-10)).toBe('SettlementReportReconciliation1785753600910');
-      expect(appliedNames.at(-9)).toBe('BankingCredentialProfiles1785753600920');
-      expect(appliedNames.at(-8)).toBe('KycAddressEvidenceAndLifetime1785753601000');
-      expect(appliedNames.at(-7)).toBe('RewardRuleProposalLinks1785753601100');
-      expect(appliedNames.at(-6)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
+      expect(appliedNames.at(-17)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+      expect(appliedNames.at(-16)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
+      expect(appliedNames.at(-15)).toBe('BankToWalletMonnifyJourney1785753600900');
+      expect(appliedNames.at(-14)).toBe('BankToWalletReturnRefunds1785753600901');
+      expect(appliedNames.at(-13)).toBe('SettlementReportReconciliation1785753600910');
+      expect(appliedNames.at(-12)).toBe('BankingCredentialProfiles1785753600920');
+      expect(appliedNames.at(-11)).toBe('KycAddressEvidenceAndLifetime1785753601000');
+      expect(appliedNames.at(-10)).toBe('RewardRuleProposalLinks1785753601100');
+      expect(appliedNames.at(-9)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
       expect(appliedNames.at(-1)).toBe('SecuritySettings1785753601800');
-      expect(appliedNames.at(-5)).toBe('SharedCustomerDailyOutboundAllowance1785753601300');
+      expect(appliedNames.at(-8)).toBe('SharedCustomerDailyOutboundAllowance1785753601300');
       expect(await upgrade.showMigrations()).toBe(false);
     } finally {
       await destroyIntegrationDataSource(upgrade);
