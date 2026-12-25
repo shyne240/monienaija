@@ -62,7 +62,7 @@ describe('gate comparison (CURRENT | PROPOSED)', () => {
 
   it('reports the proposal as not in this record when no proposed gate is recorded', () => {
     const rows = gateComparisonRows(base({}), [event({})], true);
-    expect(rows[0].proposed).toBe("Not part of this request");
+    expect(rows[0].proposed).toBe('Not part of this request');
     expect(rows[0].changed).toBeNull();
   });
 
@@ -121,7 +121,7 @@ describe('stage separation', () => {
   it('keeps approval, application and delivery distinct for an applied change', () => {
     const [approval, application, delivery] = stageOf('APPLIED');
     expect(approval.state).toBe('Approved');
-    expect(application.state).toBe("In use");
+    expect(application.state).toBe('In use');
     expect(delivery.state).toBe('No message sent by this change');
     expect(delivery.detail).toContain('Message sent: No');
   });
@@ -129,7 +129,9 @@ describe('stage separation', () => {
   it('does not report application for an approved but not executed change', () => {
     const [, application] = stageOf('APPROVED');
     expect(application.state).toBe('Not applied');
-    expect(application.detail).toContain("Approving alone changes nothing. It still has to be put into use.");
+    expect(application.detail).toContain(
+      'Approving alone changes nothing. It still has to be put into use.',
+    );
   });
 
   it('reports a rejected change as applied to nothing', () => {
@@ -208,9 +210,7 @@ describe('active version line', () => {
       subject: 's',
       body: 'b',
     } as unknown as NotificationTemplateVersion;
-    expect(basedOnLine(rec, [tpl], true)).toBe(
-      "Active version loaded in this browser: version 1. This is not the proposal's original base version and has not been revalidated.",
-    );
+    expect(basedOnLine(rec, [tpl], true)).toBe('The wording in use now is version 1.');
     expect(basedOnLine(rec, [tpl], false)).toBe(
       "Active version loaded in this browser: Not loaded. This is not the proposal's original base version.",
     );
@@ -269,7 +269,7 @@ describe('N05/N15 unverified change records', () => {
     const rec = base({ changeType: 'TEMPLATE_CREATE', proposedBody: { text: 'x' } as never });
     const rows = templateComparisonRows(rec, [tpl, tpl], true);
     expect(rows[0].current).toBe('Not loaded');
-    expect(rows[0].proposed).toBe("This could not be read");
+    expect(rows[0].proposed).toBe('This could not be read');
     expect(rows[0].changed).toBeNull();
     expect(reopenTarget(base({ changeType: 'OTHER' as never, channel: 'SMS' }))).toBeNull();
   });

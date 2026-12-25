@@ -434,7 +434,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
     expect(view.getByTestId(`effective-channels-${C}`).textContent).toBe('SMS and Email');
     expect(view.getByTestId(`effective-channels-${D}`).textContent).toBe('Neither channel');
     expect(view.getByTestId(`effective-channels-${E}`).textContent).toBe('Event disabled');
-    expect(view.getByTestId(`saved-sms-${E}`).textContent).toBe('ENABLED');
+    expect(view.getByTestId(`saved-sms-${E}`).textContent).toBe("on");
     expect(view.getByTestId(`saved-email-${E}`).textContent).toBe('ENABLED');
     expect(view.getByTestId(`effective-channels-${SECURITY}`).textContent).toBe(
       'Managed separately',
@@ -505,7 +505,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
       ),
     ).toHaveLength(registryReads);
     expect(server.events[0].eventEnabled).toBe(true);
-    expect(maker.getByTestId(`event-master-${A}`).textContent).toBe('ENABLED');
+    expect(maker.getByTestId(`event-master-${A}`).textContent).toBe("on");
     expect(maker.getByTestId(`event-pending-${A}`).textContent).toContain(
       'EVENT: disable — Pending approval',
     );
@@ -1048,7 +1048,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
     seedChecker();
     const view = render(<NotificationManagementScreen initialTab="events" />);
     await ready(view);
-    expect(view.getByTestId(`event-pending-${A}`).textContent).toBe('None in loaded queue');
+    expect(view.getByTestId(`event-pending-${A}`).textContent).toBe("");
     fireEvent.click(view.getByTestId('notif-tab-approvals'));
     expect(view.getByTestId(`change-request-row-${base.approvalId}`).textContent).toContain(
       'CANCELLED',

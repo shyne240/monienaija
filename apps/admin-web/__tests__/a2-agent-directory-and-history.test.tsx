@@ -135,7 +135,7 @@ test('directory rows show the recorded business name and keep same-named rows ap
   expect(screen.getByText('AGENT-ZURU-1')).toBeTruthy();
   expect(screen.getByText('AGENT-ZURU-2')).toBeTruthy();
   // An Agent with no recorded name is labelled, not given another row's name.
-  expect(screen.getByTestId(`agent-business-name-${unnamed.id}`).textContent).toBe("+");
+  expect(screen.getByTestId(`agent-business-name-${unnamed.id}`).textContent).toBe("Not recorded");
   expect(
     within(screen.getByTestId(`agent-business-name-${first.id}`)).getByText('Zuru Kaduna Feeds'),
   ).toBeTruthy();

@@ -35,7 +35,7 @@ describe('pageRows — every in-memory row is reachable', () => {
 
   it('states that everything is visible when nothing is hidden', () => {
     const page = pageRows(rows(7), { offset: 0, limit: DEFAULT_ROW_WINDOW });
-    expect(describeRowWindow(page)).toBe('Showing all 7 rows.');
+    expect(describeRowWindow(page)).toBe("Showing all 7.");
   });
 
   it('holds a report with more than 12 rows in full', () => {
@@ -71,7 +71,7 @@ describe('pageRows — every in-memory row is reachable', () => {
     const page = pageRows(rows(31), { offset: 0, limit: 50 });
     expect(page.rows).toHaveLength(31);
     expect(page.hasNext).toBe(false);
-    expect(describeRowWindow(page)).toBe('Showing all 31 rows.');
+    expect(describeRowWindow(page)).toBe("Showing all 31.");
   });
 
   it('never returns more rows than exist', () => {

@@ -33,7 +33,7 @@ describe('Wallet to Bank status copy', () => {
     const copy = walletToBankStatusCopy('PENDING_RECOVERY');
     expect(copy.label).toBe('Pending recovery');
     expect(copy.explanation).toBe(
-      'The ledger records this transfer as pending recovery. Open the journal to see what was posted.',
+      "Our records show this transfer as pending recovery. Open the payment record to see more.",
     );
   });
 

@@ -137,7 +137,7 @@ const deliveryDetail = {
 test('N25 delivery inspection: prototype statuses and malformed attempts are unverified', () => {
   expect(describeDeliveryOutcome('SENT').label).toBe('Accepted by provider');
   expect(describeDeliveryOutcome('constructor').label).toBe('Unrecognised status');
-  expect(describeDeliveryOutcome('toString').classification).toBe("Not known");
+  expect(describeDeliveryOutcome('toString').classification).toBe("UNKNOWN");
   expect(parseDeliveryDetail(deliveryDetail)?.attempts).toHaveLength(1);
   expect(
     parseDeliveryDetail({

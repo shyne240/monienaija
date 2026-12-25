@@ -42,7 +42,7 @@ describe('money is exact and never implies a value that does not exist', () => {
 
   it('does not render ₦0.00 when no amount is configured', () => {
     const { container } = render(<Amount minorUnits={null} currency="NGN" />);
-    expect(container.textContent).toBe("None");
+    expect(container.textContent).toBe("Not set up");
     expect(container.textContent).not.toContain('₦0.00');
     // A bare dash is also read as zero by operators, so it must not be the fallback either.
     expect(container.textContent).not.toBe('-');
@@ -240,7 +240,7 @@ describe('the eight workflow states stay distinguishable', () => {
 describe('percent and instant primitives degrade honestly', () => {
   it('renders an unconfigured rate as not configured', () => {
     const { container } = render(<Percent basisPoints={null} />);
-    expect(container.textContent).toBe("None");
+    expect(container.textContent).toBe("Not set up");
   });
 
   it('renders an invalid instant string as absent', () => {

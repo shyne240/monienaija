@@ -1425,7 +1425,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     expect(await view.findByText("Account is open")).toBeTruthy();
     const detail = await view.findByTestId('b02-readiness-detail');
     expect(detail.textContent).toBe(
-      'Staff activation complete. The customer still needs to set up their wallet.',
+      "The customer still needs to set up their wallet.",
     );
     // The sentence must come from the readiness result, not a hard-coded string per customer.
     expect(detail.textContent).not.toMatch(/onboarding workflow is complete/);

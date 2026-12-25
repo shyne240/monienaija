@@ -138,7 +138,7 @@ describe('batch18 verified state (C14 C17 C18 C19 C20 C21)', () => {
       validDirectoryCustomer({ ...customer, displayName: 42, status: 'SUSPENDED' }, 'cust-batch18'),
     ).toBeNull();
     expect(recordedChangeActor(['CUSTOMER_SERVICE'])).toBe(
-      'customer service (authenticated operator)',
+      "Customer service (you)",
     );
     expect(recordedChangeActor([42])).toBe("You");
     expect(recordedChangeActor(undefined)).toBe("You");

@@ -355,7 +355,7 @@ describe('payloads match the backend maker bodies', () => {
       effectiveFrom: '2026-03-01T00:00:00.000Z',
       isActive: true,
     });
-    expect(payload.recipientType).toBe("One agent");
+    expect(payload.recipientType).toBe("AGENT");
     expect(payload.calculationModel).toBe('PERCENTAGE');
     expect('agentId' in payload).toBe(false);
     expect('agentClassId' in payload).toBe(false);
@@ -374,7 +374,7 @@ describe('payloads match the backend maker bodies', () => {
       effectiveFrom: '2026-03-01T00:00:00.000Z',
       isActive: true,
     });
-    expect(payload.beneficiaryType).toBe("One customer");
+    expect(payload.beneficiaryType).toBe("CUSTOMER");
     expect(payload.rewardType).toBe('CASHBACK');
     expect(JSON.stringify(payload)).not.toMatch(/credit|settle|post|wallet/i);
   });
@@ -685,7 +685,7 @@ describe('change-state explanation separates proposed, approved and effective', 
     expect(explainChangeState({ ...base, approvalStatus: 'APPROVED' }).state).toBe(
       'APPROVED_NOT_APPLIED',
     );
-    expect(explainChangeState({ ...base, approvalStatus: 'REJECTED' }).state).toBe("Refused");
+    expect(explainChangeState({ ...base, approvalStatus: 'REJECTED' }).state).toBe("REJECTED");
     expect(explainChangeState({ ...base, approvalStatus: 'EXPIRED' }).state).toBe("Expired");
   });
 
@@ -761,7 +761,7 @@ describe('change-state explanation separates proposed, approved and effective', 
       ),
     ).toBe('ENDED');
     expect(windowState({ isActive: false, effectiveFrom: '2026-01-01T00:00:00.000Z' }, NOW)).toBe(
-      "Not active",
+      "INACTIVE",
     );
     expect(windowState({ isActive: true }, NOW)).toBe("Not active");
   });

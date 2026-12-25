@@ -969,7 +969,7 @@ describe('CustomerPersonalInformationPanel', () => {
 
       const restrictedNode = await view.findByTestId('customer-preferences-restricted');
       expect(restrictedNode.textContent).toBe(
-        'Customer preferences are restricted to authenticated customers accessing their own records. Workforce preference access is not authorized.',
+        "Only the customer can see and change these.",
       );
 
       const prefCard = view.getByTestId('customer-preferences-card');

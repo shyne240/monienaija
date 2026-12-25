@@ -258,7 +258,7 @@ describe('M1 shell — modal drawer keyboard and focus management', () => {
 
     expect(view.queryByTestId('mobile-nav')).toBeNull();
     expect(document.body.style.overflow).toBe('');
-    expect(document.activeElement?.textContent).toBe("All customers");
+    expect(document.activeElement?.textContent).toBe("Customers");
   });
 });
 

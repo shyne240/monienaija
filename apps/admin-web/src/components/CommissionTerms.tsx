@@ -20,7 +20,7 @@ export function commissionAmount(value: unknown, currency: unknown) {
     const raw = integerInput(typeof value === 'number' ? value : String(value));
     return currency === 'NGN'
       ? formatFinancialAmount(raw, 'NGN')
-      : `${raw} kobo${currency ? ' · ' + String(currency) : ''}`;
+      : `${raw} smallest units${currency ? ' · ' + String(currency) : ''}`;
   } catch {
     return 'Amount is not correct';
   }

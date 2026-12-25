@@ -53,7 +53,7 @@ test('a new profile starts NOT_CONFIGURED and the review shows only what the ope
   fireEvent.click(await screen.findByRole('button', { name: "Make a set of limits" }));
 
   expect((screen.getByLabelText("Is it ready to use?") as HTMLSelectElement).value).toBe(
-    "Not ready",
+    "NOT_CONFIGURED",
   );
   expect((screen.getByRole('button', { name: 'Create profile' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("Set of limits"), { target: { value: 'cust_vip' } });

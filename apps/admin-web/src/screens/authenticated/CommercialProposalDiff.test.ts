@@ -23,9 +23,9 @@ describe('formatCommercialValue — money', () => {
 
   it('never renders an unconfigured amount as zero', () => {
     // Zero is a real price. "Unconfigured is not zero" is an explicit pack invariant.
-    expect(formatCommercialValue(null, 'money')).toBe("Not set up");
-    expect(formatCommercialValue(undefined, 'money')).toBe("Not set up");
-    expect(formatCommercialValue('', 'money')).toBe('Not configured');
+    expect(formatCommercialValue(null, 'money')).toBe('Not set up');
+    expect(formatCommercialValue(undefined, 'money')).toBe('Not set up');
+    expect(formatCommercialValue('', 'money')).toBe('Not set up');
   });
 
   it('still renders a genuine zero as a zero', () => {
@@ -45,7 +45,7 @@ describe('formatCommercialValue — rate', () => {
   });
 
   it('does not report an unconfigured rate as 0.00%', () => {
-    expect(formatCommercialValue(null, 'rate')).toBe("Not set up");
+    expect(formatCommercialValue(null, 'rate')).toBe('Not set up');
   });
 
   it('renders a configured zero rate as zero', () => {
@@ -69,7 +69,7 @@ describe('formatCommercialValue — instant', () => {
   });
 
   it('does not invent an instant when none is configured', () => {
-    expect(formatCommercialValue(null, 'instant')).toBe("Not set up");
+    expect(formatCommercialValue(null, 'instant')).toBe('Not set up');
   });
 
   it('returns an unparseable value as-is rather than fabricating a date', () => {

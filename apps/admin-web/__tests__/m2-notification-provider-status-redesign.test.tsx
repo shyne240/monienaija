@@ -146,7 +146,7 @@ test('provider status distinguishes reported configuration from unreported verif
     expect(result.data.sms.apiKeyPrefixValid).toBeNull();
     expect(result.data.sms.productionGuardSatisfied).toBeNull();
     expect(result.data.sms.requestTimeoutMs).toBeNull();
-    expect(result.data.email.domainVerificationStatus).toBe("Not known");
+    expect(result.data.email.domainVerificationStatus).toBe("UNKNOWN");
   }
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

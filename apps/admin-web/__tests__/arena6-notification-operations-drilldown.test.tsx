@@ -192,7 +192,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
     render(<NotificationOperationsScreen initialStatus="FAILED" />);
     await screen.findByText("Payment received");
 
-    expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe("The");
+    expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe("FAILED");
     expect(deliveryRequests()[0]).toContain('status=FAILED');
     // The pre-filter is stated on the page, and it says plainly which parts of the screen it does not
     // narrow — otherwise the aggregate cards read as "3 failures out of what I am looking at".

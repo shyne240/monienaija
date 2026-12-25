@@ -733,7 +733,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     // Wait for the live registry rather than the initial offline reference before opening.
     await waitFor(() =>
       expect(view.getByTestId('event-master-customer.funding.requested').textContent).toBe(
-        'DISABLED',
+        "off",
       ),
     );
     // Eligible event (customer.funding.requested) can open Configure Triggers drawer

@@ -340,7 +340,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
     fireEvent.change(screen.getByTestId('sr-preview-row-window-size'), { target: { value: '50' } });
 
     expect(screen.getByTestId('sr-preview-row-window-count').textContent).toBe(
-      'Showing all 30 rows.',
+      "Showing all 30.",
     );
     expect(within(screen.getByTestId('sr-preview-rows-table')).getByText('MNFY|SYNTH|030')).toBeTruthy();
   });

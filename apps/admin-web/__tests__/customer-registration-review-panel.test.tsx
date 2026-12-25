@@ -242,7 +242,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
   };
 
   it('treats the lifecycle status, not activatable, as the activation decision', () => {
-    expect(deriveStaffActivationReadiness(activated).state).toBe("In use");
+    expect(deriveStaffActivationReadiness(activated).state).toBe("ACTIVE");
     expect(deriveStaffActivationReadiness({ ...baseReview, customerStatus: 'DRAFT' }).state).toBe(
       'READY_TO_ACTIVATE',
     );
@@ -258,7 +258,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(screen.getByTestId('b02-activation-state').textContent).toMatch(
       /Staff activationComplete/i,
     );
-    expect(screen.getByTestId('b02-lifecycle-status').textContent).toBe("In use");
+    expect(screen.getByTestId('b02-lifecycle-status').textContent).toBe("Active");
   });
 
   it('reports the three transaction-access outcomes in plain words, with each transaction re-checked', () => {
