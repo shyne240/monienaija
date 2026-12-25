@@ -322,7 +322,7 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
   });
   const banner = await screen.findByTestId('last-subpage-proposal');
   expect(banner.textContent).toContain('Product change proposal');
-  expect(banner.textContent).toContain('REQUESTED');
+  expect(banner.textContent).toContain('Requested');
   expect(banner.textContent).toContain('Next: an independent Finance Controller');
   expect(await within(banner).findByText(/Confirmed in change history/i)).toBeTruthy();
   const details = banner.querySelector('details') as HTMLDetailsElement;
@@ -444,7 +444,7 @@ test('P19 create-mode proposal with all required fields retains receipt and hone
   fireEvent.click(within(page).getByRole('button', { name: 'Back to products' }));
   const banner = await screen.findByTestId('last-subpage-proposal');
   expect(banner.textContent).toContain('New product proposal');
-  expect(banner.textContent).toContain('REQUESTED');
+  expect(banner.textContent).toContain('Requested');
   expect(banner.textContent).toContain('Next: an independent Finance Controller');
   expect(banner.textContent).toMatch(/Registry confirmation is unavailable/i);
   expect(banner.textContent).not.toMatch(/Confirmed in change history/i);

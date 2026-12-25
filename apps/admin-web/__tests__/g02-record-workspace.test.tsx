@@ -61,7 +61,7 @@ test('the record is a full-page workspace; Back returns to the directory with it
 
   // Set a status and a search term, then submit the search (normal directory use).
   fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'ACTIVE' } });
-  fireEvent.change(screen.getByLabelText('Agent business name, reference or ID'), {
+  fireEvent.change(screen.getByLabelText('Search Agents'), {
     target: { value: 'AG-two' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Search agents' }));
@@ -82,7 +82,7 @@ test('the record is a full-page workspace; Back returns to the directory with it
   expect(screen.queryByRole('region', { name: 'Agent workspace' })).toBeNull();
   const status = screen.getByRole('combobox', { name: 'Status' }) as HTMLSelectElement;
   expect(status.value).toBe('ACTIVE');
-  expect((screen.getByLabelText('Agent business name, reference or ID') as HTMLInputElement).value).toBe('AG-two');
+  expect((screen.getByLabelText('Search Agents') as HTMLInputElement).value).toBe('AG-two');
   // Focus returns to the directory heading.
   expect(document.activeElement).toBe(document.getElementById('agent-directory'));
 });

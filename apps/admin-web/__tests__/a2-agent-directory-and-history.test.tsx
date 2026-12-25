@@ -95,7 +95,7 @@ test('search composes encoded server filters, resets the page, and ignores a sta
   render(<AgentNetworkScreen />);
   await screen.findByText(onPage.reference);
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  fireEvent.change(screen.getByLabelText('Agent business name, reference or ID'), {
+  fireEvent.change(screen.getByLabelText('Search Agents'), {
     target: { value: ' an & _agent ' },
   });
   fireEvent.change(screen.getByLabelText('Agent class ID'), { target: { value: classId } });
@@ -147,7 +147,7 @@ test('business-name search sends the term the staff typed, unmodified, as the di
   // Copy changed when the shared empty state was adopted: the state now says the read succeeded
   // and names the applied filters, rather than a bare "no agents" that reads like a failure.
   await screen.findByText('No agents match the current filters');
-  fireEvent.change(screen.getByLabelText('Agent business name, reference or ID'), {
+  fireEvent.change(screen.getByLabelText('Search Agents'), {
     target: { value: '  Zuru Kad' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Search agents' }));

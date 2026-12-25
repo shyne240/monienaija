@@ -289,7 +289,9 @@ describe('Mission 19B (Defect N-01) — sidebar navigation scroll containment an
       fireEvent.click(productItem);
       await waitFor(() => {
         expect(productItem.getAttribute('aria-current')).toBe('page');
-        expect(view.getByTestId('main-content').textContent).toMatch(/Products & service configuration/i);
+        expect(view.getByTestId('main-content').textContent).toMatch(
+          /Products & service configuration/i,
+        );
       });
 
       fireEvent.click(limitItem);

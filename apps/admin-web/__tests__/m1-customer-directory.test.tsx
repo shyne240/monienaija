@@ -143,7 +143,7 @@ describe('M1 Customer Directory — request contract and result truth', () => {
       expect(lastUrl).toContain('page=1');
       expect(lastUrl).toContain('limit=20');
 
-      fireEvent.change(view.getByLabelText('Status'), { target: { value: 'ACTIVE' } });
+      fireEvent.change(view.getByLabelText('Lifecycle status'), { target: { value: 'ACTIVE' } });
       fireEvent.change(view.getByLabelText('Type'), { target: { value: 'INDIVIDUAL' } });
       fireEvent.change(view.getByLabelText('KYC level'), { target: { value: 'LEVEL_1' } });
       fireEvent.change(view.getByLabelText('KYC status'), { target: { value: 'APPROVED' } });
@@ -179,7 +179,7 @@ describe('M1 Customer Directory — request contract and result truth', () => {
       expect((ApiClient.get as jest.Mock).mock.calls.at(-1)?.[0]).toContain('page=2');
     });
 
-    fireEvent.change(view.getByLabelText('Status'), { target: { value: 'SUSPENDED' } });
+    fireEvent.change(view.getByLabelText('Lifecycle status'), { target: { value: 'SUSPENDED' } });
     await waitFor(() => {
       expect((ApiClient.get as jest.Mock).mock.calls.at(-1)?.[0]).toContain('page=1');
     });
@@ -323,14 +323,14 @@ describe('M1 Customer Directory — privacy, permissions and actions', () => {
 
     expect(view.getByText('Restricted')).toBeTruthy();
     expect(view.queryByText('Not recorded')).toBeNull();
-    expect(view.queryByRole('button', { name: 'New Customer' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Register a customer' })).toBeNull();
   });
 
   test('New Customer remains gated by customer.create and the existing wizard still opens and closes', async () => {
     const view = render(<CustomerDirectoryScreen />);
     await view.findByText('Synthetic Directory Alpha');
 
-    const create = view.getByRole('button', { name: 'New Customer' });
+    const create = view.getByRole('button', { name: 'Register a customer' });
     expect(create.getAttribute('aria-expanded')).toBe('false');
     expect(create.getAttribute('aria-controls')).toBeNull();
 
@@ -402,9 +402,9 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     expect(table.querySelector('caption')?.textContent).toContain('Customer directory results');
 
     const headers = Array.from(table.querySelectorAll('thead th'));
-    // Status and KYC share one "Account / KYC" column (approved frame C01); 7 headers in total.
-    expect(headers.map((header) => header.getAttribute('scope'))).toEqual(Array(7).fill('col'));
-    expect(headers[3].textContent).toBe('Account / KYC');
+    // Status and KYC share one "Account / KYC" column (approved frame C01).
+    expect(headers.map((header) => header.getAttribute('scope'))).toEqual(Array(4).fill('col'));
+    expect(headers[1].textContent).toBe('Account / KYC');
     expect(headers[0].textContent).toBe('Customer');
     expect(headers[0].className).toContain('mn-dir-table__sticky');
 
@@ -421,27 +421,27 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     await view.findByText('Synthetic Directory Alpha');
 
     const row = view.getByRole('row', { name: /Synthetic Directory Alpha/ });
-    expect(within(row).getByText('ACTIVE').className).toContain('mn-badge--success');
-    expect(within(row).getByText('ACTIVE').querySelector('.mn-badge__marker')).not.toBeNull();
-    expect(within(row).getByText('LEVEL_1').className).toContain('mn-dir-chip');
-    expect(within(row).getByText('APPROVED').className).toContain('mn-badge');
+    expect(within(row).getByText('Active').className).toContain('mn-badge--success');
+    expect(within(row).getByText('Active').querySelector('.mn-badge__marker')).not.toBeNull();
+    expect(within(row).getByText('Level 1').className).toContain('mn-dir-chip');
+    expect(within(row).getByText('Approved').className).toContain('mn-badge');
   });
 
   test('filters remain labelled and operable in reading order', async () => {
     const view = render(<CustomerDirectoryScreen />);
     await view.findByText('Synthetic Directory Alpha');
 
-    const labels = ['Search', 'Status', 'Type', 'KYC level', 'KYC status'];
+    const labels = ['Search', 'Lifecycle status', 'Type', 'KYC level', 'KYC status'];
     for (const label of labels) {
       expect(view.getByLabelText(label, { exact: true })).toBeTruthy();
     }
 
-    fireEvent.change(view.getByLabelText('Status'), { target: { value: 'ACTIVE' } });
+    fireEvent.change(view.getByLabelText('Lifecycle status'), { target: { value: 'ACTIVE' } });
     expect(view.getByRole('button', { name: 'Clear filters' })).toBeTruthy();
 
     fireEvent.click(view.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => {
-      expect((view.getByLabelText('Status') as HTMLSelectElement).value).toBe('');
+      expect((view.getByLabelText('Lifecycle status') as HTMLSelectElement).value).toBe('');
     });
     expect(view.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
@@ -449,7 +449,7 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     (ApiClient.get as jest.Mock).mockResolvedValue(directoryResponse([customer], 1, false, 1));
     const view = render(<CustomerDirectoryScreen />);
     await view.findByText('Synthetic Directory Alpha');
-    fireEvent.click(view.getByRole('button', { name: 'New Customer' }));
+    fireEvent.click(view.getByRole('button', { name: 'Register a customer' }));
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Unsaved synthetic' } });
     const rowAction = view.getByRole('button', {
       name: 'Open Customer 360° for Synthetic Directory Alpha',
@@ -481,7 +481,7 @@ describe('Customer directory session and response safeguards', () => {
     }));
     const view = render(<CustomerDirectoryScreen />);
     await view.findByText('Synthetic Directory Alpha');
-    expect(view.queryByRole('button', { name: 'New Customer' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Register a customer' })).toBeNull();
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
   test('missing customer view does not request the directory or selected customer', async () => {
@@ -527,19 +527,18 @@ describe('MonieNaija One directory interactions', () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(directoryResponse());
   });
 
-  test('quick filters use the existing directory query and close a previous preview', async () => {
+  test('the status filter uses the existing directory query and close a previous preview', async () => {
     const view = render(<CustomerDirectoryScreen />);
     fireEvent.click(await view.findByRole('button', { name: 'Preview Synthetic Directory Alpha' }));
     expect(view.getByRole('dialog', { name: 'Customer preview' })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
-    fireEvent.click(view.getByRole('button', { name: 'Active', pressed: false }));
+    fireEvent.change(view.getByLabelText('Lifecycle status'), { target: { value: 'ACTIVE' } });
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
         '/internal/customers?page=1&limit=20&status=ACTIVE',
       ),
     );
     expect(view.queryByRole('dialog', { name: 'Customer preview' })).toBeNull();
-    expect(view.getByRole('button', { name: 'Active', pressed: true })).toBeTruthy();
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
 
@@ -547,7 +546,7 @@ describe('MonieNaija One directory interactions', () => {
     const view = render(<CustomerDirectoryScreen />);
     fireEvent.click(await view.findByRole('button', { name: 'Preview Synthetic Directory Alpha' }));
     const preview = view.getByRole('dialog', { name: 'Customer preview' });
-    expect(within(preview).getByText('LEVEL_1')).toBeTruthy();
+    expect(within(preview).getByText('Level 1')).toBeTruthy();
     expect(within(preview).getByText('+234*****4321')).toBeTruthy();
     fireEvent.click(within(preview).getByRole('button', { name: 'Open Customer 360°' }));
     expect(await view.findByRole('tablist', { name: 'Customer 360 sections' })).toBeTruthy();

@@ -1,0 +1,226 @@
+/*
+ * Page-level corrections against the approved Admin Web screens. Loaded last by the shell.
+ * Presentation only: nothing here hides a control or changes what a page can do.
+ */
+
+/* ---- Shared building blocks several workspaces used before they had any styles ---- */
+.mn-shell__content .mn-page {
+  display: grid;
+  gap: 16px;
+}
+.mn-shell__content .mn-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.mn-shell__content form.mn-toolbar {
+  align-items: center;
+  padding: 16px 20px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: var(--mn-radius-md);
+  background: var(--mn-surface-raised);
+}
+.mn-shell__content form.mn-toolbar > input {
+  flex: 1 1 280px;
+}
+.mn-shell__content .mn-toolbar > label:has(> .mn-label) {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 6px;
+}
+.mn-shell__content .mn-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.mn-shell__content .mn-muted {
+  margin: 0;
+  color: var(--mn-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.mn-shell__content div.mn-muted[role='note'] {
+  padding: 14px 16px;
+  border: 1px solid #cfdcea;
+  border-left: 3px solid #5b7fa6;
+  border-radius: 8px;
+  background: #eff5fb;
+  color: var(--mn-text-primary);
+}
+.mn-shell__content table.mn-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--mn-border-subtle);
+  background: var(--mn-surface-raised);
+  font-size: 13px;
+}
+
+/* ---- Page headings: the breadcrumb already names the section ---- */
+.mn-shell__content .mn-page-header__eyebrow {
+  display: none;
+}
+.mn-shell__content .mn-page-header__title {
+  font-size: 30px;
+}
+
+/* ---- Status labels read as words, as in the approved screens ---- */
+.mn-shell__content .mn-badge {
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+/* ---- Customer directory ---- */
+.mn-shell__content .mn-dir-toolbar {
+  position: relative;
+}
+.mn-shell__content .mn-dir-more-filters {
+  padding-right: 110px;
+}
+@media (min-width: 1024px) {
+  .mn-shell__content .mn-dir-more-filters:not([open]) + .mn-dir-toolbar__actions {
+    margin-top: -44px;
+  }
+}
+
+/* ---- Pricing: cards need inner space, and a gap from the side column ---- */
+.mn-shell__content .commercial-panel {
+  padding: 20px;
+}
+.mn-shell__content .mn-cfg__columns {
+  column-gap: 18px;
+}
+.mn-shell__content .mn-cfg__aside {
+  display: grid;
+  gap: 16px;
+}
+.mn-shell__content .commercial-panel td,
+.mn-shell__content .commercial-panel th {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.mn-shell__content .commercial-panel td {
+  min-width: 92px;
+}
+
+/* ---- Risk and compliance ---- */
+.mn-shell__content .compliance-workspace__panel {
+  margin-top: 16px;
+  padding: 20px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: var(--mn-radius-md);
+  background: var(--mn-surface-raised);
+}
+.mn-shell__content .compliance-workspace__panel > * + * {
+  margin-top: 14px;
+}
+
+/* ---- Finance ---- */
+.mn-shell__content .mn-ledger__panel form > div {
+  align-content: start;
+  align-items: start;
+  grid-auto-rows: max-content;
+}
+.mn-shell__content .mn-ledger__panel form input {
+  height: 40px;
+  padding-block: 8px;
+}
+.mn-shell__content .mn-ledger__panel form {
+  align-items: end;
+}
+
+/* ---- Agents ---- */
+.mn-shell__content .agent-directory-search {
+  align-items: flex-start;
+  border-radius: 0 0 12px 12px;
+}
+.mn-shell__content .agent-directory-search .agent-directory-search__actions {
+  padding-top: 24px;
+}
+.mn-shell__content [data-testid] .agent-directory-scope-note {
+  max-width: 240px;
+}
+
+/* ---- Directory, delivery and audit inspection workspaces ---- */
+.mn-shell__content section.a4-ops {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mn-shell__content .a4-ops > form,
+.mn-shell__content .a4-ops__filters {
+  padding: 18px 20px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: var(--mn-radius-md);
+  background: var(--mn-surface-raised);
+}
+.mn-shell__content .a4-ops__filters {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+.mn-shell__content .a4-ops__filters > * {
+  min-width: 0;
+}
+.mn-shell__content .a4-ops__filters label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.mn-shell__content .a4-ops__filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.mn-shell__content .a4-ops__filters > .a4-ops__ranges {
+  grid-column: span 2;
+}
+.mn-shell__content .a4-ops table {
+  background: var(--mn-surface-raised);
+}
+.mn-shell__content .a4-ops td {
+  max-width: 280px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .mn-shell__content .a4-ops__filters > .a4-ops__ranges {
+    grid-column: auto;
+  }
+}
+
+/* ---- Leftovers from the older one-off styles ---- */
+.mn-shell__content .customer-management {
+  background: transparent;
+}
+.mn-shell__content .cm-record-search > .cm-card {
+  margin-top: 16px;
+}
+.mn-shell__content .mn-ledger__panel form :is(input, select, label) {
+  flex: none;
+}
+.mn-shell__content .mn-ledger__panel form > div > div {
+  align-items: stretch;
+}
+.mn-shell__content .commercial-sections > section[class] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mn-shell__content .commercial-sections > section[class] + section[class] {
+  padding-top: 20px;
+  border-top: 1px solid var(--mn-border-subtle);
+}
+.mn-shell__content .agent-directory-card-title {
+  padding-bottom: 6px;
+}
+.mn-shell__content .mn-dir-chip,
+.mn-shell__content .th-status {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+}

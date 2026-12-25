@@ -149,7 +149,7 @@ describe('Batch 1 customer directory', () => {
       expect(ApiClient.get).toHaveBeenCalledWith(expect.stringContaining('search=Synthetic'));
     });
 
-    fireEvent.change(view.getByLabelText('Status'), { target: { value: 'ACTIVE' } });
+    fireEvent.change(view.getByLabelText('Lifecycle status'), { target: { value: 'ACTIVE' } });
     fireEvent.change(view.getByLabelText('Type'), { target: { value: 'INDIVIDUAL' } });
     fireEvent.change(view.getByLabelText('KYC level'), { target: { value: 'LEVEL_1' } });
     fireEvent.change(view.getByLabelText('KYC status'), { target: { value: 'APPROVED' } });
@@ -193,7 +193,7 @@ describe('Batch 1 customer directory', () => {
 
     const view = render(<CustomerDirectoryScreen />);
     await view.findByText('Synthetic Directory Alpha');
-    fireEvent.click(view.getByRole('button', { name: 'New Customer' }));
+    fireEvent.click(view.getByRole('button', { name: 'Register a customer' }));
     expect(await view.findByRole('heading', { name: 'Customer details' })).toBeTruthy();
     expect(view.queryByLabelText('Customer reference')).toBeNull();
     expect(view.queryByLabelText(/Display name/)).toBeNull();
@@ -224,20 +224,20 @@ describe('Batch 1 customer directory', () => {
     setPrincipal(['customer.view']);
     const view = render(<CustomerDirectoryScreen />);
     await view.findByText('Synthetic Directory Alpha');
-    expect(view.queryByRole('button', { name: 'New Customer' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Register a customer' })).toBeNull();
   });
 
   test('closing the embedded registration restores focus to its directory trigger', async () => {
     setPrincipal(['customer.view', 'customer.create']);
     const view = render(<CustomerDirectoryScreen />);
     await view.findByText('Synthetic Directory Alpha');
-    const toggle = view.getByRole('button', { name: 'New Customer' });
+    const toggle = view.getByRole('button', { name: 'Register a customer' });
     toggle.focus();
     fireEvent.click(toggle);
     expect(document.activeElement).toBe(view.getByRole('heading', { name: 'Customer details' }));
     fireEvent.click(
       view.getByRole('region', { name: 'New customer registration' }).querySelector('button')!,
     );
-    expect(document.activeElement).toBe(view.getByRole('button', { name: 'New Customer' }));
+    expect(document.activeElement).toBe(view.getByRole('button', { name: 'Register a customer' }));
   });
 });

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { plainWords } from '../../utils/plain-words';
 import { PageHeader } from '../../design-system/primitives';
 import {
   DeniedState,
@@ -671,7 +672,7 @@ function History({
                     <td>{types[row.type as keyof typeof types] || row.type}</td>
                     <td>
                       <span className={`th-status th-status--${row.status.toLowerCase()}`}>
-                        {row.status.replaceAll('_', ' ')}
+                        {plainWords(row.status)}
                       </span>
                     </td>
                     <td>{date(row.createdAt)}</td>

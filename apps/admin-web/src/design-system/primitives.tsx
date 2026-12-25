@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { plainWords } from '../utils/plain-words';
+
 import './primitives.css';
 
 /**
@@ -120,7 +122,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     title={title}
   >
     <span className={`mn-badge__marker mn-badge__marker--${shape}`} aria-hidden="true" />
-    {children}
+    {typeof children === 'string' ? plainWords(children) : children}
   </span>
 );
 

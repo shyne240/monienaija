@@ -185,7 +185,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     const { getByText, queryByText, getAllByText } = render(<App />);
 
     expect(getByText(/^Welcome back, /)).toBeTruthy();
-    expect(getAllByText('SUPER_ADMIN').length).toBeGreaterThan(0);
+    expect(getAllByText('Super Admin').length).toBeGreaterThan(0);
 
     // Admin links must be present for SUPER_ADMIN
     expect(getByText('Role governance')).toBeTruthy();
@@ -222,7 +222,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     const { getByText, queryByText, getAllByText } = render(<App />);
 
     expect(getByText(/^Welcome back, /)).toBeTruthy();
-    expect(getAllByText('FINANCE_CONTROLLER').length).toBeGreaterThan(0);
+    expect(getAllByText('Finance Controller').length).toBeGreaterThan(0);
 
     // Controller links must be present via catalogue functions
     expect(getByText('Approvals inbox')).toBeTruthy();
@@ -253,7 +253,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     const { getByText, queryByText, getAllByText } = render(<App />);
 
     expect(getByText(/^Welcome back, /)).toBeTruthy();
-    expect(getAllByText('FINANCE_AUDITOR').length).toBeGreaterThan(0);
+    expect(getAllByText('Finance Auditor').length).toBeGreaterThan(0);
 
     // Admin & Controller controls must NOT be present for auditor (read-only)
     expect(queryByText('Role governance')).toBeNull();

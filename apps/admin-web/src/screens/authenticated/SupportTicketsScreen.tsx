@@ -117,8 +117,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
   const { principal } = useAuthStore();
   const canView = Boolean(
     principal &&
-      ['SUPPORT', 'OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
-      principal.scopes.includes('customer.manage_support_case'),
+    ['SUPPORT', 'OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
+    principal.scopes.includes('customer.manage_support_case'),
   );
   const canChange = canView && !principal?.readOnlyPrincipal;
   const customerFilter = initialCustomerId || '';

@@ -44,6 +44,7 @@ import { NavIcon } from './NavIcons';
 import './admin-shell.css';
 import './one-shell.css';
 import './approved-frame.css';
+import './approved-pages.css';
 
 // Seven-section Admin Web navigation. Money movement includes the dedicated read-only
 // Cash-to-Cash operations view; Agent classes are managed through their separate function scope.
@@ -943,16 +944,6 @@ export const Layout: React.FC = () => {
       case 'limitAssignments':
         return (
           <>
-            {!navContext.customerId && (
-              <div
-                style={{
-                  padding: 'clamp(16px, 3vw, 32px) clamp(16px, 3vw, 32px) 0',
-                  maxWidth: 1440,
-                }}
-              >
-                <AgentLimitAssignmentFlow initialAgentId={navContext.agentId} />
-              </div>
-            )}
             <LimitAssignmentScreen
               onLimitGuardChange={reportLimitGuard}
               initialCustomerId={navContext.customerId}
@@ -963,6 +954,16 @@ export const Layout: React.FC = () => {
                   : undefined
               }
             />
+            {!navContext.customerId && (
+              <div
+                style={{
+                  padding: '0 clamp(16px, 3vw, 32px) clamp(16px, 3vw, 32px)',
+                  maxWidth: 1440,
+                }}
+              >
+                <AgentLimitAssignmentFlow initialAgentId={navContext.agentId} />
+              </div>
+            )}
           </>
         );
       case 'kycQueue':
