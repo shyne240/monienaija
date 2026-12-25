@@ -5743,7 +5743,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             />
           ) : null}
           {error && agents.length === 0 ? null : agents.length === 0 ? null : (
-            <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
+            <ScrollRegion label="Agent records" hint="Scroll sideways to see everything.">
               <table className="mn-data-table agent-network-directory-table" style={table}>
                 <thead>
                   <tr>
@@ -5972,7 +5972,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               return visibleApps.length === 0 ? (
                 <div style={empty}>No applications here yet.</div>
               ) : (
-                <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
+                <ScrollRegion label="Agent records" hint="Scroll sideways to see everything.">
                   <table className="mn-data-table" style={table}>
                     <thead>
                       <tr>
@@ -6239,7 +6239,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           <dd>{app.applicantReference}</dd>
                         </div>
                         <div>
-                          <dt>Requested class</dt>
+                          <dt>New class</dt>
                           <dd>
                             {detailClass ? (
                               `${detailClass.name} (${detailClass.code})`

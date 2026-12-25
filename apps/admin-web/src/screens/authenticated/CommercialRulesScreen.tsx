@@ -1,3 +1,6 @@
+import { LIMIT_WORDS } from '../../components/approval-words';
+import { bandWords, type Band } from './pricing-wizard';
+import { extractRecords } from '../../components/StructuredData';
 import { CodeSelect } from '../../components/CodeSelect';
 import { shortReference } from '../../utils/short-reference';
 import { RecordNumber } from '../../components/RecordNumber';
@@ -137,10 +140,17 @@ const COLUMNS: Record<CommercialTab, StructuredColumn[]> = {
     { key: 'productCode', label: 'Service', render: words },
     {
       key: 'flatFeeMinor',
-      label: 'Fixed fee',
-      render: (value, row) => commissionAmount(value, row.currency),
+      label: 'Fee',
+      render: (value, row) =>
+        Array.isArray(row.amountBands)
+          ? 'By amount'
+          : [
+              value ? commissionAmount(value, row.currency) : '',
+              row.percentageBps ? commissionRate(row.percentageBps) : '',
+            ]
+              .filter(Boolean)
+              .join(' + ') || 'Free',
     },
-    { key: 'percentageBps', label: 'Percentage', render: (value) => commissionRate(value) },
     { key: 'vatBps', label: 'VAT', render: (value) => commissionRate(value) },
     { key: 'customerClassCode', label: 'Customer class', render: words },
     { key: 'isActive', label: 'Active', render: yesNo },
@@ -188,7 +198,11 @@ const PROFILE_COLUMNS: StructuredColumn[] = [
 const LIMIT_RULE_COLUMNS: StructuredColumn[] = [
   { key: 'limitProfileCode', label: 'Set of limits', render: words },
   { key: 'product', label: 'Service', render: words },
-  { key: 'dimension', label: 'What is limited', render: words },
+  {
+    key: 'dimension',
+    label: 'What is limited',
+    render: (value) => LIMIT_WORDS[String(value)] ?? words(value),
+  },
   {
     key: 'limitValueMinor',
     label: 'Most allowed',
@@ -925,14 +939,19 @@ const RegistrySection: React.FC<{
             canPropose={canPropose}
             lastProposalId={lastFeeProposal}
             onBack={() => setSelected(null)}
-            onPropose={() => setAuthoring({ mode: 'modify', record: selected })}
+            onPropose={() =>
+              // A fee by amount is changed with the step-by-step form, which can show its ranges.
+              setAuthoring(
+                Array.isArray(selected.amountBands)
+                  ? { mode: 'create', record: null }
+                  : { mode: 'modify', record: selected },
+              )
+            }
           />
         ) : (
           <CommercialRuleDetailPage
-            title={
-              authoringDomain === 'commissions' ? 'Commission rule details' : 'Reward rule details'
-            }
-            lede="Inspect the selected rule type without presenting fee fields as its definition."
+            title={authoringDomain === 'commissions' ? 'Commission' : 'Reward'}
+            lede="What is saved now."
             cardTitle={detailHeading}
             body={detailContent}
             canPropose={canPropose}
@@ -1504,7 +1523,7 @@ const FeeRuleDetailPage: React.FC<{
     typeof names.product === 'string' && names.product.trim()
       ? names.product
       : typeof record.productCode === 'string' && record.productCode
-        ? 'Name unavailable with your current access'
+        ? plainWords(record.productCode)
         : 'Not set';
   const money = (v: unknown) =>
     v == null || v === ''
@@ -1516,16 +1535,17 @@ const FeeRuleDetailPage: React.FC<{
       : (basisPointsToPercent(v as string | number) ?? 'Percentage is not correct');
   const windowLabel = windowState(record, loadedAt);
   const version = record.version == null ? '?' : String(record.version);
+  const bands = Array.isArray(record.amountBands) ? (record.amountBands as Band[]) : null;
   return (
     <section className="fee-rule-detail" aria-label="Details">
-      <p className="fee-rule-detail__crumb">Pricing / Details</p>
+      <p className="fee-rule-detail__crumb">Pricing / Fees</p>
       <div className="commercial-registry__heading">
         <div>
-          <h1 className="mn-cfg__title">Details</h1>
-          <p className="fee-rule-detail__lede">Amounts are in naira.</p>
+          <h1 className="mn-cfg__title">{productLabel}</h1>
+          <p className="fee-rule-detail__lede">What people pay for this service now.</p>
         </div>
         <Button size="sm" onClick={onBack}>
-          Back to fee rules
+          Back to fees
         </Button>
       </div>
       {lastProposalId && (
@@ -1536,88 +1556,81 @@ const FeeRuleDetailPage: React.FC<{
           </a>
         </p>
       )}
-      <div className="fee-rule-detail__columns">
-        <article className="fee-rule-detail__card" aria-label="Fee rule summary">
-          <h2>Fee · version {version}</h2>
-          <dl className="fee-rule-detail__facts">
+      <article className="fee-rule-detail__card" aria-label="Fee">
+        <h2>Fee</h2>
+        <dl className="fee-rule-detail__facts">
+          {bands ? (
             <div>
-              <dt>Product</dt>
-              <dd>{productLabel}</dd>
-            </div>
-            <div>
-              <dt>Currency</dt>
-              <dd>{currency}</dd>
-            </div>
-            <div>
-              <dt>Flat component</dt>
-              <dd>{money(flat)}</dd>
-            </div>
-            <div>
-              <dt>Rate</dt>
-              <dd>{rate(bps)}</dd>
-            </div>
-            <div>
-              <dt>Tax component</dt>
-              <dd>{vat == null || vat === '' ? 'Not set up' : rate(vat)}</dd>
-            </div>
-            <div>
-              <dt>Starts</dt>
+              <dt>Fee by amount</dt>
               <dd>
-                {typeof record.effectiveFrom === 'string' ? (
-                  <FeeClocks instant={record.effectiveFrom} />
-                ) : (
-                  'Not set'
-                )}
+                {bandWords(bands).map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
               </dd>
             </div>
-            <div>
-              <dt>Active flag</dt>
-              <dd>
-                {typeof record.isActive === 'boolean'
-                  ? record.isActive
-                    ? 'Active'
-                    : 'Not active'
-                  : 'Not set'}
-              </dd>
-            </div>
-            <div>
-              <dt>When it applies</dt>
-              <dd>{windowLabel}</dd>
-            </div>
-          </dl>
-          <details className="fee-rule-detail__diagnostics">
-            <summary>More details</summary>
-            <p>
-              Number <code>{String(record.id)}</code> · Version {version}
-            </p>
-            <p>
-              <a href={feeRef('rule', String(record.id))} target="_blank" rel="noreferrer">
-                Open saved fee rule
-              </a>
-            </p>
-            <StructuredKeyValueList data={record} />
-          </details>
-          <div className="fee-rule-detail__footer">
-            <span>This is what is saved now</span>
-            <Button size="sm" disabled={!canPropose} onClick={onPropose}>
-              Ask for a change
-            </Button>
+          ) : (
+            <>
+              <div>
+                <dt>Fixed fee</dt>
+                <dd>{money(flat)}</dd>
+              </div>
+              <div>
+                <dt>Percentage</dt>
+                <dd>{rate(bps)}</dd>
+              </div>
+              {record.minimumFeeMinor != null && (
+                <div>
+                  <dt>Smallest fee</dt>
+                  <dd>{money(record.minimumFeeMinor)}</dd>
+                </div>
+              )}
+              {record.maximumFeeMinor != null && (
+                <div>
+                  <dt>Biggest fee</dt>
+                  <dd>{money(record.maximumFeeMinor)}</dd>
+                </div>
+              )}
+            </>
+          )}
+          <div>
+            <dt>VAT on the fee</dt>
+            <dd>{vat == null || vat === '' ? 'None' : rate(vat)}</dd>
           </div>
-        </article>
-        <aside className="fee-rule-detail__side" aria-label="Conversion and policy">
-          <FeeConversionNote terms={record} />
-          <aside aria-label="No policy invented" className="fee-rule-detail__side-card">
-            <h3>No policy invented</h3>
-            <div className="mn-cfg__warn">
-              <strong>Recorded values only</strong>
-              <span>
-                These are the saved amounts. If nothing is set, it says so. That is not the same as
-                zero.
-              </span>
-            </div>
-          </aside>
-        </aside>
-      </div>
+          <div>
+            <dt>Who pays it</dt>
+            <dd>
+              {typeof record.customerClassCode === 'string' && record.customerClassCode
+                ? plainWords(record.customerClassCode)
+                : 'Everyone'}
+            </dd>
+          </div>
+          <div>
+            <dt>Starts</dt>
+            <dd>
+              {typeof record.effectiveFrom === 'string'
+                ? lagosDateTime(record.effectiveFrom)
+                : 'Not set'}
+            </dd>
+          </div>
+          <div>
+            <dt>Now</dt>
+            <dd>{record.isActive === false ? 'Switched off' : windowLabel}</dd>
+          </div>
+        </dl>
+        <details className="fee-rule-detail__diagnostics">
+          <summary>More details</summary>
+          <p>
+            Number <RecordNumber value={String(record.id)} /> · Version {version}
+          </p>
+          <StructuredKeyValueList data={record} />
+        </details>
+        <div className="fee-rule-detail__footer">
+          <span>A change needs approval.</span>
+          <Button size="sm" disabled={!canPropose} onClick={onPropose}>
+            Ask for a change
+          </Button>
+        </div>
+      </article>
     </section>
   );
 };
@@ -1644,7 +1657,7 @@ const CommercialRuleDetailPage: React.FC<{
         <p className="fee-rule-detail__lede">{lede}</p>
       </div>
       <Button size="sm" onClick={onBack}>
-        Back to rules
+        Back
       </Button>
     </div>
     <div className="fee-rule-detail__columns">
@@ -1658,57 +1671,61 @@ const CommercialRuleDetailPage: React.FC<{
           </Button>
         </div>
       </article>
-      <aside className="fee-rule-detail__side" aria-label="Policy boundaries">
-        <aside aria-label="No estimated policy" className="fee-rule-detail__side-card">
-          <h3>No estimated policy</h3>
-          <div className="mn-cfg__note">
-            <strong>These are the saved amounts</strong>
-            <span>
-              Commission and reward values are not inferred from the fee example or a preview.
-            </span>
-          </div>
-        </aside>
-      </aside>
     </div>
   </section>
 );
 
 const ProfileRuleSummary: React.FC<{ code: string }> = ({ code }) => {
-  const [state, setState] = useState<
-    { kind: 'loading' } | { kind: 'ok'; total: number } | { kind: 'error'; message: string }
-  >({ kind: 'loading' });
+  const [rows, setRows] = useState<DataRecord[] | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    let cancelled = false;
-    setState({ kind: 'loading' });
-    ApiClient.get(`/internal/limit-profiles/${encodeURIComponent(code)}/rules?page=1&limit=1`)
+    let live = true;
+    setRows(null);
+    setFailed(false);
+    ApiClient.get(`/internal/limit-profiles/${encodeURIComponent(code)}/rules?page=1&limit=100`)
       .then((result) => {
-        if (cancelled) return;
-        const total = (result as { total?: unknown } | null)?.total;
-        if (typeof total === 'number' && Number.isSafeInteger(total) && total >= 0)
-          setState({ kind: 'ok', total });
-        else setState({ kind: 'error', message: 'The total could not be read.' });
+        if (live) setRows(extractRecords(result).filter((row) => row.isActive !== false));
       })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        setState({
-          kind: 'error',
-          message: error instanceof Error ? error.message : 'Rules could not be read.',
-        });
-      });
+      .catch(() => live && setFailed(true));
     return () => {
-      cancelled = true;
+      live = false;
     };
   }, [code]);
+  const services = [...new Set((rows ?? []).map((row) => String(row.product)))];
   return (
     <section aria-label="Amounts in this set" className="commercial-state">
-      {state.kind === 'loading' && <p>Amounts: loading…</p>}
-      {state.kind === 'ok' && (
-        <p>Amounts in this set: {state.total} . Changing one needs approval.</p>
-      )}
-      {state.kind === 'error' && (
-        <p role="alert">
-          Amounts could not be loaded: {state.message} The count is not shown as zero.
-        </p>
+      <h3>Amounts in this set</h3>
+      {failed ? (
+        <p role="alert">The amounts could not be loaded.</p>
+      ) : rows === null ? (
+        <p>Loading…</p>
+      ) : rows.length === 0 ? (
+        <p>No amounts yet. Use Set limits to add them.</p>
+      ) : (
+        services.map((service) => (
+          <dl key={service} className="commercial-preview__kv">
+            <div>
+              <dt>
+                <strong>{plainWords(service)}</strong>
+              </dt>
+              <dd />
+            </div>
+            {(rows ?? [])
+              .filter((row) => String(row.product) === service)
+              .map((row) => (
+                <div key={String(row.id)}>
+                  <dt>{LIMIT_WORDS[String(row.dimension)] ?? plainWords(String(row.dimension))}</dt>
+                  <dd>
+                    {typeof row.limitValueMinor === 'string'
+                      ? commissionAmount(row.limitValueMinor, row.currency)
+                      : typeof row.limitValueCount === 'number'
+                        ? `${row.limitValueCount} times`
+                        : 'No limit'}
+                  </dd>
+                </div>
+              ))}
+          </dl>
+        ))
       )}
     </section>
   );
@@ -2477,7 +2494,7 @@ const CommercialRulesWorkspace: React.FC<{
                   profileProposal
                   onOpenProfileAssignments={onOpenProfileAssignments}
                   onEditorPageChange={setEditorPageOpen}
-                  description="Each profile is a set of limits you can give to a class, a customer or an agent."
+                  description="Give a set of limits to a class, a customer or an agent."
                 />
                 {!editorPageOpen && (
                   <RegistrySection

@@ -1306,8 +1306,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'customer.registration.phone_verification',
     category: 'SECURITY',
-    description:
-      'Customer onboarding registration phone verification OTP (direct provider path; bypasses outbox).',
+    description: 'The code to confirm a new customer’s phone.',
     deliveryClass: 'SECURITY',
     recipientTarget: 'CUSTOMER',
     runtimeTriggerState: 'DIRECT_PROVIDER_BYPASS',
@@ -1342,8 +1341,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'agent.desk.customer_otp',
     category: 'SECURITY',
-    description:
-      'Customer authorization OTP for Agent-desk Wallet→Cash and Cash→Cash claims (sent to customer phone only).',
+    description: 'The code a customer gives an agent before collecting cash.',
     deliveryClass: 'SECURITY',
     recipientTarget: 'CUSTOMER',
     runtimeTriggerState: 'DIRECT_PROVIDER_BYPASS',
@@ -1362,7 +1360,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'customer.funding.approved',
     category: 'FUNDING',
-    description: 'Customer wallet funding request approved and credited.',
+    description: 'Money added by staff was approved.',
     deliveryClass: 'TRANSACTIONAL',
     recipientTarget: 'CUSTOMER',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1378,7 +1376,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'customer.funding.rejected',
     category: 'FUNDING',
-    description: 'Customer wallet funding request rejected during review.',
+    description: 'Adding money was refused.',
     deliveryClass: 'TRANSACTIONAL',
     recipientTarget: 'CUSTOMER',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1394,7 +1392,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'customer.funding.requested',
     category: 'FUNDING',
-    description: 'Acknowledgement when a customer wallet funding request is submitted for review.',
+    description: 'We have received the request to add money.',
     deliveryClass: 'INFORMATIONAL',
     recipientTarget: 'CUSTOMER',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1412,8 +1410,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'transfer.completed',
     category: 'TRANSFER',
-    description:
-      'Wallet-to-wallet transfer completed (dispatched to source and destination customers).',
+    description: 'A transfer to another MonieNaija customer went through. Both people get it.',
     deliveryClass: 'TRANSACTIONAL',
     recipientTarget: 'CUSTOMER',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1429,7 +1426,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'transfer.failed',
     category: 'TRANSFER',
-    description: 'Wallet transfer failed notification to initiating customer.',
+    description: 'A transfer failed.',
     deliveryClass: 'TRANSACTIONAL',
     recipientTarget: 'CUSTOMER',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1447,7 +1444,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'support.ticket.created',
     category: 'SUPPORT',
-    description: 'Support ticket creation confirmation for bound customer/agent.',
+    description: 'We have received their support case.',
     deliveryClass: 'TRANSACTIONAL',
     recipientTarget: 'CUSTOMER_AND_AGENT',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1479,7 +1476,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'support.ticket.status_changed',
     category: 'SUPPORT',
-    description: 'Support ticket status transition notification.',
+    description: 'Their support case has a new status.',
     deliveryClass: 'TRANSACTIONAL',
     recipientTarget: 'CUSTOMER_AND_AGENT',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1527,8 +1524,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'support.ticket.message_added',
     category: 'SUPPORT',
-    description:
-      'Customer-visible reply added to support ticket (internal notes strictly filtered out).',
+    description: 'Support replied to them.',
     deliveryClass: 'TRANSACTIONAL',
     recipientTarget: 'CUSTOMER_AND_AGENT',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1598,8 +1594,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'agent.application.approved',
     category: 'AGENT_LIFECYCLE',
-    description:
-      'Ordinary Agent onboarding application approved (pending Agent phone contact model D-N6).',
+    description: 'An agent application was approved. Not sent yet.',
     deliveryClass: 'INFORMATIONAL',
     recipientTarget: 'AGENT',
     runtimeTriggerState: 'UNWIRED_OUTBOX',
@@ -1615,8 +1610,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'agent.application.rejected',
     category: 'AGENT_LIFECYCLE',
-    description:
-      'Ordinary Agent onboarding application rejected (pending Agent phone contact model D-N6).',
+    description: 'An agent application was refused. Not sent yet.',
     deliveryClass: 'INFORMATIONAL',
     recipientTarget: 'AGENT',
     runtimeTriggerState: 'UNWIRED_OUTBOX',

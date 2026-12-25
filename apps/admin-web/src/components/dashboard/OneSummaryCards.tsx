@@ -1,3 +1,4 @@
+import { NavIcon } from '../../screens/authenticated/NavIcons';
 import React from 'react';
 import { ApiClient } from '../../services/api-client';
 import { useWidgetData } from './useWidgetData';
@@ -18,7 +19,9 @@ function Card({
   return (
     <article className="one-kpi">
       <div className="one-kpi__label">
-        <span aria-hidden="true">{icon}</span>
+        <span aria-hidden="true">
+          <NavIcon name={icon} />
+        </span>
         {label}
       </div>
       <strong>{value}</strong>
@@ -42,7 +45,7 @@ function AgentCard() {
   return (
     <Card
       label="Active agents"
-      icon="♙"
+      icon="agents"
       value={
         loading
           ? 'Loading…'
@@ -77,7 +80,7 @@ function CustomerCard() {
   return (
     <Card
       label="Total customers"
-      icon="♙"
+      icon="servicing"
       value={
         loading
           ? 'Loading…'
@@ -109,7 +112,7 @@ export const OneSummaryCards: React.FC<{
     <section className="one-kpis" aria-label="Transaction summary for the last 7 days">
       <Card
         label="Money moved"
-        icon="◫"
+        icon="finance"
         value={
           loading
             ? 'Loading…'
@@ -123,7 +126,7 @@ export const OneSummaryCards: React.FC<{
       />
       <Card
         label="Completed transactions"
-        icon="⇄"
+        icon="money"
         value={
           loading
             ? 'Loading…'
@@ -140,7 +143,7 @@ export const OneSummaryCards: React.FC<{
       ) : (
         <Card
           label="Active agents"
-          icon="♙"
+          icon="agents"
           value={agentNotConfigured ? 'Not shown' : 'Hidden'}
           caption={agentNotConfigured ? 'Open Agents to see them' : 'Not for your role'}
         />
@@ -148,7 +151,7 @@ export const OneSummaryCards: React.FC<{
       {canCustomers ? (
         <CustomerCard />
       ) : (
-        <Card label="Total customers" icon="♙" value="Hidden" caption="Not for your role" />
+        <Card label="Total customers" icon="servicing" value="Hidden" caption="Not for your role" />
       )}
     </section>
   );

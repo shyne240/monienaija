@@ -1,4 +1,3 @@
-import { humanizeKey } from '../StructuredData';
 import { RecordNumber } from '../RecordNumber';
 import React, { useState } from 'react';
 import { plainWords } from '../../utils/plain-words';
@@ -198,10 +197,7 @@ export const TransactionSummaryWidget: React.FC<{ actions?: React.ReactNode }> =
             profit — no profit/margin figure is computed anywhere in this dashboard because no
             verified cost-accounting source exists in V1 ({data.commissionNote})
           </p>
-          <ScrollRegion
-            label="Dashboard data table"
-            hint="Scroll horizontally to view all columns."
-          >
+          <ScrollRegion label="Dashboard data table" hint="Scroll sideways to see everything.">
             <table style={styles.table}>
               <thead>
                 <tr>
@@ -340,10 +336,10 @@ export const TransactionTrendWidget: React.FC<{ actions?: React.ReactNode }> = (
             <span>{daily[daily.length - 1]?.date}</span>
           </div>
           <details>
-            <summary>View daily trend data</summary>
+            <summary>See each day</summary>
             <ScrollRegion
               label="Daily transaction trend data"
-              hint="Scroll horizontally to view all columns."
+              hint="Scroll sideways to see everything."
             >
               <table style={styles.table}>
                 <thead>
@@ -398,7 +394,7 @@ export const RecentTransactionsWidget: React.FC<{ actions?: React.ReactNode }> =
       actions={actions}
     >
       {rows.length > 0 && (
-        <ScrollRegion label="Dashboard data table" hint="Scroll horizontally to view all columns.">
+        <ScrollRegion label="Dashboard data table" hint="Scroll sideways to see everything.">
           <table style={styles.table}>
             <thead>
               <tr>
@@ -455,7 +451,7 @@ export const LedgerSummaryWidget: React.FC<{ actions?: React.ReactNode }> = ({ a
       actions={actions}
     >
       {rows.length > 0 && (
-        <ScrollRegion label="Dashboard data table" hint="Scroll horizontally to view all columns.">
+        <ScrollRegion label="Dashboard data table" hint="Scroll sideways to see everything.">
           <table style={styles.table}>
             <thead>
               <tr>
@@ -679,7 +675,7 @@ export const AuditTrailWidget: React.FC<{
       }
     >
       {data && data.length > 0 && (
-        <ScrollRegion label="Recent activity" hint="Scroll horizontally to view all columns.">
+        <ScrollRegion label="Recent activity" hint="Scroll sideways to see everything.">
           <table style={{ ...styles.table, minWidth: 720 }}>
             <thead>
               <tr>
@@ -748,7 +744,9 @@ export const GenericDirectWidget: React.FC<{
     if (!parsed) throw new Error('This could not be read.');
     return parsed;
   }, [widgetKey]);
-  const metrics = data?.metrics ? Object.entries(data.metrics) : [];
+  const metrics = data?.metrics
+    ? Object.entries(data.metrics).filter(([key]) => key in HEALTH_WORDS)
+    : [];
   const rows = data?.rows ?? [];
   const isMetrics = widgetKey === 'system-health';
   const columns =
@@ -776,11 +774,7 @@ export const GenericDirectWidget: React.FC<{
           <p style={styles.note}>Checked {formatDate(data.generatedAt)}.</p>
           <div style={styles.kpiRow}>
             {metrics.slice(0, 8).map(([key, value]) => (
-              <KpiTile
-                key={key}
-                label={HEALTH_WORDS[key] ?? humanizeKey(key.replace(/\./g, ' '))}
-                value={value}
-              />
+              <KpiTile key={key} label={HEALTH_WORDS[key] ?? key} value={value} />
             ))}
           </div>
           {metrics.length > 8 && <p style={styles.note}>Showing 8 of {metrics.length} metrics.</p>}
@@ -791,7 +785,7 @@ export const GenericDirectWidget: React.FC<{
           <p style={styles.note}>
             The latest {Math.min(rows.length, 10)} of {data.total ?? rows.length}.
           </p>
-          <ScrollRegion label={`${title} records`} hint="Scroll horizontally to view all columns.">
+          <ScrollRegion label={`${title} records`} hint="Scroll sideways to see everything.">
             <table style={styles.table}>
               <thead>
                 <tr>

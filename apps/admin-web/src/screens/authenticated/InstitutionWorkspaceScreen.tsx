@@ -720,7 +720,7 @@ const LifecycleTab: React.FC<{
         <p className="mn-inst__hint">
           <strong>Financial authority:</strong>{' '}
           {guidance.authority === 'GRANTED'
-            ? 'yes, wallets and agents can belong to it.'
+            ? 'yes. It can have wallets and agents.'
             : 'no, nothing can belong to it yet.'}
         </p>
         {authorityNote ? (
@@ -753,7 +753,7 @@ const LifecycleTab: React.FC<{
         ) : (pending.data ?? []).length === 0 ? (
           <EmptyState title="Nothing is waiting" description="" />
         ) : (
-          <ScrollRegion label="Waiting for approval" hint="Scroll horizontally for all columns.">
+          <ScrollRegion label="Waiting for approval" hint="Scroll sideways to see everything.">
             <table className="mn-inst__table">
               <thead>
                 <tr>
@@ -860,7 +860,7 @@ const LifecycleTab: React.FC<{
           </h2>
           <p className="mn-inst__panel-note">
             Write down the paper you checked. This moves the institution only as far as{' '}
-            <strong>documents sent</strong> and grants no authority.
+            <strong>documents sent</strong>. It allows nothing new.
           </p>
           <form className="mn-inst__grid" onSubmit={submitEvidence}>
             <Field label="Evidence reference" htmlFor="inst-evidence-ref">
@@ -1091,7 +1091,6 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
     'The history could not be loaded.',
   );
 
-
   if (!canRead) {
     return (
       <div className="mn-inst__stack">
@@ -1124,7 +1123,7 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
         ) : (events.data ?? []).length === 0 ? (
           <EmptyState title="Nothing yet" description="" />
         ) : (
-          <ScrollRegion label="History" hint="Scroll horizontally for all columns.">
+          <ScrollRegion label="History" hint="Scroll sideways to see everything.">
             <table className="mn-inst__table">
               <thead>
                 <tr>
@@ -1902,8 +1901,9 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           !limitProfilesState.error &&
           eligibleProfiles.length === 0 && (
             <p role="status">
-              There are no limits for {plainWords(product.trim().toUpperCase())} yet. You cannot send this until there
-              is a set of limits to choose. Make one under Pricing, then Limits.
+              There are no limits for {plainWords(product.trim().toUpperCase())} yet. You cannot
+              send this until there is a set of limits to choose. Make one under Pricing, then
+              Limits.
             </p>
           )}
         {!limitProfilesState.loading &&

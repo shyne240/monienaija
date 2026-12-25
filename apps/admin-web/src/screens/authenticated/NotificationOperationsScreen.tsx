@@ -463,7 +463,7 @@ const NotificationOperationsWorkspace: React.FC<{
                   applied.status && `Status: ${applied.status}`,
                   applied.channel && `Channel: ${applied.channel}`,
                   applied.search && 'Search term applied',
-                  (applied.from || applied.to) && 'Created window applied',
+                  (applied.from || applied.to) && 'Dates chosen',
                 ].filter(Boolean) as string[]
               }
             />

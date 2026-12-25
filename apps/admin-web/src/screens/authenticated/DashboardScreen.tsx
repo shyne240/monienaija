@@ -176,7 +176,7 @@ const DashboardWorkspace: React.FC<DashboardScreenProps> = ({
     <div className="mn-operational mn-dashboard">
       <header className="one-dashboard-header">
         <div>
-          <h1>Welcome back, {plainWords(role)}</h1>
+          <h1>Welcome back</h1>
           <p>Here is what is happening at MonieNaija today.</p>
         </div>
       </header>

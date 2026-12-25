@@ -122,27 +122,27 @@ export const LoginScreen: React.FC = () => {
             <span>
               MonieNaija <em>One</em>
             </span>
-            <small>Financial Operations Console</small>
+            <small>For MonieNaija staff</small>
           </div>
           <div className="one-login-message">
             <span className="one-login-rule" aria-hidden="true" />
             <p className="one-login-lead">
-              A secure, unified workspace
+              One safe place
               <br />
-              for your financial network
+              to run MonieNaija
             </p>
             <ul className="one-login-features">
               <li>
-                <span aria-hidden="true">◇</span>Manage customers &amp; agents
+                <span aria-hidden="true">◇</span>Customers and agents
               </li>
               <li>
-                <span aria-hidden="true">⇄</span>Oversee transactions &amp; operations
+                <span aria-hidden="true">⇄</span>Transactions and money
               </li>
               <li>
-                <span aria-hidden="true">⌑</span>Control risk, compliance &amp; approvals
+                <span aria-hidden="true">⌑</span>Checks and approvals
               </li>
               <li>
-                <span aria-hidden="true">▥</span>Monitor performance &amp; growth
+                <span aria-hidden="true">▥</span>Daily figures
               </li>
             </ul>
           </div>

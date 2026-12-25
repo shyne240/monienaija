@@ -512,10 +512,7 @@ const DashboardSettingsWorkspace: React.FC<{
               </button>
             </div>
           ))}
-        <ScrollRegion
-          label="Role dashboard assignments"
-          hint="Scroll horizontally to view all assignment controls."
-        >
+        <ScrollRegion label="Role dashboard assignments" hint="Scroll sideways to see everything.">
           <div style={styles.assignmentTableWrap}>
             <table style={styles.table}>
               <thead>

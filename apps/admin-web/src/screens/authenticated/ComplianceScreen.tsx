@@ -1224,7 +1224,7 @@ const ComplianceWorkspace: React.FC<
                 <>
                   <ScrollRegion
                     label="Operational KYC queue"
-                    hint="Scroll horizontally to see all columns."
+                    hint="Scroll sideways to see everything."
                   >
                     <table className="compliance-workspace__table">
                       <thead>
@@ -1363,10 +1363,7 @@ const ComplianceWorkspace: React.FC<
                 />
               ) : null}
               {reviewQueue.length > 0 && !reviewQueueError ? (
-                <ScrollRegion
-                  label="KYC review queue"
-                  hint="Scroll horizontally to see all columns."
-                >
+                <ScrollRegion label="KYC review queue" hint="Scroll sideways to see everything.">
                   <table className="compliance-workspace__table">
                     <thead>
                       <tr>
@@ -1698,7 +1695,7 @@ const ComplianceWorkspace: React.FC<
               <>
                 <ScrollRegion
                   label="Compliance case queue"
-                  hint="Scroll horizontally to see all columns."
+                  hint="Scroll sideways to see everything."
                 >
                   <table className="compliance-workspace__table">
                     <thead>
@@ -2373,7 +2370,7 @@ const ComplianceWorkspace: React.FC<
               </p>
             )}
             {!loading && !error && visibleCases.length > 0 ? (
-              <ScrollRegion label="Compliance cases" hint="Scroll horizontally to see all columns.">
+              <ScrollRegion label="Compliance cases" hint="Scroll sideways to see everything.">
                 <table className="compliance-workspace__table">
                   <thead>
                     <tr>

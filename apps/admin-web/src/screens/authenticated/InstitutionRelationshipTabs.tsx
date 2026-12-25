@@ -238,11 +238,9 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
 
   return (
     <div className="mn-inst__stack">
-      <Alert tone="info" title="Three relationships are distinct">
-        An <strong>Linking an agent here</strong> lets this institution see and manage that agent.
-        An <strong>group head</strong> is a different thing: it only joins agents under one group
-        head. An agent with neither is <strong>independent</strong>. The directory below reports the
-        relationship; it never infers one.
+      <Alert tone="info" title="How agents are linked">
+        Linking an agent here lets this institution see and manage that agent. A group head is
+        different: they only look after agents under them. An agent can have neither.
       </Alert>
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-affiliations">
@@ -270,7 +268,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         ) : (
           <ScrollRegion
             label="Agents at this institution"
-            hint="Scroll horizontally for all columns."
+            hint="Scroll sideways to see everything."
           >
             <table className="mn-inst__table">
               <thead>
@@ -361,10 +359,10 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
       <section className="mn-inst__panel" aria-labelledby="mn-inst-directory">
         <div className="mn-inst__list-head">
           <h2 id="mn-inst-directory" className="mn-inst__panel-title">
-            Agent directory (platform)
+            All agents
           </h2>
           <div className="mn-inst__filters">
-            <Field label="Directory view" htmlFor="inst-directory-mode" layout="inline">
+            <Field label="Show" htmlFor="inst-directory-mode" layout="inline">
               <select
                 id="inst-directory-mode"
                 className="mn-input"
@@ -375,7 +373,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 <option value="UNAFFILIATED">Not linked to any institution</option>
               </select>
             </Field>
-            <Field label="Search agent reference" htmlFor="inst-directory-search" layout="inline">
+            <Field label="Agent code" htmlFor="inst-directory-search" layout="inline">
               <input
                 id="inst-directory-search"
                 className="mn-input"
@@ -404,7 +402,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         ) : directory.loading && !directory.data ? (
           <LoadingState label="Loading directory…" rows={3} />
         ) : (
-          <ScrollRegion label="Agent directory" hint="Scroll horizontally for all columns.">
+          <ScrollRegion label="Agent directory" hint="Scroll sideways to see everything.">
             <table className="mn-inst__table">
               <thead>
                 <tr>
@@ -746,9 +744,8 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
   return (
     <div className="mn-inst__stack">
       <Alert tone="info" title="Who can work on this institution">
-        Institution assignments are an <strong>only for this institution</strong>. Adding someone
-        here never gives them a new permission. Only these can add or remove people:{' '}
-        <code>the owner</code>.
+        Adding someone here lets them work on this institution. It never gives them a new
+        permission.
       </Alert>
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-workforce-list">
@@ -1781,7 +1778,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
             description="This institution has no accounts yet. You can open one here."
           />
         ) : (
-          <ScrollRegion label="Institution accounts" hint="Scroll horizontally for all columns.">
+          <ScrollRegion label="Institution accounts" hint="Scroll sideways to see everything.">
             <table className="mn-inst__table">
               <thead>
                 <tr>
@@ -1943,7 +1940,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
         ) : (
           <ScrollRegion
             label="Wallets at this institution"
-            hint="Scroll horizontally for all columns."
+            hint="Scroll sideways to see everything."
           >
             <table className="mn-inst__table">
               <thead>
@@ -2077,9 +2074,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
             </Button>
           </div>
         ) : (
-          <p className="mn-inst__hint">
-            Your role cannot put this into use.
-          </p>
+          <p className="mn-inst__hint">Your role cannot put this into use.</p>
         )}
       </section>
 
@@ -2111,7 +2106,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
           ) : (
             <ScrollRegion
               label="Accounts without an institution"
-              hint="Scroll horizontally for all columns."
+              hint="Scroll sideways to see everything."
             >
               <table className="mn-inst__table">
                 <thead>

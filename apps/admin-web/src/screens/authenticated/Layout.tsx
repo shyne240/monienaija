@@ -132,6 +132,8 @@ export const Layout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
+  // Each menu press is a fresh visit, so pressing the page you are on takes you back to its list.
+  const [visit, setVisit] = useState(0);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
@@ -672,6 +674,7 @@ export const Layout: React.FC = () => {
     // to any other view) drops it, while the hand-off's own navigation INTO roleGovernance keeps it.
     if (canonicalAdminView(view) !== 'roleGovernance') setRoleTargetPrincipalId('');
     setCurrentView(view);
+    setVisit((count) => count + 1);
     // Customer context belongs only to the destination explicitly selected from Customer 360°.
     // Clear it on every ordinary navigation so stale IDs cannot leak into unrelated screens.
     setNavContext(context ? { ...context } : {});
@@ -1467,7 +1470,7 @@ export const Layout: React.FC = () => {
         ref={contentRef}
         tabIndex={-1}
       >
-        {renderContent()}
+        <React.Fragment key={visit}>{renderContent()}</React.Fragment>
       </div>
 
       {pendingLeave && (

@@ -118,7 +118,7 @@ export function describeEvidence(
     return {
       code: 'UNAVAILABLE',
       tone: 'blocked',
-      headline: 'Address evidence could not be loaded.',
+      headline: 'Proof of address could not be loaded.',
       nextStep: 'Refresh this customer before you go on.',
       auditRef: null,
     };
@@ -154,7 +154,7 @@ export function describeEvidence(
     return {
       code: 'VERIFIED',
       tone: 'ready',
-      headline: `Address evidence: verified${completed}.`,
+      headline: `Proof of address: verified${completed}.`,
       nextStep,
       auditRef: auditParts.length > 0 ? auditParts.join(' · ') : null,
     };
@@ -186,7 +186,7 @@ export function describeEvidence(
     return {
       code: 'NO_EVIDENCE',
       tone: 'attention',
-      headline: 'Address evidence: none recorded for this customer.',
+      headline: 'Proof of address: none recorded for this customer.',
       nextStep:
         'A reviewer should submit an address verification, then request the Tier 3 upgrade.',
       auditRef: null,
@@ -204,8 +204,8 @@ export function describeEvidence(
       code: 'EXPIRED',
       tone: 'attention',
       headline: hasValidExpiry
-        ? `Address evidence: expired on ${formatWhen(evidence.expiresAt)}.`
-        : 'Address evidence: no expiry recorded, so it cannot be relied on.',
+        ? `Proof of address: expired on ${formatWhen(evidence.expiresAt)}.`
+        : 'Proof of address: no expiry recorded, so it cannot be relied on.',
       nextStep:
         'A reviewer must collect current address evidence before the Tier 3 upgrade can be requested or approved.',
       auditRef: null,
@@ -216,7 +216,7 @@ export function describeEvidence(
     return {
       code: 'PENDING',
       tone: 'attention',
-      headline: `Address evidence: awaiting the provider's answer${completed}.`,
+      headline: `Proof of address: awaiting the provider's answer${completed}.`,
       nextStep:
         'The provider has not confirmed the address yet. A reviewer must collect confirmed evidence before requesting the upgrade.',
       auditRef: null,
@@ -226,7 +226,7 @@ export function describeEvidence(
   return {
     code: 'UNUSABLE',
     tone: 'attention',
-    headline: `Address evidence: the provider could not confirm the address${completed}.`,
+    headline: `Proof of address: the provider could not confirm the address${completed}.`,
     nextStep:
       'A reviewer must collect verified address evidence, or ask the customer to correct their address, before requesting the upgrade.',
     auditRef: null,

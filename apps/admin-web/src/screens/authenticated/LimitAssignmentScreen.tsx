@@ -1064,7 +1064,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
           ) : assignments.length === 0 ? (
             <div style={empty}>Nobody has been given a limit yet.</div>
           ) : (
-            <ScrollRegion label="Limit assignments" hint="Scroll horizontally to see all columns.">
+            <ScrollRegion label="Limit assignments" hint="Scroll sideways to see everything.">
               <table className="mn-data-table limit-redesign__table" style={table}>
                 <thead>
                   <tr>

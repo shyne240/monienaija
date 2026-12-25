@@ -11,8 +11,8 @@ import type { DirectoryCustomer } from './Customer360Workspace';
  *
  * A DRAFT customer gets the frame's own overview cards: a **Saved profile** card that says what is
  * actually stored (profile, address as data only, phone ownership, identity metadata), a
- * **Wallet & operating decision** aside that states no wallet / no balance / no financial approval
- * and the amber "No automatic activation" note, and an **Activity** card that says there is no
+ * **Wallet** aside that states no wallet / no balance / no financial approval
+ * and the amber "The account does not open by itself" note, and an **Activity** card that says there is no
  * recorded financial activity rather than inheriting an Active customer's transactions.
  *
  * Every value comes from the existing, individually scoped read endpoints — nothing is inferred
@@ -102,7 +102,7 @@ export interface CustomerDraftOverviewCardsProps {
   /** True when a restriction or lifecycle state refuses the customer without a decision row. */
   operatingRefusal: boolean;
   /**
-   * The outcome of the workspace's transaction read. "No recorded financial activity" is shown
+   * The outcome of the workspace's transaction read. "No activity yet" is shown
    * ONLY for a successful authoritative empty read (`empty`); a loading, restricted, failed or
    * unavailable read is reported as such and never implies there is no activity.
    */
@@ -113,7 +113,7 @@ export interface CustomerDraftOverviewCardsProps {
     | { state: 'unavailable' }
     | { state: 'empty' }
     | { state: 'nonEmpty'; rowCount: number; total: number | null };
-  /** Continue the saved registration in the Personal information & contact tab. */
+  /** Continue the saved registration in the Details and contact tab. */
   onContinueContact: () => void;
 }
 
@@ -298,7 +298,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
       : addressList === null
         ? 'Could not be verified'
         : addressList.length > 0
-          ? 'Saved as data only'
+          ? 'Saved, not checked'
           : 'Not recorded';
 
   const identityStatus = !canViewIdentity
@@ -330,7 +330,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
         ? text(eligibilityStatus)
         : operatingRefusal
           ? 'Restricted'
-          : 'No financial approval';
+          : 'Not yet';
 
   const transactionVerified =
     transactionRead.state === 'nonEmpty'
@@ -376,33 +376,31 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
               <dd>{plainWords(addressStatus)}</dd>
             </div>
             <div>
-              <dt>Phone ownership</dt>
+              <dt>Phone</dt>
               <dd>{phoneOwnership}</dd>
             </div>
             <div>
-              <dt>Identity metadata</dt>
+              <dt>ID document</dt>
               <dd>{plainWords(identityStatus)}</dd>
             </div>
           </dl>
           <div className="cm-actions-row cm-draft-saved-actions">
-            <span className="cm-muted">
-              Saved draft — continuing does not imply activation or financial eligibility.
-            </span>
+            <span className="cm-muted">Saved, but not finished. The account is not open yet.</span>
             <button
               type="button"
               className="cm-button cm-button-secondary"
               onClick={onContinueContact}
             >
-              Continue contact step
+              Continue registration
             </button>
           </div>
         </article>
 
-        <aside className="cm-card cm-draft-wallet-aside" aria-label="Wallet & operating decision">
+        <aside className="cm-card cm-draft-wallet-aside" aria-label="Wallet">
           <div className="cm-card-heading">
             <div>
               <p className="cm-eyebrow">DRAFT CONTEXT</p>
-              <h2>Wallet &amp; operating decision</h2>
+              <h2>Wallet</h2>
             </div>
           </div>
           <dl className="cm-detail-grid">
@@ -419,10 +417,13 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
               <dd>{eligibilityCopy}</dd>
             </div>
           </dl>
-          <p className="cm-draft-activation-note" role="note" aria-label="No automatic activation">
-            <strong>No automatic activation</strong>
-            Complete the real registration, assessment and eligibility steps before operational
-            access.
+          <p
+            className="cm-draft-activation-note"
+            role="note"
+            aria-label="The account does not open by itself"
+          >
+            <strong>The account does not open by itself</strong>
+            Finish the registration and checks before the account can open.
           </p>
         </aside>
       </div>
@@ -468,8 +469,8 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
               exist for this record. Open the Activity tab to review them.
             </p>
           ) : (
-            <p className="cm-policy-note" role="note" aria-label="No recorded financial activity">
-              <strong>No recorded financial activity</strong>
+            <p className="cm-policy-note" role="note" aria-label="No activity yet">
+              <strong>No activity yet</strong>
               No transactions yet.
             </p>
           )}

@@ -685,7 +685,7 @@ const PHONE_REFUSAL_PATTERN = /verified primary phone|verified phone|phone/i;
  */
 function activationRefusalMessage(status: number | undefined, message: string): string | null {
   if (status === 400 && PHONE_REFUSAL_PATTERN.test(message)) {
-    return 'This customer was not activated. Activation needs one verified primary phone number, and this customer does not have one yet. Next action: open Personal information & contact, send the one-time code to the primary phone and verify it, then activate again from this screen. Nothing was changed — the customer is still DRAFT.';
+    return 'This customer was not activated. Activation needs one verified primary phone number, and this customer does not have one yet. Next action: open Details and contact, send the one-time code to the primary phone and verify it, then activate again from this screen. Nothing was changed — the customer is still DRAFT.';
   }
   if (status === 400) {
     return 'The account was not opened, because this status cannot be changed that way. Check the status above. Nothing changed.';
@@ -1307,7 +1307,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
   const nextActionLabel = (review: RegistrationReview | null): string => {
     if (!review) return 'Review account';
     if (review.requirements.some((requirement) => requirement.state !== 'MET')) {
-      return 'Review registration requirements';
+      return 'Finish the registration';
     }
     return review.activatable ? 'See institution link' : 'No action pending';
   };
@@ -1538,7 +1538,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           aria-controls="customer-personal-panel"
           onClick={() => requestTab('personal')}
         >
-          Personal information & contact
+          Details and contact
         </button>
         <button
           id="customer-proof-address-tab"
@@ -1551,7 +1551,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           aria-controls="customer-proof-address-panel"
           onClick={() => requestTab('proof')}
         >
-          Address evidence
+          Proof of address
         </button>
         <button
           id="customer-wallets-tab"
@@ -1753,9 +1753,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
         >
           {customer.status === 'DRAFT' && (
             <p className="cm-policy-note" role="note" aria-label="Saved registration draft">
-              <strong>Saved draft.</strong> This customer record exists as a DRAFT. Continuing the
-              saved registration does not imply activation, wallet creation or financial eligibility
-              — the real assessment and eligibility steps still have to be completed.
+              <strong>Saved draft.</strong> This registration is not finished. Finish the steps
+              below before the account can open.
             </p>
           )}
           {/* C02 — identity, account state, eligibility and servicing stay distinct. */}
@@ -1806,7 +1805,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                       : !transactionsAvailable
                         ? { state: 'failed' }
                         : {
-                            // "No recorded financial activity" requires a SUCCESSFUL authoritative
+                            // "No activity yet" requires a SUCCESSFUL authoritative
                             // empty read: an array with a numeric pagination.total of 0. An empty
                             // array alone (no total) proves nothing either way.
                             state:
@@ -1828,9 +1827,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           )}
 
           {customer.status === 'DRAFT' && (
-            <h2 className="cm-draft-detail-heading">
-              Registration record and activation requirements
-            </h2>
+            <h2 className="cm-draft-detail-heading">Registration and what is still needed</h2>
           )}
 
           {/* M01 — the approved mobile (390px) composition, rendered only below 720px. */}
@@ -2340,7 +2337,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   )}
                 </article>
 
-                {/* C02 cross-link from the readiness card into the Address evidence tab. */}
+                {/* C02 cross-link from the readiness card into the Proof of address tab. */}
                 <div className="cm-inline-action">
                   <button
                     className="cm-button cm-button-secondary"
@@ -2401,12 +2398,12 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 <div className="cm-card-heading">
                   <div>
                     <p className="cm-eyebrow">KYC</p>
-                    <h2>Verification summary</h2>
+                    <h2>KYC</h2>
                   </div>
                 </div>
                 <p className="cm-large-value">{plainWords(customer.kycLevel)}</p>
                 <p className="cm-supporting-text">
-                  Current KYC state: <strong>{plainWords(customer.kycStatus)}</strong>
+                  KYC now: <strong>{plainWords(customer.kycStatus)}</strong>
                 </p>
                 {!hasFunction('kyc.view') && (
                   <p className="cm-muted">

@@ -53,6 +53,7 @@ function formatScalar(key: string, value: string | number | boolean | null | und
     const date = new Date(value);
     if (!Number.isNaN(date.getTime())) return lagosDateTime(date);
   }
+  if (/local-admin-credential:/.test(value)) return 'Staff member';
   return shortReference(plainWords(value));
 }
 
@@ -152,7 +153,7 @@ export function StructuredRecordTable({
   if (rows.length === 0) return <p style={styles.empty}>{emptyMessage}</p>;
 
   return (
-    <ScrollRegion label="Records table" hint="Scroll horizontally to see all columns.">
+    <ScrollRegion label="Records table" hint="Scroll sideways to see everything.">
       <div style={wrapStyle}>
         <table className="mn-data-table" style={styles.table}>
           <thead>

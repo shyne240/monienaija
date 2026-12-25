@@ -403,7 +403,7 @@ const FraudWorkspace: React.FC<
           <div className="compliance-workspace__state">Choose a customer above.</div>
         )}
         {!loading && !error && cases.length > 0 ? (
-          <ScrollRegion label="Fraud cases" hint="Scroll horizontally to see all columns.">
+          <ScrollRegion label="Fraud cases" hint="Scroll sideways to see everything.">
             <table className="compliance-workspace__table">
               <thead>
                 <tr>
@@ -719,7 +719,7 @@ const FraudWorkspace: React.FC<
           )}
           {queueCases.length > 0 && !queueError && (
             <>
-              <ScrollRegion label="FRAUD case queue" hint="Scroll horizontally to see all columns.">
+              <ScrollRegion label="FRAUD case queue" hint="Scroll sideways to see everything.">
                 <table className="compliance-workspace__table">
                   <thead>
                     <tr>

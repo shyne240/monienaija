@@ -1,3 +1,4 @@
+import { NavIcon } from '../../screens/authenticated/NavIcons';
 import React from 'react';
 import { ApiClient } from '../../services/api-client';
 import { useWidgetData } from './useWidgetData';
@@ -24,7 +25,9 @@ function KycItems({ onNavigate }: { onNavigate: Props['onNavigate'] }) {
   }, []);
   return (
     <div className="one-action-item">
-      <span aria-hidden="true">◇</span>
+      <span aria-hidden="true">
+        <NavIcon name="compliance" />
+      </span>
       <button type="button" onClick={() => onNavigate('kycQueue')}>
         KYC reviews
       </button>
@@ -61,7 +64,9 @@ function SupportItems({ onNavigate }: { onNavigate: Props['onNavigate'] }) {
   }, []);
   return (
     <div className="one-action-item">
-      <span aria-hidden="true">♧</span>
+      <span aria-hidden="true">
+        <NavIcon name="support" />
+      </span>
       <button type="button" onClick={() => onNavigate('support')}>
         Support cases
       </button>
@@ -80,7 +85,9 @@ function ApprovalsItems({ onNavigate }: { onNavigate: Props['onNavigate'] }) {
   }, []);
   return (
     <div className="one-action-item" data-testid="action-item-approvals">
-      <span aria-hidden="true">⇄</span>
+      <span aria-hidden="true">
+        <NavIcon name="decide" />
+      </span>
       <button type="button" onClick={() => onNavigate('approvalsInbox')}>
         Approvals
       </button>
@@ -107,7 +114,9 @@ export const ActionItems: React.FC<Props> = ({
     {canApprovals && <ApprovalsItems onNavigate={onNavigate} />}
     {onAgents && canAgentNetwork && (
       <div className="one-action-item">
-        <span aria-hidden="true">♙</span>
+        <span aria-hidden="true">
+          <NavIcon name="agents" />
+        </span>
         <button type="button" onClick={() => onAgents()}>
           Agents
         </button>
@@ -116,7 +125,9 @@ export const ActionItems: React.FC<Props> = ({
     )}
     {onAgents && canAgentOnboarding && (
       <div className="one-action-item">
-        <span aria-hidden="true">♙</span>
+        <span aria-hidden="true">
+          <NavIcon name="agents" />
+        </span>
         <button type="button" onClick={() => onAgents({ openApplications: true })}>
           Agent applications
         </button>

@@ -86,7 +86,7 @@ export const FILTERS: Readonly<Record<string, readonly Filter[]>> = {
   ],
 };
 
-export const WINDOW_STATES = ['In window', 'Scheduled', 'Ended', 'Window unavailable'] as const;
+export const WINDOW_STATES = ['In use', 'Scheduled', 'Ended', 'Dates missing'] as const;
 /**
  * Combined eligibility meaning. The stored active flag and the date window are separate facts.
  * Flag and dates establish only that a rule is eligible in time. They do not show that it was
@@ -97,7 +97,7 @@ export function operationalStatus(row: DataRecord, at: number): string {
   if (row.isActive === false) return 'Not applied: flag off';
   if (row.isActive !== true) return 'Not applied: active flag unavailable';
   switch (windowState(row, at)) {
-    case 'In window':
+    case 'In use':
       return 'Active and in date window';
     case 'Scheduled':
       return 'Not applied yet: starts later';
@@ -117,9 +117,9 @@ export function windowState(row: DataRecord, at: number): (typeof WINDOW_STATES)
         ? Date.parse(row.effectiveTo)
         : NaN;
   if (!Number.isFinite(at) || !Number.isFinite(from) || Number.isNaN(to) || to <= from)
-    return 'Window unavailable';
+    return 'Dates missing';
   if (at < from) return 'Scheduled';
-  return at >= to ? 'Ended' : 'In window';
+  return at >= to ? 'Ended' : 'In use';
 }
 
 const AUDIT = ['version', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'];
@@ -212,7 +212,7 @@ function assignmentIsValid(row: DataRecord) {
     !Number.isSafeInteger(row.version) ||
     (row.version as number) < 1 ||
     typeof row.isActive !== 'boolean' ||
-    windowState(row, 0) === 'Window unavailable'
+    windowState(row, 0) === 'Dates missing'
   )
     return false;
   if (subjectType === 'GLOBAL') return subjectId === null && segmentCode === null;
@@ -338,6 +338,9 @@ export function registryRows(rows: DataRecord[], endpoint: string): DataRecord[]
     const projected = Object.fromEntries(
       fields.filter((key) => scalar(row[key])).map((key) => [key, row[key]]),
     );
+    // Fees that change with the amount carry their ranges; the server has already checked them.
+    if (endpoint === '/internal/fee-rules' && Array.isArray(row.amountBands))
+      projected.amountBands = row.amountBands;
     if (fields.includes('tiers') && row.tiers !== undefined && row.tiers !== null) {
       if (!Array.isArray(row.tiers)) return null;
       const tiers: DataRecord[] = [];

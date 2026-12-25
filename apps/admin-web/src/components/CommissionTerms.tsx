@@ -1,3 +1,4 @@
+import { formatFinancialAmount } from '../utils/financial-display';
 import React from 'react';
 import { FeeClocks } from './FeeTerms';
 import {
@@ -18,7 +19,7 @@ export function commissionAmount(value: unknown, currency: unknown) {
   try {
     const raw = integerInput(typeof value === 'number' ? value : String(value));
     return currency === 'NGN'
-      ? `₦${minorToNairaInput(raw)}`
+      ? formatFinancialAmount(raw, 'NGN')
       : `${raw} kobo${currency ? ' · ' + String(currency) : ''}`;
   } catch {
     return 'Amount is not correct';

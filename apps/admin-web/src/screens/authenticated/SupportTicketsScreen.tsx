@@ -1253,10 +1253,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             description="Nothing matches this search. Clear it to see every case."
           />
         ) : (
-          <ScrollRegion
-            label="Support tickets"
-            hint="Scroll horizontally to see all ticket columns."
-          >
+          <ScrollRegion label="Support tickets" hint="Scroll sideways to see everything.">
             <table className="mn-data-table" style={table}>
               <thead>
                 <tr>

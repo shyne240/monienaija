@@ -4091,14 +4091,15 @@ const NotificationManagementWorkspace: React.FC<{
                         </div>
                         <div></div>
                         <div>
-                          <strong>Sender Identity Mode:</strong>{' '}
+                          <strong>Sender name:</strong>{' '}
                           {providerStatus.sms.senderIdentitySummary || 'Set on your Robase account'}
                         </div>
                         <div>
                           <strong>Delivery proof:</strong>{' '}
-                          {String(providerStatus.sms.deliveryReceiptTracking) === 'ACCEPTED_BY_PROVIDER_ONLY'
- ? 'We only know that the company accepted it'
- : plainWords(String(providerStatus.sms.deliveryReceiptTracking))}
+                          {String(providerStatus.sms.deliveryReceiptTracking) ===
+                          'ACCEPTED_BY_PROVIDER_ONLY'
+                            ? 'We only know that the company accepted it'
+                            : plainWords(String(providerStatus.sms.deliveryReceiptTracking))}
                         </div>
                       </div>
                     ) : (
@@ -4171,8 +4172,8 @@ const NotificationManagementWorkspace: React.FC<{
                           {plainWords(providerStatus.email.domainVerificationStatus)}
                         </div>
                         <div>
-                          Customers can switch off emails that are not about security;
-                          security-critical events can bypass them.
+                          Customers can switch off emails that are not about security; security
+                          messages are always sent.
                         </div>
                       </div>
                     ) : (
@@ -4244,12 +4245,12 @@ const NotificationManagementWorkspace: React.FC<{
                         )}
                       </div>
                       <div>
-                        <strong>SMS Retry Policy:</strong>{' '}
+                        <strong>If an SMS fails:</strong>{' '}
                         {providerStatus
                           ? providerStatus.projectionScope === 'MINIMAL' ||
                             providerStatus.worker.redacted
                             ? 'Hidden for your role'
-                            : `Max ${providerStatus.worker.smsRetryMaxAttempts} attempts · Base ${providerStatus.worker.smsRetryBaseDelaySeconds}s exponential backoff`
+                            : `We try up to ${providerStatus.worker.smsRetryMaxAttempts} times`
                           : 'Unavailable'}
                       </div>
                       <div>
@@ -4849,7 +4850,9 @@ const NotificationManagementWorkspace: React.FC<{
                         Showing: {plainWords(appliedFilters.status) || 'All statuses'} ·{' '}
                         {plainWords(appliedFilters.channel) || 'All channels'} ·{' '}
                         {plainWords(appliedFilters.recipientType) || 'Everyone'}
-                        {appliedFilters.eventType ? ` · ${plainWords(appliedFilters.eventType)}` : ''}
+                        {appliedFilters.eventType
+                          ? ` · ${plainWords(appliedFilters.eventType)}`
+                          : ''}
                         {appliedFilters.recipientId ? ` · ${appliedFilters.recipientId}` : ''}
                       </p>
                       {deliveryLoading ? (

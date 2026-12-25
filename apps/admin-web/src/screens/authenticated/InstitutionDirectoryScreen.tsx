@@ -75,7 +75,7 @@ export function institutionLifecycleGuidance(status: InstitutionStatus): {
     case 'APPROVED':
       return {
         authority: 'GRANTED',
-        summary: 'Approved. The institution holds operational authority.',
+        summary: 'This institution can operate.',
         nextAction:
           'You can now link agents, customers and wallets. Stopping it also needs approval.',
       };
@@ -590,7 +590,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
             }
           />
         ) : loadError && rows === null ? null : (
-          <ScrollRegion label="Institutions table" hint="Scroll horizontally for all columns.">
+          <ScrollRegion label="Institutions table" hint="Scroll sideways to see everything.">
             <table className="mn-inst__table">
               <thead>
                 <tr>

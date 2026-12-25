@@ -1081,7 +1081,7 @@ const LedgerWorkspace: React.FC<{
         <p className="mn-ledger__eyebrow">SEARCH</p>
         <h2 style={styles.sectionTitle}>Find an entry</h2>
         <p className="mn-ledger__hint">
-          Type the MN reference from the transaction, or leave it empty to see the latest entries.
+          Type the reference from the transaction, or leave it empty to see the latest entries.
         </p>
         <form onSubmit={handleRecordSearch} style={styles.recordSearchForm}>
           <div style={styles.inputGroup}>

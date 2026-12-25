@@ -106,12 +106,7 @@ interface CustomerRegistrationWizardProps {
   onGuardChange?: (guarded: boolean, busy: boolean) => void;
 }
 
-const STEPS = [
-  'Customer details',
-  'Contact & verification',
-  'Residential address',
-  'Identity documents',
-];
+const STEPS = ['Customer details', 'Phone and email', 'Home address', 'ID documents'];
 
 function supportsIdentityDates(type: IdentityType): boolean {
   return type !== 'NIN' && type !== 'BVN';
@@ -966,9 +961,7 @@ const CustomerRegistrationWorkspace = forwardRef<
     if (!anyAddressField) {
       setFieldErrors({});
       setStep(3);
-      setNotice(
-        'Residential address skipped. You can continue the draft later from Customer 360°.',
-      );
+      setNotice('Home address skipped. You can continue the draft later from Customer 360°.');
       setError(null);
       return;
     }
@@ -1272,7 +1265,7 @@ const CustomerRegistrationWorkspace = forwardRef<
         ? `${unsavedCount} unsaved document entr${unsavedCount === 1 ? 'y was' : 'ies were'} not sent. You can return to review them.`
         : identityDocuments.some((item) => item.saved)
           ? 'No additional identity documents were added.'
-          : 'Identity documents skipped. You can add them later from Customer 360° if authorized.',
+          : 'ID documents skipped. You can add them later from Customer 360° if authorized.',
     );
     setStep(4);
   };
@@ -1442,9 +1435,7 @@ const CustomerRegistrationWorkspace = forwardRef<
             )}
           </div>
           <p className="cm-form-help">
-            Customer reference is generated automatically. Individual display and legal names are
-            generated from the structured name fields; business registration uses the business name.
-            Date of birth is optional and must be a real calendar date.
+            The customer number is made for you. Date of birth is optional.
           </p>
           <div className="cm-actions-row">
             <button className="cm-button cm-button-primary" type="submit" disabled={isSaving}>
@@ -1811,8 +1802,8 @@ const CustomerRegistrationWorkspace = forwardRef<
       return (
         <div className="cm-wizard-form">
           <p className="cm-form-help">
-            Identity documents are optional and save independently. NIN and BVN do not use issue or
-            expiry dates; other document dates are optional.
+            ID documents are optional and save independently. NIN and BVN do not use issue or expiry
+            dates; other document dates are optional.
           </p>
           <p className="cm-policy-note" role="note" aria-label="No provider result invented">
             <strong>No provider result invented.</strong> Saving these details does not approve
@@ -2123,7 +2114,7 @@ const CustomerRegistrationWorkspace = forwardRef<
             </dd>
           </div>
           <div>
-            <dt>Phone ownership</dt>
+            <dt>Phone</dt>
             <dd>
               {draftReview.status === 'ready'
                 ? requirementCopy(draftReview.review, 'phone_verified')
@@ -2140,7 +2131,7 @@ const CustomerRegistrationWorkspace = forwardRef<
             <dt>Address</dt>
             <dd>
               {savedDraftRowState(Boolean(address), addressDraft, savedAddressDraft) === 'saved'
-                ? 'Saved as data only'
+                ? 'Saved, not checked'
                 : savedDraftRowState(Boolean(address), addressDraft, savedAddressDraft) === 'edited'
                   ? 'Edits not saved'
                   : 'Not recorded'}
@@ -2202,7 +2193,7 @@ const CustomerRegistrationWorkspace = forwardRef<
             <dd>{address ? 'Saved as primary' : 'Not recorded'}</dd>
           </div>
           <div>
-            <dt>Identity documents</dt>
+            <dt>ID documents</dt>
             <dd>
               {canManageIdentity
                 ? identityDocuments.filter((item) => item.saved).length
@@ -2268,7 +2259,7 @@ const CustomerRegistrationWorkspace = forwardRef<
           </h2>
           <p>
             {step < 4
-              ? 'Save each step explicitly. Leaving a step does not silently save edited fields.'
+              ? 'Press Save on each step. Leaving a step does not save it.'
               : 'The customer record exists. Registration completion is not financial activation.'}
           </p>
         </div>
@@ -2298,7 +2289,7 @@ const CustomerRegistrationWorkspace = forwardRef<
         </div>
       </div>
       <ol className="cm-wizard-stepper" aria-label="Registration progress">
-        {[...STEPS, 'Registration summary'].map((label, index) => (
+        {[...STEPS, 'Check and finish'].map((label, index) => (
           <li
             key={label}
             className={index === step ? 'is-active' : index < step ? 'is-visited' : ''}
@@ -2447,40 +2438,37 @@ const CustomerRegistrationWorkspace = forwardRef<
           </div>
         </div>
       )}
-      {/* C10 — Draft context aside sits beside the step form, as in the approved frame. */}
+      {/* C10 — What is saved so far aside sits beside the step form, as in the approved frame. */}
       <div className="cm-wizard-split">
-        <aside className="cm-card cm-draft-context" aria-label="Draft context">
-          <h3>Draft context</h3>
+        <aside className="cm-card cm-draft-context" aria-label="What is saved so far">
+          <h3>What is saved so far</h3>
           <dl className="cm-detail-grid">
             <div>
               <dt>Customer</dt>
               <dd>
                 {customer
                   ? `${displayName || derivedDisplayName || 'Customer'} · ${customer.reference}`
-                  : displayName || derivedDisplayName || 'Not yet named'}
+                  : displayName || derivedDisplayName || 'No name yet'}
               </dd>
             </div>
             <div>
-              <dt>Record state</dt>
+              <dt>Status</dt>
               <dd>{customer ? 'Draft' : 'Not created yet'}</dd>
             </div>
             <div>
-              <dt>Saved through</dt>
+              <dt>Last step saved</dt>
               <dd>
                 {customer
-                  ? [
-                      'Customer details',
-                      'Contact & verification',
-                      'Residential address',
-                      'Identity metadata',
-                    ][Math.min(step, 3)]
+                  ? ['Customer details', 'Phone and email', 'Home address', 'ID document'][
+                      Math.min(step, 3)
+                    ]
                   : 'Not created yet'}
               </dd>
             </div>
           </dl>
           <p className="cm-policy-note" role="note">
-            <strong>Resume the saved record.</strong> If a request is uncertain, reopen its existing
-            draft before creating another.
+            <strong>Not sure it was saved?</strong> If you are not sure something was saved, look
+            for the customer before you start again.
           </p>
         </aside>
         <fieldset

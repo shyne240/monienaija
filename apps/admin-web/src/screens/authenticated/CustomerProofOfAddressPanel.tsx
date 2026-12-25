@@ -1253,7 +1253,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
 
             <dl className="cm-poa-summary">
               <div>
-                <dt>Residential address</dt>
+                <dt>Home address</dt>
                 <dd>
                   {!canViewAddress
                     ? 'Restricted — address permission required'
@@ -1331,7 +1331,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                       <span id="cm-poa-upload-heading">
                         {replacementTarget
                           ? `Upload replacement for revision ${replacementTarget.revisionNumber}`
-                          : 'Add Proof of Address evidence'}
+                          : 'Add Proof of Proof of address'}
                       </span>
                       <span>Maximum file size: {formatBytes(maxUploadBytes)}</span>
                     </div>
@@ -1697,7 +1697,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
 
                         <dl className="cm-poa-document-metadata">
                           <div>
-                            <dt>Residential address</dt>
+                            <dt>Home address</dt>
                             <dd>
                               {addresses.find(
                                 (address) => address.id === document.residentialAddressId,
@@ -1949,7 +1949,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                   <dd>{plainWords(customerStatus)}</dd>
                 </div>
                 <div>
-                  <dt>Phone ownership</dt>
+                  <dt>Phone</dt>
                   <dd>
                     {signalsLoading
                       ? 'Checking…'

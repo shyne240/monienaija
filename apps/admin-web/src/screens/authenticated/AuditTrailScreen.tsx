@@ -434,7 +434,7 @@ const AuditTrailWorkspace: React.FC<{
           </p>
         )}
         {!loading && !error && !validation && applied && events.length > 0 && (
-          <ScrollRegion label="Activity" hint="Scroll horizontally to see all columns.">
+          <ScrollRegion label="Activity" hint="Scroll sideways to see everything.">
             <table className="mn-audit__table">
               <thead>
                 <tr>

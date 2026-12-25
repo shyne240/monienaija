@@ -148,10 +148,10 @@ function actionNote(effective: Effective | null): string {
 function provenanceNote(effective: Effective): string {
   const source = (effective.source ?? '').toUpperCase();
   if (fromTierDefault(effective)) {
-    return 'Applied automatically from the approved tier default. Staff have made no explicit assignment for this customer.';
+    return 'Applied automatically from the approved tier default. Staff have not changed it.';
   }
   if (effective.explicitStaffAssignment === false || source === 'REGISTRATION_DEFAULT') {
-    return 'Applied by the system when the customer was registered. Staff have made no explicit assignment for this customer.';
+    return 'Applied by the system when the customer was registered. Staff have not changed it.';
   }
   return 'Assigned to this customer by staff.';
 }
@@ -272,7 +272,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
   return (
     <article className="cm-card cm-card-wide" aria-label="Customer class">
       <h2>Class of service</h2>
-      <p className="cm-muted">Customer class is independent of KYC tier.</p>
+      <p className="cm-muted">A class is not the same as a KYC level.</p>
       {state === 'loading' ? (
         <LoadingState label="Loading class…" rows={3} />
       ) : state === 'denied' ? (
@@ -324,7 +324,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
           {canManage && (
             <form onSubmit={submit}>
               <label>
-                Target class{' '}
+                New class{' '}
                 <select
                   value={target}
                   onChange={(e) => setTarget(e.target.value)}
@@ -332,7 +332,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
                 >
                   {/* The control's own placeholder: it says nothing is selected for
                       REASSIGNMENT, which is a different question from the customer's class. */}
-                  <option value="">No class selected for reassignment</option>
+                  <option value="">Choose a class</option>
                   {classes
                     .filter(
                       (c) =>
@@ -371,22 +371,22 @@ export const CustomerClassAssignmentPanel: React.FC<{
                     </dd>
                   </div>
                   <div>
-                    <dt>Requested class</dt>
+                    <dt>New class</dt>
                     <dd>
                       {target
                         ? (() => {
                             const choice = classes.find((c) => c.code === target);
                             return choice ? `${choice.name} (${choice.code})` : target;
                           })()
-                        : 'No class selected'}
+                        : 'None chosen'}
                     </dd>
                   </div>
                   <div>
-                    <dt>Pricing effect</dt>
+                    <dt>Fees</dt>
                     <dd>Use the rules that apply</dd>
                   </div>
                   <div>
-                    <dt>Limit effect</dt>
+                    <dt>Limits</dt>
                     <dd>Not set up · please check</dd>
                   </div>
                 </dl>

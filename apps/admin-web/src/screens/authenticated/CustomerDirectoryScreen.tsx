@@ -469,8 +469,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
 
       {createOpen && (
         <p className="mn-dir-registration-notice" role="status">
-          Finish or close registration before opening another customer. Unconfirmed actions may
-          still have taken effect.
+          Finish or close this form before you open another customer.
         </p>
       )}
       {createOpen && canCreateCustomer && (

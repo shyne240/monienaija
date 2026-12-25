@@ -582,7 +582,7 @@ const CashToCashWorkspace: React.FC = () => {
           </button>
         </form>
 
-        <p className="mn-c2c__hint">Filter edits are applied when you select Search.</p>
+        <p className="mn-c2c__hint">Press Search to use the filters.</p>
         <p className="mn-c2c__applied">
           Applied:{' '}
           {Object.entries(appliedFilters)
@@ -659,7 +659,7 @@ const CashToCashWorkspace: React.FC = () => {
             </div>
           ) : (
             <EmptyState
-              title="No Cash-to-Cash transfers match these filters."
+              title="No transfers match."
               description="No transfers match what you chose."
               appliedFilters={Object.entries(appliedFilters)
                 .filter(([, value]) => value.trim())
@@ -959,7 +959,7 @@ const CashToCashWorkspace: React.FC = () => {
                         </div>
                         <ScrollRegion
                           label="Money in and out"
-                          hint="Scroll horizontally to see all columns."
+                          hint="Scroll sideways to see everything."
                         >
                           <table
                             style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}

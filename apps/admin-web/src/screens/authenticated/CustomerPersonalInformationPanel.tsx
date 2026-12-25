@@ -1179,7 +1179,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
   const requestOtp = async (contact: ContactRecord) => {
     if (!canWriteContacts || busyRef.current || editorActive || uncertain) return;
     if (contact.type !== 'PHONE') {
-      setError('Phone ownership verification applies to phone contacts only.');
+      setError('Phone verification applies to phone contacts only.');
       return;
     }
     if (!contact.value) {
@@ -1522,7 +1522,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         <a href="#c360-profile">Profile</a>
         <a href="#c360-contacts">Contacts</a>
         <a href="#c360-addresses">Addresses</a>
-        <a href="#c360-identity">Identity metadata</a>
+        <a href="#c360-identity">ID document</a>
         <a href="#c360-preferences">Preferences</a>
       </nav>
       {savedSection && (
@@ -2641,7 +2641,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           ) : identityStatus === 404 || identityDocuments?.length === 0 ? (
             <p className="cm-empty-state">No identity document is recorded.</p>
           ) : (
-            <p className="cm-muted">Identity documents could not be loaded.</p>
+            <p className="cm-muted">ID documents could not be loaded.</p>
           )}
           {canViewIdentity && !canWriteIdentity && (
             <p className="cm-muted">
