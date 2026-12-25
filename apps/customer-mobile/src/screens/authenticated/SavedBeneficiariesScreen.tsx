@@ -14,8 +14,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { Feather } from '@expo/vector-icons';
 import { useBankName } from '../../services/bank-directory';
@@ -24,7 +22,6 @@ import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { LoadingState } from '../../components/LoadingState';
 import { ApiClient } from '../../services/api-client';
-import type { RootStackParamList } from '../../navigation/types';
 import { anchoredMenuPosition, measureWindow } from '../../utils/anchored-menu';
 
 interface SavedBeneficiaryRow {
@@ -40,7 +37,6 @@ interface SavedBeneficiaryRow {
   isActive: boolean;
 }
 
-type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'SavedBeneficiaries'>;
 type MenuAnchor = { row: SavedBeneficiaryRow; left: number; top: number };
 const MENU_WIDTH = 148;
 const MENU_HEIGHT = 56;
@@ -57,7 +53,6 @@ const MENU_HEIGHT = 56;
  *    fabricated locally and a failed read is shown honestly.
  */
 export const SavedBeneficiariesScreen: React.FC = () => {
-  const navigation = useNavigation<NavigationProp>();
   const bankName = useBankName();
   const [rows, setRows] = useState<SavedBeneficiaryRow[]>([]);
   const [loaded, setLoaded] = useState(false);

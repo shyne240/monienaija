@@ -165,7 +165,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="BankWithdrawal"
             component={BankWithdrawalScreen}
-            options={{ title: 'Withdraw to Bank' }}
+            options={{ title: 'To Banks' }}
           />
           <Stack.Screen
             name="TransferStatus"
