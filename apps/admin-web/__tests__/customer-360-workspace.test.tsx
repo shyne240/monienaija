@@ -410,7 +410,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     // The frame's load-bearing consequence: suspension is not a refund, reversal or deletion.
     expect(
       within(dialog).getByText(
-        /restricts operations according to the backend contract\. It is not a refund, reversal or deletion\./,
+        /restricts what this customer can do until the account is reactivated\. It is not a refund, reversal or deletion\./,
       ),
     ).toBeTruthy();
     expect(ApiClient.patch).not.toHaveBeenCalled();

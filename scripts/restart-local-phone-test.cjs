@@ -37,11 +37,11 @@ function listening(host, port) {
   });
 }
 
-async function main(phones) {
+async function main() {
   if (process.platform !== 'win32' || !fs.existsSync(path.join(state, 'local-secrets.json')))
     throw new Error('This is for the configured Windows test computer only.');
 
-  console.log('1 of 4  Stopping the test server...');
+  console.log('1 of 3  Stopping the test server...');
   const query = spawnSync(
     'powershell.exe',
     [
@@ -78,13 +78,13 @@ async function main(phones) {
       await wait(500);
     }
 
-  console.log('2 of 4  Saving a copy of the test records...');
+  console.log('2 of 3  Saving a copy of the test records...');
   if (fs.existsSync(data)) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     fs.cpSync(data, path.join(state, 'backups', stamp), { recursive: true });
   }
 
-  console.log('3 of 4  Starting it again. This can take two or three minutes...');
+  console.log('3 of 3  Starting it again. This can take two or three minutes...');
   const started = spawnSync(
     process.execPath,
     [path.join('scripts', 'start-local-phone-test.cjs')],
@@ -101,18 +101,12 @@ async function main(phones) {
     await wait(2000);
   }
 
-  console.log('4 of 4  Approving test phones...');
-  for (const phone of phones)
-    spawnSync(process.execPath, [path.join('scripts', 'local-authorize-phone.cjs'), phone], {
-      cwd: root,
-      stdio: 'inherit',
-    });
   console.log('\nREADY. Admin Web: http://127.0.0.1:5173');
   console.log('Staff sign-in details: ' + path.join(state, 'staff-access.txt'));
 }
 
 if (require.main === module)
-  main(process.argv.slice(2)).catch((error) => {
+  main().catch((error) => {
     console.error('\nNOT READY: ' + error.message);
     process.exitCode = 1;
   });

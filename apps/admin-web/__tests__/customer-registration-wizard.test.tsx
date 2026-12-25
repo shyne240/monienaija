@@ -142,7 +142,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Future DOB' } });
     fireEvent.change(view.getByLabelText(/Date of birth/), { target: { value: '2999-01-01' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
 
     const dateOfBirth = view.getByLabelText(/Date of birth/) as HTMLInputElement;
     expect(await view.findByText(/not in the future/)).toBeTruthy();
@@ -174,7 +174,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'New Customer' } });
-    const submit = view.getByRole('button', { name: 'Create DRAFT & continue' });
+    const submit = view.getByRole('button', { name: 'Save draft & continue' });
     fireEvent.click(submit);
     fireEvent.click(submit);
 
@@ -204,7 +204,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     view.unmount();
     await act(async () => {
       resolveCreate(createdCustomer);
@@ -232,7 +232,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
@@ -273,7 +273,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
     expect(ApiClient.post).toHaveBeenCalledTimes(1);
     expect(callback).not.toHaveBeenCalled();
@@ -293,7 +293,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    const form = view.getByRole('button', { name: 'Create DRAFT & continue' }).closest('form')!;
+    const form = view.getByRole('button', { name: 'Save draft & continue' }).closest('form')!;
     fireEvent.submit(form);
     await view.findByText(/customer or profile outcome is unconfirmed or conflicted/);
     fireEvent.submit(form);
@@ -327,7 +327,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     fireEvent.change(await view.findByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
@@ -359,7 +359,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     expect(await view.findByText(/conflicting record already exists/i)).toBeTruthy();
     expect(ApiClient.patch).not.toHaveBeenCalled();
     expect(view.queryByLabelText(/Primary phone number/)).toBeNull();
@@ -385,7 +385,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
     expect(view.queryByLabelText(/Primary phone number/)).toBeNull();
   });
@@ -411,7 +411,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
@@ -444,7 +444,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
@@ -482,7 +482,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
@@ -521,7 +521,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
@@ -555,7 +555,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Middle name/), { target: { value: 'New' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
 
     expect(ApiClient.post).toHaveBeenCalledWith('/customers', { type: 'INDIVIDUAL' });
@@ -615,7 +615,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.click(view.getByRole('button', { name: 'Save this document' }));
     await view.findByText('••••••0002 · Saved');
     fireEvent.click(view.getByRole('button', { name: 'Continue to registration summary' }));
-    await view.findByRole('heading', { name: 'Registration summary' });
+    await view.findByRole('heading', { name: 'Customer draft saved' });
 
     expect(view.getByText('DRAFT', { exact: true })).toBeTruthy();
     expect(view.getByText(/No activation or ledger wallet creation was requested/)).toBeTruthy();
@@ -628,7 +628,9 @@ describe('CustomerRegistrationWizard', () => {
     expect(status.textContent).toMatch(/Address\s*Saved as data only/);
     // The review read did not resolve in this fixture, so KYC is reported as not confirmed —
     // an unavailable review never becomes an eligibility claim.
-    expect(status.textContent).toMatch(/KYC \/ operating eligibility\s*Not confirmed — review unavailable/);
+    expect(status.textContent).toMatch(
+      /KYC \/ operating eligibility\s*Not confirmed — review unavailable/,
+    );
     expect(status.textContent).not.toMatch(/Approved|ELIGIBLE/);
     expect(view.getByText(/NIN · ••••••0001/)).toBeTruthy();
     expect(view.getByText(/NIN · ••••••0002/)).toBeTruthy();
@@ -687,7 +689,7 @@ describe('CustomerRegistrationWizard', () => {
     await chooseCountry('Nationality', 'US', 'United States (US)');
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Country' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
     expect(ApiClient.post).toHaveBeenCalledWith(
       '/customers/synthetic-customer-id/registration-profile',
@@ -713,7 +715,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/State \/ province/), { target: { value: 'FCT' } });
     await chooseCountry('Country', 'Kenya', 'Kenya (KE)');
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
-    await view.findByRole('heading', { name: 'Identity documents' });
+    await view.findByRole('heading', { name: 'Register customer · Identity documents' });
     expect(ApiClient.post).toHaveBeenCalledWith(
       '/customers/synthetic-customer-id/address',
       expect.objectContaining({ country: 'KE' }),
@@ -780,7 +782,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Business name/), {
       target: { value: 'Synthetic Business Ltd' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
     expect(ApiClient.post).toHaveBeenCalledWith(
       '/customers/synthetic-customer-id/registration-profile',
@@ -795,12 +797,12 @@ describe('CustomerRegistrationWizard', () => {
     await waitFor(() => expect((continueToAddress as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(continueToAddress);
     fireEvent.click(view.getByRole('button', { name: 'Skip address' }));
-    await view.findByRole('heading', { name: 'Identity documents' });
+    await view.findByRole('heading', { name: 'Register customer · Identity documents' });
     expect((view.getByLabelText(/Identity document type/) as HTMLSelectElement).value).toBe(
       'BUSINESS_REGISTRATION',
     );
     fireEvent.click(view.getByRole('button', { name: 'Skip identity documents' }));
-    await view.findByRole('heading', { name: 'Registration summary' });
+    await view.findByRole('heading', { name: 'Customer draft saved' });
     expect(view.getByRole('heading', { name: 'Synthetic Business Ltd' })).toBeTruthy();
     expect(
       (ApiClient.post as jest.Mock).mock.calls.filter(([path]) =>
@@ -863,7 +865,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'New Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
@@ -873,7 +875,7 @@ describe('CustomerRegistrationWizard', () => {
     await waitFor(() => expect((continueToAddress as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(continueToAddress);
     fireEvent.click(view.getByRole('button', { name: 'Skip address' }));
-    await view.findByRole('heading', { name: 'Identity documents' });
+    await view.findByRole('heading', { name: 'Register customer · Identity documents' });
 
     fireEvent.change(view.getByLabelText(/Document number/), {
       target: { value: '00000000001' },
@@ -908,8 +910,10 @@ describe('CustomerRegistrationWizard', () => {
         onOpenCustomer={jest.fn()}
       />,
     );
-    expect(document.activeElement).toBe(view.getByRole('heading', { name: 'Customer details' }));
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    expect(document.activeElement).toBe(
+      view.getByRole('heading', { name: 'Register customer · Customer details' }),
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     expect(document.activeElement).toBe(view.getByLabelText(/First name/));
     expect(view.getByLabelText(/First name/).getAttribute('aria-invalid')).toBe('true');
     expect(ApiClient.post).not.toHaveBeenCalled();
@@ -952,7 +956,7 @@ describe('CustomerRegistrationWizard', () => {
     );
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
@@ -994,7 +998,6 @@ test('registration is unavailable in a read-only session even when customer.crea
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
-
 test('C10 draft context aside names the record state and the resume rule', async () => {
   setPrincipal();
   const view = render(
@@ -1007,9 +1010,10 @@ test('C10 draft context aside names the record state and the resume rule', async
   const aside = view.getByRole('complementary', { name: 'Draft context' });
   expect(aside.textContent).toMatch(/Record state\s*Not created yet/);
   expect(aside.textContent).toMatch(/Saved through\s*Not created yet/);
-  expect(aside.textContent).toMatch(/If a request is uncertain, reopen its existing draft before creating another/);
+  expect(aside.textContent).toMatch(
+    /If a request is uncertain, reopen its existing draft before creating another/,
+  );
 });
-
 
 test('C12 address step carries the Address data only note', async () => {
   const view = render(
@@ -1021,7 +1025,7 @@ test('C12 address step carries the Address data only note', async () => {
   );
   fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
   fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-  fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+  fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
   await view.findByLabelText(/Primary phone number/);
   fireEvent.change(view.getByLabelText(/Primary phone number/), {
     target: { value: '+2348012340001' },
@@ -1030,9 +1034,10 @@ test('C12 address step carries the Address data only note', async () => {
   await view.findByText(/Contact details saved/);
   fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
   const note = await view.findByRole('note', { name: 'Address data only' });
-  expect(note.textContent).toMatch(/This saves the address, not Proof of Address or a physical verification/);
+  expect(note.textContent).toMatch(
+    /This saves the address, not Proof of Address or a physical verification/,
+  );
 });
-
 
 test('C13 identity step carries the No provider result invented note', async () => {
   const view = render(
@@ -1044,7 +1049,7 @@ test('C13 identity step carries the No provider result invented note', async () 
   );
   fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
   fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-  fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+  fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
   await view.findByLabelText(/Primary phone number/);
   fireEvent.change(view.getByLabelText(/Primary phone number/), {
     target: { value: '+2348012340001' },
@@ -1057,7 +1062,6 @@ test('C13 identity step carries the No provider result invented note', async () 
   expect(note.textContent).toMatch(/Saving metadata does not approve\s*identity/);
 });
 
-
 test('C11 contact step states ownership is verified separately and shows the saved phone state', async () => {
   const view = render(
     <CustomerRegistrationWizard
@@ -1068,7 +1072,7 @@ test('C11 contact step states ownership is verified separately and shows the sav
   );
   fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
   fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-  fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+  fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
   await view.findByLabelText(/Primary phone number/);
   const note = view.getByRole('note', { name: 'Verify ownership separately' });
   expect(note.textContent).toMatch(/Adding the phone is not verification/);
@@ -1116,7 +1120,7 @@ describe('C14 — saved-draft summary is wired to the registration-review contra
   async function reachSummary(view: ReturnType<typeof render>) {
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Primary phone number/);
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
@@ -1125,9 +1129,9 @@ describe('C14 — saved-draft summary is wired to the registration-review contra
     await view.findByText(/Contact details saved/);
     fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
     fireEvent.click(view.getByRole('button', { name: 'Skip address' }));
-    await view.findByRole('heading', { name: 'Identity documents' });
+    await view.findByRole('heading', { name: 'Register customer · Identity documents' });
     fireEvent.click(view.getByRole('button', { name: 'Skip identity documents' }));
-    await view.findByRole('heading', { name: 'Registration summary' });
+    await view.findByRole('heading', { name: 'Customer draft saved' });
   }
 
   test('reads the real registration review and states its requirement outcomes', async () => {
@@ -1178,9 +1182,13 @@ describe('C14 — saved-draft summary is wired to the registration-review contra
       await view.findByText(/The registration review could not be read\. Rows above show only/),
     ).toBeTruthy();
     const status = view.getByText('Profile').closest('dl')!;
-    expect(status.textContent).toMatch(/KYC \/ operating eligibility\s*Not confirmed — review unavailable/);
+    expect(status.textContent).toMatch(
+      /KYC \/ operating eligibility\s*Not confirmed — review unavailable/,
+    );
     // Local facts are labelled as local: an unavailable review never becomes verified or eligible.
-    expect(status.textContent).toMatch(/Phone ownership\s*(Saved locally — not verified|Not recorded|Saved locally; not confirmed by the review)/);
+    expect(status.textContent).toMatch(
+      /Phone ownership\s*(Saved locally — not verified|Not recorded|Saved locally; not confirmed by the review)/,
+    );
     expect(status.textContent).not.toMatch(/Phone ownership\s*Verified/);
     expect(status.textContent).not.toMatch(/Approved/);
   });

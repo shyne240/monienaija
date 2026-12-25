@@ -166,9 +166,10 @@ function isToken(value: unknown): value is string {
 }
 function isVerifiedDateValue(value: unknown): value is string {
   if (typeof value !== 'string') return false;
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
-    value,
-  );
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
+      value,
+    );
   if (!match) return false;
   const [, year, month, day] = match;
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
@@ -1449,7 +1450,7 @@ const CustomerRegistrationWorkspace = forwardRef<
                 ? 'Saving…'
                 : customer
                   ? 'Save profile & continue'
-                  : 'Create DRAFT & continue'}
+                  : 'Save draft & continue'}
             </button>
             {customer && (
               <button
@@ -2262,13 +2263,14 @@ const CustomerRegistrationWorkspace = forwardRef<
     >
       <div className="cm-wizard-heading">
         <div>
-          <p className="cm-eyebrow">DRAFT REGISTRATION · {progress}</p>
+          <p className="cm-360-crumbs">Customers / Register customer · {progress}</p>
           <h2 ref={stepHeadingRef} tabIndex={-1}>
-            {step < 4 ? STEPS[step] : 'Registration summary'}
+            {step < 4 ? `Register customer · ${STEPS[step]}` : 'Customer draft saved'}
           </h2>
           <p>
-            Personal information is saved incrementally so an incomplete DRAFT can be continued in
-            Customer 360°.
+            {step < 4
+              ? 'Save each step explicitly. Leaving a step does not silently save edited fields.'
+              : 'The customer record exists. Registration completion is not financial activation.'}
           </p>
         </div>
         <button
@@ -2295,10 +2297,6 @@ const CustomerRegistrationWorkspace = forwardRef<
           <span>PROFILE</span>
           <strong>{profileSaved ? 'Saved' : 'Not confirmed'}</strong>
         </div>
-        <p>
-          Changes are saved by each step’s save action. Moving between steps does not save edited
-          fields.
-        </p>
       </div>
       <ol className="cm-wizard-stepper" aria-label="Registration progress">
         {[...STEPS, 'Registration summary'].map((label, index) => (
@@ -2457,7 +2455,6 @@ const CustomerRegistrationWorkspace = forwardRef<
       {/* C10 — Draft context aside sits beside the step form, as in the approved frame. */}
       <div className="cm-wizard-split">
         <aside className="cm-card cm-draft-context" aria-label="Draft context">
-          <p className="cm-eyebrow">DRAFT CONTEXT</p>
           <h3>Draft context</h3>
           <dl className="cm-detail-grid">
             <div>

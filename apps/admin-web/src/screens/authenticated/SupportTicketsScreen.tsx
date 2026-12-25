@@ -27,6 +27,8 @@ interface Ticket {
   subject?: string;
   description?: string;
   customerId?: string | null;
+  /** Name on the customer's profile; absent for agents and older servers. */
+  customerName?: string | null;
   agentId?: string | null;
   assignedTo?: string | null;
   assignedToName?: string | null;
@@ -118,8 +120,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
   const { principal } = useAuthStore();
   const canView = Boolean(
     principal &&
-    ['SUPPORT', 'OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
-    principal.scopes.includes('customer.manage_support_case'),
+      ['SUPPORT', 'OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
+      principal.scopes.includes('customer.manage_support_case'),
   );
   const canChange = canView && !principal?.readOnlyPrincipal;
   const customerFilter = initialCustomerId || '';
@@ -1329,8 +1331,16 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                         </span>
                       ) : ticket.customerId ? (
                         <span className="mn-support-redesign__principal">
-                          Customer{' '}
-                          <code title={ticket.customerId}>{ticket.customerId.slice(0, 8)}…</code>
+                          {ticket.customerName?.trim() ? (
+                            <strong title={ticket.customerId}>{ticket.customerName.trim()}</strong>
+                          ) : (
+                            <>
+                              Customer{' '}
+                              <code title={ticket.customerId}>
+                                {ticket.customerId.slice(0, 8)}…
+                              </code>
+                            </>
+                          )}
                         </span>
                       ) : (
                         <span className="mn-support-redesign__muted">
@@ -1492,7 +1502,13 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 </span>
               ) : selected.customerId ? (
                 <span>
-                  Customer <code>{selected.customerId}</code>{' '}
+                  {selected.customerName?.trim() ? (
+                    <strong title={selected.customerId}>{selected.customerName.trim()}</strong>
+                  ) : (
+                    <>
+                      Customer <code>{selected.customerId}</code>
+                    </>
+                  )}{' '}
                   {onNavigateToCustomer && (
                     <button
                       type="button"

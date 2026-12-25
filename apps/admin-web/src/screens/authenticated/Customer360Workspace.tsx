@@ -361,14 +361,14 @@ export function validCustomerPhoneVerification(value: unknown, customerId: strin
   const phones = value.phones as Array<Record<string, unknown>>;
   return Boolean(
     isPlainRecord(value.activationGate) &&
-    typeof value.activationGate.verifiedPrimaryPhone === 'boolean' &&
-    phones.filter((phone) => phone.isPrimary === true).length <= 1 &&
-    phones.every(
-      (phone) =>
-        typeof phone.isPrimary === 'boolean' &&
-        isNonBlankText(phone.maskedValue) &&
-        (phone.verifiedAt == null || isVerifiedDateValue(phone.verifiedAt)),
-    ),
+      typeof value.activationGate.verifiedPrimaryPhone === 'boolean' &&
+      phones.filter((phone) => phone.isPrimary === true).length <= 1 &&
+      phones.every(
+        (phone) =>
+          typeof phone.isPrimary === 'boolean' &&
+          isNonBlankText(phone.maskedValue) &&
+          (phone.verifiedAt == null || isVerifiedDateValue(phone.verifiedAt)),
+      ),
   );
 }
 
@@ -3054,11 +3054,17 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           >
             <p className="cm-eyebrow">LIFECYCLE CHANGE</p>
             <h2 id="cm-confirm-title">
-              Confirm{' '}
-              {pendingStatus === 'CLOSED' ? 'customer closure' : pendingStatus.toLowerCase()}
+              {pendingStatus === 'SUSPENDED'
+                ? 'Review account suspension'
+                : pendingStatus === 'CLOSED'
+                  ? 'Review customer closure'
+                  : customer.status === 'SUSPENDED'
+                    ? 'Review account reactivation'
+                    : 'Review account activation'}
             </h2>
             <p>
-              Change <strong>{customerName}</strong> from {customer.status} to {pendingStatus}?
+              Change <strong>{customerName}</strong> from {plainWords(customer.status)} to{' '}
+              {plainWords(pendingStatus)}?
             </p>
             {/*
               Approved frame C17 — Review account suspension. The frame's load-bearing content is
@@ -3081,7 +3087,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               <p className="cm-confirm-note">
                 <strong>Confirm the consequence.</strong>{' '}
                 {pendingStatus === 'SUSPENDED'
-                  ? 'Account suspension restricts operations according to the backend contract. It is not a refund, reversal or deletion.'
+                  ? 'Suspension restricts what this customer can do until the account is reactivated. It is not a refund, reversal or deletion.'
                   : pendingStatus === 'CLOSED'
                     ? 'Closing the customer is a lifecycle decision. It does not reverse transactions, refund balances or delete records.'
                     : pendingStatus === 'ACTIVE'
@@ -3241,12 +3247,12 @@ const notificationOutcomeLabel = (outcome: string): string => {
 function validNotificationOutcomeFields(record: Record<string, unknown>): boolean {
   return Boolean(
     isSingleToken(record.status) &&
-    isSingleToken(record.outcome) &&
-    typeof record.simulated === 'boolean' &&
-    ['DELIVERED', 'NOT_CONFIRMED'].includes(record.handsetReceipt as string) &&
-    (!record.simulated || record.handsetReceipt === 'NOT_CONFIRMED') &&
-    (record.handsetReceipt !== 'DELIVERED' ||
-      !['FAILED', 'UNKNOWN', 'SKIPPED', 'SIMULATED', 'DEAD'].includes(record.outcome as string)),
+      isSingleToken(record.outcome) &&
+      typeof record.simulated === 'boolean' &&
+      ['DELIVERED', 'NOT_CONFIRMED'].includes(record.handsetReceipt as string) &&
+      (!record.simulated || record.handsetReceipt === 'NOT_CONFIRMED') &&
+      (record.handsetReceipt !== 'DELIVERED' ||
+        !['FAILED', 'UNKNOWN', 'SKIPPED', 'SIMULATED', 'DEAD'].includes(record.outcome as string)),
   );
 }
 

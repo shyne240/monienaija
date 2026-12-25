@@ -70,7 +70,10 @@ async function openNav(page, testId) {
     const groups = page.locator('[aria-expanded="false"]');
     const count = await groups.count().catch(() => 0);
     for (let i = 0; i < count; i += 1) {
-      await groups.nth(0).click().catch(() => {});
+      await groups
+        .nth(0)
+        .click()
+        .catch(() => {});
       await page.waitForTimeout(250);
       if (await item.isVisible().catch(() => false)) break;
     }
@@ -106,7 +109,10 @@ async function main() {
   fs.rmSync(SMS_LOG, { force: true });
   fs.writeFileSync(SMS_LOG, '');
 
-  const browser = await chromium.launch({ executablePath: '/tmp/chromium', args: ['--no-sandbox'] });
+  const browser = await chromium.launch({
+    executablePath: '/tmp/chromium',
+    args: ['--no-sandbox'],
+  });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
   const page = await context.newPage();
   page.on('console', (m) => {
@@ -137,9 +143,14 @@ async function main() {
   });
 
   const call = (method, suffix, statusFilter) => {
-    const found = [...apiCalls].reverse().filter(
-      (c) => c.method === method && c.path.endsWith(suffix) && (statusFilter ? c.status === statusFilter : true),
-    );
+    const found = [...apiCalls]
+      .reverse()
+      .filter(
+        (c) =>
+          c.method === method &&
+          c.path.endsWith(suffix) &&
+          (statusFilter ? c.status === statusFilter : true),
+      );
     return found[0];
   };
 
@@ -157,8 +168,13 @@ async function main() {
 
     // ── 2. register ONE Tier 1 customer through the staff wizard ───────────────────────────────
     await openNav(page, 'nav-customers');
-    await page.getByRole('button', { name: /New Customer/i }).first().click();
-    await page.locator('#registration-customer-type').waitFor({ state: 'visible', timeout: 30_000 });
+    await page
+      .getByRole('button', { name: /New Customer/i })
+      .first()
+      .click();
+    await page
+      .locator('#registration-customer-type')
+      .waitFor({ state: 'visible', timeout: 30_000 });
 
     await page.locator('#registration-customer-type').selectOption('INDIVIDUAL');
     await page.locator('#registration-first-name').fill(identity.firstName);
@@ -166,7 +182,10 @@ async function main() {
     await page.locator('#registration-last-name').fill(identity.lastName);
     await page.locator('#registration-date-of-birth').fill(identity.dateOfBirth);
     await shot(page, '02-registration-customer-details');
-    await page.getByRole('button', { name: /Create DRAFT & continue/i }).first().click();
+    await page
+      .getByRole('button', { name: /Save draft & continue/i })
+      .first()
+      .click();
     await page.locator('#registration-phone-number').waitFor({ state: 'visible', timeout: 30_000 });
 
     const draftCall = call('POST', '/customers', 201) ?? call('POST', '/customers');
@@ -184,14 +203,19 @@ async function main() {
     // A contact email is globally unique, so a fresh run needs its own address.
     const runTag = Date.now().toString(36);
     await page.locator('#registration-email').fill(`amina.bello.${runTag}@example.invalid`);
-    await page.getByRole('button', { name: /Save contact details/i }).first().click();
+    await page
+      .getByRole('button', { name: /Save contact details/i })
+      .first()
+      .click();
     await page.waitForTimeout(2500);
 
     const otpRequest = page.getByRole('button', { name: /Send phone OTP/i }).first();
     await otpRequest.waitFor({ state: 'visible', timeout: 20_000 });
     await page.waitForFunction(
       () => {
-        const b = [...document.querySelectorAll('button')].find((x) => /Send phone OTP/i.test(x.innerText));
+        const b = [...document.querySelectorAll('button')].find((x) =>
+          /Send phone OTP/i.test(x.innerText),
+        );
         return b && !b.disabled;
       },
       undefined,
@@ -209,7 +233,10 @@ async function main() {
 
     await page.locator('#registration-otp-code').waitFor({ state: 'visible', timeout: 20_000 });
     await page.locator('#registration-otp-code').fill(code);
-    await page.getByRole('button', { name: /Verify/i }).first().click();
+    await page
+      .getByRole('button', { name: /Verify/i })
+      .first()
+      .click();
     await page.waitForTimeout(3000);
     const verifyOtp = apiCalls.filter((c) => c.path.endsWith('/registration/otp/verify')).pop();
     assert(verifyOtp, 'the OTP verify request must fire');
@@ -222,17 +249,26 @@ async function main() {
     );
 
     // ── 4. address, then finish registration ──────────────────────────────────────────────────
-    await page.getByRole('button', { name: /Continue to address/i }).first().click();
-    await page.locator('#registration-address-line-one').waitFor({ state: 'visible', timeout: 30_000 });
+    await page
+      .getByRole('button', { name: /Continue to address/i })
+      .first()
+      .click();
+    await page
+      .locator('#registration-address-line-one')
+      .waitFor({ state: 'visible', timeout: 30_000 });
     await page.locator('#registration-address-line-one').fill('31 Murtala Muhammed Way');
     await page.locator('#registration-address-city').fill('Kano');
     const stateField = page.locator('#registration-address-state');
     const stateTag = await stateField.evaluate((e) => e.tagName);
-    if (stateTag === 'SELECT') await stateField.selectOption({ label: 'Kano' }).catch(() => stateField.selectOption('KANO'));
+    if (stateTag === 'SELECT')
+      await stateField.selectOption({ label: 'Kano' }).catch(() => stateField.selectOption('KANO'));
     else await stateField.fill('Kano');
     await page.locator('#registration-postal-code').fill('700241');
     await shot(page, '05-registration-address');
-    await page.getByRole('button', { name: /Save address & continue/i }).first().click();
+    await page
+      .getByRole('button', { name: /Save address & continue/i })
+      .first()
+      .click();
     await page.waitForTimeout(2500);
 
     // Step 3 is identity documents (optional for a staff-registered Tier 1 customer, because
@@ -249,7 +285,10 @@ async function main() {
     const docInput = page.locator('input[id^="identity-number-"]').first();
     await docInput.fill(identity.bvn);
     await shot(page, '06-identity-document-entered');
-    await page.getByRole('button', { name: /Save this document/i }).first().click();
+    await page
+      .getByRole('button', { name: /Save this document/i })
+      .first()
+      .click();
     await page.waitForTimeout(2500);
     await shot(page, '07-identity-document-saved');
     const docCall = [...apiCalls].reverse().find((c) => c.path.endsWith('/identity-document'));
@@ -260,7 +299,11 @@ async function main() {
       { status: docCall.status, response: docCall.response },
     );
 
-    await page.getByRole('button', { name: /Skip identity documents/i }).first().click().catch(() => {});
+    await page
+      .getByRole('button', { name: /Skip identity documents/i })
+      .first()
+      .click()
+      .catch(() => {});
     await page.waitForTimeout(2500);
     await shot(page, '08-registration-summary');
     // The summary step's primary action wording varies; take whichever completion control is shown
@@ -291,9 +334,14 @@ async function main() {
     }
     if (!clicked) {
       const visible = await page.$$eval('button', (els) =>
-        els.filter((e) => e.offsetParent !== null).map((e) => e.innerText.trim()).filter(Boolean),
+        els
+          .filter((e) => e.offsetParent !== null)
+          .map((e) => e.innerText.trim())
+          .filter(Boolean),
       );
-      throw new Error(`no registration completion control found; visible buttons: ${JSON.stringify(visible)}`);
+      throw new Error(
+        `no registration completion control found; visible buttons: ${JSON.stringify(visible)}`,
+      );
     }
     await page.waitForTimeout(3000);
     await shot(page, '06-registration-finished');
@@ -305,11 +353,20 @@ async function main() {
     // ── 5. registration review: Tier 1 default class, no identity yet ─────────────────────────
     // Read the review with the operator's own session token — the same authorization the panel
     // uses. The panel only issues this GET when a record is opened, so read it directly.
-    const reviewRes = await fetch(`${BASE}/api/v1/internal/customers/${customerId}/registration-review`, {
-      headers: { authorization: `Bearer ${adminToken}`, accept: 'application/json' },
-    });
+    const reviewRes = await fetch(
+      `${BASE}/api/v1/internal/customers/${customerId}/registration-review`,
+      {
+        headers: { authorization: `Bearer ${adminToken}`, accept: 'application/json' },
+      },
+    );
     const review = await reviewRes.json().catch(() => null);
-    apiCalls.push({ method: 'GET', path: `/api/v1/internal/customers/${customerId}/registration-review`, status: reviewRes.status, request: null, response: review });
+    apiCalls.push({
+      method: 'GET',
+      path: `/api/v1/internal/customers/${customerId}/registration-review`,
+      status: reviewRes.status,
+      request: null,
+      response: review,
+    });
     assert(reviewRes.status === 200, `registration review returned HTTP ${reviewRes.status}`);
     record(
       'Tier 1 default customer class assigned by registration',
@@ -339,8 +396,17 @@ async function main() {
       { headers: { authorization: `Bearer ${complianceToken}`, accept: 'application/json' } },
     );
     const dossierBefore = await dossierRes.json().catch(() => null);
-    apiCalls.push({ method: 'GET', path: `/api/v1/internal/kyc/review-workspace/customers/${customerId}`, status: dossierRes.status, request: null, response: dossierBefore });
-    assert(dossierRes.status === 200, `KYC dossier returned HTTP ${dossierRes.status}: ${JSON.stringify(dossierBefore).slice(0, 300)}`);
+    apiCalls.push({
+      method: 'GET',
+      path: `/api/v1/internal/kyc/review-workspace/customers/${customerId}`,
+      status: dossierRes.status,
+      request: null,
+      response: dossierBefore,
+    });
+    assert(
+      dossierRes.status === 200,
+      `KYC dossier returned HTTP ${dossierRes.status}: ${JSON.stringify(dossierBefore).slice(0, 300)}`,
+    );
     const notice = dossierBefore?.consentNotice;
     assert(notice?.version, 'the dossier must publish the active consent notice');
     record(
@@ -375,8 +441,17 @@ async function main() {
       },
     );
     const verified = await verifyRes.json().catch(() => null);
-    apiCalls.push({ method: 'POST', path: `/api/v1/internal/kyc/review-workspace/customers/${customerId}/verify-identity`, status: verifyRes.status, request: verifyBody, response: verified });
-    assert(verifyRes.status === 200, `verify-identity returned HTTP ${verifyRes.status}: ${JSON.stringify(verified).slice(0, 300)}`);
+    apiCalls.push({
+      method: 'POST',
+      path: `/api/v1/internal/kyc/review-workspace/customers/${customerId}/verify-identity`,
+      status: verifyRes.status,
+      request: verifyBody,
+      response: verified,
+    });
+    assert(
+      verifyRes.status === 200,
+      `verify-identity returned HTTP ${verifyRes.status}: ${JSON.stringify(verified).slice(0, 300)}`,
+    );
     assert(verified.status === 'MATCH', `expected a provider MATCH, got ${verified.status}`);
     record(
       'Customer consent captured and identity verified through the governed request',
@@ -397,9 +472,18 @@ async function main() {
       { headers: { authorization: `Bearer ${complianceToken}`, accept: 'application/json' } },
     );
     const dossierAfter = await dossierAfterRes.json().catch(() => null);
-    apiCalls.push({ method: 'GET', path: `/api/v1/internal/kyc/review-workspace/customers/${customerId}`, status: dossierAfterRes.status, request: null, response: dossierAfter });
+    apiCalls.push({
+      method: 'GET',
+      path: `/api/v1/internal/kyc/review-workspace/customers/${customerId}`,
+      status: dossierAfterRes.status,
+      request: null,
+      response: dossierAfter,
+    });
     const engine = dossierAfter?.evidenceStatus?.trustedVerificationEngine;
-    assert(engine?.consents?.length === 1, `expected exactly one consent, saw ${JSON.stringify(engine?.consents)}`);
+    assert(
+      engine?.consents?.length === 1,
+      `expected exactly one consent, saw ${JSON.stringify(engine?.consents)}`,
+    );
     assert(engine?.verificationAttempts?.length === 1, 'expected exactly one verification attempt');
     assert(engine?.identityClaims?.length === 1, 'expected exactly one verified identity claim');
     record(
@@ -431,8 +515,17 @@ async function main() {
       body: JSON.stringify(assessmentBody),
     });
     const assessment = await assessRes.json().catch(() => null);
-    apiCalls.push({ method: 'POST', path: `/api/v1/customers/${customerId}/kyc-assessment`, status: assessRes.status, request: assessmentBody, response: assessment });
-    assert(assessRes.status === 201, `kyc-assessment returned HTTP ${assessRes.status}: ${JSON.stringify(assessment).slice(0, 300)}`);
+    apiCalls.push({
+      method: 'POST',
+      path: `/api/v1/customers/${customerId}/kyc-assessment`,
+      status: assessRes.status,
+      request: assessmentBody,
+      response: assessment,
+    });
+    assert(
+      assessRes.status === 201,
+      `kyc-assessment returned HTTP ${assessRes.status}: ${JSON.stringify(assessment).slice(0, 300)}`,
+    );
     record(
       'Tier 1 KYC approved, tier-default class re-assigned',
       `POST /api/v1/customers/${customerId}/kyc-assessment returned HTTP 201. Approval performs a TIER_DEFAULT class re-assignment; that write is the path PR #41 corrected, and it no longer raises. Response: ${JSON.stringify(assessment).slice(0, 260)}`,
@@ -455,7 +548,13 @@ async function main() {
       { headers: { authorization: `Bearer ${adminToken}`, accept: 'application/json' } },
     );
     const finalReview = await finalReviewRes.json().catch(() => null);
-    apiCalls.push({ method: 'GET', path: `/api/v1/internal/customers/${customerId}/registration-review`, status: finalReviewRes.status, request: null, response: finalReview });
+    apiCalls.push({
+      method: 'GET',
+      path: `/api/v1/internal/customers/${customerId}/registration-review`,
+      status: finalReviewRes.status,
+      request: null,
+      response: finalReview,
+    });
     record(
       'Tier 1 verified state, ready to claim, with no wallet or credential',
       `After approval the registration review reports verifiedTier=${finalReview?.verifiedTier ?? finalReview?.defaults?.verifiedTier}, customerClass=${finalReview?.defaults?.customerClass?.classCode ?? finalReview?.defaults?.customerClass?.code}, trustedEvidence.state=${finalReview?.trustedEvidence?.state}, activatable=${finalReview?.activatable}, wallet=${JSON.stringify(finalReview?.wallet)}, outstanding=${JSON.stringify(finalReview?.outstanding)}. The record is fully verified and still unclaimed: no wallet exists and no customer credential has been issued.`,

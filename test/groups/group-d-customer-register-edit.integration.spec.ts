@@ -137,7 +137,7 @@ describe('Admin Web browser acceptance - group D customer register/edit', () => 
         await page.locator('#registration-first-name').fill(firstName);
         await page.locator('#registration-last-name').fill(lastName);
         await frame(harness, page, 'C10', width);
-        await clickButton(page, 'Create DRAFT & continue');
+        await clickButton(page, 'Save draft & continue');
         await expectVisible(page, 'Contact & verification');
 
         // C11 contact & verification: save, OTP request, pinned-code verify.

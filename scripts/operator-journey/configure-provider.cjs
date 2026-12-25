@@ -4,11 +4,12 @@ const { randomUUID } = require('node:crypto');
 
 async function login(email, password) {
   const r = await fetch(`${BASE}/api/v1/internal/a2/workforce/local-admin-sessions`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
   const j = await r.json();
-  if (!r.ok) throw new Error(`login ${email} -> ${r.status} ${JSON.stringify(j).slice(0,200)}`);
+  if (!r.ok) throw new Error(`login ${email} -> ${r.status} ${JSON.stringify(j).slice(0, 200)}`);
   return j.accessToken;
 }
 async function api(token, method, path, body) {
@@ -18,7 +19,10 @@ async function api(token, method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await r.text();
-  let j = null; try { j = JSON.parse(text); } catch {}
+  let j = null;
+  try {
+    j = JSON.parse(text);
+  } catch {}
   return { status: r.status, body: j ?? text };
 }
 
@@ -52,12 +56,23 @@ async function api(token, method, path, body) {
   if (proposal.status >= 300) process.exit(1);
 
   // maker/checker: a DIFFERENT principal must approve
-  const approve = await api(compliance, 'POST', `/internal/kyc/providers/proposals/${proposal.body.id}/approve`, {});
+  const approve = await api(
+    compliance,
+    'POST',
+    `/internal/kyc/providers/proposals/${proposal.body.id}/approve`,
+    {},
+  );
   console.log('approve:', approve.status, JSON.stringify(approve.body).slice(0, 260));
   if (approve.status >= 300) process.exit(1);
 
   const after = await api(superAdmin, 'GET', '/internal/kyc/providers');
   console.log('version after:', after.body?.version);
   console.log('routes:', JSON.stringify(after.body?.configuration?.routes ?? after.body?.routes));
-  console.log('providers:', JSON.stringify((after.body?.configuration?.providers ?? after.body?.providers)));
-})().catch((e) => { console.error('CONFIG_FAILED', e.message); process.exit(1); });
+  console.log(
+    'providers:',
+    JSON.stringify(after.body?.configuration?.providers ?? after.body?.providers),
+  );
+})().catch((e) => {
+  console.error('CONFIG_FAILED', e.message);
+  process.exit(1);
+});
