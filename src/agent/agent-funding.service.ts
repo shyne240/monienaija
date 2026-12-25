@@ -100,6 +100,9 @@ export interface FundingResult {
 
 export interface AgentFundingRequestView {
   id: string;
+  /** Set on the approver's list only. */
+  agentReference?: string | null;
+  agentBusinessName?: string | null;
   direction: 'FUND' | 'DEFUND';
   agentId: string;
   aggregatorId: string | null;
@@ -153,6 +156,8 @@ interface NormalizedFundingPayload {
 
 interface AgentFundingRequestDbRow {
   id: string;
+  agent_reference?: string | null;
+  agent_name?: string | null;
   direction: 'FUND' | 'DEFUND';
   agent_id: string;
   aggregator_id: string | null;
@@ -544,9 +549,12 @@ export class AgentFundingService {
               a.action_type AS approval_action_type,
               a.resource_type AS approval_resource_type, a.resource_id AS approval_resource_id,
               a.requester_principal_id AS approval_requester_principal_id,
-              a.policy AS approval_policy
+              a.policy AS approval_policy, g.reference AS agent_reference,
+              origin.business_name AS agent_name
          FROM agent_funding_requests r
          JOIN privileged_action_approvals a ON a.id=r.approval_id
+         LEFT JOIN agents g ON g.id = r.agent_id
+         LEFT JOIN agent_applications origin ON origin.id = g.origin_application_id
         ${whereClause}
         ORDER BY r.created_at DESC, r.id DESC
         LIMIT $4 OFFSET $5`,
@@ -556,6 +564,9 @@ export class AgentFundingService {
 
     const items = rows.map((row) => {
       const view = this.toFundingRequestView(row);
+      // The approver must know whose money this is, even without the function to browse agents.
+      view.agentReference = row.agent_reference ?? null;
+      view.agentBusinessName = row.agent_name ?? null;
       // Same recovery rule as the per-Agent list: the completed journal reference is only
       // exposed to the checker whose identity is recorded on the posting.
       if (row.status === 'EXECUTED' && row.checker_principal_id !== principal.principalId) {

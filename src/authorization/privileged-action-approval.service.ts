@@ -1156,7 +1156,8 @@ export class PrivilegedActionApprovalService {
   }
 
   private normalizeTtl(value: number | undefined): number {
-    const ttl = value ?? 900;
+    // A day by default: the approver is another person, who may not be at their desk right now.
+    const ttl = value ?? 86_400;
     if (
       !Number.isSafeInteger(ttl) ||
       ttl < MIN_APPROVAL_TTL_SECONDS ||
