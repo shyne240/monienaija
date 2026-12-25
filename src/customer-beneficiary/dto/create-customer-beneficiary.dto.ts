@@ -1,5 +1,13 @@
 import { Transform } from 'class-transformer';
-import { IsEnum, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 import { CustomerBeneficiaryType } from '../customer-beneficiary.enums';
 
@@ -55,4 +63,9 @@ export class CreateCustomerBeneficiaryDto {
   @MinLength(1)
   @MaxLength(160)
   actor!: string;
+
+  /** Saving preference for the NEW row only (default true). Never modifies other rows. */
+  @IsBoolean()
+  @IsOptional()
+  saveRecipient?: boolean;
 }

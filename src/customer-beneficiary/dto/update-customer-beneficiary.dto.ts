@@ -1,5 +1,14 @@
 import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 import { CustomerBeneficiaryStatus } from '../customer-beneficiary.enums';
 
@@ -18,4 +27,13 @@ export class UpdateCustomerBeneficiaryDto {
   @MinLength(1)
   @MaxLength(160)
   actor!: string;
+
+  /**
+   * Saving preference toggle. Touches only `saved_at` (+version) — never status, verified
+   * or eligibility. With `status` equal to the current status this is a preference-only
+   * update (BANK-IDENTITY-SAVING-PROPOSAL v2, Part B).
+   */
+  @IsBoolean()
+  @IsOptional()
+  saved?: boolean;
 }

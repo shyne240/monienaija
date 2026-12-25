@@ -52,6 +52,8 @@ export class CustomerBeneficiaryService {
     owner: { type: 'CUSTOMER' | 'AGENT'; id: string },
     recipient: RecipientResolution,
     nicknameRaw?: string,
+    /** Saving preference for the NEW row only (default true); never touches other rows. */
+    saveRecipient = true,
   ): Promise<CustomerBeneficiaryView> {
     this.assertUuid(owner.id, 'ownerId');
     this.assertUuid(recipient.ownerId, 'recipientId');
@@ -86,12 +88,17 @@ export class CustomerBeneficiaryService {
           if (!rows.length) throw new NotFoundException('Agent not found');
         }
         const repository = manager.getRepository(CustomerBeneficiary);
-        const existing = await repository.findOne({
+        const destinationCandidates = await repository.find({
           where:
             owner.type === 'CUSTOMER'
               ? { customerId: owner.id, normalizedDestinationIdentifier }
               : { agentId: owner.id, normalizedDestinationIdentifier },
         });
+        // v2 A.4: non-bank namespace — a BANK_ACCOUNT row with the same identifier is a
+        // different destination and must not block this create.
+        const existing =
+          destinationCandidates.find((row) => row.type !== CustomerBeneficiaryType.BANK_ACCOUNT) ??
+          null;
         if (existing && this.isNotDeleted(existing.deletedAt))
           throw new ConflictException('A beneficiary for this destination already exists');
         let beneficiary = await repository.save(
@@ -111,6 +118,7 @@ export class CustomerBeneficiaryService {
             destinationName: displayName,
             destinationInstitution: 'MONIE_NAIJA',
             nickname,
+            savedAt: saveRecipient === false ? null : new Date(),
             status: CustomerBeneficiaryStatus.PENDING,
             verified: false,
             version: 1,
@@ -233,9 +241,10 @@ export class CustomerBeneficiaryService {
         return this.toView(beneficiary);
       });
     } catch (error) {
-      if (this.isUniqueViolation(error))
-        throw new ConflictException('A beneficiary for this destination already exists');
-      throw error;
+      throw this.mapBeneficiaryUniqueViolation(
+        error,
+        'A beneficiary for this destination already exists',
+      );
     }
   }
 
@@ -265,6 +274,8 @@ export class CustomerBeneficiaryService {
     agentId: string,
     beneficiaryId: string,
     status: CustomerBeneficiaryStatus,
+    /** Optional saving-preference toggle; touches only `saved_at` (+version), never status. */
+    savedPreference?: boolean,
   ): Promise<CustomerBeneficiaryView> {
     this.assertUuid(agentId, 'agentId');
     this.assertUuid(beneficiaryId, 'beneficiaryId');
@@ -284,7 +295,27 @@ export class CustomerBeneficiaryService {
       });
       if (!beneficiary || !this.isNotDeleted(beneficiary.deletedAt))
         throw new NotFoundException('Beneficiary not found');
-      if (beneficiary.status === status) return this.toView(beneficiary);
+      // v2 Part B — saving preference only; never eligibility/status.
+      const wantsSavedToggle =
+        savedPreference !== undefined &&
+        (savedPreference ? beneficiary.savedAt === null : beneficiary.savedAt !== null);
+      if (wantsSavedToggle) {
+        beneficiary.savedAt = savedPreference ? new Date() : null;
+      }
+      if (beneficiary.status === status) {
+        if (!wantsSavedToggle) return this.toView(beneficiary);
+        const savedRow = await repository.save(beneficiary);
+        await this.audit(
+          manager,
+          'CUSTOMER_BENEFICIARY',
+          savedRow.id,
+          'SAVED_UPDATED',
+          agentId,
+          { saved: !savedPreference },
+          { saved: !!savedPreference, version: savedRow.version },
+        );
+        return this.toView(savedRow);
+      }
       this.assertStatusTransition(beneficiary.status, status);
       const previous = beneficiary.status;
       beneficiary.status = status;
@@ -343,6 +374,28 @@ export class CustomerBeneficiaryService {
     try {
       const beneficiaryId = await this.dataSource.transaction(async (manager) => {
         await this.requireCustomer(manager.getRepository(Customer), customerId);
+        // BANK_ACCOUNT identity — canonical governed-directory code only (v2 A.2).
+        // The database enforces the same rule via fk_customer_beneficiaries_bank_identity;
+        // service validation and the constraint must agree.
+        let canonicalBankCode: string | null = null;
+        if (command.type === CustomerBeneficiaryType.BANK_ACCOUNT) {
+          canonicalBankCode = (command.destinationInstitution ?? '').trim().toUpperCase();
+          if (!/^[A-Z0-9]{3,20}$/.test(canonicalBankCode)) {
+            throw new BadRequestException(
+              'destinationInstitution must be a canonical bank code from the governed directory',
+            );
+          }
+          const banks: Array<{ status: string }> = await manager.query(
+            `SELECT status FROM banks WHERE bank_code = $1`,
+            [canonicalBankCode],
+          );
+          if (!banks.length) {
+            throw new NotFoundException('Bank not found in the authoritative directory');
+          }
+          if (banks[0]!.status !== 'ACTIVE') {
+            throw new BadRequestException('The requested bank is not ACTIVE');
+          }
+        }
         const repository = manager.getRepository(CustomerBeneficiary);
         const existingReference = await repository.findOne({
           where: { reference },
@@ -351,9 +404,20 @@ export class CustomerBeneficiaryService {
         if (existingReference) {
           throw new ConflictException(`Beneficiary reference ${reference} already exists`);
         }
-        const existingDestination = await repository.findOne({
+        // v2 A.4: duplicate lookup is scoped to the full identity of the caller's
+        // namespace — fetch the identifier candidates, then match the exact namespace
+        // (type + canonical bank code) in code, so the wrong type or wrong bank can never
+        // match, be returned, or be blocked.
+        const destinationCandidates = await repository.find({
           where: { customerId, normalizedDestinationIdentifier },
         });
+        const existingDestination =
+          destinationCandidates.find((row) =>
+            canonicalBankCode !== null
+              ? row.type === CustomerBeneficiaryType.BANK_ACCOUNT &&
+                row.destinationInstitution === canonicalBankCode
+              : row.type !== CustomerBeneficiaryType.BANK_ACCOUNT,
+          ) ?? null;
         if (existingDestination && this.isNotDeleted(existingDestination.deletedAt)) {
           throw new ConflictException('A beneficiary for this destination already exists');
         }
@@ -367,8 +431,9 @@ export class CustomerBeneficiaryService {
             destinationIdentifier,
             normalizedDestinationIdentifier,
             destinationName,
-            destinationInstitution,
+            destinationInstitution: canonicalBankCode ?? destinationInstitution,
             nickname,
+            savedAt: command.saveRecipient === false ? null : new Date(),
             status: CustomerBeneficiaryStatus.PENDING,
             verified: false,
             version: 1,
@@ -428,10 +493,11 @@ export class CustomerBeneficiaryService {
       });
       return this.getBeneficiary(customerId, beneficiaryId);
     } catch (error) {
-      if (this.isUniqueViolation(error)) {
-        throw new ConflictException(`Beneficiary reference ${reference} already exists`);
-      }
-      throw error;
+      throw this.mapBeneficiaryUniqueViolation(
+        error,
+        'A beneficiary for this destination already exists',
+        `Beneficiary reference ${reference} already exists`,
+      );
     }
   }
 
@@ -473,9 +539,12 @@ export class CustomerBeneficiaryService {
     return this.dataSource.transaction(async (manager) => {
       await this.requireCustomer(manager.getRepository(Customer), customerId);
       const repository = manager.getRepository(CustomerBeneficiary);
+      // Row lock: serializes concurrent preference and status updates on the same
+      // beneficiary so neither can overwrite the other (v2 verification, point 2).
       const beneficiary = await repository.findOne({
         where: { id: beneficiaryId, customerId },
         withDeleted: true,
+        lock: { mode: 'pessimistic_write' },
       });
       if (!beneficiary) {
         throw new NotFoundException(`Beneficiary ${beneficiaryId} was not found`);
@@ -492,8 +561,30 @@ export class CustomerBeneficiaryService {
       if (command.version !== undefined && command.version !== beneficiary.version) {
         throw new ConflictException('Beneficiary version is stale');
       }
+      // v2 Part B: saving preference is toggled independently of status/verified.
+      // Save OFF only clears saved_at on THIS row; it can never suspend, deactivate
+      // or otherwise alter eligibility/status.
+      const wantsSavedChange =
+        command.saved !== undefined &&
+        (command.saved ? beneficiary.savedAt === null : beneficiary.savedAt !== null);
+      if (wantsSavedChange) {
+        beneficiary.savedAt = command.saved ? new Date() : null;
+      }
       if (beneficiary.status === command.status) {
-        return this.toView(beneficiary);
+        if (!wantsSavedChange) {
+          return this.toView(beneficiary);
+        }
+        const savedPreference = await repository.save(beneficiary);
+        await this.audit(
+          manager,
+          'CUSTOMER_BENEFICIARY',
+          savedPreference.id,
+          'SAVED_UPDATED',
+          actor,
+          { saved: !command.saved },
+          { saved: !!command.saved, version: savedPreference.version },
+        );
+        return this.toView(savedPreference);
       }
       this.assertStatusTransition(beneficiary.status, command.status);
       const previousStatus = beneficiary.status;
@@ -524,6 +615,67 @@ export class CustomerBeneficiaryService {
         {},
       );
       return this.toView(saved);
+    });
+  }
+
+  /**
+   * Owner-scoped, preference-ONLY update (v2 verification, point 2).
+   *
+   * The command carries no status or verified field, and this method never reads or
+   * writes them: structurally it cannot mutate eligibility/status or verification.
+   * It touches `saved_at` (+version/updated_at and a SAVED_UPDATED audit) on the one
+   * owner-scoped row, under a pessimistic row lock so a concurrent status update and a
+   * concurrent preference update serialize and both persist — neither overwrites the other.
+   */
+  async setSavedPreference(
+    owner: { type: 'CUSTOMER' | 'AGENT'; id: string },
+    beneficiaryId: string,
+    command: { saved: boolean; actor: string; version?: number },
+  ): Promise<CustomerBeneficiaryView> {
+    this.assertUuid(beneficiaryId, 'beneficiaryId');
+    const actor = this.normalizeActor(command.actor);
+    return this.dataSource.transaction(async (manager) => {
+      if (owner.type === 'CUSTOMER') {
+        await this.requireCustomer(manager.getRepository(Customer), owner.id);
+      } else {
+        const agents: Array<{ id: string }> = await manager.query(
+          `SELECT id FROM agents WHERE id=$1 AND status='ACTIVE' AND deleted_at IS NULL FOR SHARE`,
+          [owner.id],
+        );
+        if (!agents.length) throw new NotFoundException('Agent not found');
+      }
+      const repository = manager.getRepository(CustomerBeneficiary);
+      const where =
+        owner.type === 'CUSTOMER'
+          ? { id: beneficiaryId, customerId: owner.id }
+          : { id: beneficiaryId, agentId: owner.id };
+      const beneficiary = await repository.findOne({
+        where,
+        withDeleted: true,
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!beneficiary || !this.isNotDeleted(beneficiary.deletedAt)) {
+        throw new NotFoundException(`Beneficiary ${beneficiaryId} was not found`);
+      }
+      if (command.version !== undefined && command.version !== beneficiary.version) {
+        throw new ConflictException('Beneficiary version is stale');
+      }
+      const currentlySaved = beneficiary.savedAt !== null && beneficiary.savedAt !== undefined;
+      if (command.saved === currentlySaved) {
+        return this.toView(beneficiary);
+      }
+      beneficiary.savedAt = command.saved ? new Date() : null;
+      const savedRow = await repository.save(beneficiary);
+      await this.audit(
+        manager,
+        'CUSTOMER_BENEFICIARY',
+        savedRow.id,
+        'SAVED_UPDATED',
+        actor,
+        { saved: currentlySaved },
+        { saved: command.saved, version: savedRow.version },
+      );
+      return this.toView(savedRow);
     });
   }
 
@@ -809,6 +961,7 @@ export class CustomerBeneficiaryService {
       nickname: beneficiary.nickname,
       status: beneficiary.status,
       verified: beneficiary.verified,
+      saved: beneficiary.savedAt !== null && beneficiary.savedAt !== undefined,
       version: beneficiary.version,
       createdAt: beneficiary.createdAt,
       updatedAt: beneficiary.updatedAt,
@@ -872,5 +1025,29 @@ export class CustomerBeneficiaryService {
     }
     const driverError = error.driverError as { code?: string };
     return driverError.code === '23505';
+  }
+
+  /**
+   * v2 A.4 — map ONLY the intended unique constraints on `customer_beneficiaries` to their
+   * contract conflicts (destination vs reference). Any other failure — including an
+   * unexpected unique violation — propagates unchanged instead of being misreported.
+   */
+  private mapBeneficiaryUniqueViolation(
+    error: unknown,
+    destinationMessage: string,
+    referenceMessage?: string,
+  ): unknown {
+    if (!this.isUniqueViolation(error)) return error;
+    const driverError = (error as QueryFailedError).driverError as { constraint?: string };
+    switch (driverError.constraint) {
+      case 'uq_customer_beneficiaries_reference':
+        return new ConflictException(referenceMessage ?? 'Beneficiary reference already exists');
+      case 'uq_customer_beneficiaries_customer_destination':
+      case 'uq_customer_beneficiaries_customer_destination_nonbank':
+      case 'uq_customer_beneficiaries_customer_bank_destination':
+        return new ConflictException(destinationMessage);
+      default:
+        return error;
+    }
   }
 }

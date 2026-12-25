@@ -17,6 +17,18 @@ export interface UnifiedHistoryQuery {
   page?: string | number;
   limit?: string | number;
   type?: string;
+  /** Case-insensitive recipient, reference or narration search. */
+  q?: string;
+  /** Exact major-unit amount (for example 45.00). */
+  amount?: string;
+  /** Customer-facing status group. */
+  status?: string;
+  /** Inclusive UTC date, YYYY-MM-DD. */
+  from?: string;
+  /** Inclusive UTC date, YYYY-MM-DD. */
+  to?: string;
+  /** Internal exact-id lookup used by the SELF-scoped detail route. */
+  id?: string;
 }
 
 export interface UnifiedHistoryItem {
@@ -51,6 +63,82 @@ function canonicalizeTo10(input: string): string | null {
   if (!/^\d+$/.test(digits)) return null;
   if (!/^[789]\d{9}$/.test(digits)) return null;
   return digits;
+}
+
+const STATUS_GROUPS: Record<string, ReadonlySet<string>> = {
+  COMPLETED: new Set(['COMPLETED', 'APPROVED', 'CLAIMED', 'ACTIVE', 'SETTLED']),
+  PENDING: new Set([
+    'PENDING',
+    'PROCESSING',
+    'PENDING_RECOVERY',
+    'UNKNOWN',
+    'UNCLAIMED',
+    'REQUESTED',
+    'RESERVED',
+  ]),
+  FAILED: new Set(['FAILED', 'REJECTED']),
+  CANCELLED: new Set(['CANCELLED']),
+  EXPIRED: new Set(['EXPIRED']),
+  REVERSED: new Set(['REVERSED']),
+};
+
+function normalizeSearch(value: string | undefined): string {
+  return String(value ?? '')
+    .trim()
+    .slice(0, 120);
+}
+
+function parseExactAmountMinor(value: string | undefined): bigint | null {
+  const cleaned = String(value ?? '')
+    .trim()
+    .replace(/[₦,\s]/g, '');
+  if (!cleaned) return null;
+  if (cleaned.length > 32) {
+    throw new BadRequestException('amount is too large');
+  }
+  if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) {
+    throw new BadRequestException('amount must be a non-negative number with at most 2 decimals');
+  }
+  const [whole = '0', fraction = ''] = cleaned.split('.');
+  const minor = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+  if (minor > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new BadRequestException('amount is too large');
+  }
+  return minor;
+}
+
+function parseDateBoundary(value: string | undefined, endOfDay: boolean): Date | null {
+  const cleaned = String(value ?? '').trim();
+  if (!cleaned) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleaned)) {
+    throw new BadRequestException('date filters must use YYYY-MM-DD');
+  }
+  const start = new Date(`${cleaned}T00:00:00.000Z`);
+  if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== cleaned) {
+    throw new BadRequestException('date filters must be valid calendar dates');
+  }
+  return endOfDay ? new Date(start.getTime() + 86_400_000 - 1) : start;
+}
+
+function searchableCounterpartyText(counterparty: Record<string, unknown> | null): string {
+  if (!counterparty) return '';
+  return [
+    counterparty.displayName,
+    counterparty.receivingNumber,
+    counterparty.beneficiaryPhone,
+    counterparty.reference,
+    counterparty.channel,
+    counterparty.destinationInstitution,
+    counterparty.maskedAccountNumber,
+    counterparty.accountNumberLast4,
+    counterparty.operationReference,
+    counterparty.platformReference,
+    counterparty.businessReference,
+    counterparty.providerReference,
+  ]
+    .filter((value): value is string => typeof value === 'string' && value.length > 0)
+    .join(' ')
+    .toLocaleLowerCase();
 }
 
 @Injectable()
@@ -103,90 +191,31 @@ export class CustomerTransactionHistoryService {
       .filter((v): v is string => !!v);
     const phoneSet = new Set<string>(canonicalPhones);
 
-    // Count total deterministically across included types
-    let total = 0;
-    if (shouldInclude('WALLET_TRANSFER')) {
-      if (walletIds.length > 0) {
-        const rows: Array<{ count: string }> = await this.dataSource.query(
-          `SELECT count(*)::text as count FROM transfers WHERE source_wallet_id = ANY($1::uuid[]) OR (destination_wallet_id = ANY($1::uuid[]) AND status='COMPLETED')`,
-          [walletIds],
-        );
-        total += Number(rows[0]?.count ?? '0');
-      }
-    }
-    if (shouldInclude('FUNDING')) {
-      const rows: Array<{ count: string }> = await this.dataSource.query(
-        `SELECT count(*)::text as count FROM customer_funding_requests WHERE customer_id=$1`,
-        [customerId],
+    const search = normalizeSearch(query.q).toLocaleLowerCase();
+    const amountMinor = parseExactAmountMinor(query.amount);
+    const statusFilter = String(query.status ?? '')
+      .trim()
+      .toUpperCase();
+    const allowedStatuses = statusFilter ? STATUS_GROUPS[statusFilter] : null;
+    if (statusFilter && !allowedStatuses) {
+      throw new BadRequestException(
+        `status must be one of ${Object.keys(STATUS_GROUPS).join(',')}`,
       );
-      total += Number(rows[0]?.count ?? '0');
     }
-    if (shouldInclude('CASH_TO_CASH')) {
-      if (canonicalPhones.length > 0) {
-        const rows: Array<{ count: string }> = await this.dataSource.query(
-          `SELECT count(*)::text as count FROM cash_to_cash_transfers WHERE claimant_customer_id=$1 OR beneficiary_phone = ANY($2)`,
-          [customerId, canonicalPhones],
-        );
-        total += Number(rows[0]?.count ?? '0');
-      } else {
-        const rows: Array<{ count: string }> = await this.dataSource.query(
-          `SELECT count(*)::text as count FROM cash_to_cash_transfers WHERE claimant_customer_id=$1`,
-          [customerId],
-        );
-        total += Number(rows[0]?.count ?? '0');
-      }
+    const fromDate = parseDateBoundary(query.from, false);
+    const toDate = parseDateBoundary(query.to, true);
+    if (fromDate && toDate && fromDate.getTime() > toDate.getTime()) {
+      throw new BadRequestException('from must be on or before to');
     }
-    if (shouldInclude('EXTERNAL_BANK_TRANSFER')) {
-      // Consolidated application: financial_commitments is required. Missing table is a hard failure — never silently omit banking transactions.
-      const rows: Array<{ count: string }> = await this.dataSource.query(
-        `SELECT count(*)::text as count FROM financial_commitments fc
-           JOIN financial_authorizations fa ON fa.id = fc.authorization_id
-           WHERE fa.customer_id = $1::uuid AND fa.principal_type = 'CUSTOMER'`,
-        [customerId],
-      );
-      total += Number(rows[0]?.count ?? '0');
-    }
-    if (shouldInclude('BANK_TO_WALLET')) {
-      const rows: Array<{ count: string }> = await this.dataSource.query(
-        `SELECT count(*)::text as count
-           FROM bank_to_wallet_credits c
-           JOIN wallet_accounts w ON w.id=c.wallet_id
-          WHERE w.customer_id=$1 AND w.owner_class='CUSTOMER'`,
-        [customerId],
-      );
-      total += Number(rows[0]?.count ?? '0');
-    }
-    if (shouldInclude('CASH_IN') || shouldInclude('CASH_OUT')) {
-      if (ledgerAccountIds.length > 0) {
-        const services: string[] = [];
-        if (shouldInclude('CASH_IN')) services.push('CASH_IN');
-        if (shouldInclude('CASH_OUT')) services.push('CASH_OUT');
-        const rows: Array<{ count: string }> = await this.dataSource.query(
-          `SELECT count(DISTINCT lj.id)::text as count
-           FROM ledger_journals lj
-           JOIN ledger_lines ll ON ll.journal_id = lj.id
-           WHERE ll.ledger_account_id = ANY($1::uuid[])
-             AND lj.metadata->>'canonicalService' = ANY($2)`,
-          [ledgerAccountIds, services],
-        );
-        total += Number(rows[0]?.count ?? '0');
-      }
-    }
-
-    const totalPages = total === 0 ? 0 : Math.ceil(total / normalizedLimit);
-    const offset = (normalizedPage - 1) * normalizedLimit;
-
-    if (total === 0 || offset >= total) {
-      return {
-        items: [],
-        pagination: {
-          page: normalizedPage,
-          limit: normalizedLimit,
-          total,
-          totalPages,
-          hasNextPage: false,
-        },
-      };
+    const exactId =
+      String(query.id ?? '')
+        .trim()
+        .toLowerCase() || null;
+    if (
+      exactId &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(exactId)
+    ) {
+      throw new BadRequestException('id must be a UUID');
     }
 
     // Bounded per-customer fetch: fetch each type's rows for this customer only (not entire table), then global sort + slice.
@@ -392,10 +421,10 @@ export class CustomerTransactionHistoryService {
       return 0;
     });
 
-    const paginated = allRows.slice(offset, offset + normalizedLimit);
-
-    // Counterparty batch for WALLET_TRANSFER (avoid N+1) — reuse A25 pattern
-    const walletTransferRows = paginated.filter((r) => r.type === 'WALLET_TRANSFER');
+    // Counterparty batch for WALLET_TRANSFER (avoid N+1) — reuse A25 pattern.
+    // Search needs recipient names before pagination, so resolve counterparties for the
+    // customer's bounded history set rather than only the first page.
+    const walletTransferRows = allRows.filter((r) => r.type === 'WALLET_TRANSFER');
     const walletMap = new Map<string, any>();
     const profileMap = new Map<string, any>();
     const contactMap = new Map<string, any>();
@@ -462,7 +491,7 @@ export class CustomerTransactionHistoryService {
       }
     }
 
-    const items: UnifiedHistoryItem[] = paginated.map((r) => {
+    const projectedItems: UnifiedHistoryItem[] = allRows.map((r) => {
       let direction: string = 'UNKNOWN';
       let counterparty: Record<string, unknown> | null = null;
       const sourceWalletId: string | null = r.source_wallet_id ?? null;
@@ -655,8 +684,33 @@ export class CustomerTransactionHistoryService {
       };
     });
 
+    const items = projectedItems.filter((item) => {
+      if (exactId && item.id !== exactId) return false;
+      if (allowedStatuses && !allowedStatuses.has(item.status.toUpperCase())) return false;
+      if (fromDate && item.createdAt.getTime() < fromDate.getTime()) return false;
+      if (toDate && item.createdAt.getTime() > toDate.getTime()) return false;
+      if (amountMinor !== null && BigInt(item.amountMinor) !== amountMinor) return false;
+      if (search) {
+        const haystack = [
+          item.reference,
+          item.narration,
+          searchableCounterpartyText(item.counterparty),
+        ]
+          .filter((value): value is string => typeof value === 'string' && value.length > 0)
+          .join(' ')
+          .toLocaleLowerCase();
+        if (!haystack.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const total = items.length;
+    const totalPages = total === 0 ? 0 : Math.ceil(total / normalizedLimit);
+    const offset = (normalizedPage - 1) * normalizedLimit;
+    const paginated = items.slice(offset, offset + normalizedLimit);
+
     return {
-      items,
+      items: paginated,
       pagination: {
         page: normalizedPage,
         limit: normalizedLimit,
@@ -665,5 +719,11 @@ export class CustomerTransactionHistoryService {
         hasNextPage: normalizedPage < totalPages,
       },
     };
+  }
+
+  /** Exact SELF-scoped lookup for the unified transaction detail/receipt route. */
+  async getUnifiedItem(customerId: string, id: string): Promise<UnifiedHistoryItem | null> {
+    const result = await this.listUnified({ customerId, id, page: 1, limit: 1 });
+    return result.items[0] ?? null;
   }
 }

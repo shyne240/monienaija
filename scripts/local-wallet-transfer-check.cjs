@@ -153,6 +153,7 @@ async function checkRecipients(a, b) {
   });
   assert.equal(renamed.status, 200);
   assert.equal(renamed.body.nickname, 'Bola T');
+  assert.equal(saved.body.saved, true, 'saving is recorded');
   pass('a recipient can be saved and renamed, and only its owner can see or change it');
 }
 

@@ -12,12 +12,16 @@ export interface CreateCustomerBeneficiaryCommand {
   destinationInstitution?: string;
   nickname?: string;
   actor: string;
+  /** Saving preference for the NEW row only; default true. Never touches other rows. */
+  saveRecipient?: boolean;
 }
 
 export interface UpdateCustomerBeneficiaryCommand {
   status: CustomerBeneficiaryStatus;
   actor: string;
   version?: number;
+  /** Optional saving-preference toggle; touches only `saved_at` (+version), never status/verified. */
+  saved?: boolean;
 }
 
 export interface VerifyCustomerBeneficiaryCommand {
@@ -41,6 +45,8 @@ export interface CustomerBeneficiaryView {
   nickname: string | null;
   status: CustomerBeneficiaryStatus;
   verified: boolean;
+  /** Saving preference (saved_at IS NOT NULL). Additive field — BANK-IDENTITY-SAVING-PROPOSAL v2. */
+  saved: boolean;
   version: number;
   createdAt: Date;
   updatedAt: Date;
