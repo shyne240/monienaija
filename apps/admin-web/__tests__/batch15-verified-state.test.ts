@@ -109,7 +109,7 @@ describe('batch15 verified state', () => {
     ).toBeGreaterThan(0);
     expect(
       validateTriggerConfigurationChange({ ...input, reason: 42 as unknown as string }),
-    ).toContain('Operational audit reason must be at least 10 characters.');
+    ).toContain("Give a reason of at least 10 letters.");
     expect(getNotificationConfigurationSnapshot(event, 'PUSH' as never)).toBeNull();
     expect(
       effectiveConfiguredChannels({
@@ -172,11 +172,11 @@ describe('batch15 verified state', () => {
       [],
     );
     expect(validateProviderConfigProposalDraft({ ...draft, expectedVersion: -1 }, false)).toContain(
-      'A verified current provider configuration version is required.',
+      "Press Refresh first.",
     );
     expect(
       validateProviderConfigProposalDraft({ ...draft, credentialAction: 'ROTATE' as never }, false),
-    ).toContain('Credential action could not be verified.');
+    ).toContain("Choose what to do with the key.");
     expect(
       validateProviderConfigProposalDraft(
         { ...draft, provider: 'robase', baseUrl: 'https://api.robase.dev' },

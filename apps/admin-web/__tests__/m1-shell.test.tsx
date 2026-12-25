@@ -253,12 +253,12 @@ describe('M1 shell — modal drawer keyboard and focus management', () => {
     fireEvent.click(view.getByTestId('mobile-nav-customers'));
 
     await waitFor(() => {
-      expect(view.getByRole('heading', { name: 'Customer directory' })).toBeTruthy();
+      expect(view.getByRole('heading', { name: "All customers" })).toBeTruthy();
     });
 
     expect(view.queryByTestId('mobile-nav')).toBeNull();
     expect(document.body.style.overflow).toBe('');
-    expect(document.activeElement?.textContent).toBe('Customer directory');
+    expect(document.activeElement?.textContent).toBe("All customers");
   });
 });
 
@@ -333,7 +333,7 @@ describe('M1 shell — authorization, alias and context parity', () => {
     expect(rendered).toContain('customers');
     expect(rendered).toContain('ledgerExplorer');
     expect(rendered).not.toContain('approvalsInbox');
-    expect(rendered).not.toContain('roleGovernance');
+    expect(rendered).not.toContain("workforceAccess");
     expect(rendered).not.toContain('transfers');
   });
 
@@ -392,7 +392,7 @@ describe('MonieNaija One workspace search', () => {
         name: 'Customers',
       }),
     );
-    expect(await view.findByRole('heading', { name: 'Customer directory' })).toBeTruthy();
+    expect(await view.findByRole('heading', { name: "All customers" })).toBeTruthy();
     fireEvent.change(view.getByRole('searchbox', { name: 'Search navigation' }), {
       target: { value: 'ledger' },
     });

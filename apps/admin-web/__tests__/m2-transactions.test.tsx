@@ -35,8 +35,8 @@ test('simulation converts naira exactly without float rounding and clears result
     target: { value: '90071992547409.91' },
   });
   fireEvent.change(screen.getByLabelText('Flat Fee Rule (NGN)'), { target: { value: '0.01' } });
-  fireEvent.change(screen.getByLabelText('Variable Fee (BPS)'), { target: { value: '0' } });
-  fireEvent.change(screen.getByLabelText('VAT Tax Rate (BPS)'), { target: { value: '0' } });
+  fireEvent.change(screen.getByLabelText("Fee (100 = 1%)"), { target: { value: '0' } });
+  fireEvent.change(screen.getByLabelText("VAT (100 = 1%)"), { target: { value: '0' } });
   fireEvent.click(screen.getByRole('button', { name: 'Run Simulation' }));
   expect(await screen.findByText('₦90,071,992,547,409.92')).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledWith(
@@ -69,13 +69,13 @@ test('a mismatched trace or inconsistent fee response cannot appear as authorita
     totalMinor: '1',
   });
   render(<TransactionObservabilityScreen />);
-  fireEvent.change(screen.getByLabelText('Exact transaction identifier (UUID)'), {
+  fireEvent.change(screen.getByLabelText("The long system number"), {
     target: { value: 'requested' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
-  expect(await screen.findByText(/invalid or mismatched record/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Open a transaction by its number" }));
+  expect(await screen.findByText(/The transaction could not be read\./i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Run Simulation' }));
-  expect(await screen.findByText(/invalid or inconsistent result/)).toBeTruthy();
+  expect(await screen.findByText(/The fee could not be worked out\./i)).toBeTruthy();
   expect(screen.queryByText('Fee Calculation Results')).toBeNull();
 });
 test('late trace is ignored when the principal changes', async () => {
@@ -83,10 +83,10 @@ test('late trace is ignored when the principal changes', async () => {
   const pending = new Promise<any>((r) => (resolve = r));
   (ApiClient.get as jest.Mock).mockReturnValue(pending);
   render(<TransactionObservabilityScreen />);
-  fireEvent.change(screen.getByLabelText('Exact transaction identifier (UUID)'), {
+  fireEvent.change(screen.getByLabelText("The long system number"), {
     target: { value: 'old' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open a transaction by its number" }));
   act(() => principal('other'));
   await act(async () => {
     resolve({
@@ -112,7 +112,7 @@ test('a mathematically inconsistent but self-adding fee response cannot confirm 
   });
   render(<TransactionObservabilityScreen />);
   fireEvent.click(screen.getByRole('button', { name: 'Run Simulation' }));
-  expect(await screen.findByText(/invalid or inconsistent result/)).toBeTruthy();
+  expect(await screen.findByText(/The fee could not be worked out\./i)).toBeTruthy();
   expect(screen.queryByText('Fee Calculation Results')).toBeNull();
 });
 test('read-only workforce session cannot call the POST simulator', async () => {
@@ -122,7 +122,7 @@ test('read-only workforce session cannot call the POST simulator', async () => {
     })),
   );
   render(<TransactionObservabilityScreen />);
-  expect(screen.getByText(/read-only session cannot run/)).toBeTruthy();
+  expect(screen.getByText(/Your role cannot try this out\./i)).toBeTruthy();
   expect(
     (screen.getByRole('button', { name: 'Run Simulation' }) as HTMLButtonElement).disabled,
   ).toBe(true);
@@ -133,10 +133,10 @@ test('switching sessions with the same principal invalidates an in-flight trace'
   const pending = new Promise<any>((r) => (resolve = r));
   (ApiClient.get as jest.Mock).mockReturnValue(pending);
   render(<TransactionObservabilityScreen />);
-  fireEvent.change(screen.getByLabelText('Exact transaction identifier (UUID)'), {
+  fireEvent.change(screen.getByLabelText("The long system number"), {
     target: { value: 'old' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open a transaction by its number" }));
   act(() =>
     useAuthStore.setState((state) => ({
       principal: state.principal ? { ...state.principal, sessionId: 'new-session' } : null,
@@ -154,7 +154,7 @@ test('switching sessions with the same principal invalidates an in-flight trace'
   });
   expect(screen.queryByText('TRANSFER Detail View')).toBeNull();
   expect(
-    (screen.getByLabelText('Exact transaction identifier (UUID)') as HTMLInputElement).value,
+    (screen.getByLabelText("The long system number") as HTMLInputElement).value,
   ).toBe('');
 });
 test('customer history rejects a mismatched page instead of showing it as current', async () => {
@@ -164,7 +164,7 @@ test('customer history rejects a mismatched page instead of showing it as curren
     pagination: { page: 2, limit: 20, total: 0, totalPages: 0, hasNextPage: false },
   });
   render(<TransactionObservabilityScreen initialCustomerId="customer-1" />);
-  expect(await screen.findByText(/Transaction history returned an invalid response/)).toBeTruthy();
+  expect(await screen.findByText(/The transactions could not be read\./i)).toBeTruthy();
   expect(screen.queryByText(/No transactions found/)).toBeNull();
 });
 
@@ -191,14 +191,14 @@ test('an empty later customer history page is recoverable without claiming no hi
         }),
   );
   render(<TransactionObservabilityScreen initialCustomerId="customer-1" />);
-  await screen.findByText('FUNDING');
+  await screen.findByText("Adding money");
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(
     await screen.findByText('No transactions on this page. Return to an earlier page.'),
   ).toBeTruthy();
   expect(screen.queryByText(/No transactions found for this customer/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-  expect(await screen.findByText('FUNDING')).toBeTruthy();
+  expect(await screen.findByText("Adding money")).toBeTruthy();
 });
 
 test('category controls route trace to the selected existing endpoint', async () => {
@@ -210,11 +210,11 @@ test('category controls route trace to the selected existing endpoint', async ()
     createdAt: '2026-01-01',
   });
   render(<TransactionObservabilityScreen />);
-  fireEvent.change(screen.getByLabelText('Transaction type'), { target: { value: 'WITHDRAWAL' } });
-  fireEvent.change(screen.getByLabelText('Exact transaction identifier (UUID)'), {
+  fireEvent.change(screen.getByLabelText("From"), { target: { value: 'WITHDRAWAL' } });
+  fireEvent.change(screen.getByLabelText("The long system number"), {
     target: { value: 'requested' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open a transaction by its number" }));
   expect(await screen.findByText('WITHDRAWAL Detail View')).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith('/withdrawals/requested');
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -329,7 +329,7 @@ test('F19 failed transfer investigation shows a failure banner and no refund ins
   expect(await screen.findByTestId('trace-failure-banner')).toBeTruthy();
   expect(screen.getByText('Failure is not a refund instruction')).toBeTruthy();
   expect(screen.getByText('INSUFFICIENT_FUNDS')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Back to reconciliation' }));
+  fireEvent.click(screen.getByRole('button', { name: "Back to money checks" }));
   expect(onBackToReconciliation).toHaveBeenCalledTimes(1);
 });
 
@@ -361,11 +361,11 @@ test('F03/F04 a journal link for another transaction is unverified and reload re
     });
   });
   render(<TransactionObservabilityScreen initialType="DEPOSIT" initialTransactionId="dep-9" />);
-  expect(await screen.findByText(/Ledger posting link returned an unverified record/)).toBeTruthy();
+  expect(await screen.findByText(/The payment record could not be checked\./i)).toBeTruthy();
   expect(screen.queryByTestId('transaction-journal-status')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Reload ledger posting' }));
+  fireEvent.click(screen.getByRole('button', { name: "Try again" }));
   expect(await screen.findByTestId('transaction-journal-status')).toBeTruthy();
-  expect(screen.getByTestId('trace-linked-journal').textContent).toContain('No journal returned');
+  expect(screen.getByTestId('trace-linked-journal').textContent).toContain("No payment record");
 });
 
 test('F03/F04 a denied journal outcome carrying a journal is never shown or opened', async () => {
@@ -402,7 +402,7 @@ test('F03/F04 a denied journal outcome carrying a journal is never shown or open
     });
   });
   render(<TransactionObservabilityScreen initialType="WITHDRAWAL" initialTransactionId="wd-9" />);
-  expect(await screen.findByText(/Ledger posting link returned an unverified record/)).toBeTruthy();
+  expect(await screen.findByText(/The payment record could not be checked\./i)).toBeTruthy();
   expect(screen.queryByText('JRN-9')).toBeNull();
   expect(screen.queryByTestId('open-journal-record')).toBeNull();
 });
@@ -431,8 +431,8 @@ test('customer history failure is not empty and reload recovers to a truthful em
 
 test('an empty trace id is validation, not a server error, and sends no read', async () => {
   render(<TransactionObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
-  expect(await screen.findByText('Transaction ID (UUID) is required')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Open a transaction by its number" }));
+  expect(await screen.findByText("Choose a transaction")).toBeTruthy();
   expect(screen.getByText('There is one problem to fix')).toBeTruthy();
   expect(ApiClient.get).not.toHaveBeenCalled();
 });

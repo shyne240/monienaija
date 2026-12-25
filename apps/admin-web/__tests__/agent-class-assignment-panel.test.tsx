@@ -93,7 +93,7 @@ test('G26 readiness for another Agent is unverified, never permitted services', 
   );
   expect(screen.getByText(/readiness could not be verified/)).toBeTruthy();
   expect(screen.queryByText(/All 1 Agent services are permitted/)).toBeNull();
-  expect(screen.getByText(/Reclassification requires agent\.manage_classes/)).toBeTruthy();
+  expect(screen.getByText(/Your role does not include changing agent classes\./i)).toBeTruthy();
 });
 
 test('G27 a returned write is not saved until the reopened record confirms the class', async () => {
@@ -113,11 +113,11 @@ test('G27 a returned write is not saved until the reopened record confirms the c
   fireEvent.click(screen.getByRole('button', { name: 'Reclassify Agent' }));
   expect(await screen.findByText('Agent class change submitted')).toBeTruthy();
   expect(screen.queryByText('Agent class updated.')).toBeNull();
-  expect(screen.getByText(/has not confirmed this class yet/)).toBeTruthy();
+  expect(screen.getByText(/We could not confirm the new class yet\. Open the agent again to check\./i)).toBeTruthy();
 
   rerender(<AgentClassAssignmentPanel {...props} currentClassId="class-2" />);
   expect(await screen.findByText('Agent class updated.')).toBeTruthy();
-  expect(screen.getByText(/configuration saved and confirmed/)).toBeTruthy();
+  expect(screen.getByText(/Saved\./i)).toBeTruthy();
   expect(screen.getByText('Premium (PREMIUM)')).toBeTruthy();
 });
 

@@ -119,7 +119,7 @@ describe('Admin Web batch 03: limit read-only diagnostics', () => {
     fireEvent.change(view.getAllByPlaceholderText('Profile code')[0], {
       target: { value: 'AGENT_STANDARD' },
     });
-    fireEvent.change(view.getAllByPlaceholderText('Product')[0], { target: { value: 'CASH_IN' } });
+    fireEvent.change(view.getAllByPlaceholderText("Service")[0], { target: { value: 'CASH_IN' } });
     fireEvent.click(view.getByRole('button', { name: 'Search usage' }));
     expect((await view.findAllByText('250000')).length).toBeGreaterThan(0);
     expect(view.getByText('Total 21 · Page 1 of 2')).toBeTruthy();
@@ -133,7 +133,7 @@ describe('Admin Web batch 03: limit read-only diagnostics', () => {
       ),
     );
 
-    fireEvent.change(view.getByLabelText('Stale only'), { target: { value: 'true' } });
+    fireEvent.change(view.getByLabelText("Only old ones"), { target: { value: 'true' } });
     fireEvent.click(view.getByRole('button', { name: 'Search reservations' }));
     expect(await view.findByText(/Stale threshold 30 min/)).toBeTruthy();
     expect((await view.findAllByText('3,600')).length).toBeGreaterThan(0);
@@ -177,12 +177,12 @@ test('customer-context diagnostics remain scoped to that customer', async () => 
   );
   const view = render(<LimitAssignmentScreen initialCustomerId={customer} />);
   expect(view.getByText(/Diagnostics are scoped to customer/)).toBeTruthy();
-  for (const input of view.getAllByPlaceholderText('Principal ID') as HTMLInputElement[]) {
+  for (const input of view.getAllByPlaceholderText("Staff number") as HTMLInputElement[]) {
     expect(input.value).toBe(customer);
     expect(input.disabled).toBe(true);
   }
-  for (const input of view.getAllByPlaceholderText('Principal type') as HTMLInputElement[]) {
-    expect(input.value).toBe('CUSTOMER');
+  for (const input of view.getAllByPlaceholderText("Who is paying") as HTMLInputElement[]) {
+    expect(input.value).toBe("One customer");
     expect(input.disabled).toBe(true);
   }
   fireEvent.click(view.getByRole('button', { name: 'Search usage' }));
@@ -226,7 +226,7 @@ test('mismatched diagnostic rows produce an error rather than a false empty or u
   );
   const view = render(<LimitAssignmentScreen initialCustomerId={customer} />);
   fireEvent.click(view.getByRole('button', { name: 'Search usage' }));
-  expect(await view.findByText('Diagnostics returned an invalid or mismatched page.')).toBeTruthy();
+  expect(await view.findByText("The limits could not be read.")).toBeTruthy();
   expect(view.queryByText('300')).toBeNull();
   expect(view.queryByText('No usage rows match these filters.')).toBeNull();
 });

@@ -80,7 +80,7 @@ describe('CustomerAllowancePanel', () => {
     expect(screen.getByText(/Resets 5 Dec 2026/)).toBeTruthy();
     expect(screen.getByText('weekly amount limit')).toBeTruthy();
     expect(screen.getByText('Unlimited')).toBeTruthy();
-    expect(screen.getByText('Not enforced — this policy is off.')).toBeTruthy();
+    expect(screen.getByText("Switched off")).toBeTruthy();
     expect(screen.queryByRole('button', { name: /assign|change|edit/i })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));

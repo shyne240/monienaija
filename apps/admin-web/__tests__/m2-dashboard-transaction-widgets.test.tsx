@@ -67,7 +67,7 @@ test.each([
   (ApiClient.get as jest.Mock).mockResolvedValue(payload);
   render(<TransactionSummaryWidget />);
   expect((await screen.findByRole('alert')).textContent).toContain(
-    'Invalid transaction summary response.',
+    "The transaction numbers could not be read.",
   );
   expect(screen.queryByText('₦123.45')).toBeNull();
 });
@@ -75,7 +75,7 @@ test('trend rejects malformed data without crashing or showing an empty state', 
   (ApiClient.get as jest.Mock).mockResolvedValue({ ...trend(), daily: 'invalid' });
   render(<TransactionTrendWidget />);
   expect((await screen.findByRole('alert')).textContent).toContain(
-    'Invalid transaction trend response.',
+    "The daily numbers could not be read.",
   );
   expect(screen.queryByText(/No data available/)).toBeNull();
 });
@@ -86,7 +86,7 @@ test('custom days are inclusive UTC and incomplete dates never trigger a request
   render(<TransactionSummaryWidget />);
   await screen.findByText('Completed (volume / count)');
   fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'custom' } });
-  expect(await screen.findByText(/Choose both dates for the custom UTC range/)).toBeTruthy();
+  expect(await screen.findByText(/Choose both dates\./i)).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledTimes(1);
   fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-11-01' } });
   expect(ApiClient.get).toHaveBeenCalledTimes(1);
@@ -96,16 +96,16 @@ test('custom days are inclusive UTC and incomplete dates never trigger a request
       expect.stringContaining('from=2026-11-01T00%3A00%3A00.000Z&to=2026-11-07T23%3A59%3A59.999Z'),
     ),
   );
-  expect(screen.getByText('Inclusive UTC days')).toBeTruthy();
+  expect(screen.getByText("Whole days, UTC")).toBeTruthy();
 });
 test('trend does not send inverted dates or more than 92 days', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue(trend());
   render(<TransactionTrendWidget />);
-  await screen.findByText('View daily trend data');
+  await screen.findByText("See each day");
   fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'custom' } });
   fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-04-01' } });
   fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-03-01' } });
-  expect(await screen.findByText(/start on or before the end/)).toBeTruthy();
+  expect(await screen.findByText(/Choose correct dates\. The start must not be after the end\./i)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-08-01' } });
   expect(await screen.findByText(/at most 92 UTC days/)).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledTimes(1);

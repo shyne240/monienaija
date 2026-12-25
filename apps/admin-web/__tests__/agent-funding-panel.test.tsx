@@ -49,11 +49,11 @@ function fundingRequest(approvalStatus: string, status = 'PENDING') {
     status,
     approvalStatus,
     approvalExpiresAt: '2026-10-26T10:00:00.000Z',
-    approvalApprovedBy: ['APPROVED', 'CONSUMED'].includes(approvalStatus) ? 'checker-1' : null,
+    approvalApprovedBy: ["In use", "Done"].includes(approvalStatus) ? 'checker-1' : null,
     reason: 'Liquidity allocation',
     actionType: 'AGENT_FUND',
     requesterPrincipalId: 'maker-1',
-    checkerPrincipalId: ['APPROVED', 'CONSUMED'].includes(approvalStatus) ? 'checker-1' : null,
+    checkerPrincipalId: ["In use", "Done"].includes(approvalStatus) ? 'checker-1' : null,
     journalId: approvalStatus === 'CONSUMED' ? JOURNAL_ID : null,
     policy: { requestDetails: { reason: 'Liquidity allocation' } },
   };
@@ -176,11 +176,11 @@ describe('Agent funding maker-checker panel', () => {
         { comment: 'Reviewed Agent, amount, direction and business reason in funding workflow' },
       ),
     );
-    await view.findByRole('button', { name: 'Execute approved instruction' });
+    await view.findByRole('button', { name: "Move the money now" });
     fireEvent.click(
       view.getByLabelText('I reviewed this Agent, amount, direction and business reason'),
     );
-    fireEvent.click(view.getByRole('button', { name: 'Execute approved instruction' }));
+    fireEvent.click(view.getByRole('button', { name: "Move the money now" }));
 
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
@@ -188,7 +188,7 @@ describe('Agent funding maker-checker panel', () => {
         {},
       ),
     );
-    await view.findByRole('button', { name: 'Recover posted result' });
+    await view.findByRole('button', { name: "Find the result" });
     expect(view.getByText(`Journal reference: ${JOURNAL_ID}`)).toBeTruthy();
     // The reviewer holds `agent.fund` but no `ledger.view`, and this panel is rendered without a
     // journal handler, so the receipt must stay inert rather than offer a dead button.
@@ -203,10 +203,10 @@ describe('Agent funding maker-checker panel', () => {
     fireEvent.click(recoveryReview);
     await waitFor(() =>
       expect(
-        (view.getByRole('button', { name: 'Recover posted result' }) as HTMLButtonElement).disabled,
+        (view.getByRole('button', { name: "Find the result" }) as HTMLButtonElement).disabled,
       ).toBe(false),
     );
-    fireEvent.click(view.getByRole('button', { name: 'Recover posted result' }));
+    fireEvent.click(view.getByRole('button', { name: "Find the result" }));
 
     await waitFor(() => {
       expect(executionCount).toBe(2);
@@ -289,7 +289,7 @@ describe('Agent funding maker-checker panel', () => {
     fireEvent.click(
       await selfCheck.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*REQUESTED`) }),
     );
-    expect(await selfCheck.findByText(/Self-approval blocked/i)).toBeTruthy();
+    expect(await selfCheck.findByText(/You asked for this, so a finance controller has to decide\./i)).toBeTruthy();
     expect(selfCheck.queryByRole('button', { name: 'Approve funding instruction' })).toBeNull();
     selfCheck.unmount();
 
@@ -301,9 +301,9 @@ describe('Agent funding maker-checker panel', () => {
     fireEvent.click(
       await expiredView.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXPIRED`) }),
     );
-    expect(await expiredView.findByText(/Approval window expired/i)).toBeTruthy();
+    expect(await expiredView.findByText(/Too late\. This request has expired\./i)).toBeTruthy();
     expect(expiredView.queryByRole('button', { name: 'Approve funding instruction' })).toBeNull();
-    expect(expiredView.queryByRole('button', { name: 'Execute approved instruction' })).toBeNull();
+    expect(expiredView.queryByRole('button', { name: "Move the money now" })).toBeNull();
   });
 
   test('malformed or wrong-Agent rows do not expose checker actions', async () => {
@@ -313,7 +313,7 @@ describe('Agent funding maker-checker panel', () => {
     ]);
     const view = render(<AgentFundingPanel agentId="agent-1" />);
     fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
-    expect(await view.findByText(/Invalid funding instruction response/)).toBeTruthy();
+    expect(await view.findByText(/The request could not be read/i)).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Approve funding instruction' })).toBeNull();
   });
 
@@ -325,7 +325,7 @@ describe('Agent funding maker-checker panel', () => {
         selectedInboxTarget={{ agentId: 'agent-1', requestId: 'missing-request', revision: 1 }}
       />,
     );
-    expect(await view.findByText(/selected instruction was not returned/)).toBeTruthy();
+    expect(await view.findByText(/That request could not be found\. Refresh the list\./i)).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Approve funding instruction' })).toBeNull();
   });
 
@@ -369,14 +369,14 @@ describe('Agent funding maker-checker panel', () => {
     fireEvent.click(
       await view.findByLabelText('I reviewed this Agent, amount, direction and business reason'),
     );
-    fireEvent.click(view.getByRole('button', { name: 'Execute approved instruction' }));
+    fireEvent.click(view.getByRole('button', { name: "Move the money now" }));
     expect(await view.findByText(/Posting confirmed.*Refresh failed/)).toBeTruthy();
     expect(outcome).toHaveBeenCalledWith({
       action: 'EXECUTED',
       requestId: REQUEST_ID,
       agentId: 'agent-1',
     });
-    expect(view.queryByRole('button', { name: 'Execute approved instruction' })).toBeNull();
+    expect(view.queryByRole('button', { name: "Move the money now" })).toBeNull();
   });
 
   test('retained DEFUND instruction can be retried after remount without changing its recovery key', async () => {
@@ -404,14 +404,14 @@ describe('Agent funding maker-checker panel', () => {
         expect.objectContaining({ idempotencyKey: IDEMPOTENCY_KEY, amountMinor: '12500' }),
       ),
     );
-    expect(await view.findByText(/Await an independent checker/)).toBeTruthy();
+    expect(await view.findByText(/Someone else has to approve it\./i)).toBeTruthy();
   });
 
   test('unreadable retained recovery data prevents creating a replacement instruction', () => {
     setPrincipal('AGENT_NETWORK_MANAGER', 'maker-1', ['agent.fund']);
     localStorage.setItem('monienaija.agent-funding.v1:maker-1:agent-1', '{invalid');
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    expect(view.getByText(/Recovery storage is unreadable/)).toBeTruthy();
+    expect(view.getByText(/Your last request could not be read\. Check what happened to it before you make another\./i)).toBeTruthy();
     expect(
       (view.getByRole('button', { name: 'Review request' }) as HTMLButtonElement)
         .disabled,
@@ -456,9 +456,9 @@ describe('Agent funding maker-checker panel', () => {
     fireEvent.click(
       await view.findByLabelText('I reviewed this Agent, amount, direction and business reason'),
     );
-    fireEvent.click(view.getByRole('button', { name: 'Execute approved instruction' }));
+    fireEvent.click(view.getByRole('button', { name: "Move the money now" }));
     expect(await view.findByText(/Posting is not confirmed/)).toBeTruthy();
-    expect(view.queryByText(/Posting confirmed/)).toBeNull();
+    expect(view.queryByText(/\./i)).toBeNull();
     expect(outcome).not.toHaveBeenCalled();
   });
 
@@ -474,8 +474,8 @@ describe('Agent funding maker-checker panel', () => {
       target: { value: 'Liquidity allocation' },
     });
     submitThroughReview(view);
-    expect(await view.findByText(/Funding request receipt is not confirmed/)).toBeTruthy();
-    expect(view.queryByText(/Await an independent checker/)).toBeNull();
+    expect(await view.findByText(/We could not confirm the request/i)).toBeTruthy();
+    expect(view.queryByText(/Someone else has to approve it\./i)).toBeNull();
     expect(
       JSON.parse(localStorage.getItem('monienaija.agent-funding.v1:maker-1:agent-1')!)
         .idempotencyKey,
@@ -633,7 +633,7 @@ describe('Agent funding maker-checker panel', () => {
     const receipt = await view.findByTestId('funding-journal-receipt');
     expect(receipt.textContent).toContain(`Journal reference: ${JOURNAL_ID}`);
     const open = view.getByTestId('open-funding-journal') as HTMLButtonElement;
-    expect(open.textContent).toBe('Open journal in ledger');
+    expect(open.textContent).toBe("Open the record");
     expect(receipt.textContent).not.toContain('needs the ledger.view function');
     fireEvent.click(open);
     expect(openJournal).toHaveBeenCalledTimes(1);

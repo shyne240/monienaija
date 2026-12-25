@@ -70,15 +70,15 @@ test('a changed active template retains but blocks an edited draft until reset',
   });
   view.rerender(<NotificationTemplateWorkspace {...props(2)} />);
   expect(
-    await screen.findByText(/active template changed since this draft was loaded/),
+    await screen.findByText(/Someone changed this message while you were writing\. Your text is kept\. Load the latest one and check it before you send\./i),
   ).toBeTruthy();
   expect((screen.getByTestId('template-body-textarea') as HTMLTextAreaElement).value).toBe(
     'Synthetic edited draft',
   );
   fireEvent.click(screen.getByTestId('submit-template-version-btn'));
-  expect(screen.getByText(/confirmed, current active template is required/)).toBeTruthy();
+  expect(screen.getByText(/Load the wording in use now and check it before you send\. What you typed is kept\./i)).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Reload active version' }));
+  fireEvent.click(screen.getByRole('button', { name: "Load the latest one" }));
   fireEvent.click(screen.getByRole('button', { name: 'Replace draft' }));
   expect((screen.getByTestId('template-body-textarea') as HTMLTextAreaElement).value).toBe(
     'Current text version 2',
@@ -205,12 +205,12 @@ test('a pending active-version replacement cannot use a stale snapshot', () => {
   const body = screen.getByTestId('template-body-textarea') as HTMLTextAreaElement;
   fireEvent.change(body, { target: { value: 'Unsaved text' } });
   view.rerender(<NotificationTemplateWorkspace {...props(2)} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Reload active version' }));
+  fireEvent.click(screen.getByRole('button', { name: "Load the latest one" }));
   view.rerender(<NotificationTemplateWorkspace {...props(3)} />);
   expect(
     (screen.getByRole('button', { name: 'Replace draft' }) as HTMLButtonElement).disabled,
   ).toBe(true);
-  expect(screen.getByText(/selected version or active registry state changed/)).toBeTruthy();
+  expect(screen.getByText(/Someone changed this while you had it open\. What you typed is kept\. Look at the latest wording first\./i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Keep draft' }));
   expect(body.value).toBe('Unsaved text');
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -235,10 +235,10 @@ test('an unconfirmed proposal blocks new proposals until independent review is e
   expect((screen.getByTestId('submit-template-version-btn') as HTMLButtonElement).disabled).toBe(
     true,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Acknowledge independent template review' }));
+  fireEvent.click(screen.getByRole('button', { name: "I have checked" }));
   expect(screen.getByTestId('template-proposal-review-lock')).toBeTruthy();
   confirm.mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Acknowledge independent template review' }));
+  fireEvent.click(screen.getByRole('button', { name: "I have checked" }));
   expect(screen.queryByTestId('template-proposal-review-lock')).toBeNull();
 });
 

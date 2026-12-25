@@ -88,7 +88,7 @@ describe('batch16 verified state', () => {
   test('N19 applied stage needs a verified decision time, pending conflicts surface', () => {
     const applied = changeStages(record({ status: 'APPLIED', decidedAt: 'not-a-time' }));
     expect(applied[0].detail).toMatch(/could not be verified/);
-    expect(applied[1].state).toBe('Applied to saved configuration');
+    expect(applied[1].state).toBe("In use");
     const decided = changeStages(record({ status: 'APPLIED', decidedAt: '2026-12-13T01:00:00Z' }));
     expect(decided[0].detail).toBe('Decided 2026-12-13T01:00:00Z.');
     const pending = changeStages(

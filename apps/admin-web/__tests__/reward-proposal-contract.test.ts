@@ -120,7 +120,7 @@ describe('reward proposal contract', () => {
     expect(describeTerms(terms)).toContain('0.5% of principal');
     expect(describeTerms(terms)).toContain('capped at');
     expect(describeTerms(terms)).toContain('KYC LEVEL_2');
-    expect(describeWindow(terms)).toContain('UTC');
+    expect(describeWindow(terms)).toContain("UTC");
   });
 
   it('treats approved-but-unapplied as open work and applied as history', () => {

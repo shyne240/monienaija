@@ -32,23 +32,23 @@ describe('G25 Agent temporary sign-in credential', () => {
 
   test('a non-ACTIVE Agent shows issuance unavailable and offers no issue action', () => {
     render(<AgentCredentialPanel agentId="agent-1" agentStatus="SUSPENDED" canManage />);
-    expect(screen.getByText('Credential issuance is unavailable for this Agent')).toBeTruthy();
+    expect(screen.getByText("This agent cannot have a password yet")).toBeTruthy();
     expect(
-      screen.getByText('Credential issuance is available only for an ACTIVE Agent.'),
+      screen.getByText("Only an active agent can have a password."),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Issue initial credential' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Make a password" })).toBeNull();
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
 
   test('an unconfirmed credential response locks further action behind review, one alert', async () => {
     (ApiClient.post as jest.Mock).mockResolvedValue({ agentId: 'other-agent' });
     render(<AgentCredentialPanel agentId="agent-1" agentStatus="ACTIVE" canManage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Issue initial credential' }));
+    fireEvent.click(screen.getByRole('button', { name: "Make a password" }));
     expect(await screen.findByText(/We could not confirm whether this was applied/)).toBeTruthy();
-    expect(screen.getByText(/Independent review required/)).toBeTruthy();
+    expect(screen.getByText(/Please check first\./i)).toBeTruthy();
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(
-      (screen.getByRole('button', { name: 'Reissue + invalidate sessions' }) as HTMLButtonElement)
+      (screen.getByRole('button', { name: "Give a new password and sign out" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
     expect(screen.queryByTestId('temporary-agent-password')).toBeNull();

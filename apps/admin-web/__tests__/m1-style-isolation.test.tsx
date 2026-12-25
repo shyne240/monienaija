@@ -275,7 +275,7 @@ describe('M1 style isolation — embedded workflows keep their own presentation'
       ),
     ).toEqual([]);
     expect(view.container.querySelector('.mn-dir-panel')).toBeNull();
-    expect(view.queryByRole('heading', { name: 'Customer directory' })).toBeNull();
+    expect(view.queryByRole('heading', { name: "All customers" })).toBeNull();
   });
 
   test('the application shell adds no pilot styling scope around rendered screens', async () => {

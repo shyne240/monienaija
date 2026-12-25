@@ -23,7 +23,7 @@ function fill() {
   fireEvent.change(screen.getByLabelText('Target Principal ID (e.g. issuer:subject)'), {
     target: { value: 'synthetic-target' },
   });
-  fireEvent.change(screen.getByLabelText('Starts'), {
+  fireEvent.change(screen.getByLabelText("Who pays it"), {
     target: { value: '2026-10-23T10:00' },
   });
   fireEvent.change(screen.getByLabelText('Ends'), {
@@ -100,7 +100,7 @@ test('review captures the role, principal and UTC window; Escape cancels and res
   fireEvent.click(trigger);
   const dialog = screen.getByRole('dialog', { name: 'Confirm role assignment' });
   expect(dialog.textContent).toContain('synthetic-target');
-  expect(dialog.textContent).toContain('FINANCE_PREPARER');
+  expect(dialog.textContent).toContain("“Change limits”");
   expect(dialog.textContent).toContain(new Date('2026-10-23T10:00').toISOString());
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
@@ -168,7 +168,7 @@ test('read-only principal cannot write despite privileged role and mutation scop
     })),
   );
   render(<RoleAssignmentScreen />);
-  expect(screen.getByText(/session that is not read-only/)).toBeTruthy();
+  expect(screen.getByText(/You must be signed in as an administrator\./i)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Give this role' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -211,7 +211,7 @@ test('a mismatched assignment window locks all changes until independent role an
   fireEvent.submit(screen.getByRole('button', { name: 'Give this role' }).closest('form')!);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   fireEvent.click(
-    screen.getByRole('button', { name: 'I reviewed the role, approvals and audit history' }),
+    screen.getByRole('button', { name: "I have checked" }),
   );
   expect(
     (screen.getByRole('button', { name: 'Give this role' }) as HTMLButtonElement).disabled,
@@ -334,7 +334,7 @@ const targetDetail = (roleStatus: 'ACTIVE' | 'REVOKED' | null, roleKey = 'OPERAT
 });
 
 const fillWindow = () => {
-  fireEvent.change(screen.getByLabelText('Starts'), {
+  fireEvent.change(screen.getByLabelText("Who pays it"), {
     target: { value: '2026-10-23T10:00' },
   });
   fireEvent.change(screen.getByLabelText('Ends'), {
@@ -354,7 +354,7 @@ test("a prefilled target's current roles, permissions and institution scope are 
   });
   render(<RoleAssignmentScreen initialTargetPrincipalId="synthetic-target" />);
   const identity = await screen.findByTestId('role-target-identity');
-  expect(identity.textContent).toContain('No catalogue role assignment');
+  expect(identity.textContent).toContain("No role yet");
   expect(identity.textContent).toContain('1 total');
   expect(identity.textContent).toContain('Example Bank');
   expect(identity.textContent).toContain('1 revoked in history');
@@ -389,7 +389,7 @@ test('revoking a role the target does not hold is blocked with the reason stated
   (ApiClient.get as jest.Mock).mockResolvedValue(targetDetail('REVOKED'));
   render(<RoleAssignmentScreen initialTargetPrincipalId="synthetic-target" />);
   expect(await screen.findByTestId('role-target-identity')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Revoke Operational Role' }));
+  fireEvent.click(screen.getByRole('button', { name: "Take a role away" }));
   expect(screen.getByRole('alert').textContent).toContain('nothing to revoke');
   expect(
     (screen.getByRole('button', { name: 'Take this role away' }) as HTMLButtonElement).disabled,

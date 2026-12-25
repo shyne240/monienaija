@@ -117,23 +117,23 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     expect(await view.findByText('Wuse Market Kiosk')).toBeTruthy();
 
     // Mark under review & Approve
-    fireEvent.click(view.getAllByRole('button', { name: 'Mark under review' })[0]);
+    fireEvent.click(view.getAllByRole('button', { name: "Start review" })[0]);
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith('/internal/agents/applications/app-1/review'),
     );
     await waitFor(() =>
       expect(
-        (view.getAllByRole('button', { name: 'Approve' })[0] as HTMLButtonElement).disabled,
+        (view.getAllByRole('button', { name: "Approve “" })[0] as HTMLButtonElement).disabled,
       ).toBe(false),
     );
-    fireEvent.click(view.getAllByRole('button', { name: 'Approve' })[0]);
+    fireEvent.click(view.getAllByRole('button', { name: "Approve “" })[0]);
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith('/internal/agents/applications/app-1/approve'),
     );
 
     // Reject button is disabled until reason is entered
     await waitFor(() => expect(view.getByText('Application APP-001 approved.')).toBeTruthy());
-    const rejectBtn = view.getByRole('button', { name: 'Reject' }) as HTMLButtonElement;
+    const rejectBtn = view.getByRole('button', { name: "Refuse" }) as HTMLButtonElement;
     expect(rejectBtn.disabled).toBe(true);
     await waitFor(() =>
       expect(
@@ -155,10 +155,10 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     await waitFor(() => expect(view.getByText('Application APP-003 rejected.')).toBeTruthy());
     await waitFor(() =>
       expect(
-        (view.getAllByRole('button', { name: 'Activate agent' })[1] as HTMLButtonElement).disabled,
+        (view.getAllByRole('button', { name: "Activate" })[1] as HTMLButtonElement).disabled,
       ).toBe(false),
     );
-    fireEvent.click(view.getAllByRole('button', { name: 'Activate agent' })[1]);
+    fireEvent.click(view.getAllByRole('button', { name: "Activate" })[1]);
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
         '/internal/admin/agents/applications/app-2/activate',
@@ -352,7 +352,7 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
 
     await view.findByText('Limit profile AGENT_STANDARD deactivated.');
     // Lifecycle state-machine: on ACTIVE agent, Suspend & Terminate are enabled while Reactivate & Activate are disabled
-    const lifecycleBar = view.getByLabelText('Granted agent lifecycle actions');
+    const lifecycleBar = view.getByLabelText("What you can do");
     expect(
       (within(lifecycleBar).getByRole('button', { name: 'Suspend' }) as HTMLButtonElement).disabled,
     ).toBe(false);
@@ -365,7 +365,7 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
         .disabled,
     ).toBe(true);
 
-    fireEvent.change(view.getByLabelText('Lifecycle reason'), {
+    fireEvent.change(view.getByLabelText("Reason"), {
       target: { value: 'Compliance audit hold' },
     });
     fireEvent.click(within(lifecycleBar).getByRole('button', { name: 'Suspend' }));

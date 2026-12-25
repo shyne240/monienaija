@@ -214,7 +214,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     // Attempting full submission before completing required fields + class requirements is blocked
     fireEvent.click(view.getByRole('button', { name: 'Submit application for review' }));
     expect((await view.findByRole('alert')).textContent).toMatch(
-      /Principal contact name is required/i,
+      /Enter the contact person’s name\./i,
     );
 
     // Filter queue by DRAFT and reopen via Edit draft
@@ -224,7 +224,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     });
     expect(view.getByText('APP-ORD-901')).toBeTruthy();
 
-    fireEvent.click(view.getByRole('button', { name: 'Edit draft' }));
+    fireEvent.click(view.getByRole('button', { name: "Continue" }));
     expect(await view.findByText(/Edit Draft Application — APP-ORD-901/i)).toBeTruthy();
 
     // Complete required applicant, address, primary evidence, and class-specific fields and submit
@@ -278,7 +278,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     fireEvent.change(view.getByLabelText('Filter applications by status'), {
       target: { value: 'SUBMITTED' },
     });
-    expect(await view.findByRole('button', { name: 'Mark under review' })).toBeTruthy();
+    expect(await view.findByRole('button', { name: "Start review" })).toBeTruthy();
   });
 
   test('Priority 2: creates full Outlet/Terminal metadata, handles Arena 1 PATCH boundary (404 vs 200), and revokes Agent sessions', async () => {
@@ -447,17 +447,17 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     const credView = render(
       <AgentCredentialPanel agentId={AGENT_ID} agentStatus="SUSPENDED" canManage />,
     );
-    expect(credView.queryByRole('button', { name: 'Issue initial credential' })).toBeNull();
-    expect(credView.getByRole('button', { name: 'Invalidate active sessions' })).toBeTruthy();
+    expect(credView.queryByRole('button', { name: "Make a password" })).toBeNull();
+    expect(credView.getByRole('button', { name: "Sign out everywhere" })).toBeTruthy();
 
     (ApiClient.post as jest.Mock).mockRejectedValueOnce(new ApiError('Not Found', 404));
-    fireEvent.click(credView.getByRole('button', { name: 'Invalidate active sessions' }));
+    fireEvent.click(credView.getByRole('button', { name: "Sign out everywhere" }));
     expect(
       (await credView.findByTestId('agent-session-revoke-arena1-boundary')).textContent,
     ).toContain(`/internal/admin/agents/${AGENT_ID}/sessions/revoke`);
 
     (ApiClient.post as jest.Mock).mockResolvedValueOnce({ agentId: AGENT_ID, revokedCount: 2 });
-    fireEvent.click(credView.getByRole('button', { name: 'Invalidate active sessions' }));
+    fireEvent.click(credView.getByRole('button', { name: "Sign out everywhere" }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
         `/internal/admin/agents/${AGENT_ID}/sessions/revoke`,
@@ -534,7 +534,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     });
 
     const classesView = render(<AgentClassesScreen />);
-    fireEvent.click(await classesView.findByRole('button', { name: 'Review / edit' }));
+    fireEvent.click(await classesView.findByRole('button', { name: "Edit" }));
 
     // Legacy CASH_TO_WALLET was mapped to canonical CASH_IN
     expect((classesView.getByLabelText('Service CASH_IN') as HTMLInputElement).checked).toBe(true);
@@ -542,12 +542,12 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     // Attempting to save without acknowledging discard of UNKNOWN_FREEFORM_SVC is blocked
     fireEvent.click(classesView.getByRole('button', { name: 'Save class' }));
     expect((await classesView.findByRole('alert')).textContent).toMatch(
-      /non-canonical service configuration/i,
+      /Tick the box to remove the old service settings, then save again\./i,
     );
     expect(ApiClient.patch).not.toHaveBeenCalled();
 
     // Acknowledge discard, add CASH_TO_CASH, and save canonical array
-    fireEvent.click(classesView.getByLabelText('Discard non-canonical service tokens on save'));
+    fireEvent.click(classesView.getByLabelText("Remove the old settings when I save"));
     fireEvent.click(classesView.getByLabelText('Service CASH_TO_CASH'));
     fireEvent.click(classesView.getByRole('button', { name: 'Save class' }));
 
@@ -621,10 +621,10 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     expect(await netView.findByTestId('agent-limits-view-required')).toBeTruthy();
     expect(netView.queryByRole('button', { name: 'Load agent limits' })).toBeNull();
 
-    fireEvent.change(netView.getByLabelText('Agent limit profile code'), {
+    fireEvent.change(netView.getByLabelText("Set of limits"), {
       target: { value: 'AGENT_STANDARD' },
     });
-    fireEvent.click(netView.getByRole('button', { name: 'Assign limit profile' }));
+    fireEvent.click(netView.getByRole('button', { name: "Give limits" }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith('/internal/limit-assignments', {
         subjectType: 'AGENT',
@@ -673,7 +673,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     const limitScreen = render(<LimitAssignmentScreen />);
     expect(await limitScreen.findByText(`AGENT_CLASS: ${CLASS_ID}`)).toBeTruthy();
 
-    fireEvent.change(limitScreen.getByLabelText('Agent class UUID'), {
+    fireEvent.change(limitScreen.getByLabelText("Agent class"), {
       target: { value: CLASS_ID },
     });
     fireEvent.change(limitScreen.getByLabelText('Agent class limit profile code'), {
@@ -801,7 +801,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
       ),
     );
 
-    fireEvent.click(appShell.getByRole('button', { name: 'Back to Agent Network' }));
+    fireEvent.click(appShell.getByRole('button', { name: "Back to the agent" }));
     expect(await appShell.findByTestId('open-agent-support-tickets')).toBeTruthy();
     appShell.unmount();
 
@@ -835,7 +835,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
 
     fireEvent.click(c2cView.getByRole('button', { name: 'Refresh expiry status' }));
     const liveCard = await c2cView.findByTestId('c2c-expiry-live-status');
-    expect(liveCard.textContent).toContain('ENABLED');
+    expect(liveCard.textContent).toContain("on");
     expect(liveCard.textContent).toContain('4');
     expect(liveCard.textContent).toContain('19');
     expect(liveCard.textContent).toContain('50');
@@ -977,7 +977,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     expect(
       await shell.findByText('Select a different active Agent class before submitting.'),
     ).toBeTruthy();
-    expect(shell.getByText('Audit reason is required before reclassifying an Agent.')).toBeTruthy();
+    expect(shell.getByText("Give a reason before you change the class.")).toBeTruthy();
     expect(ApiClient.post).not.toHaveBeenCalledWith(
       `/internal/agents/${AGENT_ID}/class`,
       expect.anything(),

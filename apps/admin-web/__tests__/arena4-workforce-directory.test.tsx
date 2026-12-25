@@ -127,7 +127,7 @@ test('requires workforce.role.view and never issues a write request', () => {
   render(<WorkforceDirectoryScreen />);
   expect(screen.getByRole('alert')).toBeTruthy();
   expect(screen.getByText('workforce.role.view')).toBeTruthy();
-  expect(screen.getByText(/no staff records are shown/i)).toBeTruthy();
+  expect(screen.getByText(/Your role cannot see the staff list\./i)).toBeTruthy();
   expect(ApiClient.get).not.toHaveBeenCalled();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -135,15 +135,15 @@ test('requires workforce.role.view and never issues a write request', () => {
 test('lists workforce users with roles, institution scope and account status', async () => {
   render(<WorkforceDirectoryScreen />);
   expect(await screen.findByText('workforce-principal-a')).toBeTruthy();
-  expect(screen.getByText('SUPER_ADMIN')).toBeTruthy();
+  expect(screen.getByText("the owner")).toBeTruthy();
   expect(screen.getByText('1 institution')).toBeTruthy();
-  expect(screen.getByTestId('a4-workforce-readonly-notice').textContent).toContain('Read-only');
+  expect(screen.getByTestId('a4-workforce-readonly-notice').textContent).toContain("(can look, cannot change)");
 });
 
 test('normalizes the role filter and sends it server-side', async () => {
   render(<WorkforceDirectoryScreen />);
   await screen.findByText('workforce-principal-a');
-  fireEvent.change(screen.getByLabelText('Role key'), {
+  fireEvent.change(screen.getByLabelText("Role"), {
     target: { value: 'finance_auditor' },
   });
   fireEvent.change(screen.getByLabelText('Sign-in'), {
@@ -161,7 +161,7 @@ test('detail shows effective permissions and the no-elevation boundary', async (
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
   expect(await screen.findByText('Effective permissions (2)')).toBeTruthy();
-  expect(screen.getAllByText(/workforce\.role\.assign/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Only the owner can change roles\./i).length).toBeGreaterThan(0);
   expect(screen.getByText('Sensitive permissions')).toBeTruthy();
   expect(document.body.textContent).toContain('MFA');
   expect(ApiClient.get).toHaveBeenCalledWith('/internal/workforce/directory/workforce-principal-a');

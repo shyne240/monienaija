@@ -91,7 +91,7 @@ describe('an explicit clock and a single scheduled instant', () => {
     for (const zone of [...FEE_TIME_ZONES, 'Africa/Lagos'] as const) {
       const displayed = instantToFeeWallTime(saved, zone);
       expect(displayed).toBe(
-        zone === 'UTC' ? '2026-12-31T23:04:05.007' : '2027-01-01T00:04:05.007',
+        zone === "UTC" ? '2026-12-31T23:04:05.007' : '2027-01-01T00:04:05.007',
       );
       expect(feeWallTimeToInstant(displayed, zone)).toBe(saved);
     }
@@ -122,7 +122,7 @@ describe('an explicit clock and a single scheduled instant', () => {
       '1914-01-10T12:15:00.000Z',
     );
     for (const wall of ['1905-06-30T23:55', '1919-09-01T00:15']) {
-      expect(() => feeWallTimeToInstant(wall, 'Africa/Lagos')).toThrow(/enter it in UTC/);
+      expect(() => feeWallTimeToInstant(wall, 'Africa/Lagos')).toThrow(/This time is not clear\. Type it in UTC\./i);
     }
   });
 
@@ -134,7 +134,7 @@ describe('an explicit clock and a single scheduled instant', () => {
   });
 
   test('a wall time is not a stored instant and vice versa; blank never schedules now', () => {
-    expect(() => instantToFeeWallTime(noon, 'UTC')).toThrow(/explicit UTC offset/);
+    expect(() => instantToFeeWallTime(noon, 'UTC')).toThrow(/The saved date could not be read\./i);
     expect(() => feeWallTimeToInstant(noon + 'Z', 'Africa/Lagos')).toThrow();
     expect(feeWallTimeToInstant('  ', 'Africa/Lagos')).toBeUndefined();
     expect(instantToFeeWallTime(null, 'UTC')).toBe('');

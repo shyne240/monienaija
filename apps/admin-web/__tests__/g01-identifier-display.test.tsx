@@ -83,7 +83,7 @@ test('directory class column shows the class name only; the code is inside a col
   const details = code.closest('details')!;
   expect(details).not.toBeNull();
   expect(details.hasAttribute('open')).toBe(false);
-  expect(within(details).getByText('Diagnostics')).toBeTruthy();
+  expect(within(details).getByText("More details")).toBeTruthy();
 });
 
 test('the directory keeps supported exact-match search: the typed term is sent as the search parameter', async () => {

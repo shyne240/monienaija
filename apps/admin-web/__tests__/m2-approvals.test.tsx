@@ -28,13 +28,13 @@ test('a denied checker decision returned with HTTP success is not called approve
     approval: { id: 'synthetic-id', status: 'REQUESTED' },
   });
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
   expect(await screen.findByText(/Decision not confirmed: SELF_APPROVAL_FORBIDDEN/)).toBeTruthy();
-  expect(screen.queryByText(/Approval recorded/)).toBeNull();
+  expect(screen.queryByText(/Approved, but we could not confirm that it is in use:/i)).toBeNull();
 });
 test('a denied rejection is not confused with a recorded REJECTED decision', async () => {
   (ApiClient.post as jest.Mock).mockResolvedValue({
@@ -43,7 +43,7 @@ test('a denied rejection is not confused with a recorded REJECTED decision', asy
     approval: { id: 'synthetic-id', status: 'REQUESTED' },
   });
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
@@ -56,10 +56,10 @@ test('late approval result is not presented to a different checker', async () =>
   const pending = new Promise<any>((r) => (resolve = r));
   (ApiClient.post as jest.Mock).mockReturnValue(pending);
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
   act(() => principal('two'));
   await act(async () => {
@@ -70,12 +70,12 @@ test('late approval result is not presented to a different checker', async () =>
     });
     await pending;
   });
-  expect(screen.queryByText(/Approval recorded/)).toBeNull();
-  expect((screen.getByLabelText('Request ID') as HTMLInputElement).value).toBe('');
+  expect(screen.queryByText(/Approved, but we could not confirm that it is in use:/i)).toBeNull();
+  expect((screen.getByLabelText("Request number") as HTMLInputElement).value).toBe('');
 });
 test('a new session for the same checker clears the prior decision draft', () => {
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
   act(() =>
@@ -83,12 +83,12 @@ test('a new session for the same checker clears the prior decision draft', () =>
       principal: { ...state.principal!, sessionId: 'new-session' },
     })),
   );
-  expect((screen.getByLabelText('Request ID') as HTMLInputElement).value).toBe('');
+  expect((screen.getByLabelText("Request number") as HTMLInputElement).value).toBe('');
 });
 
 test('reject review captures the decision and comment, traps focus and cancels without a write', () => {
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
   fireEvent.change(screen.getByLabelText('Comment (optional)'), {
@@ -115,10 +115,10 @@ test('review is single flight and focuses the matching receipt after success', a
   });
   (ApiClient.post as jest.Mock).mockReturnValue(pending);
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   expect(document.activeElement).toBe(screen.getByRole('dialog'));
@@ -138,10 +138,10 @@ test('review is single flight and focuses the matching receipt after success', a
 
 test('a session change closes a pending review before submission', () => {
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
   act(() => principal('two'));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -149,7 +149,7 @@ test('a session change closes a pending review before submission', () => {
 
 test('read-only checker can inspect the workspace but cannot submit a decision, including after a session transition', () => {
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
   act(() =>
@@ -157,48 +157,48 @@ test('read-only checker can inspect the workspace but cannot submit a decision, 
       principal: { ...state.principal!, readOnlyPrincipal: true },
     })),
   );
-  expect((screen.getByLabelText('Request ID') as HTMLInputElement).value).toBe('');
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  expect((screen.getByLabelText("Request number") as HTMLInputElement).value).toBe('');
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
   expect(
-    (screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(
     (screen.getByRole('button', { name: 'Refuse' }) as HTMLButtonElement).disabled,
   ).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
 test('unconfirmed generic decisions lock that approval until an explicit external review acknowledgement', async () => {
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
   expect(
-    await screen.findByText(/Decision outcome unconfirmed — re-check the record/),
+    await screen.findByText(/We could not confirm your decision\. Check it again/i),
   ).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(
     (screen.getByRole('button', { name: 'Refuse' }) as HTMLButtonElement).disabled,
   ).toBe(true);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'other-id' },
   });
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
   expect(
     (screen.getByRole('button', { name: 'Refuse' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'I reviewed the approval and audit trail' }));
+  fireEvent.click(screen.getByRole('button', { name: "I have checked" }));
   expect(
     (screen.getByRole('button', { name: 'Refuse' }) as HTMLButtonElement).disabled,
   ).toBe(false);
@@ -207,36 +207,36 @@ test('unconfirmed generic decisions lock that approval until an explicit externa
 test('store session change clears generic approval draft even if principal session is unchanged', () => {
   useAuthStore.setState({ sessionId: 'old' });
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
   act(() => useAuthStore.setState({ sessionId: 'new' }));
-  expect((screen.getByLabelText('Request ID') as HTMLInputElement).value).toBe('');
+  expect((screen.getByLabelText("Request number") as HTMLInputElement).value).toBe('');
 });
 
 test('unconfirmed decisions remain guarded when a different ID is entered and warn on browser unload', async () => {
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   const report = jest.fn();
   render(<ApprovalsScreen onApprovalGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'id-one' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
-  await screen.findByText(/Decision outcome unconfirmed — re-check the record/);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  await screen.findByText(/We could not confirm your decision\. Check it again/i);
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'id-two' },
   });
   expect(report).toHaveBeenLastCalledWith(true, false);
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'id-one' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'I reviewed the approval and audit trail' }));
+  fireEvent.click(screen.getByRole('button', { name: "I have checked" }));
   expect(report).toHaveBeenLastCalledWith(true, false);
-  fireEvent.change(screen.getByLabelText('Request ID'), { target: { value: '' } });
+  fireEvent.change(screen.getByLabelText("Request number"), { target: { value: '' } });
   expect(report).toHaveBeenLastCalledWith(false, false);
 });
 
@@ -269,7 +269,7 @@ test('an unconfirmed funding decision blocks generic checker decisions in the sa
   (ApiClient.get as jest.Mock).mockResolvedValue([row]);
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Funding Agent ID'), { target: { value: 'agent-one' } });
+  fireEvent.change(screen.getByLabelText("An agent"), { target: { value: 'agent-one' } });
   fireEvent.click(screen.getByRole('button', { name: 'Load funding instructions' }));
   await screen.findByRole('button', { name: /request-one.*REQUESTED/ });
   fireEvent.click(
@@ -277,11 +277,11 @@ test('an unconfirmed funding decision blocks generic checker decisions in the sa
   );
   fireEvent.click(screen.getByRole('button', { name: 'Approve funding instruction' }));
   expect(await screen.findByTestId('funding-review-lock')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'approval-one' },
   });
   expect(
-    (screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   confirmation.mockRestore();
@@ -342,7 +342,7 @@ test('CommercialApprovalInbox displays proposed parameters and executes an APPRO
   expect(await screen.findByText('₦1.00')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Apply approved fee' }));
-  expect(await screen.findByText(/Fee rule saved/)).toBeTruthy();
+  expect(await screen.findByText(/Fee saved\. You can also find it under Fees in use\./i)).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledWith(
     '/internal/fee-rules/changes/approval-fee-1/execute-create',
     {
@@ -412,15 +412,15 @@ test('the inbox shows the proposed change, affected records, required authority 
   expect(screen.getByText(/FINANCE_CONTROLLER · MFA/)).toBeTruthy();
   expect(screen.getByText('No application recorded')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Full evaluation' }));
-  expect(screen.getByText('Proposed change')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Details" }));
+  expect(screen.getByText("What will change")).toBeTruthy();
   expect(screen.getByText('Journal Reference')).toBeTruthy();
   expect(screen.getByText('JL-42')).toBeTruthy();
-  expect(screen.getByText(/Maker and checker must be different principals/)).toBeTruthy();
-  expect(screen.getByText(/Frozen request recorded with its fingerprint and expiry/)).toBeTruthy();
+  expect(screen.getByText(/The person who approves must not be the person who asked\./i)).toBeTruthy();
+  expect(screen.getByText(/Request saved\./i)).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Load into checker decision' }));
-  expect((screen.getByLabelText('Request ID') as HTMLInputElement).value).toBe(
+  fireEvent.click(screen.getByRole('button', { name: "Decide on this" }));
+  expect((screen.getByLabelText("Request number") as HTMLInputElement).value).toBe(
     INBOX_ID,
   );
 });
@@ -435,9 +435,9 @@ test('a request raised by the signed-in principal cannot be loaded for a decisio
   expect(
     (screen.getByRole('button', { name: 'Decision blocked' }) as HTMLButtonElement).disabled,
   ).toBe(true);
-  expect(screen.getByText(/Maker-checker separation forbids you from checking it/)).toBeTruthy();
+  expect(screen.getByText(/You sent this request, so someone else has to decide it\./i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Decision blocked' }));
-  expect((screen.getByLabelText('Request ID') as HTMLInputElement).value).toBe('');
+  expect((screen.getByLabelText("Request number") as HTMLInputElement).value).toBe('');
 });
 
 test('stale, rejected, approved-not-applied and applied requests each say what happened', async () => {
@@ -469,12 +469,12 @@ test('stale, rejected, approved-not-applied and applied requests each say what h
   render(<ApprovalsScreen />);
   fireEvent.click(await screen.findByRole('button', { name: /All visible/ }));
   const inbox = within(screen.getByTestId('approval-evaluation-inbox'));
-  expect(inbox.getByText('Stale — expired')).toBeTruthy();
-  expect(inbox.getByText('Rejected')).toBeTruthy();
+  expect(inbox.getByText("Expired")).toBeTruthy();
+  expect(inbox.getByText("Refused")).toBeTruthy();
   expect(inbox.getByText('Approved, not in use yet')).toBeTruthy();
   expect(inbox.getByText('Approved — applied')).toBeTruthy();
   expect(inbox.getByText(/already in effect/)).toBeTruthy();
-  expect(inbox.getByText(/not applied yet/)).toBeTruthy();
+  expect(inbox.getByText(/, but not in use yet\. Someone has to put it into use\./i)).toBeTruthy();
   expect(inbox.getByText(/Yes — applied/)).toBeTruthy();
   const nonDecidable = screen.getAllByRole('button', { name: 'No decision possible' });
   expect(nonDecidable.length).toBeGreaterThan(0);
@@ -503,15 +503,15 @@ test("re-checking an unconfirmed decision releases the lock only when the server
   );
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: INBOX_ID },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
-  await screen.findByText(/Decision outcome unconfirmed — re-check the record/);
+  await screen.findByText(/We could not confirm your decision\. Check it again/i);
   fireEvent.click(screen.getByRole('button', { name: 'Re-check approval state' }));
-  expect(await screen.findByText(/Approval recorded/)).toBeTruthy();
-  expect(screen.queryByText(/Decision outcome unconfirmed — re-check the record/)).toBeNull();
+  expect(await screen.findByText(/Approved, but we could not confirm that it is in use:/i)).toBeTruthy();
+  expect(screen.queryByText(/We could not confirm your decision\. Check it again/i)).toBeNull();
   expect(ApiClient.get).toHaveBeenCalledWith(`/internal/a2/workforce/approvals/${INBOX_ID}`);
 });
 
@@ -519,15 +519,15 @@ test('re-checking reports the actual server state and keeps the lock when the de
   mockApprovalReads([], pendingApproval({ status: 'REQUESTED' }));
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: INBOX_ID },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
-  await screen.findByText(/Decision outcome unconfirmed — re-check the record/);
+  await screen.findByText(/We could not confirm your decision\. Check it again/i);
   fireEvent.click(screen.getByRole('button', { name: 'Re-check approval state' }));
   expect(await screen.findByTestId('approval-recheck-result')).toBeTruthy();
-  expect(screen.getByTestId('approval-recheck-result').textContent).toContain('REQUESTED');
+  expect(screen.getByTestId('approval-recheck-result').textContent).toContain("Waiting for approval");
   expect(screen.getByTestId('approval-recheck-result').textContent).toContain(
     'Awaiting an independent checker decision',
   );
@@ -540,15 +540,15 @@ test("an approval outside this session's visibility is reported as unconfirmed, 
   mockApprovalReads([], null, Object.assign(new Error('Approval not found'), { status: 404 }));
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText('Request ID'), {
+  fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: INBOX_ID },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
-  await screen.findByText(/Decision outcome unconfirmed — re-check the record/);
+  await screen.findByText(/We could not confirm your decision\. Check it again/i);
   fireEvent.click(screen.getByRole('button', { name: 'Re-check approval state' }));
-  expect(await screen.findByText(/does not expose this approval to your session/)).toBeTruthy();
+  expect(await screen.findByText(/You cannot see this request\. We could not confirm your decision\./i)).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled,
   ).toBe(true);
 });

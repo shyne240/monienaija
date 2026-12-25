@@ -197,11 +197,11 @@ describe('batch22 verified state', () => {
     get.mockResolvedValue([proposal({}), proposal({})]);
     await expect(
       NotificationManagementApi.listProviderConfigProposals({ channel: 'SMS' }),
-    ).rejects.toThrow('Invalid provider proposals response.');
+    ).rejects.toThrow("The requests could not be read.");
     get.mockResolvedValue([proposal({ channel: 'EMAIL' })]);
     await expect(
       NotificationManagementApi.listProviderConfigProposals({ channel: 'SMS' }),
-    ).rejects.toThrow('Invalid provider proposals response.');
+    ).rejects.toThrow("The requests could not be read.");
     post.mockResolvedValue(
       proposal({ id: 'proposal-2', status: 'APPROVED', decidedBy: 'checker-1' }),
     );
@@ -252,7 +252,7 @@ describe('batch22 verified state', () => {
       ],
     });
     await expect(NotificationManagementApi.listChangeRequests('APPLIED')).rejects.toThrow(
-      'Notification queue contains an invalid entry.',
+      "The requests could not be read.",
     );
   });
 });

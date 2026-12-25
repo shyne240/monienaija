@@ -238,13 +238,13 @@ describe('ARENA 18 follow-up — the internal approval id is carried, never type
         { ...ENROLMENT_APPROVAL, approvedBy: ENROLMENT_APPROVAL.requesterPrincipalId } as never,
         now,
       ),
-    ).toMatch(/approved their own request/i);
+    ).toMatch(/The same person asked and approved, so it cannot be used\./i);
     expect(
       approvedEnrolmentBlocker(
         { ...ENROLMENT_APPROVAL, expiresAt: '2026-12-09T11:00:00.000Z' } as never,
         now,
       ),
-    ).toMatch(/expired/i);
+    ).toMatch(/Expired/i);
   });
 });
 
@@ -275,7 +275,7 @@ describe('ARENA 18 follow-up — the approvals inbox hands the approved change o
     // An approved change sits in the "approved, not applied" group.
     fireEvent.click(await screen.findByRole('button', { name: /approved — not applied/i }));
 
-    const button = await screen.findByRole('button', { name: /open approved enrolment/i });
+    const button = await screen.findByRole('button', { name: /Open the approved link/i });
     fireEvent.click(button);
 
     expect(onOpenApprovedEnrolment).toHaveBeenCalledWith({
@@ -301,7 +301,7 @@ describe('ARENA 18 follow-up — the approvals inbox hands the approved change o
     );
 
     await screen.findByTestId(`approval-row-${APPROVAL_ID}`);
-    expect(screen.queryByRole('button', { name: /open approved enrolment/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Open the approved link/i })).toBeNull();
   });
 
   test('a session without the hand-off is offered the evaluation only', async () => {
@@ -311,7 +311,7 @@ describe('ARENA 18 follow-up — the approvals inbox hands the approved change o
 
     fireEvent.click(await screen.findByRole('button', { name: /approved — not applied/i }));
     await screen.findByTestId(`approval-row-${APPROVAL_ID}`);
-    expect(screen.queryByRole('button', { name: /open approved enrolment/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Open the approved link/i })).toBeNull();
   });
 });
 
@@ -321,9 +321,9 @@ describe('ARENA 18 — enrolment console surfaces', () => {
     render(<InstitutionEnrolmentsTab institution={INSTITUTION} />);
 
     expect(
-      await screen.findByRole('heading', { name: /apply an approved enrolment change/i }),
+      await screen.findByRole('heading', { name: /Put an approved change into use/i }),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /request enrolment change/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Send for approval/i })).toBeNull();
     // Without a hand-off there is nothing to execute, and nothing to type.
     expect(screen.queryByRole('button', { name: /Put into use enrolment change/i })).toBeNull();
     expect(screen.queryByLabelText(/Approved request/i)).toBeNull();
@@ -334,9 +334,9 @@ describe('ARENA 18 — enrolment console surfaces', () => {
     setPrincipal({ scopes: PREPARER_SCOPES, roles: ['AGENT_NETWORK_MANAGER'] });
     render(<InstitutionEnrolmentsTab institution={INSTITUTION} />);
 
-    expect(await screen.findByRole('button', { name: /request enrolment change/i })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Send for approval/i })).toBeTruthy();
     expect(
-      screen.queryByRole('heading', { name: /apply an approved enrolment change/i }),
+      screen.queryByRole('heading', { name: /Put an approved change into use/i }),
     ).toBeNull();
   });
 
@@ -348,7 +348,7 @@ describe('ARENA 18 — enrolment console surfaces', () => {
       expect(screen.getByText(/executing an approved change requires/i)).toBeTruthy(),
     );
     expect(screen.queryByRole('button', { name: /Put into use enrolment change/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /request enrolment change/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Send for approval/i })).toBeNull();
   });
 });
 
@@ -374,7 +374,7 @@ describe('ARENA 18 follow-up — the console applies the frozen approved change'
     expect(within(panel).getByTestId('approved-enrolment-reference').textContent).toBe(
       'ENR-ARENA18-1',
     );
-    expect(within(panel).getByTestId('approved-enrolment-status').textContent).toBe('ACTIVE');
+    expect(within(panel).getByTestId('approved-enrolment-status').textContent).toBe("In use");
     expect(within(panel).getByTestId('approved-enrolment-eligibility').textContent).toBe(
       'PENDING KYC',
     );
@@ -383,9 +383,9 @@ describe('ARENA 18 follow-up — the console applies the frozen approved change'
     );
 
     // The approved fields are not editable anywhere: no input carries them.
-    expect(screen.queryByLabelText(/customer id/i)).toBeNull();
-    expect(screen.queryByLabelText(/enrolment reference/i)).toBeNull();
-    expect(screen.queryByLabelText(/target status/i)).toBeNull();
+    expect(screen.queryByLabelText(/Customer/i)).toBeNull();
+    expect(screen.queryByLabelText(/Reference/i)).toBeNull();
+    expect(screen.queryByLabelText(/New status/i)).toBeNull();
     expect(screen.queryByLabelText(/financial eligibility/i)).toBeNull();
     expect(screen.queryByLabelText(/status reason/i)).toBeNull();
     expect(screen.queryByLabelText(/Approved request/i)).toBeNull();
@@ -489,7 +489,7 @@ describe('ARENA 18 follow-up — the console applies the frozen approved change'
     expect(within(panel).getByTestId('approved-enrolment-kyc-reuse').textContent).toMatch(
       /declared by the approved change/i,
     );
-    expect(screen.getByText(/not approval metadata/i)).toBeTruthy();
+    expect(screen.getByText(/This change reused KYC documents\. Enter the three document numbers exactly as they were sent\./i)).toBeTruthy();
     expect(screen.getByLabelText(/kyc reuse evidence/i)).toBeTruthy();
   });
 });

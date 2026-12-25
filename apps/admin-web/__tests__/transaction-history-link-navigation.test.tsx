@@ -140,7 +140,7 @@ test('maker and checker are shown as roles; raw principals stay in the diagnosti
   const events = within(dialog).getByRole('region', { name: 'Trace events' });
   expect(within(events).getByText('Request accepted')).toBeTruthy();
   expect(within(events).getByText('Checker recorded')).toBeTruthy();
-  expect(within(events).queryByText('Posted')).toBeNull();
+  expect(within(events).queryByText("Date")).toBeNull();
   expect(within(events).getByText('Completed')).toBeTruthy();
   expect(within(dialog).getByRole('note').textContent).toContain('No manual replay');
 });
@@ -163,7 +163,7 @@ test('Open full trace renders the standalone page from the same record, and retu
   fireEvent.change(reference, { target: { value: agentFunding.reference } });
 
   fireEvent.click(within(dialog).getByRole('link', { name: 'Open full trace' }));
-  const page = await screen.findByRole('region', { name: 'Transaction trace' });
+  const page = await screen.findByRole('region', { name: "Cash to cash" });
   await waitFor(() =>
     expect(window.location.hash).toBe(`#transaction-trace/AGENT_FUNDING/${agentFunding.id}`),
   );
@@ -175,7 +175,7 @@ test('Open full trace renders the standalone page from the same record, and retu
   ).toHaveLength(1);
 
   fireEvent.click(within(page).getByRole('button', { name: 'Back to transaction history' }));
-  await waitFor(() => expect(screen.queryByRole('region', { name: 'Transaction trace' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('region', { name: "Cash to cash" })).toBeNull());
   expect((screen.getByLabelText('Exact reference') as HTMLInputElement).value).toBe(
     agentFunding.reference,
   );

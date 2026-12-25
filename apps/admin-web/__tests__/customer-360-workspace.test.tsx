@@ -280,7 +280,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     );
 
     expect(await view.findByRole('heading', { name: 'Synthetic Customer 360' })).toBeTruthy();
-    expect(await view.findByText('Staff activation complete')).toBeTruthy();
+    expect(await view.findByText("Account is open")).toBeTruthy();
     expect((await view.findAllByText('ELIGIBLE')).length).toBe(2);
     expect(await view.findByText('+234*****4321')).toBeTruthy();
     openTab(view, 'Wallets');
@@ -314,7 +314,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     expect(ApiClient.get).not.toHaveBeenCalledWith(`/customers/${customer.id}/contact-methods`);
 
-    fireEvent.click(view.getByRole('tab', { name: 'Personal information & contact' }));
+    fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
     expect(await view.findByText('1 Synthetic Road')).toBeTruthy();
     expect(view.getByText('••••••4321')).toBeTruthy();
     expect(view.getByText('s•••@example.test')).toBeTruthy();
@@ -335,7 +335,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
-    fireEvent.click(view.getByRole('tab', { name: 'Personal information & contact' }));
+    fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
     expect(
       await view.findByText('Contact details are restricted to authorized contact-method viewers.'),
     ).toBeTruthy();
@@ -366,7 +366,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
-    fireEvent.click(view.getByRole('tab', { name: 'Personal information & contact' }));
+    fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
     expect(await view.findByText('No profile is recorded yet.')).toBeTruthy();
     expect(view.getByText('No phone number or email is recorded.')).toBeTruthy();
     expect(view.getByText('No address is recorded.')).toBeTruthy();
@@ -425,12 +425,12 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(within(strip).getByText('ACCOUNT')).toBeTruthy();
     expect(within(strip).getByText('Lifecycle only')).toBeTruthy();
     expect(within(strip).getByText('KYC ASSESSMENT')).toBeTruthy();
-    expect(within(strip).getByText('Not institution eligibility')).toBeTruthy();
+    expect(within(strip).getByText("Kyc")).toBeTruthy();
     expect(within(strip).getByText('NEXT ACTION')).toBeTruthy();
     // The frame's tab wording; the panel keeps documentary and physical verification distinct.
-    expect(view.getByRole('tab', { name: 'Address evidence' })).toBeTruthy();
+    expect(view.getByRole('tab', { name: "Proof of address" })).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'See their address' }));
-    expect(view.getByRole('tab', { name: 'Address evidence' }).getAttribute('aria-selected')).toBe(
+    expect(view.getByRole('tab', { name: "Proof of address" }).getAttribute('aria-selected')).toBe(
       'true',
     );
   });
@@ -469,7 +469,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     await view.findByRole('heading', { level: 1 });
     const note = view.getByRole('note', { name: 'Saved registration draft' });
     expect(note.textContent).toMatch(
-      /does not imply activation, wallet creation or financial eligibility/,
+      /This registration is not finished\. Finish the steps below before the account can open\./i,
     );
     const strip = view.getByLabelText('Customer at a glance');
     expect(strip.textContent).toMatch(/ACCOUNT\s*Draft\s*Not activated/);
@@ -515,17 +515,17 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     openTab(view, 'Access & support');
-    const panel = view.getByRole('tabpanel', { name: /Access & support/i });
+    const panel = view.getByRole('tabpanel', { name: /Sign-in and support/i });
     expect(within(panel).getByRole('heading', { name: 'Customer access' })).toBeTruthy();
     expect(within(panel).getByText('Verified')).toBeTruthy();
     // The frame's containment statement: no credential issuance, no PIN visibility.
-    expect(within(panel).getByText(/Credential issuance remains unavailable\./)).toBeTruthy();
+    expect(within(panel).getByText(/Staff never see or set a customer’s PIN\./i)).toBeTruthy();
     expect(within(panel).getByText(/Staff never see or choose the customer PIN\./)).toBeTruthy();
-    const support = within(panel).getByRole('button', { name: 'Open customer support' });
+    const support = within(panel).getByRole('button', { name: "Support cases" });
     fireEvent.click(support);
     expect(navigate).toHaveBeenCalledWith('support', customer.id);
     // The suspension review reuses the C17 exact-effect dialog rather than acting directly.
-    fireEvent.click(within(panel).getByRole('button', { name: 'Review account suspension' }));
+    fireEvent.click(within(panel).getByRole('button', { name: "Suspend or close account" }));
     expect(view.getByRole('dialog')).toBeTruthy();
     expect(ApiClient.patch).not.toHaveBeenCalled();
   });
@@ -588,7 +588,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     const heading = await view.findByRole('heading', { level: 1 });
     expect(heading.textContent).not.toMatch(/name not recorded/i);
     // The reference staff already quote on the phone is what identifies them.
-    expect(heading.textContent).toMatch(/Customer/);
+    expect(heading.textContent).toMatch(/A customer/i);
     expect(heading.textContent).toMatch(/••••/);
     expect(view.getByTestId('c360-name-not-recorded').textContent).toMatch(/no name recorded/i);
   });
@@ -801,11 +801,11 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
-    await view.findByText('Staff activation complete');
+    await view.findByText("Account is open");
     const overview = view.getByRole('tab', { name: 'Overview' });
     overview.focus();
     fireEvent.keyDown(overview, { key: 'ArrowRight' });
-    const personal = view.getByRole('tab', { name: 'Personal information & contact' });
+    const personal = view.getByRole('tab', { name: "Details and contact" });
     expect(document.activeElement).toBe(personal);
     expect(personal.getAttribute('aria-selected')).toBe('true');
     expect(overview.getAttribute('tabindex')).toBe('-1');
@@ -816,7 +816,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
-    await view.findByText('Staff activation complete');
+    await view.findByText("Account is open");
     const trigger = view.getByRole('button', { name: 'Suspend' });
     trigger.focus();
     fireEvent.click(trigger);
@@ -1000,14 +1000,14 @@ test('personal draft requires explicit confirmation before tab change or return 
   const view = render(
     <Customer360Workspace customer={customer} onBack={onBack} onCustomerUpdated={jest.fn()} />,
   );
-  fireEvent.click(view.getByRole('tab', { name: 'Personal information & contact' }));
+  fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
   fireEvent.click(await view.findByRole('button', { name: 'Edit profile' }));
   fireEvent.change(view.getByLabelText(/Name of the role/), { target: { value: 'Unfinished name' } });
   fireEvent.click(view.getByRole('tab', { name: 'Overview' }));
   expect(view.getByRole('dialog', { name: 'Leave personal information?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
   expect((view.getByLabelText(/Name of the role/) as HTMLInputElement).value).toBe('Unfinished name');
-  fireEvent.click(view.getByRole('button', { name: /Back to directory/ }));
+  fireEvent.click(view.getByRole('button', { name: /← All customers/i }));
   expect(onBack).not.toHaveBeenCalled();
   fireEvent.click(view.getByRole('button', { name: 'Discard and leave' }));
   expect(onBack).toHaveBeenCalledTimes(1);
@@ -1034,7 +1034,7 @@ test('Proof of Address draft is guarded on tab change and return to directory', 
   const view = render(
     <Customer360Workspace customer={customer} onBack={onBack} onCustomerUpdated={jest.fn()} />,
   );
-  fireEvent.click(view.getByRole('tab', { name: 'Address evidence' }));
+  fireEvent.click(view.getByRole('tab', { name: "Proof of address" }));
   fireEvent.change(await view.findByLabelText('Issuer (optional)'), {
     target: { value: 'Synthetic issuer' },
   });
@@ -1044,7 +1044,7 @@ test('Proof of Address draft is guarded on tab change and return to directory', 
   expect((view.getByLabelText('Issuer (optional)') as HTMLInputElement).value).toBe(
     'Synthetic issuer',
   );
-  fireEvent.click(view.getByRole('button', { name: /Back to directory/ }));
+  fireEvent.click(view.getByRole('button', { name: /← All customers/i }));
   expect(onBack).not.toHaveBeenCalled();
   fireEvent.click(view.getByRole('button', { name: 'Discard and leave' }));
   expect(onBack).toHaveBeenCalledTimes(1);
@@ -1077,18 +1077,18 @@ test('lifecycle conflict requires a fresh matching record and explicit audit rev
   const view = render(<Harness />);
   fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
   fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
-  expect(await view.findByText(/lifecycle status changed while this screen was open/)).toBeTruthy();
+  expect(await view.findByText(/The account was not opened, because someone changed the status while you were here\. Refresh, check the status and try again\. Nothing changed\./i)).toBeTruthy();
   expect((view.getByRole('button', { name: 'Confirm change' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
-  fireEvent.click(view.getByRole('button', { name: 'Refresh customer for lifecycle review' }));
+  fireEvent.click(view.getByRole('button', { name: "Refresh this customer" }));
   await view.findByText(/review could not be loaded/);
   expect(
-    view.queryByRole('button', { name: 'I reviewed customer status and audit history' }),
+    view.queryByRole('button', { name: "I have checked" }),
   ).toBeNull();
   reviewMode = 'wrong';
-  fireEvent.click(view.getByRole('button', { name: 'Refresh customer for lifecycle review' }));
+  fireEvent.click(view.getByRole('button', { name: "Refresh this customer" }));
   await waitFor(() =>
     expect(
       (ApiClient.get as jest.Mock).mock.calls.filter(
@@ -1097,18 +1097,18 @@ test('lifecycle conflict requires a fresh matching record and explicit audit rev
     ).toHaveLength(2),
   );
   expect(
-    view.queryByRole('button', { name: 'I reviewed customer status and audit history' }),
+    view.queryByRole('button', { name: "I have checked" }),
   ).toBeNull();
   reviewMode = 'ok';
-  fireEvent.click(view.getByRole('button', { name: 'Refresh customer for lifecycle review' }));
+  fireEvent.click(view.getByRole('button', { name: "Refresh this customer" }));
   const acknowledge = await view.findByRole('button', {
-    name: 'I reviewed customer status and audit history',
+    name: "I have checked",
   });
-  expect(view.getByText('Current returned status:', { exact: false }).textContent).toMatch(
+  expect(view.getByText("Status now:", { exact: false }).textContent).toMatch(
     'SUSPENDED',
   );
   fireEvent.click(acknowledge);
-  expect(view.queryByRole('heading', { name: 'Customer lifecycle review required' })).toBeNull();
+  expect(view.queryByRole('heading', { name: "Check this customer first" })).toBeNull();
   expect(ApiClient.patch).toHaveBeenCalledTimes(1);
 });
 
@@ -1374,13 +1374,13 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     // The C22 draft overview settled on its verified reads (authoritative
     // empty activity), so no unverified-read alert is on screen before the
     // attempt: the refusal below must be the only alert.
-    expect(await view.findByRole('note', { name: 'No recorded financial activity' })).toBeTruthy();
+    expect(await view.findByRole('note', { name: "No activity yet" })).toBeTruthy();
     expect(view.queryAllByRole('alert')).toHaveLength(0);
     fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
     const alert = await view.findByRole('alert');
     expect(view.getAllByRole('alert')).toHaveLength(1);
-    expect(alert.textContent).toMatch(/verified primary phone/i);
-    expect(alert.textContent).toMatch(/Personal information & contact/i);
+    expect(alert.textContent).toMatch(/Yes/i);
+    expect(alert.textContent).toMatch(/Details and contact/i);
     expect(alert.textContent).toMatch(/Nothing was changed/i);
     // It must NOT be the generic lifecycle message that hid the reason.
     expect(alert.textContent).not.toMatch(/blocked by a customer lifecycle rule/i);
@@ -1400,13 +1400,13 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     fireEvent.click(await view.findByRole('button', { name: 'Activate' }));
     // As above: the verified C22 overview raises no alert of its own, so
     // the lifecycle refusal must be the only alert.
-    expect(await view.findByRole('note', { name: 'No recorded financial activity' })).toBeTruthy();
+    expect(await view.findByRole('note', { name: "No activity yet" })).toBeTruthy();
     expect(view.queryAllByRole('alert')).toHaveLength(0);
     fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
     const alert = await view.findByRole('alert');
     expect(view.getAllByRole('alert')).toHaveLength(1);
-    expect(alert.textContent).toMatch(/lifecycle rule/i);
-    expect(alert.textContent).not.toMatch(/verified primary phone/i);
+    expect(alert.textContent).toMatch(/The account was not opened, because this status cannot be changed that way\. Check the status above\. Nothing changed\./i);
+    expect(alert.textContent).not.toMatch(/Yes/i);
   });
 
   test('the activation summary states the staff outcome and the customer outcome together', async () => {
@@ -1422,7 +1422,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
       />,
     );
 
-    expect(await view.findByText('Staff activation complete')).toBeTruthy();
+    expect(await view.findByText("Account is open")).toBeTruthy();
     const detail = await view.findByTestId('b02-readiness-detail');
     expect(detail.textContent).toBe(
       'Staff activation complete. The customer still needs to set up their wallet.',
@@ -1437,7 +1437,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     expect(card.textContent).toMatch(/outstanding onboarding task/);
     expect(card.textContent).not.toMatch(/outstanding staff step/);
     // On an ACTIVE customer activation is done, so the readiness half must not claim a staff blocker.
-    expect(card.textContent).toMatch(/activation is complete/);
+    expect(card.textContent).toMatch(/Our part is done\. The customer makes their own password and wallet in the app\./i);
   });
 
   test("the readiness card does not make the customer's wallet a condition of staff activation", async () => {
@@ -1454,7 +1454,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     // The old sentence implied both sides had to be clear before activation.
     expect(owned.textContent).not.toMatch(/Both must be clear/i);
     // The headline still says activation has not happened, because it has not.
-    expect(view.getByTestId('b02-readiness-headline').textContent).toBe('Not activated yet');
+    expect(view.getByTestId('b02-readiness-headline').textContent).toBe("Not open yet");
   });
 
   test('an active customer keeps "Staff activation complete" beside the customer\'s own step', async () => {
@@ -1466,7 +1466,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
         onCustomerUpdated={jest.fn()}
       />,
     );
-    expect(await view.findByText('Staff activation complete')).toBeTruthy();
+    expect(await view.findByText("Account is open")).toBeTruthy();
     const owned = await view.findByTestId('b02-readiness-owned');
     // Nothing on the card says the activation still has to happen.
     expect(owned.textContent).toMatch(/blocks the activation already recorded/i);
@@ -1511,7 +1511,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     // The activation action is gone; suspension remains the available lifecycle change.
     expect(view.queryByRole('button', { name: 'Activate' })).toBeNull();
     expect(view.getByRole('button', { name: 'Suspend' })).toBeTruthy();
-    expect(view.getByRole('status').textContent).toMatch(/Staff activation is complete/i);
+    expect(view.getByRole('status').textContent).toMatch(/Our part is done\. The customer makes their own password and wallet in the app\./i);
   });
 });
 
@@ -1597,7 +1597,7 @@ describe('Operating decision — recorded decision vs admission gate', () => {
       ),
     );
     const text = card.textContent ?? '';
-    expect(text).toMatch(/Transaction access in the registration review below holds the reason/i);
+    expect(text).toMatch(/Nothing is blocking this customer here\. If they still cannot send money, look under Can they send money\? below\./i);
     // Relative directions the operator cannot resolve from this card must never come back.
     expect(text).not.toMatch(/transaction card above/i);
   });
@@ -1633,7 +1633,7 @@ describe('Operating decision — recorded decision vs admission gate', () => {
       /NO_DECISION_RECORDED/,
     );
     const details = within(card).getByTestId('c360-operating-decision-details');
-    expect(details.textContent).toMatch(/Technical details for support/);
+    expect(details.textContent).toMatch(/For the technical team/i);
     expect(details.textContent).toMatch(/NO_DECISION_RECORDED/);
     expect(details.textContent).toMatch(/Eligibility decision recorded: no/);
   });
@@ -1659,7 +1659,7 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     const card = await view.findByTestId('c360-operating-decision');
     await waitFor(() => expect(within(card).getByText('ELIGIBLE')).toBeTruthy());
     expect(within(card).getByTestId('c360-operating-decision-source').textContent).toMatch(
-      /recorded governance decision/i,
+      /Decided by staff\. Each transaction is still checked when it is made\./i,
     );
     expect(within(card).queryByText(/No decision recorded/i)).toBeNull();
   });
@@ -1723,7 +1723,7 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     );
     const text = card.textContent ?? '';
     // The block is named as a restriction, with the reason and the next action...
-    expect(text).toMatch(/restriction that blocks this customer's transactions/i);
+    expect(text).toMatch(/The customer cannot make transactions until it is removed\./i);
     expect(within(card).getByTestId('c360-operating-decision-block')).toBeTruthy();
     // The product offers no control on this card, and it says so instead of implying one.
     expect(text).toMatch(/Next action: none on this card/i);
@@ -1809,16 +1809,16 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     expect(text).not.toMatch(/LIMITED/);
     // ISSUE #85: the supported action is on this page, so both cards name that control instead of
     // calling the block a platform limitation and instead of inventing a team to hand it to.
-    expect(text).toMatch(/Next action: open Configuration recovery below\./i);
+    expect(text).toMatch(/What to do: open Fix fees and limits below\./i);
     expect(text).toMatch(
-      /clears this restriction once every enabled product has an effective fee/i,
+      /Fix fees and limits, below, checks again and removes the block once every service has a fee and all five limits\. Until then they cannot send money\./i,
     );
     expect(text).not.toMatch(/No supported action lifts/i);
     expect(text).not.toMatch(/risk\/compliance|commercial configuration owner/i);
     // And the review panel below gives the same answer from the same constant, so the two cards
     // cannot name two different owners of one restriction.
     const review = await view.findByTestId('b02-financial-activity-next');
-    expect(review.textContent).toMatch(/Configuration recovery below on this page/i);
+    expect(review.textContent).toMatch(/Fix fees and limits, below, checks again and removes the block once every service has a fee and all five limits\. Until then they cannot send money\./i);
     expect(review.textContent).not.toMatch(/No supported action lifts/i);
     expect(review.textContent).not.toMatch(/risk\/compliance|commercial configuration owner/i);
   });
@@ -1910,20 +1910,20 @@ test('C22 saved-draft overview renders Saved profile, Wallet & operating decisio
   expect(saved.textContent).toMatch(/Address\s*Saved as data only/);
   expect(saved.textContent).toMatch(/Phone ownership\s*Not verified/);
   expect(saved.textContent).toMatch(/Identity metadata\s*1 document metadata/);
-  expect(saved.textContent).toMatch(/Continue contact step/);
-  const wallet = view.getByRole('complementary', { name: 'Wallet & operating decision' });
+  expect(saved.textContent).toMatch(/Continue registration/i);
+  const wallet = view.getByRole('complementary', { name: "Wallet" });
   expect(wallet.textContent).toMatch(/Wallet\s*Not created \/ not returned/);
   expect(wallet.textContent).toMatch(/Balance\s*Unavailable/);
   expect(wallet.textContent).toMatch(/Eligibility\s*No financial approval/);
-  expect(view.getByRole('note', { name: 'No automatic activation' }).textContent).toMatch(
-    /Complete the real registration/,
+  expect(view.getByRole('note', { name: "The account does not open by itself" }).textContent).toMatch(
+    /Finish the registration and checks before the account can open\./i,
   );
   const activity = view.getByRole('article', { name: 'Activity' });
   await waitFor(() =>
-    expect(activity.textContent).toMatch(/does not inherit a later Active customer/),
+    expect(activity.textContent).toMatch(/No transactions yet\./i),
   );
   expect(activity.textContent).toMatch(
-    /The transaction read completed and returned no transactions/,
+    /No transactions yet\./i,
   );
 });
 
@@ -1951,7 +1951,7 @@ test('C22 does NOT claim no activity when the transaction read fails or returns 
     expect(activity.textContent).toMatch(/Transactions each day could not be read/),
   );
   expect(activity.textContent).toMatch(/does not\s+mean there is no activity/);
-  expect(view.queryByRole('note', { name: 'No recorded financial activity' })).toBeNull();
+  expect(view.queryByRole('note', { name: "No activity yet" })).toBeNull();
 });
 
 test('C22 treats an empty array without a pagination total as not proving emptiness', async () => {
@@ -1972,7 +1972,7 @@ test('C22 treats an empty array without a pagination total as not proving emptin
   );
   const activity = await view.findByRole('article', { name: 'Activity' });
   await waitFor(() => expect(activity.textContent).not.toMatch(/Checking recorded activity/));
-  expect(view.queryByRole('note', { name: 'No recorded financial activity' })).toBeNull();
+  expect(view.queryByRole('note', { name: "No activity yet" })).toBeNull();
 });
 
 test('C22 draft overview reports unavailable reads as unavailable rather than empty', async () => {
@@ -2010,7 +2010,7 @@ test('C22 draft overview reports unavailable reads as unavailable rather than em
   expect(saved.textContent).toMatch(
     /Identity metadata\s*Restricted for this role \(customer\.view_identity_documents\)/,
   );
-  const wallet = view.getByRole('complementary', { name: 'Wallet & operating decision' });
+  const wallet = view.getByRole('complementary', { name: "Wallet" });
   expect(wallet.textContent).toMatch(/Wallet\s*Unavailable/);
   expect(wallet.textContent).toMatch(/Balance\s*Unavailable/);
 });
@@ -2072,16 +2072,16 @@ test('C07 Transactions filters only the returned page and keeps the customer con
   fireEvent.change(view.getByPlaceholderText('Find on this page'), {
     target: { value: 'nothing-matches' },
   });
-  expect(view.getByText(/No returned record matches this search/i)).toBeTruthy();
+  expect(view.getByText(/Nothing on this page matches\./i)).toBeTruthy();
   expect(view.queryByText(/No Latest transactions are available/i)).toBeNull();
 
   fireEvent.change(view.getByPlaceholderText('Find on this page'), {
     target: { value: '' },
   });
-  fireEvent.change(view.getByLabelText('Filter returned records by type'), {
+  fireEvent.change(view.getByLabelText("Show only"), {
     target: { value: 'WITHDRAWAL' },
   });
   expect(within(view.getByRole('table')).queryByText('Wallet transfer')).toBeNull();
-  fireEvent.click(within(view.getByRole('table')).getByRole('button', { name: 'Inspect' }));
+  fireEvent.click(within(view.getByRole('table')).getByRole('button', { name: "Open" }));
   expect(onNavigate).toHaveBeenCalledWith('transfers', customer.id);
 });

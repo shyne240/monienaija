@@ -70,7 +70,7 @@ test('redesigned activity cards preserve exact amount, status and reference; emp
   expect(screen.getByText(/This view does not initiate transactions/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   expect(await screen.findByText('NGN 9,007,199,254,740,993.01')).toBeTruthy();
-  expect(screen.getByText('FAILED')).toBeTruthy();
+  expect(screen.getByText("Failed")).toBeTruthy();
   expect(screen.getByText('TX-1')).toBeTruthy();
   fireEvent.click(
     within(screen.getByTestId('agent-unified-history-pager')).getByRole('button', { name: 'Next' }),
@@ -113,7 +113,7 @@ test('filters issue page one requests and malformed counterparty data is rejecte
   fireEvent.change(screen.getByLabelText('Unified history service filter'), {
     target: { value: 'CASH_OUT' },
   });
-  expect(await screen.findByText('Invalid Agent transaction history response.')).toBeTruthy();
+  expect(await screen.findByText("The transactions could not be read.")).toBeTruthy();
   expect(screen.queryByText('TX-1')).toBeNull();
   expect(load).toHaveBeenLastCalledWith('agent', { page: 1, limit: 20, type: 'CASH_OUT' });
 });

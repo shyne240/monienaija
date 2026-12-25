@@ -77,7 +77,7 @@ test('latest applied delivery filter wins over a late earlier read and inspector
   const trigger = screen.getByRole('button', { name: 'Inspect delivery fresh' });
   trigger.focus();
   fireEvent.click(trigger);
-  expect(screen.getByRole('dialog', { name: 'Delivery diagnostic inspector' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: "Look at one message" })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close Inspector' }));
   fireEvent.click(screen.getByRole('button', { name: 'Close Inspector' }));
   expect(document.activeElement).toBe(trigger);
@@ -90,9 +90,9 @@ test('outbox read errors do not claim an empty page or zero totals', async () =>
     .mockRejectedValue(new Error('Synthetic receipt failure'));
   render(<NotificationManagementScreen initialTab="deliveries" />);
   expect(await screen.findByTestId('outbox-receipts-error')).toBeTruthy();
-  expect(screen.getByText('Outbox receipts unavailable.')).toBeTruthy();
+  expect(screen.getByText("Could not be loaded.")).toBeTruthy();
   expect(
-    screen.queryByText('No notification outbox receipts matched the selected status filter.'),
+    screen.queryByText("Nothing matches what you chose."),
   ).toBeNull();
   expect(screen.queryByTestId('outbox-receipts-pager')).toBeNull();
 });
@@ -107,7 +107,7 @@ test('invalid filter keeps the last applied results instead of presenting a read
     target: { value: 'not-a-uuid' },
   });
   fireEvent.click(screen.getByTestId('apply-delivery-filters-btn'));
-  expect(screen.getByTestId('delivery-filter-error').textContent).toMatch(/valid UUID/);
+  expect(screen.getByTestId('delivery-filter-error').textContent).toMatch(/Choose a person from the list\./i);
   expect(screen.getByTestId('delivery-row-current')).toBeTruthy();
   expect(screen.queryByText('Delivery records unavailable.')).toBeNull();
 });
@@ -129,7 +129,7 @@ test('latest outbox status filter wins over a late earlier read', async () => {
       ]),
     );
   render(<NotificationManagementScreen initialTab="deliveries" />);
-  fireEvent.change(screen.getByLabelText('Outbox receipt status'), { target: { value: 'FAILED' } });
+  fireEvent.change(screen.getByLabelText("Status"), { target: { value: 'FAILED' } });
   expect(await screen.findByTestId('outbox-receipt-row-new-receipt')).toBeTruthy();
   await act(async () => {
     old.resolve(
@@ -157,7 +157,7 @@ test('malformed or wrong-context diagnostic pages are not shown as empty results
   );
   render(<NotificationManagementScreen initialTab="deliveries" />);
   expect(await screen.findByText('Delivery records unavailable.')).toBeTruthy();
-  expect(await screen.findByText('Outbox receipts unavailable.')).toBeTruthy();
+  expect(await screen.findByText("Could not be loaded.")).toBeTruthy();
   expect(screen.queryByTestId('notification-deliveries-pager')).toBeNull();
   expect(screen.queryByTestId('outbox-receipts-pager')).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();

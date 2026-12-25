@@ -29,9 +29,9 @@ test('non-boolean and contradictory trial balance cannot render a balanced fact'
     rows: [],
   });
   render(<ReconciliationObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: /General Trial Balance/ }));
+  fireEvent.click(screen.getByRole('button', { name: /All balances/i }));
   expect(await screen.findByText(/invalid or inconsistent response/)).toBeTruthy();
-  expect(screen.queryByText('REPORTED BALANCED')).toBeNull();
+  expect(screen.queryByText("Yes")).toBeNull();
 });
 test('finance refresh rejects a contradictory balanced claim and marks previous report stale', async () => {
   const good = {
@@ -47,7 +47,7 @@ test('finance refresh rejects a contradictory balanced claim and marks previous 
       journalIntegrity: { ...good.journalIntegrity, invalidJournals: 1 },
     });
   render(<ReconciliationObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: /Finance Verification & Activity/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Account activity/i }));
   await screen.findByTestId('finance-verification-summary');
   fireEvent.click(screen.getByRole('button', { name: 'Refresh Finance Verification' }));
   expect(await screen.findByText(/invalid or inconsistent response/)).toBeTruthy();
@@ -58,7 +58,7 @@ test('old reconciliation response cannot cross principals', async () => {
   const pending = new Promise<any>((r) => (resolve = r));
   (ApiClient.get as jest.Mock).mockReturnValue(pending);
   render(<ReconciliationObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'Execute In-House Reconciliation Match' }));
+  fireEvent.click(screen.getByRole('button', { name: "Run the check now" }));
   act(() => principal('two'));
   await act(async () => {
     resolve({
@@ -69,14 +69,14 @@ test('old reconciliation response cannot cross principals', async () => {
     });
     await pending;
   });
-  expect(screen.queryByText('Run Result Summary')).toBeNull();
+  expect(screen.queryByText("status")).toBeNull();
 });
 test('same-principal session replacement clears data and rejects late results', async () => {
   let resolve!: (v: any) => void;
   const pending = new Promise<any>((r) => (resolve = r));
   (ApiClient.get as jest.Mock).mockReturnValue(pending);
   render(<ReconciliationObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: /General Trial Balance/ }));
+  fireEvent.click(screen.getByRole('button', { name: /All balances/i }));
   act(() =>
     useAuthStore.setState((state) => ({
       principal: state.principal ? { ...state.principal, sessionId: 'new-session' } : null,
@@ -86,9 +86,9 @@ test('same-principal session replacement clears data and rejects late results', 
     resolve({ generatedAt: '2026-01-01', balanced: true, dimensions: [], rows: [] });
     await pending;
   });
-  expect(screen.queryByText('REPORTED BALANCED')).toBeNull();
+  expect(screen.queryByText("Yes")).toBeNull();
   expect(
-    screen.getByRole('button', { name: /Run Verification Audits/ }).getAttribute('aria-pressed'),
+    screen.getByRole('button', { name: /Run a check/i }).getAttribute('aria-pressed'),
   ).toBe('true');
 });
 test('contradictory report aggregate or missing discrepancies cannot appear as a passing result', async () => {
@@ -102,9 +102,9 @@ test('contradictory report aggregate or missing discrepancies cannot appear as a
     },
   });
   render(<ReconciliationObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'Execute In-House Reconciliation Match' }));
+  fireEvent.click(screen.getByRole('button', { name: "Run the check now" }));
   expect(await screen.findByText(/invalid response/)).toBeTruthy();
-  expect(screen.queryByText('Run Result Summary')).toBeNull();
+  expect(screen.queryByText("status")).toBeNull();
 });
 test('empty trial balance is presented as a report without evidence of activity', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({
@@ -114,9 +114,9 @@ test('empty trial balance is presented as a report without evidence of activity'
     rows: [],
   });
   render(<ReconciliationObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: /General Trial Balance/ }));
-  expect(await screen.findByText(/No dimensions were returned/)).toBeTruthy();
-  expect(screen.getByText('REPORTED BALANCED')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /All balances/i }));
+  expect(await screen.findByText(/Nothing has been recorded yet\./i)).toBeTruthy();
+  expect(screen.getByText("Yes")).toBeTruthy();
 });
 test('trial balance account inspection moves focus and refreshes finance context', async () => {
   const row = {
@@ -157,8 +157,8 @@ test('trial balance account inspection moves focus and refreshes finance context
     ),
   );
   render(<ReconciliationObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: /General Trial Balance/ }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Inspect activity' }));
+  fireEvent.click(screen.getByRole('button', { name: /All balances/i }));
+  fireEvent.click(await screen.findByRole('button', { name: "See payments" }));
   expect(document.activeElement).toBe(
     screen.getByRole('heading', { name: 'Look at one account' }),
   );
@@ -188,15 +188,15 @@ test('verified discrepancy opens a read-only drawer and Escape restores focus', 
   };
   (ApiClient.get as jest.Mock).mockResolvedValue(report);
   render(<ReconciliationObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'Execute In-House Reconciliation Match' }));
+  fireEvent.click(screen.getByRole('button', { name: "Run the check now" }));
   const trigger = await screen.findByRole('button', { name: 'View discrepancy case-one' });
   trigger.focus();
   fireEvent.click(trigger);
-  const dialog = screen.getByRole('dialog', { name: 'Binding discrepancy details' });
+  const dialog = screen.getByRole('dialog', { name: "Details of the wallet that does not match" });
   expect(dialog.textContent).toContain('Unbound wallet');
   expect(dialog.textContent).toContain('customer-1');
   fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.queryByRole('dialog', { name: 'Binding discrepancy details' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: "Details of the wallet that does not match" })).toBeNull();
   expect(document.activeElement).toBe(trigger);
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

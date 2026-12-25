@@ -309,7 +309,7 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
 
     // Switch to Provider Settlement Reports & Statements workspace
     fireEvent.click(
-      screen.getByRole('button', { name: /Provider Settlement Reports & Statements/i }),
+      screen.getByRole('button', { name: /Bank and provider reports/i }),
     );
 
     expect(await screen.findByTestId('settlement-report-reconciliation-panel')).toBeTruthy();
@@ -403,8 +403,8 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
     // Workflow 2: Transaction Matching — FINANCE_PREPARER lacks transaction.view so history link is explained, while Journal link works
     fireEvent.click(screen.getByRole('button', { name: /2\. Transaction Matching/i }));
     expect(await screen.findByText('MNJ-B2W-999')).toBeTruthy();
-    expect(screen.getAllByText('FEE_MISMATCH').length).toBeGreaterThanOrEqual(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+    expect(screen.getAllByText("Fee does not match").length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(screen.getByRole('button', { name: "Open" }));
 
     expect(await screen.findByText(/requires/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Open Journal 33333333/i }));
@@ -413,12 +413,12 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
     // Workflow 3: Settlement & Statement
     fireEvent.click(screen.getByRole('button', { name: /3\. Settlement & Statement/i }));
     expect(await screen.findByText('SET-20261126-A')).toBeTruthy();
-    expect(screen.getAllByText('STATEMENT_UNMATCHED').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Statement unmatched").length).toBeGreaterThanOrEqual(2);
 
     // Workflow 4: Returns & Disputes
     fireEvent.click(screen.getByRole('button', { name: /4\. Returns & Disputes/i }));
     expect(await screen.findByText('MNFY-REF-001')).toBeTruthy();
-    expect(screen.getAllByText('AWAITING_PROVIDER_CONFIRMATION').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Waiting for the bank to confirm").length).toBeGreaterThanOrEqual(2);
 
     // Format Verification Matrix tab
     fireEvent.click(screen.getByRole('button', { name: /Format Verification Matrix/i }));
@@ -445,8 +445,8 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
 
     render(<SettlementReportReconciliationPanel />);
     fireEvent.click(await screen.findByRole('button', { name: /2\. Transaction Matching/i }));
-    await waitFor(() => expect(screen.getByText('FEE_MISMATCH')).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+    await waitFor(() => expect(screen.getByText("Fee does not match")).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: "Open" }));
 
     const link = await screen.findByRole('link', {
       name: /#transaction-history\/BANK_TO_WALLET\/22222222-2222-4222-8222-222222222222/,
@@ -474,7 +474,7 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
     });
 
     const { unmount } = render(<ReconciliationObservabilityScreen />);
-    expect(screen.getByRole('button', { name: /Provider Settlement Reports/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Provider reports/i })).toBeTruthy();
     unmount();
 
     useAuthStore.setState({
@@ -494,6 +494,6 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
     });
 
     render(<ReconciliationObservabilityScreen />);
-    expect(screen.queryByRole('button', { name: /Provider Settlement Reports/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Provider reports/i })).toBeNull();
   });
 });

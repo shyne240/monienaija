@@ -155,7 +155,7 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
 
     fireEvent.click(screen.getByRole('button', { name: `Review customer ${CUST_UUID}` }));
 
-    expect(await screen.findByText(/customer\.view_identity_documents/)).toBeTruthy();
+    expect(await screen.findByText(/Hidden for your role/i)).toBeTruthy();
     expect(screen.getByText(/customer\.view_proof_of_address_metadata/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save decision' })).toBeNull();
   });
@@ -328,7 +328,7 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
 
     render(<RiskFraudScreen />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Load FRAUD queue' }));
+    fireEvent.click(screen.getByRole('button', { name: "Load cases" }));
     expect(await screen.findByText('cc-ops-frd-0004')).toBeTruthy();
   });
 
@@ -394,7 +394,7 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
     render(<SupportTicketsScreen onNavigateToCustomer={onNavigateToCustomer} />);
 
     expect(await screen.findByText('TKT-OPS-0001')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    fireEvent.click(screen.getByRole('button', { name: "Open" }));
 
     const openCustomerBtn = await screen.findByRole('button', { name: 'Open the customer' });
     fireEvent.click(openCustomerBtn);
@@ -496,7 +496,7 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
 
     render(<KycProviderManagementScreen />);
 
-    expect(await screen.findByRole('heading', { name: 'Providers' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: "Senders" })).toBeTruthy();
     expect(
       screen.getByRole('heading', { name: 'Provider roles & routing paths' }).closest('details')
         ?.open,
@@ -516,7 +516,7 @@ describe('K06 batch5 lookup truth', () => {
   });
   test('an invalid customer UUID is validation, and no read is issued', async () => {
     render(<RiskFraudScreen />);
-    fireEvent.change(screen.getByLabelText(/Customer UUID/), { target: { value: 'not-a-uuid' } });
+    fireEvent.change(screen.getByLabelText(/customer/i), { target: { value: 'not-a-uuid' } });
     fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
     expect(await screen.findByText(/Choose a customer first/)).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalled();
@@ -526,11 +526,11 @@ describe('K06 batch5 lookup truth', () => {
       .mockRejectedValueOnce(new Error('fraud lookup failed'))
       .mockResolvedValue([]);
     render(<RiskFraudScreen />);
-    fireEvent.change(screen.getByLabelText(/Customer UUID/), { target: { value: CUST_UUID } });
+    fireEvent.change(screen.getByLabelText(/customer/i), { target: { value: CUST_UUID } });
     fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
     expect(await screen.findByText('fraud lookup failed')).toBeTruthy();
-    expect(screen.queryByText('No FRAUD cases were returned for this customer.')).toBeNull();
+    expect(screen.queryByText("No fraud cases for this customer.")).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reload fraud cases' }));
-    expect(await screen.findByText('No FRAUD cases were returned for this customer.')).toBeTruthy();
+    expect(await screen.findByText("No fraud cases for this customer.")).toBeTruthy();
   });
 });

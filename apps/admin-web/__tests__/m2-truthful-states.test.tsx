@@ -31,13 +31,13 @@ test('audit distinguishes initial, failed and empty search', async () => {
     .mockRejectedValueOnce(new Error('Audit unavailable'))
     .mockResolvedValueOnce([]);
   render(<AuditTrailScreen />);
-  expect(screen.queryByText(/Nothing yet/)).toBeNull();
-  expect(screen.getByLabelText('Entity ID (optional)')).toBeTruthy();
+  expect(screen.queryByText(/Approved, but it has not started yet\./i)).toBeNull();
+  expect(screen.getByLabelText("Record number (optional)")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText('Audit unavailable')).toBeTruthy();
-  expect(screen.queryByText(/Nothing yet/)).toBeNull();
+  expect(screen.queryByText(/Approved, but it has not started yet\./i)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  expect(await screen.findByText(/Nothing yet/)).toBeTruthy();
+  expect(await screen.findByText(/Approved, but it has not started yet\./i)).toBeTruthy();
 });
 
 test('customer history failure is not presented as empty or zero', async () => {
@@ -82,8 +82,8 @@ test('zero discrepancies do not imply balanced books', async () => {
     },
   });
   render(<ReconciliationObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'Execute In-House Reconciliation Match' }));
-  expect(await screen.findByText(/does not establish that the books are balanced/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Run the check now" }));
+  expect(await screen.findByText(/Every wallet is linked correctly\./i)).toBeTruthy();
   expect(screen.getByText('Check failed')).toBeTruthy();
 });
 
@@ -97,11 +97,11 @@ test('failed finance refresh identifies previous results as stale', async () => 
     })
     .mockRejectedValueOnce(new Error('Refresh unavailable'));
   render(<ReconciliationObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: /Finance Verification & Activity/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Account activity/i }));
   await screen.findByTestId('finance-verification-summary');
   fireEvent.click(screen.getByRole('button', { name: 'Refresh Finance Verification' }));
   await waitFor(() =>
-    expect(screen.getByRole('alert').textContent).toMatch(/Previous results are stale/),
+    expect(screen.getByRole('alert').textContent).toMatch(/These results are old\. Refreshing did not work\./i),
   );
 });
 

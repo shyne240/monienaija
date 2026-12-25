@@ -41,10 +41,10 @@ test('malformed response does not claim recovery was executed and clears the sub
   fireEvent.change(screen.getByLabelText('Recovery statement (JWT)'), {
     target: { value: fakeStatement },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Execute Recovery' }));
+  fireEvent.click(screen.getByRole('button', { name: "Recover the owner’s access" }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm recovery' }));
   expect(await screen.findByText(/outcome is unconfirmed/)).toBeTruthy();
-  expect(screen.queryByText('Recovery executed')).toBeNull();
+  expect(screen.queryByText("Access recovered")).toBeNull();
   expect((screen.getByLabelText('Recovery statement (JWT)') as HTMLTextAreaElement).value).toBe('');
   expect(ApiClient.post).toHaveBeenCalledWith('/internal/a2/workforce/super-admin/recovery', {
     statement: fakeStatement,
@@ -61,7 +61,7 @@ test('a recovery result and statement cannot cross principal or permission chang
   fireEvent.change(screen.getByLabelText('Recovery statement (JWT)'), {
     target: { value: fakeStatement },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Execute Recovery' }));
+  fireEvent.click(screen.getByRole('button', { name: "Recover the owner’s access" }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm recovery' }));
   act(() => principal('synthetic-2'));
   await act(async () => {
@@ -79,7 +79,7 @@ test('a recovery result and statement cannot cross principal or permission chang
   act(() => principal('synthetic-2', []));
   expect(screen.getByText('Access restricted')).toBeTruthy();
   expect(screen.getByText('workforce.super_admin.recover')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Execute Recovery' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "Recover the owner’s access" })).toBeNull();
 });
 
 test('a new session for the same operator clears a recovery statement', () => {
@@ -100,7 +100,7 @@ test('invalid compact statement is rejected locally without implying a server ou
   fireEvent.change(screen.getByLabelText('Recovery statement (JWT)'), {
     target: { value: 'not-a-jwt' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Execute Recovery' }));
+  fireEvent.click(screen.getByRole('button', { name: "Recover the owner’s access" }));
   expect(screen.getByText(/no request was sent/)).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Recovery statement (JWT)')).toHaveProperty('value', 'not-a-jwt');
@@ -115,7 +115,7 @@ test('read-only or non-MFA sessions cannot execute recovery even with the scope'
   render(<SuperAdminRecoveryScreen />);
   expect(screen.getByText('Recovery action unavailable')).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: 'Execute Recovery' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Recover the owner’s access" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -137,23 +137,23 @@ test('mismatched recovery receipt locks further execution until independent audi
   fireEvent.change(screen.getByLabelText('Recovery statement (JWT)'), {
     target: { value: fakeStatement },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Execute Recovery' }));
+  fireEvent.click(screen.getByRole('button', { name: "Recover the owner’s access" }));
   expect(screen.getByRole('dialog', { name: 'Confirm recovery request?' }).textContent).toContain(
     'Unverified statement claims',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Confirm recovery' }));
   await screen.findByText(/outcome is unconfirmed/);
-  expect(screen.queryByText('Recovery executed')).toBeNull();
+  expect(screen.queryByText("Access recovered")).toBeNull();
   expect(
-    (screen.getByRole('button', { name: 'Execute Recovery' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Recover the owner’s access" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(screen.getByText(/fresh read cannot exclude a late commit/)).toBeTruthy();
-  expect(screen.getByText(/no request reference was returned/i)).toBeTruthy();
+  expect(screen.getByText(/There is no request number\. Check the record and the activity log\./i)).toBeTruthy();
   await waitFor(() => expect(report).toHaveBeenLastCalledWith(true, false));
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'I reviewed recovery and audit records' }));
+  fireEvent.click(screen.getByRole('button', { name: "I have checked" }));
   expect((screen.getByLabelText('Recovery statement (JWT)') as HTMLTextAreaElement).disabled).toBe(
     false,
   );
@@ -170,7 +170,7 @@ test('recovery confirmation is single-flight and protects the sensitive statemen
   fireEvent.change(screen.getByLabelText('Recovery statement (JWT)'), {
     target: { value: fakeStatement },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Execute Recovery' }));
+  fireEvent.click(screen.getByRole('button', { name: "Recover the owner’s access" }));
   const confirm = screen.getByRole('button', { name: 'Confirm recovery' });
   fireEvent.click(confirm);
   fireEvent.click(confirm);
@@ -218,11 +218,11 @@ test('recovery receipt receives focus and dismissal returns focus to the stateme
     render(<SuperAdminRecoveryScreen />);
     const statement = screen.getByLabelText('Recovery statement (JWT)');
     fireEvent.change(statement, { target: { value: fakeStatement } });
-    fireEvent.click(screen.getByRole('button', { name: 'Execute Recovery' }));
+    fireEvent.click(screen.getByRole('button', { name: "Recover the owner’s access" }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm recovery' }));
-    const receipt = await screen.findByRole('status', { name: 'Recovery executed' });
+    const receipt = await screen.findByRole('status', { name: "Access recovered" });
     expect(document.activeElement).toBe(receipt);
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss recovery receipt' }));
+    fireEvent.click(screen.getByRole('button', { name: "Close" }));
     expect(document.activeElement).toBe(statement);
   } finally {
     confirm.mockRestore();
@@ -234,10 +234,10 @@ test('uncertain recovery focuses independent review, then returns focus after ac
   render(<SuperAdminRecoveryScreen />);
   const statement = screen.getByLabelText('Recovery statement (JWT)');
   fireEvent.change(statement, { target: { value: fakeStatement } });
-  fireEvent.click(screen.getByRole('button', { name: 'Execute Recovery' }));
+  fireEvent.click(screen.getByRole('button', { name: "Recover the owner’s access" }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm recovery' }));
   const acknowledge = await screen.findByRole('button', {
-    name: 'I reviewed recovery and audit records',
+    name: "I have checked",
   });
   expect(document.activeElement).toBe(acknowledge.closest('.mn-recovery__review'));
   fireEvent.click(acknowledge);
@@ -255,7 +255,7 @@ test('clear statement removes the sensitive local draft without a recovery reque
   expect(statement).toHaveProperty('value', '');
   expect(document.activeElement).toBe(statement);
   expect(
-    (screen.getByRole('button', { name: 'Execute Recovery' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Recover the owner’s access" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

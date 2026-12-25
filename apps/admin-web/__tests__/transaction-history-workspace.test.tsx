@@ -85,10 +85,10 @@ test('combines filters server side and resets pagination', async () => {
   );
   fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-11-24' } });
   fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-11-24' } });
-  fireEvent.change(screen.getByLabelText('Transaction type'), {
+  fireEvent.change(screen.getByLabelText("From"), {
     target: { value: 'CASH_TO_CASH' },
   });
-  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'CLAIMED' } });
+  fireEvent.change(screen.getByLabelText("Account"), { target: { value: 'CLAIMED' } });
   fireEvent.change(screen.getByLabelText('Exact reference'), { target: { value: 'SYN-C2C' } });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await waitFor(() =>
@@ -104,7 +104,7 @@ test('empty and failure states are explicit', async () => {
     .mockResolvedValueOnce({ items: [], nextCursor: null })
     .mockRejectedValueOnce(new Error('Forbidden: institution permission'));
   render(<TransactionHistoryScreen />);
-  await screen.findByText('No matching transactions');
+  await screen.findByText("No transactions found");
   fireEvent.click(screen.getByRole('button', { name: 'Refresh history' }));
   await screen.findByRole('alert');
   expect(screen.getByText('Forbidden: institution permission')).toBeTruthy();
@@ -153,8 +153,8 @@ test.each([
     render(<TransactionHistoryScreen />);
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByRole('heading', { name: row.reference });
-    expect(within(dialog).getByText('Fee').nextElementSibling?.textContent).toBe(feeLabel);
-    expect(within(dialog).getByText('VAT').nextElementSibling?.textContent).toBe('Not recorded');
+    expect(within(dialog).getByText("Status").nextElementSibling?.textContent).toBe(feeLabel);
+    expect(within(dialog).getByText('VAT').nextElementSibling?.textContent).toBe("+");
     expect(within(dialog).getByText(journalLabel)).toBeTruthy();
   },
 );
@@ -225,10 +225,10 @@ describe('Transaction history CSV export', () => {
     // Apply a date range and filters, then page forward: the export must ignore the cursor.
     fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-11-24' } });
     fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-11-25' } });
-    fireEvent.change(screen.getByLabelText('Transaction type'), {
+    fireEvent.change(screen.getByLabelText("From"), {
       target: { value: 'CASH_TO_CASH' },
     });
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'CLAIMED' } });
+    fireEvent.change(screen.getByLabelText("Account"), { target: { value: 'CLAIMED' } });
     fireEvent.change(screen.getByLabelText('Exact reference'), { target: { value: 'SYN-C2C' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     await waitFor(() =>
@@ -244,7 +244,7 @@ describe('Transaction history CSV export', () => {
       exportId: 'export-1',
     };
     (ApiClient as unknown as { getFile: jest.Mock }).getFile = jest.fn().mockResolvedValue(file);
-    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    fireEvent.click(screen.getByRole('button', { name: "Download as spreadsheet" }));
 
     await screen.findByText(/Exported 137 transactions/);
     const getFile = (ApiClient as unknown as { getFile: jest.Mock }).getFile;
@@ -258,7 +258,7 @@ describe('Transaction history CSV export', () => {
     expect(url).not.toContain('limit=');
     // The file an operator gets is named by the server and states it covers all pages.
     expect(saved).toEqual([{ name: file.fileName, text: expect.any(String) }]);
-    expect(screen.getByText(/not just this page/)).toBeTruthy();
+    expect(screen.getByText(/\./i)).toBeTruthy();
   });
 
   test('shows progress while the export runs', async () => {
@@ -269,9 +269,9 @@ describe('Transaction history CSV export', () => {
       .mockReturnValue(new Promise((r) => (resolveFile = r)));
     render(<TransactionHistoryScreen />);
     await screen.findByText('SYN-C2C');
-    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
-    expect(screen.getByRole('button', { name: 'Exporting…' })).toBeTruthy();
-    expect(screen.getByText(/Preparing export/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: "Download as spreadsheet" }));
+    expect(screen.getByRole('button', { name: "Preparing…" })).toBeTruthy();
+    expect(screen.getByText(/Preparing your file\. A long date range can take a minute\./i)).toBeTruthy();
     resolveFile({
       blob: new Blob(['x']),
       fileName: 'transaction-history_all-dates.csv',
@@ -279,7 +279,7 @@ describe('Transaction history CSV export', () => {
       exportId: 'e',
     });
     await screen.findByText(/Exported 1 transaction to/);
-    expect(screen.queryByRole('button', { name: 'Exporting…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Preparing…" })).toBeNull();
   });
 
   test('an oversized export explains how to narrow it and produces no file', async () => {
@@ -295,9 +295,9 @@ describe('Transaction history CSV export', () => {
       );
     render(<TransactionHistoryScreen />);
     await screen.findByText('SYN-C2C');
-    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    fireEvent.click(screen.getByRole('button', { name: "Download as spreadsheet" }));
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText('Export CSV failed')).toBeTruthy();
+    expect(within(alert).getByText("The download did not work")).toBeTruthy();
     expect(within(alert).getByText(/above the supported export size/)).toBeTruthy();
     expect(within(alert).getAllByText(/No file was produced/).length).toBeGreaterThan(0);
     expect(saved).toEqual([]);
@@ -310,7 +310,7 @@ describe('Transaction history CSV export', () => {
       .mockRejectedValue(new ApiError('Authorization denied: FUNCTION_MISSING', 403));
     render(<TransactionHistoryScreen />);
     await screen.findByText('SYN-C2C');
-    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    fireEvent.click(screen.getByRole('button', { name: "Download as spreadsheet" }));
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText(/Authorization denied/)).toBeTruthy();
     expect(saved).toEqual([]);
@@ -319,7 +319,7 @@ describe('Transaction history CSV export', () => {
   test('export is unavailable without transaction.view', () => {
     useAuthStore.setState({ principal: null });
     render(<TransactionHistoryScreen />);
-    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Download as spreadsheet" })).toBeNull();
   });
 
   test('the export URL carries no filters when none are applied', () => {

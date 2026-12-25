@@ -961,7 +961,7 @@ describe('V1-MENU-VISIBILITY-11-ROLES — implemented routes for all catalogue r
       },
     });
     const screen = render(<LedgerOperationsScreen />);
-    expect(screen.getByRole('alert').textContent).toMatch(/requires ledger.view/i);
+    expect(screen.getByRole('alert').textContent).toMatch(/Your role cannot see accounting records\./i);
     expect(ApiClient.get).not.toHaveBeenCalled();
   });
 
@@ -983,6 +983,6 @@ describe('V1-MENU-VISIBILITY-11-ROLES — implemented routes for all catalogue r
       },
     });
     const screen = render(<ReconciliationObservabilityScreen />);
-    expect(screen.getByRole('alert').textContent).toMatch(/requires reconciliation.view/i);
+    expect(screen.getByRole('alert').textContent).toMatch(/Your role cannot see money checks\./i);
   });
 });

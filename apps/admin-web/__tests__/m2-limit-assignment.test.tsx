@@ -57,7 +57,7 @@ test('a malformed create receipt does not claim assignment success', async () =>
   (ApiClient.get as jest.Mock).mockResolvedValue({ data: [] });
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   render(<LimitAssignmentScreen />);
-  fireEvent.change(screen.getByLabelText('Agent class UUID'), {
+  fireEvent.change(screen.getByLabelText("Agent class"), {
     target: { value: 'synthetic-class' },
   });
   fireEvent.change(screen.getByLabelText('Agent class limit profile code'), {
@@ -152,7 +152,7 @@ test('assignment page metadata cannot claim a different requested page', async (
   render(<LimitAssignmentScreen />);
   await screen.findByText('21 assignments · Page 1 of 2');
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(await screen.findByText(/invalid or mismatched page/)).toBeTruthy();
+  expect(await screen.findByText(/The limits could not be read\./i)).toBeTruthy();
   expect(screen.queryByText('21 assignments · Page 1 of 2')).toBeNull();
 });
 
@@ -183,11 +183,11 @@ test('an unconfirmed toggle requires a verified matching read and explicit indep
     ).disabled,
   ).toBe(true);
   expect(
-    screen.queryByRole('button', { name: 'I reviewed assignments and audit history' }),
+    screen.queryByRole('button', { name: "I have checked" }),
   ).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Load matching assignments for review' }));
   fireEvent.click(
-    await screen.findByRole('button', { name: 'I reviewed assignments and audit history' }),
+    await screen.findByRole('button', { name: "I have checked" }),
   );
   expect(
     (screen.getByRole('button', { name: /Deactivate CLASS_STANDARD/ }) as HTMLButtonElement)
@@ -213,7 +213,7 @@ test('section navigation and action cards respect read and assignment scopes', a
   expect(screen.queryByRole('link', { name: 'Limit used so far' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Limits given out' })).toBeNull();
   expect(screen.getByLabelText('Agent UUID')).toBeTruthy();
-  expect(screen.queryByLabelText('Agent class UUID')).toBeNull();
+  expect(screen.queryByLabelText("Agent class")).toBeNull();
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
 
@@ -288,17 +288,17 @@ test('write-only principals must acknowledge independent review after an uncerta
   const report = jest.fn();
   render(<LimitAssignmentScreen onLimitGuardChange={report} />);
   fireEvent.change(screen.getByLabelText('Agent UUID'), { target: { value: 'agent-1' } });
-  fireEvent.change(screen.getByLabelText('Agent limit profile code'), {
+  fireEvent.change(screen.getByLabelText("Set of limits"), {
     target: { value: 'STANDARD' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
+  fireEvent.click(screen.getByRole('button', { name: "Give a role" }));
   await screen.findByText(/Assignment outcome not confirmed/);
   expect(report).toHaveBeenLastCalledWith(true, false);
-  expect((screen.getByRole('button', { name: 'Assign' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: "Give a role" }) as HTMLButtonElement).disabled).toBe(true);
   expect(ApiClient.get).not.toHaveBeenCalled();
-  expect(screen.getByText(/independently authorized source/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'I reviewed assignments and audit history' }));
-  expect((screen.getByRole('button', { name: 'Assign' }) as HTMLButtonElement).disabled).toBe(
+  expect(screen.getByText(/Your role cannot see limits already given\. Ask someone who can\./i)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "I have checked" }));
+  expect((screen.getByRole('button', { name: "Give a role" }) as HTMLButtonElement).disabled).toBe(
     false,
   );
   expect((screen.getByLabelText('Agent UUID') as HTMLInputElement).value).toBe('agent-1');
@@ -316,7 +316,7 @@ test('a mismatched review cannot unlock a create and navigation guard preserves 
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   const report = jest.fn();
   render(<LimitAssignmentScreen onLimitGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText('Agent class UUID'), {
+  fireEvent.change(screen.getByLabelText("Agent class"), {
     target: { value: 'synthetic-class' },
   });
   fireEvent.change(screen.getByLabelText('Agent class limit profile code'), {
@@ -339,7 +339,7 @@ test('a mismatched review cannot unlock a create and navigation guard preserves 
   fireEvent.click(screen.getByRole('button', { name: 'Load matching assignments for review' }));
   expect(await screen.findByText(/review response could not be verified/)).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: 'I reviewed assignments and audit history' }),
+    screen.queryByRole('button', { name: "I have checked" }),
   ).toBeNull();
   expect(
     (screen.getByRole('button', { name: 'Assign to class' }) as HTMLButtonElement).disabled,
@@ -359,10 +359,10 @@ test('assignment actions are mutually exclusive while a request is pending', asy
   render(<LimitAssignmentScreen />);
   await screen.findByText('CLASS_STANDARD');
   fireEvent.change(screen.getByLabelText('Agent UUID'), { target: { value: 'agent-1' } });
-  fireEvent.change(screen.getByLabelText('Agent limit profile code'), {
+  fireEvent.change(screen.getByLabelText("Set of limits"), {
     target: { value: 'STANDARD' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
+  fireEvent.click(screen.getByRole('button', { name: "Give a role" }));
   expect(
     (screen.getByRole('button', { name: 'Assign to class' }) as HTMLButtonElement).disabled,
   ).toBe(true);
@@ -447,7 +447,7 @@ test('review does not unlock for duplicate assignments or incoherent page metada
   fireEvent.click(screen.getByRole('button', { name: 'Load matching assignments for review' }));
   expect(await screen.findByText(/review response could not be verified/)).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: 'I reviewed assignments and audit history' }),
+    screen.queryByRole('button', { name: "I have checked" }),
   ).toBeNull();
 });
 
@@ -538,10 +538,10 @@ test('assigns and toggles a customer-class SEGMENT limit assignment with precede
   fireEvent.change(screen.getByLabelText('Policy limit profile code'), {
     target: { value: 'customer_premium' },
   });
-  fireEvent.change(screen.getByLabelText('Assignment precedence'), {
+  fireEvent.change(screen.getByLabelText("Priority"), {
     target: { value: '20' },
   });
-  fireEvent.change(screen.getByLabelText('Assignment effective from'), {
+  fireEvent.change(screen.getByLabelText("Who pays it"), {
     target: { value: '2026-01-01T00:00:00Z' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Assign policy profile' }));

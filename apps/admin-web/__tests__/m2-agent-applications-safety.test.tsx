@@ -80,7 +80,7 @@ test('local onboarding changes require confirmation to discard and keep editing 
   );
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  fireEvent.click(screen.getByRole('button', { name: "Leave" }));
   expect(screen.queryByLabelText('Applicant reference')).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -89,21 +89,21 @@ test('unmatched decision receipts remain unconfirmed and block writes until a fr
   (ApiClient.post as jest.Mock).mockResolvedValue({ ...app, id: 'other', status: 'UNDER_REVIEW' });
   render(<AgentNetworkScreen />);
   await loadQueue();
-  fireEvent.click(screen.getByRole('button', { name: 'Mark under review' }));
+  fireEvent.click(screen.getByRole('button', { name: "Start review" }));
   expect(await screen.findByText(/outcome not confirmed/)).toBeTruthy();
   expect(screen.queryByText(/marked under review\./)).toBeNull();
-  expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Refresh applications' }));
   await screen.findByRole('button', { name: 'I have checked it' });
-  expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   fireEvent.click(
     screen.getByRole('button', { name: 'I have checked it' }),
   );
-  expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled).toBe(
     false,
   );
 });
@@ -113,8 +113,8 @@ test('one in-flight action blocks competing actions and a session change suppres
   (ApiClient.post as jest.Mock).mockReturnValue(pending.promise);
   render(<AgentNetworkScreen />);
   await loadQueue();
-  fireEvent.click(screen.getByRole('button', { name: 'Mark under review' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  fireEvent.click(screen.getByRole('button', { name: "Start review" }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   session('session-2');
   await act(async () => {
@@ -131,7 +131,7 @@ test('read-only and missing activation grants cannot perform application mutatio
   });
   const view = render(<AgentNetworkScreen />);
   await loadQueue();
-  expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   expect(
@@ -144,7 +144,7 @@ test('read-only and missing activation grants cannot perform application mutatio
       : Promise.resolve(path.startsWith('/internal/agents?') ? { data: [], total: 0 } : []),
   );
   await loadQueue();
-  expect(screen.queryByRole('button', { name: 'Activate agent' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "Activate" })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
   view.unmount();
 });
@@ -169,7 +169,7 @@ test('malformed draft creation receipt cannot advance to submission or display s
   fireEvent.change(classSelect, { target: { value: 'class-1' } });
   expect(classSelect.value).toBe('class-1');
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-  expect(await screen.findByText(/Draft outcome not confirmed/)).toBeTruthy();
+  expect(await screen.findByText(/We could not confirm it was saved\. Check the applications before you try again\./i)).toBeTruthy();
   expect(
     (screen.getByRole('button', { name: 'Submit application for review' }) as HTMLButtonElement).disabled,
   ).toBe(true);
@@ -189,7 +189,7 @@ test('a queue read started before an uncertain decision cannot clear the retry l
   (ApiClient.post as jest.Mock).mockReturnValue(decision.promise);
   render(<AgentNetworkScreen />);
   await loadQueue();
-  fireEvent.click(screen.getByRole('button', { name: 'Mark under review' }));
+  fireEvent.click(screen.getByRole('button', { name: "Start review" }));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh applications' }));
   await act(async () => {
     decision.resolve({ id: 'wrong', status: 'UNDER_REVIEW' });
@@ -199,10 +199,10 @@ test('a queue read started before an uncertain decision cannot clear the retry l
     staleRead.resolve([app]);
     await staleRead.promise;
   });
-  expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
-  expect(screen.getByText(/last outcome is unconfirmed/)).toBeTruthy();
+  expect(screen.getByText(/We could not confirm that the last step was saved\. Refresh the list and look at the application before trying again\./i)).toBeTruthy();
 });
 
 test('a session change after creating a draft stops the chained submit', async () => {
@@ -239,7 +239,7 @@ test('a session change after creating a draft stops the chained submit', async (
     await pending.promise;
   });
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText(/submitted for review/)).toBeNull();
+  expect(screen.queryByText(/We have received the request to add money\./i)).toBeNull();
 });
 
 test('unsaved onboarding is guarded at the shell and on browser unload; explicit discard releases it', async () => {
@@ -254,7 +254,7 @@ test('unsaved onboarding is guarded at the shell and on browser unload; explicit
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  fireEvent.click(screen.getByRole('button', { name: "Leave" }));
   await waitFor(() => expect(report).toHaveBeenLastCalledWith(false, false));
 });
 
@@ -276,7 +276,7 @@ test('uncertain new application requires fresh queue and explicit review before 
   fireEvent.change(classSelect, { target: { value: 'class-1' } });
   expect(classSelect.value).toBe('class-1');
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-  await screen.findByText(/Draft outcome not confirmed/);
+  await screen.findByText(/We could not confirm it was saved\. Check the applications before you try again\./i);
   fireEvent.click(screen.getByRole('button', { name: 'Load applications' }));
   await screen.findByRole('button', { name: 'I have checked it' });
   expect((screen.getByRole('button', { name: 'Save draft' }) as HTMLButtonElement).disabled).toBe(

@@ -55,15 +55,15 @@ beforeEach(() => {
 test('Finance money workspace exposes History, Trace and Cash-to-Cash as one guarded destination', async () => {
   render(<FinanceMoneyWorkspace />);
   expect(screen.getByRole('tablist', { name: 'Transactions' })).toBeTruthy();
-  expect(screen.getByRole('tab', { name: 'History list' }).getAttribute('aria-selected')).toBe(
+  expect(screen.getByRole('tab', { name: "All transactions" }).getAttribute('aria-selected')).toBe(
     'true',
   );
 
-  fireEvent.click(screen.getByRole('tab', { name: 'Transaction trace' }));
+  fireEvent.click(screen.getByRole('tab', { name: "Cash to cash" }));
   expect(await screen.findByRole('heading', { name: 'Transaction investigation' })).toBeTruthy();
   expect(screen.getByText('No global listing promised')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('tab', { name: 'Cash-to-Cash' }));
+  fireEvent.click(screen.getByRole('tab', { name: "Linked transaction" }));
   expect(await screen.findByText('Cash-to-Cash Operations')).toBeTruthy();
   expect(screen.getByText('Investigation only')).toBeTruthy();
 });

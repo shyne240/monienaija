@@ -140,8 +140,8 @@ describe('batch18 verified state (C14 C17 C18 C19 C20 C21)', () => {
     expect(recordedChangeActor(['CUSTOMER_SERVICE'])).toBe(
       'customer service (authenticated operator)',
     );
-    expect(recordedChangeActor([42])).toBe('Authenticated operator');
-    expect(recordedChangeActor(undefined)).toBe('Authenticated operator');
+    expect(recordedChangeActor([42])).toBe("You");
+    expect(recordedChangeActor(undefined)).toBe("You");
   });
 
   test('C19 suspension saved record reopens only as a verified SUSPENDED record', () => {

@@ -90,7 +90,7 @@ test('each row shows the business name with its reference, and no separate Refer
   const headers = within(screen.getByRole('table'))
     .getAllByRole('columnheader')
     .map((h) => h.textContent);
-  expect(headers).toEqual(['Agent / business', 'Class', 'Status', 'Actions']);
+  expect(headers).toEqual(["An agent", "Date", "Account", "What to do"]);
   // Each cell sits under its header: the status badge is in the third cell, not the second.
   const cells = Array.from(row.querySelectorAll('td'));
   expect(cells[2].textContent).toBe(agentRow.status);

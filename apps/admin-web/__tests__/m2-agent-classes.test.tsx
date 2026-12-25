@@ -64,11 +64,11 @@ test('failed catalogue refresh is unavailable, not empty, and retains the draft 
     .mockRejectedValueOnce(new Error('Catalogue unavailable'))
     .mockResolvedValueOnce([cls('a')]);
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('Class name'), { target: { value: 'Draft class' } });
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  expect(await screen.findByText(/Agent class catalogue unavailable/)).toBeTruthy();
-  expect(screen.queryByText('No Agent classes returned by the authorized API.')).toBeNull();
+  expect(await screen.findByText(/Agent classes could not be loaded/i)).toBeTruthy();
+  expect(screen.queryByText("No agent classes yet")).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save class' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(await screen.findByLabelText('Class name')).toHaveProperty('value', 'Draft class');
@@ -84,9 +84,9 @@ test('late limit results never appear under the newly selected class', async () 
   );
   render(<AgentClassesScreen />);
   await screen.findByText('REF-a');
-  fireEvent.click(screen.getAllByRole('button', { name: 'Review / edit' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Edit" })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
-  fireEvent.click(screen.getAllByRole('button', { name: 'Review / edit' })[1]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Edit" })[1]);
   await act(async () => {
     old.resolve(page([{ ...limit('old-limit'), limitProfileCode: 'OLD_PROFILE' }]));
     await old.promise;
@@ -101,7 +101,7 @@ test('missing optimistic limit version is not invented for an action', async () 
       : Promise.resolve(page([{ ...limit('limit'), version: undefined }])),
   );
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   expect(await screen.findByText('SYNTHETIC_PROFILE')).toBeTruthy();
   expect(
@@ -117,10 +117,10 @@ test('a changed catalogue version preserves the draft but blocks saving it as cu
     .mockResolvedValueOnce([cls('a')])
     .mockResolvedValueOnce([{ ...cls('a'), version: 3 }]);
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('Class name'), { target: { value: 'Draft class' } });
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  expect(await screen.findByText(/catalogue has changed/)).toBeTruthy();
+  expect(await screen.findByText(/Someone else changed this class\. Close it and open it again before saving\./i)).toBeTruthy();
   expect(screen.getByLabelText('Class name')).toHaveProperty('value', 'Draft class');
   expect((screen.getByRole('button', { name: 'Save class' }) as HTMLButtonElement).disabled).toBe(
     true,
@@ -139,7 +139,7 @@ test('class limits paginate using backend metadata and never display another cla
         ),
   );
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   expect(await screen.findByText('Page 1 of 2 · 21 assignments')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -158,9 +158,9 @@ test('rejects class limit pages containing another class and does not offer row 
       : Promise.resolve(page([limit('foreign', 'b')])),
   );
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
-  expect(await screen.findByText(/Invalid Agent class limit assignments response/)).toBeTruthy();
+  expect(await screen.findByText(/The limits for this class could not be read\./i)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull();
 });
 test('rejects an unrelated class limit create receipt and retains the profile code', async () => {
@@ -170,7 +170,7 @@ test('rejects an unrelated class limit create receipt and retains the profile co
     limitProfileCode: 'NEW_PROFILE',
   });
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'new_profile' },
   });
@@ -190,7 +190,7 @@ test('confirms a matching class limit create receipt even when refresh fails', a
     limitProfileCode: 'NEW_PROFILE',
   });
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'NEW_PROFILE' },
   });
@@ -207,10 +207,10 @@ test('rejects an unrelated toggle receipt, hides stale row and requires a reload
   );
   (ApiClient.patch as jest.Mock).mockResolvedValue(limit('other', 'a', 2, false));
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Switch off' }));
-  expect(await screen.findByText(/update outcome could not be confirmed/)).toBeTruthy();
+  expect(await screen.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
   expect(screen.queryByText(/SYNTHETIC_PROFILE deactivated/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull();
 });
@@ -224,7 +224,7 @@ test('confirms a matching toggle receipt and reloads its selected page', async (
   );
   (ApiClient.patch as jest.Mock).mockResolvedValue(limit('second', 'a', 2, false));
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Switch off' }));
@@ -238,7 +238,7 @@ test('blocks concurrent class save while a class limit write is pending', async 
   (ApiClient.get as jest.Mock).mockResolvedValue([cls('a')]);
   (ApiClient.post as jest.Mock).mockReturnValue(pending.promise);
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'NEW_PROFILE' },
   });
@@ -259,7 +259,7 @@ test('a session change clears class drafts and ignores a late class limit write'
   );
   (ApiClient.post as jest.Mock).mockReturnValue(pending.promise);
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'NEW_PROFILE' },
   });
@@ -290,10 +290,10 @@ test('read-only governance cannot create or modify classes and class limits', as
       : Promise.resolve(page([limit('first')])),
   );
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Open" }));
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   expect(await screen.findByText('SYNTHETIC_PROFILE')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Create class' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "New agent class" })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Add limit' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -307,7 +307,7 @@ test('an unrelated class update receipt cannot confirm a save', async () => {
     version: 3,
   });
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('Class name'), { target: { value: 'Draft class' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save class' }));
   expect(await screen.findByText(/Class update response is incomplete/)).toBeTruthy();
@@ -319,17 +319,17 @@ test('switching class or closing a dirty editor requires explicit discard', asyn
   (ApiClient.get as jest.Mock).mockResolvedValue([cls('a'), cls('b')]);
   render(<AgentClassesScreen />);
   await screen.findByText('REF-a');
-  fireEvent.click(screen.getAllByRole('button', { name: 'Review / edit' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Edit" })[0]);
   fireEvent.change(screen.getByLabelText('Class name'), { target: { value: 'Local edits' } });
-  screen.getAllByRole('button', { name: 'Review / edit' })[1].focus();
-  fireEvent.click(screen.getAllByRole('button', { name: 'Review / edit' })[1]);
+  screen.getAllByRole('button', { name: "Edit" })[1].focus();
+  fireEvent.click(screen.getAllByRole('button', { name: "Edit" })[1]);
   expect(screen.getByRole('group', { name: 'Discard class changes' })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep editing' }));
   fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
   expect(screen.getByLabelText('Class name')).toHaveProperty('value', 'Local edits');
-  expect(document.activeElement).toBe(screen.getAllByRole('button', { name: 'Review / edit' })[1]);
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  expect(document.activeElement).toBe(screen.getAllByRole('button', { name: "Edit" })[1]);
+  fireEvent.click(screen.getByRole('button', { name: "Back to classes" }));
+  fireEvent.click(screen.getByRole('button', { name: "Leave" }));
   expect(screen.queryByLabelText('Class name')).toBeNull();
   expect(ApiClient.patch).not.toHaveBeenCalled();
 });
@@ -341,7 +341,7 @@ test('unconfirmed class save blocks retry until refresh and explicit reselection
     version: 3,
   });
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('Class name'), { target: { value: 'Local edits' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save class' }));
   expect(await screen.findByText(/last class outcome is unconfirmed/)).toBeTruthy();
@@ -349,19 +349,19 @@ test('unconfirmed class save blocks retry until refresh and explicit reselection
     true,
   );
   expect(
-    (screen.getByRole('button', { name: 'Review / edit' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Edit" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  await screen.findByRole('button', { name: 'I reviewed the class and audit history' });
+  await screen.findByRole('button', { name: "I have checked it" });
   expect(
-    (screen.getByRole('button', { name: 'Review / edit' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Edit" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
-  fireEvent.click(screen.getByRole('button', { name: 'I reviewed the class and audit history' }));
+  fireEvent.click(screen.getByRole('button', { name: "I have checked it" }));
   expect(screen.getByLabelText('Class name')).toHaveProperty('value', 'Local edits');
   confirm.mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: 'I reviewed the class and audit history' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(screen.getByRole('button', { name: "I have checked it" }));
+  fireEvent.click(screen.getByRole('button', { name: "Edit" }));
   expect(screen.getByLabelText('Class name')).toHaveProperty('value', 'Class a');
   expect((screen.getByRole('button', { name: 'Save class' }) as HTMLButtonElement).disabled).toBe(
     false,
@@ -381,10 +381,10 @@ test('readOnlyPrincipal overrides mutation scopes in the class workspace', async
       : Promise.resolve(page([limit('first')])),
   );
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Open" }));
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   await screen.findByText('SYNTHETIC_PROFILE');
-  expect(screen.queryByRole('button', { name: 'Create class' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "New agent class" })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Add limit' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull();
 });
@@ -400,18 +400,18 @@ test('an unconfirmed limit assignment blocks retry even after selecting another 
   });
   render(<AgentClassesScreen />);
   await screen.findByText('REF-a');
-  fireEvent.click(screen.getAllByRole('button', { name: 'Review / edit' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Edit" })[0]);
   fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'NEW_PROFILE' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Add limit' }));
   await screen.findByText(/assignment outcome could not be confirmed/);
-  fireEvent.click(screen.getAllByRole('button', { name: 'Review / edit' })[1]);
-  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  fireEvent.click(screen.getAllByRole('button', { name: "Edit" })[1]);
+  fireEvent.click(screen.getByRole('button', { name: "Leave" }));
   expect(
     (screen.getByRole('button', { name: 'Add limit' }) as HTMLButtonElement).disabled,
   ).toBe(true);
-  fireEvent.click(screen.getAllByRole('button', { name: 'Review / edit' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Edit" })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   await screen.findByRole('button', { name: 'I have checked them' });
   expect(
@@ -431,7 +431,7 @@ test('class edits are frozen and duplicate saves are blocked while a write is pe
   (ApiClient.get as jest.Mock).mockResolvedValue([cls('a')]);
   (ApiClient.patch as jest.Mock).mockReturnValue(pending.promise);
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('Class name'), { target: { value: 'New name' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save class' }));
   fireEvent.click(screen.getByRole('button', { name: 'Saving…' }));
@@ -448,7 +448,7 @@ test('class draft and unconfirmed outcome report a guard and request browser unl
   (ApiClient.get as jest.Mock).mockResolvedValue([cls('a')]);
   (ApiClient.patch as jest.Mock).mockResolvedValue({ ...cls('b'), version: 3, name: 'Local' });
   render(<AgentClassesScreen onClassGuardChange={report} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('Class name'), { target: { value: 'Local' } });
   expect(report).toHaveBeenLastCalledWith(true, false);
   const event = new Event('beforeunload', { cancelable: true });
@@ -457,8 +457,8 @@ test('class draft and unconfirmed outcome report a guard and request browser unl
   fireEvent.click(screen.getByRole('button', { name: 'Save class' }));
   await screen.findByText(/last class outcome is unconfirmed/);
   expect(report).toHaveBeenLastCalledWith(true, false);
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  fireEvent.click(screen.getByRole('button', { name: "Back to classes" }));
+  fireEvent.click(screen.getByRole('button', { name: "Leave" }));
   expect(screen.queryByLabelText('Class name')).toBeNull();
   expect(report).toHaveBeenLastCalledWith(true, false);
   expect(screen.getByText(/cannot exclude a late commit/)).toBeTruthy();
@@ -470,14 +470,14 @@ test('failed catalogue review cannot clear an uncertain class write', async () =
     .mockRejectedValueOnce(new Error('offline'));
   (ApiClient.patch as jest.Mock).mockResolvedValue({ ...cls('b'), version: 3, name: 'Local' });
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   fireEvent.change(screen.getByLabelText('Class name'), { target: { value: 'Local' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save class' }));
   await screen.findByText(/last class outcome is unconfirmed/);
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  await screen.findByText(/Agent class catalogue unavailable/);
+  await screen.findByText(/Agent classes could not be loaded/i);
   expect(
-    screen.queryByRole('button', { name: 'I reviewed the class and audit history' }),
+    screen.queryByRole('button', { name: "I have checked it" }),
   ).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save class' })).toBeNull();
 });
@@ -493,7 +493,7 @@ test('a write-only class limit principal may acknowledge externally authorized r
   (ApiClient.get as jest.Mock).mockResolvedValue([cls('a')]);
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Open" }));
   fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'NEW_PROFILE' },
   });
@@ -517,7 +517,7 @@ test('shell warns before discarding an Agent class draft', async () => {
   useAuthStore.setState({ isAuthenticated: true });
   const view = render(<Layout />);
   fireEvent.click(view.getByTestId('nav-agentClasses'));
-  fireEvent.click(await view.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await view.findByRole('button', { name: "Edit" }));
   fireEvent.change(view.getByLabelText('Class name'), { target: { value: 'Local class' } });
   fireEvent.click(view.getByTestId('nav-dashboard'));
   expect(view.getByRole('dialog', { name: 'Leave Agent class review?' })).toBeTruthy();
@@ -531,16 +531,16 @@ test('shell warns before discarding an Agent class draft', async () => {
 test('class catalogue filters returned data without discarding an open draft or mutating records', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue([cls('a'), { ...cls('b'), isActive: false }]);
   render(<AgentClassesScreen />);
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Review / edit' }))[0]);
+  fireEvent.click((await screen.findAllByRole('button', { name: "Edit" }))[0]);
   fireEvent.change(screen.getByLabelText('Class name'), { target: { value: 'Unsaved draft' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Inactive' }));
+  fireEvent.click(screen.getByRole('button', { name: "None" }));
   expect(screen.queryByText('REF-a')).toBeNull();
   expect(screen.getByText('REF-b')).toBeTruthy();
   expect(screen.getByLabelText('Class name')).toHaveProperty('value', 'Unsaved draft');
-  fireEvent.change(screen.getByLabelText('Search returned classes'), {
+  fireEvent.change(screen.getByLabelText("Find a class"), {
     target: { value: 'missing' },
   });
-  expect(screen.getByText('No returned classes match these filters.')).toBeTruthy();
+  expect(screen.getByText("No class matches")).toBeTruthy();
   expect(screen.getByLabelText('Class name')).toHaveProperty('value', 'Unsaved draft');
   expect(ApiClient.post).not.toHaveBeenCalled();
   expect(ApiClient.patch).not.toHaveBeenCalled();
@@ -550,7 +550,7 @@ test('governed editor groups its existing controls and keeps errors visible in c
   (ApiClient.get as jest.Mock).mockResolvedValue([cls('a')]);
   (ApiClient.patch as jest.Mock).mockRejectedValue(new Error('Synthetic update failure'));
   render(<AgentClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Edit" }));
   const editor = screen.getByRole('region', { name: 'Agent class details' });
   expect(
     within(editor).getByRole('navigation', { name: 'Class configuration sections' }),
@@ -580,14 +580,14 @@ test('G14 denied session shows the required function and requests no catalogue',
   });
   render(<AgentClassesScreen />);
   expect(screen.getByText('Agent classes & services is not available')).toBeTruthy();
-  expect(screen.getByText(/Agent class listing requires agent\.view/)).toBeTruthy();
+  expect(screen.getByText(/Your role cannot see agent classes\./i)).toBeTruthy();
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
 
 test('G14 successful empty catalogue is an empty state, not a failure', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue([]);
   render(<AgentClassesScreen />);
-  expect(await screen.findByText('No Agent classes returned by the authorized API.')).toBeTruthy();
+  expect(await screen.findByText("No agent classes yet")).toBeTruthy();
   expect(screen.getByText(/catalogue read succeeded/i)).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
 });

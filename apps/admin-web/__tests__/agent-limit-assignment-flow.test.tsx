@@ -45,7 +45,7 @@ test('G03 malformed assignment read is an error, never Not configured', async ()
   ]);
   render(<AgentLimitAssignmentFlow initialAgentId={AGENT_ID} />);
   expect(await screen.findByText(/current assignment could not be loaded/i)).toBeTruthy();
-  expect(screen.getByTestId('agent-current-assignment').textContent).not.toMatch(/Not configured/);
+  expect(screen.getByTestId('agent-current-assignment').textContent).not.toMatch(/None/i);
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -58,7 +58,7 @@ test('G03 duplicate profile catalogue is an error, never an empty catalogue', as
     ],
   );
   render(<AgentLimitAssignmentFlow initialAgentId={AGENT_ID} />);
-  expect(await screen.findByText(/duplicate profile/)).toBeTruthy();
+  expect(await screen.findByText(/The same limits appear twice\. Please check\./i)).toBeTruthy();
   expect(screen.queryByTestId('agent-profiles-empty')).toBeNull();
 });
 
@@ -67,6 +67,6 @@ test('G03 reviewing without a verified profile is validation and sends no write'
   render(<AgentLimitAssignmentFlow initialAgentId={AGENT_ID} />);
   await screen.findByRole('option', { name: /Standard/ });
   fireEvent.click(screen.getByRole('button', { name: 'Review assignment' }));
-  expect(screen.getByText(/Choose a named limit profile/)).toBeTruthy();
+  expect(screen.getByText(/Choose a set of limits from the list\./i)).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

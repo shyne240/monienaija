@@ -58,7 +58,7 @@ test('invalid monetary data is unavailable rather than rendered as a receipt', a
   });
   render(<CashToCashOperationsScreen />);
   expect(await screen.findByText(/invalid or mismatched response/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Inspect receipt' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "See details" })).toBeNull();
 });
 test('unrecognized expiry status is explicitly unconfirmed', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({
@@ -85,7 +85,7 @@ test('old principal list cannot enter a new principal workspace', async () => {
   );
   render(<CashToCashOperationsScreen />);
   act(() => principal('two'));
-  await screen.findByText('No Cash-to-Cash transfers match these filters.');
+  await screen.findByText("No transfers match.");
   await act(async () => {
     pending.resolve({ data: [row], total: 1, page: 1, limit: 20, totalPages: 1 });
     await pending.promise;
@@ -104,10 +104,10 @@ test('malformed journal lines cannot imply a balanced posting', async () => {
       : Promise.resolve({ data: [row], total: 1, page: 1, limit: 20, totalPages: 1 }),
   );
   render(<CashToCashOperationsScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Inspect receipt' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect initiation journal' }));
-  expect(await screen.findByText(/Ledger journal response is invalid/)).toBeTruthy();
-  expect(screen.queryByText('BALANCED')).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: "See details" }));
+  fireEvent.click(screen.getByRole('button', { name: "See it" }));
+  expect(await screen.findByText(/The payment record could not be read\./i)).toBeTruthy();
+  expect(screen.queryByText("Match")).toBeNull();
 });
 
 test('receipt focus returns to its trigger after closing', async () => {
@@ -119,13 +119,13 @@ test('receipt focus returns to its trigger after closing', async () => {
     totalPages: 1,
   });
   render(<CashToCashOperationsScreen />);
-  const trigger = await screen.findByRole('button', { name: 'Inspect receipt' });
+  const trigger = await screen.findByRole('button', { name: "See details" });
   trigger.focus();
   fireEvent.click(trigger);
   expect(document.activeElement).toBe(
-    screen.getByRole('heading', { name: 'Transfer receipt and ledger references' }),
+    screen.getByRole('heading', { name: "This transfer" }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: "Back to classes" }));
   expect(document.activeElement).toBe(trigger);
 });
 test('response that does not match applied filters is unavailable rather than a misleading result', async () => {
@@ -137,13 +137,13 @@ test('response that does not match applied filters is unavailable rather than a 
     totalPages: 1,
   });
   render(<CashToCashOperationsScreen />);
-  await screen.findByRole('button', { name: 'Inspect receipt' });
+  await screen.findByRole('button', { name: "See details" });
   fireEvent.click(screen.getByRole('button', { name: 'Claimed' }));
   expect(screen.getByText('Applied: All transfers')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText(/invalid or mismatched response/)).toBeTruthy();
   expect(screen.getByText('Applied: status: CLAIMED')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Inspect receipt' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "See details" })).toBeNull();
 });
 test('journal inspection is invalidated if a refresh changes its journal reference', async () => {
   const journal = {
@@ -171,9 +171,9 @@ test('journal inspection is invalidated if a refresh changes its journal referen
       : refreshedList.promise;
   });
   render(<CashToCashOperationsScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Inspect receipt' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect initiation journal' }));
-  expect(await screen.findByText('BALANCED')).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: "See details" }));
+  fireEvent.click(screen.getByRole('button', { name: "See it" }));
+  expect(await screen.findByText("Match")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await waitFor(() => expect(listReads).toBe(2));
   await act(async () => {
@@ -187,7 +187,7 @@ test('journal inspection is invalidated if a refresh changes its journal referen
     await refreshedList.promise;
   });
   expect(await screen.findByText('new-journal')).toBeTruthy();
-  expect(screen.queryByText('BALANCED')).toBeNull();
+  expect(screen.queryByText("Match")).toBeNull();
 });
 test('unauthorized principal cannot load transfer data even if a scope is present', async () => {
   act(() =>
@@ -196,7 +196,7 @@ test('unauthorized principal cannot load transfer data even if a scope is presen
     })),
   );
   render(<CashToCashOperationsScreen />);
-  expect(screen.getByText(/Cash-to-Cash operations require/)).toBeTruthy();
+  expect(screen.getByText(/Your role cannot see Cash to Cash\./i)).toBeTruthy();
   expect(ApiClient.get).not.toHaveBeenCalled();
   expect(fetchCashToCashExpiryStatus).not.toHaveBeenCalled();
 });
@@ -209,13 +209,13 @@ test('receipt drawer Escape restores focus and invalidates an in-flight journal 
       : Promise.resolve({ data: [row], total: 1, page: 1, limit: 20, totalPages: 1 }),
   );
   render(<CashToCashOperationsScreen />);
-  const trigger = await screen.findByRole('button', { name: 'Inspect receipt' });
+  const trigger = await screen.findByRole('button', { name: "See details" });
   trigger.focus();
   fireEvent.click(trigger);
-  expect(screen.getByRole('dialog', { name: 'Cash-to-Cash receipt details' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect initiation journal' }));
+  expect(screen.getByRole('dialog', { name: "Cash to Cash details" })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "See it" }));
   fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.queryByRole('dialog', { name: 'Cash-to-Cash receipt details' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: "Cash to Cash details" })).toBeNull();
   expect(document.activeElement).toBe(trigger);
   await act(async () => {
     pending.resolve({ id: 'synthetic-journal', status: 'POSTED', currency: 'NGN', lines: [] });
@@ -230,7 +230,7 @@ test('F05 a failed transfer read is not empty and its retry recovers', async () 
     .mockResolvedValue({ data: [], total: 0, page: 1, limit: 20, totalPages: 0 });
   render(<CashToCashOperationsScreen />);
   expect(await screen.findByText('transfer read failed')).toBeTruthy();
-  expect(screen.queryByText('No Cash-to-Cash transfers match these filters.')).toBeNull();
+  expect(screen.queryByText("No transfers match.")).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Reload transfers' }));
-  expect(await screen.findByText('No Cash-to-Cash transfers match these filters.')).toBeTruthy();
+  expect(await screen.findByText("No transfers match.")).toBeTruthy();
 });

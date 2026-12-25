@@ -188,7 +188,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     expect(getAllByText('Super Admin').length).toBeGreaterThan(0);
 
     // Admin links must be present for SUPER_ADMIN
-    expect(getByText('Role governance')).toBeTruthy();
+    expect(getByText("Support staff")).toBeTruthy();
     expect(getByText('Dashboard settings')).toBeTruthy();
 
     // All major links present for SUPER_ADMIN
@@ -226,7 +226,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
 
     // Controller links must be present via catalogue functions
     expect(getByText('Approvals inbox')).toBeTruthy();
-    expect(queryByText('Role governance')).toBeNull();
+    expect(queryByText("Support staff")).toBeNull();
 
     // Customers must NOT be present for finance controller
     expect(queryByText('Customers')).toBeNull();
@@ -256,7 +256,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     expect(getAllByText('Finance Auditor').length).toBeGreaterThan(0);
 
     // Admin & Controller controls must NOT be present for auditor (read-only)
-    expect(queryByText('Role governance')).toBeNull();
+    expect(queryByText("Support staff")).toBeNull();
     expect(queryByText('Approvals')).toBeNull();
     // But ledger should be visible for auditor
     expect(getByText('Accounting records')).toBeTruthy();
@@ -292,7 +292,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     fireEvent.click(getByText('Approvals inbox'));
 
     // Fill verification form
-    fireEvent.change(getByPlaceholderText('e.g. 5e6f7g8h-1234-...'), {
+    fireEvent.change(getByPlaceholderText("Paste the number"), {
       target: { value: 'approval-uuid-555' },
     });
     fireEvent.change(getByPlaceholderText('Why you decided this'), {
@@ -300,7 +300,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     });
 
     // Submit
-    fireEvent.click(getByText('Approve'));
+    fireEvent.click(getByText("Approve “"));
     fireEvent.click(getByText('Yes, go ahead'));
 
     await waitFor(() => {

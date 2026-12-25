@@ -44,12 +44,12 @@ test('minimal provider projection presents only coarse availability, not invente
       },
     } as any);
   render(<NotificationManagementScreen initialTab="providers" />);
-  const sms = screen.getByRole('region', { name: 'SMS provider configuration status' });
+  const sms = screen.getByRole('region', { name: "SMS company" });
   expect(await within(sms).findByText('UNAVAILABLE')).toBeTruthy();
-  expect(within(sms).getByText(/Coarse availability only/)).toBeTruthy();
-  const email = screen.getByRole('region', { name: 'Email provider configuration status' });
+  expect(within(sms).getByText(/Your role sees only whether it is working\./i)).toBeTruthy();
+  const email = screen.getByRole('region', { name: "Email company" });
   expect(within(email).getByText('UNAVAILABLE')).toBeTruthy();
-  expect(within(email).queryByText('NOT_CONFIGURED')).toBeNull();
+  expect(within(email).queryByText("Not ready")).toBeNull();
   expect(screen.queryByTestId('sms-provider-status-details')).toBeNull();
   expect(screen.queryByTestId('email-provider-status-details')).toBeNull();
   expect(screen.getByTestId('provider-worker-redacted-value').textContent).toContain(
@@ -61,8 +61,8 @@ test('unavailable provider and diagnostics reads do not invent runtime defaults'
   principal(['notification.view_deliveries', 'diagnostics.view']);
   render(<NotificationManagementScreen initialTab="providers" />);
   await screen.findByText('No current SMS provider observation is available.');
-  const worker = screen.getByRole('region', { name: 'Worker and retry runtime posture' });
-  expect(within(worker).getByText('NOT OBSERVED')).toBeTruthy();
+  const worker = screen.getByRole('region', { name: "Sending and trying again" });
+  expect(within(worker).getByText("NOT SEEN")).toBeTruthy();
   expect(worker.textContent).toContain('Outbox Retry Delay: Unavailable');
   expect(worker.textContent).toContain('Live Pending Outbox: Unavailable');
   expect(worker.textContent).not.toContain('0.1.0');
@@ -146,7 +146,7 @@ test('provider status distinguishes reported configuration from unreported verif
     expect(result.data.sms.apiKeyPrefixValid).toBeNull();
     expect(result.data.sms.productionGuardSatisfied).toBeNull();
     expect(result.data.sms.requestTimeoutMs).toBeNull();
-    expect(result.data.email.domainVerificationStatus).toBe('UNKNOWN');
+    expect(result.data.email.domainVerificationStatus).toBe("Not known");
   }
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -175,9 +175,9 @@ test('local probe draft can be cleared without sending or retaining attestation'
 
 test('overview shortcuts move focus to the existing section tabs without sending', async () => {
   render(<NotificationManagementScreen initialTab="overview" />);
-  await screen.findByRole('button', { name: /Explore event catalogue/ });
-  fireEvent.click(screen.getByRole('button', { name: /Explore event catalogue/ }));
-  const tab = screen.getByRole('tab', { name: 'Events' });
+  await screen.findByRole('button', { name: /See all messages/i });
+  fireEvent.click(screen.getByRole('button', { name: /See all messages/i }));
+  const tab = screen.getByRole('tab', { name: "When we send" });
   expect(tab.getAttribute('aria-selected')).toBe('true');
   expect(document.activeElement).toBe(tab);
   expect(ApiClient.post).not.toHaveBeenCalled();

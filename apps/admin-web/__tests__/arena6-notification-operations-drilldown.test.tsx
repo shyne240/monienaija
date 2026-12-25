@@ -192,7 +192,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
     render(<NotificationOperationsScreen initialStatus="FAILED" />);
     await screen.findByText('PAYMENT_RECEIVED');
 
-    expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('FAILED');
+    expect((screen.getByLabelText("Account") as HTMLSelectElement).value).toBe("Failed");
     expect(deliveryRequests()[0]).toContain('status=FAILED');
     // The pre-filter is stated on the page, and it says plainly which parts of the screen it does not
     // narrow — otherwise the aggregate cards read as "3 failures out of what I am looking at".
@@ -204,7 +204,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
   it('an unrecognized pre-filter falls back to no filter rather than a blank status', async () => {
     render(<NotificationOperationsScreen initialStatus="NOT_A_STATUS" />);
     await screen.findByText('PAYMENT_RECEIVED');
-    expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('');
+    expect((screen.getByLabelText("Account") as HTMLSelectElement).value).toBe('');
     expect(deliveryRequests()[0]).not.toContain('status=');
   });
 
@@ -245,7 +245,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
     await screen.findByText('PAYMENT_RECEIVED');
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     const note = await screen.findByTestId('a4-delivery-trace-unavailable');
-    expect(note.textContent).toMatch(/without a trace projection/i);
+    expect(note.textContent).toMatch(/We cannot trace this message from start to end\. That does not mean it was fine\./i);
     expect(note.textContent).toMatch(/not.*“the event was fine”/i);
     // The delivery record the operator came for is still shown.
     expect(screen.getByText('Retry history')).toBeTruthy();
@@ -305,7 +305,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
       /could not be read by this surface/i,
     );
     expect(screen.getByTestId('a4-trace-receipt-absent').textContent).toMatch(
-      /no consumer receipt could be read/i,
+      /We could not check whether it was picked up\./i,
     );
     expect(screen.getByTestId('a4-provider-receipts-none').textContent).toMatch(
       /not\s+evidence of delivery or of failure/i,

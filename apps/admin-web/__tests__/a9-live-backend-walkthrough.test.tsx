@@ -130,7 +130,7 @@ describeLive('Arena 9: settings workflow against the live API', () => {
     expect(screen.getByText('api.monnify.com')).toBeTruthy();
 
     // Live is disabled here, and the screen says so.
-    expect(screen.getByText('Live execution disabled')).toBeTruthy();
+    expect(screen.getByText("Real money off")).toBeTruthy();
 
     // The adapter evidence panel is populated from the running adapter.
     expect(screen.getByTestId('banking-adapter-evidence')).toBeTruthy();
@@ -247,7 +247,7 @@ describeLive('Arena 9: settings workflow against the live API', () => {
       `/internal/banking/credential-profiles/proposals/${pending!.id}/approve`,
       {},
     );
-    expect(approved.state).toBe('APPROVED');
+    expect(approved.state).toBe("In use");
 
     localStorage.setItem('admin_workforce_token', makerToken);
     const afterApproval = await ApiClient.get<{

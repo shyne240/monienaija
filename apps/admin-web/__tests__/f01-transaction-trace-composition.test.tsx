@@ -35,7 +35,7 @@ test('the originating-record card leads with the callout and routes to permitted
   render(<TransactionObservabilityScreen onNavigate={onNavigate} />);
   const origin = screen.getByRole('region', { name: 'Find the originating record' });
   expect(within(origin).getByText('No global listing promised')).toBeTruthy();
-  fireEvent.click(within(origin).getByRole('button', { name: 'Customer directory' }));
+  fireEvent.click(within(origin).getByRole('button', { name: "All customers" }));
   fireEvent.click(within(origin).getByRole('button', { name: 'Agent directory' }));
   expect(onNavigate.mock.calls).toEqual([['customers'], ['agents']]);
 });
@@ -52,7 +52,7 @@ test('directory entries are hidden without the matching read scope, and without 
   session(['transaction.view']);
   const { unmount } = render(<TransactionObservabilityScreen onNavigate={jest.fn()} />);
   const origin = screen.getByRole('region', { name: 'Find the originating record' });
-  expect(within(origin).queryByRole('button', { name: 'Customer directory' })).toBeNull();
+  expect(within(origin).queryByRole('button', { name: "All customers" })).toBeNull();
   expect(within(origin).queryByRole('button', { name: 'Agent directory' })).toBeNull();
   unmount();
 
@@ -68,14 +68,14 @@ test('directory entries are hidden without the matching read scope, and without 
 test('the exact lookup is its own region; the fee simulator is a separate, labelled tool', () => {
   render(<TransactionObservabilityScreen onNavigate={jest.fn()} />);
   const lookup = screen.getByRole('region', { name: 'Exact transaction lookup' });
-  expect(within(lookup).getByRole('button', { name: 'Inspect known transaction' })).toBeTruthy();
+  expect(within(lookup).getByRole('button', { name: "Open a transaction by its number" })).toBeTruthy();
   expect(within(lookup).queryByText('Pricing Fee Simulator Tool')).toBeNull();
 
   const fee = screen.getByRole('region', { name: 'Fee simulation' });
   expect(within(fee).getByText(/Pricing Fee Simulator Tool/)).toBeTruthy();
   expect(fee.querySelector('details')?.open).toBe(false);
   expect(within(fee).getByRole('button', { name: 'Run Simulation' })).toBeTruthy();
-  expect(within(fee).queryByRole('button', { name: 'Inspect known transaction' })).toBeNull();
+  expect(within(fee).queryByRole('button', { name: "Open a transaction by its number" })).toBeNull();
 });
 
 test('a read-only session still gets the lookup, with the simulator refusal visible and no simulation sent', () => {
@@ -93,6 +93,6 @@ test('a read-only session still gets the lookup, with the simulator refusal visi
     } as never,
   });
   render(<TransactionObservabilityScreen onNavigate={jest.fn()} />);
-  expect(screen.getByText('This read-only session cannot run the POST simulation endpoint.')).toBeTruthy();
+  expect(screen.getByText("Your role cannot try this out.")).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

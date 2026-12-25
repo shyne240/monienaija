@@ -51,11 +51,11 @@ test('K01 malformed operational queue is an error with reload, never empty or ze
   expect(
     await screen.findByText(/Operational Held by the automatic checks returned an invalid response/),
   ).toBeTruthy();
-  expect(screen.queryByText(/No customers match/)).toBeNull();
+  expect(screen.queryByText(/Nobody is waiting/i)).toBeNull();
   expect(screen.queryByTestId('operational-kyc-kpis')).toBeNull();
   malformed = false;
   fireEvent.click(screen.getByRole('button', { name: 'Reload operational KYC queue' }));
-  expect(await screen.findByText(/No customers match/)).toBeTruthy();
+  expect(await screen.findByText(/Nobody is waiting/i)).toBeTruthy();
   expect(screen.getByText(/queue read succeeded and returned no customers/)).toBeTruthy();
 });
 
@@ -71,6 +71,6 @@ test('K01 denied KYC lookup names the required functions without a search form',
   principal([]);
   render(<ComplianceScreen mode="kyc" />);
   expect(screen.getByText(/not available to this workforce role/)).toBeTruthy();
-  expect(screen.getByText(/requires kyc\.view, kyc\.review/)).toBeTruthy();
+  expect(screen.getByText(/Your role cannot see KYC records\./i)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
 });

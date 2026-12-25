@@ -89,11 +89,11 @@ describe('ARENA 6 — audit funnel', () => {
     // The submit control is disabled while a read is in flight, so the first response is awaited
     // before the operator's own search is typed and sent.
     await screen.findByText('notification.delivery.failed');
-    fireEvent.change(screen.getByLabelText('Resource ID'), { target: { value: 'd1' } });
-    fireEvent.change(screen.getByLabelText('Correlation ID'), {
+    fireEvent.change(screen.getByLabelText("Record number"), { target: { value: 'd1' } });
+    fireEvent.change(screen.getByLabelText("Request number"), {
       target: { value: 'corr-77' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /search audit records/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Search/i }));
     await waitFor(() => {
       // The *submitted* search, not the mount read: the initial request is unfiltered by design.
       const paths = calls.mock.calls.map(([path]) => String(path));
@@ -130,7 +130,7 @@ describe('ARENA 6 — audit funnel', () => {
     // unsent filter can never read as a criterion the server honoured.
     expect(screen.getByTestId('a4-audit-applied-filters').textContent).toContain('no time window');
 
-    fireEvent.click(screen.getByRole('button', { name: /search audit records/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Search/i }));
     await waitFor(() =>
       expect(screen.getByTestId('a4-audit-applied-filters').textContent).toMatch(
         /\d{1,2}\/\d{1,2}\/\d{4}.*→/,
@@ -159,7 +159,7 @@ describe('ARENA 6 — audit funnel', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toMatch(/could not be verified/i);
-    expect(alert.textContent).toMatch(/not a search that found nothing/i);
-    expect(screen.queryByText(/no audit records match/i)).toBeNull();
+    expect(alert.textContent).toMatch(/The answer could not be read, so nothing is shown\. This does not mean nothing was found\./i);
+    expect(screen.queryByText(/Nothing found\. Try other dates or a different person\./i)).toBeNull();
   });
 });

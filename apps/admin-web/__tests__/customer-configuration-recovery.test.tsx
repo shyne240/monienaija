@@ -49,13 +49,13 @@ test('an incomplete configuration names every missing fee and limit and offers n
   expect(issues.textContent).toMatch(/no effective fee rule is configured/i);
   expect(issues.textContent).toMatch(/daily amount limit is not configured/i);
   expect(screen.getByTestId('c360-config-recovery-incomplete').textContent).toMatch(
-    /Transactions stay blocked until every item below is configured/i,
+    /\. They cannot send money until everything below is set\./i,
   );
   // The write is not offered while the server says the configuration is incomplete: a partial fix
   // changes nothing, so the control must not pretend it could release the customer.
   expect(screen.queryByTestId('c360-config-recovery-recheck')).toBeNull();
   expect(screen.getByTestId('c360-config-recovery-blocked-action').textContent).toMatch(
-    /recheck is refused while the configuration is incomplete/i,
+    /\. It will not remove the block until everything is set\./i,
   );
 });
 
@@ -88,10 +88,10 @@ test('a complete configuration lets the operator run the recheck and reports the
     { reason: 'Fee rule and limits configured for WALLET' },
   );
   expect(screen.getByTestId('c360-config-recovery-outcome').textContent).toMatch(
-    /has been cleared, and the clear is recorded against your session/i,
+    /Everything is set\. The block has been removed\./i,
   );
   expect(screen.getByTestId('c360-config-recovery-state').textContent).toMatch(
-    /No configuration hold/i,
+    /Nothing is blocking them here/i,
   );
 });
 
@@ -120,7 +120,7 @@ test('a 409 from a recheck reports the server’s own list and keeps the restric
 
   await waitFor(() =>
     expect(screen.getByTestId('c360-config-recovery-error').textContent).toMatch(
-      /still incomplete, so the restriction stays in force/i,
+      /Something is still missing, so the block stays\./i,
     ),
   );
   // The card re-reads and now shows the missing items instead of a stale "complete".
@@ -160,7 +160,7 @@ test('another active restriction is named and explicitly left in force', async (
   render(<CustomerConfigurationRecoveryPanel customerId={customerId} canRecover />);
   const note = await screen.findByTestId('c360-config-recovery-other-restrictions');
   expect(note.textContent).toMatch(/frozen is also in force/i);
-  expect(note.textContent).toMatch(/clears only the CONFIGURATION_REVIEW restriction/i);
+  expect(note.textContent).toMatch(/is also blocking this customer\. Check again removes only the fees and limits block, so/i);
   expect(note.textContent).toMatch(/keeps blocking transactions/i);
 });
 
@@ -191,7 +191,7 @@ test("after the hold is cleared it confirms the clear, and states the gate's own
     />,
   );
   expect((await screen.findByTestId('c360-config-recovery-state')).textContent).toMatch(
-    /No configuration hold/i,
+    /Nothing is blocking them here/i,
   );
   const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
   // The clear is confirmed first, so the operator knows the recheck worked...
@@ -200,7 +200,7 @@ test("after the hold is cleared it confirms the clear, and states the gate's own
   expect(blocked.textContent).toMatch(/Customer is not eligible for financial access/);
   // It must not claim a restriction, activation, or commercial configuration is the cause: the
   // card verified none of those, and in this case none of them is.
-  expect(blocked.textContent).not.toMatch(/CONFIGURATION_REVIEW restriction is in force/i);
+  expect(blocked.textContent).not.toMatch(/This customer is not blocked because of fees or limits\./i);
   expect(blocked.textContent).not.toMatch(/staff activation is (refused|incomplete|blocked)/i);
   // With nothing outstanding it must not pretend to know a cause it cannot see.
   expect(blocked.textContent).toMatch(/not shown on this page/i);
@@ -230,7 +230,7 @@ test('after the hold is cleared it names the readiness requirements that still k
   const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
   expect(blocked.textContent).toMatch(/configuration hold is cleared/i);
   expect(blocked.textContent).toMatch(/Identity verified by an approved provider/);
-  expect(blocked.textContent).toMatch(/Wallet provisioned/);
+  expect(blocked.textContent).toMatch(/Wallet made/i);
   // Three labels must read as a list, not "A and B and C".
   expect(blocked.textContent).toMatch(
     /Identity verified by an approved provider, Wallet provisioned and Staff activation complete/i,

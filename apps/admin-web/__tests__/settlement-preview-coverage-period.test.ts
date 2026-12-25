@@ -58,7 +58,7 @@ describe('deriveCoveragePeriod — the report states its own period', () => {
     expect(coverage.start).toBeNull();
     expect(coverage.end).toBeNull();
     expect(coverage.observedRowCount).toBe(0);
-    expect(coverage.reason).toMatch(/carries no per-row timestamp/i);
+    expect(coverage.reason).toMatch(/This report has no dates on its lines, so we cannot tell which period it covers\. Check with the bank first\./i);
   });
 
   it('says so for an empty report', () => {

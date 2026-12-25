@@ -145,7 +145,7 @@ describe('effective-configuration preview panel', () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(preview());
 
     render(<CommercialPreviewPanel />);
-    fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check/i }));
 
     expect(await screen.findByText(/Two rules share the top priority/)).toBeTruthy();
     expect(screen.getAllByText('Missing').length).toBeGreaterThan(0);
@@ -164,7 +164,7 @@ describe('effective-configuration preview panel', () => {
       limits: { ...base.limits, status: 'RESOLVED', decision },
     });
     render(<CommercialPreviewPanel />);
-    fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check/i }));
   }
 
   test('renders a would-refuse decision with the engine code, limit and observed total', async () => {
@@ -257,12 +257,12 @@ describe('effective-configuration preview panel', () => {
       },
     });
     render(<CommercialPreviewPanel />);
-    fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check/i }));
 
-    expect(await screen.findByText('Restricted')).toBeTruthy();
-    expect(screen.getByText(/was not evaluated for this session/)).toBeTruthy();
+    expect(await screen.findByText("Hidden")).toBeTruthy();
+    expect(screen.getByText(/Your role cannot see limits, so this part was not checked\./i)).toBeTruthy();
     // No field of the withheld body was read: no decision heading, no profile rows, no rule table.
-    expect(screen.queryByText('Admission decision for this amount')).toBeNull();
+    expect(screen.queryByText("Would this amount be allowed")).toBeNull();
     expect(screen.queryByText('Assignment profile')).toBeNull();
     expect(screen.queryByText('Governing profiles')).toBeNull();
   });
@@ -286,10 +286,10 @@ describe('effective-configuration preview panel', () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(preview());
 
     render(<CommercialPreviewPanel />);
-    fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check/i }));
 
     expect(await screen.findByText(/Advisory preview/i)).toBeTruthy();
-    expect(screen.getByText(/running it moves no money/i)).toBeTruthy();
+    expect(screen.getByText(/See which rules would apply\. Nothing is charged or moved\./i)).toBeTruthy();
     expect(screen.getByText(/No money moved: 0 writes/i)).toBeTruthy();
     expect(screen.getByText('LIMIT_RULE_MISSING')).toBeTruthy();
     expect(screen.getByText('TIER_ENFORCEMENT_INACTIVE')).toBeTruthy();
@@ -300,7 +300,7 @@ describe('effective-configuration preview panel', () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(preview());
 
     render(<CommercialPreviewPanel />);
-    fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check/i }));
 
     expect(await screen.findByText(/no class was inferred/)).toBeTruthy();
   });
@@ -313,9 +313,9 @@ describe('effective-configuration preview panel', () => {
     });
 
     render(<CommercialPreviewPanel />);
-    fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check/i }));
 
-    expect(await screen.findByText(/did not carry the backend read-only guarantee/)).toBeTruthy();
+    expect(await screen.findByText(/This could not be shown safely\./i)).toBeTruthy();
     expect(screen.queryByText(/Advisory preview/i)).toBeNull();
   });
 
@@ -324,9 +324,9 @@ describe('effective-configuration preview panel', () => {
     (ApiClient.get as jest.Mock).mockRejectedValue({ status: 403, message: 'Forbidden' });
 
     render(<CommercialPreviewPanel />);
-    fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check/i }));
 
-    expect(await screen.findByText(/denied this preview for your session/i)).toBeTruthy();
+    expect(await screen.findByText(/Your role cannot see this\./i)).toBeTruthy();
   });
 
   test('a session without limit.view is told why, and no request is made', () => {
@@ -335,7 +335,7 @@ describe('effective-configuration preview panel', () => {
     render(<CommercialPreviewPanel />);
 
     expect(screen.getByText(/requires the/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /evaluate configuration/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Check/i })).toBeNull();
     expect(ApiClient.get).not.toHaveBeenCalled();
   });
 });
@@ -362,19 +362,19 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Product code/), {
+    fireEvent.change(screen.getByLabelText(/Service/i), {
       target: { value: 'wallet_transfer' },
     });
-    fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: 'NGN' } });
-    fireEvent.change(screen.getByLabelText(/Flat fee/), { target: { value: '50.00' } });
+    fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
+    fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: '50.00' } });
     fireEvent.change(screen.getByLabelText('Entry timezone'), { target: { value: 'UTC' } });
-    fireEvent.change(screen.getByLabelText(/Effective from/), {
+    fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-03-01T00:00' },
     });
     fireEvent.change(screen.getByLabelText(/Reason for this change/), {
       target: { value: 'Add the standard transfer fee' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /review fee proposal/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check fee request/i }));
     expect(screen.getByText('2026-03-01 00:00 UTC')).toBeTruthy();
     expect(screen.getByText('2026-03-01 01:00 WAT (Lagos)')).toBeTruthy();
     expect(ApiClient.post).not.toHaveBeenCalled();
@@ -390,9 +390,9 @@ describe('governed authoring drawer', () => {
     });
     expect(body.effectiveFrom).toBe('2026-03-01T00:00:00.000Z');
 
-    expect(await screen.findByText(/Proposal recorded/i)).toBeTruthy();
+    expect(await screen.findByText(/REQUEST SENT/i)).toBeTruthy();
     expect(screen.getByText('a11ca11c-0000-4000-8000-000000000001')).toBeTruthy();
-    expect(screen.getByText(/Waiting for an independent Finance Controller/)).toBeTruthy();
+    expect(screen.getByText(/Sent\. A finance controller must approve it\. Nothing has changed yet\./i)).toBeTruthy();
     expect(onRequested).toHaveBeenCalledWith(
       expect.objectContaining({
         approvalId: 'a11ca11c-0000-4000-8000-000000000001',
@@ -421,14 +421,14 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Limit profile code/), {
+    fireEvent.change(screen.getByLabelText(/Set of limits/i), {
       target: { value: 'standard' },
     });
-    fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: 'TRANSFER' } });
-    fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: 'NGN' } });
-    fireEvent.change(screen.getByLabelText(/Dimension/), { target: { value: 'DAILY_AMOUNT' } });
+    fireEvent.change(screen.getByLabelText(/^Service/i), { target: { value: 'TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
+    fireEvent.change(screen.getByLabelText(/Limit/i), { target: { value: 'DAILY_AMOUNT' } });
     fireEvent.change(screen.getByLabelText(/Amount limit/), { target: { value: '500000' } });
-    fireEvent.change(screen.getByLabelText(/Effective from/), {
+    fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-03-01T00:00' },
     });
     fireEvent.change(screen.getByLabelText(/Reason for this change/), {
@@ -447,7 +447,7 @@ describe('governed authoring drawer', () => {
     });
     // The profile code is in the path, not the body.
     expect('limitProfileCode' in body).toBe(false);
-    expect(await screen.findByText(/Proposal recorded/i)).toBeTruthy();
+    expect(await screen.findByText(/REQUEST SENT/i)).toBeTruthy();
   });
 
   test('an incoherent limit dimension is refused before any call', async () => {
@@ -463,32 +463,32 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Limit profile code/), {
+    fireEvent.change(screen.getByLabelText(/Set of limits/i), {
       target: { value: 'STANDARD' },
     });
-    fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: 'TRANSFER' } });
-    fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: 'NGN' } });
-    fireEvent.change(screen.getByLabelText(/Dimension/), { target: { value: 'DAILY_COUNT' } });
-    fireEvent.change(screen.getByLabelText(/Count limit/), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText(/^Service/i), { target: { value: 'TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
+    fireEvent.change(screen.getByLabelText(/Limit/i), { target: { value: 'DAILY_COUNT' } });
+    fireEvent.change(screen.getByLabelText(/Money in or out/i), { target: { value: '5' } });
     fireEvent.change(screen.getByLabelText(/Amount limit/), { target: { value: '100' } });
-    fireEvent.change(screen.getByLabelText(/Effective from/), {
+    fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-03-01T00:00' },
     });
     fireEvent.change(screen.getByLabelText(/Reason for this change/), { target: { value: 'x' } });
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
     expect(
-      (await screen.findAllByText(/count dimension and must not carry an amount/)).length,
+      (await screen.findAllByText(/is a number of times, not an amount\./i)).length,
     ).toBeGreaterThanOrEqual(2);
-    expect(screen.getByRole('alert').textContent).toMatch(/count dimension and must not carry an amount/);
+    expect(screen.getByRole('alert').textContent).toMatch(/is a number of times, not an amount\./i);
     expect(screen.getByLabelText(/Amount limit/).getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByLabelText(/Count limit/).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Money in or out/i).getAttribute('aria-invalid')).toBeNull();
     expect(ApiClient.post).not.toHaveBeenCalled();
 
     // Switching dimension clears stale coupled value errors.
-    fireEvent.change(screen.getByLabelText(/Dimension/), { target: { value: 'DAILY_AMOUNT' } });
+    fireEvent.change(screen.getByLabelText(/Limit/i), { target: { value: 'DAILY_AMOUNT' } });
     expect(screen.getByLabelText(/Amount limit/).getAttribute('aria-invalid')).toBeNull();
-    expect(screen.getByLabelText(/Count limit/).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Money in or out/i).getAttribute('aria-invalid')).toBeNull();
   });
 
   test('limit create rejects blank/incomplete forms (R8 Cases A/B/C) with field-level feedback and zero writes', async () => {
@@ -511,7 +511,7 @@ describe('governed authoring drawer', () => {
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
     await waitFor(() =>
-      expect(screen.getByLabelText(/Limit profile code/).getAttribute('aria-invalid')).toBe(
+      expect(screen.getByLabelText(/Set of limits/i).getAttribute('aria-invalid')).toBe(
         'true',
       ),
     );
@@ -532,59 +532,59 @@ describe('governed authoring drawer', () => {
     expect(ApiClient.patch).not.toHaveBeenCalled();
 
     // Case B: profile code entered; product, currency, dimension, effectiveFrom still blank
-    fireEvent.change(screen.getByLabelText(/Limit profile code/), {
+    fireEvent.change(screen.getByLabelText(/Set of limits/i), {
       target: { value: 'standard' },
     });
-    expect(screen.getByLabelText(/Limit profile code/).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Set of limits/i).getAttribute('aria-invalid')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
     await waitFor(() =>
-      expect(screen.getByLabelText(/^Product/).getAttribute('aria-invalid')).toBe('true'),
+      expect(screen.getByLabelText(/^Service/i).getAttribute('aria-invalid')).toBe('true'),
     );
-    expect(screen.getByLabelText(/Limit profile code/).getAttribute('aria-invalid')).toBeNull();
-    expect(screen.getByLabelText(/Currency/).getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByLabelText(/Dimension/).getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByLabelText(/Effective from/).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText(/Set of limits/i).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Fixed fee/i).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText(/Limit/i).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText(/Who pays it/i).getAttribute('aria-invalid')).toBe('true');
     expect(ApiClient.post).not.toHaveBeenCalled();
 
     // Case C: product, currency, dimension, amount entered; effectiveFrom still blank
-    fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: 'WALLET_TRANSFER' } });
-    fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: 'NGN' } });
-    fireEvent.change(screen.getByLabelText(/Dimension/), { target: { value: 'DAILY_AMOUNT' } });
+    fireEvent.change(screen.getByLabelText(/^Service/i), { target: { value: 'WALLET_TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
+    fireEvent.change(screen.getByLabelText(/Limit/i), { target: { value: 'DAILY_AMOUNT' } });
     fireEvent.change(screen.getByLabelText(/Amount limit/), { target: { value: '500000' } });
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
     await waitFor(() =>
-      expect(screen.getByLabelText(/Effective from/).getAttribute('aria-invalid')).toBe('true'),
+      expect(screen.getByLabelText(/Who pays it/i).getAttribute('aria-invalid')).toBe('true'),
     );
-    expect(screen.getByLabelText(/^Product/).getAttribute('aria-invalid')).toBeNull();
-    expect(screen.getByLabelText(/Currency/).getAttribute('aria-invalid')).toBeNull();
-    expect(screen.getByLabelText(/Dimension/).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/^Service/i).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Fixed fee/i).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Limit/i).getAttribute('aria-invalid')).toBeNull();
     expect(screen.getByLabelText(/Amount limit/).getAttribute('aria-invalid')).toBeNull();
     expect(ApiClient.post).not.toHaveBeenCalled();
 
     // Window inversion: effectiveTo <= effectiveFrom is refused with zero writes and clears on edit.
-    fireEvent.change(screen.getByLabelText(/Effective from/), {
+    fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-06-01T12:00' },
     });
-    fireEvent.change(screen.getByLabelText(/Effective until/), {
+    fireEvent.change(screen.getByLabelText(/Ends/i), {
       target: { value: '2026-06-01T12:00' },
     });
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
     await waitFor(() =>
-      expect(screen.getByLabelText(/Effective until/).getAttribute('aria-invalid')).toBe('true'),
+      expect(screen.getByLabelText(/Ends/i).getAttribute('aria-invalid')).toBe('true'),
     );
     expect(
-      screen.getAllByText(/Effective until must be after Effective from/).length,
+      screen.getAllByText(/The end must be after the start\./i).length,
     ).toBeGreaterThanOrEqual(2);
-    expect(screen.getByRole('alert').textContent).toMatch(/Effective until must be after Effective from/);
+    expect(screen.getByRole('alert').textContent).toMatch(/The end must be after the start\./i);
     expect(ApiClient.post).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText(/Effective from/), {
+    fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-05-01T12:00' },
     });
-    expect(screen.getByLabelText(/Effective until/).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Ends/i).getAttribute('aria-invalid')).toBeNull();
   });
 
   test('limit modify preserves unlimited rules and maker/checker submission with version', async () => {
@@ -653,7 +653,7 @@ describe('governed authoring drawer', () => {
 
     expect(screen.getByText(/Nothing is written until two people agree/i)).toBeTruthy();
     expect(screen.getByText(/cannot approve their own request/)).toBeTruthy();
-    expect(screen.getByText(/No fee is charged/)).toBeTruthy();
+    expect(screen.getByText(/This only sets the fee\. Nothing is charged now\./i)).toBeTruthy();
   });
 
   test('a modify form locks identity fields and sends the loaded version', async () => {
@@ -686,17 +686,17 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    expect((screen.getByLabelText(/Product code/) as HTMLElement).hasAttribute('disabled')).toBe(
+    expect((screen.getByLabelText(/Service/i) as HTMLElement).hasAttribute('disabled')).toBe(
       true,
     );
-    expect((screen.getByLabelText(/Currency/) as HTMLElement).hasAttribute('disabled')).toBe(true);
-    expect(screen.getAllByText(/Immutable after creation/).length).toBeGreaterThanOrEqual(3);
+    expect((screen.getByLabelText(/Fixed fee/i) as HTMLElement).hasAttribute('disabled')).toBe(true);
+    expect(screen.getAllByText(/This cannot be changed later\. Make a new one instead\./i).length).toBeGreaterThanOrEqual(3);
 
-    fireEvent.change(screen.getByLabelText(/Maximum fee/), { target: { value: '20.00' } });
+    fireEvent.change(screen.getByLabelText(/Biggest fee \(₦\)/i), { target: { value: '20.00' } });
     fireEvent.change(screen.getByLabelText(/Reason for this change/), {
       target: { value: 'Raise the cap' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /review fee proposal/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check fee request/i }));
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
     await waitFor(() => expect(ApiClient.patch).toHaveBeenCalledTimes(1));
@@ -725,19 +725,19 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Product code/), { target: { value: 'TRANSFER' } });
-    fireEvent.change(screen.getByLabelText(/Flat fee/), { target: { value: '0.00' } });
-    fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: 'NGN' } });
-    fireEvent.change(screen.getByLabelText(/Effective from/), {
+    fireEvent.change(screen.getByLabelText(/Service/i), { target: { value: 'TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: '0.00' } });
+    fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
+    fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-03-01T00:00' },
     });
     fireEvent.change(screen.getByLabelText(/Reason for this change/), { target: { value: 'x' } });
-    fireEvent.click(screen.getByRole('button', { name: /review fee proposal/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check fee request/i }));
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
     expect(await screen.findByText(/Function fee_rule.create is not granted/)).toBeTruthy();
     expect(ApiClient.post).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/Proposal recorded/i)).toBeNull();
+    expect(screen.queryByText(/REQUEST SENT/i)).toBeNull();
   });
 
   test('a session without the maker function is told, and the submit control is inert', () => {
@@ -755,7 +755,7 @@ describe('governed authoring drawer', () => {
 
     expect(screen.getByText(/does not hold fee_rule.create/)).toBeTruthy();
     expect(
-      (screen.getByRole('button', { name: /review fee proposal/i }) as HTMLElement).hasAttribute(
+      (screen.getByRole('button', { name: /Check fee request/i }) as HTMLElement).hasAttribute(
         'disabled',
       ),
     ).toBe(true);
@@ -831,7 +831,7 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    expect(await screen.findByText(/may predate governance/)).toBeTruthy();
+    expect(await screen.findByText(/yet\. It may have been set up before approvals were added\./i)).toBeTruthy();
   });
 
   test('a history 403 is reported rather than silently empty', async () => {
@@ -848,6 +848,6 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    expect(await screen.findByText(/denied read access to this change history/)).toBeTruthy();
+    expect(await screen.findByText(/Your role cannot see this history\./i)).toBeTruthy();
   });
 });

@@ -25,14 +25,14 @@ describe('RewardTerms', () => {
     expect(screen.getByText('0.5%')).toBeTruthy();
     expect(screen.getByText('Maximum per reward')).toBeTruthy();
     expect(screen.getByText('₦200.00')).toBeTruthy();
-    expect(screen.getByText('Customer')).toBeTruthy();
+    expect(screen.getByText("A customer")).toBeTruthy();
     expect(screen.getByText('Cashback')).toBeTruthy();
   });
 
   it('says plainly when the stored product code is not in the catalogue', () => {
     render(<RewardTerms terms={{ ...terms, productCode: 'OLD_P2P' }} />);
     expect(screen.getByText(/OLD_P2P/)).toBeTruthy();
-    expect(screen.getByText(/Not in the product catalogue — shown as recorded/)).toBeTruthy();
+    expect(screen.getByText(/No longer in the list of services\. Shown as it was saved\./i)).toBeTruthy();
   });
 
   it('names an inactive product and calls it inactive, never "not in the catalogue"', () => {
@@ -45,7 +45,7 @@ describe('RewardTerms', () => {
     );
     expect(screen.getByText(/Cash to Cash \(CASH_TO_CASH\)/)).toBeTruthy();
     expect(
-      screen.getByText(/Inactive in the catalogue — a reward rule cannot be submitted for it/),
+      screen.getByText(/This service is switched off, so it cannot have a reward\./i),
     ).toBeTruthy();
     expect(screen.queryByText(/Not in the product catalogue/)).toBeNull();
     // The numbers still read the same way on an inactive selection.
@@ -56,7 +56,7 @@ describe('RewardTerms', () => {
   it('leaves an active product unqualified', () => {
     render(<RewardTerms terms={terms} productName="Wallet Transfer" productState="ACTIVE" />);
     expect(screen.getByText('Wallet Transfer (WALLET_TRANSFER)')).toBeTruthy();
-    expect(screen.queryByText(/Inactive in the catalogue/)).toBeNull();
+    expect(screen.queryByText(/This service is switched off, so it cannot have a reward\./i)).toBeNull();
   });
 
   it('renders the same numbers the stored contract holds (no rounding)', () => {
@@ -74,14 +74,14 @@ describe('P21 reward rule details unverified values', () => {
         productName="Wallet Transfer"
       />,
     );
-    expect(screen.getByText('Invalid percentage')).toBeTruthy();
-    expect(screen.getByText('Invalid amount')).toBeTruthy();
+    expect(screen.getByText("Percentage is not correct")).toBeTruthy();
+    expect(screen.getByText("Amount is not correct")).toBeTruthy();
   });
 
   it('does not call a malformed target untargeted', () => {
     render(<RewardTerms terms={{ ...terms, customerId: 42 }} productName="Wallet Transfer" />);
     expect(screen.getByText('Targeting could not be verified')).toBeTruthy();
-    expect(screen.queryByText(/Untargeted/)).toBeNull();
+    expect(screen.queryByText(/Optional\. Leave it empty to use it for everyone\. It cannot be changed later\./i)).toBeNull();
   });
 
   it('empty terms are a truthful empty state, not a blank panel', () => {
@@ -105,11 +105,11 @@ describe('P18 reward terms unverified values', () => {
         productState={'SOMETHING' as never}
       />,
     );
-    expect(screen.getByText('Invalid currency')).toBeTruthy();
+    expect(screen.getByText("Currency is not correct")).toBeTruthy();
     expect(screen.getByText('Beneficiary could not be verified')).toBeTruthy();
     expect(screen.getByText(/Product availability could not be verified/)).toBeTruthy();
     expect(screen.getAllByText('Amount currency could not be verified').length).toBeGreaterThan(0);
-    expect(screen.getByText(/Minimum per reward is above maximum per reward/)).toBeTruthy();
+    expect(screen.getByText(/The smallest reward is bigger than the biggest reward\. Check the amounts\./i)).toBeTruthy();
     expect(screen.queryByText('₦200.00')).toBeNull();
   });
 });

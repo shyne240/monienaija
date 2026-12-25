@@ -96,17 +96,17 @@ it('keeps the maker receipt with a copyable reference and lists only their own p
   render(<RewardProposalPanel receipt={{ approvalId: id, status: 'REQUESTED' }} />);
 
   const receipt = await screen.findByText(
-    'Your proposal is with an independent Finance Controller',
+    "A finance controller has your request",
   );
   expect(receipt).toBeTruthy();
   expect(screen.getAllByText(id).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('button', { name: 'Copy proposal reference' }).length).toBeGreaterThan(
+  expect(screen.getAllByRole('button', { name: "Copy the request number" }).length).toBeGreaterThan(
     0,
   );
   // A preparer never sees the controller queue.
   expect(screen.queryByText('Reward approval queue')).toBeNull();
   // The receipt status line and the proposal badge agree once the ledger read returns.
-  expect((await screen.findAllByText(/awaiting application/i)).length).toBeGreaterThanOrEqual(1);
+  expect((await screen.findAllByText(/Nothing approved is waiting to be put into use\./i)).length).toBeGreaterThanOrEqual(1);
   // The saved-rule row is absent until application.
   expect(screen.queryByText('Saved rule')).toBeNull();
 });
@@ -136,12 +136,12 @@ it('reloads the maker list when a fresh receipt arrives, so the receipt never si
   rerender(<RewardProposalPanel receipt={{ approvalId: id, status: 'REQUESTED' }} />);
 
   expect(
-    await screen.findByText('Your proposal is with an independent Finance Controller'),
+    await screen.findByText("A finance controller has your request"),
   ).toBeTruthy();
   const card = await screen.findByLabelText(`Reward proposal ${id}`);
   expect(within(card).getByText('Waiting for approval')).toBeTruthy();
   // The receipt names the live status rather than falling back to the ledger-loading placeholder.
-  expect(screen.queryByText(/loading from the approval ledger/)).toBeNull();
+  expect(screen.queryByText(/Loading the status…/i)).toBeNull();
   expect(screen.queryByText(/No requests yet/)).toBeNull();
 });
 
@@ -173,7 +173,7 @@ it('gives a controller one queue, one apply action, and reopens the exact saved 
   const queue = await screen.findByText('Reward approval queue');
   expect(queue).toBeTruthy();
   // One statement that applying configures the rule and pays nothing, on the queue itself.
-  expect(screen.getByText(/Neither action earns, credits or pays a reward/)).toBeTruthy();
+  expect(screen.getByText(/Requests waiting for a decision, and approved ones waiting to be put into use\. Neither step pays anyone\./i)).toBeTruthy();
 
   const apply = await screen.findByRole('button', { name: 'Apply approved reward rule' });
   expect(screen.getAllByRole('button', { name: /Apply approved reward rule/ })).toHaveLength(1);
@@ -195,7 +195,7 @@ it('gives a controller one queue, one apply action, and reopens the exact saved 
   expect(post.mock.calls[0][0]).toBe(`/internal/reward-rules/changes/${id}/execute-create`);
   expect(post.mock.calls[0][1]).toEqual(awaiting.execution!.payload);
   const notice = await screen.findByText(
-    /Applying configures the rule — it does not earn, credit or pay any reward/,
+    /saved\. Nobody has been paid a reward yet\./i,
   );
   expect(notice).toBeTruthy();
 
@@ -261,6 +261,6 @@ it('P09 a receipt absent from the loaded list does not sit on loading forever', 
     items: [],
   });
   render(<RewardProposalPanel receipt={{ approvalId: id, status: 'REQUESTED' }} />);
-  expect(await screen.findByText(/not in your latest proposal list/i)).toBeTruthy();
-  expect(screen.queryByText(/loading from the approval ledger/i)).toBeNull();
+  expect(await screen.findByText(/This is not in your latest list\. Press Refresh\./i)).toBeTruthy();
+  expect(screen.queryByText(/Loading the status…/i)).toBeNull();
 });

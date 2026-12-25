@@ -108,7 +108,7 @@ describe('Admin API client multipart and private-content requests', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().token).toBeNull();
     expect(useAuthStore.getState().error).toBe(
-      'Your workforce session has expired. Please sign in again.',
+      "You have been signed out. Sign in again.",
     );
   });
 

@@ -252,7 +252,7 @@ test('N04 template draft rejects unverified channel, lock flag and delimiters', 
     }).length,
   ).toBeGreaterThan(0);
   expect(validateTemplateDraft({ ...draft, body: 'You sent }}amount{{.' })).toContain(
-    'Template contains unbalanced "{{" or "}}" variable delimiters.',
+    "One of the {{ }} marks is not closed.",
   );
   expect(
     validateTemplateDraft({

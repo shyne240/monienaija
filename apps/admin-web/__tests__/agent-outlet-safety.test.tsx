@@ -114,7 +114,7 @@ test('unconfirmed create preserves draft, blocks other writes, and needs valid f
   fireEvent.click(within(section).getByRole('button', { name: 'Refresh outlets & terminals' }));
   expect(await within(section).findByText(/Invalid or cross-Agent/)).toBeTruthy();
   expect(
-    within(section).queryByRole('button', { name: 'I reviewed the records and audit history' }),
+    within(section).queryByRole('button', { name: "I have checked" }),
   ).toBeNull();
   (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
     path.endsWith('/outlets')
@@ -124,12 +124,12 @@ test('unconfirmed create preserves draft, blocks other writes, and needs valid f
         : Promise.resolve([]),
   );
   fireEvent.click(within(section).getByRole('button', { name: 'Load outlets & terminals' }));
-  await within(section).findByRole('button', { name: 'I reviewed the records and audit history' });
+  await within(section).findByRole('button', { name: "I have checked" });
   expect((within(section).getByLabelText('Outlet reference') as HTMLInputElement).value).toBe(
     'OUT-NEW',
   );
   fireEvent.click(
-    within(section).getByRole('button', { name: 'I reviewed the records and audit history' }),
+    within(section).getByRole('button', { name: "I have checked" }),
   );
   expect(
     (within(section).getByRole('button', { name: 'Create outlet' }) as HTMLButtonElement).disabled,
@@ -155,14 +155,14 @@ test('conflicted metadata preserves editor until review and explicit discard; ed
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
   fireEvent.click(within(section).getByRole('button', { name: 'Refresh outlets & terminals' }));
-  await within(section).findByRole('button', { name: 'I reviewed the records and audit history' });
+  await within(section).findByRole('button', { name: "I have checked" });
   fireEvent.click(
-    within(section).getByRole('button', { name: 'I reviewed the records and audit history' }),
+    within(section).getByRole('button', { name: "I have checked" }),
   );
   expect(within(section).getByLabelText('Edit outlet name for OUT-1')).toBeTruthy();
   confirm.mockReturnValue(true);
   fireEvent.click(
-    within(section).getByRole('button', { name: 'I reviewed the records and audit history' }),
+    within(section).getByRole('button', { name: "I have checked" }),
   );
   expect(within(section).queryByLabelText('Edit outlet name for OUT-1')).toBeNull();
   expect(ApiClient.patch).toHaveBeenCalledTimes(1);
@@ -336,7 +336,7 @@ test('site workspace separates records and creation, gives visible labels, and i
   fireEvent.click(within(section).getByRole('button', { name: 'Edit outlet' }));
   expect(
     within(section).getByLabelText('Edit outlet name for OUT-1').closest('label')?.textContent,
-  ).toContain('Name');
+  ).toContain("Service");
   expect(ApiClient.post).not.toHaveBeenCalled();
   expect(ApiClient.patch).not.toHaveBeenCalled();
 });
@@ -374,7 +374,7 @@ test('read-only site access displays records but no creation or lifecycle contro
   await screen.findByText('AG-agent');
   fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
-  expect(await screen.findByText(/Records are read-only in this session/)).toBeTruthy();
+  expect(await screen.findByText(/You can only look here\. Your role cannot change outlets or POS\./i)).toBeTruthy();
   expect(screen.queryByRole('form', { name: 'Create outlet form' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Suspend outlet' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();

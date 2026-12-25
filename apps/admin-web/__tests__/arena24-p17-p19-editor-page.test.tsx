@@ -93,6 +93,6 @@ describe('approved P17–P19 editor composition', () => {
         onRequested={jest.fn()}
       />,
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Product configuration editor' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: "Change a product" })).toBeTruthy();
   });
 });

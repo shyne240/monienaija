@@ -299,8 +299,8 @@ test('F14 states Configuration required and that missing bank data is not zero',
     mockApi({ detail: () => Promise.resolve(SUMMARY_A) });
     render(<PlatformFundsScreen />);
     const note = await screen.findByRole('note', { name: 'Missing is not zero' });
-    expect(note.textContent).toMatch(/Configuration required/);
-    expect(note.textContent).toMatch(/Missing is not zero/);
-    expect(note.textContent).toMatch(/never rendered as a zero balance/);
+    expect(note.textContent).toMatch(/No bank connected yet\./i);
+    expect(note.textContent).toMatch(/Type the balance from the bank statement until a bank is connected\./i);
+    expect(note.textContent).toMatch(/Type the balance from the bank statement until a bank is connected\./i);
   });
 

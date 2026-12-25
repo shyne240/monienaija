@@ -278,7 +278,7 @@ describe('Admin Web Portal — Dashboard settings (role → template assignment)
     fireEvent.change(select, { target: { value: 'EXECUTIVE_GOVERNANCE' } });
 
     fireEvent.click(getByText('Save'));
-    fireEvent.click(getByText('Confirm assignment'));
+    fireEvent.click(getByText("Change it"));
 
     await waitFor(() => {
       expect(ApiClient.put).toHaveBeenCalledWith(
@@ -343,7 +343,7 @@ describe('Admin Web Portal — Dashboard settings (role → template assignment)
     );
     fireEvent.change(select, { target: { value: 'EXECUTIVE_GOVERNANCE' } });
     fireEvent.click(getByText('Save'));
-    fireEvent.click(getByText('Confirm assignment'));
+    fireEvent.click(getByText("Change it"));
 
     expect(await findByText(/is not a known, active template/)).toBeTruthy();
   });

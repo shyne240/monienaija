@@ -69,7 +69,7 @@ test('a mismatched journal is never made actionable for reversal', async () => {
   fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
     target: { value: 'journal' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   expect(await screen.findByText(/invalid or does not match/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Reverse this entry' })).toBeNull();
 });
@@ -98,7 +98,7 @@ test('a reversal receipt followed by failed reload remains confirmed but not act
   fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
     target: { value: 'journal' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   await screen.findByRole('button', { name: 'Reverse this entry' });
   fireEvent.change(
     screen.getByLabelText('Audit Reason for Reversal (must match the approved request exactly)'),
@@ -108,10 +108,10 @@ test('a reversal receipt followed by failed reload remains confirmed but not act
     target: { value: 'synthetic-approval' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Reverse this entry' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm reversal execution' }));
-  expect(await screen.findByText(/Reversal was recorded, but journal refresh failed/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Yes, reverse it" }));
+  expect(await screen.findByText(/It was reversed, but the page could not be refreshed:/i)).toBeTruthy();
   expect(
-    screen.getByText('Governed journal reversal executed from the approved request.'),
+    screen.getByText("The record has been reversed."),
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Reverse this entry' })).toBeNull();
 });
@@ -129,7 +129,7 @@ test('unconfirmed reversal blocks another action until refreshed journal and exp
   fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
     target: { value: 'journal' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   await screen.findByRole('button', { name: 'Reverse this entry' });
   fireEvent.change(
     screen.getByLabelText('Audit Reason for Reversal (must match the approved request exactly)'),
@@ -140,8 +140,8 @@ test('unconfirmed reversal blocks another action until refreshed journal and exp
   });
   fireEvent.click(screen.getByRole('button', { name: 'Reverse this entry' }));
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep editing' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm reversal execution' }));
-  expect(await screen.findByText(/Reversal outcome not confirmed/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Yes, reverse it" }));
+  expect(await screen.findByText(/We could not confirm the reversal\. Check the record before you try again\./i)).toBeTruthy();
   expect(
     (screen.getByRole('button', { name: 'Reverse this entry' }) as HTMLButtonElement)
       .disabled,
@@ -193,7 +193,7 @@ test('read-only session cannot initiate or execute a reversal with otherwise gra
   fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
     target: { value: 'journal' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   await screen.findByText('Journal Entry Details');
   expect(screen.queryByRole('button', { name: 'Reverse this entry' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Ask for a reversal' })).toBeNull();
@@ -207,7 +207,7 @@ test('local reversal details cannot silently carry into another journal lookup',
   fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
     target: { value: 'journal' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   await screen.findByRole('button', { name: 'Reverse this entry' });
   fireEvent.change(
     screen.getByLabelText('Audit Reason for Reversal (must match the approved request exactly)'),
@@ -240,7 +240,7 @@ test('new session under the same principal suppresses an old journal response', 
   fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
     target: { value: 'journal' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   act(() =>
     useAuthStore.setState((state) => ({
       principal: state.principal ? { ...state.principal, sessionId: 'two' } : null,
@@ -280,19 +280,19 @@ test('successful maker request locks duplicate requests even after a lookup of t
   fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
     target: { value: 'journal' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   await screen.findByRole('button', { name: 'Ask for a reversal' });
   fireEvent.change(screen.getByLabelText('Audit Reason for Reversal'), {
     target: { value: 'maker reason' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Ask for a reversal' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm reversal request' }));
-  await screen.findByText(/Reversal maker request created/);
+  fireEvent.click(screen.getByRole('button', { name: "Yes, send it" }));
+  await screen.findByText(/Sent for approval\. Request/i);
   expect(
     (screen.getByRole('button', { name: 'Ask for a reversal' }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   await screen.findByText('Journal Entry Details');
   expect(
     (screen.getByRole('button', { name: 'Ask for a reversal' }) as HTMLButtonElement)
@@ -317,7 +317,7 @@ test('a confirmed reversal remains locked when the original journal still says P
   fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
     target: { value: 'journal' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   await screen.findByRole('button', { name: 'Reverse this entry' });
   fireEvent.change(
     screen.getByLabelText('Audit Reason for Reversal (must match the approved request exactly)'),
@@ -327,7 +327,7 @@ test('a confirmed reversal remains locked when the original journal still says P
     target: { value: 'approval' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Reverse this entry' }));
-  const confirm = screen.getByRole('button', { name: 'Confirm reversal execution' });
+  const confirm = screen.getByRole('button', { name: "Yes, reverse it" });
   fireEvent.click(confirm);
   fireEvent.click(confirm);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
@@ -345,7 +345,7 @@ test('a confirmed reversal remains locked when the original journal still says P
     });
     await result.promise;
   });
-  expect(await screen.findByText(/Further reversal attempts are unavailable/)).toBeTruthy();
+  expect(await screen.findByText(/This entry has been reversed\./i)).toBeTruthy();
   expect(
     (screen.getByRole('button', { name: 'Reverse this entry' }) as HTMLButtonElement)
       .disabled,
@@ -365,7 +365,7 @@ test('reversal draft and uncertain journal lock guard unload and remain visible 
   fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
     target: { value: 'journal' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   await screen.findByRole('button', { name: 'Reverse this entry' });
   fireEvent.change(
     screen.getByLabelText('Audit Reason for Reversal (must match the approved request exactly)'),
@@ -379,8 +379,8 @@ test('reversal draft and uncertain journal lock guard unload and remain visible 
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Reverse this entry' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm reversal execution' }));
-  await screen.findByText(/Reversal outcome not confirmed/);
+  fireEvent.click(screen.getByRole('button', { name: "Yes, reverse it" }));
+  await screen.findByText(/We could not confirm the reversal\. Check the record before you try again\./i);
   expect(screen.getByText(/Local journal safeguards:/).textContent).toContain(
     'journal (uncertain)',
   );
@@ -405,14 +405,14 @@ test('shell navigation protects a ledger reversal draft', async () => {
   fireEvent.change(view.getByLabelText('Audit Journal ID (UUID)'), {
     target: { value: 'journal' },
   });
-  fireEvent.click(view.getByRole('button', { name: 'Audit Journal' }));
+  fireEvent.click(view.getByRole('button', { name: "Open an entry from the list above to see it here." }));
   await view.findByRole('button', { name: 'Reverse this entry' });
   fireEvent.change(
     view.getByLabelText('Audit Reason for Reversal (must match the approved request exactly)'),
     { target: { value: 'reason' } },
   );
   fireEvent.click(view.getByTestId('nav-dashboard'));
-  expect(view.getByRole('dialog', { name: 'Leave ledger reversal review?' })).toBeTruthy();
+  expect(view.getByRole('dialog', { name: "Leave this page?" })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
   expect(
     view.getByLabelText('Audit Reason for Reversal (must match the approved request exactly)'),
@@ -440,7 +440,7 @@ it('renders the real account-list contract without inventing an absent balance',
   render(<LedgerOperationsScreen />);
   expect(await screen.findByText('Cash control')).toBeTruthy();
   expect(screen.getByText('Balance unavailable · NGN')).toBeTruthy();
-  expect(screen.queryByText('Ledger account list returned an invalid response.')).toBeNull();
+  expect(screen.queryByText("The accounts could not be read.")).toBeNull();
 });
 
 test('account search and drawer use returned values without inventing a balance', async () => {
@@ -458,11 +458,11 @@ test('account search and drawer use returned values without inventing a balance'
   const trigger = await screen.findByRole('button', { name: 'View account CASH' });
   trigger.focus();
   fireEvent.click(trigger);
-  const dialog = screen.getByRole('dialog', { name: 'Ledger account details' });
+  const dialog = screen.getByRole('dialog', { name: "Account details" });
   expect(dialog.textContent).toContain('real-account');
   expect(dialog.textContent).toContain('Balance unavailable · NGN');
   fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.queryByRole('dialog', { name: 'Ledger account details' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: "Account details" })).toBeNull();
   expect(document.activeElement).toBe(trigger);
   fireEvent.change(screen.getByLabelText('Find an account'), {
     target: { value: 'missing' },
@@ -506,8 +506,8 @@ test('confirmed reversal refreshes eligibility even though the original remains 
     target: { value: 'approval' },
   });
   fireEvent.click(screen.getByText('Reverse this entry'));
-  fireEvent.click(screen.getByText('Confirm reversal execution'));
-  await screen.findByText('Governed journal reversal executed from the approved request.');
+  fireEvent.click(screen.getByText("Yes, reverse it"));
+  await screen.findByText("The record has been reversed.");
   expect(await screen.findByText('A compensating journal already exists.')).toBeTruthy();
   expect(read).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole('button', { name: 'Reverse this entry' })).toBeNull();
@@ -540,7 +540,7 @@ test('a provider recovery refusal after inspection is definitive, not an uncerta
     target: { value: 'approval' },
   });
   fireEvent.click(screen.getByText('Reverse this entry'));
-  fireEvent.click(screen.getByText('Confirm reversal execution'));
+  fireEvent.click(screen.getByText("Yes, reverse it"));
   expect(await screen.findByText(`Reversal action refused: ${message}`)).toBeTruthy();
   await screen.findByText(message, { exact: true });
   expect(screen.queryByText(/outcome not confirmed/i)).toBeNull();

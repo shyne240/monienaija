@@ -73,9 +73,9 @@ test('a definition submits the selected catalogue functions and states why it ca
   fireEvent.click(screen.getByTestId('rd-open'));
   await waitFor(() => expect(screen.getByTestId('rd-function-audit.search')).toBeTruthy());
 
-  fireEvent.change(screen.getByLabelText('Role key'), { target: { value: 'soc_analyst' } });
+  fireEvent.change(screen.getByLabelText("Role"), { target: { value: 'soc_analyst' } });
   fireEvent.change(screen.getByLabelText('Name of the role'), { target: { value: 'SOC Analyst' } });
-  fireEvent.change(screen.getByLabelText('Description'), {
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
     target: { value: 'Read-only commercial and audit visibility.' },
   });
   fireEvent.click(screen.getByTestId('rd-function-fee_rule.view'));
@@ -95,7 +95,7 @@ test('a definition submits the selected catalogue functions and states why it ca
   fireEvent.click(screen.getByTestId('rd-proposal-review-cancel'));
   expect(screen.queryByTestId('rd-proposal-review-dialog')).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
-  expect((screen.getByLabelText('Role key') as HTMLInputElement).value).toBe('SOC_ANALYST');
+  expect((screen.getByLabelText("Role") as HTMLInputElement).value).toBe('SOC_ANALYST');
 
   fireEvent.click(screen.getByTestId('rd-submit'));
   await act(async () => {
@@ -235,7 +235,7 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
   // W03: decision review first — cancelling sends nothing.
   fireEvent.click(screen.getByTestId('rd-reject-p-1'));
   expect(ApiClient.post).not.toHaveBeenCalled();
-  expect(screen.getByTestId('rd-decision-review-dialog').textContent).toContain('Reject');
+  expect(screen.getByTestId('rd-decision-review-dialog').textContent).toContain("Refuse");
   fireEvent.click(screen.getByTestId('rd-decision-review-cancel'));
   expect(screen.queryByTestId('rd-decision-review-dialog')).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -243,7 +243,7 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
   fireEvent.click(screen.getByTestId('rd-approve-p-1'));
   expect(ApiClient.post).not.toHaveBeenCalled();
   const decisionReview = screen.getByTestId('rd-decision-review-dialog');
-  expect(decisionReview.textContent).toContain('Approve');
+  expect(decisionReview.textContent).toContain("Approve “");
   expect(decisionReview.textContent).toContain('SOC_ANALYST');
   expect(decisionReview.textContent).toContain('fee_rule.view (VIEW)');
   expect(decisionReview.textContent).toContain('Approving does not apply');
@@ -276,7 +276,7 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
   );
   expect(screen.getByTestId('rd-result-receipt').getAttribute('data-stage')).toBe('applied');
   expect(screen.getByTestId('rd-result-receipt').textContent).toContain(
-    'Role applied to the catalogue',
+    "The role is in use",
   );
   expect(screen.getByTestId('rd-result-receipt').textContent).toContain(
     'has not been granted to anyone',
@@ -310,7 +310,7 @@ test('a checker rejection is reviewed before POST and receipted as rejected, not
   );
   expect(screen.getByTestId('rd-result-receipt').getAttribute('data-stage')).toBe('rejected');
   expect(screen.getByTestId('rd-result-receipt').textContent).toContain(
-    'Proposal rejected — nothing applied',
+    "Refused",
   );
 });
 

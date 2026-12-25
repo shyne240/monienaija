@@ -86,7 +86,7 @@ test('review does not reinterpret minor units in a foreign currency, fabricate a
   );
   expect(() =>
     reviewFee({ ...create, flatFeeMinor: '50', effectiveFrom: '2026-12-15T12:00' }),
-  ).toThrow(/explicit UTC offset/);
+  ).toThrow(/The saved date could not be read\./i);
   expect(() =>
     reviewFee({ ...create, flatFeeMinor: '50', effectiveTo: create.effectiveFrom }),
   ).toThrow(/after/);
@@ -157,7 +157,7 @@ test('a maker bookmark is not a new checker permission', () => {
   principal(['fee_rule.view', 'fee_rule.create']);
   window.history.replaceState(null, '', `/#fee/proposal/${ruleId}`);
   render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
-  expect(screen.getByRole('alert').textContent).toMatch(/checker access/);
+  expect(screen.getByRole('alert').textContent).toMatch(/This number is for the approver\. Having it does not let you approve\./i);
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
 test('a saved rule bookmark does not display a row under the wrong identity', async () => {
@@ -197,7 +197,7 @@ test('a 2xx declined decision on the referenced fee cannot become approved or ap
   });
   render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
   await screen.findByText('Wallet Transfer');
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Approve “" }));
   expect((await screen.findByRole('alert')).textContent).toContain('Decision not confirmed');
   expect(screen.queryByText(/Approved — not applied/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Apply approved fee' })).toBeNull();
@@ -223,9 +223,9 @@ test.each(['NOT_RECORDED', 'RESTRICTED'])(
     render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
     expect(
       await screen.findByText(
-        result === 'RESTRICTED'
+        result === "AMBIGUOUS"
           ? 'Your account cannot open the saved fee rule.'
-          : 'No verified saved-rule link is available for this proposal.',
+          : "We could not find what was saved for this request.",
       ),
     ).toBeTruthy();
     expect(screen.getByText('Name unavailable with your current access')).toBeTruthy();
@@ -245,7 +245,7 @@ test('a saved-rule backlink comes from the authorized server result, never a sup
   });
   render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
   expect(await screen.findByText('Wallet Transfer')).toBeTruthy();
-  expect(screen.queryByRole('link', { name: 'Open proposal reference' })).toBeNull();
+  expect(screen.queryByRole('link', { name: "Open the request" })).toBeNull();
 });
 
 test('P15 a failed saved-rule read retries in place and then shows the verified record', async () => {

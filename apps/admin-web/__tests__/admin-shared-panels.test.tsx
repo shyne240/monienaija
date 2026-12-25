@@ -26,7 +26,7 @@ function setPrincipal(roles: string[], scopes: string[]) {
     token: 'test-token',
     sessionId: 'test-session',
     principal: {
-      type: roles.includes('SUPER_ADMIN') ? 'PRIVILEGED' : 'OPERATOR',
+      type: roles.includes("the owner") ? 'PRIVILEGED' : 'OPERATOR',
       principalId: `issuer:${roles[0] ?? 'test'}`,
       sessionId: 'test-session',
       audience: 'workforce-admin',
@@ -91,7 +91,7 @@ describe('Admin Web shared-screen improvements', () => {
 
     const view = render(<CommercialRulesScreen initialTab="limits" />);
     expect((await view.findAllByText('AGENT_STANDARD')).length).toBeGreaterThan(0);
-    expect((await view.findAllByText('CASH_IN')).length).toBeGreaterThan(0);
+    expect((await view.findAllByText("Cash in")).length).toBeGreaterThan(0);
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/limit-profiles?page=1&limit=20');
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/limit-rules?page=1&limit=20');
     expect(ApiClient.get).not.toHaveBeenCalledWith('/internal/limit-catalogue');
@@ -159,7 +159,7 @@ describe('Admin Web shared-screen improvements', () => {
     );
     expect(view.container.querySelector('pre')).toBeNull();
 
-    fireEvent.change(view.getByLabelText('Status'), { target: { value: 'FAILED' } });
+    fireEvent.change(view.getByLabelText("Account"), { target: { value: 'FAILED' } });
     fireEvent.change(view.getByLabelText('Event type'), { target: { value: 'KYC_APPROVED' } });
     fireEvent.click(view.getByRole('button', { name: 'Search' }));
     await waitFor(() => {
@@ -292,7 +292,7 @@ describe('Admin Web shared-screen improvements', () => {
     expect(view.queryByText('Identity Documents')).toBeNull();
     expect(ApiClient.get).not.toHaveBeenCalledWith('/customers/cust-1/identity-documents');
 
-    fireEvent.click(view.getByRole('tab', { name: 'Personal information & contact' }));
+    fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
     expect(await view.findByText('s•••@example.test')).toBeTruthy();
     expect(view.queryByText('synthetic@example.test')).toBeNull();
     expect(ApiClient.get).toHaveBeenCalledWith('/customers/cust-1/addresses');
@@ -338,7 +338,7 @@ describe('Admin Web shared-screen improvements', () => {
     fireEvent.click(
       await view.findByRole('button', { name: 'Open the customer for Restricted Customer' }),
     );
-    fireEvent.click(await view.findByRole('tab', { name: 'Personal information & contact' }));
+    fireEvent.click(await view.findByRole('tab', { name: "Details and contact" }));
     expect(
       await view.findByText('Contact details are restricted to authorized contact-method viewers.'),
     ).toBeTruthy();
@@ -379,7 +379,7 @@ describe('Admin Web shared-screen improvements', () => {
     fireEvent.change(view.getByPlaceholderText('Paste RS256-signed recovery statement…'), {
       target: { value: statement },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Execute Recovery' }));
+    fireEvent.click(view.getByRole('button', { name: "Recover the owner’s access" }));
     fireEvent.click(view.getByRole('button', { name: 'Confirm recovery' }));
     expect(await view.findByText('a2-recovery-123')).toBeTruthy();
     expect(view.container.querySelector('pre')).toBeNull();

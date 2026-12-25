@@ -52,7 +52,7 @@ test('lists only approved commercial changes and shows the approved apply layout
   );
   expect(await screen.findByText('Approved change')).toBeTruthy();
   expect(screen.queryByText('USER_ROLE_CHANGE')).toBeNull();
-  expect(screen.getByText('Version conflict stops application')).toBeTruthy();
+  expect(screen.getByText("If someone changed it first, this is refused")).toBeTruthy();
   expect(screen.getByText('Approved, not applied')).toBeTruthy();
   expect(screen.getByText(/flat 2500 minor; rate 0.5%/)).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith('/internal/a2/workforce/approvals?status=APPROVED');
@@ -105,7 +105,7 @@ test('applies through the execute route and shows applied only after the approva
     />,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Apply approved change' }));
-  expect(await screen.findByText('Commercial change applied')).toBeTruthy();
+  expect(await screen.findByText("Now in use")).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledWith(
     '/internal/fee-rules/changes/a1b2c3d4-0000-4000-8000-000000000001/execute-modify',
     expect.objectContaining({ flatFeeMinor: 2500 }),
@@ -132,7 +132,7 @@ test('a refused application is not reported as applied and the approval stays op
   fireEvent.click(await screen.findByRole('button', { name: 'Apply approved change' }));
   const refusal = await screen.findByTestId('commercial-apply-refusal');
   expect(refusal.textContent).toMatch(/refused/);
-  expect(screen.queryByText('Commercial change applied')).toBeNull();
+  expect(screen.queryByText("Now in use")).toBeNull();
   expect(onApplied).not.toHaveBeenCalled();
   await waitFor(() =>
     expect(
@@ -153,10 +153,10 @@ test('P06 failed approved-changes read is not empty and retry recovers to truthf
     />,
   );
   expect(await screen.findByText('approvals unavailable')).toBeTruthy();
-  expect(screen.queryByText('No approved commercial change is waiting to be applied.')).toBeNull();
+  expect(screen.queryByText("Nothing approved is waiting to be put into use.")).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Reload approved changes' }));
   expect(
-    await screen.findByText('No approved commercial change is waiting to be applied.'),
+    await screen.findByText("Nothing approved is waiting to be put into use."),
   ).toBeTruthy();
 });
 
@@ -174,5 +174,5 @@ test('P06 malformed approved-changes response is unverified, not empty', async (
   expect(
     await screen.findByText('Approved changes could not be verified. Reload to try again.'),
   ).toBeTruthy();
-  expect(screen.queryByText('No approved commercial change is waiting to be applied.')).toBeNull();
+  expect(screen.queryByText("Nothing approved is waiting to be put into use.")).toBeNull();
 });

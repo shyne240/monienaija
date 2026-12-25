@@ -38,9 +38,9 @@ test('failed or malformed refresh never shows a stale workforce overview as curr
   render(<WorkforceAdminScreen />);
   await screen.findByText('SYNTHETIC');
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  expect(await screen.findByText('Invalid workforce overview response.')).toBeTruthy();
+  expect(await screen.findByText("The staff figures could not be read.")).toBeTruthy();
   expect(screen.queryByText('SYNTHETIC')).toBeNull();
-  expect(screen.queryByText('No active role assignments were returned.')).toBeNull();
+  expect(screen.queryByText("Nobody has a role yet.")).toBeNull();
 });
 
 test('late one-time credential never crosses principal or scope changes', async () => {
@@ -52,7 +52,7 @@ test('late one-time credential never crosses principal or scope changes', async 
     target: { value: 'synthetic' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
-  expect((screen.getByRole('button', { name: 'Creating…' }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: "Saving…" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   act(() => principal('two', ['workforce.user.create']));
@@ -79,8 +79,8 @@ test('incomplete provisioning response is not presented as a valid one-time cred
     target: { value: 'synthetic' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
-  expect(await screen.findByText(/provisioning response was incomplete/i)).toBeTruthy();
-  expect(screen.queryByText(/One-time temporary password:/)).toBeNull();
+  expect(await screen.findByText(/We could not confirm the new staff member\. Check the staff list before you try again\./i)).toBeTruthy();
+  expect(screen.queryByText(/\)\. Temporary password, shown once:/i)).toBeNull();
 });
 
 test('disable confirms the requested identity and DISABLED status, not just HTTP success', async () => {
@@ -92,12 +92,12 @@ test('disable confirms the requested identity and DISABLED status, not just HTTP
   fireEvent.change(screen.getByPlaceholderText('SUPPORT user ID'), { target: { value: 'user-1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Switch off a login User' }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, switch it off' }));
-  expect(await screen.findByText(/Disable outcome not confirmed/)).toBeTruthy();
+  expect(await screen.findByText(/We could not confirm it\. Check the staff list before you try again\./i)).toBeTruthy();
   expect(screen.queryByText('Support user user-1 disabled.')).toBeNull();
   expect(
     (screen.getByRole('button', { name: 'Switch off a login User' }) as HTMLButtonElement).disabled,
   ).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'I reviewed workforce and audit records' }));
+  fireEvent.click(screen.getByRole('button', { name: "I have checked" }));
   fireEvent.click(screen.getByRole('button', { name: 'Switch off a login User' }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, switch it off' }));
   expect(await screen.findByText('Support user user-1 disabled.')).toBeTruthy();
@@ -159,7 +159,7 @@ test('disable is single flight and session changes remove the review and ignore 
   );
   expect(
     screen
-      .getAllByRole('button', { name: 'Disabling…' })
+      .getAllByRole('button', { name: "Switching off…" })
       .every((button) => (button as HTMLButtonElement).disabled),
   ).toBe(true);
   expect(document.activeElement).toBe(screen.getByRole('dialog'));
@@ -213,13 +213,13 @@ test('provisioning is single-flight, mutually exclusive, and locks on mismatched
     await previous.promise;
   });
   expect(screen.queryByText(/synthetic-secret/)).toBeNull();
-  expect(await screen.findByText(/provisioning response was incomplete/i)).toBeTruthy();
+  expect(await screen.findByText(/We could not confirm the new staff member\. Check the staff list before you try again\./i)).toBeTruthy();
   expect(
     (screen.getByRole('button', { name: 'Create login' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(screen.getByText(/fresh read cannot exclude a late commit/)).toBeTruthy();
-  expect(screen.getByText(/no request reference was returned/i)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'I reviewed workforce and audit records' }));
+  expect(screen.getByText(/There is no request number\. Check the record and the activity log\./i)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "I have checked" }));
   expect(
     (screen.getByRole('button', { name: 'Create login' }) as HTMLButtonElement).disabled,
   ).toBe(false);
@@ -274,7 +274,7 @@ test('shell navigation warns before losing a visible one-time credential', async
   fireEvent.click(view.getByRole('button', { name: 'Create login' }));
   await view.findByText(/synthetic-secret/);
   fireEvent.click(view.getByTestId('nav-dashboard'));
-  expect(view.getByRole('dialog', { name: 'Leave workforce access review?' })).toBeTruthy();
+  expect(view.getByRole('dialog', { name: "Leave this page?" })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
   expect(view.getByText(/synthetic-secret/)).toBeTruthy();
   fireEvent.click(view.getByTestId('nav-dashboard'));
@@ -310,5 +310,5 @@ test('filters only returned role totals without changing support drafts or makin
   fireEvent.change(screen.getByLabelText('Find a role'), {
     target: { value: 'not-present' },
   });
-  expect(screen.getByText('No returned roles match this search.')).toBeTruthy();
+  expect(screen.getByText("No role matches.")).toBeTruthy();
 });

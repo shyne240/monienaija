@@ -153,24 +153,24 @@ test('provider governance navigation requires its own view scope, not a role lab
 test('provider workspace uses the backend governance endpoints and presents readiness as fail-closed', async () => {
   render(<KycProviderManagementScreen />);
 
-  expect(await screen.findByRole('heading', { name: 'KYC provider management' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: "ID check companies" })).toBeTruthy();
   expect(screen.getAllByText('Not ready')).toHaveLength(3);
   expect(screen.getByRole('heading', { name: 'Dojah' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Prembly' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Prembly credentials' })).toBeTruthy();
   expect(screen.getByText('Test only')).toBeTruthy();
   expect(
-    screen.getByText(/A routing proposal cannot satisfy contract-review, credential, adapter/),
+    screen.getByText(/Choosing a provider here does not connect it\. It still needs a signed contract, approved keys and a test\./i),
   ).toBeTruthy();
   expect(screen.getByText(/BVN full-record Basic\/Advance access is not assumed/)).toBeTruthy();
   expect(
-    screen.getByLabelText(/Address verification \(candidate; review workflow disabled\)/),
+    screen.getByLabelText(/Address check/i),
   ).toBeTruthy();
   expect(screen.getByRole('list', { name: 'DOJAH capability readiness' }).textContent).toContain(
     'Address verification (candidate; review workflow disabled): not ready · unconfirmed',
   );
   expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveProperty('disabled', true);
-  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "Approve “" })).toBeNull();
 
   await waitFor(() => {
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/kyc/providers');
@@ -195,14 +195,14 @@ test('tier policy workspace stays unconfigured and does not allow proposals with
   ).toBeTruthy();
   expect(
     screen.getByText(
-      /The engine always retains the built-in Tier 1 BVN-or-NIN and Tier 2 and Tier 3 BVN-and-NIN floors/,
+      /Enter only what your compliance team or the CBN has approved\. Level 1 always needs a BVN or NIN; levels 2 and 3 always need both\./i,
     ),
   ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveProperty(
     'disabled',
     true,
   );
-  expect(screen.getByText(/Proposal action requires an MFA SUPER_ADMIN session/)).toBeTruthy();
+  expect(screen.getByText(/Only the owner can change this\./i)).toBeTruthy();
 
   await waitFor(() => {
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/kyc/tier-policies');
@@ -308,16 +308,16 @@ test('K08 failed tier-policy read is unknown head version, never unconfigured or
   });
   render(<KycTierPolicyManagementScreen />);
   expect(
-    await screen.findByText('Published tier-policy versions could not be loaded'),
+    await screen.findByText("The rules could not be loaded"),
   ).toBeTruthy();
-  expect(screen.getByText(/Policy head version is unknown/)).toBeTruthy();
+  expect(screen.getByText(/Not loaded yet\./i)).toBeTruthy();
   expect(
     screen.queryByText(
       'No rules yet. Nobody can move up a level until rules are approved.',
     ),
   ).toBeNull();
   expect(screen.queryByText(/Policy head version 0/)).toBeNull();
-  expect(screen.getByLabelText(/Starts/)).toHaveProperty('disabled', true);
+  expect(screen.getByLabelText(/Who pays it/i)).toHaveProperty('disabled', true);
   expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveProperty(
     'disabled',
     true,
@@ -363,7 +363,7 @@ test('K07 proposals failure does not discard the workspace or claim no proposals
     throw new Error(`Unexpected KYC governance API path: ${path}`);
   });
   render(<KycProviderManagementScreen />);
-  expect(await screen.findByRole('heading', { name: 'KYC provider management' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: "ID check companies" })).toBeTruthy();
   expect(await screen.findByText('proposals unavailable')).toBeTruthy();
   expect(screen.queryByText('No changes waiting.')).toBeNull();
   expect(screen.getByText('No approved provider configuration versions.')).toBeTruthy();

@@ -59,7 +59,7 @@ test('submits the visible assignment version and requires refresh after conflict
   render(<CustomerClassAssignmentPanel customerId="one" canManage />);
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   expect(screen.queryByRole('option', { name: 'Unavailable (NOT_READY)' })).toBeNull();
-  fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/New class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
   await screen.findByRole('alert');
@@ -83,7 +83,7 @@ test('late assignment response cannot overwrite the next customer', async () => 
   );
   const view = render(<CustomerClassAssignmentPanel customerId="one" canManage />);
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
-  fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/New class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
   view.rerender(<CustomerClassAssignmentPanel customerId="two" canManage />);
@@ -118,15 +118,15 @@ test('a tier-default class is named as the effective class, not reported as unre
   );
   render(<CustomerClassAssignmentPanel customerId="one" canManage />);
   expect(await screen.findByText('Currently: Standard (STANDARD) — tier default')).toBeTruthy();
-  expect(screen.queryByText(/Unresolved class/)).toBeNull();
+  expect(screen.queryByText(/This customer has no class now/i)).toBeNull();
   // Both facts: it comes from the tier default, and nobody assigned it explicitly.
   expect(screen.getByText(/Staff have made no explicit assignment/)).toBeTruthy();
   // The operator must be able to tell that nothing is expected of them here — and that this
   // promise is about the class only, never about eligibility, activation or limits.
-  expect(screen.getByText(/^No action needed for class assignment:/)).toBeTruthy();
+  expect(screen.getByText(/Nothing to do\. Their KYC level already gives them a class\. Change it only if they need a different one\./i)).toBeTruthy();
   expect(screen.queryByText(/^Action needed/)).toBeNull();
   expect(screen.queryByText(/^No action needed:/)).toBeNull();
-  expect(screen.getByRole('option', { name: 'No class selected for reassignment' })).toBeTruthy();
+  expect(screen.getByRole('option', { name: "Choose a class" })).toBeTruthy();
 });
 
 test('an explicit staff assignment is attributed to staff, not to the tier default', async () => {
@@ -150,7 +150,7 @@ test('an explicit staff assignment is attributed to staff, not to the tier defau
   expect(await screen.findByText('Currently: Premium (PREMIUM) — staff switch')).toBeTruthy();
   expect(screen.getByText('Assigned to this customer by staff.')).toBeTruthy();
   expect(screen.queryByText(/no explicit assignment/)).toBeNull();
-  expect(screen.getByText(/^No action needed for class assignment:/)).toBeTruthy();
+  expect(screen.getByText(/Nothing to do\. Their KYC level already gives them a class\. Change it only if they need a different one\./i)).toBeTruthy();
 });
 
 test('"Unresolved class" is kept for the customer with no class in force at all', async () => {
@@ -159,12 +159,12 @@ test('"Unresolved class" is kept for the customer with no class in force at all'
   );
   render(<CustomerClassAssignmentPanel customerId="one" canManage={false} />);
   expect(
-    await screen.findByText('Unresolved class — no class is in force for this customer'),
+    await screen.findByText("This customer has no class now"),
   ).toBeTruthy();
   expect(screen.queryByText(/Staff have made no explicit assignment/)).toBeNull();
   // This is the one state where the operator is being asked to act.
-  expect(screen.getByText(/^Action needed for class assignment: assign a class/)).toBeTruthy();
-  expect(screen.queryByText(/^No action needed/)).toBeNull();
+  expect(screen.getByText(/This customer needs a class before they can send money\./i)).toBeTruthy();
+  expect(screen.queryByText(/Nothing to do\. Their KYC level already gives them a class\. Change it only if they need a different one\./i)).toBeNull();
 });
 
 test('a successful switch tells the workspace to reload the panels that resolve the class', async () => {
@@ -175,7 +175,7 @@ test('a successful switch tells the workspace to reload the panels that resolve 
     <CustomerClassAssignmentPanel customerId="one" canManage onClassChanged={onClassChanged} />,
   );
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
-  fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/New class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
   await waitFor(() => expect(onClassChanged).toHaveBeenCalledTimes(1));
@@ -188,7 +188,7 @@ test('a refused switch does not claim the class changed', async () => {
     <CustomerClassAssignmentPanel customerId="one" canManage onClassChanged={onClassChanged} />,
   );
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
-  fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/New class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
   await screen.findByRole('alert');
@@ -210,7 +210,7 @@ test('an unexpected effective-class envelope is reported as unresolved, never pr
 
   render(<CustomerClassAssignmentPanel customerId="c1" canManage={false} />);
 
-  await screen.findByText(/Unresolved class/);
+  await screen.findByText(/This customer has no class now/i);
   // The defect this pins: the panel used to interpolate the payload directly and render the
   // literal string "Currently: undefined (undefined)" — a real-looking class with no name.
   expect(screen.queryByText(/Currently:/)).toBeNull();
@@ -220,10 +220,10 @@ test('an unexpected effective-class envelope is reported as unresolved, never pr
 test('C16 review keeps current class, requested class and effect together before sending', async () => {
   render(<CustomerClassAssignmentPanel customerId="one" canManage />);
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
-  const review = screen.getByRole('group', { name: 'Proposed assignment' });
+  const review = screen.getByRole('group', { name: "New class" });
   expect(review.textContent).toMatch(/Current class\s*Standard \(STANDARD\)/);
   expect(review.textContent).toMatch(/Requested class\s*No class selected/);
-  fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/New class/i), { target: { value: 'PREMIUM' } });
   expect(review.textContent).toMatch(/Requested class\s*Premium \(PREMIUM\)/);
   expect(review.textContent).toMatch(/Pricing effect\s*Use applicable configured rules/);
   expect(review.textContent).toMatch(/Limit effect\s*Not configured · requires review/);
@@ -261,7 +261,7 @@ test('C16 a denied class read is denied, not a generic failure with retry', asyn
   render(<CustomerClassAssignmentPanel customerId="one" canManage={false} />);
   expect(await screen.findByText(/not available to this workforce role/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
-  expect(screen.queryByText(/Unresolved class/)).toBeNull();
+  expect(screen.queryByText(/This customer has no class now/i)).toBeNull();
 });
 
 test('C16 submitting without a target or reason is validation and sends no write', async () => {

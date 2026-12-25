@@ -27,8 +27,8 @@ describe('P13 review: Reason input removed; save payload has no reason', () => {
 
   it('review step offers no reason input and no reason note', async () => {
     render(<AgentLimitAssignmentFlow initialAgentId={AGENT} />);
-    await waitFor(() => expect(screen.getByLabelText('Named limit profile')).toBeTruthy());
-    fireEvent.change(screen.getByLabelText('Named limit profile'), { target: { value: 'SYN_AGENT_LIMIT_P11' } });
+    await waitFor(() => expect(screen.getByLabelText("Set of limits")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText("Set of limits"), { target: { value: 'SYN_AGENT_LIMIT_P11' } });
     fireEvent.click(screen.getByRole('button', { name: 'Review assignment' }));
     await waitFor(() => expect(screen.getByTestId('agent-limit-save')).toBeTruthy());
     expect(screen.queryByLabelText('Assignment reason')).toBeNull();
@@ -39,8 +39,8 @@ describe('P13 review: Reason input removed; save payload has no reason', () => {
 
   it('save sends exactly the contract payload, with no reason field', async () => {
     render(<AgentLimitAssignmentFlow initialAgentId={AGENT} />);
-    await waitFor(() => expect(screen.getByLabelText('Named limit profile')).toBeTruthy());
-    fireEvent.change(screen.getByLabelText('Named limit profile'), { target: { value: 'SYN_AGENT_LIMIT_P11' } });
+    await waitFor(() => expect(screen.getByLabelText("Set of limits")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText("Set of limits"), { target: { value: 'SYN_AGENT_LIMIT_P11' } });
     fireEvent.click(screen.getByRole('button', { name: 'Review assignment' }));
     await waitFor(() => expect(screen.getByTestId('agent-limit-save')).toBeTruthy());
     fireEvent.click(screen.getByTestId('agent-limit-save'));

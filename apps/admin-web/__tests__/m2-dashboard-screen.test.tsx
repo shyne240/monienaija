@@ -73,9 +73,9 @@ test('a malformed widget authorization cannot result in a data request or false 
     ],
   });
   render(<DashboardScreen />);
-  expect(await screen.findByText(/Invalid dashboard response/)).toBeTruthy();
+  expect(await screen.findByText(/The dashboard could not be read\./i)).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText(/No widgets are configured/)).toBeNull();
+  expect(screen.queryByText(/Nothing has been put on your dashboard yet\. Ask the owner to choose what you see\./i)).toBeNull();
 });
 test('malformed fallback data produces an error rather than crashing', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({
@@ -84,7 +84,7 @@ test('malformed fallback data produces an error rather than crashing', async () 
     fallbackReason: { unexpected: true },
   });
   render(<DashboardScreen />);
-  expect(await screen.findByText(/Invalid dashboard response/)).toBeTruthy();
+  expect(await screen.findByText(/The dashboard could not be read\./i)).toBeTruthy();
 });
 test('dashboard amounts preserve exact units and do not assume missing currency or unsafe numbers', () => {
   expect(formatMinor('900719925474099301', 'NGN')).toBe('₦9,007,199,254,740,993.01');
@@ -124,7 +124,7 @@ test('session scopes are available through a keyboard-operable disclosure', asyn
   render(<Layout />);
   await screen.findByText('Default dashboard — Synthetic');
   fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
-  fireEvent.click(screen.getByText('Session details'));
+  fireEvent.click(screen.getByText("Your sign-in"));
   const disclosure = screen.getByText('Allowed scopes (1)');
   expect(disclosure.parentElement?.hasAttribute('open')).toBe(false);
   fireEvent.click(disclosure);

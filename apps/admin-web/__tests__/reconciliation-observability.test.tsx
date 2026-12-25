@@ -82,16 +82,16 @@ describe('Admin Web Portal W5 Reconciliation & Breaks Desk Tests', () => {
     const { getByText, getByRole, findByText, getAllByText } = render(<App />);
 
     // Click navigation tab
-    fireEvent.click(getByText('Reconciliation'));
+    fireEvent.click(getByText("Money checks"));
 
-    expect(getByRole('heading', { name: 'Independent Reconciliation & Breaks Desk' })).toBeTruthy();
+    expect(getByRole('heading', { name: "Money checks" })).toBeTruthy();
 
     // Trigger run
-    fireEvent.click(getByText('Execute In-House Reconciliation Match'));
+    fireEvent.click(getByText("Run the check now"));
 
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/reconciliation/report');
 
-    expect(await findByText('Run Result Summary')).toBeTruthy();
+    expect(await findByText("status")).toBeTruthy();
     expect(await findByText('Every wallet has a calculable ledger-derived balance')).toBeTruthy();
     expect(await findByText('Financial wallet has no customer binding')).toBeTruthy();
     expect(getAllByText('WARNING').length).toBeGreaterThan(0);
@@ -131,17 +131,17 @@ describe('Admin Web Portal W5 Reconciliation & Breaks Desk Tests', () => {
     const { getByText, getByRole, findByText, getAllByText } = render(<App />);
 
     // Click navigation tab
-    fireEvent.click(getByText('Reconciliation'));
+    fireEvent.click(getByText("Money checks"));
 
     // Switch to Trial Balance Tab
-    fireEvent.click(getByText('General Trial Balance'));
+    fireEvent.click(getByText("All balances"));
 
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/reconciliation/trial-balance');
 
-    expect(await findByText('REPORTED BALANCED')).toBeTruthy();
+    expect(await findByText("Yes")).toBeTruthy();
     expect((await getAllByText('NGN / CUSTOMER_FUNDS')).length).toBeGreaterThan(0);
     expect(await findByText('Central Settlement Asset')).toBeTruthy();
     expect(await findByText('1001')).toBeTruthy();
-    expect(getAllByText('BALANCED').length).toBeGreaterThan(0);
+    expect(getAllByText("Match").length).toBeGreaterThan(0);
   });
 });

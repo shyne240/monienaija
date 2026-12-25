@@ -50,28 +50,28 @@ test('a new profile starts NOT_CONFIGURED and the review shows only what the ope
   session(['limit.view', 'limit.modify']);
   (ApiClient.get as jest.Mock).mockResolvedValue(page([]));
   render(<CommercialRulesScreen initialTab="limits" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Create limit profile' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Make a set of limits" }));
 
-  expect((screen.getByLabelText('Limit profile configuration status') as HTMLSelectElement).value).toBe(
-    'NOT_CONFIGURED',
+  expect((screen.getByLabelText("Is it ready to use?") as HTMLSelectElement).value).toBe(
+    "Not ready",
   );
   expect((screen.getByRole('button', { name: 'Create profile' }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText('Limit profile code'), { target: { value: 'cust_vip' } });
-  fireEvent.change(screen.getByLabelText('Limit profile name'), { target: { value: 'Customer VIP' } });
+  fireEvent.change(screen.getByLabelText("Set of limits"), { target: { value: 'cust_vip' } });
+  fireEvent.change(screen.getByLabelText("Name of the limits"), { target: { value: 'Customer VIP' } });
   expect((screen.getByRole('button', { name: 'Create profile' }) as HTMLButtonElement).disabled).toBe(false);
   const review = screen.getByRole('region', { name: 'Changes to save' });
   expect(review.textContent).toContain('Profile code: CUST_VIP');
   expect(review.textContent).toContain('Profile name: Customer VIP');
-  expect(review.textContent).not.toContain('Configuration status');
+  expect(review.textContent).not.toContain("Is it set up");
 });
 
 test('a code outside the backend format blocks Create and names the exact rule', async () => {
   session(['limit.view', 'limit.modify']);
   (ApiClient.get as jest.Mock).mockResolvedValue(page([]));
   render(<CommercialRulesScreen initialTab="limits" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Create limit profile' }));
-  fireEvent.change(screen.getByLabelText('Limit profile code'), { target: { value: 'a-b' } });
-  fireEvent.change(screen.getByLabelText('Limit profile name'), { target: { value: 'X' } });
+  fireEvent.click(await screen.findByRole('button', { name: "Make a set of limits" }));
+  fireEvent.change(screen.getByLabelText("Set of limits"), { target: { value: 'a-b' } });
+  fireEvent.change(screen.getByLabelText("Name of the limits"), { target: { value: 'X' } });
   expect(screen.getByText(/Use 3–80 capital letters, digits or underscores/)).toBeTruthy();
   expect((screen.getByRole('button', { name: 'Create profile' }) as HTMLButtonElement).disabled).toBe(true);
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -82,13 +82,13 @@ test('closing with unsaved edits asks before discarding them', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue(page([profile]));
   render(<CommercialRulesScreen initialTab="limits" />);
   fireEvent.click(await screen.findByText('View details'));
-  fireEvent.click(screen.getByRole('button', { name: 'Edit limit profile' }));
-  fireEvent.change(screen.getByLabelText('Limit profile name'), { target: { value: 'Renamed' } });
-  const closes = screen.getAllByRole('button', { name: 'Close' });
+  fireEvent.click(screen.getByRole('button', { name: "Change this set of limits" }));
+  fireEvent.change(screen.getByLabelText("Name of the limits"), { target: { value: 'Renamed' } });
+  const closes = screen.getAllByRole('button', { name: "Back to classes" });
   fireEvent.click(closes[closes.length - 1]);
   expect(screen.getByText('You have unsaved changes. Discard them?')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
-  expect(screen.getByLabelText('Limit profile name')).toBeTruthy();
+  expect(screen.getByLabelText("Name of the limits")).toBeTruthy();
 });
 
 test('a stale version keeps the draft, reloads the server version and saves against it', async () => {
@@ -106,12 +106,12 @@ test('a stale version keeps the draft, reloads the server version and saves agai
     .mockResolvedValueOnce({ ...profile, version: 5, name: 'Renamed' });
   render(<CommercialRulesScreen initialTab="limits" />);
   fireEvent.click(await screen.findByText('View details'));
-  fireEvent.click(screen.getByRole('button', { name: 'Edit limit profile' }));
-  fireEvent.change(screen.getByLabelText('Limit profile name'), { target: { value: 'Renamed' } });
+  fireEvent.click(screen.getByRole('button', { name: "Change this set of limits" }));
+  fireEvent.change(screen.getByLabelText("Name of the limits"), { target: { value: 'Renamed' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
 
   expect(await screen.findByText(/changed after you opened it \(now version 4\)/)).toBeTruthy();
-  expect((screen.getByLabelText('Limit profile name') as HTMLInputElement).value).toBe('Renamed');
+  expect((screen.getByLabelText("Name of the limits") as HTMLInputElement).value).toBe('Renamed');
   fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
   await waitFor(() =>
     expect(ApiClient.patch).toHaveBeenLastCalledWith(
@@ -133,11 +133,11 @@ test('a saved edit shows its version and reopens the saved profile from the serv
   (ApiClient.patch as jest.Mock).mockResolvedValue({ ...profile, version: 4, name: 'Renamed' });
   render(<CommercialRulesScreen initialTab="limits" />);
   fireEvent.click(await screen.findByText('View details'));
-  fireEvent.click(screen.getByRole('button', { name: 'Edit limit profile' }));
-  fireEvent.change(screen.getByLabelText('Limit profile name'), { target: { value: 'Renamed' } });
+  fireEvent.click(screen.getByRole('button', { name: "Change this set of limits" }));
+  fireEvent.change(screen.getByLabelText("Name of the limits"), { target: { value: 'Renamed' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
 
-  const banner = await screen.findByRole('status', { name: 'Limit profile saved' });
+  const banner = await screen.findByRole('status', { name: "Limits saved" });
   expect(banner.textContent).toContain('Saved limit profile CUSTOMER_STD (version 4)');
   expect(banner.textContent).toContain('Threshold rules are unchanged by this save.');
   fireEvent.click(screen.getByRole('button', { name: 'Open saved profile' }));
@@ -156,7 +156,7 @@ test('the rule count comes from the rules registry total and never changes the c
   render(<CommercialRulesScreen initialTab="limits" />);
   fireEvent.click(await screen.findByText('View details'));
   expect(await screen.findByText(/Threshold rules on this profile: 7/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Edit limit profile' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "Change this set of limits" })).toBeNull();
 });
 
 test('a failed rules read is shown as unavailable, never as zero', async () => {
@@ -168,7 +168,7 @@ test('a failed rules read is shown as unavailable, never as zero', async () => {
   );
   render(<CommercialRulesScreen initialTab="limits" />);
   fireEvent.click(await screen.findByText('View details'));
-  const alert = await screen.findByText(/Threshold rules unavailable/);
+  const alert = await screen.findByText(/Amounts could not be loaded:/i);
   expect(alert.textContent).toContain('Threshold rules unavailable: Rules registry offline');
   expect(alert.textContent).toContain('not shown as zero');
 });

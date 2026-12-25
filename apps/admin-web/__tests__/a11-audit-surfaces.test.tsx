@@ -133,8 +133,8 @@ describe('audit inspection paging (Group 2.2)', () => {
     });
     render(<AuditInspectionScreen />);
     await screen.findByTestId('a4-audit-results');
-    fireEvent.change(screen.getByLabelText('Correlation ID'), { target: { value: 'A11-TRACE' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search audit records' }));
+    fireEvent.change(screen.getByLabelText("Request number"), { target: { value: 'A11-TRACE' } });
+    fireEvent.click(screen.getByRole('button', { name: "Search" }));
     await waitFor(() =>
       expect(screen.getByTestId('a4-audit-results').getAttribute('data-row-count')).toBe('1'),
     );
@@ -142,8 +142,8 @@ describe('audit inspection paging (Group 2.2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(await screen.findByTestId('a4-audit-detail')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Correlation ID'), { target: { value: 'A11-NOTHING' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search audit records' }));
+    fireEvent.change(screen.getByLabelText("Request number"), { target: { value: 'A11-NOTHING' } });
+    fireEvent.click(screen.getByRole('button', { name: "Search" }));
 
     await waitFor(() => {
       expect(screen.queryByTestId('a4-audit-detail')).toBeNull();
@@ -166,7 +166,7 @@ describe('audit inspection paging (Group 2.2)', () => {
 
     fail = true;
     fireEvent.change(screen.getByLabelText('institution'), { target: { value: 'not-a-uuid' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search audit records' }));
+    fireEvent.click(screen.getByRole('button', { name: "Search" }));
 
     await waitFor(() => expect(screen.queryByTestId('a4-audit-results')).toBeNull());
     expect(screen.queryByTestId('a4-audit-detail')).toBeNull();
@@ -191,8 +191,8 @@ describe('audit inspection paging (Group 2.2)', () => {
     // Wait until the mount read is in flight, then run a newer search while it is still pending —
     // exactly what pressing Enter in a filter field does while the first read is loading.
     await waitFor(() => expect(call).toBe(1));
-    fireEvent.change(screen.getByLabelText('Correlation ID'), { target: { value: 'A11-NEWER' } });
-    fireEvent.submit(screen.getByLabelText('Correlation ID').closest('form') as HTMLFormElement);
+    fireEvent.change(screen.getByLabelText("Request number"), { target: { value: 'A11-NEWER' } });
+    fireEvent.submit(screen.getByLabelText("Request number").closest('form') as HTMLFormElement);
     await waitFor(() =>
       expect(screen.getByTestId('a4-audit-results').getAttribute('data-row-count')).toBe('1'),
     );
@@ -221,13 +221,13 @@ describe('audit events entity id validation (Group 2.3)', () => {
   test('refuses a journal reference in Entity ID without calling the API', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue([]);
     render(<AuditTrailScreen />);
-    fireEvent.change(screen.getByLabelText('Entity ID (optional)'), {
+    fireEvent.change(screen.getByLabelText("Record number (optional)"), {
       target: { value: 'A11-CORRECTION-001' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     const alert = await screen.findByTestId('audit-events-error');
     expect(alert.textContent).toContain('UUID resource identifier');
-    expect(alert.textContent).toContain('Correlation ID');
+    expect(alert.textContent).toContain("Request number");
     expect(ApiClient.get).not.toHaveBeenCalled();
   });
 
@@ -243,7 +243,7 @@ describe('audit events entity id validation (Group 2.3)', () => {
       },
     ]);
     render(<AuditTrailScreen />);
-    fireEvent.change(screen.getByLabelText('Entity ID (optional)'), {
+    fireEvent.change(screen.getByLabelText("Record number (optional)"), {
       target: { value: '11111111-1111-4111-8111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
@@ -256,7 +256,7 @@ describe('audit events entity id validation (Group 2.3)', () => {
   test('a legitimate correlation search still reaches the API', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue([]);
     render(<AuditTrailScreen />);
-    fireEvent.change(screen.getByLabelText('Correlation ID (optional)'), {
+    fireEvent.change(screen.getByLabelText("Reference (optional)"), {
       target: { value: 'A11-TRACE-SINGLE-001' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
@@ -275,7 +275,7 @@ describe('audit events entity id validation (Group 2.3)', () => {
       ),
     );
     render(<AuditTrailScreen />);
-    fireEvent.change(screen.getByLabelText('Entity ID (optional)'), {
+    fireEvent.change(screen.getByLabelText("Record number (optional)"), {
       target: { value: '11111111-1111-4111-8111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
@@ -287,13 +287,13 @@ describe('audit events entity id validation (Group 2.3)', () => {
 describe('Administration batch 3 audit states (W06/W07)', () => {
   test('W06 local validation is not labelled a failed search and offers no retry', async () => {
     render(<AuditTrailScreen />);
-    fireEvent.change(screen.getByLabelText('Entity ID (optional)'), {
+    fireEvent.change(screen.getByLabelText("Record number (optional)"), {
       target: { value: 'not-a-uuid' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     const alert = await screen.findByTestId('audit-events-error');
     expect(alert.textContent).toContain('one problem to fix');
-    expect(alert.textContent).not.toContain('Audit search failed');
+    expect(alert.textContent).not.toContain("The search did not work");
     expect(screen.queryByRole('button', { name: 'Search again' })).toBeNull();
     expect(ApiClient.get).not.toHaveBeenCalled();
   });
@@ -304,7 +304,7 @@ describe('Administration batch 3 audit states (W06/W07)', () => {
       .mockResolvedValueOnce([]);
     render(<AuditTrailScreen />);
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-    expect(await screen.findByText('Audit search failed')).toBeTruthy();
+    expect(await screen.findByText("The search did not work")).toBeTruthy();
     expect(screen.queryByText(/Nothing yet returned/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Search again' }));
     expect(await screen.findByText('Nothing yet returned for this search')).toBeTruthy();

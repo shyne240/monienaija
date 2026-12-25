@@ -106,9 +106,9 @@ describe('Agent application separation of duties (Admin Web)', () => {
     expect(notice.textContent).toMatch(/you submitted this application/i);
     expect(notice.textContent).toMatch(/separation of duties/i);
     // The decision buttons must be absent on this row, not merely disabled.
-    expect(myRow.querySelector('button')?.textContent).not.toBe('Approve');
+    expect(myRow.querySelector('button')?.textContent).not.toBe("Approve “");
     expect(Array.from(myRow.querySelectorAll('button')).map((b) => b.textContent)).not.toContain(
-      'Approve',
+      "Approve “",
     );
   });
 
@@ -120,7 +120,7 @@ describe('Agent application separation of duties (Admin Web)', () => {
     await waitFor(() =>
       expect(
         Array.from(theirRow.querySelectorAll('button')).map((b) => b.textContent),
-      ).toContain('Approve'),
+      ).toContain("Approve “"),
     );
     // No explanation on a row the operator did not submit.
     expect(view.queryAllByTestId('application-sod-blocked')).toHaveLength(1);

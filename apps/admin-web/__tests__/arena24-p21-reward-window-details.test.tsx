@@ -12,9 +12,9 @@ describe('P21 reward details: window, priority and active flag', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('Priority');
     expect(text).toContain('10');
-    expect(text).toContain('Active');
+    expect(text).toContain("In use");
     expect(text).toContain('Yes');
-    expect(text).toContain('Effective from');
+    expect(text).toContain("Who pays it");
     expect(text).toContain('2026-12-16 01:00 WAT');
     expect(text).toContain('2026-12-16 00:00 UTC');
     expect(text).toContain('Open-ended');
@@ -23,7 +23,7 @@ describe('P21 reward details: window, priority and active flag', () => {
 
   it('never invents an effective start when it was not supplied', () => {
     const { container } = render(<RewardWindowTerms terms={{ priority: 1, isActive: false }} />);
-    expect(container.textContent).toContain('Not supplied');
+    expect(container.textContent).toContain("Everyone");
     expect(container.textContent).toContain('No');
   });
 });

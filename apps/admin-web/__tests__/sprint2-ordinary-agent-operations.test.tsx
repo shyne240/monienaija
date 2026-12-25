@@ -135,7 +135,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     fireEvent.change(view.getByLabelText('Request code'), {
       target: { value: JSON.stringify({ agentId: 'agent-fc-1', idempotencyKey: 'idem-fc-1' }) },
     });
-    fireEvent.click(view.getByRole('button', { name: /Apply handoff & load/i }));
+    fireEvent.click(view.getByRole('button', { name: /Open it/i }));
 
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
@@ -155,11 +155,11 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
       ),
     );
 
-    await view.findByRole('button', { name: 'Execute approved instruction' });
+    await view.findByRole('button', { name: "Move the money now" });
     fireEvent.click(
       view.getByLabelText('I reviewed this Agent, amount, direction and business reason'),
     );
-    fireEvent.click(view.getByRole('button', { name: 'Execute approved instruction' }));
+    fireEvent.click(view.getByRole('button', { name: "Move the money now" }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
         '/internal/agents/funding-requests/fund-req-1/execute',
@@ -215,7 +215,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
       target: { value: 'DEFUND' },
     });
     await waitFor(() => expect(view.queryByText('AG-001')).toBeNull());
-    fireEvent.click(await view.findByRole('button', { name: 'Review in Checker' }));
+    fireEvent.click(await view.findByRole('button', { name: "Answer" }));
     expect(onSelect).toHaveBeenCalledWith('agent-b', 'idem-b', {
       agentId: 'agent-b',
       idempotencyKey: 'idem-b',
@@ -380,12 +380,12 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     expect((await view.findAllByText(/Ordinary Tier 1 \(ORD_T1\)/)).length).toBeGreaterThanOrEqual(
       2,
     );
-    expect(view.queryByRole('button', { name: 'Resolve class name' })).toBeNull();
+    expect(view.queryByRole('button', { name: "Find the class name" })).toBeNull();
 
     fireEvent.click(view.getByRole('button', { name: 'Load agent limits' }));
     await view.findByText(/No Who has which limit on this page/i);
     fireEvent.click(view.getByRole('button', { name: 'Load limit catalog' }));
-    expect(await view.findByLabelText('Select catalog limit profile')).toBeTruthy();
+    expect(await view.findByLabelText("Choose a set of limits")).toBeTruthy();
 
     fireEvent.click(view.getByRole('button', { name: 'Load Agent transactions' }));
     expect(await view.findByText('WTX-REF-100')).toBeTruthy();
@@ -532,11 +532,11 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     });
 
     const view = render(<CashToCashOperationsScreen />);
-    fireEvent.click(await view.findByRole('button', { name: 'Inspect receipt' }));
-    fireEvent.click(view.getByRole('button', { name: 'Inspect claim journal' }));
+    fireEvent.click(await view.findByRole('button', { name: "See details" }));
+    fireEvent.click(view.getByRole('button', { name: "See it" }));
 
     const journalCard = await view.findByTestId('c2c-inspected-journal');
-    expect(journalCard.textContent).toContain('BALANCED');
+    expect(journalCard.textContent).toContain("Match");
     expect(journalCard.textContent).toContain('acc-agent-float');
   });
 
@@ -602,12 +602,12 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     });
 
     const view = render(<ReconciliationObservabilityScreen />);
-    fireEvent.click(view.getByRole('button', { name: /Finance Verification & Activity/i }));
+    fireEvent.click(view.getByRole('button', { name: /Account activity/i }));
     const summary = await view.findByTestId('finance-verification-summary');
     expect(summary.textContent).toContain('42');
-    expect(summary.textContent).toContain('BALANCED');
+    expect(summary.textContent).toContain("Match");
 
-    fireEvent.change(view.getByLabelText('Ledger Account UUID'), {
+    fireEvent.change(view.getByLabelText("ledgerAccount"), {
       target: { value: 'acc-uuid-1' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Show activity' }));
@@ -658,14 +658,14 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
       ),
     );
 
-    fireEvent.click(view.getByRole('button', { name: 'View' }));
+    fireEvent.click(view.getByRole('button', { name: "Open" }));
     expect(await view.findByTestId('agent-pin-support-dependency')).toBeTruthy();
 
     // Internal note submission
     fireEvent.change(view.getByPlaceholderText('Add agent-visible message…'), {
       target: { value: 'Verified Agent outlet ID & callback.' },
     });
-    fireEvent.click(view.getByLabelText('Internal operator note'));
+    fireEvent.click(view.getByLabelText("Staff note"));
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
     fireEvent.click(await view.findByRole('button', { name: 'Confirm send' }));
     await waitFor(() =>
@@ -703,15 +703,15 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
         onUnlockPin={onUnlockPin}
       />,
     );
-    fireEvent.click(pinView.getByRole('button', { name: 'Inspect PIN state' }));
+    fireEvent.click(pinView.getByRole('button', { name: "Check the PIN" }));
     expect((await pinView.findByTestId('agent-pin-support-state')).textContent).toContain('LOCKED');
-    fireEvent.change(pinView.getByLabelText('PIN unlock audit reason'), {
+    fireEvent.change(pinView.getByLabelText("Why you are unlocking it"), {
       target: { value: 'Verified KYC on SUP-PIN-01' },
     });
     fireEvent.click(pinView.getByRole('button', { name: 'Clear PIN Lockout' }));
     await waitFor(() =>
       expect(onUnlockPin).toHaveBeenCalledWith('agent-locked-1', 'Verified KYC on SUP-PIN-01'),
     );
-    expect((await pinView.findByTestId('agent-pin-support-state')).textContent).toContain('ACTIVE');
+    expect((await pinView.findByTestId('agent-pin-support-state')).textContent).toContain("In use");
   });
 });

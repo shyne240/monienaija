@@ -58,7 +58,7 @@ test('invalid history data is reported as an error rather than empty results', a
   const load = jest.fn().mockResolvedValue({});
   render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent canViewTransactions loadTransactions={load} />);
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
-  expect(await screen.findByText('Invalid Agent transaction history response.')).toBeTruthy();
+  expect(await screen.findByText("The transactions could not be read.")).toBeTruthy();
   expect(screen.queryByText('No unified Agent history entries found.')).toBeNull();
 });
 
@@ -72,12 +72,12 @@ test('PIN state cannot leak between agents or remain current after a failed refr
   const view = render(
     <AgentTransactionPinSupportPanel agentId="old" canManageSupport loadPinStatus={load} />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect PIN state' }));
+  fireEvent.click(screen.getByRole('button', { name: "Check the PIN" }));
   view.rerender(
     <AgentTransactionPinSupportPanel agentId="new" canManageSupport loadPinStatus={load} />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect PIN state' }));
-  expect(await screen.findByText('ACTIVE')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Check the PIN" }));
+  expect(await screen.findByText("In use")).toBeTruthy();
   await act(async () => {
     previous.resolve({ agentId: 'old', status: 'LOCKED' });
     await previous.promise;
@@ -85,14 +85,14 @@ test('PIN state cannot leak between agents or remain current after a failed refr
   expect(screen.queryByText('LOCKED')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh PIN state' }));
   expect(await screen.findByText('PIN status unavailable')).toBeTruthy();
-  expect(screen.queryByText('ACTIVE')).toBeNull();
+  expect(screen.queryByText("In use")).toBeNull();
 });
 
 test('a late one-time credential is not displayed under a different Agent', async () => {
   const previous = deferred<unknown>();
   (ApiClient.post as jest.Mock).mockReturnValueOnce(previous.promise);
   const view = render(<AgentCredentialPanel agentId="old" agentStatus="ACTIVE" canManage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Issue initial credential' }));
+  fireEvent.click(screen.getByRole('button', { name: "Make a password" }));
   view.rerender(<AgentCredentialPanel agentId="new" agentStatus="ACTIVE" canManage />);
   await act(async () => {
     previous.resolve({
@@ -106,9 +106,9 @@ test('a late one-time credential is not displayed under a different Agent', asyn
     await previous.promise;
   });
   expect(screen.queryByText('synthetic-secret')).toBeNull();
-  expect(screen.queryByText('Initial temporary credential issued.')).toBeNull();
+  expect(screen.queryByText("Temporary password made.")).toBeNull();
   expect(
-    (screen.getByRole('button', { name: 'Issue initial credential' }) as HTMLButtonElement)
+    (screen.getByRole('button', { name: "Make a password" }) as HTMLButtonElement)
       .disabled,
   ).toBe(false);
 });
@@ -116,9 +116,9 @@ test('a late one-time credential is not displayed under a different Agent', asyn
 test('credential result is not presented as issued when the receipt is incomplete', async () => {
   (ApiClient.post as jest.Mock).mockResolvedValueOnce({ agentId: 'agent', credentialId: 'id' });
   render(<AgentCredentialPanel agentId="agent" agentStatus="ACTIVE" canManage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Issue initial credential' }));
-  expect(await screen.findByText(/Credential response could not be confirmed/)).toBeTruthy();
-  expect(screen.queryByText('Initial temporary credential issued.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: "Make a password" }));
+  expect(await screen.findByText(/We could not confirm it\. Check the agent before you try again\./i)).toBeTruthy();
+  expect(screen.queryByText("Temporary password made.")).toBeNull();
   expect(screen.queryByTestId('temporary-agent-password')).toBeNull();
 });
 
@@ -129,23 +129,23 @@ test('session revocation requires a matching Agent and a non-negative integer co
     .mockResolvedValueOnce({ status: 'LIVE', data: { agentId: 'agent', revokedCount: -1 } })
     .mockResolvedValueOnce({ status: 'LIVE', data: { agentId: 'agent', revokedCount: 0 } });
   render(<AgentCredentialPanel agentId="agent" agentStatus="ACTIVE" canManage />);
-  const button = screen.getByRole('button', { name: 'Invalidate active sessions' });
+  const button = screen.getByRole('button', { name: "Sign out everywhere" });
   fireEvent.click(button);
   expect(
-    await screen.findByText(/Session revocation response could not be confirmed/),
+    await screen.findByText(/We could not confirm it\. Check before you try again\./i),
   ).toBeTruthy();
-  expect(screen.queryByText(/Active Agent sessions invalidated/)).toBeNull();
+  expect(screen.queryByText(/Signed out \(/i)).toBeNull();
   expect((button as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(
-    screen.getByRole('button', { name: 'I reviewed Agent access and audit history' }),
+    screen.getByRole('button', { name: "I have checked" }),
   );
   fireEvent.click(button);
   expect(
-    await screen.findByText(/Session revocation response could not be confirmed/),
+    await screen.findByText(/We could not confirm it\. Check before you try again\./i),
   ).toBeTruthy();
   expect((button as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(
-    screen.getByRole('button', { name: 'I reviewed Agent access and audit history' }),
+    screen.getByRole('button', { name: "I have checked" }),
   );
   fireEvent.click(button);
   expect(
@@ -169,7 +169,7 @@ test('a credential response from a previous session is discarded even for the sa
   const pending = deferred<unknown>();
   (ApiClient.post as jest.Mock).mockReturnValueOnce(pending.promise);
   render(<AgentCredentialPanel agentId="agent" agentStatus="ACTIVE" canManage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Issue initial credential' }));
+  fireEvent.click(screen.getByRole('button', { name: "Make a password" }));
   act(() =>
     useAuthStore.setState({
       principal: { ...principal, principalId: 'new-user', sessionId: 'new-session' },
@@ -188,7 +188,7 @@ test('a credential response from a previous session is discarded even for the sa
     await pending.promise;
   });
   expect(screen.queryByText('synthetic-secret')).toBeNull();
-  expect(screen.queryByText('Initial temporary credential issued.')).toBeNull();
+  expect(screen.queryByText("Temporary password made.")).toBeNull();
 });
 
 test('funding inbox discards obsolete refreshes and never treats failed reads as empty', async () => {
@@ -227,7 +227,7 @@ test('funding inbox discards obsolete refreshes and never treats failed reads as
     await old.promise;
   });
   expect(screen.queryByText('stale')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh inbox' }));
+  fireEvent.click(screen.getByRole('button', { name: "Check again" }));
   expect(await screen.findByText('Funding inbox unavailable')).toBeTruthy();
   expect(screen.queryByTestId('funding-inbox-empty')).toBeNull();
   expect(screen.queryByTestId('funding-inbox-pagination')).toBeNull();
@@ -244,7 +244,7 @@ test('malformed funding inbox data is reported as unavailable, not as zero instr
       onSelectRequest={() => {}}
     />,
   );
-  expect(await screen.findByText('Invalid funding inbox response.')).toBeTruthy();
+  expect(await screen.findByText("The requests could not be read.")).toBeTruthy();
   expect(screen.queryByTestId('funding-inbox-empty')).toBeNull();
 });
 
@@ -332,7 +332,7 @@ test('Agent list discards a late response from the previous filter', async () =>
   );
   render(<AgentNetworkScreen />);
   // Status filter is a select in the G01 directory row (same ACTIVE value and handler as before).
-  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'ACTIVE' } });
+  fireEvent.change(screen.getByLabelText("Account"), { target: { value: 'ACTIVE' } });
   const row = (id: string) => ({
     id,
     reference: `REF-${id}`,
@@ -380,7 +380,7 @@ test('Cash-to-Cash list discards an older search response', async () => {
       : Promise.reject(new Error('synthetic unavailable')),
   );
   render(<CashToCashOperationsScreen />);
-  fireEvent.change(screen.getByLabelText('Reference'), { target: { value: 'current' } });
+  fireEvent.change(screen.getByLabelText("Business"), { target: { value: 'current' } });
   fireEvent.submit(screen.getByRole('form', { name: 'Cash-to-Cash filters' }));
   const row = (id: string) => ({
     id,
@@ -497,7 +497,7 @@ test('read-only Agent detail keeps permitted reads and hides lifecycle and crede
   fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Issue initial credential' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "Make a password" })).toBeNull();
   expect(screen.getByLabelText('Agent outlets and terminals')).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -517,7 +517,7 @@ test('credential component independently blocks read-only principals even when p
     },
   });
   render(<AgentCredentialPanel agentId="agent" agentStatus="ACTIVE" canManage />);
-  expect(screen.queryByRole('button', { name: 'Issue initial credential' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "Make a password" })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -536,8 +536,8 @@ test('uncertain credential issuance blocks all access actions until independent 
   });
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   const view = render(<AgentCredentialPanel agentId="agent" agentStatus="ACTIVE" canManage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Issue initial credential' }));
-  expect(await screen.findByText(/Credential request outcome may be uncertain/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: "Make a password" }));
+  expect(await screen.findByText(/We could not confirm it\. Check the agent before you try again\./i)).toBeTruthy();
   for (const name of [
     'Issue initial credential',
     'Reissue + invalidate sessions',
@@ -547,15 +547,15 @@ test('uncertain credential issuance blocks all access actions until independent 
   view.rerender(<AgentCredentialPanel agentId="agent" agentStatus="SUSPENDED" canManage />);
   view.rerender(<AgentCredentialPanel agentId="agent" agentStatus="ACTIVE" canManage />);
   expect(
-    (screen.getByRole('button', { name: 'Issue initial credential' }) as HTMLButtonElement)
+    (screen.getByRole('button', { name: "Make a password" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   fireEvent.click(
-    screen.getByRole('button', { name: 'I reviewed Agent access and audit history' }),
+    screen.getByRole('button', { name: "I have checked" }),
   );
   expect(
-    (screen.getByRole('button', { name: 'Issue initial credential' }) as HTMLButtonElement)
+    (screen.getByRole('button', { name: "Make a password" }) as HTMLButtonElement)
       .disabled,
   ).toBe(false);
 });
@@ -577,17 +577,17 @@ test('credential conflict requires explicit review and warns on browser unload',
     Object.assign(new Error('conflict'), { status: 409 }),
   );
   render(<AgentCredentialPanel agentId="agent" agentStatus="ACTIVE" canManage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Issue initial credential' }));
+  fireEvent.click(screen.getByRole('button', { name: "Make a password" }));
   expect(await screen.findByText(/Credential request was rejected \(HTTP 409\)/)).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: 'Reissue + invalidate sessions' }) as HTMLButtonElement)
+    (screen.getByRole('button', { name: "Give a new password and sign out" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
   fireEvent.click(
-    screen.getByRole('button', { name: 'I reviewed Agent access and audit history' }),
+    screen.getByRole('button', { name: "I have checked" }),
   );
   const after = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(after);
@@ -625,19 +625,19 @@ test('uncertain Agent access action warns before changing the selected Agent or 
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
-  fireEvent.click(screen.getByRole('button', { name: 'Issue initial credential' }));
-  await screen.findByText(/Credential request outcome may be uncertain/);
+  fireEvent.click(screen.getByRole('button', { name: "Make a password" }));
+  await screen.findByText(/We could not confirm it\. Check the agent before you try again\./i);
   // The full-page workspace has no directory row to open while a record is open: leaving it is the
   // only way to change Agent, and that leave is the guarded action.
   fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   expect(confirm).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/Credential request outcome may be uncertain/)).toBeTruthy();
+  expect(screen.getByText(/We could not confirm it\. Check the agent before you try again\./i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   expect(confirm).toHaveBeenCalledTimes(2);
-  expect(screen.getByText(/Credential request outcome may be uncertain/)).toBeTruthy();
+  expect(screen.getByText(/We could not confirm it\. Check the agent before you try again\./i)).toBeTruthy();
   confirm.mockReturnValue(true);
   fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
-  expect(screen.queryByText(/Credential request outcome may be uncertain/)).toBeNull();
+  expect(screen.queryByText(/We could not confirm it\. Check the agent before you try again\./i)).toBeNull();
   confirm.mockRestore();
 });
 
@@ -676,7 +676,7 @@ test('unconfirmed Agent lifecycle receipt locks actions until a matching fresh s
   await screen.findByText('AG-life');
   fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
-  await screen.findByText(/Agent lifecycle outcome is unconfirmed/);
+  await screen.findByText(/We could not confirm the last change to this agent\. Refresh and check before you try again\./i);
   expect((screen.getByRole('button', { name: 'Suspend' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
@@ -687,7 +687,7 @@ test('unconfirmed Agent lifecycle receipt locks actions until a matching fresh s
   fireEvent.click(screen.getByRole('button', { name: 'Refresh Agent for review' }));
   expect(await screen.findByText(/Agent review response did not match/)).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: 'I reviewed the status and audit history' }),
+    screen.queryByRole('button', { name: "I have checked" }),
   ).toBeNull();
   detail = { ...agent, status: 'SUSPENDED' };
   fireEvent.click(screen.getByRole('button', { name: 'Refresh Agent for review' }));
@@ -695,7 +695,7 @@ test('unconfirmed Agent lifecycle receipt locks actions until a matching fresh s
   expect((screen.getByRole('button', { name: 'Reactivate' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'I reviewed the status and audit history' }));
+  fireEvent.click(screen.getByRole('button', { name: "I have checked" }));
   expect((screen.getByRole('button', { name: 'Reactivate' }) as HTMLButtonElement).disabled).toBe(
     false,
   );
@@ -738,7 +738,7 @@ test('Agent lifecycle conflict locks until review; rejected termination confirma
   fireEvent.click(screen.getByRole('button', { name: 'Terminate' }));
   expect(ApiClient.post).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
-  await screen.findByText(/Agent lifecycle outcome is unconfirmed/);
+  await screen.findByText(/We could not confirm the last change to this agent\. Refresh and check before you try again\./i);
   expect((screen.getByRole('button', { name: 'Suspend' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
@@ -832,7 +832,7 @@ test('funding inspection respects checker guard, restores focus and hands off wi
   fireEvent.click(screen.getByRole('button', { name: /Back to inbox/ }));
   expect(screen.queryByRole('region', { name: 'Funding request detail' })).toBeNull();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Review in Checker' }));
+  fireEvent.click(screen.getByRole('button', { name: "Answer" }));
   expect(choose).toHaveBeenCalledWith('agent', undefined, {
     agentId: 'agent',
     idempotencyKey: undefined,

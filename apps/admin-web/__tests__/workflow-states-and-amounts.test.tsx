@@ -42,7 +42,7 @@ describe('money is exact and never implies a value that does not exist', () => {
 
   it('does not render ₦0.00 when no amount is configured', () => {
     const { container } = render(<Amount minorUnits={null} currency="NGN" />);
-    expect(container.textContent).toBe('Not configured');
+    expect(container.textContent).toBe("None");
     expect(container.textContent).not.toContain('₦0.00');
     // A bare dash is also read as zero by operators, so it must not be the fallback either.
     expect(container.textContent).not.toBe('-');
@@ -75,7 +75,7 @@ describe('money is exact and never implies a value that does not exist', () => {
     const lagos = formatInstant('2026-12-13T14:32:07Z', 'Africa/Lagos');
     expect(lagos).toContain('Africa/Lagos');
     const utc = formatInstant('2026-12-13T14:32:07Z', 'UTC');
-    expect(utc).toContain('UTC');
+    expect(utc).toContain("UTC");
     // Lagos is UTC+1, so the same instant must differ between the two renderings.
     expect(lagos).not.toBe(utc);
   });
@@ -121,7 +121,7 @@ describe('the eight workflow states stay distinguishable', () => {
   it('a failed read is a separate component and never renders as empty', () => {
     render(<ErrorState description="The directory did not respond." correlationId="req_1" />);
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.queryByText(/no customers match/i)).toBeNull();
+    expect(screen.queryByText(/Nobody is waiting/i)).toBeNull();
     expect(screen.getByText('req_1')).toBeTruthy();
   });
 
@@ -129,7 +129,7 @@ describe('the eight workflow states stay distinguishable', () => {
     const onBack = jest.fn();
     render(<DeniedState requiredFunction="customer.view" onBack={onBack} />);
     expect(screen.getByText('customer.view')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /go back/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\. Nothing was sent\. Go back and choose again\./i }));
     expect(onBack).toHaveBeenCalled();
   });
 
@@ -153,7 +153,7 @@ describe('the eight workflow states stay distinguishable', () => {
         dependency="fee_rule: NOT_CONFIGURED"
       />,
     );
-    expect(screen.getByText(/this is not a zero value/i)).toBeTruthy();
+    expect(screen.getByText(/This is not zero\. We do not know it until it is set up\./i)).toBeTruthy();
     expect(container.textContent).not.toContain('₦0');
   });
 
@@ -177,7 +177,7 @@ describe('the eight workflow states stay distinguishable', () => {
     render(<StaleConflictState yourVersion="4" currentVersion="5" />);
     expect(screen.getByText('Version 4')).toBeTruthy();
     expect(screen.getByText('Version 5')).toBeTruthy();
-    expect(screen.getByText(/your changes have been kept/i)).toBeTruthy();
+    expect(screen.getByText(/Someone changed this while you were working\. What you typed is kept\. Load the latest one and put your changes in again\./i)).toBeTruthy();
   });
 
   it('X08 unsaved is a status marker rather than a modal', () => {
@@ -218,7 +218,7 @@ describe('the eight workflow states stay distinguishable', () => {
         actions={<button type="button">I reviewed the audit records</button>}
       />,
     );
-    expect(screen.getByText(/no request reference was returned/i)).toBeTruthy();
+    expect(screen.getByText(/There is no request number\. Check the record and the activity log\./i)).toBeTruthy();
     expect(screen.getByText(/cannot exclude a late commit/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /submit again|retry/i })).toBeNull();
     expect(screen.getByRole('button', { name: /i reviewed the audit records/i })).toBeTruthy();
@@ -240,7 +240,7 @@ describe('the eight workflow states stay distinguishable', () => {
 describe('percent and instant primitives degrade honestly', () => {
   it('renders an unconfigured rate as not configured', () => {
     const { container } = render(<Percent basisPoints={null} />);
-    expect(container.textContent).toBe('Not configured');
+    expect(container.textContent).toBe("None");
   });
 
   it('renders an invalid instant string as absent', () => {

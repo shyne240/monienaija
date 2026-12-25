@@ -382,7 +382,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
     const cap = screen.getByTestId('sr-preview-sample-cap');
     expect(cap.textContent).toMatch(/returns at most 200 evaluated rows as a sample/);
     expect(cap.textContent).toMatch(/All 260 accepted rows were evaluated/);
-    expect(cap.textContent).toMatch(/up to 500 rows per read/);
+    expect(cap.textContent).toMatch(/can be listed here\. Save the report to see up to 500 lines\./i);
   });
 
   it('states the rejected-row limit when the payload was capped there too', async () => {
@@ -470,7 +470,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
       ),
     );
     // Open the capped import from the list.
-    const inspect = await screen.findByRole('button', { name: 'Inspect' });
+    const inspect = await screen.findByRole('button', { name: "Open" });
     fireEvent.click(inspect);
     await screen.findByTestId('sr-import-rows-cap');
 
@@ -564,7 +564,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
     // Scope is not widened client-side: the platform option plus exactly the two institutions the
     // server returned for this principal — no third-party institution is discoverable here.
     expect(options.map((o) => o.textContent)).toEqual([
-      'All Scopes / Platform Settlement',
+      "Everything",
       'Governed Institution NAMEONLY Limited (GF_NAMEONLY)',
       'Kano Partner MFB (GF_DISPLAY)',
     ]);

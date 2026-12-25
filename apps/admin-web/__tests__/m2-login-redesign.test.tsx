@@ -63,7 +63,7 @@ test('engineering tool switching and closing clears typed assertions', () => {
   render(<LoginScreen />);
   fireEvent.click(screen.getByRole('button', { name: /Advanced: OIDC/ }));
   const token = screen.getByLabelText(
-    'Signed OIDC ID Assertion Token (Compact JWS)',
+    "Signed sign-in token",
   ) as HTMLTextAreaElement;
   fireEvent.change(token, { target: { value: 'synthetic-secret' } });
   fireEvent.click(screen.getByRole('button', { name: 'Bootstrap Authority' }));
@@ -73,16 +73,16 @@ test('engineering tool switching and closing clears typed assertions', () => {
   fireEvent.change(statement, { target: { value: 'synthetic-statement' } });
   fireEvent.click(screen.getByRole('button', { name: 'OIDC Ingress Login' }));
   expect(
-    (screen.getByLabelText('Signed OIDC ID Assertion Token (Compact JWS)') as HTMLTextAreaElement)
+    (screen.getByLabelText("Signed sign-in token") as HTMLTextAreaElement)
       .value,
   ).toBe('');
-  fireEvent.change(screen.getByLabelText('Signed OIDC ID Assertion Token (Compact JWS)'), {
+  fireEvent.change(screen.getByLabelText("Signed sign-in token"), {
     target: { value: 'another-secret' },
   });
   fireEvent.click(screen.getByRole('button', { name: /Hide advanced/ }));
   fireEvent.click(screen.getByRole('button', { name: /Advanced: OIDC/ }));
   expect(
-    (screen.getByLabelText('Signed OIDC ID Assertion Token (Compact JWS)') as HTMLTextAreaElement)
+    (screen.getByLabelText("Signed sign-in token") as HTMLTextAreaElement)
       .value,
   ).toBe('');
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -98,7 +98,7 @@ test('successful local bootstrap clears statement and announces outcome', async 
   fireEvent.change(field, { target: { value: 'synthetic-statement' } });
   fireEvent.click(screen.getByRole('button', { name: 'Consume Bootstrap Statement' }));
   await waitFor(() =>
-    expect(screen.getByRole('status').textContent).toMatch(/consumed successfully/i),
+    expect(screen.getByRole('status').textContent).toMatch(/Done\. You can sign in now\./i),
   );
   expect(field.value).toBe('');
   expect(ApiClient.post).toHaveBeenCalledWith('/internal/a2/workforce/bootstrap', {
@@ -113,7 +113,7 @@ test('U02: an ended session shows the distinct session-ended state, not a generi
   });
   render(<LoginScreen />);
   const alert = screen.getByRole('alert');
-  expect(alert.textContent).toContain('Your session has ended');
+  expect(alert.textContent).toContain("You have been signed out");
   expect(alert.textContent).toContain('sign in again to continue');
   // The sign-in form remains available for re-authentication.
   expect(screen.getByLabelText('Email or username')).toBeTruthy();

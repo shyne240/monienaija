@@ -22,7 +22,7 @@ function setPrincipal(roles: string[], scopes: string[]) {
     token: 'test-token',
     sessionId: 'test-session',
     principal: {
-      type: roles.includes('SUPER_ADMIN') ? 'PRIVILEGED' : 'OPERATOR',
+      type: roles.includes("the owner") ? 'PRIVILEGED' : 'OPERATOR',
       principalId: `issuer:${roles[0] ?? 'test'}`,
       sessionId: 'test-session',
       audience: 'workforce-admin',
@@ -89,7 +89,7 @@ describe('Admin Web operational role governance', () => {
     );
 
     const view = render(<RoleAssignmentScreen />);
-    expect(view.getByText('Operational Role Assignments')).toBeTruthy();
+    expect(view.getByText("Who has an everyday role")).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Give a role' })).toBeNull();
     expect(view.getByRole('option', { name: 'OPERATIONS' })).toBeTruthy();
     expect(view.getByRole('option', { name: 'AGENT_NETWORK_MANAGER' })).toBeTruthy();
@@ -105,7 +105,7 @@ describe('Admin Web operational role governance', () => {
     fireEvent.change(view.getByLabelText('Role'), {
       target: { value: 'COMPLIANCE' },
     });
-    fireEvent.change(view.getByLabelText('Starts'), {
+    fireEvent.change(view.getByLabelText("Who pays it"), {
       target: { value: '2026-10-23T10:00' },
     });
     fireEvent.change(view.getByLabelText('Ends'), {
@@ -128,14 +128,14 @@ describe('Admin Web operational role governance', () => {
   test('ADMINISTRATOR revokes an operational role through the existing DELETE endpoint and sends no approval IDs', async () => {
     setPrincipal(['ADMINISTRATOR'], ['workforce.role.revoke_operational']);
     const view = render(<RoleAssignmentScreen />);
-    expect(view.getByRole('button', { name: 'Revoke Operational Role' })).toBeTruthy();
+    expect(view.getByRole('button', { name: "Take a role away" })).toBeTruthy();
     fireEvent.change(view.getByLabelText('Target Principal ID (e.g. issuer:subject)'), {
       target: { value: 'issuer:operator-28' },
     });
     fireEvent.change(view.getByLabelText('Role'), {
       target: { value: 'TREASURY' },
     });
-    fireEvent.change(view.getByLabelText('Starts'), {
+    fireEvent.change(view.getByLabelText("Who pays it"), {
       target: { value: '2026-10-23T10:00' },
     });
     fireEvent.change(view.getByLabelText('Ends'), {
@@ -163,7 +163,7 @@ describe('Admin Web operational role governance', () => {
   test('SUPER_ADMIN finance role flow remains separate and retains its approval reference field', () => {
     setPrincipal(['SUPER_ADMIN'], ['workforce.role.assign']);
     const view = render(<RoleAssignmentScreen />);
-    expect(view.getByText('Finance Role Assignments')).toBeTruthy();
+    expect(view.getByText("Who has a finance role")).toBeTruthy();
     expect(
       view.getByLabelText('Related Maker-Checker Approval (comma separated, when required)'),
     ).toBeTruthy();

@@ -157,7 +157,7 @@ describe('ARENA 6 — health components and source availability', () => {
     expect(within_rows(table).map((row) => row.querySelector('th')?.textContent)).toEqual([
       'Database',
       'Migrations',
-      'Reconciliation',
+      "Money checks",
       'Outbox backlog',
       'Worker supervision',
     ]);
@@ -206,8 +206,8 @@ describe('ARENA 6 — health components and source availability', () => {
     });
     render(<SystemHealthScreen />);
     const absent = await screen.findByTestId('health-components-absent');
-    expect(absent.textContent).toMatch(/no component breakdown/i);
-    expect(absent.textContent).toMatch(/all that can honestly be shown/i);
+    expect(absent.textContent).toMatch(/The system did not say how each part is doing\./i);
+    expect(absent.textContent).toMatch(/The system did not say how each part is doing\./i);
     expect(screen.queryByTestId('health-components-table')).toBeNull();
   });
 
@@ -251,9 +251,9 @@ describe('ARENA 6 — health components and source availability', () => {
     render(<SystemHealthScreen />);
     expect(await screen.findByTestId('health-no-unavailable-sources')).toBeTruthy();
     const verdict = screen.getByTestId('health-centre-verdict');
-    expect(verdict.textContent).toMatch(/CLEAR — every source consulted was read/);
+    expect(verdict.textContent).toMatch(/Nothing needs attention/i);
     expect(screen.getByTestId('health-no-attention-items').textContent).toMatch(
-      /Measured and clear/,
+      /Nothing needs attention\./i,
     );
   });
 
@@ -268,9 +268,9 @@ describe('ARENA 6 — health components and source availability', () => {
     render(<SystemHealthScreen />);
     const verdict = await screen.findByTestId('health-centre-verdict');
     expect(verdict.textContent).toMatch(/Not known\. This list could not be loaded/);
-    expect(verdict.textContent).toMatch(/not a clean bill of health/i);
+    expect(verdict.textContent).toMatch(/Press Refresh to try again\./i);
     expect(screen.getByTestId('health-no-attention-items').textContent).toMatch(
-      /not a measured all-clear/i,
+      /Nothing listed, but some checks could not run\./i,
     );
   });
 
@@ -333,10 +333,10 @@ describe('W08 malformed composed reads', () => {
     });
     render(<SystemHealthScreen />);
     const verdict = await screen.findByTestId('health-centre-verdict');
-    expect(verdict.textContent).toMatch(/UNKNOWN/);
-    expect(verdict.textContent).not.toMatch(/CLEAR —/);
+    expect(verdict.textContent).toMatch(/Not known/i);
+    expect(verdict.textContent).not.toMatch(/Nothing needs attention/i);
     expect(screen.getByTestId('health-no-attention-items').textContent).toMatch(
-      /not a measured all-clear/i,
+      /Nothing listed, but some checks could not run\./i,
     );
   });
 

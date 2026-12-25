@@ -9,6 +9,6 @@ test('production configuration never exposes local engineering assertion tools',
   expect(screen.queryByRole('button', { name: /Advanced/ })).toBeNull();
   expect(screen.queryByText('Local development build')).toBeNull();
   expect(
-    screen.getByText(/only where the local workforce authentication endpoint is enabled/),
+    screen.getByText(/Password sign-in works only where it has been switched on\./i),
   ).toBeTruthy();
 });

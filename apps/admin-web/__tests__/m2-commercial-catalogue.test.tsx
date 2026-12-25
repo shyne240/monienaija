@@ -76,11 +76,11 @@ test('fee registry shows real backend fields, pages independently and searches o
   render(<CommercialRulesScreen initialTab="fees" />);
   expect(await screen.findAllByText('fee-one')).toBeTruthy();
   expect(
-    screen.getByText(/Highest priority wins first, then the most matching target dimensions/),
+    screen.getByText(/If two rules match, the one with the higher priority is used\./i),
   ).toBeTruthy();
   expect(screen.getByText('21 total records · Page 1 of 2')).toBeTruthy();
-  expect(screen.getByRole('columnheader', { name: 'Rule ID' })).toBeTruthy();
-  expect(screen.getByRole('columnheader', { name: 'Active' })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: "Number" })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: "In use" })).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Search Fees on this page'), {
     target: { value: 'missing' },
   });
@@ -138,10 +138,10 @@ test('limit profiles and rules have independent paging and failure states', asyn
   });
   render(<CommercialRulesScreen initialTab="limits" />);
   await screen.findAllByText('PROFILE_A');
-  expect(await screen.findByText(/Rules unavailable/)).toBeTruthy();
+  expect(await screen.findByText(/Amounts could not be loaded:/i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Next Limit profiles page' }));
   await screen.findAllByText('PROFILE_B');
-  expect(screen.getByText(/Rules unavailable/)).toBeTruthy();
+  expect(screen.getByText(/Amounts could not be loaded:/i)).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith('/internal/limit-profiles?page=2&limit=20');
   expect(
     (ApiClient.get as jest.Mock).mock.calls.filter(([url]) => url.includes('limit-rules')),
@@ -318,14 +318,14 @@ test('fee record details open the read-only rule page and Back returns to the re
   const trigger = await screen.findByRole('button', { name: 'Open' });
   fireEvent.click(trigger);
   // Approved P15 composition: rule page, not a drawer. Registry is the entry point; Back returns to it.
-  const ruleSection = screen.getByRole('region', { name: 'Commercial rule details' });
-  expect(within(ruleSection).getByRole('heading', { name: 'Commercial rule details' })).toBeTruthy();
+  const ruleSection = screen.getByRole('region', { name: "Details" });
+  expect(within(ruleSection).getByRole('heading', { name: "Details" })).toBeTruthy();
   expect(within(ruleSection).getByRole('heading', { name: 'Fee rule · version 4' })).toBeTruthy();
   expect(ruleSection.textContent).toContain('97');
   expect(screen.queryByRole('dialog', { name: 'Fees record details' })).toBeNull();
-  fireEvent.click(within(ruleSection).getByRole('button', { name: 'Back to fee rules' }));
+  fireEvent.click(within(ruleSection).getByRole('button', { name: "Back to fees" }));
   expect(await screen.findByRole('button', { name: 'Open' })).toBeTruthy();
-  expect(screen.queryByRole('region', { name: 'Commercial rule details' })).toBeNull();
+  expect(screen.queryByRole('region', { name: "Details" })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -346,8 +346,8 @@ test('fee rule page keeps the active flag separate from the effective window', a
   );
   render(<CommercialRulesScreen initialTab="fees" />);
   fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
-  const ruleSection = screen.getByRole('region', { name: 'Commercial rule details' });
-  const activeRow = within(ruleSection).getByText('Active flag').parentElement as HTMLElement;
+  const ruleSection = screen.getByRole('region', { name: "Details" });
+  const activeRow = within(ruleSection).getByText("Starts").parentElement as HTMLElement;
   expect(activeRow.textContent).toContain('Not active');
   expect(ruleSection.textContent).not.toMatch(/Active flag\s*Active\b/);
 });
@@ -439,7 +439,7 @@ test.each([
     await screen.findByRole('button', { name: `Refresh ${title}` });
     fireEvent.change(screen.getByLabelText(`${title} ${label}`), { target: { value } });
     fireEvent.click(screen.getByRole('button', { name: `Apply ${title} filters` }));
-    await screen.findByText('No records match the applied catalogue filters.');
+    await screen.findByText("Nothing matches. Clear the search to see everything.");
     expect(ApiClient.get).toHaveBeenLastCalledWith(
       `/internal/${route}?page=1&limit=20&${param}=${value}`,
     );
@@ -481,8 +481,8 @@ test('assignments show subject, profile, precedence and UTC window without imply
     render(<CommercialRulesScreen initialTab="assignments" />);
     expect(await screen.findByText(assignment.subjectId)).toBeTruthy();
     expect(screen.getAllByRole('cell', { name: 'AGENT_STANDARD' })).toHaveLength(2);
-    expect(screen.getByText(/latest effective start, then the latest creation time/)).toBeTruthy();
-    expect(screen.getByRole('cell', { name: 'In window' })).toBeTruthy();
+    expect(screen.getByText(/If more than one applies, the one with the higher priority is used\./i)).toBeTruthy();
+    expect(screen.getByRole('cell', { name: "In use" })).toBeTruthy();
     // The inactive assignment is in its date window but is not applied: the flag decides.
     expect(screen.getByRole('cell', { name: 'Not applied: flag off' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Not applied: window ended' })).toBeTruthy();
@@ -492,7 +492,7 @@ test('assignments show subject, profile, precedence and UTC window without imply
     fireEvent.change(screen.getByLabelText('Who has which limit effective window on this page'), {
       target: { value: 'In window' },
     });
-    expect(screen.queryByRole('cell', { name: 'GLOBAL' })).toBeNull();
+    expect(screen.queryByRole('cell', { name: "All customers" })).toBeNull();
     expect(
       screen.getByText('2 total records · Page 1 of 1 · 1 matching on this page'),
     ).toBeTruthy();
@@ -554,10 +554,10 @@ test('reward configuration exposes documented targeting and tier fields, not raw
   render(<CommercialRulesScreen initialTab="rewards" />);
   expect(await screen.findByText('Campaign: CAMPAIGN_X')).toBeTruthy();
   expect(screen.getByRole('cell', { name: 'Scheduled' })).toBeTruthy();
-  expect(screen.getByText(/Equal highest priorities are ambiguous/)).toBeTruthy();
+  expect(screen.getByText(/If two rules match, the one with the higher priority is used\./i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   // Reward details are a rule page (approved P21 composition), not a drawer; same record content.
-  const dialog = screen.getByRole('region', { name: 'Reward rule details' });
+  const dialog = screen.getByRole('region', { name: "Reward" });
   expect(dialog.textContent).toContain('900719925474099301');
   expect(dialog.textContent).not.toContain('hidden tier value');
   expect(dialog.textContent).not.toContain('hidden row value');
@@ -577,13 +577,13 @@ test('limit.modify allows creating a new limit profile from the Limit profiles r
   });
 
   render(<CommercialRulesScreen initialTab="limits" />);
-  const createBtn = await screen.findByRole('button', { name: 'Create limit profile' });
+  const createBtn = await screen.findByRole('button', { name: "Make a set of limits" });
   fireEvent.click(createBtn);
 
-  fireEvent.change(screen.getByLabelText('Limit profile code'), {
+  fireEvent.change(screen.getByLabelText("Set of limits"), {
     target: { value: 'customer_vip' },
   });
-  fireEvent.change(screen.getByLabelText('Limit profile name'), {
+  fireEvent.change(screen.getByLabelText("Name of the limits"), {
     target: { value: 'Customer VIP' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create profile' }));

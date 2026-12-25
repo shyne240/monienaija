@@ -170,7 +170,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     );
 
     expect(await view.findByRole('heading', { name: 'Synthetic Customer 360' })).toBeTruthy();
-    expect(await view.findByText('Staff activation complete')).toBeTruthy();
+    expect(await view.findByText("Account is open")).toBeTruthy();
     expect((await view.findAllByText('ELIGIBLE')).length).toBe(2);
     expect(await view.findByText('+234*****4321')).toBeTruthy();
     // Wallets and Activity are their own Customer 360 tabs (frames C06/C07).
@@ -204,7 +204,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     expect(ApiClient.get).not.toHaveBeenCalledWith(`/customers/${customer.id}/contact-methods`);
 
-    fireEvent.click(view.getByRole('tab', { name: 'Personal information & contact' }));
+    fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
     expect(await view.findByText('1 Synthetic Road')).toBeTruthy();
     expect(view.getByText('••••••4321')).toBeTruthy();
     expect(view.getByText('s•••@example.test')).toBeTruthy();
@@ -225,7 +225,7 @@ describe('Batch 1 Customer 360° workspace', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
-    fireEvent.click(view.getByRole('tab', { name: 'Personal information & contact' }));
+    fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
     expect(
       await view.findByText('Contact details are restricted to authorized contact-method viewers.'),
     ).toBeTruthy();
@@ -259,7 +259,7 @@ describe('Batch 1 Customer 360° workspace', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
-    fireEvent.click(view.getByRole('tab', { name: 'Personal information & contact' }));
+    fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
     expect(await view.findByText('No profile is recorded yet.')).toBeTruthy();
     expect(view.getByText('No phone number or email is recorded.')).toBeTruthy();
     expect(view.getByText('No address is recorded.')).toBeTruthy();

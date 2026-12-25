@@ -116,7 +116,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
       target: { value: 'journal-uuid-999' },
     });
-    fireEvent.click(getByText('Audit Journal'));
+    fireEvent.click(getByText("Open an entry from the list above to see it here."));
 
     expect(ApiClient.get).toHaveBeenNthCalledWith(3, '/ledger/journals/journal-uuid-999');
 
@@ -167,7 +167,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
       target: { value: 'journal-uuid-999' },
     });
-    fireEvent.click(getByText('Audit Journal'));
+    fireEvent.click(getByText("Open an entry from the list above to see it here."));
 
     // Trigger governed reversal execution
     expect(await findByText('Reverse this entry')).toBeTruthy();
@@ -181,7 +181,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
       },
     );
     fireEvent.click(getByText('Reverse this entry'));
-    fireEvent.click(getByText('Confirm reversal execution'));
+    fireEvent.click(getByText("Yes, reverse it"));
 
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith(
@@ -194,7 +194,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
         expect.any(Object),
       );
       expect(
-        getByText('Governed journal reversal executed from the approved request.'),
+        getByText("The record has been reversed."),
       ).toBeTruthy();
     });
   });
@@ -225,7 +225,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
       target: { value: 'journal-uuid-999' },
     });
-    fireEvent.click(getByText('Audit Journal'));
+    fireEvent.click(getByText("Open an entry from the list above to see it here."));
 
     expect(await findByText('Reverse this entry')).toBeTruthy();
     fireEvent.change(getByPlaceholderText('For example: the same payment was recorded twice'), {
@@ -234,7 +234,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     fireEvent.click(getByText('Reverse this entry'));
 
     await waitFor(() => {
-      expect(getByText('Approved maker-checker request ID (approvalId) is required.')).toBeTruthy();
+      expect(getByText("There is no approved request for this entry yet. Use the approval above when it is ready.")).toBeTruthy();
     });
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
@@ -295,7 +295,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
       target: { value: 'journal-uuid-999' },
     });
-    fireEvent.click(getByText('Audit Journal'));
+    fireEvent.click(getByText("Open an entry from the list above to see it here."));
 
     // Trigger reversal maker request
     expect(await findByText('Ask for a reversal')).toBeTruthy();
@@ -303,7 +303,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
       target: { value: 'Preparer Reversal Request' },
     });
     fireEvent.click(getByText('Ask for a reversal'));
-    fireEvent.click(getByText('Confirm reversal request'));
+    fireEvent.click(getByText("Yes, send it"));
 
     await waitFor(() => {
       // P0-B: the maker leg posts the actual reversal request to the domain endpoint; the
@@ -346,7 +346,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
       target: { value: 'journal-uuid-999' },
     });
-    fireEvent.click(getByText('Audit Journal'));
+    fireEvent.click(getByText("Open an entry from the list above to see it here."));
     expect(await findByText('Reverse this entry')).toBeTruthy();
     const steps = container.querySelector('[aria-label="Two distinct service steps"]');
     expect(steps?.textContent).toMatch(/1 · Decision/);
@@ -392,7 +392,7 @@ test('F11 executed reversal keeps both journals inspectable in a recorded card',
   fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
     target: { value: 'journal-uuid-999' },
   });
-  fireEvent.click(getByText('Audit Journal'));
+  fireEvent.click(getByText("Open an entry from the list above to see it here."));
   expect(await findByText('Reverse this entry')).toBeTruthy();
   fireEvent.change(getByPlaceholderText('For example: the same payment was recorded twice'), {
     target: { value: 'Verified accounting correction' },
@@ -401,7 +401,7 @@ test('F11 executed reversal keeps both journals inspectable in a recorded card',
     target: { value: 'approval-uuid-1' },
   });
   fireEvent.click(getByText('Reverse this entry'));
-  fireEvent.click(getByText('Confirm reversal execution'));
+  fireEvent.click(getByText("Yes, reverse it"));
   expect(await findByTestId('reversal-recorded')).toBeTruthy();
   expect(getByText('This corrects the books only')).toBeTruthy();
   expect(getByText('Open the first entry')).toBeTruthy();
@@ -456,7 +456,7 @@ describe('F07 ledger record search truthful states', () => {
     malformed = false;
     fireEvent.click(getByText('Try again'));
     expect(await findByTestId('ledger-record-empty')).toBeTruthy();
-    expect(getByText(/search succeeded and returned no records/)).toBeTruthy();
+    expect(getByText(/Check the reference and the dates\./i)).toBeTruthy();
   });
 
   test('reversed posted date range is validation and sends no search', async () => {

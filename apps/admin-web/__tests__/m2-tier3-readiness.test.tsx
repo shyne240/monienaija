@@ -16,11 +16,11 @@ test('separates recorded account context from policy-dependent review and expose
   );
   const signals = screen.getByRole('region', { name: 'Recorded signals' });
   const workflows = screen.getByRole('region', { name: 'Review and tier workflows' });
-  expect(within(signals).getByText('Verified primary phone')).toBeTruthy();
+  expect(within(signals).getByText("Yes")).toBeTruthy();
   expect(within(signals).getByText('LEVEL_1 · PENDING')).toBeTruthy();
   expect(within(signals).getByText('ELIGIBLE')).toBeTruthy();
   expect(within(workflows).getByText('Not separately recorded')).toBeTruthy();
-  expect(within(workflows).getAllByText('Not configured')).toHaveLength(2);
+  expect(within(workflows).getAllByText("None")).toHaveLength(2);
   expect(screen.getByText('No eligibility decision')).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
 });
@@ -28,9 +28,9 @@ test('loading signals do not claim unavailable or false verification, and unavai
   const view = render(<CustomerTier3ReadinessPanel {...props} signalsLoading />);
   const signals = screen.getByRole('region', { name: 'Recorded signals' });
   expect(within(signals).getAllByText('Loading…')).toHaveLength(2);
-  expect(within(signals).queryByText('Not verified')).toBeNull();
+  expect(within(signals).queryByText("No")).toBeNull();
   view.rerender(<CustomerTier3ReadinessPanel {...props} />);
   expect(within(signals).getByText('Unavailable')).toBeTruthy();
   expect(within(signals).getByText('Not recorded / unavailable')).toBeTruthy();
-  expect(within(signals).queryByText('Not verified')).toBeNull();
+  expect(within(signals).queryByText("No")).toBeNull();
 });

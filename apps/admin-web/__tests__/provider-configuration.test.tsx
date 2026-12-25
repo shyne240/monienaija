@@ -309,8 +309,8 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
         ? Promise.resolve({ unexpected: true })
         : original(endpoint),
     );
-    fireEvent.click(view.getByRole('button', { name: 'Retry configuration' }));
-    expect((await view.findByText(/Provider proposals unavailable/)).textContent).toContain(
+    fireEvent.click(view.getByRole('button', { name: "Try again" }));
+    expect((await view.findByText(/The requests could not be loaded:/i)).textContent).toContain(
       'Invalid provider proposals response',
     );
     expect(view.queryByText('No provider configuration proposals submitted yet.')).toBeNull();
@@ -333,7 +333,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     const view = render(<NotificationManagementScreen />);
     fireEvent.click(view.getByTestId('notif-tab-providers'));
     fireEvent.click(view.getByTestId('notif-tab-providerConfig'));
-    await view.findByText(/Provider proposals unavailable/);
+    await view.findByText(/The requests could not be loaded:/i);
     expect(view.queryByText('No provider configuration proposals submitted yet.')).toBeNull();
   });
 
@@ -613,7 +613,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     });
 
     await waitFor(() => {
-      expect(view.getByTestId('sms-lifecycle-badge').textContent?.includes('ENABLED')).toBe(true);
+      expect(view.getByTestId('sms-lifecycle-badge').textContent?.includes("on")).toBe(true);
     });
   });
 
@@ -873,7 +873,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     overview.sms = { ...overview.sms, version: overview.sms.version + 1 };
     fireEvent.click(view.getByTestId('refresh-provider-config-btn'));
     expect(
-      await view.findByText(/SMS configuration changed since this draft was loaded/),
+      await view.findByText(/Someone changed the SMS settings while you were typing\. Your text is kept, but start again from the latest settings\./i),
     ).toBeTruthy();
     expect((view.getByTestId('sms-reason-input') as HTMLInputElement).value).toBe(
       'Synthetic draft',
@@ -881,7 +881,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     expect((view.getByTestId('submit-sms-proposal-btn') as HTMLButtonElement).disabled).toBe(true);
     const confirmation = jest.spyOn(window, 'confirm').mockReturnValue(true);
     fireEvent.click(
-      view.getByRole('button', { name: 'Reset SMS draft from current configuration' }),
+      view.getByRole('button', { name: "Start again from the latest settings" }),
     );
     confirmation.mockRestore();
     expect((view.getByTestId('sms-reason-input') as HTMLInputElement).value).toBe('');
@@ -927,7 +927,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     });
     wireStandardBackendMocks(makeOverviewFixture(), [{} as ProviderConfigProposal]);
     const view = render(<NotificationManagementScreen initialTab="providerConfig" />);
-    expect(await view.findByText(/Provider proposals unavailable/)).toBeTruthy();
+    expect(await view.findByText(/The requests could not be loaded:/i)).toBeTruthy();
     expect(view.queryByText('No provider configuration proposals submitted yet.')).toBeNull();
   });
 

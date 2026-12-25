@@ -30,7 +30,7 @@ describe('capability matrix is grounded in the baseline routes', () => {
       expect(contract.createPath).toMatch(/^\/internal\/[a-z-]+-rules$/);
       expect(contract.modifyPathTemplate).toContain('{id}');
       expect(contract.actions.create).toMatch(/_CREATE$/);
-      expect(contract.actions.modify).toMatch(/_MODIFY$/);
+      expect(contract.actions.modify).toMatch(/This needs approval\. Nothing changes until then\./i);
     }
   });
 
@@ -43,12 +43,12 @@ describe('capability matrix is grounded in the baseline routes', () => {
     expect(limits.createPath).toBeNull();
     expect(limits.createPathTemplate).toBe('/internal/limit-profiles/{limitProfileCode}/rules');
     expect(limits.modifyPathTemplate).toBe('/internal/limit-rules/{id}');
-    expect(limits.note).toMatch(/does not create or edit profiles/);
+    expect(limits.note).toMatch(/This adds a limit to a set of limits you already have\./i);
   });
 
   test('every authorable contract states what it does NOT do financially', () => {
-    expect(AUTHORING_CONTRACTS.fees.note).toMatch(/No fee is charged/);
-    expect(AUTHORING_CONTRACTS.commissions.note).toMatch(/Definition only/);
+    expect(AUTHORING_CONTRACTS.fees.note).toMatch(/This only sets the fee\. Nothing is charged now\./i);
+    expect(AUTHORING_CONTRACTS.commissions.note).toMatch(/This only sets the rule\. Nothing is paid now\./i);
     expect(AUTHORING_CONTRACTS.rewards.note).toMatch(/No cashback credit/);
     for (const contract of Object.values(AUTHORING_CONTRACTS)) {
       expect(contract.reasonRequired).toBe(true);
@@ -95,7 +95,7 @@ describe('authoring actions gate on the function the backend checks', () => {
       readOnlyPrincipal: true,
     });
     expect(actions[0].entitled).toBe(false);
-    expect(actions[0].unavailableReason).toMatch(/read-only/i);
+    expect(actions[0].unavailableReason).toMatch(/\(can look, cannot change\)/i);
     expect(actions[0].unavailableReason).toMatch(/backend/i);
   });
 });
@@ -176,7 +176,7 @@ describe('payloads match the backend maker bodies', () => {
         limitValueMinor: '100',
         limitValueCount: 5,
       }),
-    ).toThrow(/count dimension and must not carry an amount/);
+    ).toThrow(/is a number of times, not an amount\./i);
     // amount dimension must not carry a count
     expect(() =>
       buildAuthoringPayload('limits', {
@@ -185,7 +185,7 @@ describe('payloads match the backend maker bodies', () => {
         limitValueMinor: '100',
         limitValueCount: 5,
       }),
-    ).toThrow(/amount dimension and must not carry a count/);
+    ).toThrow(/is an amount, not a number of times\./i);
     // and a value is mandatory
     expect(() => buildAuthoringPayload('limits', { ...base, dimension: 'DAILY_AMOUNT' })).toThrow(
       /requires a value/,
@@ -261,11 +261,11 @@ describe('payloads match the backend maker bodies', () => {
     expect(bad.dimension).toMatch(/must be one of/);
     expect(bad.direction).toMatch(/must be one of/);
     expect(bad.channel).toMatch(/30 characters or fewer/);
-    expect(bad.limitValueMinor).toMatch(/whole non-negative integers/);
+    expect(bad.limitValueMinor).toMatch(/Type a correct amount\./i);
     expect(bad.limitValueCount).toMatch(/integer between 0 and 1000000000/);
     expect(bad.effectiveTo).toMatch(/after Effective from/);
     expect(bad.priority).toMatch(/integer between 0 and 100000/);
-    expect(bad.reason).toMatch(/reason of 1–500 characters/);
+    expect(bad.reason).toMatch(/Say why, in up to 500 letters\./i);
 
     // Explicit zero values and omitted optional fields remain valid without invented defaults
     const validMinimal = buildAuthoringPayload('limits', {
@@ -304,7 +304,7 @@ describe('payloads match the backend maker bodies', () => {
       },
       'create',
     );
-    expect(countWithAmountOnly.limitValueMinor).toMatch(/must not carry an amount/);
+    expect(countWithAmountOnly.limitValueMinor).toMatch(/is a number of times, not an amount\./i);
     expect(countWithAmountOnly.limitValueCount).toMatch(/requires a value/);
   });
 
@@ -339,8 +339,8 @@ describe('payloads match the backend maker bodies', () => {
       },
       'modify',
     );
-    expect(badUnlimited.dimension).toMatch(/cannot be unlimited/);
-    expect(badUnlimited.limitValueMinor).toMatch(/must not carry an amount/);
+    expect(badUnlimited.dimension).toMatch(/The smallest transfer cannot be “no limit”\./i);
+    expect(badUnlimited.limitValueMinor).toMatch(/is a number of times, not an amount\./i);
   });
 
   test('commission create carries targeting only when provided', () => {
@@ -355,7 +355,7 @@ describe('payloads match the backend maker bodies', () => {
       effectiveFrom: '2026-03-01T00:00:00.000Z',
       isActive: true,
     });
-    expect(payload.recipientType).toBe('AGENT');
+    expect(payload.recipientType).toBe("One agent");
     expect(payload.calculationModel).toBe('PERCENTAGE');
     expect('agentId' in payload).toBe(false);
     expect('agentClassId' in payload).toBe(false);
@@ -374,7 +374,7 @@ describe('payloads match the backend maker bodies', () => {
       effectiveFrom: '2026-03-01T00:00:00.000Z',
       isActive: true,
     });
-    expect(payload.beneficiaryType).toBe('CUSTOMER');
+    expect(payload.beneficiaryType).toBe("One customer");
     expect(payload.rewardType).toBe('CASHBACK');
     expect(JSON.stringify(payload)).not.toMatch(/credit|settle|post|wallet/i);
   });
@@ -391,17 +391,17 @@ describe('payloads match the backend maker bodies', () => {
 
   test('a missing or oversized reason is refused before any call is made', () => {
     expect(() => buildAuthoringPayload('fees', { productCode: 'X', currency: 'NGN' })).toThrow(
-      /reason of 1–500 characters/,
+      /Say why, in up to 500 letters\./i,
     );
     expect(() =>
       buildAuthoringPayload('fees', { reason: 'x'.repeat(501), currency: 'NGN' }),
-    ).toThrow(/reason of 1–500 characters/);
+    ).toThrow(/Say why, in up to 500 letters\./i);
   });
 
   test('non-integer money and out-of-range integers are refused, not coerced', () => {
     const base = { reason: 'r', currency: 'NGN', productCode: 'P' };
     expect(() => buildAuthoringPayload('fees', { ...base, flatFeeMinor: '10.5' })).toThrow(
-      /whole non-negative integers/,
+      /Type a correct amount\./i,
     );
     expect(() => buildAuthoringPayload('fees', { ...base, percentageBps: 10001 })).toThrow(
       /between 0 and 10000/,
@@ -559,7 +559,7 @@ describe('authoring paths resolve from the contracts', () => {
 
   test('modify requires a readable id', () => {
     expect(authoringPath('fees', 'modify', { id: 'fee-1' })).toBe('/internal/fee-rules/fee-1');
-    expect(() => authoringPath('fees', 'modify', {})).toThrow(/no readable id/);
+    expect(() => authoringPath('fees', 'modify', {})).toThrow(/This one cannot be changed because it could not be read\./i);
   });
 
   test('create paths for flat resources are used verbatim', () => {
@@ -685,19 +685,19 @@ describe('change-state explanation separates proposed, approved and effective', 
     expect(explainChangeState({ ...base, approvalStatus: 'APPROVED' }).state).toBe(
       'APPROVED_NOT_APPLIED',
     );
-    expect(explainChangeState({ ...base, approvalStatus: 'REJECTED' }).state).toBe('REJECTED');
-    expect(explainChangeState({ ...base, approvalStatus: 'EXPIRED' }).state).toBe('EXPIRED');
+    expect(explainChangeState({ ...base, approvalStatus: 'REJECTED' }).state).toBe("Refused");
+    expect(explainChangeState({ ...base, approvalStatus: 'EXPIRED' }).state).toBe("Expired");
   });
 
   test('a proposal states it governs nothing yet', () => {
     expect(explainChangeState({ ...base, approvalStatus: 'REQUESTED' }).detail).toMatch(
-      /does not govern any operation yet/,
+      /Waiting for a finance controller\. Nothing has changed yet\./i,
     );
   });
 
   test('approval alone is described as not applied', () => {
     expect(explainChangeState({ ...base, approvalStatus: 'APPROVED' }).detail).toMatch(
-      /executor must consume it/i,
+      /Approved, but not in use yet\. Someone has to put it into use\./i,
     );
   });
 
@@ -745,7 +745,7 @@ describe('change-state explanation separates proposed, approved and effective', 
 
   test('windowState reads the loaded-at instant, not the browser clock', () => {
     expect(windowState({ isActive: true, effectiveFrom: '2026-03-01T11:00:00.000Z' }, NOW)).toBe(
-      'EFFECTIVE NOW',
+      "IN USE NOW",
     );
     expect(windowState({ isActive: true, effectiveFrom: '2026-03-01T13:00:00.000Z' }, NOW)).toBe(
       'SCHEDULED',
@@ -761,9 +761,9 @@ describe('change-state explanation separates proposed, approved and effective', 
       ),
     ).toBe('ENDED');
     expect(windowState({ isActive: false, effectiveFrom: '2026-01-01T00:00:00.000Z' }, NOW)).toBe(
-      'INACTIVE',
+      "Not active",
     );
-    expect(windowState({ isActive: true }, NOW)).toBe('INACTIVE');
+    expect(windowState({ isActive: true }, NOW)).toBe("Not active");
   });
 });
 

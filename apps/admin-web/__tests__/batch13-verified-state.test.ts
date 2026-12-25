@@ -21,7 +21,7 @@ test('P01/P08/P14 registry: malformed flags, windows and detail fields are not r
     'Not applied: active flag unavailable',
   );
   expect(operationalStatus({ ...window }, at)).toBe('Not applied: active flag unavailable');
-  expect(windowState(window, Number.NaN)).toBe('Window unavailable');
+  expect(windowState(window, Number.NaN)).toBe("Dates missing");
   expect(
     registryRows([{ code: 'TRANSFER', status: 'ACTIVE', enabled: 'true' }], '/internal/products'),
   ).toBeNull();
@@ -137,7 +137,7 @@ const deliveryDetail = {
 test('N25 delivery inspection: prototype statuses and malformed attempts are unverified', () => {
   expect(describeDeliveryOutcome('SENT').label).toBe('Accepted by provider');
   expect(describeDeliveryOutcome('constructor').label).toBe('Unrecognised status');
-  expect(describeDeliveryOutcome('toString').classification).toBe('UNKNOWN');
+  expect(describeDeliveryOutcome('toString').classification).toBe("Not known");
   expect(parseDeliveryDetail(deliveryDetail)?.attempts).toHaveLength(1);
   expect(
     parseDeliveryDetail({

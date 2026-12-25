@@ -75,7 +75,7 @@ function mockFundingReads() {
 }
 
 async function loadExecutedRow(view: ReturnType<typeof render>) {
-  const agentInput = view.queryByLabelText('Funding Agent ID');
+  const agentInput = view.queryByLabelText("An agent");
   if (agentInput) fireEvent.change(agentInput, { target: { value: AGENT_ID } });
   fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
   fireEvent.click(
@@ -122,7 +122,7 @@ describe('Arena 16 — agent-funding journal handoff', () => {
     await loadExecutedRow(view);
 
     const open = view.getByTestId('open-funding-journal') as HTMLButtonElement;
-    expect(open.textContent).toBe('Open journal in ledger');
+    expect(open.textContent).toBe("Open the record");
     expect(
       view.getByTestId('funding-journal-receipt').textContent,
     ).not.toContain('does not hold');

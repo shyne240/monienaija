@@ -61,12 +61,12 @@ describe('CustomerRegistrationReviewPanel', () => {
 
     // Read-only by construction: no button anywhere in the panel.
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByText(/Activation is handled on the customer/)).toBeTruthy();
+    expect(screen.getByText(/To open the account, go to the customer's/i)).toBeTruthy();
     // Operators were shown a raw API route; the guidance must name the action, not the endpoint.
     expect(screen.queryByText('PATCH /api/v1/customers/:id')).toBeNull();
     expect(document.body.textContent).not.toMatch(/PATCH \/api/);
     expect(screen.getByTestId('b02-activation-boundary').textContent).toMatch(
-      /Activate action on their Overview tab/i,
+      /Looking at this page changes nothing\. To open the account, use Activate on their Overview tab\./i,
     );
   });
 
@@ -170,7 +170,7 @@ describe('CustomerRegistrationReviewPanel', () => {
     );
     expect(screen.queryByText('Ready to activate')).toBeNull();
     expect(
-      screen.getByText(/requirement\(s\) cannot be confirmed from authoritative records/i),
+      screen.getByText(/thing\(s\) could not be checked\. Do not open the account until they are clear\./i),
     ).toBeTruthy();
   });
 
@@ -242,7 +242,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
   };
 
   it('treats the lifecycle status, not activatable, as the activation decision', () => {
-    expect(deriveStaffActivationReadiness(activated).state).toBe('ACTIVE');
+    expect(deriveStaffActivationReadiness(activated).state).toBe("In use");
     expect(deriveStaffActivationReadiness({ ...baseReview, customerStatus: 'DRAFT' }).state).toBe(
       'READY_TO_ACTIVATE',
     );
@@ -258,7 +258,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(screen.getByTestId('b02-activation-state').textContent).toMatch(
       /Staff activationComplete/i,
     );
-    expect(screen.getByTestId('b02-lifecycle-status').textContent).toBe('ACTIVE');
+    expect(screen.getByTestId('b02-lifecycle-status').textContent).toBe("In use");
   });
 
   it('reports the three transaction-access outcomes in plain words, with each transaction re-checked', () => {
@@ -271,7 +271,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(allowedAnswer.textContent).toMatch(/Transaction access/);
     expect(allowedAnswer.textContent).toMatch(/Passes the current eligibility check/);
     // Each attempt is checked again: the answer is today's, not a standing permission.
-    expect(allowedAnswer.textContent).toMatch(/checked again when it is attempted/i);
+    expect(allowedAnswer.textContent).toMatch(/Decided by staff\. Each transaction is still checked when it is made\./i);
     expect(allowedAnswer.textContent).not.toMatch(/Transaction gate at admission|Would admit/);
     allowed.unmount();
 
@@ -282,7 +282,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     );
     const blockedAnswer = screen.getByTestId('b02-financial-activity');
     expect(blockedAnswer.textContent).toMatch(/Transactions blocked/);
-    expect(blockedAnswer.textContent).toMatch(/checked again when attempted/i);
+    expect(blockedAnswer.textContent).toMatch(/This customer cannot send money right now\. It is checked again each time they try\./i);
     expect(blockedAnswer.getAttribute('data-outcome')).toBe('BLOCKED');
   });
 
@@ -322,7 +322,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     const next = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
     expect(next).toMatch(/Next action: open Configuration recovery below/i);
     expect(next).toMatch(
-      /clears this restriction once every enabled product has an effective fee/i,
+      /Fix fees and limits, below, checks again and removes the block once every service has a fee and all five limits\. Until then they cannot send money\./i,
     );
     // Never a named owner: no team can be handed this case, and the governance card beside this
     // one used to name "risk/compliance" for the same restriction.
@@ -355,7 +355,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
       />,
     );
     const details = screen.getByTestId('b02-financial-activity-details');
-    expect(details.textContent).toMatch(/Technical details for support/);
+    expect(details.textContent).toMatch(/For the technical team/i);
     expect(details.textContent).toMatch(/GATE_DENIED/);
     expect(details.textContent).toMatch(/NOT_ELIGIBLE/);
     // The plain outcome leads; the codes are behind a disclosure.
@@ -393,7 +393,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(answer.textContent).toMatch(/Passes the current eligibility check/);
     // The pass is a statement about the check, not a promise about a transaction.
     expect(answer.textContent).toMatch(/not a claim that they can transact today/i);
-    expect(answer.textContent).toMatch(/checked again when it is attempted/i);
+    expect(answer.textContent).toMatch(/Decided by staff\. Each transaction is still checked when it is made\./i);
     // A pass carries no remedy, because there is nothing to fix.
     expect(screen.queryByTestId('b02-financial-activity-next')).toBeNull();
   });
@@ -417,7 +417,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
       /Transactions blocked/,
     );
     expect(screen.getByTestId('b02-financial-activity-next').textContent).toMatch(
-      /blocks their transactions/i,
+      /This customer is blocked because of fees or limits\. Their account is already open, so that is not the problem\./i,
     );
   });
 
@@ -431,7 +431,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     };
     render(<CustomerRegistrationReviewPanel review={blockedDraft} canGovernActivation />);
     const next = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
-    expect(next).toMatch(/activation cannot complete until it is cleared/i);
+    expect(next).toMatch(/This customer is blocked because of fees or limits, and their account cannot be opened until that is fixed\./i);
     expect(next).not.toMatch(/already complete/i);
   });
 
@@ -479,7 +479,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     );
     // The answer stays scoped to admission, so it cannot be read as a recorded decision.
     expect(screen.getByTestId('b02-financial-activity').textContent).toMatch(
-      /not a recorded eligibility decision/i,
+      /This customer cannot send money right now\. It is checked again each time they try\./i,
     );
     authorized.unmount();
 
@@ -501,7 +501,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     // The wallet step is outstanding, yet nothing is listed as a reason activation cannot happen.
     expect(deriveStaffActivationReadiness(activated).outstanding).toHaveLength(0);
     expect(screen.getByTestId('b02-activation-state').textContent).not.toMatch(
-      /outstanding requirement/i,
+      /Some things are still missing \(see below\), so the account cannot be opened yet\./i,
     );
   });
 
@@ -517,7 +517,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     render(<CustomerRegistrationReviewPanel review={ready} />);
     const next = screen.getByTestId('b02-activation-state').textContent ?? '';
     expect(next).toMatch(/Overview tab/);
-    expect(next).toMatch(/Activate under Customer lifecycle actions/);
+    expect(next).toMatch(/What to do: open the Overview tab above and choose Activate\./i);
     // A route name is not something a member of staff can click.
     expect(next).not.toMatch(/governed lifecycle route/i);
   });
@@ -531,9 +531,9 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     const eligibility = screen.getByTestId('b02-financial-activity');
     // A plain block outcome, never a recorded decision refusing.
     expect(eligibility.textContent).toMatch(/Transactions blocked/);
-    expect(eligibility.textContent).toMatch(/does not pass for this customer/i);
+    expect(eligibility.textContent).toMatch(/This customer cannot send money right now\. It is checked again each time they try\./i);
     // The block is the live check; it must not be described as an operator's decision.
-    expect(eligibility.textContent).toMatch(/not a recorded eligibility decision/i);
+    expect(eligibility.textContent).toMatch(/This customer cannot send money right now\. It is checked again each time they try\./i);
     // Activation is still complete: the two questions have different answers.
     expect(screen.getByTestId('b02-activation-state').textContent).toMatch(/Complete/);
   });
@@ -545,14 +545,14 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     render(<CustomerRegistrationReviewPanel review={baseReview} />);
 
     const customerList = screen.getByTestId('b02-customer-requirements');
-    expect(customerList.textContent).toMatch(/Wallet provisioned/);
+    expect(customerList.textContent).toMatch(/Wallet made/i);
     expect(customerList.textContent).not.toMatch(/Account activated by MonieNaija/);
 
     // Neither the lifecycle step nor the wallet is staff work, and both used to be counted inside
     // the staff denominator while only one of them was listed. Neither is in the staff list now.
     const staffList = screen.getByTestId('b02-staff-requirements');
     expect(staffList.textContent).not.toMatch(/Account activated by MonieNaija/);
-    expect(staffList.textContent).not.toMatch(/Wallet provisioned/);
+    expect(staffList.textContent).not.toMatch(/Wallet made/i);
 
     // The header must count exactly the list under it, not a wider set.
     const header = screen.getByTestId('b02-staff-requirements-count').textContent ?? '';
@@ -570,7 +570,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
   it('does not list the customer step as a staff blocker when activation is complete', () => {
     render(<CustomerRegistrationReviewPanel review={activated} />);
     expect(screen.getByTestId('b02-staff-requirements').textContent).not.toMatch(
-      /Wallet provisioned/,
+      /Wallet made/i,
     );
     expect(deriveStaffActivationReadiness(activated).afterActivation.map((i) => i.code)).toEqual([
       'wallet',
@@ -591,7 +591,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     render(<CustomerRegistrationReviewPanel review={blocked} />);
     const state = screen.getByTestId('b02-activation-state');
     expect(state.textContent).toMatch(/Not possible yet/);
-    expect(state.textContent).toMatch(/Next action: resolve/i);
+    expect(state.textContent).toMatch(/What to do: fix/i);
     // Only the pre-activation requirement counts; activation and the wallet are not "fix it" items.
     expect(deriveStaffActivationReadiness(blocked).outstanding.map((item) => item.code)).toEqual([
       'phone_verified',

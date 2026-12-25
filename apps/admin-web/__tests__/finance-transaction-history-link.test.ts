@@ -83,7 +83,7 @@ describe('Finance → Transaction History detail-link contract', () => {
       journal('IS_REVERSAL'),
     );
     expect(missing.available).toBe(false);
-    if (!missing.available) expect(missing.reason).toMatch(/persisted bank-intake/i);
+    if (!missing.available) expect(missing.reason).toMatch(/We could not find the bank payment for this record\./i);
     expect(reversal.available).toBe(false);
     if (!reversal.available) expect(reversal.reason).toMatch(/reversal journal/i);
   });
@@ -117,7 +117,7 @@ describe('Finance → Transaction History detail-link contract', () => {
     for (const id of ['not-a-uuid', journalId.replace(/-/g, ''), 'AGENT-FUNDING-1']) {
       const resolved = resolveTransactionHistoryLink({ type: 'AGENT_FUNDING', id }, journal());
       expect(resolved.available).toBe(false);
-      if (!resolved.available) expect(resolved.reason).toMatch(/governing Agent funding/i);
+      if (!resolved.available) expect(resolved.reason).toMatch(/We could not find the agent money request for this record\./i);
     }
   });
 
@@ -140,7 +140,7 @@ describe('Finance → Transaction History detail-link contract', () => {
     for (const id of ['not-a-uuid', '1936E1A3385B45BFB18FDCEABBD5F8', 'W2B-0001']) {
       const resolved = resolveTransactionHistoryLink({ type: 'WALLET_TO_BANK', id }, journal());
       expect(resolved.available).toBe(false);
-      if (!resolved.available) expect(resolved.reason).toMatch(/Wallet to Bank commitment/i);
+      if (!resolved.available) expect(resolved.reason).toMatch(/We could not find the bank transfer for this record\./i);
     }
   });
 

@@ -51,11 +51,11 @@ test('F12 a failed breaks read is not an empty result and retry recovers to a tr
     .mockRejectedValueOnce(Object.assign(new Error('breaks boom'), { status: 500 }))
     .mockResolvedValueOnce(emptyResult);
   render(<ReconciliationBreaksPanel />);
-  expect(await screen.findByText(/reconciliation breaks could not be loaded/i)).toBeTruthy();
+  expect(await screen.findByText(/The problems could not be loaded/i)).toBeTruthy();
   expect(screen.queryByTestId('reconciliation-breaks-empty')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Reload reconciliation breaks' }));
+  fireEvent.click(screen.getByRole('button', { name: "Try again" }));
   expect(await screen.findByTestId('reconciliation-breaks-empty')).toBeTruthy();
-  expect(screen.getByText(/not evidence of agreement/i)).toBeTruthy();
+  expect(screen.getByText(/Checked\. If something above could not be read, an empty list does not mean everything matches\./i)).toBeTruthy();
 });
 
 test('F12 a contradictory established claim is unverified, never a pass', async () => {
@@ -67,7 +67,7 @@ test('F12 a contradictory established claim is unverified, never a pass', async 
   });
   render(<ReconciliationBreaksPanel />);
   expect(await screen.findByText(/could not be verified/i)).toBeTruthy();
-  expect(screen.queryByText(/Reconciliation established/i)).toBeNull();
+  expect(screen.queryByText(/Everything matches for this period/i)).toBeNull();
   expect(screen.queryByTestId('reconciliation-breaks-empty')).toBeNull();
 });
 

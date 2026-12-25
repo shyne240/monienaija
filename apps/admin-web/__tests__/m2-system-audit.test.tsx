@@ -48,7 +48,7 @@ test('invalid delivery pages are errors rather than zero matches', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({ unexpected: 'shape' });
   render(<SystemHealthScreen />);
   expect(await screen.findByText(/response could not be verified/)).toBeTruthy();
-  expect(screen.queryByText(/matching delivery records/)).toBeNull();
+  expect(screen.queryByText(/found/i)).toBeNull();
   expect(screen.queryByText(/No notification deliveries were returned/)).toBeNull();
 });
 test('a late delivery page from another principal cannot replace the new workspace', async () => {
@@ -73,9 +73,9 @@ test('editing the audit query invalidates late search results', async () => {
   const pending = deferred();
   (ApiClient.get as jest.Mock).mockReturnValue(pending.promise);
   render(<AuditTrailScreen />);
-  fireEvent.change(screen.getByLabelText('Entity ID (optional)'), { target: { value: 'old' } });
+  fireEvent.change(screen.getByLabelText("Record number (optional)"), { target: { value: 'old' } });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  fireEvent.change(screen.getByLabelText('Entity ID (optional)'), { target: { value: 'new' } });
+  fireEvent.change(screen.getByLabelText("Record number (optional)"), { target: { value: 'new' } });
   await act(async () => {
     pending.resolve([
       { id: 'audit', actor: 'OLD ACTOR', action: 'OLD', entityType: 'CUSTOMER', entityId: 'old' },
@@ -83,7 +83,7 @@ test('editing the audit query invalidates late search results', async () => {
     await pending.promise;
   });
   expect(screen.queryByText('OLD ACTOR')).toBeNull();
-  expect(screen.getByText('Enter an entity ID or search all events.')).toBeTruthy();
+  expect(screen.getByText("Type something, or show everything.")).toBeTruthy();
 });
 test('audit results are cleared on principal change even when the scope remains', async () => {
   principal('one', ['audit.search']);
@@ -122,9 +122,9 @@ test('health panels resolve independently and delivery filtering does not reload
   });
   render(<SystemHealthScreen />);
   expect(await screen.findByText('SYNTHETIC_METRIC')).toBeTruthy();
-  expect(screen.getByText('Loading diagnostics…')).toBeTruthy();
+  expect(screen.getByText("Loading checks…")).toBeTruthy();
   await screen.findByText('No notification deliveries were returned for these filters.');
-  fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'EMAIL' } });
+  fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'EMAIL' } });
   expect(screen.getByText(/Filters changed; search to apply/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await waitFor(() =>
@@ -140,7 +140,7 @@ test('health panels resolve independently and delivery filtering does not reload
     diagnostic.resolve({ status: 'ok' });
     await diagnostic.promise;
   });
-  expect(screen.queryByText('Loading diagnostics…')).toBeNull();
+  expect(screen.queryByText("Loading checks…")).toBeNull();
 });
 
 test('a newer delivery search replaces an in-flight search and late results are ignored', async () => {
@@ -156,9 +156,9 @@ test('a newer delivery search replaces an in-flight search and late results are 
   );
   render(<SystemHealthScreen />);
   await screen.findByText('No notification deliveries were returned for these filters.');
-  fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'EMAIL' } });
+  fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'EMAIL' } });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'SMS' } });
+  fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'SMS' } });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await act(async () => {
     newer.resolve(page([delivery('new', 'NEW_EVENT')]));
@@ -224,7 +224,7 @@ test('system health rejects malformed receipts without manufacturing an empty li
   render(<SystemHealthScreen />);
   await screen.findByText('No notification deliveries were returned for these filters.');
   fireEvent.click(screen.getByRole('button', { name: 'Show' }));
-  expect(await screen.findByText(/Diagnostic response could not be verified/)).toBeTruthy();
+  expect(await screen.findByText(/The checks could not be read\. Press Refresh\./i)).toBeTruthy();
   expect(screen.queryByText('No notification outbox receipts returned.')).toBeNull();
 });
 test('system health rejects deliveries that do not match the applied filter', async () => {
@@ -236,9 +236,9 @@ test('system health rejects deliveries that do not match the applied filter', as
   );
   render(<SystemHealthScreen />);
   await screen.findByText('No notification deliveries were returned for these filters.');
-  fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'EMAIL' } });
+  fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'EMAIL' } });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  expect(await screen.findByText(/Diagnostic response could not be verified/)).toBeTruthy();
+  expect(await screen.findByText(/The checks could not be read\. Press Refresh\./i)).toBeTruthy();
   expect(screen.queryByText('WRONG_EVENT')).toBeNull();
   expect(
     screen.queryByText('No notification deliveries were returned for these filters.'),

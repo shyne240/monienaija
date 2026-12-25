@@ -37,7 +37,7 @@ test('code reference versions never claim confirmed runtime activation when regi
   expect(screen.getByText(/Active SMS: Not confirmed/)).toBeTruthy();
   expect(screen.getByText('REFERENCE · activation unconfirmed')).toBeTruthy();
   expect(
-    within(screen.getByTestId('template-version-history-table')).queryByText('ACTIVE'),
+    within(screen.getByTestId('template-version-history-table')).queryByText("In use"),
   ).toBeNull();
 });
 
@@ -148,7 +148,7 @@ test('version filter explores loaded history without replacing the draft or muta
   fireEvent.change(screen.getByLabelText('SMS version number filter'), {
     target: { value: '999' },
   });
-  expect(screen.getByText('No loaded versions match this filter.')).toBeTruthy();
+  expect(screen.getByText("No version matches.")).toBeTruthy();
   expect(screen.getByLabelText(/SMS Message Body/)).toHaveProperty('value', 'Local draft');
 });
 

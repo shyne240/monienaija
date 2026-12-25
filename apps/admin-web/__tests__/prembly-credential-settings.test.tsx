@@ -110,7 +110,7 @@ test('K10 a recorded proposal survives a failed refresh and is not reported as f
       'Prembly credential status is unavailable. No key values were returned.',
     ),
   ).toBeTruthy();
-  expect(screen.queryByText(/proposal outcome is not confirmed/)).toBeNull();
+  expect(screen.queryByText(/We could not confirm it\./i)).toBeNull();
   expect(post).toHaveBeenCalledTimes(1);
   expect(post).toHaveBeenCalledWith(
     '/internal/kyc/providers/prembly/credential-proposals',

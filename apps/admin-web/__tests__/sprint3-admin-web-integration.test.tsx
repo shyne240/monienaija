@@ -30,7 +30,7 @@ function setWorkforceSession(
     sessionId: 'sprint3-session',
     error: null,
     principal: {
-      type: roles.includes('FINANCE_CONTROLLER') ? 'PRIVILEGED' : 'OPERATOR',
+      type: roles.includes("finance controller") ? 'PRIVILEGED' : 'OPERATOR',
       principalId: overrides.principalId ?? `issuer:${roles[0] ?? 'operator'}`,
       sessionId: 'sprint3-session',
       audience: 'workforce-admin',
@@ -212,7 +212,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     // a real reason — the test was pointing at dead markup — so it now targets the surface an
     // operator actually reaches.
     fireEvent.click(view.getByRole('button', { name: 'See details' }));
-    await waitFor(() => expect(view.getByRole('button', { name: 'Close' })).toBeTruthy());
+    await waitFor(() => expect(view.getByRole('button', { name: "Back to classes" })).toBeTruthy());
     // Scoped to the detail surface: the queue row behind it still shows the same request id and
     // maker, so an unscoped text query matches twice and proves nothing about what opened.
     const detailPanel = view.getByRole('region', { name: 'Funding request detail' });
@@ -227,7 +227,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     // and offers only "Back to inbox". The old test clicked "Proceed to Checker Decision", which
     // belonged to the unreachable `inspectedItem` drawer, so it could never have passed against a
     // screen an operator can actually reach.
-    fireEvent.click(view.getByRole('button', { name: 'Review in Checker' }));
+    fireEvent.click(view.getByRole('button', { name: "Answer" }));
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
         `/internal/agents/${baseRequest.agentId}/funding-requests?idempotencyKey=idem-inbox-101`,
@@ -244,12 +244,12 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     fireEvent.click(view.getByRole('button', { name: 'Approve funding instruction' }));
     await waitFor(() => expect(inboxCalls.length).toBeGreaterThan(countBeforeApprove));
 
-    await view.findByRole('button', { name: 'Execute approved instruction' });
+    await view.findByRole('button', { name: "Move the money now" });
     const countBeforeExecute = inboxCalls.length;
     fireEvent.click(
       view.getByLabelText('I reviewed this Agent, amount, direction and business reason'),
     );
-    fireEvent.click(view.getByRole('button', { name: 'Execute approved instruction' }));
+    fireEvent.click(view.getByRole('button', { name: "Move the money now" }));
     await waitFor(() => expect(inboxCalls.length).toBeGreaterThan(countBeforeExecute));
 
     // After execution, PENDING inbox refreshes to empty state automatically
@@ -264,7 +264,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     );
     const superAdminView = render(<ApprovalsScreen />);
     expect(superAdminView.getByTestId('funding-inbox-unauthorized').textContent).toContain(
-      'SUPER_ADMIN',
+      "the owner",
     );
     expect(ApiClient.get).not.toHaveBeenCalledWith(
       expect.stringContaining('/internal/agents/funding-requests'),
@@ -349,10 +349,10 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     expect((await view.findByTestId('funding-inbox-error')).textContent).toContain(
       'Gateway timeout reading funding inbox',
     );
-    fireEvent.click(view.getByRole('button', { name: 'Retry inbox' }));
+    fireEvent.click(view.getByRole('button', { name: "Try again" }));
     expect(await view.findByText('Disputed sweep amount')).toBeTruthy();
 
-    fireEvent.click(view.getByRole('button', { name: 'Review in Checker' }));
+    fireEvent.click(view.getByRole('button', { name: "Answer" }));
     await view.findByText('Business reason: Disputed sweep amount');
     fireEvent.click(
       view.getByLabelText('I reviewed this Agent, amount, direction and business reason'),
@@ -428,13 +428,13 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     fireEvent.click(view.getByRole('button', { name: 'Load receiving number' }));
     const notEntitledBox = await view.findByTestId('receiving-number-not-entitled');
-    expect(notEntitledBox.textContent).toContain('Not entitled');
+    expect(notEntitledBox.textContent).toContain("Your role cannot see this");
     expect(notEntitledBox.textContent).toContain('agent.view');
     expect(view.queryByText('8099999999')).toBeNull();
     expect(receivingCalls).toBe(1);
 
     // Button is now disabled ('Not entitled') and subsequent clicks do NOT retry
-    const disabledBtn = view.getByRole('button', { name: 'Not entitled' }) as HTMLButtonElement;
+    const disabledBtn = view.getByRole('button', { name: "Your role cannot see this" }) as HTMLButtonElement;
     expect(disabledBtn.disabled).toBe(true);
     fireEvent.click(disabledBtn);
     expect(receivingCalls).toBe(1);
@@ -498,9 +498,9 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     const classesView = render(<AgentClassesScreen />);
     expect(await classesView.findByText('Standard Agent')).toBeTruthy();
     expect(classesView.queryByTestId('agent-classes-readonly-governance')).toBeNull();
-    expect(classesView.getByRole('button', { name: 'Create class' })).toBeTruthy();
+    expect(classesView.getByRole('button', { name: "New agent class" })).toBeTruthy();
 
-    fireEvent.click(classesView.getByRole('button', { name: 'Review / edit' }));
+    fireEvent.click(classesView.getByRole('button', { name: "Edit" }));
     fireEvent.change(classesView.getByLabelText('Class name'), {
       target: { value: 'Standard Field Agent' },
     });

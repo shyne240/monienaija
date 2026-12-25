@@ -38,12 +38,12 @@ test('overview distinguishes an unresolved registry from an actual read and labe
   const events = deferred();
   jest.spyOn(NotificationManagementApi, 'listEvents').mockReturnValue(events.promise);
   render(<NotificationManagementScreen />);
-  expect(screen.getByText('CHECKING REGISTRY')).toBeTruthy();
-  expect(screen.queryByText('DB REGISTRY READ')).toBeNull();
+  expect(screen.getByText("CHECKING")).toBeTruthy();
+  expect(screen.queryByText("LOADED")).toBeNull();
   const matrix = screen.getByTestId('backend-readiness-matrix');
   expect(within(matrix).getByText('Evidence')).toBeTruthy();
   expect(within(matrix).getAllByText('CONTRACT LISTED').length).toBeGreaterThan(0);
-  expect(matrix.textContent).toContain('GET /internal/notifications/templates');
+  expect(matrix.textContent).toContain("Message wording");
   expect(matrix.textContent).toContain('POST /internal/notifications/changes');
   expect(matrix.textContent).toContain('/internal/notifications/provider-config/proposals');
   expect(matrix.textContent).not.toContain('provider-configs');
@@ -52,19 +52,19 @@ test('overview distinguishes an unresolved registry from an actual read and labe
     events.resolve({ status: 'LIVE', data: BASELINE_CODE_EVENT_CATALOGUE });
     await events.promise;
   });
-  expect(screen.getByText('DB REGISTRY READ')).toBeTruthy();
+  expect(screen.getByText("LOADED")).toBeTruthy();
 });
 test('restricted catalogue is not advertised as live and manual tab navigation preserves activation semantics', async () => {
   principal(['notification.test_send']);
   render(<NotificationManagementScreen />);
   expect(
     within(screen.getByRole('region', { name: 'When we send and outbox health' })).getByText(
-      'SCOPE RESTRICTED',
+      "NOT FOR YOUR ROLE",
     ),
   ).toBeTruthy();
-  expect(screen.queryByText('DB REGISTRY READ')).toBeNull();
+  expect(screen.queryByText("LOADED")).toBeNull();
   const overview = screen.getByRole('tab', { name: 'Overview' }),
-    events = screen.getByRole('tab', { name: 'Events' });
+    events = screen.getByRole('tab', { name: "When we send" });
   overview.focus();
   fireEvent.keyDown(overview, { key: 'ArrowRight' });
   expect(document.activeElement).toBe(events);

@@ -99,7 +99,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
 
     const view = render(<AgentClassesScreen />);
     expect(await view.findByText('AGENT-CLASS-TEST')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Review / edit' }));
+    fireEvent.click(view.getByRole('button', { name: "Edit" }));
     fireEvent.change(view.getByLabelText('Class name'), {
       target: { value: 'Updated Test Class' },
     });
@@ -122,7 +122,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     setPrincipal(['agent.view', 'agent.manage_classes']);
     (ApiClient.get as jest.Mock).mockResolvedValue([]);
     const view = render(<AgentClassesScreen />);
-    fireEvent.click(await view.findByRole('button', { name: 'Create class' }));
+    fireEvent.click(await view.findByRole('button', { name: "New agent class" }));
     fireEvent.change(view.getByLabelText('Class name'), {
       target: { value: 'Unconfigured Agent Class' },
     });
@@ -147,7 +147,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     setPrincipal(['agent.view', 'agent.manage_classes']);
     (ApiClient.get as jest.Mock).mockResolvedValue([]);
     const view = render(<AgentClassesScreen />);
-    fireEvent.click(await view.findByRole('button', { name: 'Create class' }));
+    fireEvent.click(await view.findByRole('button', { name: "New agent class" }));
     fireEvent.change(view.getByLabelText('Class name'), {
       target: { value: 'Invalid JSON Class' },
     });
@@ -179,14 +179,14 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
       '/internal/admin/cash-to-cash/transfers?page=1&limit=20',
     );
 
-    fireEvent.click(view.getByRole('button', { name: 'Inspect receipt' }));
-    expect(view.getByLabelText('Cash-to-Cash receipt details').textContent).toContain(
+    fireEvent.click(view.getByRole('button', { name: "See details" }));
+    expect(view.getByLabelText("Cash to Cash details").textContent).toContain(
       'C2C-REF-001',
     );
-    expect(view.getByLabelText('Cash-to-Cash receipt details').textContent).toContain(
+    expect(view.getByLabelText("Cash to Cash details").textContent).toContain(
       'journal-claim',
     );
-    expect(view.getByLabelText('Cash-to-Cash receipt details').textContent).toContain('AGENT_CASH');
+    expect(view.getByLabelText("Cash to Cash details").textContent).toContain('AGENT_CASH');
 
     fireEvent.click(view.getByRole('button', { name: 'Next' }));
     await waitFor(() =>
@@ -206,7 +206,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
       totalPages: 0,
     });
     const view = render(<CashToCashOperationsScreen />);
-    await view.findByText('No Cash-to-Cash transfers match these filters.');
+    await view.findByText("No transfers match.");
     fireEvent.click(view.getByRole('button', { name: 'Claimed' }));
     fireEvent.change(view.getByLabelText('Agent UUID'), { target: { value: 'agent-uuid' } });
     fireEvent.click(view.getByRole('button', { name: 'Search' }));
@@ -237,7 +237,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
       <AgentCredentialPanel agentId="agent-uuid" agentStatus="ACTIVE" canManage />,
     );
 
-    fireEvent.click(view.getByRole('button', { name: 'Issue initial credential' }));
+    fireEvent.click(view.getByRole('button', { name: "Make a password" }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith('/internal/admin/agents/agent-uuid/credentials'),
     );
@@ -248,7 +248,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     expect(view.queryByTestId('temporary-agent-password')).toBeNull();
 
     const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
-    fireEvent.click(view.getByRole('button', { name: 'Reissue + invalidate sessions' }));
+    fireEvent.click(view.getByRole('button', { name: "Give a new password and sign out" }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
         '/internal/admin/agents/agent-uuid/credentials/reissue',
@@ -275,8 +275,8 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     const inactive = render(
       <AgentCredentialPanel agentId="agent-uuid" agentStatus="SUSPENDED" canManage />,
     );
-    expect(inactive.getByText(/available only for an ACTIVE Agent/i)).toBeTruthy();
-    expect(inactive.queryByRole('button', { name: 'Issue initial credential' })).toBeNull();
+    expect(inactive.getByText(/Only an active agent can have a password\./i)).toBeTruthy();
+    expect(inactive.queryByRole('button', { name: "Make a password" })).toBeNull();
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
 
@@ -299,7 +299,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     });
 
     const view = render(<AgentCredentialPanel agentId="agent-1" agentStatus="ACTIVE" canManage />);
-    fireEvent.click(view.getByRole('button', { name: 'Issue initial credential' }));
+    fireEvent.click(view.getByRole('button', { name: "Make a password" }));
     expect((await view.findByTestId('temporary-agent-password')).textContent).toBe(
       'secret-for-agent-1',
     );
@@ -313,7 +313,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
       status: 409,
     });
     (ApiClient.post as jest.Mock).mockRejectedValueOnce(conflict);
-    fireEvent.click(view.getByRole('button', { name: 'Issue initial credential' }));
+    fireEvent.click(view.getByRole('button', { name: "Make a password" }));
     const alertText = (await view.findByRole('alert')).textContent ?? '';
     expect(alertText).toContain('Check the Agent status and existing credential');
     expect(alertText).not.toContain('The result may be uncertain');

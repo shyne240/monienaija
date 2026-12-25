@@ -83,7 +83,7 @@ function save(role = 'ROLE_A') {
 }
 function submit(role = 'ROLE_A') {
   fireEvent.click(save(role));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm assignment' }));
+  fireEvent.click(screen.getByRole('button', { name: "Change it" }));
 }
 beforeEach(() => {
   jest.resetAllMocks();
@@ -99,7 +99,7 @@ test('creates the first dashboard assignment for a configurable role', async () 
   (ApiClient.put as jest.Mock).mockResolvedValue(receipt('CUSTOM_REVIEWER'));
   render(<DashboardSettingsScreen />);
 
-  expect(await screen.findByText('No dashboard assigned')).toBeTruthy();
+  expect(await screen.findByText("Nothing chosen")).toBeTruthy();
   await choose('CUSTOM_REVIEWER');
   submit('CUSTOM_REVIEWER');
 
@@ -117,7 +117,7 @@ test('malformed configuration is unavailable rather than an empty list', async (
     ),
   );
   render(<DashboardSettingsScreen />);
-  expect(await screen.findByText(/Invalid dashboard configuration response/)).toBeTruthy();
+  expect(await screen.findByText(/The dashboard settings could not be read\./i)).toBeTruthy();
   expect(screen.queryByText('Dashboard Templates (0)')).toBeNull();
 });
 test('rejects unrelated receipts, preserves draft, and requires reload before retry', async () => {
@@ -131,7 +131,7 @@ test('rejects unrelated receipts, preserves draft, and requires reload before re
   expect(await screen.findByText(/outcome could not be confirmed/)).toBeTruthy();
   expect(screen.queryByText(/Dashboard for ROLE_A is now/)).toBeNull();
   expect((save() as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Reload configuration' }));
+  fireEvent.click(screen.getByRole('button', { name: "Refresh" }));
   expect(await screen.findByLabelText('Reason for ROLE_A dashboard change')).toHaveProperty(
     'value',
     'Synthetic review',
@@ -161,7 +161,7 @@ test('only one role assignment can be submitted at a time', async () => {
   submit();
   expect((save('ROLE_B') as HTMLButtonElement).disabled).toBe(true);
   expect(
-    (screen.getByRole('button', { name: 'Reload configuration' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Refresh" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   await act(async () => {
     pending.resolve(receipt());
@@ -225,7 +225,7 @@ test('missing view permission does not call configuration endpoints', async () =
 test('reload retains local drafts but requires explicit review and confirmation focuses safely', async () => {
   render(<DashboardSettingsScreen />);
   await choose();
-  fireEvent.click(screen.getByRole('button', { name: 'Reload configuration' }));
+  fireEvent.click(screen.getByRole('button', { name: "Refresh" }));
   await screen.findByRole('button', { name: 'I reviewed ROLE_A' });
   expect((save() as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'I reviewed ROLE_A' }));
@@ -251,9 +251,9 @@ test('a conflict requires fresh configuration and explicit review, not immediate
   await screen.findByText(/outcome could not be confirmed/);
   expect((save() as HTMLButtonElement).disabled).toBe(true);
   expect(screen.queryByRole('button', { name: 'I reviewed ROLE_A' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Reload configuration' }));
+  fireEvent.click(screen.getByRole('button', { name: "Refresh" }));
   await screen.findByRole('button', { name: 'I reviewed ROLE_A' });
-  expect(screen.getByText(/fresh read does not exclude a late commit/)).toBeTruthy();
+  expect(screen.getByText(/Check what this role sees now before you try again\./i)).toBeTruthy();
   expect((save() as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'I reviewed ROLE_A' }));
   expect((save() as HTMLButtonElement).disabled).toBe(false);
@@ -276,7 +276,7 @@ test('a missing role cannot silently discard an uncertain outcome', async () => 
           : [],
     ),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Reload configuration' }));
+  fireEvent.click(screen.getByRole('button', { name: "Refresh" }));
   await screen.findByRole('button', { name: 'I reviewed ROLE_A and discard draft' });
   fireEvent.click(screen.getByRole('button', { name: 'I reviewed ROLE_A and discard draft' }));
   expect(report).toHaveBeenLastCalledWith(true, false);
@@ -329,7 +329,7 @@ test('template catalogue search leaves role drafts and assignment choices intact
   fireEvent.change(screen.getByLabelText('Reason for ROLE_A dashboard change'), {
     target: { value: 'Local reason' },
   });
-  const search = screen.getByLabelText('Search loaded templates');
+  const search = screen.getByLabelText("Find a dashboard");
   fireEvent.change(search, { target: { value: 'TWO' } });
   expect(screen.getByText(/Showing 1 of 2 loaded templates/)).toBeTruthy();
   expect(screen.queryByText('Template ONE')).toBeNull();
@@ -343,7 +343,7 @@ test('template catalogue search leaves role drafts and assignment choices intact
     within(screen.getByLabelText('Dashboard template for ROLE_A')).getAllByRole('option'),
   ).toHaveLength(2);
   fireEvent.change(search, { target: { value: 'missing' } });
-  expect(screen.getByText('No loaded templates match this search.')).toBeTruthy();
+  expect(screen.getByText("No dashboard matches that name.")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
   expect(screen.getByText('Template ONE')).toBeTruthy();
   expect(ApiClient.put).not.toHaveBeenCalled();

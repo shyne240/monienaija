@@ -66,7 +66,7 @@ describe('Admin Web banking operations workspace', () => {
     await openWorkspace();
     expect(screen.getByText(/Load an institution to see Providers/i)).toBeTruthy();
     // Crucially: no account numbers, no balances, no invented readiness.
-    expect(screen.queryByText(/^Operational/)).toBeNull();
+    expect(screen.queryByText(/^everyday/i)).toBeNull();
   });
 
   it('loads a Treasury reconciliation-only view without requesting provider or resolve functions', async () => {
@@ -105,11 +105,11 @@ describe('Admin Web banking operations workspace', () => {
 
     await openWorkspace();
     expect(screen.getByTestId('banking-reconciliation-only-access')).toBeTruthy();
-    expect(screen.queryByText('Adapter capabilities')).toBeNull();
+    expect(screen.queryByText("What each connection can do")).toBeNull();
     fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+    fireEvent.click(screen.getByRole('button', { name: "Show" }));
 
     expect(await screen.findByText('sandbox-provider')).toBeTruthy();
     // The Reference column reads subject_reference off the wire; it must not be blank.
@@ -147,9 +147,9 @@ describe('Admin Web banking operations workspace', () => {
     fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
-    expect(await screen.findByText(/No banking provider is configured/i)).toBeTruthy();
-    expect(screen.getByText(/banking is disabled unless credentials/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: "Show" }));
+    expect(await screen.findByText(/No bank is connected/i)).toBeTruthy();
+    expect(screen.getByText(/No bank is switched on yet\./i)).toBeTruthy();
   });
 
   it('renders each provider state separately and never asserts an entitlement', async () => {
@@ -189,9 +189,9 @@ describe('Admin Web banking operations workspace', () => {
     fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+    fireEvent.click(screen.getByRole('button', { name: "Show" }));
 
-    expect(await screen.findByText('Operational — entitlement unconfirmed')).toBeTruthy();
+    expect(await screen.findByText("Working, not yet confirmed for you")).toBeTruthy();
     expect(screen.getByText('Implemented, not approved')).toBeTruthy();
     // Entitlement is never claimed, for either provider.
     expect(screen.getAllByText(/Unknown — not asserted/i).length).toBeGreaterThanOrEqual(2);
@@ -225,7 +225,7 @@ describe('Admin Web banking operations workspace', () => {
     fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+    fireEvent.click(screen.getByRole('button', { name: "Show" }));
     expect(
       await screen.findByText(/No provider is operational for this institution/i),
     ).toBeTruthy();
@@ -256,9 +256,9 @@ describe('Admin Web banking operations workspace', () => {
     fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+    fireEvent.click(screen.getByRole('button', { name: "Show" }));
     // Wait for the row itself, not just the static caption, so the click targets a loaded table.
-    expect(await screen.findByText('AMOUNT_MISMATCH')).toBeTruthy();
+    expect(await screen.findByText("Amount does not match")).toBeTruthy();
     expect(screen.getByText('op-ref-1')).toBeTruthy();
     expect(screen.getByText(/cannot move, correct\s+or settle money/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Record escalation' }));
@@ -276,19 +276,19 @@ describe('Admin Web banking operations workspace', () => {
     fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+    fireEvent.click(screen.getByRole('button', { name: "Show" }));
     expect(await screen.findByText(/do not have the banking function required/i)).toBeTruthy();
   });
 
   it('F15 claims no runs, exceptions or adapters before those reads succeed', async () => {
     await openWorkspace();
     expect(screen.getByText(/Reconciliation runs have not been loaded/)).toBeTruthy();
-    expect(screen.getByText(/Open exceptions have not been loaded/)).toBeTruthy();
-    expect(screen.queryByText('No reconciliation runs recorded for this institution.')).toBeNull();
+    expect(screen.getByText(/Problems will show here after you choose an institution\./i)).toBeTruthy();
+    expect(screen.queryByText("No checks have been done for this institution.")).toBeNull();
     expect(screen.queryByText('No open exceptions.')).toBeNull();
     // The default capabilities read succeeds with [], so that empty claim is truthful.
     expect(
-      await screen.findByText('No provider adapters are registered in this build.'),
+      await screen.findByText("No connections yet."),
     ).toBeTruthy();
   });
 
@@ -306,13 +306,13 @@ describe('Admin Web banking operations workspace', () => {
     fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+    fireEvent.click(screen.getByRole('button', { name: "Show" }));
     expect(await screen.findByText(/Banking down/)).toBeTruthy();
     // Wait for the settled failure state (busy cleared), not the transient loading state, then
     // assert failure is presented as not-loaded for both reads — never as a successful empty read.
     expect(await screen.findByText(/Reconciliation runs have not been loaded/)).toBeTruthy();
-    expect(await screen.findByText(/Open exceptions have not been loaded/)).toBeTruthy();
-    expect(screen.queryByText('No reconciliation runs recorded for this institution.')).toBeNull();
+    expect(await screen.findByText(/Problems will show here after you choose an institution\./i)).toBeTruthy();
+    expect(screen.queryByText("No checks have been done for this institution.")).toBeNull();
     expect(screen.queryByText('No open exceptions.')).toBeNull();
   });
 });

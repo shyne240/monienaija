@@ -135,7 +135,7 @@ test('directory rows show the recorded business name and keep same-named rows ap
   expect(screen.getByText('AGENT-ZURU-1')).toBeTruthy();
   expect(screen.getByText('AGENT-ZURU-2')).toBeTruthy();
   // An Agent with no recorded name is labelled, not given another row's name.
-  expect(screen.getByTestId(`agent-business-name-${unnamed.id}`).textContent).toBe('Not recorded');
+  expect(screen.getByTestId(`agent-business-name-${unnamed.id}`).textContent).toBe("+");
   expect(
     within(screen.getByTestId(`agent-business-name-${first.id}`)).getByText('Zuru Kaduna Feeds'),
   ).toBeTruthy();
@@ -170,9 +170,9 @@ test('review queue opens an off-page Agent and only offers activation for a conf
     return offPage;
   });
   render(<AgentNetworkScreen initialOpenApplications />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Activate agent' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Activate" }));
   await screen.findByText(/activated as Agent/);
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Activate agent' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('button', { name: "Activate" })).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Open agent' }));
   expect(
     await within(await screen.findByRole('region', { name: 'Agent workspace' })).findByText(
@@ -354,7 +354,7 @@ test('an explicit aggregator context selects the relationship-gated outlet creat
   const context = form.getByLabelText(/Outlet aggregator ID/);
   fireEvent.change(context, { target: { value: 'bad-aggregator' } });
   fireEvent.click(form.getByRole('button', { name: 'Create outlet' }));
-  expect(await screen.findByText('Aggregator ID must be a UUID.')).toBeTruthy();
+  expect(await screen.findByText("Choose the group head from the list.")).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
   fireEvent.change(context, { target: { value: aggregatorId } });
   fireEvent.click(form.getByRole('button', { name: 'Create outlet' }));
@@ -407,7 +407,7 @@ test('an estate response with a terminal outside the Agent’s listed outlets fa
   render(<AgentNetworkScreen />);
   fireEvent.click(await screen.findByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
-  await screen.findByText(/outside the selected Agent’s estate/);
+  await screen.findByText(/The outlets or POS could not be read\. Refresh both lists\./i);
   expect(screen.queryByRole('button', { name: 'Create terminal' })).toBeNull();
   expect(screen.queryByText(terminal.reference)).toBeNull();
 });

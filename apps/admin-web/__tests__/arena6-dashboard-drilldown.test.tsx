@@ -194,7 +194,7 @@ describe('ARENA 6 — dashboard drill-down', () => {
     principalWith(['workforce.role.view', 'workforce.dashboard.view']);
     const onNavigate = jest.fn();
     render(<DashboardScreen onNavigate={onNavigate} />);
-    await screen.findByText('Role Definition Proposals');
+    await screen.findByText("Changes to roles");
     expect(screen.queryByTestId('widget-drilldown-role-governance-queue')).toBeNull();
     expect(onNavigate).not.toHaveBeenCalled();
     // The tile was still read: authorization to *see* a summary and authorization to *open* the
@@ -274,7 +274,7 @@ describe('ARENA 6 — dashboard drill-down', () => {
     render(<DashboardScreen />);
     // The summary card answers "Restricted" for the agent panel, and the agent tile itself carries
     // the same wording: the source exists in this template, this session just may not read it.
-    await waitFor(() => expect(screen.getAllByText('Restricted').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Hidden").length).toBeGreaterThan(0));
     expect(screen.getAllByText('Not for your role').length).toBeGreaterThan(0);
     expect(screen.queryByText('Not shown')).toBeNull();
   });
@@ -286,7 +286,7 @@ describe('ARENA 6 — dashboard drill-down', () => {
     render(<DashboardScreen />);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/did not return a usable answer/i);
-    expect(alert.textContent).toMatch(/not a zero/i);
+    expect(alert.textContent).toMatch(/This is not zero\. We do not know it until it is set up\./i);
     expect(screen.queryByText(/no data available/i)).toBeNull();
   });
 

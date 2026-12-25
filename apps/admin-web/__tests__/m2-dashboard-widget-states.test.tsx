@@ -78,7 +78,7 @@ test.each([
     (ApiClient.get as jest.Mock).mockResolvedValue(payload);
     render(<ReconciliationStatusWidget />);
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Invalid reconciliation widget response.',
+      "The money checks could not be read.",
     );
     expect(screen.queryByText('Balanced')).toBeNull();
     expect(screen.queryByText('Out of balance')).toBeNull();
@@ -91,7 +91,7 @@ test('empty dimensions do not imply account activity', async () => {
   });
   render(<ReconciliationStatusWidget />);
   expect(await screen.findByText('Balanced')).toBeTruthy();
-  expect(screen.getByText(/does not establish account activity/)).toBeTruthy();
+  expect(screen.getByText(/There are no account totals here yet\./i)).toBeTruthy();
 });
 test('status summary displays actual counts including an authorized empty list', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({ byStatus: [], pendingApplicationCount: 0 });
@@ -121,7 +121,7 @@ test.each([
     />,
   );
   expect((await screen.findByRole('alert')).textContent).toContain(
-    'Invalid status summary response.',
+    "The status numbers could not be read.",
   );
   expect(screen.queryByText('0')).toBeNull();
 });

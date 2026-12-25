@@ -206,7 +206,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     );
     expect(screen.getByRole('heading', { name: 'Physical address verification' })).toBeTruthy();
     expect(
-      await screen.findByText(/Uploads unavailable in the reviewed configuration/i),
+      await screen.findByText(/Uploading is switched off/i),
     ).toBeTruthy();
   });
 
@@ -232,7 +232,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     expect(screen.queryByLabelText('Document file (PDF, JPG, JPEG, PNG)')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Upload Proof of Address' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Replace with a new revision' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Test a payment" })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
     expect(ApiClient.postForm).not.toHaveBeenCalled();
   });
@@ -277,7 +277,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     render(<CustomerProofOfAddressPanel customerId={customerId} />);
 
     expect(await screen.findByRole('heading', { name: 'Utility bill · revision 1' })).toBeTruthy();
-    expect(screen.getByText(/does not verify or approve the evidence/i)).toBeTruthy();
+    expect(screen.getByText(/These are the kinds of papers you can add\. Adding one does not approve it or raise the KYC level\. Someone still has to look at it\./i)).toBeTruthy();
     expect(screen.getByLabelText('Associated residential address')).toHaveProperty(
       'value',
       address.id,
@@ -289,7 +289,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
       `${rootPath}/${documentRecord().id}/history?page=1&limit=20`,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: "Test a payment" }));
     const previewFrame = await screen.findByTitle('Preview of utility-bill.pdf');
     expect(previewFrame.getAttribute('sandbox')).toBe('');
     expect(ApiClient.getBlob).toHaveBeenCalledWith(
@@ -368,7 +368,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     });
     const upload = screen.getByRole('button', { name: 'Upload Proof of Address' });
     fireEvent.submit(upload.closest('form')!);
-    expect(await screen.findByText(/Upload outcome could not be confirmed/)).toBeTruthy();
+    expect(await screen.findByText(/We could not confirm the upload\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(screen.queryByText(/submission is available with a clean malware scan/)).toBeNull();
     fireEvent.submit(upload.closest('form')!);
     expect(ApiClient.postForm).toHaveBeenCalledTimes(1);
@@ -404,7 +404,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     ]) {
       expect(retryBody.get(name)).toEqual(firstBody.get(name));
     }
-    expect(await screen.findByText(/Upload outcome could not be confirmed/)).toBeTruthy();
+    expect(await screen.findByText(/We could not confirm the upload\. Refresh and check before you try again\./i)).toBeTruthy();
   });
 
   test('upload replay in withdrawn state is not reported as a new clean upload', async () => {
@@ -469,10 +469,10 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     configureEnabledApi({ documents: [documentRecord({ customerId: 'other-customer' })] });
     render(<CustomerProofOfAddressPanel customerId={customerId} />);
     expect(
-      await screen.findByText('Document records are unavailable: invalid response.'),
+      await screen.findByText("The papers could not be read."),
     ).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Utility bill · revision 1' })).toBeNull();
-    expect(screen.queryByText(/No Proof of Address records/i)).toBeNull();
+    expect(screen.queryByText(/This customer has no proof of address yet\./i)).toBeNull();
   });
 
   test('a history page from another document is reported as unavailable', async () => {
@@ -499,7 +499,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh Proof of Address records' }));
     expect(await screen.findByText(/Loading document records.*could not/i)).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Utility bill · revision 1' })).toBeNull();
-    expect(screen.queryByText(/No Proof of Address records are stored/i)).toBeNull();
+    expect(screen.queryByText(/This customer has no proof of address yet\./i)).toBeNull();
   });
 
   test('asynchronous preview restores focus to its trigger even when focus leaves during loading', async () => {
@@ -514,7 +514,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     );
     render(<CustomerProofOfAddressPanel customerId={customerId} />);
     await screen.findByRole('heading', { name: 'Utility bill · revision 1' });
-    const trigger = screen.getByRole('button', { name: 'Preview' });
+    const trigger = screen.getByRole('button', { name: "Test a payment" });
     trigger.focus();
     fireEvent.click(trigger);
     expect(trigger).toHaveProperty('disabled', true);
@@ -638,7 +638,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     render(<CustomerProofOfAddressPanel customerId={customerId} />);
 
     await screen.findByRole('heading', { name: 'Utility bill · revision 1' });
-    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Test a payment" })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Archive withdrawn record' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Reason (required)'), {
@@ -651,7 +651,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
         reason: 'Retention review completed',
       }),
     );
-    expect(await screen.findByText(/archived. Archival retains the audit record/i)).toBeTruthy();
+    expect(await screen.findByText(/Put away\. It is kept for the record\. Nothing was deleted\./i)).toBeTruthy();
   });
 
   test('does not expose withdrawal to a principal without the withdrawal scope', async () => {
@@ -690,7 +690,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
 
     await screen.findByRole('heading', { name: 'Utility bill · revision 1' });
     expect(screen.getByText(/quarantined. Preview and download are unavailable/i)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Test a payment" })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
     expect(ApiClient.getBlob).not.toHaveBeenCalled();
   });
@@ -729,16 +729,16 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Tier 3 readiness factors' })).toBeTruthy();
-    expect(screen.getByText('DRAFT')).toBeTruthy();
-    expect(screen.getByText('Not verified')).toBeTruthy();
+    expect(screen.getByText("Drafts")).toBeTruthy();
+    expect(screen.getByText("No")).toBeTruthy();
     expect(screen.getByText('Not separately recorded')).toBeTruthy();
-    expect(screen.getAllByText('Not configured').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("None").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('LEVEL_1 · PENDING')).toBeTruthy();
-    expect(screen.getByText('PENDING')).toBeTruthy();
+    expect(screen.getByText("Waiting")).toBeTruthy();
     expect(screen.getByText('No action')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /upgrade|activate wallet tier/i })).toBeNull();
     expect(
-      screen.getByText(/no wallet-tier or customer privilege change is available/i),
+      screen.getByText(/KYC levels cannot be changed from here\./i),
     ).toBeTruthy();
   });
 });
@@ -817,7 +817,7 @@ test('failed document refresh cannot unlock an unconfirmed upload retry', async 
   fireEvent.submit(
     screen.getByRole('button', { name: 'Upload Proof of Address' }).closest('form')!,
   );
-  await screen.findByText(/Upload outcome could not be confirmed/);
+  await screen.findByText(/We could not confirm the upload\. Refresh and check before you try again\./i);
   const old = (ApiClient.get as jest.Mock).getMockImplementation()!;
   (ApiClient.get as jest.Mock).mockImplementation((path: string, opts: unknown) =>
     path === `${rootPath}?page=1&limit=20`
@@ -875,7 +875,7 @@ test('a lifecycle conflict requires a fresh record and history review', async ()
     target: { value: 'Synthetic reason' },
   });
   fireEvent.submit(dialog);
-  expect(await within(dialog).findByText(/action conflicted/)).toBeTruthy();
+  expect(await within(dialog).findByText(/Someone changed this first\. Refresh and check\./i)).toBeTruthy();
   expect(
     (within(dialog).getByRole('button', { name: 'Confirm withdrawal' }) as HTMLButtonElement)
       .disabled,
@@ -908,7 +908,7 @@ test('an unconfirmed upload needs explicit discard and cannot double-submit', as
     reject(new Error('network'));
     await pending.catch(() => undefined);
   });
-  expect(await screen.findByText(/Upload outcome could not be confirmed/)).toBeTruthy();
+  expect(await screen.findByText(/We could not confirm the upload\. Refresh and check before you try again\./i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Abandon pending upload' }));
   expect(screen.getByText(/original may already exist/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Keep pending upload' }));
@@ -941,7 +941,7 @@ test('upload draft cannot be silently replaced or discarded', async () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Discard upload draft' }));
   fireEvent.click(
-    within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard draft' }),
+    within(screen.getByRole('dialog')).getByRole('button', { name: "Undo changes" }),
   );
   expect((screen.getByLabelText('Issuer (optional)') as HTMLInputElement).value).toBe('');
   expect((screen.getByRole('button', { name: 'Withdraw' }) as HTMLButtonElement).disabled).toBe(
@@ -1003,7 +1003,7 @@ test('evidence filters only loaded records and keeps lifecycle review locks visi
   expect((screen.getByRole('button', { name: 'Available' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
-  expect(screen.getByText(/previous document action was not confirmed/)).toBeTruthy();
+  expect(screen.getByText(/We could not confirm the last step\. Refresh and check before you try again\./i)).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
 });
 
@@ -1047,10 +1047,10 @@ test('C05 reviewed configuration shows Recorded Tier 3 signals honestly without 
 
   const signals = await screen.findByRole('heading', { name: 'Recorded Tier 3 signals' });
   const card = signals.closest('section')!;
-  expect(within(card).getByText('DRAFT')).toBeTruthy();
-  expect(within(card).getByText('Not verified')).toBeTruthy();
+  expect(within(card).getByText("Drafts")).toBeTruthy();
+  expect(within(card).getByText("No")).toBeTruthy();
   expect(within(card).getByText('Not separately recorded')).toBeTruthy();
-  expect(within(card).getByText('Not configured')).toBeTruthy();
+  expect(within(card).getByText("None")).toBeTruthy();
   expect(within(card).queryByText(/^Verified$/i)).toBeNull();
   expect(
     within(card).getByText(/do not establish Tier 3 eligibility/i),

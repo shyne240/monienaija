@@ -45,7 +45,7 @@ describe('Transactions replaces the legacy global trace and simulator navigation
   test('one history destination, no generic deposit/withdrawal navigation or fee simulation', async () => {
     const view = render(<App />);
     fireEvent.click(view.getByTestId('nav-transfers'));
-    expect(await view.findByText('No matching transactions')).toBeTruthy();
+    expect(await view.findByText("No transactions found")).toBeTruthy();
     expect(view.getByRole('heading', { name: 'Transactions' })).toBeTruthy();
     for (const key of ['cashIn', 'cashOut', 'cashToCashOps'])
       expect(view.queryByTestId(`nav-${key}`)).toBeNull();

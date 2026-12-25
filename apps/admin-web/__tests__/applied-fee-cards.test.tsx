@@ -36,7 +36,7 @@ it('distinguishes similar proposals by their terms without reading saved rules o
   });
   render(<CommercialApprovalInbox canApprove canWrite={false} currentPrincipalId="checker" />);
   fireEvent.click(screen.getByRole('button', { name: 'Applied fee rules' }));
-  const cards = await screen.findAllByRole('article', { name: 'Applied fee proposal' });
+  const cards = await screen.findAllByRole('article', { name: "Fee now in use" });
   expect(cards).toHaveLength(2);
   for (const row of [globalFee, namedFee]) {
     const card = within(
@@ -53,7 +53,7 @@ it('distinguishes similar proposals by their terms without reading saved rules o
       '2026-12-15 11:00 UTC',
     ])
       expect(card.getByText(label)).toBeTruthy();
-    expect(card.getByRole('link', { name: 'Open fee proposal' }).getAttribute('href')).toBe(
+    expect(card.getByRole('link', { name: "Open the request" }).getAttribute('href')).toBe(
       `#fee/proposal/${row.id}`,
     );
     expect(card.queryByText(row.id)).toBeNull();
@@ -67,7 +67,7 @@ it('distinguishes similar proposals by their terms without reading saved rules o
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(screen.queryByText('Demo MMO')).toBeNull();
   await screen.findByRole('alert');
-  expect(screen.queryByRole('link', { name: 'Open fee proposal' })).toBeNull();
+  expect(screen.queryByRole('link', { name: "Open the request" })).toBeNull();
 });
 
 it('distinguishes unauthorized or unrecorded labels and dates from true wildcard targets', () => {
@@ -116,11 +116,11 @@ it('P07 does not claim wildcard, version, date or link from malformed values', (
       }
     />,
   );
-  expect(screen.getByText('Applied · proposal version unavailable')).toBeTruthy();
+  expect(screen.getByText("In use")).toBeTruthy();
   expect(screen.getByText('Target could not be verified')).toBeTruthy();
   expect(screen.queryByText('All customer classes')).toBeNull();
-  expect(screen.getByText('Invalid schedule — check the stored value')).toBeTruthy();
-  expect(screen.getByText('Fee proposal link unavailable')).toBeTruthy();
+  expect(screen.getByText("The dates are not correct")).toBeTruthy();
+  expect(screen.getByText("The request cannot be opened")).toBeTruthy();
   expect(screen.getByText('Applied time could not be verified')).toBeTruthy();
   expect(screen.queryByText(/Invalid Date/)).toBeNull();
 });

@@ -204,9 +204,9 @@ test('drawer shows live readiness, previews withdrawn services, and submits the 
   });
   const preview = await screen.findByTestId('agent-class-impact-preview');
   expect(within(preview).getByTestId('agent-class-impact-losses').textContent).toContain(
-    'AGENT_FUNDING',
+    "Agent money",
   );
-  expect(within(preview).getByText(/Nothing was written/)).toBeTruthy();
+  expect(within(preview).getByText(/This only shows what would change\. Nothing is saved yet\./i)).toBeTruthy();
 
   fireEvent.change(screen.getByLabelText('Class change reason'), {
     target: { value: 'Outlet downgraded after review' },

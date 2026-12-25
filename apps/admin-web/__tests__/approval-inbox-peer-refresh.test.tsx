@@ -144,7 +144,7 @@ test('a failed background re-check keeps the last good counts and says they may 
 
   // The counts are not blanked out, but the screen no longer claims to be current.
   expect(counts()).toEqual({ pending: 1, approved: 0, decided: 0 });
-  expect(screen.getByText(/latest automatic re-check failed, counts may be stale/)).toBeTruthy();
+  expect(screen.getByText(/· could not refresh, so the numbers may be old/i)).toBeTruthy();
 });
 
 /**

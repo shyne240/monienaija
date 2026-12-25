@@ -74,16 +74,16 @@ test('uncertain assignment retains entry and blocks retry until a validated read
     limitProfileCode: 'NEW_PROFILE',
   });
   const section = await open();
-  fireEvent.change(within(section).getByLabelText('Agent limit profile code'), {
+  fireEvent.change(within(section).getByLabelText("Set of limits"), {
     target: { value: 'new_profile' },
   });
-  fireEvent.click(within(section).getByRole('button', { name: 'Assign limit profile' }));
+  fireEvent.click(within(section).getByRole('button', { name: "Give limits" }));
   await within(section).findByText(/Limit assignment outcome is unconfirmed/);
   expect(
-    (within(section).getByLabelText('Agent limit profile code') as HTMLInputElement).value,
+    (within(section).getByLabelText("Set of limits") as HTMLInputElement).value,
   ).toBe('new_profile');
   expect(
-    (within(section).getByRole('button', { name: 'Assign limit profile' }) as HTMLButtonElement)
+    (within(section).getByRole('button', { name: "Give limits" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
   expect(
@@ -96,9 +96,9 @@ test('uncertain assignment retains entry and blocks retry until a validated read
       : Promise.resolve([]),
   );
   fireEvent.click(within(section).getByRole('button', { name: 'Refresh agent limits' }));
-  await within(section).findByText(/Invalid or cross-Agent limit assignment page/);
+  await within(section).findByText(/This agent’s limits could not be read\./i);
   expect(
-    within(section).queryByRole('button', { name: 'I reviewed assignments and audit history' }),
+    within(section).queryByRole('button', { name: "I have checked" }),
   ).toBeNull();
   (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
     path.includes('/limit-assignments/agent/')
@@ -106,12 +106,12 @@ test('uncertain assignment retains entry and blocks retry until a validated read
       : Promise.resolve([]),
   );
   fireEvent.click(within(section).getByRole('button', { name: 'Load agent limits' }));
-  await within(section).findByRole('button', { name: 'I reviewed assignments and audit history' });
+  await within(section).findByRole('button', { name: "I have checked" });
   fireEvent.click(
-    within(section).getByRole('button', { name: 'I reviewed assignments and audit history' }),
+    within(section).getByRole('button', { name: "I have checked" }),
   );
   expect(
-    (within(section).getByRole('button', { name: 'Assign limit profile' }) as HTMLButtonElement)
+    (within(section).getByRole('button', { name: "Give limits" }) as HTMLButtonElement)
       .disabled,
   ).toBe(false);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
@@ -130,13 +130,13 @@ test('conflicted versioned toggle blocks repeat and requires a fresh read and ex
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
   fireEvent.click(within(section).getByRole('button', { name: 'Refresh agent limits' }));
-  await within(section).findByRole('button', { name: 'I reviewed assignments and audit history' });
+  await within(section).findByRole('button', { name: "I have checked" });
   expect(
     (within(section).getByRole('button', { name: 'Deactivate limit' }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
   fireEvent.click(
-    within(section).getByRole('button', { name: 'I reviewed assignments and audit history' }),
+    within(section).getByRole('button', { name: "I have checked" }),
   );
   expect(
     (within(section).getByRole('button', { name: 'Deactivate limit' }) as HTMLButtonElement)
@@ -148,14 +148,14 @@ test('conflicted versioned toggle blocks repeat and requires a fresh read and ex
 test('write-only Agent limit principal is not granted a read; uncertain assignment requires external review', async () => {
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   const section = await open(false);
-  fireEvent.change(within(section).getByLabelText('Agent limit profile code'), {
+  fireEvent.change(within(section).getByLabelText("Set of limits"), {
     target: { value: 'NEW_PROFILE' },
   });
-  fireEvent.click(within(section).getByRole('button', { name: 'Assign limit profile' }));
+  fireEvent.click(within(section).getByRole('button', { name: "Give limits" }));
   await within(section).findByText(/Limit assignment outcome is unconfirmed/);
-  expect(within(section).getByText(/This session cannot load assignments/)).toBeTruthy();
+  expect(within(section).getByText(/Your role cannot see limits already given\. Ask someone who can\./i)).toBeTruthy();
   expect(
-    (within(section).getByRole('button', { name: 'Assign limit profile' }) as HTMLButtonElement)
+    (within(section).getByRole('button', { name: "Give limits" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
   expect(
@@ -164,10 +164,10 @@ test('write-only Agent limit principal is not granted a read; uncertain assignme
     ),
   ).toBe(false);
   fireEvent.click(
-    within(section).getByRole('button', { name: 'I reviewed assignments and audit history' }),
+    within(section).getByRole('button', { name: "I have checked" }),
   );
   expect(
-    (within(section).getByRole('button', { name: 'Assign limit profile' }) as HTMLButtonElement)
+    (within(section).getByRole('button', { name: "Give limits" }) as HTMLButtonElement)
       .disabled,
   ).toBe(false);
 });
@@ -193,19 +193,19 @@ test('limit pagination distinguishes empty later pages and validates page metada
 test('limit draft warns before closing and can only be cleared explicitly', async () => {
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   const section = await open();
-  fireEvent.change(within(section).getByLabelText('Agent limit profile code'), {
+  fireEvent.change(within(section).getByLabelText("Set of limits"), {
     target: { value: 'NEW_PROFILE' },
   });
   fireEvent.click(within(section).getByRole('button', { name: 'Clear limit entry' }));
   expect(
-    (within(section).getByLabelText('Agent limit profile code') as HTMLInputElement).value,
+    (within(section).getByLabelText("Set of limits") as HTMLInputElement).value,
   ).toBe('NEW_PROFILE');
   fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   expect(screen.getByLabelText('Agent limit assignments')).toBeTruthy();
   confirm.mockReturnValue(true);
   fireEvent.click(within(section).getByRole('button', { name: 'Clear limit entry' }));
   expect(
-    (within(section).getByLabelText('Agent limit profile code') as HTMLInputElement).value,
+    (within(section).getByLabelText("Set of limits") as HTMLInputElement).value,
   ).toBe('');
   confirm.mockRestore();
 });
@@ -230,12 +230,12 @@ test('assignment workspace labels manual input and keeps catalogue selection con
   const section = await open();
   expect(within(section).getByRole('heading', { name: 'Agent limit assignments' })).toBeTruthy();
   expect(within(section).getByRole('region', { name: 'Agent assignment records' })).toBeTruthy();
-  const input = within(section).getByLabelText('Agent limit profile code') as HTMLInputElement;
+  const input = within(section).getByLabelText("Set of limits") as HTMLInputElement;
   expect(input.closest('label')?.textContent).toMatch(/Profile code \(required\)/);
   fireEvent.change(input, { target: { value: 'OTHER_PROFILE' } });
   fireEvent.click(within(section).getByRole('button', { name: 'Load limit catalog' }));
   const select = (await within(section).findByLabelText(
-    'Select catalog limit profile',
+    "Choose a set of limits",
   )) as HTMLSelectElement;
   expect(select.value).toBe('');
   expect(input.value).toBe('OTHER_PROFILE');
@@ -274,25 +274,25 @@ test('catalogue navigation preserves the entered code and exposes page boundarie
   const section = await open();
   fireEvent.click(within(section).getByRole('button', { name: 'Load limit catalog' }));
   await within(section).findByText(/Catalogue page 1/);
-  fireEvent.change(within(section).getByLabelText('Select catalog limit profile'), {
+  fireEvent.change(within(section).getByLabelText("Choose a set of limits"), {
     target: { value: 'FIRST' },
   });
-  fireEvent.click(within(section).getByRole('button', { name: 'Next catalogue page' }));
+  fireEvent.click(within(section).getByRole('button', { name: "Next page" }));
   await within(section).findByText(/Catalogue page 2/);
   expect(
-    (within(section).getByLabelText('Agent limit profile code') as HTMLInputElement).value,
+    (within(section).getByLabelText("Set of limits") as HTMLInputElement).value,
   ).toBe('FIRST');
   expect(
-    (within(section).getByLabelText('Select catalog limit profile') as HTMLSelectElement).value,
+    (within(section).getByLabelText("Choose a set of limits") as HTMLSelectElement).value,
   ).toBe('');
   expect(
-    (within(section).getByRole('button', { name: 'Next catalogue page' }) as HTMLButtonElement)
+    (within(section).getByRole('button', { name: "Next page" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
-  fireEvent.click(within(section).getByRole('button', { name: 'Previous catalogue page' }));
+  fireEvent.click(within(section).getByRole('button', { name: "Previous page" }));
   await within(section).findByText(/Catalogue page 1/);
   expect(
-    (within(section).getByLabelText('Select catalog limit profile') as HTMLSelectElement).value,
+    (within(section).getByLabelText("Choose a set of limits") as HTMLSelectElement).value,
   ).toBe('FIRST');
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -316,8 +316,8 @@ test('invalid catalogue page is an error, not an empty catalogue', async () => {
   );
   const section = await open();
   fireEvent.click(within(section).getByRole('button', { name: 'Load limit catalog' }));
-  expect(await within(section).findByText('Invalid limit catalogue page.')).toBeTruthy();
-  expect(within(section).queryByText(/Catalogue page/)).toBeNull();
+  expect(await within(section).findByText("The limits could not be read.")).toBeTruthy();
+  expect(within(section).queryByText(/Page/i)).toBeNull();
 });
 
 test('late catalogue response from another Agent cannot replace the current workspace', async () => {

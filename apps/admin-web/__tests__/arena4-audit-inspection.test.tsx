@@ -122,17 +122,17 @@ test('sends actor, action, resource, outcome, institution and bounded time filte
   await screen.findByText('role.assignment.approved');
 
   fireEvent.change(screen.getByLabelText('Actor'), { target: { value: 'workforce-principal-a' } });
-  fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'role.assignment' } });
-  fireEvent.change(screen.getByLabelText('Resource type'), {
+  fireEvent.change(screen.getByLabelText("Event code"), { target: { value: 'role.assignment' } });
+  fireEvent.change(screen.getByLabelText("Record type code"), {
     target: { value: 'authorization_decision' },
   });
-  fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'DENIED' } });
+  fireEvent.change(screen.getByLabelText("Result"), { target: { value: 'DENIED' } });
   fireEvent.change(screen.getByLabelText('institution'), {
     target: { value: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
   });
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-21T00:00' } });
   fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-22T00:00' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Search audit records' }));
+  fireEvent.click(screen.getByRole('button', { name: "Search" }));
 
   const calls = (ApiClient.get as jest.Mock).mock.calls.map((call) => String(call[0]));
   const search = calls.filter((path) => path.startsWith('/internal/audit/inspection?')).pop() ?? '';
@@ -165,6 +165,6 @@ test('an excluded or absent record does not reveal whether it exists', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
   const alert = await screen.findByRole('alert');
-  expect(alert.textContent).toContain('Record not found or excluded from this read surface.');
+  expect(alert.textContent).toContain("Not found, or your role cannot see it.");
   expect(screen.queryByText('Approvals')).toBeNull();
 });

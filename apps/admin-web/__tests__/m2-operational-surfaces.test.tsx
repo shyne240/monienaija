@@ -101,7 +101,7 @@ test('KYC and compliance failures are not shown as successful empty searches', a
   (ApiClient.get as jest.Mock).mockRejectedValue(new Error('Lookup unavailable'));
   const view = render(<ComplianceScreen initialCustomerId="synthetic" mode="kyc" />);
   expect(await screen.findByText('Lookup unavailable')).toBeTruthy();
-  expect(screen.queryByText(/No KYC assessment found/)).toBeNull();
+  expect(screen.queryByText(/This customer has not been checked yet\./i)).toBeNull();
   view.unmount();
   render(<ComplianceScreen initialCustomerId="synthetic" mode="cases" />);
   expect(await screen.findByText('Lookup unavailable')).toBeTruthy();
@@ -113,14 +113,14 @@ test('fraud search distinguishes an empty response from an error', async () => {
     .mockRejectedValueOnce(new Error('Fraud service unavailable'))
     .mockResolvedValueOnce([]);
   render(<RiskFraudScreen />);
-  fireEvent.change(screen.getByLabelText('Customer UUID'), {
+  fireEvent.change(screen.getByLabelText("customer"), {
     target: { value: '11111111-1111-4111-8111-111111111111' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
   expect(await screen.findByText('Fraud service unavailable')).toBeTruthy();
-  expect(screen.queryByText(/No FRAUD cases/)).toBeNull();
+  expect(screen.queryByText(/No fraud cases for this customer\./i)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
-  await waitFor(() => expect(screen.getByText(/No FRAUD cases/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/No fraud cases for this customer\./i)).toBeTruthy());
 });
 
 test('financial displays preserve large NGN amounts and non-NGN minor units', () => {
