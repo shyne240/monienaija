@@ -78,7 +78,7 @@ test('redesigned activity cards preserve exact amount, status and reference; emp
   expect(
     await screen.findByText("No transactions on this page."),
   ).toBeTruthy();
-  expect(screen.getByText(/beyond last page/)).toBeTruthy();
+  expect(screen.getByText(/\(past the last page\)/i)).toBeTruthy();
   fireEvent.click(
     within(screen.getByTestId('agent-unified-history-pager')).getByRole('button', {
       name: 'Previous',

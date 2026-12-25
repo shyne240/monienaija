@@ -46,7 +46,7 @@ test('history response from a prior Agent does not appear for the newly selected
   ).toBe(true);
   view.rerender(<AgentUnifiedHistoryPanel agentId="new" canViewAgent canViewTransactions loadTransactions={load} />);
   fireEvent.click(screen.getByRole('button', { name: "Show transactions" }));
-  expect(await screen.findByText('No unified Agent history entries found.')).toBeTruthy();
+  expect(await screen.findByText("No transactions.")).toBeTruthy();
   await act(async () => {
     previous.resolve({ ...empty, pagination: { ...empty.pagination, total: 42 } });
     await previous.promise;
@@ -289,7 +289,7 @@ test('late financial position from another Agent never replaces the selected Age
   const views = screen.getAllByRole('button', { name: 'Open Agent' });
   fireEvent.click(views[0]);
   if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: "All agents" }));
-  if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   expect((await screen.findAllByText('USD 12,345 minor units')).length).toBeGreaterThan(0);
   await act(async () => {
@@ -450,7 +450,7 @@ test('late Agent reclassification completion does not change the new Agent works
     await old.promise;
   });
   expect(screen.queryByText('Agent class updated.')).toBeNull();
-  expect((screen.getByLabelText('Class change reason') as HTMLInputElement).value).toBe('');
+  expect((screen.getByLabelText("Reason for the change") as HTMLInputElement).value).toBe('');
 });
 
 test('read-only Agent detail keeps permitted reads and hides lifecycle and credential writes', async () => {
@@ -781,7 +781,7 @@ test('Agent detail drawer closes with Back to directory and restores focus witho
   fireEvent.click(trigger);
   expect(screen.getByRole('region', { name: "An agent" })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: "All agents" }));
-  expect(screen.queryByRole('region', { name: 'Agent workspace' })).toBeNull();
+  expect(screen.queryByRole('region', { name: "Agent" })).toBeNull();
   // The directory row that opened the record is unmounted on return, so focus moves to the directory heading.
   expect(document.activeElement).toBe(document.getElementById('agent-directory'));
   expect(ApiClient.post).not.toHaveBeenCalled();

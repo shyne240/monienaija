@@ -914,7 +914,7 @@ describe('V1-MENU-VISIBILITY-11-ROLES — implemented routes for all catalogue r
       fireEvent.click(managerViewButton);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(manager.getByText('Suspend')).toBeTruthy();
+    expect(manager.getByText("Block")).toBeTruthy();
     expect(manager.getByText('Terminate')).toBeTruthy();
     expect(manager.getByText('Reactivate')).toBeTruthy();
     expect(manager.getByText('Activate')).toBeTruthy();

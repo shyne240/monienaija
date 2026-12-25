@@ -236,7 +236,7 @@ describe('CustomerPersonalInformationPanel', () => {
     fireEvent.click(view.getByRole('button', { name: "Leave" }));
 
     const identityHeading = await view.findByRole('heading', {
-      name: 'Supported identity metadata',
+      name: "ID documents",
     });
     const identityCard = identityHeading.closest('article') as HTMLElement;
     fireEvent.click(within(identityCard).getByRole('button', { name: 'Add document' }));
@@ -322,7 +322,7 @@ describe('CustomerPersonalInformationPanel', () => {
     );
 
     const refreshedAddressCard = (
-      await view.findByRole('heading', { name: 'Residential and mailing addresses' })
+      await view.findByRole('heading', { name: "Addresses" })
     ).closest('article') as HTMLElement;
     const readsAfterProfile = (ApiClient.get as jest.Mock).mock.calls.length;
     fireEvent.click(within(refreshedAddressCard).getByRole('button', { name: 'Edit' }));
@@ -487,7 +487,7 @@ describe('CustomerPersonalInformationPanel', () => {
 
     fireEvent.click(within(refreshedIdentityCard).getByRole('button', { name: 'Add document' }));
     fireEvent.change(view.getByLabelText(/Document number/), { target: { value: '00000000004' } });
-    fireEvent.click(view.getByRole('button', { name: 'Save identity details' }));
+    fireEvent.click(view.getByRole('button', { name: "Save" }));
     expect(await view.findByText('••••••0004')).toBeTruthy();
     expect(documents).toHaveLength(3);
     const finalIdentityCard = (
@@ -654,7 +654,7 @@ describe('CustomerPersonalInformationPanel', () => {
     expect((view.getByRole('button', { name: "Save" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    fireEvent.click(view.getByRole('button', { name: 'Refresh personal records for review' }));
+    fireEvent.click(view.getByRole('button', { name: "Refresh the details" }));
     fireEvent.click(
       await view.findByRole('button', { name: 'I reviewed the records; discard draft and unlock' }),
     );
@@ -1142,7 +1142,7 @@ describe('personal information draft and outcome safety', () => {
         ? Promise.resolve({ ...profileInitial, customerId: 'another-customer' })
         : old(path),
     );
-    fireEvent.click(view.getByRole('button', { name: 'Refresh personal records for review' }));
+    fireEvent.click(view.getByRole('button', { name: "Refresh the details" }));
     await view.findByText(/Review remains locked/);
     expect(
       view.queryByRole('button', { name: 'I reviewed the records; discard draft and unlock' }),
@@ -1163,7 +1163,7 @@ describe('personal information draft and outcome safety', () => {
     expect((view.getByRole('button', { name: "Confirm phone" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
+    fireEvent.click(view.getByRole('button', { name: "Confirm phone" }));
     expect(ApiClient.post).toHaveBeenCalledTimes(1);
     fireEvent.click(view.getByRole('button', { name: 'Refresh personal records for review' }));
     await view.findByRole('button', { name: 'I reviewed the records; discard draft and unlock' });

@@ -497,7 +497,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     const panel = await view.findByRole('region', { name: "Saved" });
     expect(panel.textContent).toMatch(/Changed item\s*Account lifecycle: ACTIVE → SUSPENDED/);
     expect(panel.textContent).toMatch(/When/i);
-    expect(panel.textContent).toMatch(/Actor/);
+    expect(panel.textContent).toMatch(/Who/i);
     fireEvent.click(within(panel).getByRole('button', { name: 'Refresh and verify' }));
     expect(await within(panel).findByText(/Reopened record shows SUSPENDED/)).toBeTruthy();
   });
@@ -1434,7 +1434,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     // workflow tasks while the review below counted readiness requirements, so two correct numbers
     // read as a contradiction.
     const card = detail.closest('article') as HTMLElement;
-    expect(card.textContent).toMatch(/outstanding onboarding task/);
+    expect(card.textContent).toMatch(/thing left to do/i);
     expect(card.textContent).not.toMatch(/outstanding staff step/);
     // On an ACTIVE customer activation is done, so the readiness half must not claim a staff blocker.
     expect(card.textContent).toMatch(/Our part is done\. The customer makes their own password and wallet in the app\./i);

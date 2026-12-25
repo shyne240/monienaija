@@ -328,7 +328,7 @@ test('a late class projection for the previous Agent never lands in the new draw
   if (screen.queryByRole('button', { name: "All agents" }))
     fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   if (screen.queryByRole('button', { name: "All agents" }))
-    fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+    fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
 
   const panel = await screen.findByTestId('agent-class-readiness');

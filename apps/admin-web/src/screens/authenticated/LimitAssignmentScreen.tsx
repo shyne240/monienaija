@@ -1,6 +1,7 @@
 import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import { shortReference } from '../../utils/short-reference';
+import { CodeSelect } from '../../components/CodeSelect';
 import { plainWords } from '../../utils/plain-words';
 import './limit-assignment.css';
 import React, { useEffect, useId, useRef, useState } from 'react';
@@ -46,28 +47,38 @@ interface AgentClassSummaryOption {
   isActive?: boolean;
 }
 
+/** Who a set of limits was given to, in words. */
+function limitHolder(row: {
+  subjectType?: string;
+  subjectId?: string | null;
+  segmentCode?: string | null;
+}): string {
+  if (row.subjectType === 'GLOBAL') return 'Every customer';
+  if (row.segmentCode) return `${plainWords(row.segmentCode)} customers`;
+  return `${plainWords(row.subjectType)} ${shortReference(row.subjectId) || 'not recorded'}`;
+}
 const PAGE_SIZE = 20;
 const USAGE_COLUMNS: StructuredColumn[] = [
-  { key: 'principalType', label: 'Principal' },
-  { key: 'principalId', label: 'Staff number' },
-  { key: 'limitProfileCode', label: 'Profile' },
-  { key: 'product', label: 'Product' },
-  { key: 'dimension', label: 'Dimension' },
+  { key: 'principalType', label: 'Who' },
+  { key: 'principalId', label: 'Their number' },
+  { key: 'limitProfileCode', label: 'Set of limits' },
+  { key: 'product', label: 'Service' },
+  { key: 'dimension', label: 'Kind of limit' },
   { key: 'currency', label: 'Currency' },
   { key: 'usedAmountMinor', label: 'Used' },
   { key: 'reservedAmountMinor', label: 'On hold' },
-  { key: 'usedCount', label: 'Used count' },
-  { key: 'reservedCount', label: 'Reserved count' },
+  { key: 'usedCount', label: 'Times used' },
+  { key: 'reservedCount', label: 'Times on hold' },
 ];
 const RESERVATION_COLUMNS: StructuredColumn[] = [
   { key: 'status', label: 'Status' },
-  { key: 'principalType', label: 'Principal' },
-  { key: 'principalId', label: 'Staff number' },
-  { key: 'limitProfileCode', label: 'Profile' },
-  { key: 'product', label: 'Product' },
+  { key: 'principalType', label: 'Who' },
+  { key: 'principalId', label: 'Their number' },
+  { key: 'limitProfileCode', label: 'Set of limits' },
+  { key: 'product', label: 'Service' },
   { key: 'amountMinor', label: 'Amount' },
   { key: 'currency', label: 'Currency' },
-  { key: 'reservedAt', label: 'Reserved at' },
+  { key: 'reservedAt', label: 'On hold since' },
   { key: 'ageSeconds', label: 'Age (seconds)' },
   { key: 'stale', label: 'Old' },
 ];
@@ -629,7 +640,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
     }
     const normalizedCode = classProfileCode.trim().toUpperCase();
     if (!/^[A-Z0-9_]{3,80}$/.test(normalizedCode)) {
-      setClassResultErr('Profile code must be 3–80 uppercase letters, digits, or underscores.');
+      setClassResultErr('Choose a set of limits first.');
       return;
     }
     const subjectId = agentClassId.trim();
@@ -687,7 +698,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
     setPolicyResultErr('');
     const normalizedCode = policyProfileCode.trim().toUpperCase();
     if (!/^[A-Z0-9_]{3,80}$/.test(normalizedCode)) {
-      setPolicyResultErr('Profile code must be 3–80 uppercase letters, digits, or underscores.');
+      setPolicyResultErr('Choose a set of limits first.');
       return;
     }
     const subjectId = policySubjectType === 'CUSTOMER' ? policyCustomerId.trim() : null;
@@ -701,7 +712,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       policySubjectType === 'SEGMENT' &&
       (!segmentCode || !/^[A-Z0-9_]{3,80}$/.test(segmentCode))
     ) {
-      setPolicyResultErr('Segment / customer class code must match ^[A-Z0-9_]{3,80}$.');
+      setPolicyResultErr('Choose a customer class first.');
       return;
     }
     const parsedPrecedence = policyPrecedence.trim()
@@ -723,8 +734,10 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       if (subjectId) payload.subjectId = subjectId;
       if (segmentCode) payload.segmentCode = segmentCode;
       if (parsedPrecedence !== undefined) payload.precedence = parsedPrecedence;
-      if (policyEffectiveFrom.trim()) payload.effectiveFrom = policyEffectiveFrom.trim();
-      if (policyEffectiveTo.trim()) payload.effectiveTo = policyEffectiveTo.trim();
+      if (policyEffectiveFrom.trim())
+        payload.effectiveFrom = `${policyEffectiveFrom.trim()}T00:00:00+01:00`;
+      if (policyEffectiveTo.trim())
+        payload.effectiveTo = `${policyEffectiveTo.trim()}T23:59:59+01:00`;
 
       const receipt = await ApiClient.post('/internal/limit-assignments', payload);
       if (generation !== generations.current.policyAssign) return;
@@ -736,11 +749,11 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         throw new Error('We could not confirm it. Refresh and check.');
       const targetDesc =
         policySubjectType === 'CUSTOMER'
-          ? `Customer ${subjectId}`
+          ? `customer ${shortReference(subjectId)}`
           : policySubjectType === 'SEGMENT'
-            ? `Segment ${segmentCode}`
-            : 'Global';
-      setPolicyResult(`Assigned profile ${plainWords(normalizedCode)} to ${targetDesc}`);
+            ? `${plainWords(segmentCode)} customers`
+            : 'every customer';
+      setPolicyResult(`${plainWords(normalizedCode)} now applies to ${targetDesc}.`);
       setPolicyCustomerId('');
       setPolicySegmentCode('');
       setPolicyProfileCode('');
@@ -814,17 +827,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         receipt.version !== assignment.version + 1
       )
         throw new Error('We could not confirm the change. Refresh and check.');
-      const label =
-        assignment.subjectType === 'AGENT_CLASS'
-          ? 'Agent Class'
-          : assignment.subjectType === 'CUSTOMER'
-            ? 'Customer'
-            : assignment.subjectType === 'SEGMENT'
-              ? 'Segment'
-              : assignment.subjectType === 'GLOBAL'
-                ? 'Global'
-                : 'Agent';
-      const msg = `${label} limit assignment ${assignment.limitProfileCode} ${assignment.isActive ? 'deactivated' : 'activated'}.`;
+      const msg = `${plainWords(assignment.limitProfileCode)} ${assignment.isActive ? 'no longer applies to' : 'now applies to'}: ${limitHolder(assignment)}.`;
       setToggleMessage(msg);
       if (canReadAssignments && assignmentReadGeneration === generations.current.assignments) {
         void fetchAssignments();
@@ -924,10 +927,8 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
 
       {!canReadAssignments ? (
         <div style={diagnosticNotice} role="note" data-testid="limit-view-required-notice">
-          To see limits already given, your role needs <code>see limits</code> (for{' '}
-          <code>GET /internal/limit-assignments</code>). Your role does not have{' '}
-          <code>see limits</code>, so read queries are not issued.
-          {!initialCustomerId && ' Authorized assignment actions remain available below.'}
+          Your role cannot see the limits already given.
+          {!initialCustomerId && ' You can still give limits below.'}
         </div>
       ) : (
         <section
@@ -1068,11 +1069,10 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
               <table className="mn-data-table limit-redesign__table" style={table}>
                 <thead>
                   <tr>
-                    <th>Subject</th>
-                    <th>Profile</th>
+                    <th>Who</th>
+                    <th>Set of limits</th>
                     <th>Active</th>
-                    <th>Version</th>
-                    <th>In use</th>
+                    <th>Since</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -1086,15 +1086,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                         canModifyLimits);
                     return (
                       <tr key={assignment.id}>
-                        <td>
-                          {assignment.subjectType === 'GLOBAL'
-                            ? 'Every customer'
-                            : `${plainWords(assignment.subjectType)}: ${
-                                assignment.segmentCode
-                                  ? plainWords(assignment.segmentCode)
-                                  : shortReference(assignment.subjectId) || 'not recorded'
-                              }`}
-                        </td>
+                        <td>{limitHolder(assignment)}</td>
                         <td>
                           {assignment.limitProfileCode
                             ? plainWords(assignment.limitProfileCode)
@@ -1104,11 +1096,6 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                           <span style={badge(assignment.isActive ? 'ACTIVE' : 'INACTIVE')}>
                             {assignment.isActive ? 'In use' : 'Not in use'}
                           </span>
-                        </td>
-                        <td>
-                          {Number.isSafeInteger(assignment.version) && assignment.version > 0
-                            ? assignment.version
-                            : 'Unavailable'}
                         </td>
                         <td>
                           {assignment.effectiveFrom ? lagosDateTime(assignment.effectiveFrom) : '-'}
@@ -1160,8 +1147,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
           {assignmentsSearched && assignmentPage && (
             <div className="mn-limit-assignment__pager" aria-label="Assignment pagination">
               <span>
-                {assignmentPage.total} assignment{assignmentPage.total === 1 ? '' : 's'} · Page{' '}
-                {assignmentPage.page}
+                {assignmentPage.total} given out · Page {assignmentPage.page}
                 {assignmentPage.totalPages > 0
                   ? ` of ${assignmentPage.totalPages}`
                   : ' (no results)'}
@@ -1237,7 +1223,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     style={btn}
                     disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
                   >
-                    {assignBusy ? 'Assigning…' : 'Assign'}
+                    {assignBusy ? 'Saving…' : 'Assign'}
                   </button>
                 </form>
                 {result && (
@@ -1280,7 +1266,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     style={btn}
                     disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
                   >
-                    {classAssignBusy ? 'Assigning…' : 'Assign to class'}
+                    {classAssignBusy ? 'Saving…' : 'Give these limits'}
                   </button>
                 </form>
                 {classResult && (
@@ -1328,16 +1314,13 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     />
                   )}
                   {policySubjectType === 'SEGMENT' && (
-                    <label>
-                      Customer class
-                      <input
-                        aria-label="Segment code"
-                        disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
-                        value={policySegmentCode}
-                        onChange={(event) => setPolicySegmentCode(event.target.value)}
-                        placeholder="e.g. STANDARD, PREMIUM, BUSINESS"
-                      />
-                    </label>
+                    <CodeSelect
+                      kind="customerClass"
+                      label="Customer class"
+                      emptyLabel="Choose a class"
+                      value={policySegmentCode}
+                      onChange={setPolicySegmentCode}
+                    />
                   )}
                   <RecordPicker
                     kind="limitProfile"
@@ -1363,7 +1346,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                       disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
                       value={policyEffectiveFrom}
                       onChange={(event) => setPolicyEffectiveFrom(event.target.value)}
-                      placeholder="2026-01-01T00:00:00Z"
+                      type="date"
                     />
                   </label>
                   <label>
@@ -1373,7 +1356,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                       disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
                       value={policyEffectiveTo}
                       onChange={(event) => setPolicyEffectiveTo(event.target.value)}
-                      placeholder="Open-ended when blank"
+                      type="date"
                     />
                   </label>
                   <button
@@ -1381,7 +1364,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     style={btn}
                     disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
                   >
-                    {policyAssignBusy ? 'Assigning…' : 'Assign policy profile'}
+                    {policyAssignBusy ? 'Saving…' : 'Give these limits'}
                   </button>
                 </form>
                 {policyResult && (
@@ -1425,7 +1408,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                 }}
                 style={filterGrid}
               >
-                {textFilter('Profile code', usageFilters.limitProfileCode, (value) =>
+                {textFilter('Set of limits', usageFilters.limitProfileCode, (value) =>
                   setUsageFilters((current) => ({ ...current, limitProfileCode: value })),
                 )}
                 {textFilter(
@@ -1570,7 +1553,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     <option value="true">Only old ones</option>
                   </select>
                 </label>
-                {textFilter('Profile code', reservationFilters.limitProfileCode, (value) =>
+                {textFilter('Set of limits', reservationFilters.limitProfileCode, (value) =>
                   setReservationFilters((current) => ({ ...current, limitProfileCode: value })),
                 )}
                 {textFilter(
@@ -1681,7 +1664,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         >
           <header>
             <div>
-              <h2>{selectedAssignment.limitProfileCode}</h2>
+              <h2>{plainWords(selectedAssignment.limitProfileCode)}</h2>
             </div>
             <button
               type="button"
@@ -1695,25 +1678,11 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
             <p>Who this limit was given to, and when.</p>
             <dl>
               <dt>Number</dt>
-              <dd>{selectedAssignment.id}</dd>
+              <dd>{shortReference(selectedAssignment.id)}</dd>
               <dt>Given to</dt>
-              <dd>{selectedAssignment.subjectType}</dd>
-              <dt>Subject</dt>
-              <dd>
-                {typeof selectedAssignment.subjectId === 'string'
-                  ? selectedAssignment.subjectId
-                  : typeof selectedAssignment.segmentCode === 'string'
-                    ? selectedAssignment.segmentCode
-                    : 'Not recorded'}
-              </dd>
+              <dd>{limitHolder(selectedAssignment)}</dd>
               <dt>State</dt>
-              <dd>{selectedAssignment.isActive ? 'ACTIVE' : 'INACTIVE'}</dd>
-              <dt>Version</dt>
-              <dd>
-                {Number.isSafeInteger(selectedAssignment.version) && selectedAssignment.version > 0
-                  ? selectedAssignment.version
-                  : 'Unavailable'}
-              </dd>
+              <dd>{selectedAssignment.isActive ? 'In use' : 'Not in use'}</dd>
               <dt>Starts</dt>
               <dd>
                 {typeof selectedAssignment.effectiveFrom === 'string' &&

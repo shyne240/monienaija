@@ -783,7 +783,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         </p>
         {tierDefaultsError ? (
           <ErrorState
-            title="Tier defaults could not be loaded"
+            title="The starting classes could not be loaded"
             description={tierDefaultsError}
             onRetry={() => void load().catch(() => undefined)}
           />
@@ -794,7 +794,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
               description="No starting class has been chosen."
             />
           ) : (
-            <LoadingState label="Loading tier defaults…" />
+            <LoadingState label="Loading…" />
           )
         ) : (
           <>

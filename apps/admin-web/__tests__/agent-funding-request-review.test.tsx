@@ -34,7 +34,7 @@ test('G16 zero amount and missing reason are validation, and nothing is submitte
   expect(screen.getByLabelText("Amount in naira").getAttribute('aria-invalid')).toBe(
     'true',
   );
-  expect(screen.getByLabelText('Funding reason').getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByLabelText("Reason").getAttribute('aria-invalid')).toBe('true');
   expect(props.onSubmit).not.toHaveBeenCalled();
 });
 

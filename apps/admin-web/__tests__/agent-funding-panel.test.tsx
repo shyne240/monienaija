@@ -25,7 +25,7 @@ function submitThroughReview(view: ReturnType<typeof render>) {
   fireEvent.click(view.getByRole('button', { name: "Check your request" }));
   const boxes = view.getAllByRole('checkbox');
   boxes.forEach((box) => fireEvent.click(box));
-  fireEvent.click(view.getByRole('button', { name: 'Submit for independent approval' }));
+  fireEvent.click(view.getByRole('button', { name: "Send for approval" }));
 }
 
 const REQUEST_ID = 'request-1';

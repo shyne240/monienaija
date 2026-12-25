@@ -49,7 +49,7 @@ beforeEach(() => {
 test('shows class and history without edit controls for a viewer', async () => {
   render(<CustomerClassAssignmentPanel customerId="one" canManage={false} />);
   expect(await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' })).toBeTruthy();
-  fireEvent.click(screen.getByText('Assignment history'));
+  fireEvent.click(screen.getByText("Earlier classes"));
   expect(screen.getByText(/Initial assignment/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Assign class' })).toBeNull();
 });
@@ -61,7 +61,7 @@ test('submits the visible assignment version and requires refresh after conflict
   expect(screen.queryByRole('option', { name: 'Unavailable (NOT_READY)' })).toBeNull();
   fireEvent.change(screen.getByLabelText(/Class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
+  fireEvent.click(screen.getByRole('button', { name: "Change class" }));
   await screen.findByRole('alert');
   expect(ApiClient.post).toHaveBeenCalledWith('/internal/customers/one/class', {
     classCode: 'PREMIUM',
@@ -85,7 +85,7 @@ test('late assignment response cannot overwrite the next customer', async () => 
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   fireEvent.change(screen.getByLabelText(/Class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
+  fireEvent.click(screen.getByRole('button', { name: "Change class" }));
   view.rerender(<CustomerClassAssignmentPanel customerId="two" canManage />);
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   const callsBefore = (ApiClient.get as jest.Mock).mock.calls.length;
@@ -120,7 +120,7 @@ test('a tier-default class is named as the effective class, not reported as unre
   expect(await screen.findByText('Currently: Standard (STANDARD) — tier default')).toBeTruthy();
   expect(screen.queryByText(/This customer has no class now/i)).toBeNull();
   // Both facts: it comes from the tier default, and nobody assigned it explicitly.
-  expect(screen.getByText(/Applied automatically from the approved tier default\. Staff have not changed it\./i)).toBeTruthy();
+  expect(screen.getByText(/Given automatically by their KYC level\. Staff have not changed it\./i)).toBeTruthy();
   // The operator must be able to tell that nothing is expected of them here — and that this
   // promise is about the class only, never about eligibility, activation or limits.
   expect(screen.getByText(/Nothing to do\. Their KYC level already gives them a class\. Change it only if they need a different one\./i)).toBeTruthy();
@@ -177,7 +177,7 @@ test('a successful switch tells the workspace to reload the panels that resolve 
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   fireEvent.change(screen.getByLabelText(/Class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
+  fireEvent.click(screen.getByRole('button', { name: "Change class" }));
   await waitFor(() => expect(onClassChanged).toHaveBeenCalledTimes(1));
 });
 
@@ -190,7 +190,7 @@ test('a refused switch does not claim the class changed', async () => {
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   fireEvent.change(screen.getByLabelText(/Class/i), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
+  fireEvent.click(screen.getByRole('button', { name: "Change class" }));
   await screen.findByRole('alert');
   expect(onClassChanged).not.toHaveBeenCalled();
 });
@@ -251,7 +251,7 @@ test('C16 malformed catalogue or history is an error with reload, never an empty
   expect(screen.queryByRole('button', { name: 'Assign class' })).toBeNull();
   malformed = false;
   fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
-  expect(await screen.findByRole('button', { name: 'Assign class' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: "Change class" })).toBeTruthy();
 });
 
 test('C16 a denied class read is denied, not a generic failure with retry', async () => {
@@ -267,7 +267,7 @@ test('C16 a denied class read is denied, not a generic failure with retry', asyn
 test('C16 submitting without a target or reason is validation and sends no write', async () => {
   render(<CustomerClassAssignmentPanel customerId="one" canManage />);
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
+  fireEvent.click(screen.getByRole('button', { name: "Change class" }));
   expect(await screen.findByText(/Select a target class/)).toBeTruthy();
   expect(screen.getByText(/reason of at least 3 characters/)).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();

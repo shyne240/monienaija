@@ -45,7 +45,7 @@ test('G26 a preview for another Agent or class is not shown and cannot be submit
   });
   expect(screen.queryByTestId('agent-class-impact-preview')).toBeNull();
   expect(screen.getByText(/This is for a different agent or class, so it is not shown\./i)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Reclassify Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Change class" }));
   expect(onReclassify).not.toHaveBeenCalled();
 });
 
@@ -66,7 +66,7 @@ test('G26 a failed impact preview blocks submission instead of bypassing acknowl
     target: { value: 'Move to premium' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Change class" }));
-  expect(screen.getByText(/could not be verified/)).toBeTruthy();
+  expect(screen.getByText(/We could not check what would change\./i)).toBeTruthy();
   expect(onReclassify).not.toHaveBeenCalled();
 });
 
@@ -111,7 +111,7 @@ test('G27 a returned write is not saved until the reopened record confirms the c
     target: { value: 'Move to premium' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Change class" }));
-  expect(await screen.findByText('Agent class change submitted')).toBeTruthy();
+  expect(await screen.findByText("Sent")).toBeTruthy();
   expect(screen.queryByText('Agent class updated.')).toBeNull();
   expect(screen.getByText(/We could not confirm the new class yet\. Open the agent again to check\./i)).toBeTruthy();
 
