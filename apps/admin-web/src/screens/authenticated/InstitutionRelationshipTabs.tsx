@@ -1,8 +1,9 @@
+import { CustomerByPhone } from '../../components/CustomerByPhone';
 import { PersonName } from '../../components/PersonName';
 import { ApprovedRequestPicker } from '../../components/ApprovedRequestPicker';
 import { RecordPicker } from '../../components/RecordPicker';
 import { formatFinancialAmount } from '../../utils/financial-display';
-import { shortReference } from '../../utils/short-reference';
+import { newSixDigitNumber, shortReference } from '../../utils/short-reference';
 import { plainWords } from '../../utils/plain-words';
 import { RecordNumber } from '../../components/RecordNumber';
 import React, { useEffect, useState } from 'react';
@@ -1017,13 +1018,18 @@ export const InstitutionEnrolmentsTab: React.FC<{
     setNotice(null);
     let payload;
     try {
-      payload = enrolmentPayload(form);
+      // A customer already linked here keeps the number of that link; a new link gets its own.
+      const known = (enrolments.data ?? []).find((row) => row.customerId === form.customerId);
+      payload = enrolmentPayload({
+        ...form,
+        reference: known?.reference ?? newSixDigitNumber(),
+      });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Fill in the whole form.');
       return;
     }
     if (!payload.customerId || !payload.reference) {
-      setError('Enter the customer and a reference.');
+      setError('Find the customer first.');
       return;
     }
     if (payload.statusReason.length < 10) {
@@ -1276,24 +1282,11 @@ export const InstitutionEnrolmentsTab: React.FC<{
               void submitRequest();
             }}
           >
-            <RecordPicker
-              kind="customer"
-              label="Customer"
-              id="inst-enrol-customer"
+            <CustomerByPhone
+              institutionId={institution.id}
               value={form.customerId}
-              onChange={(id) => setForm({ ...form, customerId: id })}
-              required
+              onChange={(id) => setForm((current) => ({ ...current, customerId: id }))}
             />
-            <Field label="Number" htmlFor="inst-enrol-reference" hint="3 to 80 letters or numbers.">
-              <input
-                id="inst-enrol-reference"
-                className="mn-input"
-                value={form.reference}
-                maxLength={80}
-                onChange={(event) => setForm({ ...form, reference: event.target.value })}
-                required
-              />
-            </Field>
             <Field label="What should happen" htmlFor="inst-enrol-status">
               <select
                 id="inst-enrol-status"
@@ -1543,9 +1536,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
             </div>
           ) : null}
         </section>
-      ) : (
-        <p className="mn-inst__hint">To ask for this your role needs</p>
-      )}
+      ) : null}
 
       {canCrossRead ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-enrolment-lookup">
@@ -1647,6 +1638,14 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
     () => InstitutionAdminApi.listAttributions(institution.id),
     [institution.id],
     'Wallets could not be loaded.',
+  );
+  const attributable = useConsoleData<
+    Array<{ id: string; ownerClass: string; name: string | null; currency: string }>
+  >(
+    () =>
+      canPrepare ? InstitutionAdminApi.attributableWallets(institution.id) : Promise.resolve([]),
+    [institution.id, canPrepare],
+    'The wallets could not be loaded.',
   );
   const unattributed = useConsoleData<UnattributedAccount[]>(
     () =>
@@ -1983,7 +1982,15 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
               void submitAttribution('request');
             }}
           >
-            <Field label="Wallet" htmlFor="inst-attr-wallet">
+            <Field
+              label="Wallet"
+              htmlFor="inst-attr-wallet"
+              hint={
+                attributable.data?.length === 0
+                  ? 'None right now. Only new wallets of customers and agents already linked here, with no transactions yet, can be chosen.'
+                  : undefined
+              }
+            >
               <select
                 id="inst-attr-wallet"
                 className="mn-input"
@@ -1994,14 +2001,11 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                 required
               >
                 <option value="">Choose a wallet with no institution</option>
-                {(unattributed.data ?? [])
-                  .filter((row) => row.entity === 'WALLET' && row.ledgerLineCount === 0)
-                  .map((row) => (
-                    <option key={row.entityId} value={row.entityId}>
-                      {plainWords(row.ownerClass) ?? 'Wallet'} · {shortReference(row.entityId)} ·{' '}
-                      {row.currency}
-                    </option>
-                  ))}
+                {(attributable.data ?? []).map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name ?? 'No name'} · {plainWords(row.ownerClass)} · {row.currency}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="Which paper you checked" htmlFor="inst-attr-evidence-type">
@@ -2071,9 +2075,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
               Put it into use
             </Button>
           </div>
-        ) : (
-          <p className="mn-inst__hint">Your role cannot put this into use.</p>
-        )}
+        ) : null}
       </section>
 
       {canSeePlatform ? (

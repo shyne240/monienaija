@@ -460,6 +460,19 @@ export const InstitutionAdminApi = {
       ownerClass: string;
     }>(`/internal/institution-enrolments/wallets/${encodeURIComponent(walletId)}`),
 
+  /** One customer, found by the whole phone number. */
+  enrolmentCustomer: (institutionId: string, phone: string) =>
+    ApiClient.get<{ items: Array<{ id: string; name: string | null; phoneEnding: string }> }>(
+      `${institutions}/${encodeURIComponent(institutionId)}/enrolments/customer-options?phone=${encodeURIComponent(phone)}`,
+    ).then((page) => (Array.isArray(page?.items) ? page.items : [])),
+  /** Wallets of this institution's own customers and agents that have never been used. */
+  attributableWallets: (institutionId: string) =>
+    ApiClient.get<{
+      items: Array<{ id: string; ownerClass: string; name: string | null; currency: string }>;
+    }>(`${institutions}/${encodeURIComponent(institutionId)}/wallet-attributions/options`).then(
+      (page) => (Array.isArray(page?.items) ? page.items : []),
+    ),
+
   // ---------------------------------------------------------------- platform-level reads
   unattributedAccounts: (query: { entity?: 'WALLET' | 'LEDGER_ACCOUNT'; limit?: number } = {}) => {
     const params = new URLSearchParams();

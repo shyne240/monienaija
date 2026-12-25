@@ -160,6 +160,30 @@ export function approvalWords(
           : []),
       ],
     };
+  if (item.actionType === 'CUSTOMER_INSTITUTION_ENROLMENT_CHANGE')
+    return {
+      title: 'Link a customer to an institution',
+      facts: [
+        ['Link becomes', plainWords(words(details.targetStatus))],
+        ...(details.financialEligibility
+          ? [
+              ['Can hold money', plainWords(words(details.financialEligibility))] as [
+                string,
+                string,
+              ],
+            ]
+          : []),
+      ],
+    };
+  if (item.actionType === 'WALLET_INSTITUTION_ATTRIBUTION')
+    return {
+      title: 'Put a wallet under an institution',
+      facts: [
+        ['Whose wallet', plainWords(words(details.ownerClass))],
+        ['Paper checked', plainWords(words(details.evidenceType))],
+        ['Document number', words(details.evidenceReference)],
+      ],
+    };
   if (item.actionType === 'INSTITUTION_AGENT_AFFILIATION_CHANGE')
     return {
       title:

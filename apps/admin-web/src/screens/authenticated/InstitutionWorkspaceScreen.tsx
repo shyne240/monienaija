@@ -268,10 +268,12 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
 
   const coverage = useConsoleData<InstitutionCoverage | null>(
     () =>
-      InstitutionAdminApi.coverage().then(
-        (rows) => rows.find((row) => row.institutionId === institution.id) ?? null,
-      ),
-    [institution.id],
+      canSeeAttribution
+        ? InstitutionAdminApi.coverage().then(
+            (rows) => rows.find((row) => row.institutionId === institution.id) ?? null,
+          )
+        : Promise.resolve(null),
+    [institution.id, canSeeAttribution],
     'The numbers could not be loaded.',
   );
 
@@ -373,45 +375,47 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
         </dl>
       </section>
 
-      <section className="mn-inst__panel" aria-labelledby="mn-inst-coverage">
-        <h2 id="mn-inst-coverage" className="mn-inst__panel-title">
-          At a glance
-        </h2>
-        {coverage.error ? (
-          <ErrorState
-            title="These numbers could not be loaded"
-            description={coverage.error}
-            onRetry={coverage.reload}
-            retryLabel="Try again"
-          />
-        ) : coverage.loading && !coverage.data ? (
-          <LoadingState label="Loading…" rows={2} />
-        ) : !coverage.data ? (
-          <UnavailableState
-            title="No numbers yet"
-            description="Nothing has been linked to this institution."
-          />
-        ) : (
-          <dl className="mn-inst__stats">
-            <div>
-              <dt>Agents</dt>
-              <dd>{coverage.data.activeAffiliations}</dd>
-            </div>
-            <div>
-              <dt>Customers</dt>
-              <dd>{coverage.data.activeEnrolments}</dd>
-            </div>
-            <div>
-              <dt>Wallets</dt>
-              <dd>{coverage.data.attributedWallets}</dd>
-            </div>
-            <div>
-              <dt>Accounts in the books</dt>
-              <dd>{coverage.data.institutionalLedgerAccounts}</dd>
-            </div>
-          </dl>
-        )}
-      </section>
+      {canSeeAttribution ? (
+        <section className="mn-inst__panel" aria-labelledby="mn-inst-coverage">
+          <h2 id="mn-inst-coverage" className="mn-inst__panel-title">
+            At a glance
+          </h2>
+          {coverage.error ? (
+            <ErrorState
+              title="These numbers could not be loaded"
+              description={coverage.error}
+              onRetry={coverage.reload}
+              retryLabel="Try again"
+            />
+          ) : coverage.loading && !coverage.data ? (
+            <LoadingState label="Loading…" rows={2} />
+          ) : !coverage.data ? (
+            <UnavailableState
+              title="No numbers yet"
+              description="Nothing has been linked to this institution."
+            />
+          ) : (
+            <dl className="mn-inst__stats">
+              <div>
+                <dt>Agents</dt>
+                <dd>{coverage.data.activeAffiliations}</dd>
+              </div>
+              <div>
+                <dt>Customers</dt>
+                <dd>{coverage.data.activeEnrolments}</dd>
+              </div>
+              <div>
+                <dt>Wallets</dt>
+                <dd>{coverage.data.attributedWallets}</dd>
+              </div>
+              <div>
+                <dt>Accounts in the books</dt>
+                <dd>{coverage.data.institutionalLedgerAccounts}</dd>
+              </div>
+            </dl>
+          )}
+        </section>
+      ) : null}
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-attention">
         <h2 id="mn-inst-attention" className="mn-inst__panel-title">

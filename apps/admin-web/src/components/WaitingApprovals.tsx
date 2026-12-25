@@ -44,6 +44,42 @@ function finishTarget(item: Item): ReturnType<typeof resolveCommercialExecutionT
       },
       requiredFunction: 'institution.affiliation.approve',
     };
+  if (
+    item.actionType === 'WALLET_INSTITUTION_ATTRIBUTION' &&
+    institutionId &&
+    typeof details.walletId === 'string'
+  )
+    return {
+      path: `/internal/institutions/${encodeURIComponent(institutionId)}/wallet-attributions/execute`,
+      body: {
+        ...base,
+        walletId: details.walletId,
+        evidenceType: details.evidenceType,
+        evidenceReference: details.evidenceReference,
+      },
+      requiredFunction: 'institution.attribution.approve',
+    };
+  // A link that reuses old KYC papers needs their numbers typed again, on the institution's page.
+  if (
+    item.actionType === 'CUSTOMER_INSTITUTION_ENROLMENT_CHANGE' &&
+    institutionId &&
+    typeof details.customerId === 'string' &&
+    details.kycReuseAuthorized === false
+  )
+    return {
+      path: `/internal/institutions/${encodeURIComponent(institutionId)}/enrolments/execute`,
+      body: {
+        approvalId: item.id,
+        statusReason: item.reason,
+        customerId: details.customerId,
+        reference: details.reference,
+        targetStatus: details.targetStatus,
+        ...(details.financialEligibility
+          ? { financialEligibility: details.financialEligibility }
+          : {}),
+      },
+      requiredFunction: 'institution.enrolment.approve',
+    };
   if (item.actionType === 'LEDGER_JOURNAL_REVERSAL' && item.resourceId)
     return {
       path: `/ledger/journals/${encodeURIComponent(item.resourceId)}/reversal`,
