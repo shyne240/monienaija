@@ -34,6 +34,8 @@ const db = new DataSource({
   logging: false,
 });
 const OPENING = BigInt(OPENING_BALANCE_MINOR);
+// A fresh documentation-range address per run, so repeat runs do not share the hourly OTP limit.
+const SOURCE_IP = `2001:db8::${randomInt(1, 65535).toString(16)}:${randomInt(1, 65535).toString(16)}`;
 const PASSCODE = '384729';
 const PIN = '6825';
 
@@ -76,9 +78,9 @@ async function enrol(firstName) {
     },
     { consume: async () => {} },
   );
-  const session = await sessions.create(phone, '192.0.2.44');
-  await sessions.issueOtp(session.id, session.token, randomUUID(), '192.0.2.44');
-  const proof = await sessions.verifyOtp(session.id, session.token, code, '192.0.2.44');
+  const session = await sessions.create(phone, SOURCE_IP);
+  await sessions.issueOtp(session.id, session.token, randomUUID(), SOURCE_IP);
+  const proof = await sessions.verifyOtp(session.id, session.token, code, SOURCE_IP);
   const details = {
     sessionId: session.id,
     firstName,
