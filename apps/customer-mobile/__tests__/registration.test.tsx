@@ -86,11 +86,12 @@ test.each(['BVN', 'NIN'])(
     fireEvent.changeText(v.getByPlaceholderText('123456'), '123456');
     expect(v.getByTestId('otp-digit-0', { includeHiddenElements: true }).props.children).toBe('1');
     expect(v.getByTestId('otp-digit-5', { includeHiddenElements: true }).props.children).toBe('6');
-    fireEvent.press(v.getByText('Verify phone'));
     await waitFor(() => expect(v.getByText('Step 3 of 5: Details')).toBeTruthy());
     fireEvent.changeText(v.getByTestId('first-name'), 'Synthetic');
     fireEvent.changeText(v.getByTestId('last-name'), 'Person');
-    fireEvent.changeText(v.getByTestId('date-of-birth'), '2000-01-01');
+    fireEvent.press(v.getByTestId('date-of-birth'));
+    fireEvent.press(v.getByLabelText('Year 2000'));
+    fireEvent.press(v.getByText('Use this date'));
     fireEvent.press(v.getByText('Continue'));
     await waitFor(() => expect(v.getByText('Step 4 of 5: Synthetic identity')).toBeTruthy());
     if (kind === 'NIN') fireEvent.press(v.getByText('Selected: BVN (tap to change)'));
@@ -260,7 +261,6 @@ test.each(['BVN', 'NIN'])(
     fireEvent.changeText(await v.findByPlaceholderText('e.g. 08012345678'), '08012345678');
     fireEvent.press(v.getByText('Send Verification Code'));
     fireEvent.changeText(await v.findByPlaceholderText('123456'), '123456');
-    fireEvent.press(v.getByText('Verify phone'));
     expect(
       await v.findByText('Existing account found. Enter a previously verified identifier.'),
     ).toBeTruthy();
@@ -666,7 +666,6 @@ test('shows approved post-claim status and signs into customer-api when claiming
   fireEvent.changeText(await v.findByPlaceholderText('e.g. 08012345678'), '08012345678');
   fireEvent.press(v.getByText('Send Verification Code'));
   fireEvent.changeText(await v.findByPlaceholderText('123456'), '123456');
-  fireEvent.press(v.getByText('Verify phone'));
   fireEvent.changeText(await v.findByTestId('claim-identifier'), '12345678901');
   fireEvent.press(v.getByText('Match verified identifier'));
   fireEvent.changeText(await v.findByTestId('test-passcode'), '112233');

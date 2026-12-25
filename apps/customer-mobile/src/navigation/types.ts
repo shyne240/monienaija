@@ -18,7 +18,8 @@ export type RootStackParamList = {
 
   // Authenticated screens
   Home: undefined;
-  SendMoney: undefined;
+  /** `identifier` prefills the account number when To Banks hands over a MonieNaija account. */
+  SendMoney: { identifier?: string } | undefined;
   /**
    * ARENA 20 (O06) — the Transfer footer entry. Exposes the two separate transfer routes
    * (To MonieNaija, To Banks) as distinct choices; never a shared Wallet/Bank mode toggle.

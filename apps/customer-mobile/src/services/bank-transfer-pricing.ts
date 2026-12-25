@@ -15,9 +15,18 @@ export interface BankTransferPricing {
 }
 
 export const BankTransferPricingApi = {
-  preview(params: { beneficiaryId: string; amountMinor: string; walletId?: string }): Promise<BankTransferPricing> {
-    const qs = new URLSearchParams({ beneficiaryId: params.beneficiaryId, amountMinor: params.amountMinor });
+  preview(params: {
+    beneficiaryId: string;
+    amountMinor: string;
+    walletId?: string;
+  }): Promise<BankTransferPricing> {
+    const qs = new URLSearchParams({
+      beneficiaryId: params.beneficiaryId,
+      amountMinor: params.amountMinor,
+    });
     if (params.walletId) qs.set('walletId', params.walletId);
-    return ApiClient.get<BankTransferPricing>(`/customers/me/banking/bank-transfer-preview?${qs.toString()}`);
+    return ApiClient.get<BankTransferPricing>(
+      `/customers/me/banking/bank-transfer-preview?${qs.toString()}`,
+    );
   },
 };

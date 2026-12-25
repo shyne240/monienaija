@@ -177,9 +177,10 @@ describe('O10 review / O14 PIN step / N18 expiry (mocked quote only)', () => {
       throw new Error(`unexpected POST ${endpoint}`);
     });
     fireEvent.changeText(await findByTestId('send-amount'), '1,000');
-    fireEvent.press(await findByText('Review fees'));
+    fireEvent.press(await findByText('Review transfer'));
     expect(await findByTestId('quote-summary')).toBeTruthy();
     expect(await findByText('₦1,010.75')).toBeTruthy();
+    fireEvent.press(await findByText('Authorize transfer'));
     expect(await findByTestId('send-pin')).toBeTruthy();
     // Only the mocked quote preview was posted; no confirm/PIN submission.
     expect(postMock.mock.calls.every(([e]) => !String(e).includes('/confirm'))).toBe(true);
@@ -189,7 +190,7 @@ describe('O10 review / O14 PIN step / N18 expiry (mocked quote only)', () => {
     const { findByTestId, findByText, queryByTestId } = await toAmount();
     postMock.mockResolvedValue(quote({ totalDebitMinor: '999999' }));
     fireEvent.changeText(await findByTestId('send-amount'), '1000');
-    fireEvent.press(await findByText('Review fees'));
+    fireEvent.press(await findByText('Review transfer'));
     expect(await findByText(/Could not prepare a transfer quote/)).toBeTruthy();
     expect(queryByTestId('send-pin')).toBeNull();
   });
@@ -198,7 +199,7 @@ describe('O10 review / O14 PIN step / N18 expiry (mocked quote only)', () => {
     const { findByTestId, findByText, queryByTestId } = await toAmount();
     postMock.mockResolvedValue(quote({ expiresAt: new Date(Date.now() - 1000).toISOString() }));
     fireEvent.changeText(await findByTestId('send-amount'), '1000');
-    fireEvent.press(await findByText('Review fees'));
+    fireEvent.press(await findByText('Review transfer'));
     expect(await findByTestId('quote-expired-refresh')).toBeTruthy();
     expect(queryByTestId('send-pin')).toBeNull();
   });
@@ -232,7 +233,7 @@ describe('N19/N20/N21/N22 recovery (synthetic pending record)', () => {
     expect(postMock).not.toHaveBeenCalled();
   });
 
-  test('N20 safe recovery: same-key NOT_FOUND + unchanged session opens review then PIN step; Back clears PIN; no confirm POST', async () => {
+  test('N20 safe recovery: same-key NOT_FOUND + unchanged session opens review then PIN step; an incomplete PIN posts nothing', async () => {
     const { findByText, findByTestId } = mountPending(async () => ({
       ...quote(),
       sessionMatches: true,
@@ -241,12 +242,9 @@ describe('N19/N20/N21/N22 recovery (synthetic pending record)', () => {
     }));
     fireEvent.press(await findByText('Check status'));
     fireEvent.press(await findByText('Enter transaction PIN'));
-    const pin = await findByTestId('send-pin');
-    // Mocked unit only: typing here never leaves the test; confirm is not pressed.
-    fireEvent.changeText(pin, '1234');
-    fireEvent.press(await findByText('Back to review'));
-    fireEvent.press(await findByText('Enter transaction PIN'));
-    expect((await findByTestId('send-pin')).props.value).toBe('');
+    // Fewer than four digits never leaves the PIN pad.
+    fireEvent.changeText(await findByTestId('send-pin'), '123');
+    expect((await findByTestId('send-pin')).props.value).toBe('123');
     expect(postMock).not.toHaveBeenCalled();
   });
 
@@ -307,7 +305,7 @@ describe('O24 saved beneficiaries', () => {
     });
     patchMock.mockResolvedValue({});
     const { findByTestId, findByText } = render(<SavedBeneficiariesScreen />);
-    expect(await findByText(/Bank 058/)).toBeTruthy();
+    expect(await findByText(/0123456789|6789 · Bank/)).toBeTruthy();
     fireEvent.press(await findByTestId('manage-synthetic-ben-1'));
     fireEvent.press(await findByTestId('remove-synthetic-ben-1'));
     expect(patchMock).not.toHaveBeenCalled();
@@ -435,6 +433,7 @@ describe('F05/F09/F06 bank entry, picker, confirm + O21 amount (mocked)', () => 
     expect(await findByTestId('review-recipient')).toBeTruthy();
     expect((await findAllByText(/Synthetic Bank ·/)).length).toBeGreaterThan(0);
     expect(await findByText('₦1,010.75')).toBeTruthy();
+    fireEvent.press(await findByTestId('bank-confirm'));
     expect(await findByTestId('bank-pin')).toBeTruthy();
     expect(postMock.mock.calls.every(([e]) => !String(e).includes('withdrawal-commitments'))).toBe(
       true,

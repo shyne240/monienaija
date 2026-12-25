@@ -1,4 +1,5 @@
 import React from 'react';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { theme } from '../theme';
@@ -37,6 +38,25 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const AppNavigator: React.FC = () => {
   const { isAuthenticated, isHydrating } = useAuthStore();
+  // Android draws behind the status bar and, on newer versions, the system navigation. React
+  // Native's own SafeAreaView ignores both there, so every screen is inset once, here. Screens
+  // with the native header are already below the status bar; the others need the top inset too.
+  const insets = React.useContext(SafeAreaInsetsContext) ?? {
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  };
+  const contentStyle = {
+    backgroundColor: theme.colors.neutral.white,
+    paddingLeft: insets.left,
+    paddingRight: insets.right,
+    paddingBottom: insets.bottom,
+  };
+  const headerless = {
+    headerShown: false,
+    contentStyle: { ...contentStyle, paddingTop: insets.top },
+  };
 
   // Splash only while the initial session restore runs. A session operation's
   // `isLoading` must NOT remount the navigator: the sign-in screen has to stay mounted
@@ -68,15 +88,13 @@ export const AppNavigator: React.FC = () => {
         headerTitleAlign: 'center',
         headerShadowVisible: false,
         headerBackTitle: '',
-        contentStyle: {
-          backgroundColor: theme.colors.neutral.white,
-        },
+        contentStyle,
       }}
     >
       {!isAuthenticated ? (
         // Unauthenticated Stack
         <>
-          <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="Welcome" component={WelcomeScreen} options={headerless} />
           <Stack.Screen name="Login" component={LoginScreen} options={{ title: '' }} />
           <Stack.Screen
             name="Registration"
@@ -97,7 +115,7 @@ export const AppNavigator: React.FC = () => {
       ) : (
         // Authenticated Stack
         <>
-          <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="Home" component={HomeScreen} options={headerless} />
           <Stack.Screen name="Cards" component={CardsScreen} options={{ title: 'Cards' }} />
           <Stack.Screen
             name="SendMoney"
@@ -154,7 +172,7 @@ export const AppNavigator: React.FC = () => {
             component={TransferStatusScreen}
             options={{ title: 'Transfer status' }}
           />
-          <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="Profile" component={ProfileScreen} options={headerless} />
           <Stack.Screen
             name="TransactionPin"
             component={TransactionPinScreen}

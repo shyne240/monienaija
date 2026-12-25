@@ -37,7 +37,7 @@ export function verificationCopy(state: VerificationState): NoticeCopy {
     case 'SUCCESS':
       return {
         title: 'Verification successful',
-        body: 'The backend matched your details. This confirms identity verification only — your account still needs every remaining onboarding requirement before financial services are available.',
+        body: 'Your details matched. This confirms identity verification only — your account still needs every remaining onboarding requirement before financial services are available.',
         tone: 'success',
       };
     case 'PENDING':

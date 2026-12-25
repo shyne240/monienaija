@@ -107,11 +107,14 @@ function validatePreviewEnvironment() {
 
 module.exports = ({ config }) => {
   if (
-    process.env.EXPO_PUBLIC_PHONE_REGISTRATION_TEST === '1' &&
+    (process.env.EXPO_PUBLIC_PHONE_REGISTRATION_TEST === '1' ||
+      process.env.EXPO_PUBLIC_PHONE_JOURNEYS_TEST === '1') &&
     (process.env.EAS_BUILD_PROFILE !== 'preview' ||
       process.env.EXPO_PUBLIC_API_URL !== 'https://192-168-0-125.sslip.io:8443')
   ) {
-    throw new Error('Full test registration is restricted to the isolated PC preview origin.');
+    throw new Error(
+      'Test registration and transfers are restricted to the isolated PC preview origin.',
+    );
   }
   if (process.env.EAS_BUILD_PROFILE === 'preview') {
     config.plugins = [

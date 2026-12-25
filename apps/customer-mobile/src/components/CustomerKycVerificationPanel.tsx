@@ -330,8 +330,8 @@ export const CustomerKycVerificationPanel: React.FC<Props> = ({
     <View style={styles.card} onLayout={onLayout}>
       <Text style={styles.title}>Identity verification</Text>
       <Text style={styles.body}>
-        Verification is optional until you choose to continue. The approved policy and backend
-        decide any tier change; this screen never changes your tier or limits.
+        Verification is optional until you choose to continue. Your tier and limits change only
+        after an approved review.
       </Text>
       {!workflow ? (
         <Text style={styles.note}>

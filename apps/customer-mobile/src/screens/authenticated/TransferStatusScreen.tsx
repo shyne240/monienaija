@@ -10,6 +10,7 @@ import { LoadingState } from '../../components/LoadingState';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDateTime, formatMinor, statusLabel } from '../../services/presentation';
 import { BankingApi, type TransferStatus } from '../../services/banking';
+import { useBankName } from '../../services/bank-directory';
 import { RootStackParamList } from '../../navigation/types';
 
 type StepState = 'done' | 'current' | 'pending' | 'failed';
@@ -28,6 +29,7 @@ interface TimelineStep {
 function buildTimeline(
   status: TransferStatus,
   state: TransferStatus['state'] | undefined,
+  bankName: string,
 ): TimelineStep[] {
   const steps = [
     {
@@ -42,7 +44,8 @@ function buildTimeline(
     },
     {
       title: "At the recipient's bank",
-      body: `Awaiting confirmation from ${status.bankCode}.`,
+      body:
+        bankName === 'Bank' ? 'Awaiting confirmation.' : `Awaiting confirmation from ${bankName}.`,
       state: 'pending' as StepState,
     },
     {
@@ -95,6 +98,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'TransferStatus'>;
  */
 export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => {
   const { operationReference } = route.params;
+  const bankName = useBankName();
   const [status, setStatus] = useState<TransferStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -105,7 +109,7 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
       title: status?.state === 'PROCESSING' ? 'Track transfer' : 'Transfer status',
       headerTitleAlign: 'center',
       headerTintColor: theme.colors.board.green,
-      headerTitleStyle: { color: theme.colors.board.ink },
+      headerTitleStyle: { fontSize: 15, fontWeight: '700', color: theme.colors.board.ink },
       headerShadowVisible: false,
     });
   }, [navigation, status?.state]);
@@ -140,7 +144,7 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
   }
 
   const state = status?.state;
-  const timeline = status ? buildTimeline(status, state) : [];
+  const timeline = status ? buildTimeline(status, state, bankName(status.bankCode)) : [];
 
   return (
     <SafeAreaView style={styles.container}>
@@ -330,7 +334,7 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
                 <View style={styles.row}>
                   <Text style={styles.rowLabel}>Sent to</Text>
                   <Text style={styles.rowValue} selectable>
-                    {status.bankCode} · •••• {status.accountNumberLast4}
+                    {bankName(status.bankCode)} · •••• {status.accountNumberLast4}
                   </Text>
                 </View>
                 <View style={styles.row}>
@@ -353,23 +357,10 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
               </View>
             )}
 
-            <View
-              style={[styles.referenceCard, state === 'PROCESSING' && styles.processingReference]}
-            >
+            <View style={styles.referenceCard}>
               <Text style={styles.referenceLabel}>Transaction reference</Text>
-              <View
-                style={[
-                  styles.referenceValueRow,
-                  state === 'PROCESSING' && styles.processingReferenceValueRow,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.referenceValue,
-                    state === 'PROCESSING' && styles.processingReferenceText,
-                  ]}
-                  selectable
-                >
+              <View style={styles.referenceValueRow}>
+                <Text style={styles.referenceValue} selectable>
                   {status.operationReference}
                 </Text>
                 <TouchableOpacity
@@ -441,13 +432,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   processingTimelineRow: { minHeight: 53 },
-  processingReference: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: theme.spacing.md,
-  },
-  processingReferenceValueRow: { flex: 1, justifyContent: 'flex-end' },
-  processingReferenceText: { textAlign: 'right' },
   processingCopyButton: {
     backgroundColor: 'transparent',
     width: 44,
@@ -587,6 +571,7 @@ const styles = StyleSheet.create({
   },
   referenceValue: {
     flex: 1,
+    minWidth: 0,
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
     color: theme.colors.board.ink,

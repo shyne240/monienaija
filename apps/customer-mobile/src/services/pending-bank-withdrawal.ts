@@ -47,7 +47,9 @@ function isPendingIntent(value: unknown): value is PendingBankWithdrawalIntent {
   );
 }
 
-export async function loadPendingBankWithdrawalIntent(customerId: string): Promise<PendingBankWithdrawalIntent | null> {
+export async function loadPendingBankWithdrawalIntent(
+  customerId: string,
+): Promise<PendingBankWithdrawalIntent | null> {
   const raw = await SecureStorage.getDurable(storageKeyFor(customerId));
   if (!raw) return null;
   let parsed: unknown;
@@ -81,11 +83,15 @@ export async function hasStalePendingBankWithdrawal(customerId: string): Promise
     if (!isPendingIntent(parsed) || parsed.customerId !== customerId) return false;
     const ageMs = Date.now() - new Date(parsed.createdAt).getTime();
     return Number.isFinite(ageMs) && ageMs > MAX_PENDING_AGE_MS;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 /** Load the stale intent for explicit reconciliation, regardless of TTL. Returns null only if no durable record exists. */
-export async function loadStalePendingBankWithdrawalIntent(customerId: string): Promise<PendingBankWithdrawalIntent | null> {
+export async function loadStalePendingBankWithdrawalIntent(
+  customerId: string,
+): Promise<PendingBankWithdrawalIntent | null> {
   const raw = await SecureStorage.getDurable(storageKeyFor(customerId));
   if (!raw) return null;
   try {
@@ -95,7 +101,9 @@ export async function loadStalePendingBankWithdrawalIntent(customerId: string): 
     if (!Number.isFinite(ageMs) || ageMs < 0) return null;
     if (ageMs > MAX_PENDING_AGE_MS) return parsed;
     return null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** Whether the persisted intent is stale (expired). Pure helper for UI. */
@@ -104,8 +112,14 @@ export function isStaleIntent(intent: PendingBankWithdrawalIntent): boolean {
   return Number.isFinite(ageMs) && ageMs > MAX_PENDING_AGE_MS;
 }
 
-export function matchesPendingIntent(intent: PendingBankWithdrawalIntent, candidate: PendingBankWithdrawalParams): boolean {
-  const walletOk = !intent.walletAccountId || !candidate.walletAccountId || intent.walletAccountId === candidate.walletAccountId;
+export function matchesPendingIntent(
+  intent: PendingBankWithdrawalIntent,
+  candidate: PendingBankWithdrawalParams,
+): boolean {
+  const walletOk =
+    !intent.walletAccountId ||
+    !candidate.walletAccountId ||
+    intent.walletAccountId === candidate.walletAccountId;
   return (
     walletOk &&
     intent.beneficiaryId === candidate.beneficiaryId &&
@@ -114,7 +128,9 @@ export function matchesPendingIntent(intent: PendingBankWithdrawalIntent, candid
   );
 }
 
-export async function savePendingBankWithdrawalIntent(intent: PendingBankWithdrawalIntent): Promise<void> {
+export async function savePendingBankWithdrawalIntent(
+  intent: PendingBankWithdrawalIntent,
+): Promise<void> {
   await SecureStorage.setDurable(storageKeyFor(intent.customerId), JSON.stringify(intent));
 }
 

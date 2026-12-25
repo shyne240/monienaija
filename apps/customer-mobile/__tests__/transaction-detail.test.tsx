@@ -64,7 +64,7 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     expect(getByText('Rent split')).toBeTruthy();
     expect(getByText('Chidi Okeke')).toBeTruthy();
     expect(getAllByText('MN-REF-0001').length).toBeGreaterThan(0);
-    expect(getByText('Settled transaction')).toBeTruthy();
+    expect(getByText('Completed')).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith('/customers/me/transactions/transfer-1');
   });
 
@@ -102,7 +102,7 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     await waitFor(() => expect(getByText('Status: Pending')).toBeTruthy());
 
     expect(getByText(/still in progress/)).toBeTruthy();
-    expect(queryByText('Settled transaction')).toBeNull();
+    expect(queryByText('Completed')).toBeNull();
     expect(queryByText(/Completed at/)).toBeNull();
   });
 
@@ -180,7 +180,7 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     // Both the status explanation and the mapped failure copy state that nothing was debited.
     expect(getAllByText(/Nothing was debited/).length).toBeGreaterThan(0);
     expect(queryByText('Amount sent')).toBeNull();
-    expect(queryByText('Settled transaction')).toBeNull();
+    expect(queryByText('Completed')).toBeNull();
   });
 
   test('falls back to the list preview and owns the gap when no detail record exists', async () => {

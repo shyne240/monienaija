@@ -44,7 +44,13 @@ jest.mock('../src/services/credential-recovery', () => {
 });
 
 jest.mock('../src/services/secure-storage', () => ({
-  SecureStorage: { get: jest.fn(), set: jest.fn(), remove: jest.fn() },
+  SecureStorage: {
+    get: jest.fn(),
+    set: jest.fn(),
+    remove: jest.fn(),
+    getDurable: jest.fn(async () => null),
+    setDurable: jest.fn(async () => undefined),
+  },
 }));
 jest.mock('expo-crypto', () => ({
   getRandomBytesAsync: jest.fn(async () => new Uint8Array(16).fill(7)),

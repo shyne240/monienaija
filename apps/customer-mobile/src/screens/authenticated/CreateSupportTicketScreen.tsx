@@ -1,18 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { Feather } from '@expo/vector-icons';
+import { FormScrollView } from '../../components/FormScrollView';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
@@ -173,11 +165,8 @@ export const CreateSupportTicketScreen: React.FC = () => {
   const hasLinkedFunding = !hasLinkedTransfer && !!params?.fundingRequestId;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
-      <ScrollView
+    <View style={styles.container}>
+      <FormScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         testID="support-create-scroll"
@@ -307,8 +296,8 @@ export const CreateSupportTicketScreen: React.FC = () => {
             testID="support-submit-button"
           />
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScrollView>
+    </View>
   );
 };
 

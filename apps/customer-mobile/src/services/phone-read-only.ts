@@ -25,15 +25,15 @@
  *     customer-kyc-verification.ts), for both the authenticated and the
  *     onboarding roots.
  *
- * Blocked (never reaches the network): every other POST/PATCH/PUT/DELETE,
- * including money movement (transfers, transfer quotes and confirmation,
- * bank withdrawals, deposits, withdrawals), beneficiaries, support ticket
- * creation/replies, preferences, transaction PIN create/change, account
- * activation, virtual-account provisioning, registration and credential
- * mutations (start/otp/claim/credentials, credential recovery, temporary
- * credential rotation), KYC consent/withdraw/verify, account enquiry, and
- * push-token registration/revocation (push is separately disabled in the
- * preview profile; this is defence in depth if the flag is ever set alone).
+ * Additionally, only when `EXPO_PUBLIC_PHONE_JOURNEYS_TEST=1` (the isolated PC test build), the
+ * customer journeys in `CUSTOMER_JOURNEYS` below: quoted wallet transfers, simulated bank
+ * transfers, recipients, support, PIN and passcode change, preferences and recovery. The server
+ * keeps its own copy of the list and refuses anything else, so the flag alone changes nothing.
+ *
+ * Blocked (never reaches the network): every other POST/PATCH/PUT/DELETE, including account
+ * activation, virtual-account provisioning, deposits, identity verification and consent, tier
+ * changes, and push-token registration/revocation (push is separately disabled in the preview
+ * profile; this is defence in depth if the flag is ever set alone).
  *
  * With the flag unset or set to anything other than '1' this module is inert
  * and normal builds are unaffected. `EXPO_PUBLIC_*` values are inlined by
@@ -84,6 +84,31 @@ const READ_ONLY_ALLOWED_POST_PATHS: ReadonlySet<string> = new Set([
   'customers/registration-sessions/customer-kyc/availability',
 ]);
 
+const UUID = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
+
+/** Matched exactly after normalisation, never by prefix. Mirrors the test server's own list. */
+const CUSTOMER_JOURNEYS: ReadonlyArray<readonly [method: string, path: RegExp]> = (
+  [
+    ['POST', 'me/transfer-quotes'],
+    ['POST', 'me/transfer-quotes/:id/confirm'],
+    ['POST', 'me/banking/account-enquiry'],
+    ['POST', 'me/banking/beneficiaries/bank-accounts'],
+    ['PATCH', 'me/banking/beneficiaries/:id'],
+    ['POST', 'me/withdrawal-commitments'],
+    ['POST', 'me/beneficiaries'],
+    ['PATCH', 'me/beneficiaries/:id'],
+    ['POST', 'me/support/tickets'],
+    ['POST', 'me/support/tickets/:id/messages'],
+    ['POST', 'me/transaction-pin/change'],
+    ['POST', 'me/password'],
+    ['PATCH', 'me/profile'],
+    ['PATCH', ':id/preferences'],
+    ['POST', 'credential-recovery/challenges'],
+    ['POST', 'credential-recovery/challenges/verify'],
+    ['POST', 'credential-recovery/complete'],
+  ] as const
+).map(([method, path]) => [method, new RegExp(`^customers/${path.replace(/:id/g, UUID)}$`)]);
+
 function normalizeEndpointPath(endpoint: string): string {
   return endpoint
     .split(/[?#]/)[0]
@@ -97,8 +122,16 @@ export function isPhoneReadOnlyAllowed(method: string, endpoint: string): boolea
   if (!isPhoneReadOnly()) return true;
   const verb = method.toUpperCase();
   if (verb === 'GET') return true;
+  const path = normalizeEndpointPath(endpoint);
+  if (
+    process.env.EXPO_PUBLIC_PHONE_JOURNEYS_TEST === '1' &&
+    CUSTOMER_JOURNEYS.some(
+      ([journeyMethod, pattern]) => journeyMethod === verb && pattern.test(path),
+    )
+  )
+    return true;
   if (verb !== 'POST') return false;
-  return READ_ONLY_ALLOWED_POST_PATHS.has(normalizeEndpointPath(endpoint));
+  return READ_ONLY_ALLOWED_POST_PATHS.has(path);
 }
 
 /** Throws PhoneReadOnlyError before any network activity when blocked. */

@@ -9,11 +9,10 @@ describe('isolated full-registration preview', () => {
     ])
       expect(isPhoneReadOnlyAllowed('POST', route)).toBe(true);
   });
-  it('still refuses real KYC, payments, beneficiaries and general credential changes', () => {
+  it('still refuses real KYC, direct transfers and general credential changes', () => {
     for (const route of [
       'customers/registration-sessions/customer-kyc/verification',
       'customers/me/transfers',
-      'customers/me/beneficiaries',
       'customers/me/pin',
       'customers/credentials/rotate',
     ])

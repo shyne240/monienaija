@@ -21,7 +21,6 @@ import { BrandWordmark } from '../../components/BrandWordmark';
 import { Button } from '../../components/Button';
 import { StatusBadge } from '../../components/StatusBadge';
 import { TransactionRow } from '../../components/TransactionRow';
-import { useAuthStore } from '../../store/auth-store';
 import {
   CustomerAccountApi,
   type CustomerDashboard,
@@ -58,7 +57,6 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
  */
 export const HomeScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
-  const { logout } = useAuthStore();
 
   const [dashboard, setDashboard] = useState<CustomerDashboard | null>(null);
   const [kyc, setKyc] = useState<CustomerKycProjection | null>(null);
@@ -225,16 +223,6 @@ export const HomeScreen: React.FC = () => {
           </View>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Open Help and Support"
-            onPress={() => navigation.navigate('Support')}
-            style={styles.helpButton}
-            hitSlop={8}
-          >
-            <Feather name="help-circle" size={18} color={theme.colors.board.greenDeep} />
-            <Text style={styles.profileButtonText}>Help</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
             accessibilityLabel="Open profile and security"
             onPress={() => navigation.navigate('Profile')}
             style={styles.avatarButton}
@@ -354,18 +342,18 @@ export const HomeScreen: React.FC = () => {
               ) : null}
               {!receivingNumber ? (
                 <Text style={styles.receivingHint}>
-                  Your phone-based receiving number has not been issued for this account yet.
-                  Cash-in and transfers to you stay unavailable until it exists.
+                  Your phone-based receiving number has not been issued for this account yet. You
+                  can receive money once it is ready.
                 </Text>
               ) : null}
             </View>
           </>
         ) : error ? null : (
           <View style={styles.noWalletCard}>
-            <Text style={styles.noWalletTitle}>No wallet provisioned yet</Text>
+            <Text style={styles.noWalletTitle}>Your wallet is not ready yet</Text>
             <Text style={styles.noWalletBody}>
               {dashboard
-                ? 'Your customer record exists, but no wallet is provisioned for it. Balances, transfers and cash operations stay unavailable until MonieNaija provisions one.'
+                ? 'Your wallet is not ready yet. Balances and transfers will be available once it is set up.'
                 : 'We could not confirm your wallet. Pull down to retry.'}
             </Text>
             {activation ? (
@@ -505,10 +493,7 @@ export const HomeScreen: React.FC = () => {
             ) : (
               <>
                 <Text style={styles.emptyTitle}>No transactions yet</Text>
-                <Text style={styles.emptyBody}>
-                  Wallet transfers, agent cash deposits, withdrawals and funding appear here as soon
-                  as the backend records them.
-                </Text>
+                <Text style={styles.emptyBody}>Your transactions will appear here.</Text>
               </>
             )}
           </View>
@@ -585,29 +570,14 @@ export const HomeScreen: React.FC = () => {
           <Text style={styles.kycLink}>{pathway.actionLabel ?? 'View verification details'} →</Text>
         </TouchableOpacity>
 
-        <View style={styles.footer}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => navigation.navigate('Support')}
-            style={styles.footerLink}
-          >
-            <Text style={styles.footerLinkText}>Support</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => navigation.navigate('TransactionPin')}
-            style={styles.footerLink}
-          >
-            <Text style={styles.footerLinkText}>Security</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => void logout()}
-            style={styles.footerLink}
-          >
-            <Text style={styles.footerLinkText}>Log out</Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('Support')}
+          style={styles.supportLink}
+        >
+          <Feather name="headphones" size={18} color={theme.colors.board.green} />
+          <Text style={styles.supportLinkText}>Help and support</Text>
+        </TouchableOpacity>
       </ScrollView>
       <TabBar active="Home" />
     </SafeAreaView>
@@ -661,17 +631,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.primary.dark,
   },
-  helpButton: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: 999,
-    backgroundColor: theme.colors.board.mintChip,
-    marginRight: theme.spacing.sm,
-  },
   avatarButton: {
     width: 44,
     height: 44,
@@ -679,11 +638,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.board.mintSoft,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  profileButtonText: {
-    fontSize: theme.typography.sizes.xs,
-    fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.board.greenDeep,
   },
   errorBanner: {
     flexDirection: 'column',
@@ -999,22 +953,17 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.board.hairline,
     overflow: 'hidden',
   },
-  footer: {
+  supportLink: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: theme.spacing.xl,
-    paddingTop: theme.spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.surface.hairline,
-  },
-  footerLink: {
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: theme.spacing.sm,
     minHeight: 44,
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.xs,
   },
-  footerLinkText: {
-    fontSize: theme.typography.sizes.sm,
-    color: theme.colors.board.green,
+  supportLinkText: {
+    fontSize: theme.typography.sizes.base,
+    color: theme.colors.board.greenDeep,
     fontWeight: theme.typography.weights.medium,
   },
 });

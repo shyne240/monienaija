@@ -1,17 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { FormScrollView } from '../../components/FormScrollView';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { AmountInput } from '../../components/AmountInput';
@@ -377,7 +369,7 @@ export const BankWithdrawalScreen: React.FC = () => {
           : 'The reservation for this withdrawal was released and the funds returned to your wallet.';
     return (
       <View style={styles.flex}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <FormScrollView contentContainerStyle={styles.content}>
           <Card variant="flat" style={styles.resultCard}>
             <Text style={styles.eyebrow}>Bank withdrawal</Text>
             <Text style={styles.title} testID="bank-withdrawal-success">
@@ -417,17 +409,14 @@ export const BankWithdrawalScreen: React.FC = () => {
           )}
           <Button label="Done" variant="outline" onPress={() => navigation.navigate('Home')} />
           <Button label="Make another withdrawal" variant="outline" onPress={reset} />
-        </ScrollView>
+        </FormScrollView>
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.flex}
-    >
-      <ScrollView contentContainerStyle={styles.content}>
+    <View style={styles.flex}>
+      <FormScrollView contentContainerStyle={styles.content}>
         <View>
           <Text style={styles.eyebrow}>Withdraw</Text>
           <Text style={styles.title}>To your bank account</Text>
@@ -582,8 +571,8 @@ export const BankWithdrawalScreen: React.FC = () => {
             </Text>
           </>
         )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScrollView>
+    </View>
   );
 };
 

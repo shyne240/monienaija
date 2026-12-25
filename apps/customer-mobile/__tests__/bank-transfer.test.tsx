@@ -149,6 +149,15 @@ beforeEach(() => {
   });
 });
 
+function mockRecords(items: unknown[], history: unknown[] = []) {
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+    if (url.includes('/wallets')) return Promise.resolve([wallet]);
+    if (url.includes('/beneficiaries')) return Promise.resolve({ items });
+    if (url.includes('/transactions')) return Promise.resolve({ items: history });
+    return Promise.resolve({ items: [] });
+  });
+}
+
 async function openBankPicker(screen: ReturnType<typeof render>) {
   fireEvent.press(screen.getByTestId('bank-picker-toggle'));
   await waitFor(() => expect(screen.getByTestId('bank-option-GTB')).toBeTruthy());
@@ -226,8 +235,9 @@ test('changing the account number clears the verified identity immediately', asy
   await selectGtb(screen);
   fireEvent.changeText(screen.getByTestId('bank-account-number'), '0123456789');
   await waitFor(() => expect(screen.getByTestId('lookup-verified')).toBeTruthy());
-  fireEvent.changeText(screen.getByTestId('bank-account-number'), '0123456700');
+  fireEvent.press(screen.getByText('Change account'));
   expect(screen.queryByTestId('lookup-verified')).toBeNull();
+  expect(screen.getByTestId('bank-account-number').props.value).toBe('');
   expect(screen.queryByTestId('bank-amount-stage')).toBeNull();
 });
 
@@ -237,9 +247,11 @@ test('changing the bank issues a fresh enquiry bound to the new pair', async () 
   await selectGtb(screen);
   fireEvent.changeText(screen.getByTestId('bank-account-number'), '0123456789');
   await waitFor(() => expect(screen.getByTestId('lookup-verified')).toBeTruthy());
+  fireEvent.press(screen.getByText('Change account'));
   fireEvent.press(screen.getByTestId('bank-picker-toggle'));
   await waitFor(() => expect(screen.getByTestId('bank-option-ZEN')).toBeTruthy());
   fireEvent.press(screen.getByTestId('bank-option-ZEN'));
+  fireEvent.changeText(screen.getByTestId('bank-account-number'), '0123456789');
   await waitFor(() => expect(BankDirectoryApi.enquire).toHaveBeenCalledTimes(2));
   expect(BankDirectoryApi.enquire).toHaveBeenLastCalledWith({
     bankCode: 'ZEN',
@@ -248,14 +260,13 @@ test('changing the bank issues a fresh enquiry bound to the new pair', async () 
 });
 
 test('selecting a Saved recipient populates account + bank and re-verifies automatically', async () => {
-  (BankWithdrawalApi.listBankBeneficiaries as jest.Mock).mockResolvedValue([savedBeneficiary]);
+  mockRecords([savedBeneficiary]);
   const screen = renderBankTransfer();
   await waitFor(() => expect(screen.getByTestId('saved-bene-1')).toBeTruthy());
   // Ensure the directory has fully loaded before the Saved row runs its bank match.
   await openBankPicker(screen);
   fireEvent.press(screen.getByTestId('bank-picker-toggle'));
   fireEvent.press(screen.getByTestId('saved-bene-1'));
-  expect(screen.getByTestId('bank-account-number').props.value).toBe('0123456789');
   await waitFor(() => expect(screen.getByTestId('lookup-verified')).toBeTruthy());
   expect(BankDirectoryApi.enquire).toHaveBeenCalledWith({
     bankCode: 'GTB',
@@ -270,42 +281,67 @@ test('an outage shows could-not-check — never a no-match — and keeps progres
   await selectGtb(screen);
   fireEvent.changeText(screen.getByTestId('bank-account-number'), '0123456789');
   await waitFor(() => expect(screen.getByTestId('lookup-unavailable')).toBeTruthy());
-  expect(screen.getByText(/does not mean the account doesn’t exist/)).toBeTruthy();
+  expect(screen.getByText(/does not mean the account is unregistered/)).toBeTruthy();
   expect(screen.queryByTestId('lookup-not-found')).toBeNull();
   expect(screen.queryByTestId('lookup-verified')).toBeNull();
   expect(screen.queryByTestId('bank-amount-stage')).toBeNull();
-  expect(screen.getByTestId('continue-to-amount').props.accessibilityState?.disabled).toBe(true);
+  expect(screen.queryByTestId('continue-to-amount')).toBeNull();
 });
 
-test('Recent rows filter as the account number is typed and preselect their bank', async () => {
-  (ApiClient.get as jest.Mock).mockResolvedValue({
-    items: [
-      {
-        type: 'EXTERNAL_BANK_TRANSFER',
-        counterparty: {
-          displayName: 'Chidi',
-          bankCode: 'GTB',
-          maskedAccountNumber: '****6789',
-        },
-      },
-    ],
-  });
+const recentTransfer = {
+  type: 'EXTERNAL_BANK_TRANSFER',
+  counterparty: { displayName: 'Chidi', bankCode: 'GTB', maskedAccountNumber: '****6789' },
+};
+
+test('a Recent row fills in the number only when the customer’s own record holds it', async () => {
+  mockRecords([], [recentTransfer]);
+  const unknown = renderBankTransfer();
+  await waitFor(() => expect(unknown.getByTestId('recent-GTB:6789')).toBeTruthy());
+  await openBankPicker(unknown);
+  fireEvent.press(unknown.getByTestId('bank-picker-toggle'));
+  fireEvent.press(unknown.getByTestId('recent-GTB:6789'));
+  expect(unknown.getByText(/Type the full account number for Chidi, ending 6789/)).toBeTruthy();
+  expect(BankDirectoryApi.enquire).not.toHaveBeenCalled();
+  unknown.unmount();
+
+  mockRecords([{ ...savedBeneficiary, saved: false }], [recentTransfer]);
+  const known = renderBankTransfer();
+  await waitFor(() => expect(known.getByTestId('recent-GTB:6789')).toBeTruthy());
+  // Used before but not saved: it helps Recent, and is not listed as Saved.
+  expect(known.queryByTestId('saved-bene-1')).toBeNull();
+  await openBankPicker(known);
+  fireEvent.press(known.getByTestId('bank-picker-toggle'));
+  fireEvent.press(known.getByTestId('recent-GTB:6789'));
+  await waitFor(() => expect(known.getByTestId('lookup-verified')).toBeTruthy());
+});
+
+test('search narrows both lists by name, bank and number', async () => {
+  mockRecords([savedBeneficiary], [recentTransfer]);
   const screen = renderBankTransfer();
-  await waitFor(() => expect(screen.getByTestId('recent-section')).toBeTruthy());
-  // Fewer than seven digits: the bank-held suffix positions are not reached yet — row visible.
-  fireEvent.changeText(screen.getByTestId('bank-account-number'), '012');
-  expect(screen.getByTestId('recent-section')).toBeTruthy();
-  // Ten digits whose tail matches the last four — still visible.
-  fireEvent.changeText(screen.getByTestId('bank-account-number'), '0123456789');
-  expect(screen.getByTestId('recent-section')).toBeTruthy();
-  // Ten digits with a different tail — filtered out.
-  fireEvent.changeText(screen.getByTestId('bank-account-number'), '0123456000');
-  expect(screen.queryByTestId('recent-section')).toBeNull();
-  // Tapping the recent row preselects its bank and leaves the full number to type.
-  fireEvent.changeText(screen.getByTestId('bank-account-number'), '012');
-  fireEvent.press(screen.getByTestId('recent-GTB:6789'));
-  expect(screen.getByTestId('recent-hint')).toBeTruthy();
-  expect(screen.getByTestId('bank-account-number').props.value).toBe('012');
+  await waitFor(() => expect(screen.getByTestId('saved-bene-1')).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId('recipient-search'), '6789');
+  expect(screen.getByTestId('saved-bene-1')).toBeTruthy();
+  fireEvent.changeText(screen.getByTestId('recipient-search'), 'nobody');
+  expect(screen.queryByTestId('saved-bene-1')).toBeNull();
+  expect(screen.queryByTestId('recent-GTB:6789')).toBeNull();
+});
+
+test('choosing MonieNaija hands the number to the MonieNaija transfer', async () => {
+  const navigate = jest.fn();
+  const screen = render(
+    <BankTransferScreen
+      route={{ name: 'BankTransfer', key: 'bt', params: undefined } as any}
+      navigation={{ navigate, addListener: jest.fn(), dispatch: jest.fn() } as any}
+    />,
+  );
+  await openBankPicker(screen);
+  fireEvent.press(screen.getByTestId('bank-option-MONIENAIJA'));
+  fireEvent.changeText(screen.getByTestId('bank-account-number'), '8000000001');
+  await waitFor(() =>
+    expect(navigate).toHaveBeenCalledWith('SendMoney', { identifier: '8000000001' }),
+  );
+  expect(navigate).toHaveBeenCalledTimes(1);
+  expect(BankDirectoryApi.enquire).not.toHaveBeenCalled();
 });
 
 async function reachReview(screen: ReturnType<typeof renderBankTransfer>, amountValue = '100') {
@@ -319,33 +355,37 @@ async function reachReview(screen: ReturnType<typeof renderBankTransfer>, amount
   await waitFor(() => expect(screen.getByTestId('transfer-review')).toBeTruthy());
 }
 
+/** The PIN pad submits on its last digit. */
+function enterPin(screen: ReturnType<typeof render>, pin: string) {
+  fireEvent.press(screen.getByTestId('bank-confirm'));
+  fireEvent.changeText(screen.getByTestId('bank-pin'), pin);
+}
+
 test('review creates the recipient binding and renders the server-quoted total', async () => {
   const screen = renderBankTransfer();
   await reachReview(screen);
-  // The binding goes through the RESOLVED-gated self-service endpoint with the Save option on.
+  // The binding goes through the RESOLVED-gated self-service endpoint with saving off by default.
   expect(ApiClient.post).toHaveBeenCalledWith('/customers/me/banking/beneficiaries/bank-accounts', {
     bankCode: 'GTB',
     accountNumber: '0123456789',
-    saveRecipient: true,
+    saveRecipient: false,
   });
   expect(BankTransferPricingApi.preview).toHaveBeenCalledWith({
     beneficiaryId: 'new-1',
     amountMinor: '10000',
     walletId: 'wallet-1',
   });
-  expect(screen.getByTestId('quote-source')).toBeTruthy();
   expect(screen.getByText('₦100.00')).toBeTruthy();
   expect(screen.getByTestId('quote-fee').props.children).toBe('₦5.00');
   expect(screen.getByTestId('quote-vat').props.children).toBe('₦3.75');
   expect(screen.getByTestId('quote-total').props.children).toBe('₦108.75');
-  expect(screen.getByTestId('save-recipient-toggle')).toBeTruthy();
   expect(screen.getByTestId('bank-confirm').props.accessibilityState?.disabled).toBe(false);
   // Nothing has been submitted yet — execution happens only on Confirm.
   expect(BankWithdrawalApi.initiate).not.toHaveBeenCalled();
 });
 
 test('a saved recipient for the typed destination is reused — never recreated or re-saved', async () => {
-  (BankWithdrawalApi.listBankBeneficiaries as jest.Mock).mockResolvedValue([savedBeneficiary]);
+  mockRecords([savedBeneficiary]);
   (BankTransferPricingApi.preview as jest.Mock).mockResolvedValue({
     ...liveQuote,
     beneficiaryId: 'bene-1',
@@ -356,7 +396,6 @@ test('a saved recipient for the typed destination is reused — never recreated 
   expect(BankTransferPricingApi.preview).toHaveBeenCalledWith(
     expect.objectContaining({ beneficiaryId: 'bene-1' }),
   );
-  expect(screen.getByTestId('save-note')).toBeTruthy();
   expect(screen.queryByTestId('save-recipient-toggle')).toBeNull();
 });
 
@@ -365,8 +404,7 @@ test('Confirm submits the withdrawal commitment and hands off to track/status re
   const navigation = { navigate: jest.fn(), addListener: jest.fn(), dispatch: jest.fn() } as any;
   const screen = render(<BankTransferScreen route={route} navigation={navigation} />);
   await reachReview(screen);
-  fireEvent.changeText(screen.getByTestId('bank-pin'), '1234');
-  fireEvent.press(screen.getByTestId('bank-confirm'));
+  enterPin(screen, '1234');
   await waitFor(() => expect(screen.getByTestId('bank-transfer-result')).toBeTruthy());
   expect(BankWithdrawalApi.initiate).toHaveBeenCalledTimes(1);
   const [input, key] = (BankWithdrawalApi.initiate as jest.Mock).mock.calls[0]!;
@@ -379,7 +417,7 @@ test('Confirm submits the withdrawal commitment and hands off to track/status re
   expect(typeof key).toBe('string');
   expect(key).toMatch(/^bank-transfer-/);
   expect(screen.getByTestId('bank-transfer-result-title').props.children).toBe(
-    'Transfer authorised',
+    'Transfer sent for processing',
   );
   fireEvent.press(screen.getByTestId('track-transfer'));
   expect(navigation.navigate).toHaveBeenCalledWith('TransferStatus', {
@@ -393,8 +431,7 @@ test('a 503 refusal is honest — no no-commitment claim, recovery identity kept
   );
   const screen = renderBankTransfer();
   await reachReview(screen);
-  fireEvent.changeText(screen.getByTestId('bank-pin'), '1234');
-  fireEvent.press(screen.getByTestId('bank-confirm'));
+  enterPin(screen, '1234');
   await waitFor(() =>
     expect(screen.getByTestId('bank-error').props.children).toContain(
       'Do not submit again until you check your history or transfer status for this attempt',
@@ -408,8 +445,7 @@ test('an unconfirmed outcome keeps the recovery identity and forbids resubmissio
   (BankWithdrawalApi.initiate as jest.Mock).mockRejectedValue(new Error('socket hang up'));
   const screen = renderBankTransfer();
   await reachReview(screen);
-  fireEvent.changeText(screen.getByTestId('bank-pin'), '1234');
-  fireEvent.press(screen.getByTestId('bank-confirm'));
+  enterPin(screen, '1234');
   await waitFor(() =>
     expect(screen.getByTestId('bank-error').props.children).toContain('Do not submit it again'),
   );
@@ -460,22 +496,35 @@ test('a failed quote keeps the customer on the amount stage with an honest error
   expect(screen.queryByTestId('transfer-review')).toBeNull();
 });
 
-test('the Save option only touches the new binding preference (v2 Part B)', async () => {
+test('Save is off by default and applies to the new recipient when turned on', async () => {
+  const screen = renderBankTransfer();
+  await waitFor(() => expect(screen.getByTestId('bank-account-number')).toBeTruthy());
+  await selectGtb(screen);
+  fireEvent.changeText(screen.getByTestId('bank-account-number'), '0123456789');
+  await waitFor(() => expect(screen.getByTestId('lookup-verified')).toBeTruthy());
+  expect(screen.getByTestId('save-recipient-toggle').props.value).toBe(false);
+  fireEvent(screen.getByTestId('save-recipient-toggle'), 'valueChange', true);
+  fireEvent.press(screen.getByTestId('continue-to-amount'));
+  fireEvent.changeText(screen.getByTestId('bank-amount'), '100');
+  fireEvent.press(screen.getByTestId('review-transfer'));
+  await waitFor(() => expect(screen.getByTestId('transfer-review')).toBeTruthy());
+  expect(ApiClient.post).toHaveBeenCalledWith(
+    '/customers/me/banking/beneficiaries/bank-accounts',
+    expect.objectContaining({ saveRecipient: true }),
+  );
+});
+
+test('a refused PIN sends nothing and allows another try', async () => {
+  (BankWithdrawalApi.initiate as jest.Mock).mockRejectedValueOnce(
+    new ApiError('Customer PIN verification failed', 401),
+  );
   const screen = renderBankTransfer();
   await reachReview(screen);
-  fireEvent.press(screen.getByTestId('save-recipient-toggle'));
-  await waitFor(() =>
-    expect(ApiClient.patch).toHaveBeenCalledWith('/customers/me/banking/beneficiaries/new-1', {
-      saved: false,
-    }),
-  );
-  expect(screen.getByText('Save recipient: off')).toBeTruthy();
-  fireEvent.press(screen.getByTestId('save-recipient-toggle'));
-  await waitFor(() =>
-    expect(ApiClient.patch).toHaveBeenLastCalledWith('/customers/me/banking/beneficiaries/new-1', {
-      saved: true,
-    }),
-  );
+  enterPin(screen, '0000');
+  await waitFor(() => expect(screen.getByText(/That PIN was not accepted/)).toBeTruthy());
+  expect(clearPendingBankWithdrawalIntent).toHaveBeenCalled();
+  fireEvent.changeText(screen.getByTestId('bank-pin'), '1234');
+  await waitFor(() => expect(screen.getByTestId('bank-transfer-result')).toBeTruthy());
 });
 
 test('a stale unresolved intent is surfaced and cannot be dismissed while RESERVED', async () => {
@@ -526,8 +575,7 @@ test('a different logical transfer never overwrites an unresolved earlier attemp
   });
   const screen = renderBankTransfer();
   await reachReview(screen);
-  fireEvent.changeText(screen.getByTestId('bank-pin'), '1234');
-  fireEvent.press(screen.getByTestId('bank-confirm'));
+  enterPin(screen, '1234');
   await waitFor(() =>
     expect(screen.getByTestId('bank-error').props.children).toContain(
       'previous transfer is still pending confirmation',
@@ -561,8 +609,7 @@ test('formatted value remains exact through mocked quote and commitment submissi
   expect(BankTransferPricingApi.preview).toHaveBeenCalledWith(
     expect.objectContaining({ amountMinor: '543210' }),
   );
-  fireEvent.changeText(screen.getByTestId('bank-pin'), '1234');
-  fireEvent.press(screen.getByTestId('bank-confirm'));
+  enterPin(screen, '1234');
   await waitFor(() => expect(BankWithdrawalApi.initiate).toHaveBeenCalledTimes(1));
   expect(BankWithdrawalApi.initiate).toHaveBeenCalledWith(
     expect.objectContaining({ amountMinor: '543210' }),

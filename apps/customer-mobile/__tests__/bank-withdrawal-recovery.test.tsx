@@ -58,10 +58,12 @@ let mockCustomerId: string | null = 'customer-a-uuid';
 function mockGets(byIdempotencyResponse?: { state: string } | null) {
   (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
     if (url === '/customers/me/wallets') return Promise.resolve([NGN_WALLET]);
-    if (url === '/customers/me/beneficiaries?limit=100') return Promise.resolve({ items: [BENEFICIARY] });
+    if (url === '/customers/me/beneficiaries?limit=100')
+      return Promise.resolve({ items: [BENEFICIARY] });
     if (url.startsWith('/customers/me/transactions')) return Promise.resolve({ items: [] });
     if (url.startsWith('/customers/me/withdrawal-commitments/by-idempotency/')) {
-      if (byIdempotencyResponse === null) return Promise.reject(Object.assign(new Error('not found'), { status: 404 }));
+      if (byIdempotencyResponse === null)
+        return Promise.reject(Object.assign(new Error('not found'), { status: 404 }));
       if (byIdempotencyResponse) return Promise.resolve(byIdempotencyResponse);
       return Promise.reject(Object.assign(new Error('not found'), { status: 404 }));
     }
@@ -69,13 +71,17 @@ function mockGets(byIdempotencyResponse?: { state: string } | null) {
   });
   ((ApiClient as any).getCustomerId as jest.Mock).mockReturnValue(mockCustomerId);
 }
-function mockGetsWithHistory(serverTransactions?: { items: Array<{ type: string; status: string }> }) {
+function mockGetsWithHistory(serverTransactions?: {
+  items: Array<{ type: string; status: string }>;
+}) {
   const serverHistory = serverTransactions ?? { items: [] };
   (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
     if (url === '/customers/me/wallets') return Promise.resolve([NGN_WALLET]);
-    if (url === '/customers/me/beneficiaries?limit=100') return Promise.resolve({ items: [BENEFICIARY] });
+    if (url === '/customers/me/beneficiaries?limit=100')
+      return Promise.resolve({ items: [BENEFICIARY] });
     if (url.startsWith('/customers/me/transactions')) return Promise.resolve(serverHistory);
-    if (url.startsWith('/customers/me/withdrawal-commitments/by-idempotency/')) return Promise.reject(Object.assign(new Error('not found'), { status: 404 }));
+    if (url.startsWith('/customers/me/withdrawal-commitments/by-idempotency/'))
+      return Promise.reject(Object.assign(new Error('not found'), { status: 404 }));
     return Promise.reject(new Error(`unexpected ${url}`));
   });
   ((ApiClient as any).getCustomerId as jest.Mock).mockReturnValue(mockCustomerId);
@@ -102,7 +108,9 @@ describe('BankWithdrawalScreen — recovery safety (customer)', () => {
 
   test('if durable persistence fails before submission, block financial submission', async () => {
     mockGets();
-    const spy = jest.spyOn(SecureStorage, 'setDurable').mockRejectedValueOnce(new Error('disk full'));
+    const spy = jest
+      .spyOn(SecureStorage, 'setDurable')
+      .mockRejectedValueOnce(new Error('disk full'));
     const { getByTestId, getByText } = await renderScreen();
     fireEvent.press(getByTestId('beneficiary-b-verified'));
     fireEvent.changeText(getByTestId('bank-amount'), '500');
@@ -146,7 +154,9 @@ describe('BankWithdrawalScreen — recovery safety (customer)', () => {
     const opts = (ApiClient.post as jest.Mock).mock.calls[0][2];
     expect(opts.idempotencyKey).toBe('stale-key-123');
     // After definitive outcome, pending cleared
-    await waitFor(async () => expect(await loadPendingBankWithdrawalIntent('customer-a-uuid')).toBeNull());
+    await waitFor(async () =>
+      expect(await loadPendingBankWithdrawalIntent('customer-a-uuid')).toBeNull(),
+    );
   });
 
   test('stale intent with different params allows new distinct withdrawal', async () => {
@@ -308,7 +318,9 @@ describe('BankWithdrawalScreen — recovery safety (customer)', () => {
     const { getByTestId, getByText, queryByTestId } = await renderScreen();
     await waitFor(() => expect(getByTestId('stale-recovery-banner')).toBeTruthy());
     fireEvent.press(getByTestId('stale-clear'));
-    await waitFor(() => expect(getByText(/still pending confirmation on the server/i)).toBeTruthy());
+    await waitFor(() =>
+      expect(getByText(/still pending confirmation on the server/i)).toBeTruthy(),
+    );
     expect(queryByTestId('stale-recovery-banner')).toBeTruthy();
     expect(await loadPendingBankWithdrawalIntent('customer-a-uuid')).not.toBeNull();
   });
@@ -330,7 +342,14 @@ describe('BankWithdrawalScreen — recovery safety (customer)', () => {
     fireEvent.press(getByTestId('beneficiary-b-verified'));
     fireEvent.changeText(getByTestId('bank-amount'), '999');
     fireEvent.changeText(getByTestId('bank-pin'), '1234');
-    (ApiClient.post as jest.Mock).mockResolvedValue({ commitmentId: 'c-x', withdrawalId: 'w-x', externalOperationId: 'op-x', state: 'RESERVED', replayed: false, operationReference: 'OPX' });
+    (ApiClient.post as jest.Mock).mockResolvedValue({
+      commitmentId: 'c-x',
+      withdrawalId: 'w-x',
+      externalOperationId: 'op-x',
+      state: 'RESERVED',
+      replayed: false,
+      operationReference: 'OPX',
+    });
     fireEvent.press(getByTestId('bank-submit'));
     await waitFor(() => expect(getByText(/previous withdrawal is still pending/i)).toBeTruthy());
     expect(ApiClient.post).not.toHaveBeenCalled();
@@ -353,9 +372,18 @@ describe('BankWithdrawalScreen — recovery safety (customer)', () => {
     fireEvent.press(getByTestId('beneficiary-b-verified'));
     fireEvent.changeText(getByTestId('bank-amount'), '999');
     fireEvent.changeText(getByTestId('bank-pin'), '1234');
-    (ApiClient.post as jest.Mock).mockResolvedValue({ commitmentId: 'c-new2', withdrawalId: 'w-new2', externalOperationId: 'op-new2', state: 'RESERVED', replayed: false, operationReference: 'OPNEW3' });
+    (ApiClient.post as jest.Mock).mockResolvedValue({
+      commitmentId: 'c-new2',
+      withdrawalId: 'w-new2',
+      externalOperationId: 'op-new2',
+      state: 'RESERVED',
+      replayed: false,
+      operationReference: 'OPNEW3',
+    });
     fireEvent.press(getByTestId('bank-submit'));
     await waitFor(() => expect(ApiClient.post).toHaveBeenCalled());
-    expect((ApiClient.post as jest.Mock).mock.calls[0][2].idempotencyKey).not.toBe('stale-key-allow-new');
+    expect((ApiClient.post as jest.Mock).mock.calls[0][2].idempotencyKey).not.toBe(
+      'stale-key-allow-new',
+    );
   });
 });

@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { Feather } from '@expo/vector-icons';
+import { FormScrollView } from '../../components/FormScrollView';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
@@ -24,7 +25,6 @@ interface PinStatusResponse {
   status: 'NOT_SET' | 'ACTIVE' | 'LOCKED';
   exists: boolean;
   accountLocked: boolean;
-  pinVersion?: number;
   lastChangedAt?: string;
 }
 
@@ -55,7 +55,6 @@ export const TransactionPinScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
 
   const [status, setStatus] = useState<PinStatus>('LOADING');
-  const [pinVersion, setPinVersion] = useState<number | undefined>(undefined);
 
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
@@ -75,7 +74,6 @@ export const TransactionPinScreen: React.FC = () => {
     setError('');
     try {
       const res = await ApiClient.get<PinStatusResponse>('/customers/me/transaction-pin');
-      setPinVersion(res.pinVersion);
       setStatus(res.status);
     } catch (err) {
       setStatus('STATUS_ERROR');
@@ -195,11 +193,8 @@ export const TransactionPinScreen: React.FC = () => {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+    <View style={styles.container}>
+      <FormScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <View style={styles.lockTile}>
             <Feather name="lock" size={26} color={theme.colors.board.orange} />
@@ -208,8 +203,8 @@ export const TransactionPinScreen: React.FC = () => {
             {status === 'NOT_SET' ? 'Create transaction PIN' : 'Change transaction PIN'}
           </Text>
           <Text style={styles.subtitle}>
-            Your Transaction PIN authorizes every Wallet-to-Wallet transfer you send. Keep it secret
-            — MonieNaija staff will never ask you for it.
+            Your Transaction PIN authorizes every transfer you send. Keep it secret — MonieNaija
+            staff will never ask you for it.
           </Text>
         </View>
 
@@ -326,12 +321,7 @@ export const TransactionPinScreen: React.FC = () => {
 
         {status === 'ACTIVE' && success !== 'Your PIN is updated' && (
           <View style={styles.form}>
-            <Text style={styles.activeNote}>
-              {pinVersion
-                ? `PIN version ${pinVersion} is active.`
-                : 'A Transaction PIN is active on this account.'}{' '}
-              Enter your current PIN to set a new one.
-            </Text>
+            <Text style={styles.activeNote}>Enter your current PIN to set a new one.</Text>
             <Input
               secureTextEntry
               autoCapitalize="none"
@@ -392,8 +382,8 @@ export const TransactionPinScreen: React.FC = () => {
           Forgotten your PIN? Changing or resetting it always needs proof of identity. If you cannot
           use the current PIN, sign out and use the recovery option on the sign-in screen.
         </Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScrollView>
+    </View>
   );
 };
 

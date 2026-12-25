@@ -184,7 +184,7 @@ function formatTimestamp(value: string): string {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  container: { flex: 1, backgroundColor: theme.colors.neutral.white },
   header: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.md },
   title: {
     fontSize: theme.typography.sizes.xl,

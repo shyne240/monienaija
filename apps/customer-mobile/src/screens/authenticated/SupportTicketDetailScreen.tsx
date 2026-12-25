@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
+  Keyboard,
   RefreshControl,
   SafeAreaView,
   StyleSheet,
@@ -74,6 +73,14 @@ export const SupportTicketDetailScreen: React.FC = () => {
   // Approved p22 shows an "Add follow-up" action first; the existing reply
   // editor is revealed behind it, only where the case allows replies.
   const [followUpOpen, setFollowUpOpen] = useState(false);
+  const listRef = useRef<FlatList>(null);
+  useEffect(() => {
+    // The reply box is the last thing in the list; keep it above the keyboard.
+    const shown = Keyboard.addListener('keyboardDidShow', () =>
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120),
+    );
+    return () => shown?.remove?.();
+  }, []);
   const replyRef = useRef<TextInput>(null);
 
   const generateReplyKey = () => {
@@ -171,12 +178,10 @@ export const SupportTicketDetailScreen: React.FC = () => {
   const canReply = ticket.status !== 'CLOSED' && ticket.status !== 'RESOLVED';
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.flex}
-    >
+    <View style={styles.flex}>
       <SafeAreaView style={styles.flex}>
         <FlatList
+          ref={listRef}
           testID="support-detail-list"
           data={messages}
           keyboardShouldPersistTaps="handled"
@@ -238,7 +243,9 @@ export const SupportTicketDetailScreen: React.FC = () => {
           }
           renderItem={({ item, index }) => {
             const isCustomer = item.authorType === 'CUSTOMER';
-            const isSupport = ['SUPPORT', 'SUPPORT_AGENT', 'OPERATOR'].includes(item.authorType);
+            const isSupport = ['SUPPORT', 'SUPPORT_AGENT', 'OPERATOR', 'PRIVILEGED'].includes(
+              item.authorType,
+            );
             const isLast = index === messages.length - 1;
             return (
               <View style={styles.timelineRow} testID={`support-message-${item.id}`}>
@@ -374,7 +381,7 @@ export const SupportTicketDetailScreen: React.FC = () => {
           }
         />
       </SafeAreaView>
-    </KeyboardAvoidingView>
+    </View>
   );
 };
 
@@ -408,6 +415,7 @@ function authorLabel(authorType: string): string {
     case 'SUPPORT':
     case 'SUPPORT_AGENT':
     case 'OPERATOR':
+    case 'PRIVILEGED':
       return 'MonieNaija Support';
     case 'AGENT':
       return 'Agent';

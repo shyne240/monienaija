@@ -664,6 +664,7 @@ const styles = StyleSheet.create({
   },
   search: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: 'transparent',
     paddingVertical: theme.spacing.md,
     color: theme.colors.board.ink,
@@ -673,6 +674,7 @@ const styles = StyleSheet.create({
   compactSearch: { fontSize: 14 },
   filterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: theme.spacing.sm,
     marginTop: theme.spacing.md,

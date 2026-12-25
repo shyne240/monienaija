@@ -4,6 +4,9 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { TransferStatusScreen } from '../src/screens/authenticated/TransferStatusScreen';
 import { ApiClient } from '../src/services/api-client';
 
+jest.mock('../src/services/bank-directory', () => ({
+  useBankName: () => (code: string) => (code === '035' ? 'Wema Bank' : code),
+}));
 jest.mock('../src/services/api-client', () => ({
   ApiClient: { get: jest.fn(), post: jest.fn() },
 }));
@@ -68,7 +71,7 @@ describe('TransferStatusScreen — recovery without repeating a payment', () => 
     (ApiClient.get as jest.Mock).mockResolvedValue(statusResponse({ state: 'SUCCESSFUL' }));
     const { getByText } = render(<TransferStatusScreen {...screenProps()} />);
     await waitFor(() => expect(getByText('Transfer completed')).toBeTruthy());
-    expect(getByText(/035 · •••• 6789/)).toBeTruthy();
+    expect(getByText(/Wema Bank · •••• 6789/)).toBeTruthy();
   });
 
   test('explains a rejection without implying funds moved', async () => {

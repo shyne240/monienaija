@@ -3,11 +3,7 @@ import { ApiClient } from './api-client';
 export type CustomerKycKind = 'BVN' | 'NIN';
 export type CustomerKycProvider = 'MONNIFY' | 'DOJAH' | 'PREMBLY';
 export type CustomerKycCandidateStatus =
-  | 'NOT_CONFIGURED'
-  | 'PENDING'
-  | 'REVIEW'
-  | 'ELIGIBLE'
-  | 'UNAVAILABLE';
+  'NOT_CONFIGURED' | 'PENDING' | 'REVIEW' | 'ELIGIBLE' | 'UNAVAILABLE';
 
 export interface CustomerKycWorkflowConsent {
   id: string;

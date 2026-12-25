@@ -32,11 +32,7 @@ export interface ReceivingAccount {
 }
 
 export type DepositState =
-  | 'CREDITED'
-  | 'CONFIRMED_PENDING_CREDIT'
-  | 'CONFIRMING'
-  | 'REJECTED'
-  | 'EXCEPTION';
+  'CREDITED' | 'CONFIRMED_PENDING_CREDIT' | 'CONFIRMING' | 'REJECTED' | 'EXCEPTION';
 
 export interface Deposit {
   id: string;
@@ -63,13 +59,7 @@ export interface Deposit {
  * screen would silently misreport what happened.
  */
 export type TransferState =
-  | 'AUTHORIZED'
-  | 'PROCESSING'
-  | 'CONFIRMING'
-  | 'SUCCESSFUL'
-  | 'REJECTED'
-  | 'REVERSED'
-  | 'CANCELLED';
+  'AUTHORIZED' | 'PROCESSING' | 'CONFIRMING' | 'SUCCESSFUL' | 'REJECTED' | 'REVERSED' | 'CANCELLED';
 
 export interface TransferStatus {
   operationReference: string;

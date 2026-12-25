@@ -1,20 +1,12 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { FormScrollView } from '../../components/FormScrollView';
+import { SecureStorage } from '../../services/secure-storage';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
@@ -97,9 +89,11 @@ export function describeLoginFailure(error: unknown): LoginFeedback {
   };
 }
 
+/** Only the phone number or Customer ID is remembered on this phone. The passcode never is. */
+const LAST_IDENTIFIER_KEY = 'sign-in.identifier';
+
 export const LoginScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
-  const insets = useSafeAreaInsets();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -110,6 +104,19 @@ export const LoginScreen: React.FC = () => {
   const [networkDown, setNetworkDown] = useState(false);
   const identifierRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
+
+  useEffect(() => {
+    let live = true;
+    SecureStorage.getDurable(LAST_IDENTIFIER_KEY)
+      .then((remembered) => {
+        // Never replace what the customer has already started typing.
+        if (live && remembered) setIdentifier((current) => current || remembered);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const { login, isLoading, rotationRequired, sessionEnded } = useAuthStore();
 
@@ -141,6 +148,7 @@ export const LoginScreen: React.FC = () => {
 
     try {
       await login(identifier, password);
+      SecureStorage.setDurable(LAST_IDENTIFIER_KEY, identifier.trim()).catch(() => undefined);
       setNetworkDown(false);
     } catch (error) {
       if (error instanceof NetworkError) {
@@ -165,16 +173,10 @@ export const LoginScreen: React.FC = () => {
   }, [navigation, networkDown, feedback, sessionEnded]);
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
-    >
+    <View style={styles.container}>
       <StatusBar style="dark" />
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, theme.spacing.xl) },
-        ]}
+      <FormScrollView
+        contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
@@ -335,8 +337,8 @@ export const LoginScreen: React.FC = () => {
             </View>
           </>
         )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScrollView>
+    </View>
   );
 };
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { KeyboardAvoidingView, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
@@ -25,10 +26,15 @@ export default function App() {
           <NavigationContainer>
             <StatusBar style="dark" />
             <PushNotificationBridge />
-            <AppNavigator />
+            {/* The one keyboard handler. Measured from the full window, so headers never skew it. */}
+            <KeyboardAvoidingView behavior="padding" style={styles.app}>
+              <AppNavigator />
+            </KeyboardAvoidingView>
           </NavigationContainer>
         </QueryClientProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({ app: { flex: 1, backgroundColor: '#FFFFFF' } });

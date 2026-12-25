@@ -33,11 +33,9 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Transaction
 
 const STATUS_EXPLANATIONS: Record<string, string> = {
   COMPLETED:
-    'This transaction settled. The amount shown is what actually moved for your wallet after the backend recorded completion.',
-  PENDING:
-    'This transaction is still in progress. It is not complete, so do not treat the amount as settled yet. It will update here when the backend resolves it.',
-  PROCESSING:
-    'The backend is processing this transaction. It is not complete yet, and this screen will show the resolved status when there is one.',
+    'This transaction is complete. The amount shown is what moved in or out of your wallet.',
+  PENDING: 'This transaction is still in progress. This page will update when it is complete.',
+  PROCESSING: 'This transaction is being processed. This page will update when it is complete.',
   PENDING_RECOVERY:
     'This transaction hit an interruption and is being reconciled. It is unresolved: neither completed nor failed, and it may still change.',
   FAILED:
@@ -331,7 +329,7 @@ export const TransactionDetailScreen: React.FC = () => {
         {!settled && !!explanation && (
           <View style={styles.noteCard}>
             <Text style={styles.noteTitle}>
-              {settled ? 'Settled transaction' : `Status: ${statusLabel(status)}`}
+              {settled ? 'Completed' : `Status: ${statusLabel(status)}`}
             </Text>
             <Text style={styles.noteBody}>{explanation}</Text>
           </View>
@@ -396,7 +394,7 @@ export const TransactionDetailScreen: React.FC = () => {
         {settled && !!explanation && (
           <View style={styles.noteCard}>
             <Text style={styles.noteTitle}>
-              {settled ? 'Settled transaction' : `Status: ${statusLabel(status)}`}
+              {settled ? 'Completed' : `Status: ${statusLabel(status)}`}
             </Text>
             <Text style={styles.noteBody}>{explanation}</Text>
           </View>

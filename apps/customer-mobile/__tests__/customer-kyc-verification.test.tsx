@@ -123,7 +123,7 @@ describe('CustomerKycVerificationPanel', () => {
         }),
       );
       expect(onRefresh).toHaveBeenCalled();
-      expect(getByText(/this screen never changes your tier or limits/)).toBeTruthy();
+      expect(getByText(/change only after an approved review/)).toBeTruthy();
     },
   );
 
@@ -332,7 +332,9 @@ describe('CustomerKycVerificationPanel', () => {
 
     fireEvent.press(getByText('Check BVN verification availability'));
     await waitFor(() =>
-      expect(getByText(/availability could not be confirmed\. No identity number was sent/)).toBeTruthy(),
+      expect(
+        getByText(/availability could not be confirmed\. No identity number was sent/),
+      ).toBeTruthy(),
     );
     expect(queryByLabelText('BVN number, secure entry')).toBeNull();
   });

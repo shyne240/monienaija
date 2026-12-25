@@ -1,12 +1,10 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -17,6 +15,23 @@ import { ApiClient, ApiError } from '../../services/api-client';
 import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
 import { Button } from '../../components/Button';
+import {
+  AmountStep,
+  formatNaira as money,
+  PinStep,
+  RecipientSummary,
+  SaveRecipientSwitch,
+  toMinor as minor,
+  TransferBreakdown,
+} from '../../components/TransferSteps';
+import {
+  FoundNotice,
+  NoMatchNotice,
+  RecipientEntry,
+  UnavailableNotice,
+} from '../../components/RecipientEntry';
+import { useRecipientBook, type SavedRecipient } from '../../services/recipient-book';
+import { useStepBack } from '../../hooks/use-step-back';
 
 // Decorative crops from the owner-approved v8 recovery references.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -31,20 +46,6 @@ interface Recipient {
   receivingNumber: string;
   display: string;
   status: string;
-}
-interface SavedBeneficiary {
-  id: string;
-  nickname: string;
-  receivingNumber: string | null;
-  isActive: boolean;
-  beneficiaryType?: string;
-  saved?: boolean;
-  recipientType?: 'CUSTOMER' | 'AGENT' | null;
-  recipientId?: string | null;
-}
-interface RecentRecipient {
-  receivingNumber: string;
-  display: string;
 }
 interface Quote {
   quoteId: string;
@@ -87,23 +88,8 @@ interface QuoteStatus extends Quote {
   confirmationOutcome?: ConfirmationOutcome;
 }
 
-// Decimal string conversion avoids floating point and unsafe integer rounding.
-function minor(value: string): string | null {
-  const match = /^(\d{1,15})(?:\.(\d{0,2}))?$/.exec(value.trim());
-  if (!match) return null;
-  const result = `${match[1]}${(match[2] ?? '').padEnd(2, '0')}`.replace(/^0+/, '') || '0';
-  return result === '0' ? null : result;
-}
-function money(value: string): string {
-  const v = value.padStart(3, '0');
-  const groupedWhole = v.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `₦${groupedWhole}.${v.slice(-2)}`;
-}
-/** Board-approved masking: first four and last four only, never the full number. */
 function maskNumber(value: string): string {
-  const digits = value.replace(/\D/g, '');
-  if (digits.length < 8) return value;
-  return `${digits.slice(0, 4)}****${digits.slice(-4)}`;
+  return `MonieNaija · ••••\u00a0${value.slice(-4)}`;
 }
 function validPending(value: unknown, ownerId: string): value is Pending {
   if (!value || typeof value !== 'object') return false;
@@ -150,13 +136,24 @@ function isDefinitiveInsufficientFunds(error: unknown): boolean {
   );
 }
 
+/** The PIN is checked before anything is recorded, so this refusal means nothing was sent. */
+function isWrongPin(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 401 &&
+    /invalid transaction pin|pin verification failed/i.test(error.message)
+  );
+}
+
 function currentCustomerSessionId(): string | null {
   const sessionId = useAuthStore.getState().session?.sessionId;
   return typeof sessionId === 'string' && sessionId.length > 0 ? sessionId : null;
 }
 
 /** One outstanding confirmation per owner. No PIN is persisted or put in navigation state. */
-export const QuotedSendMoneyScreen: React.FC = () => {
+export const QuotedSendMoneyScreen: React.FC<{
+  route?: { params?: { identifier?: string } };
+}> = ({ route }) => {
   const ownerId = useAuthStore((s) => s.customerId);
   const sessionId = useAuthStore((s) => s.session?.sessionId ?? null);
   // Discard all in-memory recipient, receipt and PIN state when the owner or session changes:
@@ -165,13 +162,16 @@ export const QuotedSendMoneyScreen: React.FC = () => {
     <QuotedSendMoneyForOwner
       key={`${ownerId ?? 'missing'}:${sessionId ?? 'missing'}`}
       ownerId={ownerId}
+      initialIdentifier={route?.params?.identifier ?? ''}
     />
   );
 };
 
 const QuotedSendMoneyForOwner: React.FC<{
   ownerId: string | null | undefined;
-}> = ({ ownerId }) => {
+  /** Set when "To Banks" hands over a MonieNaija account number. */
+  initialIdentifier: string;
+}> = ({ ownerId, initialIdentifier }) => {
   const navigation = useNavigation<any>();
   const { width, height } = useWindowDimensions();
   const compactRecovery = width <= 340 && height <= 640;
@@ -181,14 +181,17 @@ const QuotedSendMoneyForOwner: React.FC<{
   // Only a confirmed 422 insufficient-funds outcome can populate this terminal view.
   const [terminalRejection, setTerminalRejection] = useState<Pending | null>(null);
   const [recipient, setRecipient] = useState<Recipient | null>(null);
-  const [identifier, setIdentifier] = useState('');
+  const [identifier, setIdentifier] = useState(initialIdentifier);
   const [amount, setAmount] = useState('');
-  const [pin, setPin] = useState('');
   const [quote, setQuote] = useState<Quote | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [canRetry, setCanRetry] = useState(true);
   const [recoverySessionChanged, setRecoverySessionChanged] = useState(false);
   const [recoveryPinStep, setRecoveryPinStep] = useState(false);
+  const [pinStep, setPinStep] = useState(false);
+  const [selected, setSelected] = useState(false);
+  /** F02 — saving is optional and stays off until the customer turns it on. */
+  const [saveRecipient, setSaveRecipient] = useState(false);
   useLayoutEffect(() => {
     // v8: p67-p69/p73 entry 'To MonieNaija'; p14/p43/p45 review (incl.
     // expired quote) 'Review transfer'; p18 PIN 'Transaction PIN';
@@ -201,11 +204,27 @@ const QuotedSendMoneyForOwner: React.FC<{
             ? recoveryPinStep
               ? 'Transaction PIN'
               : 'Review transfer'
-            : quote
-              ? 'Review transfer'
-              : 'To MonieNaija',
+            : receipt
+              ? 'Transfer complete'
+              : quote
+                ? pinStep
+                  ? 'Transaction PIN'
+                  : 'Review transfer'
+                : selected
+                  ? 'Transfer'
+                  : 'To MonieNaija',
     });
-  }, [navigation, terminalRejection, pending, canRetry, recoveryPinStep, quote]);
+  }, [
+    navigation,
+    terminalRejection,
+    pending,
+    canRetry,
+    recoveryPinStep,
+    quote,
+    receipt,
+    pinStep,
+    selected,
+  ]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // ARENA 20 — N18 (v8 p43): an expired quote is never silently confirmable. The state flips
@@ -216,12 +235,8 @@ const QuotedSendMoneyForOwner: React.FC<{
   // ARENA 17: a NOT_FOUND read authorizes a retry only for the exact session that performed it.
   const retryAuthorizedSessionId = useRef<string | null>(null);
   const [walletId, setWalletId] = useState('');
-  const [beneficiaries, setBeneficiaries] = useState<SavedBeneficiary[]>([]);
-  const [recent, setRecent] = useState<RecentRecipient[]>([]);
-  const [savedReadFailed, setSavedReadFailed] = useState(false);
-  const [recentReadFailed, setRecentReadFailed] = useState(false);
-  const [selectedSaved, setSelectedSaved] = useState<SavedBeneficiary | null>(null);
-  const [search, setSearch] = useState('');
+  const book = useRecipientBook();
+  const [selectedSaved, setSelectedSaved] = useState<SavedRecipient | null>(null);
   /**
    * ARENA 20 F01 — automatic lookup replaces the manual "Verify recipient" button.
    * Distinct states: idle (incomplete input), checking, verified, noMatch (definitive 404),
@@ -231,7 +246,6 @@ const QuotedSendMoneyForOwner: React.FC<{
   const [lookup, setLookup] = useState<
     'idle' | 'checking' | 'verified' | 'noMatch' | 'unavailable'
   >('idle');
-  const [selected, setSelected] = useState(false);
   // Monotonic token + issued key: responses bound to a different identifier (or an older
   // request for the same one) are discarded — stale/out-of-order results never render.
   const [lookupRetry, setLookupRetry] = useState(0);
@@ -272,48 +286,6 @@ const QuotedSendMoneyForOwner: React.FC<{
             );
         } catch {
           /* Recovery remains accessible even if wallet listing is unavailable. */
-        }
-        try {
-          const list = await ApiClient.get<{ items: SavedBeneficiary[] }>(
-            '/customers/me/beneficiaries?limit=100',
-          );
-          if (alive) {
-            setBeneficiaries(list.items ?? []);
-            setSavedReadFailed(false);
-          }
-        } catch {
-          if (alive) setSavedReadFailed(true); // Do not present a failed read as an empty list.
-        }
-        try {
-          // Recent recipients: sent wallet transfers from the customer's own history.
-          const history = await ApiClient.get<{
-            items: Array<{
-              type: string;
-              direction: string;
-              counterparty?: {
-                displayName?: string | null;
-                receivingNumber?: string | null;
-              } | null;
-            }>;
-          }>('/customers/me/transactions?page=1&limit=20');
-          const seen = new Set<string>();
-          const recents: RecentRecipient[] = [];
-          for (const item of history.items ?? []) {
-            if (item.type !== 'WALLET_TRANSFER' || item.direction !== 'SENT') continue;
-            const number = item.counterparty?.receivingNumber;
-            if (!number || seen.has(number)) continue;
-            seen.add(number);
-            recents.push({
-              receivingNumber: number,
-              display: item.counterparty?.displayName || 'MonieNaija recipient',
-            });
-          }
-          if (alive) {
-            setRecent(recents);
-            setRecentReadFailed(false);
-          }
-        } catch {
-          if (alive) setRecentReadFailed(true); // Direct lookup remains available.
         }
       } catch {
         if (alive)
@@ -397,23 +369,28 @@ const QuotedSendMoneyForOwner: React.FC<{
     })();
     // selectedSaved is in the dependency list so clearing it re-verifies the same number.
   }, [identifier, selectedSaved, pending, receipt, storageError, lookupRetry]);
-  const saveRecipient = async () => {
-    if (inFlight.current || pending || !recipient) return;
-    inFlight.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      const saved = await ApiClient.post<SavedBeneficiary>('/customers/me/beneficiaries', {
-        beneficiaryIdentifier: recipient.receivingNumber,
-        nickname: recipient.display,
-      });
-      setBeneficiaries((items) => [...items.filter((item) => item.id !== saved.id), saved]);
-    } catch {
-      setError('Could not save this recipient. You can still send using their number.');
-    } finally {
-      setBusy(false);
-      inFlight.current = false;
-    }
+  const alreadySaved =
+    !!recipient &&
+    book.saved.some(
+      (row) =>
+        !row.bankCode &&
+        row.number === recipient.receivingNumber.replace(/\D/g, '') &&
+        // A number that has moved to someone else is not this saved recipient.
+        (!row.saved?.recipientId || row.saved.recipientId === recipient.ownerId),
+    );
+  const selectRecipient = () => {
+    if (!recipient) return;
+    setSelected(true);
+    if (!saveRecipient || alreadySaved) return;
+    // Saving never holds up or cancels the transfer.
+    ApiClient.post('/customers/me/beneficiaries', {
+      beneficiaryIdentifier: recipient.receivingNumber,
+      nickname: recipient.display,
+    })
+      .then(book.reload)
+      .catch(() =>
+        setError('This recipient could not be saved. You can still continue with the transfer.'),
+      );
   };
   const getQuote = async () => {
     if (inFlight.current || pending || !recipient) return;
@@ -500,7 +477,6 @@ const QuotedSendMoneyForOwner: React.FC<{
     setQuote(rejectedRecord.quote);
     setRecipient(rejectedRecord.recipient);
     setCanRetry(false);
-    setPin('');
 
     let rejectionSaved = false;
     try {
@@ -534,7 +510,28 @@ const QuotedSendMoneyForOwner: React.FC<{
       );
     }
   };
-  const confirm = async () => {
+  /**
+   * A refused PIN stopped the confirmation before anything was recorded. A first attempt drops its
+   * recovery record and stays on the PIN step; a recovery attempt keeps the record it started from.
+   * If the record cannot be dropped the normal status check stays in charge.
+   */
+  const forgetUnsent = async (record: Pending): Promise<boolean> => {
+    if (pending) {
+      retryAuthorizedSessionId.current = currentCustomerSessionId();
+      setCanRetry(true);
+      return true;
+    }
+    try {
+      await SecureStorage.removeDurable(storageKey);
+    } catch {
+      return false;
+    }
+    setPending(null);
+    setQuote(record.quote);
+    setCanRetry(true);
+    return true;
+  };
+  const confirm = async (secret: string) => {
     if (
       inFlight.current ||
       !quote ||
@@ -547,7 +544,6 @@ const QuotedSendMoneyForOwner: React.FC<{
     // N18: refuse to confirm expired pricing before anything is persisted or posted.
     if (quote && new Date(quote.expiresAt).getTime() <= Date.now()) {
       setQuoteExpired(true);
-      setPin('');
       return;
     }
     if (
@@ -558,21 +554,14 @@ const QuotedSendMoneyForOwner: React.FC<{
       retryAuthorizedSessionId.current = null;
       setCanRetry(false);
       setRecoverySessionChanged(true);
-      setPin('');
       setError(
         'Your session changed after status was checked. Check status again before retrying this confirmation.',
       );
       return;
     }
-    if (!/^\d{4,12}$/.test(pin)) {
-      setError('Enter your 4–12 digit transaction PIN.');
-      return;
-    }
     inFlight.current = true;
     setBusy(true);
     setError('');
-    const secret = pin;
-    setPin('');
     const record: Pending = pending ?? {
       ownerId,
       quote,
@@ -597,9 +586,12 @@ const QuotedSendMoneyForOwner: React.FC<{
     } catch (err) {
       if (isDefinitiveInsufficientFunds(err)) {
         await recordInsufficientFundsRejection(record);
+      } else if (posted && isWrongPin(err) && (await forgetUnsent(record))) {
+        setError(
+          'That PIN was not accepted. Nothing was sent. Check your PIN and try again; too many wrong tries will lock it.',
+        );
       } else if (posted) {
         setCanRetry(false);
-        setPin('');
         setError(
           'The outcome may be unknown. Check transfer status first; retry this exact confirmation only if the server confirms no result is recorded. Do not start a new transfer.',
         );
@@ -624,7 +616,6 @@ const QuotedSendMoneyForOwner: React.FC<{
     setBusy(true);
     setError('');
     setCanRetry(false);
-    setPin('');
     try {
       // ARENA 17: reconcile the ORIGINAL owner-scoped idempotency key on every status read.
       const status = await ApiClient.get<QuoteStatus>(
@@ -711,7 +702,6 @@ const QuotedSendMoneyForOwner: React.FC<{
         }
         setPending(null);
         setQuote(null);
-        setPin('');
         setCanRetry(true);
         setError('This quote expired without a completed transfer. Request a new quote.');
       } else
@@ -720,7 +710,6 @@ const QuotedSendMoneyForOwner: React.FC<{
         );
     } catch {
       setCanRetry(false);
-      setPin('');
       setError(
         'Status is unavailable for this session. PIN retry remains locked until the server resolves this key; check history or contact support.',
       );
@@ -738,12 +727,38 @@ const QuotedSendMoneyForOwner: React.FC<{
     setRecipient(null);
     setIdentifier('');
     setAmount('');
-    setPin('');
     setError('');
     setLookup('idle');
     setSelected(false);
+    setSaveRecipient(false);
+    setPinStep(false);
     lookupKey.current = null;
+    book.reload();
   };
+  const step =
+    pending || receipt || terminalRejection
+      ? null
+      : quote
+        ? pinStep
+          ? 'pin'
+          : 'review'
+        : selected
+          ? 'amount'
+          : null;
+  const stepBack = useCallback(() => {
+    if (inFlight.current) return;
+    setError('');
+    if (step === 'pin') setPinStep(false);
+    else if (step === 'review') setQuote(null);
+    else setSelected(false);
+  }, [step]);
+  const recoveryBack = useCallback(() => {
+    if (!inFlight.current) setRecoveryPinStep(false);
+  }, []);
+  useStepBack(
+    navigation,
+    step ? stepBack : pending && canRetry && recoveryPinStep ? recoveryBack : null,
+  );
   if (terminalRejection) {
     const { quote: rejectedQuote, recipient: rejectedRecipient } = terminalRejection;
     return (
@@ -825,49 +840,15 @@ const QuotedSendMoneyForOwner: React.FC<{
   ) {
     if (canRetry && recoveryPinStep) {
       return (
-        <ScrollView
+        <PinStep
           key="recovery-pin"
-          contentContainerStyle={styles.recoveryContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text style={styles.recoveryHeading}>Authorise this transfer</Text>
-          <Text style={styles.muted}>
-            Enter your transaction PIN to retry the same confirmation.
-          </Text>
-          <Text style={styles.fieldLabel}>Transaction PIN</Text>
-          <TextInput
-            testID="send-pin"
-            accessibilityLabel="Transaction PIN"
-            style={styles.input}
-            secureTextEntry
-            keyboardType="number-pad"
-            maxLength={12}
-            value={pin}
-            onChangeText={setPin}
-          />
-          {!!error && (
-            <Text style={styles.error} testID="send-error" accessibilityRole="alert">
-              {error}
-            </Text>
-          )}
-          <View style={styles.recoveryActions}>
-            <Button
-              label="Retry same confirmation"
-              onPress={confirm}
-              disabled={!canRetry}
-              loading={busy}
-            />
-            <Button
-              label="Back to review"
-              variant="outline"
-              onPress={() => {
-                setPin('');
-                setRecoveryPinStep(false);
-              }}
-              disabled={busy}
-            />
-          </View>
-        </ScrollView>
+          testIDPrefix="send"
+          title="Authorise this transfer"
+          hint="Enter your transaction PIN to retry the same confirmation."
+          busy={busy}
+          error={error}
+          onComplete={(secret) => void confirm(secret)}
+        />
       );
     }
     const pinnedRecovery = compactRecovery && !canRetry;
@@ -1099,385 +1080,322 @@ const QuotedSendMoneyForOwner: React.FC<{
     );
   }
 
-  return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      {(pending || receipt || storageError) && <Text style={styles.title}>Send money</Text>}
-      {!!storageError && <Text style={styles.error}>{storageError}</Text>}
-      {!!error && lookup !== 'noMatch' && lookup !== 'unavailable' && (
-        <Text style={styles.error} testID="send-error">
-          {error}
-        </Text>
-      )}
-      {!ready && <Text style={styles.muted}>Loading recovery state…</Text>}
-      {ready && !storageError && !receipt && (
-        <>
-          {pending && (
-            <Text testID="pending-notice">
-              A transfer needs recovery. Check its status before retrying a restored confirmation.
-              Do not send it again as a new transfer.
-            </Text>
-          )}
-          {!pending && (
-            <>
-              <Text style={styles.fieldLabel}>MonieNaija account number</Text>
-              <TextInput
-                testID="recipient-number"
-                accessibilityLabel="MonieNaija account number"
-                style={styles.input}
-                keyboardType="number-pad"
-                maxLength={10}
-                placeholder="Enter MonieNaija account number"
-                value={identifier}
-                onChangeText={(v) => {
-                  setIdentifier(v.replace(/\D/g, '').slice(0, 10));
-                  setSelectedSaved(null);
-                  setSelected(false);
-                  setRecipient(null);
-                  setQuote(null);
-                  setPin('');
-                }}
-              />
-              {lookup === 'checking' && (
-                <View style={styles.checkingRow} testID="lookup-checking">
-                  <ActivityIndicator
-                    size="small"
-                    color={theme.colors.board.green}
-                    accessibilityLabel="Checking recipient"
-                  />
-                  <Text style={styles.muted}>Checking this account…</Text>
-                </View>
-              )}
-
-              {(lookup === 'noMatch' || lookup === 'unavailable') && (
-                <View
-                  style={[styles.lookupNotice, lookup === 'noMatch' && styles.lookupNoticeMiss]}
-                  accessibilityRole="alert"
-                >
-                  <Text style={styles.matchTitle} testID="send-error">
-                    {error}
-                  </Text>
-                  <Text style={styles.muted}>
-                    {lookup === 'noMatch'
-                      ? 'Check the account number and try again.'
-                      : 'No recipient has been confirmed. This does not mean the account is unregistered.'}
-                  </Text>
-                </View>
-              )}
-              {lookup !== 'verified' && lookup !== 'noMatch' && lookup !== 'unavailable' && (
-                <>
-                  <Text style={styles.muted}>
-                    Enter an account number, search, or choose a recipient below.
-                  </Text>
-                  {/* Searchable Recent + Saved beneficiaries — launch scope is MonieNaija accounts. */}
-                  <TextInput
-                    testID="beneficiary-search"
-                    style={styles.input}
-                    placeholder="Search name or account number"
-                    accessibilityLabel="Search recipients"
-                    value={search}
-                    onChangeText={setSearch}
-                  />
-                  {(() => {
-                    const needle = search.trim().toLowerCase();
-                    const savedRows = beneficiaries
-                      .filter(
-                        (b) =>
-                          b.isActive &&
-                          b.receivingNumber &&
-                          b.beneficiaryType !== 'BANK_ACCOUNT' &&
-                          b.saved !== false,
-                      )
-                      .map((b) => ({
-                        key: `saved-${b.id}`,
-                        label: `Saved: ${b.nickname}`,
-                        number: b.receivingNumber as string,
-                        saved: b,
-                      }));
-                    const recentRows = recent
-                      .filter((r) => !savedRows.some((s) => s.number === r.receivingNumber))
-                      .map((r) => ({
-                        key: `recent-${r.receivingNumber}`,
-                        label: r.display,
-                        number: r.receivingNumber,
-                        saved: null,
-                      }));
-                    const matches = (row: { label: string; number: string }) =>
-                      !needle ||
-                      row.label.toLowerCase().includes(needle) ||
-                      row.number.replace(/\D/g, '').includes(needle);
-                    const sections = [
-                      {
-                        title: 'Recent',
-                        rows: recentRows.filter(matches),
-                        failed: recentReadFailed,
-                      },
-                      {
-                        title: 'Saved',
-                        rows: savedRows.filter(matches),
-                        failed: savedReadFailed,
-                      },
-                    ];
-                    return sections.map((section) => (
-                      <View key={section.title} style={styles.recipientSection}>
-                        <Text style={styles.sectionTitle}>{section.title}</Text>
-                        {section.rows.map((row) => (
-                          <TouchableOpacity
-                            key={row.key}
-                            accessibilityRole="button"
-                            accessibilityLabel={`${row.label}, account ending ${row.number.slice(-4)}`}
-                            testID={`beneficiary-${row.key}`}
-                            style={styles.beneficiaryRow}
-                            onPress={() => {
-                              setIdentifier(row.number);
-                              setSelectedSaved(row.saved);
-                              setRecipient(null);
-                              setQuote(null);
-                              setPin('');
-                            }}
-                          >
-                            <View style={styles.beneficiaryIcon}>
-                              <Feather name="user" size={16} color={theme.colors.board.green} />
-                            </View>
-                            <View style={styles.beneficiaryCopy}>
-                              <Text style={styles.beneficiaryName} numberOfLines={1}>
-                                {row.label}
-                              </Text>
-                              <Text style={styles.beneficiaryNumber}>{maskNumber(row.number)}</Text>
-                            </View>
-                            <Feather
-                              name="chevron-right"
-                              size={16}
-                              color={theme.colors.neutral.slate}
-                            />
-                          </TouchableOpacity>
-                        ))}
-                        {section.failed ? (
-                          <Text style={styles.muted}>
-                            {section.title} recipients couldn’t be loaded.
-                          </Text>
-                        ) : section.rows.length === 0 ? (
-                          <Text style={styles.muted}>
-                            {needle
-                              ? 'No matching recipients.'
-                              : `No ${section.title.toLowerCase()} recipients yet.`}
-                          </Text>
-                        ) : null}
-                      </View>
-                    ));
-                  })()}
-                </>
-              )}
-            </>
-          )}
-          {!pending && (lookup === 'noMatch' || lookup === 'unavailable') && (
-            <View style={styles.lookupActions}>
-              <Button
-                label={lookup === 'noMatch' ? 'Check another number' : 'Try again'}
-                onPress={() => {
-                  if (lookup === 'noMatch') setIdentifier('');
-                  else {
-                    lookupKey.current = null;
-                    setLookupRetry((value) => value + 1);
-                  }
-                }}
-              />
-              <Button
-                label="Back to Home"
-                variant="outline"
-                onPress={() => navigation.navigate('Home')}
-              />
-            </View>
-          )}
-          {!pending && !recipient && lookup !== 'noMatch' && lookup !== 'unavailable' && (
-            <Button
-              testID="recipient-continue-disabled"
-              label="Continue"
-              disabled
-              style={styles.entryContinue}
-            />
-          )}
-          {recipient && !selected && !pending && (
-            <View style={styles.matchNotice}>
-              <Text style={styles.matchTitle}>MonieNaija account found</Text>
-              <Text style={styles.muted}>Select this match if it is your recipient.</Text>
-            </View>
-          )}
-          {recipient && (
-            <View style={styles.recipientCard} testID="recipient-name">
-              <View style={styles.recipientBadge}>
-                <Feather name="check-circle" size={20} color={theme.colors.board.green} />
-              </View>
-              <View style={styles.recipientCopy}>
-                <Text style={styles.recipientText}>{recipient.display}</Text>
-                <Text style={styles.recipientNumber}>{maskNumber(recipient.receivingNumber)}</Text>
-              </View>
-            </View>
-          )}
-          {/* F02 — the matched holder is shown, then explicitly selected before any amount. */}
-          {recipient && !selected && !pending && (
-            <Button
-              testID="select-recipient"
-              label="Select recipient"
-              style={styles.entryContinue}
-              onPress={() => setSelected(true)}
-            />
-          )}
-          {recipient && selected && !pending && (
-            <>
-              <Button
-                label="Save recipient"
-                variant="outline"
-                onPress={saveRecipient}
-                loading={busy}
-              />
-              <Text style={styles.fieldLabel}>Amount in NGN</Text>
-              <TextInput
-                testID="send-amount"
-                accessibilityLabel="Amount in NGN"
-                style={styles.input}
-                keyboardType="decimal-pad"
-                value={amount}
-                onChangeText={(v) => {
-                  setAmount(v.replace(/[,\s]/g, ''));
-                  setQuote(null);
-                  setPin('');
-                }}
-              />
-              {/* Board 06 quick-amount chips. */}
-              <View style={styles.chipRow}>
-                {['1000', '2000', '5000', '10000'].map((preset) => (
-                  <TouchableOpacity
-                    key={preset}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Set amount ${preset} naira`}
-                    accessibilityState={{ selected: amount === preset }}
-                    style={[styles.chip, amount === preset && styles.chipActive]}
-                    onPress={() => {
-                      setAmount(preset);
-                      setQuote(null);
-                      setPin('');
-                    }}
-                  >
-                    <Text style={[styles.chipText, amount === preset && styles.chipTextActive]}>
-                      ₦{Number(preset).toLocaleString('en-NG')}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <Button label="Review fees" onPress={getQuote} loading={busy} />
-            </>
-          )}
-          {quote && (
-            <View style={styles.reviewCard} testID="quote-summary">
-              <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>Amount</Text>
-                <Text style={styles.reviewValue}>{money(quote.amountMinor)}</Text>
-              </View>
-              <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>Fee</Text>
-                <Text style={styles.reviewValue}>{money(quote.feeMinor)}</Text>
-              </View>
-              <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>VAT</Text>
-                <Text style={styles.reviewValue}>{money(quote.vatMinor)}</Text>
-              </View>
-              <View style={[styles.reviewRow, styles.reviewTotalRow]}>
-                <Text style={styles.reviewTotalLabel}>Total</Text>
-                <Text style={styles.reviewTotalValue}>{money(quote.totalDebitMinor)}</Text>
-              </View>
-              <Text style={styles.reviewExpiry}>
-                Quote expires: {new Date(quote.expiresAt).toLocaleString()}
-              </Text>
-              {quoteExpiredEffective ? (
-                // ARENA 20 — N18 (v8 p43): expired pricing is surfaced for review, never
-                // silently confirmed. "Get updated quote" re-quotes the same recipient/amount.
-                <View testID="quote-expired-refresh">
-                  <Text style={styles.refreshTitle}>Let's refresh your quote</Text>
-                  <Text style={styles.refreshBody}>
-                    This quote has expired. Review the updated amount and fees before confirming.
-                  </Text>
-                  <Button
-                    label="Get updated quote"
-                    loading={busy}
-                    onPress={() => {
-                      setQuoteExpired(false);
-                      void getQuote();
-                    }}
-                  />
-                  <Button label="Cancel" variant="outline" disabled={busy} onPress={reset} />
-                </View>
-              ) : isDefinitivelyRejected(pending) ? (
-                <Text testID="rejected-confirmation">
-                  This quote cannot be confirmed again. Check status to clear its recovery record;
-                  request a fresh quote before any later attempt.
-                </Text>
-              ) : pending && !canRetry ? (
-                <Text testID="confirmation-blocked">
-                  PIN retry is locked until the server confirms that no result is recorded for this
-                  confirmation key.
-                </Text>
-              ) : (
-                <>
-                  <Text style={styles.fieldLabel}>Transaction PIN</Text>
-                  <TextInput
-                    testID="send-pin"
-                    accessibilityLabel="Transaction PIN"
-                    style={styles.input}
-                    secureTextEntry
-                    keyboardType="number-pad"
-                    maxLength={12}
-                    value={pin}
-                    onChangeText={setPin}
-                  />
-                  <Button
-                    label={pending ? 'Retry same confirmation' : 'Confirm transfer'}
-                    onPress={confirm}
-                    disabled={!canRetry}
-                    loading={busy}
-                  />
-                </>
-              )}
-            </View>
-          )}
-          {pending && (
-            <Button
-              label="Check transfer status"
-              variant="outline"
-              onPress={check}
-              loading={busy}
-            />
-          )}
-        </>
-      )}
-      {receipt && quote && (
-        <View style={styles.summary} testID="transfer-receipt">
-          <Text style={styles.title}>Transfer completed</Text>
-          <Text>Recipient: {recipient?.display}</Text>
-          <Text>Amount: {money(quote.amountMinor)}</Text>
-          <Text>Fee: {money(quote.feeMinor)}</Text>
-          <Text>VAT: {money(quote.vatMinor)}</Text>
-          <Text>Total debit: {money(quote.totalDebitMinor)}</Text>
-          <Text>Reference: {receipt.paymentReference ?? receipt.id}</Text>
-          <Button
-            label="Transaction history"
-            variant="outline"
-            onPress={() => navigation.navigate('Transactions')}
-          />
-          {pending && (
-            <Button
-              label="Check transfer status"
-              variant="outline"
-              onPress={check}
-              loading={busy}
-            />
-          )}
-          {!pending && <Button label="Make another transfer" onPress={reset} />}
+  if (receipt && quote) {
+    return (
+      <ScrollView contentContainerStyle={styles.container} testID="transfer-receipt">
+        <View style={styles.successHero}>
+          <View style={styles.successIcon}>
+            <Feather name="check" size={28} color={theme.colors.neutral.white} />
+          </View>
+          <Text style={styles.recoveryHeroTitle} accessibilityRole="header">
+            Transfer completed
+          </Text>
+          <Text style={styles.successAmount}>{money(quote.amountMinor)}</Text>
         </View>
-      )}
-    </ScrollView>
+        {recipient ? (
+          <RecipientSummary
+            name={recipient.display}
+            detail={maskNumber(recipient.receivingNumber)}
+          />
+        ) : null}
+        <TransferBreakdown
+          amountLabel="Amount sent"
+          amountMinor={quote.amountMinor}
+          feeMinor={quote.feeMinor}
+          vatMinor={quote.vatMinor}
+          totalMinor={quote.totalDebitMinor}
+        />
+        <View style={styles.referenceCard}>
+          <Text style={styles.reviewLabel}>Reference</Text>
+          <Text style={styles.referenceValue} selectable>
+            {receipt.paymentReference ?? receipt.id}
+          </Text>
+        </View>
+        {!!error && (
+          <Text style={styles.error} testID="send-error" accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+        <View style={styles.recoveryActions}>
+          {pending ? (
+            <Button label="Check transfer status" onPress={check} loading={busy} />
+          ) : (
+            <>
+              <Button
+                label="View receipt"
+                icon="file-text"
+                onPress={() =>
+                  navigation.navigate('TransactionReceipt', { transactionId: receipt.id })
+                }
+              />
+              <Button label="Make another transfer" variant="outline" onPress={reset} />
+            </>
+          )}
+          <Button
+            label="Back to Home"
+            variant={pending ? 'outline' : 'text'}
+            onPress={() => navigation.navigate('Home')}
+          />
+        </View>
+      </ScrollView>
+    );
+  }
+
+  if (storageError || !ready) {
+    return (
+      <View style={styles.container}>
+        <Text style={storageError ? styles.error : styles.muted}>
+          {storageError || 'Checking for an unfinished transfer…'}
+        </Text>
+      </View>
+    );
+  }
+
+  // A recovery record whose quote can no longer be retried: only its status can be checked.
+  if (pending && recipient && quote) {
+    return (
+      <ScrollView contentContainerStyle={styles.container}>
+        <RecipientSummary name={recipient.display} detail={maskNumber(recipient.receivingNumber)} />
+        <TransferBreakdown
+          amountMinor={quote.amountMinor}
+          feeMinor={quote.feeMinor}
+          vatMinor={quote.vatMinor}
+          totalMinor={quote.totalDebitMinor}
+        />
+        <View style={styles.recoveryWarning}>
+          <Text style={styles.recoveryWarningTitle}>Don’t send again</Text>
+          <Text testID="pending-notice" style={styles.muted}>
+            {isDefinitivelyRejected(pending)
+              ? 'This payment was not completed and cannot be confirmed again. Check its status to clear it.'
+              : 'We are still confirming this payment. Check its status before starting another one.'}
+          </Text>
+        </View>
+        {!!error && (
+          <Text style={styles.error} testID="send-error" accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+        <View style={styles.recoveryActions}>
+          <Button label="Check transfer status" onPress={check} loading={busy} />
+          <Button
+            label="Get help"
+            variant="outline"
+            onPress={() => navigation.navigate('Support')}
+          />
+        </View>
+      </ScrollView>
+    );
+  }
+
+  if (recipient && quote && pinStep && !quoteExpiredEffective) {
+    return (
+      <PinStep
+        testIDPrefix="send"
+        hint={`${money(quote.totalDebitMinor)} to ${recipient.display}`}
+        busy={busy}
+        error={error}
+        onComplete={(secret) => void confirm(secret)}
+      />
+    );
+  }
+
+  if (recipient && quote) {
+    return (
+      <ScrollView contentContainerStyle={styles.container}>
+        <RecipientSummary
+          testID="recipient-name"
+          name={recipient.display}
+          detail={maskNumber(recipient.receivingNumber)}
+        />
+        {quoteExpiredEffective ? (
+          // N18: expired pricing is refreshed for review, never silently confirmed.
+          <View style={styles.recoveryWarning} testID="quote-expired-refresh">
+            <Text style={styles.recoveryWarningTitle}>Let’s refresh your quote</Text>
+            <Text style={styles.muted}>
+              This quote has expired. Review the updated amount and fees before confirming.
+            </Text>
+          </View>
+        ) : null}
+        <TransferBreakdown
+          amountMinor={quote.amountMinor}
+          feeMinor={quote.feeMinor}
+          vatMinor={quote.vatMinor}
+          totalMinor={quote.totalDebitMinor}
+        />
+        {!!error && (
+          <Text style={styles.error} testID="send-error" accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+        <View style={styles.recoveryActions}>
+          {quoteExpiredEffective ? (
+            <>
+              <Button
+                label="Get updated quote"
+                loading={busy}
+                onPress={() => {
+                  setPinStep(false);
+                  void getQuote();
+                }}
+              />
+              <Button label="Cancel" variant="outline" disabled={busy} onPress={reset} />
+            </>
+          ) : (
+            <Button
+              label="Authorize transfer"
+              onPress={() => {
+                setError('');
+                setPinStep(true);
+              }}
+            />
+          )}
+        </View>
+      </ScrollView>
+    );
+  }
+
+  if (recipient && selected) {
+    return (
+      <AmountStep
+        testIDPrefix="send"
+        name={recipient.display}
+        detail={maskNumber(recipient.receivingNumber)}
+        amount={amount}
+        onAmount={(raw) => {
+          setAmount(raw);
+          setError('');
+        }}
+        error={error}
+        busy={busy}
+        onReview={() => void getQuote()}
+        onChangeRecipient={() => setSelected(false)}
+      />
+    );
+  }
+
+  const backHome = (
+    <Button label="Back to Home" variant="outline" onPress={() => navigation.navigate('Home')} />
+  );
+  return (
+    <RecipientEntry
+      numberLabel="MonieNaija account number"
+      numberPlaceholder="Enter account number"
+      numberTestID="recipient-number"
+      number={identifier}
+      onNumber={(digits) => {
+        setIdentifier(digits);
+        setSelectedSaved(null);
+        setSaveRecipient(false);
+      }}
+      hint="Enter their account number, search, or choose a recipient below."
+      searchPlaceholder="Search name or account number"
+      book={{
+        ...book,
+        recent: book.recent.filter((row) => !row.bankCode),
+        saved: book.saved.filter((row) => !row.bankCode),
+      }}
+      describe={(row) => maskNumber(row.last4)}
+      onPick={(row) => {
+        setIdentifier(row.number ?? '');
+        setSelectedSaved(row.saved);
+      }}
+      onViewRecent={() => navigation.navigate('Transactions')}
+      onViewSaved={() => navigation.navigate('SavedBeneficiaries')}
+      notice={
+        error && lookup === 'idle' ? (
+          <Text style={styles.error} testID="send-error" accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null
+      }
+      status={
+        lookup === 'checking' ? (
+          <View
+            style={styles.checkingRow}
+            testID="lookup-checking"
+            accessibilityLiveRegion="polite"
+          >
+            <ActivityIndicator size="small" color={theme.colors.board.green} />
+            <Text style={styles.muted}>Checking this account…</Text>
+          </View>
+        ) : lookup === 'noMatch' ? (
+          <NoMatchNotice
+            testID="send-error"
+            title="Not a MonieNaija account"
+            body="Check the account number and try again."
+            note="Want to send to another bank? Return to Home and choose To Banks."
+          />
+        ) : lookup === 'unavailable' ? (
+          <UnavailableNotice testID="send-error" />
+        ) : recipient ? (
+          <>
+            <FoundNotice
+              title="MonieNaija account found"
+              body="Select this match if it is your recipient."
+            />
+            <RecipientSummary
+              testID="recipient-name"
+              name={recipient.display}
+              detail={maskNumber(recipient.receivingNumber)}
+            />
+            {alreadySaved ? null : (
+              <SaveRecipientSwitch value={saveRecipient} onChange={setSaveRecipient} />
+            )}
+            <Text style={styles.muted}>Check the name before continuing.</Text>
+          </>
+        ) : undefined
+      }
+      footer={
+        lookup === 'noMatch' ? (
+          <>
+            <Button label="Check another number" onPress={() => setIdentifier('')} />
+            {backHome}
+          </>
+        ) : lookup === 'unavailable' ? (
+          <>
+            <Button
+              label="Try again"
+              onPress={() => {
+                lookupKey.current = null;
+                setLookupRetry((value) => value + 1);
+              }}
+            />
+            {backHome}
+          </>
+        ) : recipient ? (
+          <Button testID="select-recipient" label="Select recipient" onPress={selectRecipient} />
+        ) : (
+          <Button testID="recipient-continue-disabled" label="Continue" disabled />
+        )
+      }
+    />
   );
 };
 const styles = StyleSheet.create({
+  successHero: {
+    alignItems: 'center',
+    gap: 10,
+    padding: 22,
+    borderRadius: 20,
+    backgroundColor: theme.colors.board.mint,
+  },
+  successIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.board.green,
+  },
+  successAmount: { fontSize: 32, fontWeight: '700', color: theme.colors.board.ink },
+  referenceCard: {
+    borderWidth: 1,
+    borderColor: theme.colors.neutral.lightGray,
+    borderRadius: 14,
+    padding: 14,
+    gap: 4,
+  },
+  referenceValue: { fontSize: 14, fontWeight: '600', color: theme.colors.board.ink },
   rejectionBreakdown: {
     borderWidth: 1,
     borderColor: theme.colors.board.hairline,
@@ -1584,62 +1502,11 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.neutral.white,
     flexGrow: 1,
   },
-  title: {
-    fontSize: theme.typography.sizes.xxl,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.board.ink,
-  },
   muted: {
     color: theme.colors.neutral.slate,
     fontSize: theme.typography.sizes.sm,
   },
-  fieldLabel: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.board.ink,
-  },
   // ARENA 20 — N18 expired-quote refresh state (v8 p43).
-  refreshTitle: {
-    fontSize: theme.typography.sizes.md,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.board.ink,
-    marginBottom: theme.spacing.xs,
-  },
-  refreshBody: {
-    fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
-    lineHeight: 20,
-    marginBottom: theme.spacing.sm,
-  },
-  input: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderColor: theme.colors.board.hairline,
-    borderRadius: 12,
-    padding: theme.spacing.md,
-    fontSize: theme.typography.sizes.base,
-    color: theme.colors.board.ink,
-    backgroundColor: theme.colors.neutral.white,
-  },
-  lookupNotice: {
-    backgroundColor: theme.colors.board.mintChip,
-    borderRadius: 14,
-    padding: theme.spacing.lg,
-    gap: 8,
-  },
-  lookupNoticeMiss: { backgroundColor: theme.colors.board.peach },
-  lookupActions: { marginTop: 'auto', gap: theme.spacing.sm },
-  matchNotice: {
-    backgroundColor: theme.colors.board.mint,
-    borderRadius: 14,
-    padding: theme.spacing.md,
-    gap: 4,
-  },
-  matchTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.colors.board.ink,
-  },
   recipientCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1647,14 +1514,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.board.mint,
     borderRadius: 14,
     padding: theme.spacing.md,
-  },
-  recipientBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.neutral.white,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   recipientCopy: { flex: 1 },
   recipientText: {
@@ -1667,77 +1526,6 @@ const styles = StyleSheet.create({
     color: theme.colors.board.greenDeep,
     marginTop: 2,
     letterSpacing: 0.5,
-  },
-  recipientSection: { gap: 8 },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.colors.board.ink,
-  },
-  entryContinue: { marginTop: 'auto' },
-  beneficiaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.board.hairline,
-    borderRadius: 12,
-    padding: theme.spacing.sm,
-    backgroundColor: theme.colors.surface.white,
-  },
-  beneficiaryIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: theme.colors.board.tileMint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  beneficiaryCopy: { flex: 1 },
-  beneficiaryName: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.board.ink,
-  },
-  beneficiaryNumber: {
-    fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
-    marginTop: 1,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.sm,
-  },
-  chip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.board.hairline,
-    backgroundColor: theme.colors.board.mintChip,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-  },
-  chipActive: {
-    backgroundColor: theme.colors.board.green,
-    borderColor: theme.colors.board.green,
-  },
-  chipText: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.board.greenDeep,
-  },
-  chipTextActive: {
-    color: theme.colors.neutral.white,
-  },
-  reviewCard: {
-    backgroundColor: theme.colors.surface.white,
-    borderWidth: 1,
-    borderColor: theme.colors.board.hairline,
-    borderRadius: 14,
-    padding: theme.spacing.md,
-    gap: theme.spacing.sm,
   },
   reviewRow: {
     flexDirection: 'row',
@@ -1755,13 +1543,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.medium,
     color: theme.colors.board.ink,
   },
-  reviewTotalRow: {
-    backgroundColor: theme.colors.board.cream,
-    borderRadius: 10,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.sm,
-    marginTop: theme.spacing.xs,
-  },
   reviewTotalLabel: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
@@ -1776,14 +1557,6 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.xs,
     color: theme.colors.neutral.gray,
     marginTop: theme.spacing.xs,
-  },
-  summary: {
-    gap: theme.spacing.sm,
-    padding: theme.spacing.lg,
-    backgroundColor: theme.colors.surface.white,
-    borderWidth: 1,
-    borderColor: theme.colors.board.hairline,
-    borderRadius: 14,
   },
   error: {
     color: theme.colors.feedback.error,

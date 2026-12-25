@@ -141,8 +141,8 @@ export const AddMoneyScreen: React.FC = () => {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>No wallet to fund yet</Text>
             <Text style={styles.cardBody}>
-              MonieNaija has not provisioned a wallet for this customer record, so there is nothing
-              to credit. Funding becomes available once a wallet exists.
+              Your wallet is not ready yet, so there is nothing to credit. Funding becomes available
+              once a wallet exists.
             </Text>
           </View>
         ) : (

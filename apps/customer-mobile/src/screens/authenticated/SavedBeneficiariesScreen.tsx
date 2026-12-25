@@ -18,6 +18,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { Feather } from '@expo/vector-icons';
+import { useBankName } from '../../services/bank-directory';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
@@ -57,6 +58,7 @@ const MENU_HEIGHT = 56;
  */
 export const SavedBeneficiariesScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
+  const bankName = useBankName();
   const [rows, setRows] = useState<SavedBeneficiaryRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -160,7 +162,8 @@ export const SavedBeneficiariesScreen: React.FC = () => {
       const page = await ApiClient.get<{ items?: SavedBeneficiaryRow[] }>(
         '/customers/me/beneficiaries?limit=100',
       );
-      setRows(Array.isArray(page?.items) ? page.items : []);
+      // An account paid without saving stays usable, but it is not a saved beneficiary.
+      setRows((page?.items ?? []).filter((row) => row.saved !== false));
       setLoaded(true);
     } catch {
       setError('Your saved beneficiaries could not be loaded. This list may be incomplete.');
@@ -341,7 +344,7 @@ export const SavedBeneficiariesScreen: React.FC = () => {
         ) : visible.length === 0 ? (
           <Text style={styles.empty}>
             {rows.length === 0
-              ? 'You have no saved beneficiaries yet. They are saved automatically when you send money or withdraw.'
+              ? 'You have no saved beneficiaries yet. Turn on Save recipient when you send money, or add one here.'
               : 'No saved beneficiary matches your search.'}
           </Text>
         ) : (
@@ -374,9 +377,8 @@ export const SavedBeneficiariesScreen: React.FC = () => {
                     <Text style={styles.rowMeta}>
                       {number ? `•••• ${number.slice(-4)}` : row.displayName}
                       {row.beneficiaryType === 'BANK_ACCOUNT'
-                        ? ` · Bank${row.bankCode ? ` ${row.bankCode}` : ''}`
+                        ? ` · ${bankName(row.bankCode)}`
                         : ' · MonieNaija'}
-                      {row.saved === false ? ' · Not saved' : ''}
                       {row.status !== 'ACTIVE' ? ` · ${row.status}` : ''}
                     </Text>
                   </View>

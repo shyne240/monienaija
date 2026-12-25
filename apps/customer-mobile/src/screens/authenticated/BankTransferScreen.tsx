@@ -1,27 +1,41 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Platform,
-  SafeAreaView,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import type { TextStyle } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { theme } from '../../theme';
-import { editDisplayedAmount, formatEditableAmount } from '../../services/bank-amount-input';
 import { RootStackParamList } from '../../navigation/types';
 import { Button } from '../../components/Button';
+import {
+  AmountStep,
+  formatNaira as money,
+  PinStep,
+  RecipientSummary,
+  SaveRecipientSwitch,
+  toMinor as minor,
+  TransferBreakdown,
+} from '../../components/TransferSteps';
+import {
+  FoundNotice,
+  NoMatchNotice,
+  RecipientEntry,
+  UnavailableNotice,
+} from '../../components/RecipientEntry';
+import { useStepBack } from '../../hooks/use-step-back';
+import { useRecipientBook, type RecipientRow } from '../../services/recipient-book';
 import { BankDirectoryApi, type BankDirectoryEntry } from '../../services/bank-directory';
 import {
   BankWithdrawalApi,
-  type BankBeneficiary,
   type InitiateBankWithdrawalResult,
 } from '../../services/bank-withdrawal';
 import {
@@ -37,6 +51,9 @@ import {
   matchesPendingIntent,
   savePendingBankWithdrawalIntent,
 } from '../../services/pending-bank-withdrawal';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const brandIcon = require('../../../assets/brand/current-icon.png');
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BankTransfer'>;
 
@@ -88,21 +105,31 @@ interface WalletSummary {
 }
 
 function maskAccount(account: string): string {
-  return account.length === 10 ? `•••• ••${account.slice(-4)}` : account;
-}
-/** Decimal string → minor units (no float rounding). */
-function minor(value: string): string | null {
-  const match = /^(\d{1,15})(?:\.(\d{0,2}))?$/.exec(value.trim());
-  if (!match) return null;
-  const result = `${match[1]}${(match[2] ?? '').padEnd(2, '0')}`.replace(/^0+/, '') || '0';
-  return result === '0' ? null : result;
-}
-function money(value: string): string {
-  const v = value.padStart(3, '0');
-  return `₦${v.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${v.slice(-2)}`;
+  return `••••\u00a0${account.slice(-4)}`;
 }
 function newIdempotencyKey(): string {
   return `bank-transfer-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * "To Banks" also reaches MonieNaija accounts. Choosing it hands the number to the ordinary
+ * MonieNaija transfer, so there is one wallet-to-wallet journey and not a second copy here.
+ */
+const MONIENAIJA: BankDirectoryEntry = {
+  bankCode: 'MONIENAIJA',
+  bankName: 'MonieNaija',
+  shortName: 'MonieNaija',
+  nipSupported: false,
+  status: 'ACTIVE',
+};
+
+/** The PIN is checked before anything is reserved, so this refusal means nothing was sent. */
+function isWrongPin(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 401 &&
+    /invalid customer pin|pin verification failed/i.test(error.message)
+  );
 }
 
 export function BankTransferScreen({ navigation }: Props) {
@@ -112,70 +139,61 @@ export function BankTransferScreen({ navigation }: Props) {
   const [bankPickerOpen, setBankPickerOpen] = useState(false);
   const [bankQuery, setBankQuery] = useState('');
   const [selectedBank, setSelectedBank] = useState<BankDirectoryEntry | null>(null);
-  const [saved, setSaved] = useState<BankBeneficiary[]>([]);
-  const [savedReadFailed, setSavedReadFailed] = useState(false);
+  const { width } = useWindowDimensions();
+  const book = useRecipientBook();
   const [walletsReadFailed, setWalletsReadFailed] = useState(false);
   const [lookup, setLookup] = useState<LookupState>({ phase: 'idle' });
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [wallets, setWallets] = useState<WalletSummary[]>([]);
-  /**
-   * Recent external destinations from the customer's own history. The transactions projection
-   * never exposes full bank account numbers (last four + bank only), so a Recent row preselects
-   * the bank and shows the last-four hint; the full number is always typed by the customer.
-   */
-  const [recent, setRecent] = useState<
-    Array<{
-      key: string;
-      display: string;
-      bankCode: string | null;
-      last4: string | null;
-    }>
-  >([]);
   const [recentHint, setRecentHint] = useState<string | null>(null);
   const [stage, setStage] = useState<'details' | 'review'>('details');
   const [amount, setAmount] = useState('');
   const [showAmount, setShowAmount] = useState(false);
-  const [amountFocused, setAmountFocused] = useState(false);
-  const [amountSelection, setAmountSelection] = useState<
-    { start: number; end: number } | undefined
-  >();
-  const amountKey = useRef<string | undefined>();
-  const amountSelectionRef = useRef<{ start: number; end: number } | undefined>();
+  const [pinStep, setPinStep] = useState(false);
+  const [error, setError] = useState('');
+  /** F06 "Save recipient (optional)" — applies to a NEW binding only; off until the customer turns it on. */
+  const [saveRecipient, setSaveRecipient] = useState(false);
+  const [destinationBeneficiaryId, setDestinationBeneficiaryId] = useState<string | null>(null);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [pricing, setPricing] = useState<BankTransferPricing | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const stepBack = () => {
+    // Keep the resolved destination frozen while a request is in flight.
+    if (reviewBusy || submitting) return;
+    setError('');
+    if (stage === 'review' && pinStep) setPinStep(false);
+    else if (stage === 'review') {
+      setStage('details');
+      setShowAmount(true);
+    } else if (showAmount) setShowAmount(false);
+    else setAccountNumber('');
+  };
+  const [result, setResult] = useState<InitiateBankWithdrawalResult | null>(null);
   useLayoutEffect(() => {
     // v8: p70/p71 entry/bank-picker 'To Banks'; p72 verified recipient
     // 'Confirm bank recipient'; p25 amount 'Transfer'; p14 review
     // 'Review transfer' (PIN entry shares the review screen here).
     navigation.setOptions?.({
-      title:
-        stage === 'review'
-          ? 'Review transfer'
+      title: result
+        ? 'Transfer'
+        : stage === 'review'
+          ? pinStep
+            ? 'Transaction PIN'
+            : 'Review transfer'
           : showAmount
             ? 'Transfer'
             : lookup.phase === 'verified'
-              ? 'Confirm bank recipient'
+              ? width < 350
+                ? 'Confirm recipient'
+                : 'Confirm bank recipient'
               : 'To Banks',
     });
-  }, [navigation, showAmount, stage, lookup.phase]);
-  const [pin, setPin] = useState('');
-  const [error, setError] = useState('');
-  /** F06 "Save recipient (optional)" — applies to a NEW binding only; never unsaves an existing one. */
-  const [saveRecipient, setSaveRecipient] = useState(true);
-  const [destinationBeneficiaryId, setDestinationBeneficiaryId] = useState<string | null>(null);
-  const [reviewBusy, setReviewBusy] = useState(false);
-  useEffect(() => {
-    if (!showAmount || !navigation.addListener) return;
-    return navigation.addListener('beforeRemove', (event) => {
-      event.preventDefault();
-      // Keep the resolved destination frozen while a beneficiary/price request is in flight.
-      if (reviewBusy) return;
-      setShowAmount(false);
-      setError('');
-    });
-  }, [navigation, showAmount, reviewBusy]);
-  const [pricing, setPricing] = useState<BankTransferPricing | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<InitiateBankWithdrawalResult | null>(null);
+  }, [navigation, showAmount, stage, lookup.phase, pinStep, result, width]);
   const [authorizedAmount, setAuthorizedAmount] = useState('0');
+  useStepBack(
+    navigation,
+    !result && (stage === 'review' || showAmount || lookup.phase === 'verified') ? stepBack : null,
+  );
 
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => newIdempotencyKey());
   const [staleIntent, setStaleIntent] = useState<
@@ -227,7 +245,9 @@ export function BankTransferScreen({ navigation }: Props) {
     }
     try {
       if (customerIdForRecovery) await clearPendingBankWithdrawalIntent(customerIdForRecovery);
-    } catch {}
+    } catch {
+      /* The server check still protects this attempt. */
+    }
     setStaleIntent(null);
     setRestoredIntent(null);
     setError('');
@@ -262,12 +282,6 @@ export function BankTransferScreen({ navigation }: Props) {
   useEffect(loadDirectory, [loadDirectory]);
 
   useEffect(() => {
-    BankWithdrawalApi.listBankBeneficiaries()
-      .then((items) => {
-        setSaved(items);
-        setSavedReadFailed(false);
-      })
-      .catch(() => setSavedReadFailed(true));
     ApiClient.get<WalletSummary[]>('/customers/me/wallets')
       .then((items) => {
         setWallets(Array.isArray(items) ? items : []);
@@ -281,57 +295,18 @@ export function BankTransferScreen({ navigation }: Props) {
     [wallets],
   );
 
-  useEffect(() => {
-    let alive = true;
-    ApiClient.get<{
-      items: Array<{
-        type: string;
-        counterparty?: {
-          displayName?: string | null;
-          bankCode?: string | null;
-          maskedAccountNumber?: string | null;
-        } | null;
-      }>;
-    }>('/customers/me/transactions?page=1&limit=20')
-      .then((history) => {
-        if (!alive) return;
-        const seen = new Set<string>();
-        const rows: Array<{
-          key: string;
-          display: string;
-          bankCode: string | null;
-          last4: string | null;
-        }> = [];
-        for (const item of history.items ?? []) {
-          if (item.type !== 'EXTERNAL_BANK_TRANSFER') continue;
-          const cp = item.counterparty;
-          const masked = cp?.maskedAccountNumber ?? '';
-          const last4 = /\d{4}$/.exec(masked)?.[0] ?? null;
-          const display = cp?.displayName ?? 'Bank recipient';
-          const key = `${cp?.bankCode ?? 'bank'}:${last4 ?? display}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          rows.push({ key, display, bankCode: cp?.bankCode ?? null, last4 });
-        }
-        setRecent(rows);
-      })
-      .catch(() => {
-        /* Recents are optional; the account field and Saved list still work. */
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   const complete = ACCOUNT_RE.test(accountNumber);
-  const lookupKey = complete && selectedBank ? `${accountNumber}:${selectedBank.bankCode}` : null;
+  const toMonieNaija = selectedBank?.bankCode === MONIENAIJA.bankCode;
+  const lookupKey =
+    complete && selectedBank && !toMonieNaija ? `${accountNumber}:${selectedBank.bankCode}` : null;
 
   /** Any destination change discards the execution binding and quote along with the identity. */
   const resetExecutionState = useCallback(() => {
     setDestinationBeneficiaryId(null);
     setPricing(null);
     setResult(null);
-    setSaveRecipient(true);
+    setSaveRecipient(false);
+    setPinStep(false);
   }, []);
 
   useEffect(() => {
@@ -381,59 +356,45 @@ export function BankTransferScreen({ navigation }: Props) {
       });
   }, [lookupKey, accountNumber, retryNonce, resetExecutionState]);
 
+  useEffect(() => {
+    if (!complete || !toMonieNaija) return;
+    // Clear the choice first: coming back must land on the entry step, not bounce forward again.
+    setSelectedBank(null);
+    navigation.navigate('SendMoney', { identifier: accountNumber });
+  }, [complete, toMonieNaija, accountNumber, navigation]);
+
   const chooseBank = (bank: BankDirectoryEntry) => {
     setSelectedBank(bank);
     setBankPickerOpen(false);
     setBankQuery('');
     setStage('details');
     setAmount('');
-    setPin('');
   };
 
-  const chooseSaved = (beneficiary: BankBeneficiary) => {
-    const account = beneficiary.receivingNumber;
-    if (!account || !ACCOUNT_RE.test(account)) return;
-    const bank = banks.find((b) => b.bankCode === beneficiary.bankCode) ?? selectedBank ?? null;
-    if (!beneficiary.bankCode || !banks.some((b) => b.bankCode === beneficiary.bankCode)) {
-      // The stored bank is not in the current directory — do not guess; keep fields intact
-      // and let the user pick the bank explicitly.
-      setAccountNumber(account);
-      setSelectedBank(null);
-      setBankPickerOpen(true);
+  /** Fill in everything the customer's own records hold; they only type what is missing. */
+  const chooseRecipient = (row: RecipientRow) => {
+    setStage('details');
+    setAmount('');
+    setBankPickerOpen(false);
+    if (!row.bankCode) {
+      navigation.navigate('SendMoney', { identifier: row.number ?? '' });
       return;
     }
-    setAccountNumber(account);
+    const bank = banks.find((entry) => entry.bankCode === row.bankCode) ?? null;
     setSelectedBank(bank);
-    setBankPickerOpen(false);
-    setStage('details');
-    setAmount('');
-    setPin('');
-    setRecentHint(null);
-  };
-
-  /** Recent rows only expose last-four + bank (privacy projection): preselect the bank and hint. */
-  const chooseRecent = (row: {
-    display: string;
-    bankCode: string | null;
-    last4: string | null;
-  }) => {
-    const bank = row.bankCode ? (banks.find((b) => b.bankCode === row.bankCode) ?? null) : null;
-    if (bank) {
-      setSelectedBank(bank);
-      setBankPickerOpen(false);
-    }
-    setStage('details');
-    setAmount('');
-    setPin('');
+    // A stored bank missing from the current directory is never guessed.
+    if (!bank) setBankPickerOpen(true);
+    setAccountNumber(row.number ?? '');
     setRecentHint(
-      `Recent history shows the last four only — finish typing the full account number for ${row.display}${
-        row.last4 ? ` (…${row.last4})` : ''
-      }.`,
+      row.number ? null : `Type the full account number for ${row.name}, ending ${row.last4}.`,
     );
   };
+  const bankName = (code: string | null) =>
+    code ? (banks.find((bank) => bank.bankCode === code)?.shortName ?? 'Bank') : 'MonieNaija';
 
+  const allBanks = [MONIENAIJA, ...banks];
   const filteredBanks = bankQuery.trim()
-    ? banks.filter((b) => {
+    ? allBanks.filter((b) => {
         const q = bankQuery.trim().toLowerCase();
         return (
           b.bankName.toLowerCase().includes(q) ||
@@ -441,7 +402,7 @@ export function BankTransferScreen({ navigation }: Props) {
           b.bankCode.toLowerCase().includes(q)
         );
       })
-    : banks;
+    : allBanks;
 
   const verified = lookup.phase === 'verified';
 
@@ -449,12 +410,11 @@ export function BankTransferScreen({ navigation }: Props) {
   const existingDestination = useMemo(
     () =>
       verified && selectedBank
-        ? (saved.find(
-            (b) =>
-              b.bankCode === selectedBank.bankCode && (b.receivingNumber ?? '') === accountNumber,
-          ) ?? null)
+        ? (book.known.find(
+            (row) => row.bankCode === selectedBank.bankCode && row.number === accountNumber,
+          )?.saved ?? null)
         : null,
-    [verified, selectedBank, saved, accountNumber],
+    [verified, selectedBank, book.known, accountNumber],
   );
 
   const amountMinorValue = minor(amount);
@@ -500,7 +460,6 @@ export function BankTransferScreen({ navigation }: Props) {
             // match honestly rather than inventing an id.
             try {
               const refreshed = await BankWithdrawalApi.listBankBeneficiaries();
-              setSaved(refreshed);
               beneficiaryId =
                 refreshed.find(
                   (b) =>
@@ -581,28 +540,21 @@ export function BankTransferScreen({ navigation }: Props) {
     }
   };
 
-  /**
-   * F06 Save option (v2 Part B semantics): for a NEW binding the preference is set at creation
-   * and can be revised while reviewing — it only ever touches `saved_at` on this row. An
-   * existing Saved recipient's preference is never changed from this transfer.
-   */
-  const changeSavePreference = async (next: boolean) => {
-    if (!destinationBeneficiaryId || existingDestination || submitting) return;
-    const previous = saveRecipient;
-    setSaveRecipient(next);
-    try {
-      await ApiClient.patch(`/customers/me/banking/beneficiaries/${destinationBeneficiaryId}`, {
-        saved: next,
-      });
-    } catch {
-      setSaveRecipient(previous);
-      setError(
-        'The saving preference could not be updated. The transfer itself is unaffected — you can still continue.',
+  /** Continue from F06. A record the customer kept unsaved earlier can be saved now. */
+  const continueToAmount = () => {
+    setShowAmount(true);
+    setError('');
+    if (!saveRecipient || !existingDestination || existingDestination.saved !== false) return;
+    ApiClient.patch(`/customers/me/banking/beneficiaries/${existingDestination.id}`, {
+      saved: true,
+    })
+      .then(book.reload)
+      .catch(() =>
+        setError('This recipient could not be saved. You can still continue with the transfer.'),
       );
-    }
   };
 
-  const submit = async () => {
+  const submit = async (pin: string) => {
     if (submitting || reviewBusy) return;
     if (!customerIdForRecovery) {
       setError('Your session is unavailable. Sign in again before sending. Nothing was sent.');
@@ -637,11 +589,6 @@ export function BankTransferScreen({ navigation }: Props) {
       setError('That is more than your available balance.');
       return;
     }
-    if (!/^\d{4,12}$/.test(pin)) {
-      setError('Enter your transaction PIN (4 to 12 digits).');
-      return;
-    }
-
     // Recovery safeguard: an unresolved earlier attempt must not be silently overwritten by a
     // different logical transfer (same contract as the bank-withdrawal journey).
     let effectiveIdempotencyKey = idempotencyKey;
@@ -657,7 +604,9 @@ export function BankTransferScreen({ navigation }: Props) {
       let matches = true;
       try {
         matches = matchesPendingIntent(anchor, candidate);
-      } catch {}
+      } catch {
+        /* The server check still protects this attempt. */
+      }
       if (!matches) {
         const unresolved = await isExactPendingUnresolvedOnServer(anchor.idempotencyKey);
         if (unresolved) {
@@ -680,8 +629,6 @@ export function BankTransferScreen({ navigation }: Props) {
 
     setSubmitting(true);
     setError('');
-    const pinSnapshot = pin;
-    setPin('');
     // Durable persistence is mandatory: without it a process death could lose the recovery
     // identity and cause a duplicate debit.
     try {
@@ -707,7 +654,7 @@ export function BankTransferScreen({ navigation }: Props) {
           walletAccountId: primaryWallet.id,
           beneficiaryId: destinationBeneficiaryId,
           amountMinor: parsed,
-          pin: pinSnapshot,
+          pin,
         },
         effectiveIdempotencyKey,
       );
@@ -715,10 +662,22 @@ export function BankTransferScreen({ navigation }: Props) {
       setResult(initiated);
       try {
         await clearPendingBankWithdrawalIntent(customerIdForRecovery);
-      } catch {}
+      } catch {
+        /* The server check still protects this attempt. */
+      }
     } catch (caught: unknown) {
       const status = caught instanceof ApiError ? caught.status : 0;
-      if (status === 401 || status === 403) {
+      if (isWrongPin(caught)) {
+        try {
+          if (!restoredIntent && !staleIntent)
+            await clearPendingBankWithdrawalIntent(customerIdForRecovery);
+        } catch {
+          /* The server check still protects this attempt. */
+        }
+        setError(
+          'That PIN was not accepted. Nothing was sent. Check your PIN and try again; too many wrong tries will lock it.',
+        );
+      } else if (status === 401 || status === 403) {
         // A rejection response alone does not prove no commitment was recorded for
         // this key; keep the pending intent and direct the customer to check first.
         setError(
@@ -751,9 +710,9 @@ export function BankTransferScreen({ navigation }: Props) {
     setSelectedBank(null);
     setStage('details');
     setAmount('');
-    setPin('');
     setError('');
     setSelectedName(null);
+    book.reload();
     setLookup({ phase: 'idle' });
     inFlightKey.current = null;
     requestSeq.current += 1;
@@ -765,46 +724,66 @@ export function BankTransferScreen({ navigation }: Props) {
 
   if (result) {
     const trackable = !!result.operationReference;
-    const headline =
+    const [headline, body] =
       result.state === 'RESERVED'
-        ? 'Transfer authorised'
+        ? // Reserved and queued. Only the bank confirming it makes this a completed payment.
+          [
+            'Transfer sent for processing',
+            'The amount is set aside in your wallet. We’ll confirm once the bank completes it.',
+          ]
         : result.state === 'SETTLED'
-          ? 'Transfer settled'
-          : 'Transfer released';
-    const body =
-      result.state === 'RESERVED'
-        ? // RESERVED means the amount is reserved and the dispatch is queued. It does not mean
-          // the bank has paid — only the bank saying so does, and this screen never claims it.
-          'Your funds are reserved. The bank has not confirmed payment yet; you will be able to track this transfer once it enters the bank network.'
-        : result.state === 'SETTLED'
-          ? 'This transfer has been settled on the strength of an independently verified provider outcome.'
-          : 'The reservation for this transfer was released and the funds returned to your wallet.';
+          ? ['Transfer completed', 'The bank confirmed this transfer.']
+          : ['Transfer not completed', 'The money is back in your wallet.'];
     return (
-      <SafeAreaView style={styles.container}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.resultCard} testID="bank-transfer-result">
-            <Text style={styles.fixtureLabel}>To Banks</Text>
-            <Text style={styles.resultTitle} testID="bank-transfer-result-title">
-              {headline}
-            </Text>
-            <Text style={styles.resultBody}>{body}</Text>
-            {result.replayed && (
-              <Text style={styles.resultBody}>
-                This is a record of your earlier submission, not a new one.
-              </Text>
-            )}
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>Amount</Text>
-              <Text style={styles.reviewValue}>{money(authorizedAmount)}</Text>
-            </View>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>Reference</Text>
-              <Text style={styles.reviewValue} selectable>
-                {result.operationReference ?? result.commitmentId}
-              </Text>
-            </View>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        testID="bank-transfer-result"
+      >
+        <View style={styles.resultHero}>
+          <View style={styles.resultIcon}>
+            <Feather
+              name={
+                result.state === 'RELEASED' ? 'x' : result.state === 'SETTLED' ? 'check' : 'clock'
+              }
+              size={26}
+              color={theme.colors.neutral.white}
+            />
           </View>
-          {trackable ? (
+          <Text
+            style={styles.resultTitle}
+            testID="bank-transfer-result-title"
+            accessibilityRole="header"
+          >
+            {headline}
+          </Text>
+          <Text style={styles.resultAmount}>{money(authorizedAmount)}</Text>
+          <Text style={styles.resultBody}>{body}</Text>
+        </View>
+        {selectedName && selectedBank ? (
+          <RecipientSummary
+            name={selectedName}
+            detail={`${selectedBank.bankName} · ${maskAccount(accountNumber)}`}
+          />
+        ) : null}
+        <View style={styles.referenceCard}>
+          <Text style={styles.referenceLabel}>Reference</Text>
+          <Text style={styles.referenceValue} selectable>
+            {result.operationReference ?? result.commitmentId}
+          </Text>
+        </View>
+        {result.replayed && (
+          <Text style={styles.footerNote}>
+            This is the transfer you already submitted. It was not sent twice.
+          </Text>
+        )}
+        {!trackable && (
+          <Text style={styles.footerNote}>
+            Check your transaction history before making another transfer.
+          </Text>
+        )}
+        <View style={styles.footer}>
+          {trackable && (
             <Button
               testID="track-transfer"
               label="Track this transfer"
@@ -814,237 +793,181 @@ export function BankTransferScreen({ navigation }: Props) {
                 })
               }
             />
-          ) : (
-            <Text style={styles.footerNote}>
-              This transfer is registered but has no bank dispatch reference yet. Check your
-              transaction history before making another transfer.
-            </Text>
           )}
-          <Button label="Done" variant="outline" onPress={() => navigation.navigate('Home')} />
           <Button label="Make another transfer" variant="outline" onPress={resetAll} />
-        </ScrollView>
-      </SafeAreaView>
+          <Button label="Back to Home" variant="text" onPress={() => navigation.navigate('Home')} />
+        </View>
+      </ScrollView>
     );
   }
 
   // The amount step is only reachable for the current resolved (account, bank) pair.
   // Changing recipient returns to the original entry/lookup flow; review still performs the
   // existing server-side beneficiary and pricing checks.
+  const recipientDetail = `${selectedBank?.bankName ?? 'Bank'} · ${maskAccount(accountNumber)}`;
   if (showAmount && verified && selectedBank && selectedName && stage === 'details') {
-    const parsedAmount = minor(amount);
     return (
-      <SafeAreaView style={styles.container}>
-        <ScrollView
-          contentContainerStyle={styles.amountContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.amountRecipient}>
-            <View style={styles.amountAvatar}>
-              <Text style={styles.amountInitials}>
-                {selectedName
-                  .trim()
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((part) => part[0])
-                  .join('')
-                  .toUpperCase()}
-              </Text>
-            </View>
-            <View style={styles.savedText}>
-              <Text style={styles.verifiedName}>{selectedName}</Text>
-              <Text style={styles.verifiedMeta}>{selectedBank.bankName}</Text>
-              <Text style={styles.verifiedMeta}>Acct: {maskAccount(accountNumber)}</Text>
-            </View>
-            <TouchableOpacity
-              style={{
-                minWidth: 44,
-                minHeight: 44,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Change recipient"
-              testID="change-recipient"
-              disabled={reviewBusy}
-              onPress={() => {
-                setShowAmount(false);
-                setError('');
-              }}
-            >
-              <Feather name="edit-2" size={18} color={theme.colors.board.greenDeep} />
-            </TouchableOpacity>
+      <AmountStep
+        testIDPrefix="bank"
+        name={selectedName}
+        detail={recipientDetail}
+        amount={amount}
+        onAmount={(raw) => {
+          setAmount(raw);
+          setError('');
+        }}
+        error={error}
+        busy={reviewBusy}
+        onReview={() => void openReview()}
+        onChangeRecipient={() => {
+          setShowAmount(false);
+          setError('');
+        }}
+      />
+    );
+  }
+
+  if (verified && stage === 'review' && destinationBeneficiaryId && pricing && selectedName) {
+    if (pinStep)
+      return (
+        <PinStep
+          testIDPrefix="bank"
+          hint={`${money(pricing.totalDebitMinor)} to ${selectedName}`}
+          busy={submitting}
+          error={error}
+          onComplete={(secret) => void submit(secret)}
+        />
+      );
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        testID="transfer-review"
+      >
+        <RecipientSummary name={selectedName} detail={recipientDetail} testID="review-recipient" />
+        <TransferBreakdown
+          amountMinor={pricing.principalMinor}
+          feeMinor={pricing.feeMinor}
+          vatMinor={pricing.vatMinor}
+          totalMinor={pricing.totalDebitMinor}
+        />
+        {!!error && (
+          <Text style={styles.errorText} testID="bank-error" accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+        <View style={styles.footer}>
+          <Button
+            testID="bank-confirm"
+            label="Authorize transfer"
+            disabled={reviewBusy}
+            onPress={() => {
+              setError('');
+              setPinStep(true);
+            }}
+          />
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // F06: the bank confirmed the name. The customer checks it before any amount is entered.
+  if (verified && selectedBank && selectedName) {
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        testID="lookup-verified"
+      >
+        <FoundNotice title="Account verified" body="Confirm the name and bank before sending." />
+        <RecipientSummary name={selectedName} detail={recipientDetail} />
+        <View style={styles.detailCard}>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Bank</Text>
+            <Text style={styles.detailValue}>{selectedBank.bankName}</Text>
           </View>
-          <View style={styles.field} testID="bank-amount-stage">
-            <Text style={styles.amountLabel}>Amount</Text>
-            <TextInput
-              testID="bank-amount"
-              accessibilityLabel="Amount in NGN"
-              style={[
-                styles.amountInput,
-                Platform.OS === 'web' &&
-                  ({
-                    outlineColor: theme.colors.board.green,
-                  } as unknown as TextStyle),
-              ]}
-              keyboardType="decimal-pad"
-              placeholder="₦0.00"
-              placeholderTextColor={theme.colors.neutral.gray}
-              value={
-                !amountFocused && parsedAmount ? money(parsedAmount) : formatEditableAmount(amount)
-              }
-              selection={amountSelection}
-              onSelectionChange={(event) => {
-                amountSelectionRef.current = event.nativeEvent.selection;
-                setAmountSelection(event.nativeEvent.selection);
-              }}
-              onKeyPress={(event) => {
-                amountKey.current = event.nativeEvent.key;
-              }}
-              onFocus={() => {
-                setAmountFocused(true);
-                amountSelectionRef.current = undefined;
-                setAmountSelection(undefined);
-                if (parsedAmount && /^\d+(?:\.\d{0,2})?$/.test(amount)) {
-                  const [whole, fraction = ''] = amount.split('.');
-                  setAmount(`${whole}.${fraction.padEnd(2, '0')}`);
-                }
-              }}
-              onBlur={() => {
-                setAmountFocused(false);
-                amountSelectionRef.current = undefined;
-                setAmountSelection(undefined);
-              }}
-              onChangeText={(text) => {
-                const previous = amountFocused
-                  ? formatEditableAmount(amount)
-                  : parsedAmount
-                    ? money(parsedAmount)
-                    : formatEditableAmount(amount);
-                const result = editDisplayedAmount(
-                  previous,
-                  text,
-                  amountKey.current,
-                  amountSelectionRef.current,
-                );
-                amountKey.current = undefined;
-                setAmount(result.raw);
-                amountSelectionRef.current = {
-                  start: result.caret,
-                  end: result.caret,
-                };
-                setAmountSelection(amountSelectionRef.current);
-                setError('');
-              }}
-            />
-            <View style={styles.amountChips}>
-              {['1000', '2000', '5000', '10000'].map((preset) => (
-                <TouchableOpacity
-                  key={preset}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Set amount ${preset} naira`}
-                  accessibilityState={{
-                    selected: !!parsedAmount && parsedAmount === minor(preset),
-                  }}
-                  onPress={() => {
-                    setAmount(preset);
-                    setAmountSelection(undefined);
-                    setError('');
-                  }}
-                  style={[
-                    styles.amountChip,
-                    !!parsedAmount && parsedAmount === minor(preset) && styles.amountChipSelected,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.amountChipText,
-                      !!parsedAmount &&
-                        parsedAmount === minor(preset) &&
-                        styles.amountChipTextSelected,
-                    ]}
-                  >
-                    {money(`${preset}00`).slice(0, -3)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+          <View style={[styles.detailRow, styles.detailDivider]}>
+            <Text style={styles.detailLabel}>Account number</Text>
+            <Text style={styles.detailValue}>{maskAccount(accountNumber)}</Text>
           </View>
+        </View>
+        {existingDestination && existingDestination.saved !== false ? null : (
+          <SaveRecipientSwitch value={saveRecipient} onChange={setSaveRecipient} />
+        )}
+        {!!error && (
+          <Text style={styles.errorText} testID="bank-error" accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+        <View style={styles.footer}>
+          <Button
+            testID="continue-to-amount"
+            label="Continue to amount"
+            onPress={continueToAmount}
+          />
+          <Button
+            label="Change account"
+            variant="outline"
+            onPress={() => {
+              setAccountNumber('');
+              setError('');
+            }}
+          />
+        </View>
+      </ScrollView>
+    );
+  }
+
+  const failed = lookup.phase === 'notFound' || lookup.phase === 'unavailable';
+  return (
+    <RecipientEntry
+      numberLabel="Recipient’s account number"
+      numberPlaceholder="Enter account number"
+      numberTestID="bank-account-number"
+      number={accountNumber}
+      onNumber={(digits) => {
+        setAccountNumber(digits);
+        setStage('details');
+        setAmount('');
+        setRecentHint(null);
+      }}
+      hint={recentHint ?? 'Enter their account number, search, or choose a recipient below.'}
+      searchPlaceholder="Search name, bank or account number"
+      book={book}
+      describe={(row) => `${bankName(row.bankCode)} · ••••\u00a0${row.last4}`}
+      onPick={chooseRecipient}
+      onViewRecent={() => navigation.navigate('Transactions')}
+      onViewSaved={() => navigation.navigate('SavedBeneficiaries')}
+      notice={
+        <>
           {!!error && (
             <Text style={styles.errorText} testID="bank-error" accessibilityRole="alert">
               {error}
             </Text>
           )}
-          <View style={styles.amountActions}>
-            <Button
-              testID="review-transfer"
-              label={reviewBusy ? 'Preparing review…' : 'Review transfer'}
-              loading={reviewBusy}
-              disabled={reviewBusy}
-              onPress={() => void openReview()}
-            />
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {!!error && (
-          <Text style={styles.errorText} testID="bank-error">
-            {error}
-          </Text>
-        )}
-
-        {(staleIntent || restoredIntent) && !error && (
-          <View style={styles.resultCard} testID="stale-recovery-banner">
-            <Text style={styles.resultTitle}>Unconfirmed transfer</Text>
-            <Text style={styles.resultBody}>
-              {restoredIntent
-                ? `Amount ${money(restoredIntent.amountMinor)} from ${new Date(
-                    restoredIntent.createdAt,
-                  ).toLocaleDateString()}. It may still be processing.`
-                : 'A previous transfer may still be processing.'}
-            </Text>
-            <Button
-              testID="stale-clear"
-              label="Dismiss — after checking it is finished"
-              variant="outline"
-              size="small"
-              onPress={() => void handleClearStale()}
-            />
-          </View>
-        )}
-
-        <View style={styles.field}>
-          <Text style={styles.label}>Recipient’s account number</Text>
-          <TextInput
-            testID="bank-account-number"
-            accessibilityLabel="Recipient account number"
-            style={styles.input}
-            keyboardType="number-pad"
-            maxLength={10}
-            placeholder="Enter account number"
-            placeholderTextColor={theme.colors.neutral.gray}
-            value={accountNumber}
-            onChangeText={(text) => {
-              setAccountNumber(text.replace(/\D/g, ''));
-              setStage('details');
-              setAmount('');
-              setPin('');
-              setRecentHint(null);
-            }}
-          />
-          {!!recentHint && (
-            <Text style={styles.hintText} testID="recent-hint">
-              {recentHint}
-            </Text>
-          )}
-        </View>
-
-        <View style={styles.field}>
-          <Text style={styles.label}>Select bank</Text>
+          {(staleIntent || restoredIntent) && !error ? (
+            <View style={styles.recoveryCard} testID="stale-recovery-banner">
+              <Text style={styles.resultTitle}>Unconfirmed transfer</Text>
+              <Text style={styles.recoveryBody}>
+                {restoredIntent
+                  ? `${money(restoredIntent.amountMinor)} on ${new Date(
+                      restoredIntent.createdAt,
+                    ).toLocaleDateString()} may still be processing.`
+                  : 'A previous transfer may still be processing.'}
+              </Text>
+              <Button
+                testID="stale-clear"
+                label="Dismiss after checking it is finished"
+                variant="outline"
+                size="small"
+                onPress={() => void handleClearStale()}
+              />
+            </View>
+          ) : null}
+        </>
+      }
+      selector={
+        <View>
           <TouchableOpacity
             testID="bank-picker-toggle"
             accessibilityRole="button"
@@ -1053,616 +976,280 @@ export function BankTransferScreen({ navigation }: Props) {
             style={styles.selector}
             onPress={() => setBankPickerOpen((open) => !open)}
           >
-            <Text style={[styles.selectorText, !selectedBank && styles.selectorPlaceholder]}>
-              {selectedBank ? selectedBank.bankName : 'Choose the recipient’s bank'}
-            </Text>
+            <MaterialCommunityIcons
+              name="bank-outline"
+              size={22}
+              color={theme.colors.board.green}
+            />
+            <View style={styles.selectorCopy}>
+              <Text style={styles.selectorTitle}>
+                {selectedBank ? selectedBank.bankName : 'Select bank'}
+              </Text>
+              <Text style={styles.selectorHint}>
+                {selectedBank ? 'Tap to change bank' : 'Choose the recipient’s bank'}
+              </Text>
+            </View>
             <Feather
-              name={bankPickerOpen ? 'chevron-up' : 'chevron-down'}
-              size={18}
-              color={theme.colors.neutral.slate}
+              name={bankPickerOpen ? 'chevron-down' : 'chevron-right'}
+              size={20}
+              color={theme.colors.board.green}
             />
           </TouchableOpacity>
-        </View>
-
-        {bankPickerOpen && (
-          <View style={styles.picker}>
-            {directoryState === 'loading' && (
-              <View style={styles.pickerRow}>
-                <ActivityIndicator color={theme.colors.board.green} />
-                <Text style={styles.pickerMuted}>Loading banks…</Text>
-              </View>
-            )}
-            {directoryState === 'error' && (
-              <View style={styles.pickerRow}>
-                <Text style={styles.pickerMuted}>
-                  The bank list could not be loaded. Retry before choosing a bank.
-                </Text>
-                <Button label="Retry" variant="outline" size="small" onPress={loadDirectory} />
-              </View>
-            )}
-            {directoryState === 'ready' && (
-              <>
-                <Text style={styles.pickerTitle}>Select bank</Text>
+          {bankPickerOpen && (
+            <View style={styles.picker}>
+              <Text style={styles.pickerTitle}>Select bank</Text>
+              <View style={styles.pickerSearch}>
+                <Feather name="search" size={18} color={theme.colors.neutral.slate} />
                 <TextInput
                   testID="bank-search"
                   accessibilityLabel="Search banks"
-                  style={styles.input}
+                  style={styles.pickerInput}
                   placeholder="Search banks"
-                  placeholderTextColor={theme.colors.neutral.gray}
+                  placeholderTextColor={theme.colors.neutral.slate}
                   value={bankQuery}
                   onChangeText={setBankQuery}
                 />
-                <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
-                  {filteredBanks.map((bank) => (
-                    <TouchableOpacity
-                      key={bank.bankCode}
-                      testID={`bank-option-${bank.bankCode}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={bank.bankName}
-                      accessibilityState={{
-                        selected: selectedBank?.bankCode === bank.bankCode,
-                      }}
-                      style={styles.pickerItem}
-                      onPress={() => chooseBank(bank)}
-                    >
-                      <View style={styles.pickerIdentity}>
-                        <View style={styles.pickerAvatar}>
-                          <Text style={styles.pickerInitial}>
-                            {bank.bankName.slice(0, 1).toUpperCase()}
-                          </Text>
-                        </View>
-                        <Text style={styles.pickerItemText}>{bank.bankName}</Text>
-                      </View>
-                      <Feather
-                        name={selectedBank?.bankCode === bank.bankCode ? 'check' : 'chevron-right'}
-                        size={16}
-                        color={theme.colors.board.green}
-                      />
-                    </TouchableOpacity>
-                  ))}
-                  {filteredBanks.length === 0 && (
-                    <Text style={styles.pickerMuted}>No banks match your search.</Text>
-                  )}
-                </ScrollView>
-              </>
-            )}
-          </View>
-        )}
-
-        {/* Automatic verification result — no manual Verify button exists on this screen. */}
-        {lookup.phase === 'checking' && (
-          <View style={[styles.resultCard, styles.resultChecking]} testID="lookup-checking">
-            <ActivityIndicator color={theme.colors.board.green} />
-            <Text style={styles.resultTitle}>Checking this account…</Text>
-            <Text style={styles.resultBody}>
-              We’re asking the bank to confirm the account name.
-            </Text>
-          </View>
-        )}
-        {lookup.phase === 'verified' && (
-          <View style={[styles.resultCard, styles.resultVerified]} testID="lookup-verified">
-            <View style={styles.verifiedBadge}>
-              <Feather name="check" size={16} color={theme.colors.neutral.white} />
+              </View>
+              <ScrollView
+                style={styles.pickerList}
+                nestedScrollEnabled
+                keyboardShouldPersistTaps="handled"
+              >
+                {filteredBanks.map((bank) => (
+                  <TouchableOpacity
+                    key={bank.bankCode}
+                    testID={`bank-option-${bank.bankCode}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={bank.bankName}
+                    accessibilityState={{ selected: selectedBank?.bankCode === bank.bankCode }}
+                    style={styles.pickerItem}
+                    onPress={() => chooseBank(bank)}
+                  >
+                    <View style={styles.pickerAvatar}>
+                      {bank.bankCode === MONIENAIJA.bankCode ? (
+                        <Image source={brandIcon} style={styles.pickerBrand} />
+                      ) : (
+                        <Text style={styles.pickerInitial}>
+                          {bank.bankName.slice(0, 1).toUpperCase()}
+                        </Text>
+                      )}
+                    </View>
+                    <Text style={styles.pickerItemText}>{bank.bankName}</Text>
+                    <Feather
+                      name={selectedBank?.bankCode === bank.bankCode ? 'check' : 'chevron-right'}
+                      size={18}
+                      color={theme.colors.board.green}
+                    />
+                  </TouchableOpacity>
+                ))}
+                {filteredBanks.length === 0 && (
+                  <Text style={styles.pickerMuted}>No banks match your search.</Text>
+                )}
+              </ScrollView>
+              {directoryState === 'loading' && (
+                <Text style={styles.pickerMuted}>Loading banks…</Text>
+              )}
+              {directoryState === 'error' && (
+                <View style={styles.pickerRetry}>
+                  <Text style={styles.pickerMuted}>The bank list couldn’t be loaded.</Text>
+                  <Button label="Retry" variant="outline" size="small" onPress={loadDirectory} />
+                </View>
+              )}
             </View>
-            <Text style={styles.resultTitle}>Account verified</Text>
-            <Text style={styles.resultBody}>Confirm the name and bank before sending.</Text>
-            <Text style={styles.verifiedName}>{lookup.accountName}</Text>
-            <Text style={styles.verifiedMeta}>
-              {selectedBank?.bankName} · {maskAccount(accountNumber)}
-            </Text>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>Bank</Text>
-              <Text style={styles.reviewValue}>{selectedBank?.bankName}</Text>
-            </View>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>Account number</Text>
-              <Text style={styles.reviewValue}>{maskAccount(accountNumber)}</Text>
-            </View>
-            <Text style={styles.resultBody}>
-              Save recipient (optional) — find this account more quickly next time. You can choose
-              this when you review the transfer; it never gates continuing.
-            </Text>
+          )}
+        </View>
+      }
+      status={
+        bankPickerOpen ? (
+          <></>
+        ) : lookup.phase === 'checking' ? (
+          <View
+            style={styles.checkingRow}
+            testID="lookup-checking"
+            accessibilityLiveRegion="polite"
+          >
+            <ActivityIndicator size="small" color={theme.colors.board.green} />
+            <Text style={styles.recoveryBody}>Checking this account…</Text>
           </View>
-        )}
-        {lookup.phase === 'notFound' && (
-          <View style={[styles.resultCard, styles.resultError]} testID="lookup-not-found">
-            <Text style={styles.resultTitle}>Account not found at this bank</Text>
-            <Text style={styles.resultBody}>
-              Check the account number and bank, then try again. No payment can continue.
-            </Text>
-          </View>
-        )}
-        {lookup.phase === 'unavailable' && (
-          <View style={[styles.resultCard, styles.resultError]} testID="lookup-unavailable">
-            <Text style={styles.resultTitle}>We couldn’t check this account</Text>
-            <Text style={styles.resultBody}>
-              Please try again before continuing. This does not mean the account doesn’t exist — no
-              recipient has been confirmed.
-            </Text>
-            <Button
-              label="Try again"
-              variant="outline"
-              size="small"
-              onPress={() => {
-                // Same destination, deliberate re-issue: bump the nonce so the effect runs again.
-                inFlightKey.current = null;
-                setLookup({ phase: 'idle' });
-                setRetryNonce((value) => value + 1);
-              }}
-            />
-          </View>
-        )}
-
-        {(() => {
-          const typed = accountNumber;
-          // F05 — typing filters Recent and Saved. Saved rows carry the full number (prefix
-          // match); Recent rows only ever expose the last four, so they filter from the 7th
-          // typed digit (bank-held suffix positions) onward.
-          const recentRows = recent.filter((row) => {
-            if (!typed || typed.length < 7) return true;
-            return row.last4 ? row.last4.startsWith(typed.slice(6)) : true;
-          });
-          if (recentRows.length === 0) return null;
-          return (
-            <View style={styles.section} testID="recent-section">
-              <Text style={styles.sectionTitle}>Recent</Text>
-              {recentRows.map((row) => (
-                <TouchableOpacity
-                  key={row.key}
-                  testID={`recent-${row.key}`}
-                  accessibilityRole="button"
-                  style={styles.savedRow}
-                  onPress={() => chooseRecent(row)}
-                >
-                  <View style={styles.savedAvatar}>
-                    <Feather name="clock" size={16} color={theme.colors.board.greenDeep} />
-                  </View>
-                  <View style={styles.savedText}>
-                    <Text style={styles.savedName}>{row.display}</Text>
-                    <Text style={styles.savedMeta}>
-                      {row.bankCode ?? 'Bank'}
-                      {row.last4 ? ` · ****${row.last4}` : ''}
-                    </Text>
-                  </View>
-                  <Feather name="chevron-right" size={18} color={theme.colors.neutral.slate} />
-                </TouchableOpacity>
-              ))}
-            </View>
-          );
-        })()}
-
-        {savedReadFailed && (
-          <Text style={styles.footerNote} testID="saved-read-failed">
-            Saved recipients could not be loaded. You can still enter an account number above.
-          </Text>
-        )}
-        {saved.some((b) => b.saved !== false) && (
-          <View style={styles.section} testID="saved-section">
-            <Text style={styles.sectionTitle}>Saved</Text>
-            {saved
-              .filter(
-                (beneficiary) =>
-                  beneficiary.saved !== false &&
-                  (!accountNumber ||
-                    (beneficiary.receivingNumber ?? '')
-                      .replace(/\D/g, '')
-                      .startsWith(accountNumber)),
-              )
-              .map((beneficiary) => (
-                <TouchableOpacity
-                  key={beneficiary.id}
-                  testID={`saved-${beneficiary.id}`}
-                  accessibilityRole="button"
-                  style={styles.savedRow}
-                  onPress={() => chooseSaved(beneficiary)}
-                >
-                  <View style={styles.savedAvatar}>
-                    <Text style={styles.savedInitials}>
-                      {(beneficiary.destinationName ?? beneficiary.displayName)
-                        .slice(0, 2)
-                        .toUpperCase()}
-                    </Text>
-                  </View>
-                  <View style={styles.savedText}>
-                    <Text style={styles.savedName}>
-                      {beneficiary.nickname ??
-                        beneficiary.destinationName ??
-                        beneficiary.displayName}
-                    </Text>
-                    <Text style={styles.savedMeta}>
-                      {beneficiary.bankCode ?? 'Bank'} ·{' '}
-                      {beneficiary.receivingNumber
-                        ? maskAccount(beneficiary.receivingNumber)
-                        : 'account on file'}
-                    </Text>
-                  </View>
-                  <Feather name="chevron-right" size={18} color={theme.colors.neutral.slate} />
-                </TouchableOpacity>
-              ))}
-          </View>
-        )}
-
-        {/* Progression stays closed until the automatic lookup resolves (F01). */}
-        {!verified && (
-          <View style={styles.footer}>
-            <Button
-              testID="continue-to-amount"
-              label="Continue to amount"
-              disabled
-              onPress={() => {}}
-            />
-            <Text style={styles.footerNote}>
-              Enter the account number and bank — we’ll check the name automatically before you can
-              continue.
-            </Text>
-          </View>
-        )}
-
-        {verified && stage === 'details' && (
-          <Button
-            testID="continue-to-amount"
-            label="Continue to amount"
-            onPress={() => {
-              setShowAmount(true);
-              setError('');
-            }}
+        ) : lookup.phase === 'notFound' ? (
+          <NoMatchNotice
+            testID="lookup-not-found"
+            title="Account not found"
+            body={`Check the account number and bank, then try again.`}
           />
-        )}
-
-        {verified && stage === 'review' && destinationBeneficiaryId && pricing && (
-          <View style={styles.resultCard} testID="transfer-review">
-            <Text style={styles.resultTitle}>Review</Text>
-            <Text style={styles.fixtureLabel} testID="quote-source">
-              {pricing.pricingSource === 'APPROVED_RULE'
-                ? 'Live quote — server-priced from the approved fee rule.'
-                : pricing.pricingSource === 'NO_FEE_RULE'
-                  ? 'Live quote — no fee rule is configured, so no fee is charged.'
-                  : 'Live quote — pricing could not be confirmed.'}
-            </Text>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>Recipient</Text>
-              <Text style={styles.reviewValue} testID="review-recipient">
-                {selectedName}
-              </Text>
-            </View>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>Bank</Text>
-              <Text style={styles.reviewValue}>
-                {selectedBank?.bankName} · {maskAccount(accountNumber)}
-              </Text>
-            </View>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>Amount</Text>
-              <Text style={styles.reviewValue}>{money(pricing.principalMinor)}</Text>
-            </View>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>Fee</Text>
-              <Text style={styles.reviewValue} testID="quote-fee">
-                {money(pricing.feeMinor)}
-              </Text>
-            </View>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>VAT</Text>
-              <Text style={styles.reviewValue} testID="quote-vat">
-                {money(pricing.vatMinor)}
-              </Text>
-            </View>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewTotalLabel}>Total</Text>
-              <Text style={styles.reviewTotalValue} testID="quote-total">
-                {money(pricing.totalDebitMinor)}
-              </Text>
-            </View>
-            {existingDestination ? (
-              <Text style={styles.footerNote} testID="save-note">
-                Saved recipient — this transfer does not change its saving preference.
-              </Text>
-            ) : (
+        ) : lookup.phase === 'unavailable' ? (
+          <UnavailableNotice testID="lookup-unavailable" />
+        ) : undefined
+      }
+      footer={
+        failed && !bankPickerOpen ? (
+          <>
+            {lookup.phase === 'unavailable' ? (
               <Button
-                testID="save-recipient-toggle"
-                label={saveRecipient ? 'Save recipient: on' : 'Save recipient: off'}
-                variant={saveRecipient ? 'secondary' : 'outline'}
-                size="small"
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: saveRecipient }}
-                disabled={submitting}
-                onPress={() => void changeSavePreference(!saveRecipient)}
+                label="Try again"
+                onPress={() => {
+                  // Same destination, deliberately asked again.
+                  inFlightKey.current = null;
+                  setLookup({ phase: 'idle' });
+                  setRetryNonce((value) => value + 1);
+                }}
               />
+            ) : (
+              <Button label="Check another number" onPress={() => setAccountNumber('')} />
             )}
-            <Text style={styles.label}>Transaction PIN</Text>
-            <TextInput
-              testID="bank-pin"
-              accessibilityLabel="Transaction PIN"
-              style={styles.input}
-              secureTextEntry
-              keyboardType="number-pad"
-              maxLength={12}
-              placeholder="Enter your transaction PIN"
-              placeholderTextColor={theme.colors.neutral.gray}
-              value={pin}
-              onChangeText={setPin}
-            />
             <Button
-              testID="bank-confirm"
-              label="Confirm transfer"
-              loading={submitting}
-              disabled={submitting || reviewBusy}
-              onPress={() => void submit()}
-            />
-            <Text style={styles.footerNote}>
-              Your PIN authorises the exact total above. The funds are reserved first; the bank
-              confirms payment separately, and you can track the transfer afterwards.
-            </Text>
-            <Button
-              label="Back to details"
+              label="Back to Home"
               variant="outline"
-              size="small"
-              disabled={submitting}
-              onPress={() => {
-                setStage('details');
-                setPin('');
-                setError('');
-              }}
+              onPress={() => navigation.navigate('Home')}
             />
-          </View>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+          </>
+        ) : (
+          <Button testID="continue-to-amount" label="Continue" disabled />
+        )
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.neutral.white },
-  content: { padding: 20, gap: 16, paddingBottom: 40 },
-  amountContent: { flexGrow: 1, padding: 20, gap: 24 },
-  amountRecipient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 14,
-    backgroundColor: theme.colors.board.mint,
-    borderRadius: 16,
-  },
-  amountAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.colors.board.mintLine,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  amountInitials: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: theme.colors.board.ink,
-  },
-  amountLabel: {
-    fontSize: 16,
+  content: { flexGrow: 1, padding: 20, gap: 18 },
+  footer: { marginTop: 'auto', paddingTop: 12, gap: 10 },
+  footerNote: { fontSize: 13, lineHeight: 19, color: theme.colors.neutral.slate },
+  errorText: {
+    fontSize: 13,
+    lineHeight: 19,
     fontWeight: '600',
-    color: theme.colors.board.ink,
-  },
-  amountInput: {
-    borderWidth: 1.5,
-    borderColor: theme.colors.board.green,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 24,
-    fontWeight: '700',
-    color: theme.colors.board.ink,
-  },
-  amountChips: { flexDirection: 'row', gap: 6, marginTop: 12 },
-  amountChip: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.board.mint,
-  },
-  amountChipSelected: { backgroundColor: theme.colors.board.green },
-  amountChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: theme.colors.board.ink,
-  },
-  amountChipTextSelected: { color: theme.colors.neutral.white },
-  amountActions: { marginTop: 'auto', gap: 8, paddingTop: 20 },
-  title: { fontSize: 24, fontWeight: '800', color: theme.colors.board.ink },
-  field: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '600', color: theme.colors.neutral.slate },
-  input: {
-    borderWidth: 1,
-    borderColor: theme.colors.board.hairline,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: theme.colors.board.ink,
-    backgroundColor: theme.colors.neutral.white,
+    color: theme.colors.feedback.error,
   },
   selector: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 64,
     borderWidth: 1,
-    borderColor: theme.colors.board.hairline,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    borderColor: theme.colors.board.mintLine,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+  },
+  selectorCopy: { flex: 1, gap: 2 },
+  selectorTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.board.greenDeep },
+  selectorHint: { fontSize: 12, color: theme.colors.neutral.slate },
+  picker: {
+    marginTop: 12,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.neutral.lightGray,
+    borderRadius: 20,
     backgroundColor: theme.colors.neutral.white,
   },
-  selectorText: { fontSize: 16, color: theme.colors.board.ink },
-  selectorPlaceholder: { color: theme.colors.neutral.gray },
-  picker: {
-    borderWidth: 1,
-    borderColor: theme.colors.board.hairline,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-    backgroundColor: theme.colors.neutral.offWhite,
-  },
-  pickerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: theme.colors.board.ink,
-    marginBottom: 4,
-  },
-  pickerIdentity: {
+  pickerTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.board.ink },
+  pickerSearch: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    flexShrink: 1,
+    gap: 10,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: theme.colors.neutral.lightGray,
+    borderRadius: 24,
+    paddingHorizontal: 16,
+  },
+  pickerInput: {
+    flex: 1,
+    minHeight: 46,
+    padding: 0,
+    fontSize: 15,
+    color: theme.colors.board.ink,
+  },
+  pickerList: { maxHeight: 320 },
+  pickerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 60,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.board.hairline,
   },
   pickerAvatar: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.board.mint,
   },
-  pickerInitial: {
+  pickerBrand: { width: 34, height: 34, borderRadius: 9 },
+  pickerInitial: { fontSize: 15, fontWeight: '700', color: theme.colors.board.greenDeep },
+  pickerItemText: { flex: 1, fontSize: 15, fontWeight: '600', color: theme.colors.board.ink },
+  pickerMuted: { fontSize: 13, lineHeight: 19, color: theme.colors.neutral.slate },
+  pickerRetry: { gap: 8, alignItems: 'flex-start' },
+  checkingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  detailCard: {
+    borderWidth: 1,
+    borderColor: theme.colors.neutral.lightGray,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 54,
+  },
+  detailDivider: { borderTopWidth: 1, borderTopColor: theme.colors.board.hairline },
+  detailLabel: { fontSize: 14, color: theme.colors.neutral.slate },
+  detailValue: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '700',
-    color: theme.colors.board.green,
+    textAlign: 'right',
+    color: theme.colors.board.ink,
   },
-  pickerList: { maxHeight: 240 },
-  pickerRow: { gap: 6, alignItems: 'flex-start', paddingVertical: 6 },
-  pickerItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.board.hairline,
-  },
-  pickerItemText: { fontSize: 15, color: theme.colors.board.ink },
-  pickerMuted: {
-    fontSize: 13,
-    color: theme.colors.neutral.slate,
-    flexShrink: 1,
-  },
-  resultCard: {
-    borderRadius: 16,
-    padding: 16,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: theme.colors.board.hairline,
-    backgroundColor: theme.colors.neutral.white,
-  },
-  resultChecking: {
-    backgroundColor: theme.colors.board.mintChip,
-    borderColor: theme.colors.board.mintLine,
+  recoveryCard: {
     alignItems: 'flex-start',
+    gap: 8,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: theme.colors.board.cream,
   },
-  resultVerified: {
+  recoveryBody: { fontSize: 13, lineHeight: 19, color: theme.colors.neutral.slate },
+  resultHero: {
+    alignItems: 'center',
+    gap: 10,
+    padding: 22,
+    borderRadius: 20,
     backgroundColor: theme.colors.board.mint,
-    borderColor: theme.colors.board.mintLine,
   },
-  resultError: {
-    backgroundColor: theme.colors.feedback?.errorLight ?? '#FEE2E2',
-    borderColor: theme.colors.feedback?.error ?? '#EF4444',
-  },
-  verifiedBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: theme.colors.board.green,
+  resultIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: theme.colors.board.green,
   },
   resultTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.colors.board.ink,
-  },
-  resultBody: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: theme.colors.neutral.slate,
-  },
-  verifiedName: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: theme.colors.board.ink,
-    marginTop: 4,
-  },
-  verifiedMeta: { fontSize: 13, color: theme.colors.neutral.slate },
-  section: { gap: 8 },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: theme.colors.board.ink,
-  },
-  savedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.board.hairline,
-  },
-  savedAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.board.mintSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  savedInitials: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: theme.colors.board.greenDeep,
-  },
-  savedText: { flex: 1, gap: 2 },
-  savedName: { fontSize: 15, fontWeight: '600', color: theme.colors.board.ink },
-  savedMeta: { fontSize: 12, color: theme.colors.neutral.slate },
-  footer: { gap: 8, marginTop: 8 },
-  footerNote: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: theme.colors.neutral.slate,
     textAlign: 'center',
-  },
-  errorText: {
-    fontSize: 13,
-    color: theme.colors.feedback.error,
-    fontWeight: '600',
-  },
-  hintText: { fontSize: 12, lineHeight: 17, color: theme.colors.neutral.slate },
-  fixtureLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: theme.colors.surface.goldInk,
-    backgroundColor: theme.colors.board.cream,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    overflow: 'hidden',
-    alignSelf: 'flex-start',
-  },
-  reviewRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 2,
-  },
-  reviewLabel: { fontSize: 13, color: theme.colors.neutral.slate },
-  reviewValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: theme.colors.board.ink,
-  },
-  reviewTotalLabel: {
-    fontSize: 14,
+    fontSize: 18,
     fontWeight: '700',
     color: theme.colors.board.ink,
   },
-  reviewTotalValue: {
+  resultAmount: { fontSize: 32, fontWeight: '700', color: theme.colors.board.ink },
+  resultBody: {
     fontSize: 14,
-    fontWeight: '800',
-    color: theme.colors.board.ink,
+    lineHeight: 20,
+    textAlign: 'center',
+    color: theme.colors.neutral.slate,
   },
+  referenceCard: {
+    borderWidth: 1,
+    borderColor: theme.colors.neutral.lightGray,
+    borderRadius: 14,
+    padding: 14,
+    gap: 4,
+  },
+  referenceLabel: { fontSize: 13, color: theme.colors.neutral.slate },
+  referenceValue: { fontSize: 14, fontWeight: '600', color: theme.colors.board.ink },
 });

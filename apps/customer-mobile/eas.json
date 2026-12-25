@@ -19,7 +19,8 @@
         "EXPO_PUBLIC_PHONE_READ_ONLY": "1",
         "EXPO_PUBLIC_API_URL": "https://192-168-0-125.sslip.io:8443",
         "EXPO_PUBLIC_PHONE_OTP_TEST": "1",
-        "EXPO_PUBLIC_PHONE_REGISTRATION_TEST": "1"
+        "EXPO_PUBLIC_PHONE_REGISTRATION_TEST": "1",
+        "EXPO_PUBLIC_PHONE_JOURNEYS_TEST": "1"
       }
     },
     "production": {

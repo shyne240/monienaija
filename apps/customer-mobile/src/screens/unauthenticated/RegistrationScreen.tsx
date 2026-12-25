@@ -1,20 +1,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Crypto from 'expo-crypto';
 import { Button } from '../../components/Button';
 import { CustomerKycVerificationPanel } from '../../components/CustomerKycVerificationPanel';
+import { DateOfBirthField } from '../../components/DateOfBirthField';
 import { Input } from '../../components/Input';
 import { VerificationNotice, type VerificationState } from '../../components/VerificationNotice';
 import { RootStackParamList } from '../../navigation/types';
@@ -27,8 +18,10 @@ import {
   mobileOnboardingStateApi,
   type MobileOnboardingState,
 } from '../../services/mobile-onboarding-state';
+import { useSmsVerificationCode } from '../../services/sms-verification-code';
 import { SecureStorage } from '../../services/secure-storage';
 import { isPlausibleRecoveryPhone } from '../../services/credential-recovery';
+import { FormScrollView, useCompact } from '../../components/FormScrollView';
 import { theme } from '../../theme';
 import { useAuthStore } from '../../store/auth-store';
 
@@ -613,8 +606,8 @@ export const RegistrationScreen: React.FC = () => {
       setResendAt(Date.now() + 60_000);
       await post('otp', { sessionId: session.id, requestId: await uuid() }, session.token);
     });
-  const verifyPhone = () => {
-    if (!/^\d{6}$/.test(code)) {
+  const verifyPhone = (candidate = code) => {
+    if (!/^\d{6}$/.test(candidate)) {
       setError('Enter the six-digit verification code');
       return;
     }
@@ -625,7 +618,7 @@ export const RegistrationScreen: React.FC = () => {
     void withError(async () => {
       const r = await post<{ authorization: string }>(
         'otp/verify',
-        { sessionId: session.id, code },
+        { sessionId: session.id, code: candidate },
         session.token,
       );
       setCode('');
@@ -656,6 +649,12 @@ export const RegistrationScreen: React.FC = () => {
       setStep(resolved);
     });
   };
+  // Fill in and check a code the customer lets Android read from the verification message.
+  useSmsVerificationCode(step === 'OTP', (detected) => {
+    setCode(detected);
+    setError('');
+    verifyPhone(detected);
+  });
   const saveProfile = () => {
     const dobDate = new Date(`${dob.trim()}T00:00:00Z`);
     if (!firstName.trim() || !lastName.trim()) {
@@ -668,7 +667,7 @@ export const RegistrationScreen: React.FC = () => {
       dobDate.toISOString().slice(0, 10) !== dob.trim() ||
       dobDate.getTime() > Date.now()
     ) {
-      setError('Enter your date of birth as YYYY-MM-DD');
+      setError('Select your date of birth');
       return;
     }
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -937,13 +936,15 @@ export const RegistrationScreen: React.FC = () => {
       setStep('RESULT');
     });
   };
+  const [compact, setCompact] = useCompact();
   const cooldown = Math.max(0, Math.ceil((resendAt - now) / 1000));
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.keyboardAvoiding}
-    >
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <View style={styles.keyboardAvoiding}>
+      <FormScrollView
+        onCompactChange={setCompact}
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
         {(step === 'PHONE' || step === 'LOADING') && (
           <Text style={styles.title}>Create account</Text>
         )}
@@ -1026,15 +1027,17 @@ export const RegistrationScreen: React.FC = () => {
         {step === 'OTP' && (
           <View style={styles.otpContent}>
             <Text style={styles.otpStep}>Step 2 of 5: Phone verification</Text>
-            <Image
-              source={phoneVerificationArt}
-              testID="phone-verification-illustration"
-              style={styles.otpArt}
-              resizeMode="contain"
-              accessible={false}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            />
+            {compact ? null : (
+              <Image
+                source={phoneVerificationArt}
+                testID="phone-verification-illustration"
+                style={styles.otpArt}
+                resizeMode="contain"
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+            )}
             <Text style={styles.otpTitle}>Enter the 6-digit code</Text>
             <Text style={styles.otpDescription}>
               Enter the code from your verification message. Codes expire after five minutes; the
@@ -1061,8 +1064,11 @@ export const RegistrationScreen: React.FC = () => {
                 style={styles.otpCodeInput}
                 value={code}
                 onChangeText={(text) => {
-                  setCode(text.replace(/\D/g, '').slice(0, 6));
+                  const digits = text.replace(/\D/g, '').slice(0, 6);
+                  setCode(digits);
                   if (error) setError('');
+                  // The sixth digit is the submit; nobody has to reach for a button.
+                  if (digits.length === 6 && digits !== code) verifyPhone(digits);
                 }}
                 textContentType="oneTimeCode"
                 keyboardType="number-pad"
@@ -1081,7 +1087,7 @@ export const RegistrationScreen: React.FC = () => {
               onPress={resend}
             />
             <View style={styles.phoneAction}>
-              <Button label="Verify phone" loading={busy} onPress={verifyPhone} />
+              <Button label="Verify phone" loading={busy} onPress={() => verifyPhone()} />
               <Button label="Start again" variant="text" onPress={() => void reset()} />
             </View>
           </View>
@@ -1110,14 +1116,12 @@ export const RegistrationScreen: React.FC = () => {
               value={lastName}
               onChangeText={setLastName}
             />
-            <Input
-              testID="date-of-birth"
-              label="Date of birth"
-              accessibilityLabel="Date of birth, year month day"
-              keyboardType="numbers-and-punctuation"
-              placeholder="YYYY-MM-DD"
+            <DateOfBirthField
               value={dob}
-              onChangeText={setDob}
+              onChange={(value) => {
+                setDob(value);
+                if (error) setError('');
+              }}
             />
             <Input
               testID="email"
@@ -1594,8 +1598,8 @@ export const RegistrationScreen: React.FC = () => {
             onPress={() => navigation.navigate('Login')}
           />
         ) : null}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScrollView>
+    </View>
   );
 };
 const styles = StyleSheet.create({
