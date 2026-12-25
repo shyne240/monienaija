@@ -4,7 +4,12 @@ import * as SecureStore from 'expo-secure-store';
 
 import { LoginScreen } from '../src/screens/unauthenticated/LoginScreen';
 import { ApiClient, ApiError } from '../src/services/api-client';
-import { enableFingerprint, fingerprintOwner } from '../src/services/fingerprint-sign-in';
+import { FingerprintCard } from '../src/components/FingerprintCard';
+import {
+  disableFingerprint,
+  enableFingerprint,
+  fingerprintOwner,
+} from '../src/services/fingerprint-sign-in';
 import { useAuthStore } from '../src/store/auth-store';
 
 jest.mock('expo-secure-store', () => ({
@@ -72,5 +77,22 @@ describe('fingerprint sign-in', () => {
     await act(async () => fireEvent.press(button));
     expect(ApiClient.post).not.toHaveBeenCalled();
     expect(view.queryByRole('alert')).toBeNull();
+  });
+
+  test('a phone with no fingerprint saved explains why, instead of hiding the option', () => {
+    (SecureStore.canUseBiometricAuthentication as jest.Mock).mockReturnValueOnce(false);
+    const view = render(<FingerprintCard customerId="c1" />);
+    view.getByText(/no fingerprint saved/);
+    expect(view.getByTestId('fingerprint-switch').props.disabled).toBe(true);
+  });
+
+  test('Home asks once, and Not now is remembered', async () => {
+    await disableFingerprint();
+    const view = render(<FingerprintCard customerId="c1" offer />);
+    fireEvent.press(await view.findByText('Not now'));
+    expect(view.queryByText('Use your fingerprint next time?')).toBeNull();
+    const again = render(<FingerprintCard customerId="c1" offer />);
+    await act(async () => undefined);
+    expect(again.queryByText('Use your fingerprint next time?')).toBeNull();
   });
 });

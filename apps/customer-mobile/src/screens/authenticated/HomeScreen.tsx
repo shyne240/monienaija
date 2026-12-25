@@ -43,6 +43,8 @@ import {
   KYC_STATUS_LABELS,
 } from '../../services/presentation';
 import { RootStackParamList } from '../../navigation/types';
+import { FingerprintCard } from '../../components/FingerprintCard';
+import { useAuthStore } from '../../store/auth-store';
 
 const HIDE_BALANCE_KEY = 'home.hide-balance';
 
@@ -60,6 +62,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
  * no receiving number yet, no recent activity) instead of filling the gap with sample data.
  */
 export const HomeScreen: React.FC = () => {
+  const signedInCustomer = useAuthStore((state) => state.customerId ?? null);
   const navigation = useNavigation<NavigationProp>();
 
   const [dashboard, setDashboard] = useState<CustomerDashboard | null>(null);
@@ -345,6 +348,8 @@ export const HomeScreen: React.FC = () => {
                 {balanceVisible ? formatMinor(primaryWallet.balanceMinor) : HIDDEN_BALANCE}
               </Text>
             </View>
+
+            <FingerprintCard customerId={signedInCustomer} offer />
 
             <View style={styles.receivingCard}>
               <View style={styles.receivingRow}>

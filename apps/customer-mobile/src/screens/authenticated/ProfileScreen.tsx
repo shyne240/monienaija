@@ -597,7 +597,7 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.menuIcon}>
               <Feather name="lock" size={16} color={theme.colors.board.green} />
             </View>
-            <Text style={styles.menuLabel}>Security</Text>
+            <Text style={styles.menuLabel}>Security and fingerprint</Text>
             <Feather name="chevron-right" size={18} color={theme.colors.neutral.slate} />
           </TouchableOpacity>
           <View style={styles.menuDivider} />
