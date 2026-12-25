@@ -1224,7 +1224,11 @@ export const Layout: React.FC = () => {
             aria-expanded={expanded}
             aria-controls={panelId}
             id={variant === 'rail' ? `mn-nav-rail-header-${section.id}` : undefined}
-            data-testid={`${prefix}section-${section.id}`}
+            data-testid={
+              variant === 'drawer'
+                ? `mobile-section-${section.id}`
+                : `section-heading-${section.id}`
+            }
             onClick={() => toggleSection(section.id)}
           >
             <span className="mn-nav__group-title">{section.title}</span>
@@ -1271,6 +1275,9 @@ export const Layout: React.FC = () => {
                 type="button"
                 title={section.title}
                 aria-label={`Open ${section.title} navigation`}
+                data-testid={`section-${section.id}`}
+                aria-controls={`mn-nav-rail-group-${section.id}`}
+                aria-expanded={!!expandedSections[section.id] && !sidebarCollapsed}
                 aria-pressed={activeSection === section.id && !sidebarCollapsed}
                 className={
                   activeSection === section.id && !sidebarCollapsed
