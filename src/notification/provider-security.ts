@@ -32,7 +32,7 @@ export const PINNED_PROVIDER_ORIGINS: Readonly<
 export const PINNED_PROVIDER_ENDPOINTS: Readonly<
   Record<ExternalNotificationVendor, ReadonlySet<string>>
 > = {
-  robase: new Set(['/v1/sms/send']),
+  robase: new Set(['/v1/sms/send', '/v1/otp/send']),
   brevo: new Set(['/v3/smtp/email', '/v3/account', '/v3/senders']),
   resend: new Set(['/emails']),
 };

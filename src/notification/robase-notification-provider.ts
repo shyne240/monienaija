@@ -3,6 +3,7 @@ import type {
   NotificationSendRequest,
   NotificationSendResult,
 } from './notification.types';
+import { REGISTRATION_PHONE_VERIFICATION_EVENT_TYPE } from '../customer-registration/customer-registration.constants';
 import {
   ProviderEgressBlockedError,
   classifyRobaseErrorType,
@@ -82,7 +83,21 @@ export class RobaseNotificationProvider implements NotificationProvider {
       return { success: false, error: 'ROBASE_INVALID_DESTINATION' };
     }
 
-    const endpointUrl = `${this.config.baseUrl.replace(/\/+$/, '')}/v1/sms/send`;
+    // The OTP API supports a caller-generated code. Keep our existing hashed,
+    // expiring, single-use challenge and verification contract; never create a
+    // second independent vendor-generated challenge or parse a code from prose.
+    const isOtp = request.eventType === REGISTRATION_PHONE_VERIFICATION_EVENT_TYPE;
+    if (
+      (isOtp &&
+        (!request.otp ||
+          !/^\d{6}$/.test(request.otp.code) ||
+          !Number.isInteger(request.otp.ttlSeconds) ||
+          request.otp.ttlSeconds < 1 ||
+          request.otp.ttlSeconds > 3600)) ||
+      (!isOtp && request.otp)
+    )
+      return { success: false, error: 'ROBASE_INVALID_OTP_REQUEST' };
+    const endpointUrl = `${this.config.baseUrl.replace(/\/+$/, '')}/v1/${isOtp ? 'otp' : 'sms'}/send`;
     if (!isPinnedProviderEndpointUrl('robase', endpointUrl)) {
       return { success: false, error: 'ROBASE_EGRESS_BLOCKED' };
     }
@@ -103,7 +118,9 @@ export class RobaseNotificationProvider implements NotificationProvider {
         },
         body: JSON.stringify({
           phone_number: destination,
-          message: request.message.slice(0, 1000),
+          ...(isOtp
+            ? { code: request.otp!.code, code_length: 6, ttl_seconds: request.otp!.ttlSeconds }
+            : { message: request.message.slice(0, 1000) }),
           // Non-secret identifiers only; no aggregate ids, no financial internals.
           metadata: { event_type: request.eventType },
         }),

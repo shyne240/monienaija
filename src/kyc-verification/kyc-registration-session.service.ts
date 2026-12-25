@@ -212,6 +212,7 @@ export class KycRegistrationSessionService {
       // Never log provider errors: provider exceptions can include message body and destination.
       try {
         await this.sms.send({
+          otp: { code: issued.code, ttlSeconds: REGISTRATION_OTP_TTL_SECONDS },
           channel: 'SMS',
           destination: `+234${issued.phone}`,
           message: `MoneyNaija: your registration verification code is ${issued.code}. It expires in 5 minutes. If you did not request this, ignore this message.`,

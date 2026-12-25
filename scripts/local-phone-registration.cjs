@@ -1,0 +1,222 @@
+'use strict';
+// Explicit local-test orchestration. This file is never imported by AppModule.
+// Test identity evidence is confined to the named private workstation database.
+const { createHash, randomUUID, randomBytes, pbkdf2Sync } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+function passwordHash(value) {
+  const salt = randomBytes(16);
+  return [
+    'PBKDF2',
+    'sha256',
+    '310000',
+    salt.toString('base64url'),
+    pbkdf2Sync(value, salt, 310000, 32, 'sha256').toString('base64url'),
+  ].join('$');
+}
+async function installLocalPhoneRegistration(app, db, evidence) {
+  if (
+    process.env.NODE_ENV !== 'test' ||
+    db.options.host !== '127.0.0.1' ||
+    db.options.port !== 55432 ||
+    db.options.database !== 'monienaija_sms_test_utf8'
+  )
+    throw new Error('Local registration requires the private test database');
+  const { makeCustomerFinanciallyEligible } = require('../test/support/kyc-test-fixtures');
+  const { WalletService } = require('../src/wallet/wallet.service');
+  const wallets = app.get(WalletService);
+  await db.query(
+    'CREATE TABLE IF NOT EXISTS local_phone_test_accounts (session_id uuid PRIMARY KEY,customer_id uuid UNIQUE NOT NULL REFERENCES customers(id),ready boolean NOT NULL DEFAULT false,created_at timestamptz NOT NULL DEFAULT now())',
+  );
+  const prior = await db.query('SELECT customer_id FROM local_phone_test_accounts WHERE ready');
+  for (const row of prior) {
+    await makeCustomerFinanciallyEligible(db, row.customer_id, evidence, {
+      assessmentValidForSeconds: 86400,
+      assessedBy: 'LOCAL_PHONE_TEST_ONLY',
+    });
+    await wallets.createWallet({
+      customerId: row.customer_id,
+      currency: 'NGN',
+      idempotencyKey: 'local-phone-test-' + row.customer_id,
+    });
+  }
+
+  const server = app.getHttpAdapter().getInstance();
+  // The production authentication service accepts its ordinary identifiers. This
+  // test adapter resolves only allowlisted locally registered test phone numbers.
+  server.addHook('preValidation', async (req) => {
+    if (
+      req.method !== 'POST' ||
+      req.url.split('?')[0] !== '/api/v1/customers/sessions' ||
+      !req.body ||
+      typeof req.body.identifier !== 'string'
+    )
+      return;
+    const { normalizeNigerianPhone } = require('../src/customer-registration/phone-normalization');
+    let phone;
+    try {
+      phone = normalizeNigerianPhone(req.body.identifier).canonical;
+    } catch {
+      return;
+    }
+    const rows = await db.query(
+      "SELECT a.customer_id FROM local_phone_test_accounts a JOIN customer_contact_methods c ON c.customer_id=a.customer_id WHERE a.ready AND c.type='PHONE' AND c.normalized_value=$1 AND c.deleted_at IS NULL",
+      [phone],
+    );
+    if (rows.length === 1) req.body.identifier = rows[0].customer_id;
+  });
+  server.post('/api/v1/customers/registration-sessions/test-complete', async (req, reply) => {
+    const b = req.body || {};
+    if (
+      !/^[a-f0-9-]{36}$/i.test(b.sessionId || '') ||
+      !/^Bearer [A-Za-z0-9_-]{43}$/.test(req.headers.authorization || '') ||
+      typeof b.firstName !== 'string' ||
+      !b.firstName.trim() ||
+      b.firstName.length > 100 ||
+      typeof b.lastName !== 'string' ||
+      !b.lastName.trim() ||
+      b.lastName.length > 100 ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(b.dateOfBirth || '') ||
+      !/^\d{6}$/.test(b.passcode || '') ||
+      b.passcode !== b.passcodeConfirmation ||
+      !/^\d{4}$/.test(b.pin || '') ||
+      b.pin !== b.pinConfirmation
+    )
+      return reply.code(400).send({ message: 'Check the test registration details.' });
+    const birthday = new Date(b.dateOfBirth + 'T00:00:00Z');
+    if (
+      !Number.isFinite(birthday.getTime()) ||
+      birthday.toISOString().slice(0, 10) !== b.dateOfBirth ||
+      birthday > new Date()
+    )
+      return reply.code(400).send({ message: 'Check the date of birth.' });
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.query('SELECT pg_advisory_lock(hashtext($1))', [
+        'local-phone-complete:' + b.sessionId,
+      ]);
+      const token = req.headers.authorization.slice(7);
+      const sessions = await runner.query(
+        "SELECT phone FROM kyc_registration_sessions WHERE id=$1 AND authorization_hash=$2 AND status='VERIFIED' AND expires_at>clock_timestamp()",
+        [b.sessionId, createHash('sha256').update(token).digest('hex')],
+      );
+      const phones = JSON.parse(
+        fs.readFileSync(
+          path.join(
+            process.env.LOCALAPPDATA,
+            'MonieNaija',
+            'sms-test',
+            'otp-authorized-phones.json',
+          ),
+          'utf8',
+        ),
+      );
+      if (!sessions[0] || !phones.includes('+234' + sessions[0].phone))
+        return reply.code(401).send({ message: 'Verified test phone required.' });
+      let links = await runner.query(
+        'SELECT customer_id,ready FROM local_phone_test_accounts WHERE session_id=$1',
+        [b.sessionId],
+      );
+      if (!links[0]) {
+        const bound = await runner.query(
+          "SELECT id FROM customer_contact_methods WHERE type='PHONE' AND normalized_value=$1 AND deleted_at IS NULL",
+          [sessions[0].phone],
+        );
+        if (bound.length)
+          return reply
+            .code(409)
+            .send({ message: 'This test phone already has an account. Sign in instead.' });
+        await runner.startTransaction();
+        try {
+          const customerId = randomUUID();
+          await runner.query(
+            "INSERT INTO customers(id,reference,customer_type,status,kyc_level,kyc_status,is_synthetic) VALUES($1,$2,'INDIVIDUAL','ACTIVE','LEVEL_1','APPROVED',false)",
+            [customerId, 'test-' + randomUUID().slice(0, 12)],
+          );
+          await runner.query(
+            'INSERT INTO customer_profiles(customer_id,display_name,first_name,last_name,date_of_birth,is_active) VALUES($1,$2,$3,$4,$5,true)',
+            [
+              customerId,
+              b.firstName.trim() + ' ' + b.lastName.trim(),
+              b.firstName.trim(),
+              b.lastName.trim(),
+              b.dateOfBirth,
+            ],
+          );
+          await runner.query(
+            "INSERT INTO customer_contact_methods(customer_id,type,value,normalized_value,is_primary,verified_at) VALUES($1,'PHONE',$2,$2,true,now())",
+            [customerId, sessions[0].phone],
+          );
+          await runner.query(
+            "INSERT INTO customer_authentication_credentials(id,customer_id,password_hash,hash_algorithm,password_version,status,mobile_otp_required) VALUES($1,$2,$3,'PBKDF2',1,'ACTIVE',false)",
+            [randomUUID(), customerId, passwordHash(b.passcode)],
+          );
+          await runner.query(
+            "INSERT INTO customer_transaction_pins(id,customer_id,pin_hash,hash_algorithm,pin_version,last_changed_at) VALUES($1,$2,$3,'PBKDF2',1,now())",
+            [randomUUID(), customerId, passwordHash(b.pin)],
+          );
+          await runner.query(
+            'INSERT INTO local_phone_test_accounts(session_id,customer_id) VALUES($1,$2)',
+            [b.sessionId, customerId],
+          );
+          await runner.commitTransaction();
+          links = [{ customer_id: customerId, ready: false }];
+        } catch (error) {
+          await runner.rollbackTransaction();
+          throw error;
+        }
+      }
+      const customerId = links[0].customer_id;
+      if (!links[0].ready) {
+        await makeCustomerFinanciallyEligible(db, customerId, evidence, {
+          assessmentValidForSeconds: 86400,
+          assessedBy: 'LOCAL_PHONE_TEST_ONLY',
+        });
+        await wallets.createWallet({
+          customerId,
+          currency: 'NGN',
+          idempotencyKey: 'local-phone-test-' + customerId,
+        });
+        await runner.query('UPDATE local_phone_test_accounts SET ready=true WHERE session_id=$1', [
+          b.sessionId,
+        ]);
+      }
+      return {
+        customerId,
+        testOnly: true,
+        identityChecksPerformed: false,
+        financialOperationsEnabled: false,
+      };
+    } catch (error) {
+      const driver = error.driverError || error;
+      const safeMeta = (value) =>
+        typeof value === 'string' && /^[A-Za-z0-9_]{1,100}$/.test(value) ? value : 'unknown';
+      fs.writeFileSync(
+        path.join(
+          process.env.LOCALAPPDATA,
+          'MonieNaija',
+          'sms-test',
+          'registration-diagnostic.json',
+        ),
+        JSON.stringify({
+          code: safeMeta(driver.code),
+          constraint: safeMeta(driver.constraint),
+          table: safeMeta(driver.table),
+          column: safeMeta(driver.column),
+        }),
+      );
+      return reply.code(503).send({
+        message:
+          'Test registration could not finish. Retry the same request; no live verification was performed.',
+      });
+    } finally {
+      await runner
+        .query('SELECT pg_advisory_unlock(hashtext($1))', ['local-phone-complete:' + b.sessionId])
+        .catch(() => {});
+      await runner.release();
+    }
+  });
+}
+module.exports = { installLocalPhoneRegistration };

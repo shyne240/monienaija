@@ -419,6 +419,7 @@ export class CustomerRegistrationService {
     const minutes = Math.max(1, Math.round(REGISTRATION_OTP_TTL_SECONDS / 60));
     try {
       const result = await this.provider.send({
+        otp: { code, ttlSeconds: REGISTRATION_OTP_TTL_SECONDS },
         channel: 'SMS',
         destination: challenge.destinationPhone,
         message:

@@ -20,6 +20,8 @@ export type NotificationDeliveryStatus =
  * A provider reference or SENT status does not confirm end-recipient delivery.
  */
 export interface NotificationSendRequest {
+  /** Server-generated authentication challenge; never accepted from a notification composer. */
+  otp?: { code: string; ttlSeconds: number };
   channel: NotificationChannel;
   destination: string;
   message: string;
