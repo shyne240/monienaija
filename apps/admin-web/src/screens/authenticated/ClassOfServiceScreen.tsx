@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '../../design-system/workflow-states';
 import { ApiClient } from '../../services/api-client';
 import { plainWords } from '../../utils/plain-words';
 import { useAuthStore } from '../../store/auth-store';
+import { canStart } from '../../utils/can-start';
 import { EVERYONE, LimitWizard, profileFor, type LimitTarget } from './LimitWizard';
 import { PricingWizard } from './PricingWizard';
 import { bandWords, plainNaira, type Band } from './pricing-wizard';
@@ -54,13 +55,9 @@ export const feeWords = (fee: Row) => {
 
 /** One page for what each class of customer pays and how much they can send. */
 export const ClassOfServiceScreen: React.FC = () => {
-  const scopes = useAuthStore((state) => state.principal?.scopes ?? []);
-  const readOnly = useAuthStore((state) => state.principal?.readOnlyPrincipal === true);
-  const preparer = useAuthStore((state) => state.principal?.roles ?? []).some(
-    (role) => role !== 'FINANCE_CONTROLLER' && role !== 'SUPER_ADMIN',
-  );
-  const canFee = preparer && scopes.includes('fee_rule.create') && !readOnly;
-  const canLimit = preparer && scopes.includes('limit.modify') && !readOnly;
+  const principal = useAuthStore((state) => state.principal);
+  const canFee = canStart(principal, 'fee_rule.create');
+  const canLimit = canStart(principal, 'limit.modify');
   const [classes, setClasses] = useState<LimitTarget[]>([]);
   const [services, setServices] = useState<LimitTarget[]>([]);
   const [fees, setFees] = useState<Row[]>([]);

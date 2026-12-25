@@ -1,4 +1,5 @@
 import './agent-funding.css';
+import { canStart } from '../../utils/can-start';
 import React, { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
@@ -299,7 +300,7 @@ function AgentFundingWorkspace({
   const [message, setMessage] = useState('');
   const trimmedAgentId = agentId.trim();
   const key = `monienaija.agent-funding.v1:${principal?.principalId}:${trimmedAgentId}`;
-  const isMaker = principal?.roles.includes('AGENT_NETWORK_MANAGER') === true;
+  const isMaker = canStart(principal, 'agent.fund') || canStart(principal, 'agent.defund');
   const isChecker = principal?.roles.includes('FINANCE_CONTROLLER') === true;
   const hasFunction = (value: 'FUND' | 'DEFUND') =>
     principal?.scopes.includes(value === 'FUND' ? 'agent.fund' : 'agent.defund') === true;

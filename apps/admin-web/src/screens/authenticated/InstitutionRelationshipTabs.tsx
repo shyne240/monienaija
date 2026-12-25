@@ -697,9 +697,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
   const { principal } = useAuthStore();
   const scopes = principal?.scopes ?? [];
   const canAssign =
-    hasAnyScope(scopes, INSTITUTION_FUNCTIONS.workforceAssign) &&
-    !principal?.readOnlyPrincipal &&
-    principal?.roles.some((role) => role === 'SUPER_ADMIN' || role === 'ADMINISTRATOR');
+    hasAnyScope(scopes, INSTITUTION_FUNCTIONS.workforceAssign) && !principal?.readOnlyPrincipal;
   const [principalId, setPrincipalId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

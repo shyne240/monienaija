@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { canStart } from '../../utils/can-start';
 
 import {
   Alert,
@@ -1498,11 +1499,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
 }> = ({ institution, scopes }) => {
   const { principal } = useAuthStore();
   const canView = scopes.includes('limit.view');
-  const canPropose =
-    scopes.includes('limit.modify') &&
-    principal?.roles?.includes('FINANCE_PREPARER') === true &&
-    principal?.assuranceLevel === 'MFA' &&
-    principal?.readOnlyPrincipal !== true;
+  const canPropose = canStart(principal, 'limit.modify') && principal?.assuranceLevel === 'MFA';
   const canDecide =
     scopes.includes('limit.modify') &&
     scopes.includes('privileged:approve') &&

@@ -1,3 +1,4 @@
+import { canStart } from '../utils/can-start';
 import type { WorkforcePrincipal } from '../store/auth-store';
 
 export type ManagedNotificationChannel = 'SMS' | 'EMAIL';
@@ -279,8 +280,7 @@ export function deriveNotificationPermissions(
       has('notification.view_deliveries') ||
       has('diagnostics.view'),
     canViewProviderConfig: has('notification.provider.view'),
-    canProposeProviderConfig:
-      canWrite && has('notification.provider.configure') && roles.has('SUPER_ADMIN'),
+    canProposeProviderConfig: canStart(principal, 'notification.provider.configure'),
     canApproveProviderConfig:
       canWrite && has('notification.provider.configure') && roles.has('FINANCE_CONTROLLER'),
     canActivateProviderConfig:

@@ -792,9 +792,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   const hasFn = (code: string) => principal?.scopes.includes(code) ?? false;
   const canView = hasFn('agent.view');
   const canManageFunding =
-    (principal?.roles.includes('AGENT_NETWORK_MANAGER') === true ||
-      principal?.roles.includes('FINANCE_CONTROLLER') === true) &&
-    (hasFn('agent.fund') || hasFn('agent.defund'));
+    !principal?.readOnlyPrincipal && (hasFn('agent.fund') || hasFn('agent.defund'));
   const canSuspend = hasFn('agent.suspend') && !principal?.readOnlyPrincipal;
   const canTerminate = hasFn('agent.terminate') && !principal?.readOnlyPrincipal;
   const canReactivate = hasFn('agent.reactivate') && !principal?.readOnlyPrincipal;

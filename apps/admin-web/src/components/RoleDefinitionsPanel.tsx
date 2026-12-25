@@ -248,7 +248,7 @@ const RECEIPT_COPY: Record<
   },
   applied: {
     heading: 'The role is in use',
-    meaning: 'Nobody has it until you give it to them.',
+    meaning: 'Anyone who has this role can use it from now on.',
     tone: 'ok',
   },
   rejected: {
