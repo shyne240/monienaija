@@ -811,7 +811,6 @@ const RegistrySection: React.FC<{
         {endpoint === '/internal/limit-profiles' &&
           typeof selected.code === 'string' &&
           principal?.scopes.includes('limit.view') && <ProfileRuleSummary code={selected.code} />}
-        <p>What is saved for this one.</p>
         {authoringDomain === 'commissions' ? (
           <>
             <h3>Commission · version{String(selected.version)}</h3>
@@ -826,10 +825,6 @@ const RegistrySection: React.FC<{
             <a href={commissionRef('rule', String(selected.id))} target="_blank" rel="noreferrer">
               Open saved commission rule
             </a>
-            <details>
-              <summary>Saved details</summary>
-              <StructuredKeyValueList data={selected} />
-            </details>
           </>
         ) : authoringDomain === 'rewards' ? (
           <>
@@ -848,13 +843,26 @@ const RegistrySection: React.FC<{
             <aside aria-label="No estimated policy" className="commercial-state">
               <strong>No estimated policy.</strong> These are the saved amounts.
             </aside>
-            <details>
-              <summary>Saved details</summary>
-              <StructuredKeyValueList data={selected} />
-            </details>
           </>
         ) : (
-          <StructuredKeyValueList data={selected} />
+          <dl className="mn-saved-facts">
+            {columns.map((column) => (
+              <div key={column.key}>
+                <dt>{column.label}</dt>
+                <dd>
+                  {column.render
+                    ? column.render(selected[column.key], selected)
+                    : String(selected[column.key] ?? '—')}
+                </dd>
+              </div>
+            ))}
+            {typeof selected.updatedAt === 'string' ? (
+              <div>
+                <dt>Last changed</dt>
+                <dd>{lagosDateTime(selected.updatedAt)}</dd>
+              </div>
+            ) : null}
+          </dl>
         )}
       </>
     ) : null;

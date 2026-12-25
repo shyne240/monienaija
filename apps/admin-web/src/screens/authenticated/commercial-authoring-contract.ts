@@ -70,7 +70,7 @@ export interface AuthoringContract {
 export const AUTHORING_CONTRACTS: Readonly<Record<AuthoringDomain, AuthoringContract>> = {
   fees: {
     domain: 'fees',
-    resource: 'Fee rule',
+    resource: 'Fee',
     capability: 'GOVERNED_AUTHORING',
     reason: null,
     requestFunction: 'fee_rule.create',
@@ -90,7 +90,7 @@ export const AUTHORING_CONTRACTS: Readonly<Record<AuthoringDomain, AuthoringCont
   },
   commissions: {
     domain: 'commissions',
-    resource: 'Commission rule',
+    resource: 'Commission',
     capability: 'GOVERNED_AUTHORING',
     reason: null,
     requestFunction: 'commission_rule.create',
@@ -104,7 +104,7 @@ export const AUTHORING_CONTRACTS: Readonly<Record<AuthoringDomain, AuthoringCont
   },
   rewards: {
     domain: 'rewards',
-    resource: 'Reward rule',
+    resource: 'Reward',
     capability: 'GOVERNED_AUTHORING',
     reason: null,
     requestFunction: 'reward_rule.create',
@@ -114,11 +114,11 @@ export const AUTHORING_CONTRACTS: Readonly<Record<AuthoringDomain, AuthoringCont
     createPathTemplate: '/internal/reward-rules',
     modifyPathTemplate: '/internal/reward-rules/{id}',
     reasonRequired: true,
-    note: 'Definition only. No cashback credit, wallet movement or reward settlement exists.',
+    note: 'This only sets the rule. Nothing is paid now.',
   },
   limits: {
     domain: 'limits',
-    resource: 'Limit rule',
+    resource: 'Limit',
     capability: 'GOVERNED_AUTHORING',
     reason: null,
     requestFunction: 'limit.modify',
@@ -132,7 +132,7 @@ export const AUTHORING_CONTRACTS: Readonly<Record<AuthoringDomain, AuthoringCont
   },
   products: {
     domain: 'products',
-    resource: 'Product',
+    resource: 'Service',
     capability: 'GOVERNED_AUTHORING',
     reason: null,
     requestFunction: 'product.modify',
@@ -279,19 +279,19 @@ const effectiveFields: AuthoringFieldSpec[] = [
     label: 'Starts (Lagos time)',
     type: 'date-time',
     required: true,
-    hint: 'The rule governs nothing before this instant.',
+    hint: 'It does nothing before this time.',
   },
   {
     key: 'effectiveTo',
     label: 'Ends (Lagos time)',
     type: 'date-time',
-    hint: 'Leave empty for open-ended. At exactly this instant the rule stops applying.',
+    hint: 'Leave it empty if it has no end.',
   },
   {
     key: 'priority',
     label: 'Priority',
     type: 'number',
-    hint: 'Integer. Highest applicable priority wins; an equal top priority is AMBIGUOUS and neither rule is chosen.',
+    hint: 'Leave it empty unless two of them could apply. The higher number wins.',
   },
 ];
 
@@ -300,7 +300,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     {
       key: 'productCode',
       uppercase: true,
-      label: 'Product code',
+      label: 'Service',
       type: 'text',
       required: true,
       pattern: '[A-Za-z0-9_.-]{2,80}',
@@ -312,7 +312,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       type: 'text',
       required: true,
       pattern: '[A-Za-z]{3}',
-      hint: 'Three-letter ISO code; V1 is NGN.',
+      hint: 'NGN is naira.',
     },
     {
       key: 'flatFeeMinor',
@@ -348,7 +348,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     {
       key: 'customerClassCode',
       uppercase: true,
-      label: 'Customer class code (targeting)',
+      label: 'Customer class',
       type: 'text',
       pattern: '[A-Za-z0-9_]{3,80}',
       hint: 'Optional. Leave it empty to use it for everyone. It cannot be changed later.',
@@ -366,14 +366,14 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       hint: 'Optional. Only for one institution. It cannot be changed later.',
     },
     ...effectiveFields,
-    { key: 'isActive', label: 'Active', type: 'boolean' },
+    { key: 'isActive', label: 'Switched on', type: 'boolean' },
     reasonField,
   ],
   commissions: [
     {
       key: 'productCode',
       uppercase: true,
-      label: 'Product code',
+      label: 'Service',
       type: 'text',
       required: true,
       pattern: '[A-Za-z0-9_.-]{2,80}',
@@ -388,22 +388,22 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'recipientType',
-      label: 'Recipient type',
+      label: 'Who earns it',
       type: 'select',
       required: true,
       options: COMMISSION_RECIPIENTS,
     },
     {
       key: 'calculationModel',
-      label: 'Calculation model',
+      label: 'How it is worked out',
       type: 'select',
       required: true,
       options: COMMISSION_MODELS,
-      hint: 'TIERED is not offered: tiered rules need explicit tier bands, and no approved tier editor exists yet.',
+      hint: 'For amounts by range, use New on the list instead.',
     },
     {
       key: 'calculationBasis',
-      label: 'Calculation basis',
+      label: 'Worked out from',
       type: 'select',
       required: true,
       options: COMMISSION_BASES,
@@ -436,7 +436,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     { key: 'agentId', label: 'Agent', type: 'text' },
     { key: 'aggregatorId', label: 'Group head', type: 'text' },
     ...effectiveFields,
-    { key: 'isActive', label: 'Active', type: 'boolean' },
+    { key: 'isActive', label: 'Switched on', type: 'boolean' },
     reasonField,
   ],
   rewards: [
@@ -445,7 +445,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       uppercase: true,
       // Rendered as a catalogue picker by the drawer: an operator chooses an authorized product by
       // name. The pattern stays as a last-resort shape check for the non-entitled fallback input.
-      label: 'Product',
+      label: 'Service',
       type: 'text',
       required: true,
       pattern: '[A-Za-z0-9_.-]{2,80}',
@@ -460,29 +460,29 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'beneficiaryType',
-      label: 'Beneficiary type',
+      label: 'Who gets it',
       type: 'select',
       required: true,
       options: REWARD_BENEFICIARIES,
     },
     {
       key: 'rewardType',
-      label: 'Reward type',
+      label: 'Kind of reward',
       type: 'select',
       required: true,
       options: REWARD_TYPES,
     },
     {
       key: 'calculationModel',
-      label: 'Calculation model',
+      label: 'How it is worked out',
       type: 'select',
       required: true,
       options: REWARD_MODELS,
-      hint: 'TIERED is not offered: tiered rules need explicit tier bands, and no approved tier editor exists yet.',
+      hint: 'For amounts by range, use New on the list instead.',
     },
     {
       key: 'calculationBasis',
-      label: 'Calculation basis',
+      label: 'Worked out from',
       type: 'select',
       required: true,
       options: REWARD_BASES,
@@ -491,7 +491,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     // converts to the stored integers (basis points / minor units) exactly, never via floats.
     {
       key: 'flatRewardMinor',
-      label: 'Flat reward',
+      label: 'Fixed reward (₦)',
       type: 'text',
       pattern: '\\d{1,16}(\\.\\d{1,2})?',
     },
@@ -504,13 +504,13 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'minimumRewardMinor',
-      label: 'Minimum per reward',
+      label: 'Smallest reward (₦)',
       type: 'text',
       pattern: '\\d{1,16}(\\.\\d{1,2})?',
     },
     {
       key: 'maximumRewardMinor',
-      label: 'Maximum per reward',
+      label: 'Biggest reward (₦)',
       type: 'text',
       pattern: '\\d{1,16}(\\.\\d{1,2})?',
     },
@@ -525,7 +525,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     { key: 'agentClassId', label: 'Agent class', type: 'text' },
     { key: 'agentId', label: 'Agent', type: 'text' },
     ...effectiveFields,
-    { key: 'isActive', label: 'Active', type: 'boolean' },
+    { key: 'isActive', label: 'Switched on', type: 'boolean' },
     reasonField,
   ],
   limits: [
@@ -536,12 +536,12 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       type: 'text',
       required: true,
       pattern: '[A-Z0-9_]{3,80}',
-      hint: 'The rule is created inside this EXISTING profile. Profiles are not created here.',
+      hint: 'Choose a set of limits you already have.',
     },
     {
       key: 'product',
       uppercase: true,
-      label: 'Product',
+      label: 'Service',
       type: 'text',
       required: true,
       pattern: '[A-Z0-9_][A-Z0-9_.-]{1,79}',
@@ -556,7 +556,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'dimension',
-      label: 'Dimension',
+      label: 'What is limited',
       type: 'select',
       required: true,
       options: LIMIT_DIMENSIONS,
@@ -564,16 +564,15 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'direction',
-      label: 'Direction',
+      label: 'Money in or out',
       type: 'select',
       options: LIMIT_DIRECTIONS,
-      hint: 'BOTH applies to both directions.',
     },
     {
       key: 'channel',
-      label: 'Channel',
+      label: 'App or agent',
       type: 'text',
-      hint: 'Empty matches any channel. A set channel never matches a channel-less operation.',
+      hint: 'Leave it empty for everywhere.',
     },
     {
       key: 'limitValueMinor',
@@ -581,16 +580,16 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       type: 'text',
       pattern: '\\d{1,18}',
     },
-    { key: 'limitValueCount', label: 'Count limit', type: 'number' },
+    { key: 'limitValueCount', label: 'How many times', type: 'number' },
     ...effectiveFields,
-    { key: 'isActive', label: 'Active', type: 'boolean' },
+    { key: 'isActive', label: 'Switched on', type: 'boolean' },
     reasonField,
   ],
   products: [
     {
       key: 'code',
       uppercase: true,
-      label: 'Product code',
+      label: 'Service',
       type: 'text',
       required: true,
       pattern: '[A-Za-z0-9_]{3,80}',
@@ -600,7 +599,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     { key: 'description', label: 'Description', type: 'textarea' },
     {
       key: 'domain',
-      label: 'Domain',
+      label: 'Who uses it',
       type: 'select',
       required: true,
       options: PRODUCT_DOMAINS,
@@ -615,19 +614,19 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'productScope',
-      label: 'Service',
+      label: 'Version of the app',
       type: 'select',
       required: true,
       options: PRODUCT_SCOPES,
     },
     {
       key: 'status',
-      label: 'Account status',
+      label: 'Status',
       type: 'select',
       required: true,
       options: PRODUCT_STATUSES,
     },
-    { key: 'enabled', label: 'Enabled', type: 'boolean' },
+    { key: 'enabled', label: 'Switched on', type: 'boolean' },
     {
       key: 'configurationStatus',
       label: 'Is it set up',
@@ -1262,13 +1261,13 @@ export function explainChangeState(input: {
   if (status === 'REQUESTED')
     return {
       state: 'PROPOSED',
-      headline: 'Proposed',
+      headline: 'Waiting for approval',
       detail: 'Waiting for a finance controller. Nothing has changed yet.',
     };
   if (status === 'REJECTED')
     return {
       state: 'REJECTED',
-      headline: 'Rejected',
+      headline: 'Refused',
       detail: 'It was refused. Nothing changed.',
     };
   if (status === 'EXPIRED')
@@ -1280,14 +1279,14 @@ export function explainChangeState(input: {
   if (status === 'APPROVED')
     return {
       state: 'APPROVED_NOT_APPLIED',
-      headline: 'Approved, not applied',
+      headline: 'Approved, not in use yet',
       detail: 'Approved, but not in use yet. Someone has to put it into use.',
     };
 
   if (from !== null && from > now)
     return {
       state: 'APPLIED_PENDING_WINDOW',
-      headline: 'Applied, scheduled',
+      headline: 'Approved, starts later',
       detail: 'Approved, but it has not started yet.',
     };
   if (to !== null && to <= now)
@@ -1299,12 +1298,12 @@ export function explainChangeState(input: {
   if (input.isActive === false)
     return {
       state: 'APPLIED_PENDING_WINDOW',
-      headline: 'Applied, inactive',
-      detail: 'Written and approved, but the active flag is off, so enforcement skips it.',
+      headline: 'Approved, switched off',
+      detail: 'Approved, but it is switched off, so it does nothing.',
     };
   return {
     state: status === 'CONSUMED' ? 'CONSUMED_APPLIED' : 'EFFECTIVE',
-    headline: 'Effective',
+    headline: 'In use',
     detail: 'Approved and in use.',
   };
 }

@@ -14,6 +14,39 @@ import {
 import './waiting-approvals.css';
 
 type Item = PrivilegedApprovalItem & { requesterName?: string | null };
+/**
+ * Where an approved change is put into use. Institution changes carry everything the finishing step
+ * needs, so the approver does not have to look for the institution's own page.
+ */
+function finishTarget(item: Item): ReturnType<typeof resolveCommercialExecutionTarget> {
+  const details = (item.policy?.requestDetails ?? {}) as Record<string, unknown>;
+  const institutionId = typeof details.institutionId === 'string' ? details.institutionId : '';
+  const base = { approvalId: item.id, reason: item.reason };
+  if (item.actionType === 'FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE' && institutionId)
+    return {
+      path: `/internal/institutions/${encodeURIComponent(institutionId)}/lifecycle`,
+      body: { ...base, targetStatus: details.targetStatus },
+      requiredFunction: 'institution.lifecycle.approve',
+    };
+  if (
+    item.actionType === 'INSTITUTION_AGENT_AFFILIATION_CHANGE' &&
+    institutionId &&
+    typeof details.agentId === 'string'
+  )
+    return {
+      path: `/internal/agent-affiliations/${encodeURIComponent(details.agentId)}/execute`,
+      body: {
+        ...base,
+        institutionId,
+        changeKind: details.changeKind,
+        evidenceType: details.evidenceType,
+        evidenceReference: details.evidenceReference,
+      },
+      requiredFunction: 'institution.affiliation.approve',
+    };
+  return resolveCommercialExecutionTarget(item);
+}
+
 /** Agent money has its own list, because refusing it also has to release the request itself. */
 const ELSEWHERE = /^AGENT_(DE)?FUND/;
 
@@ -101,7 +134,7 @@ export const WaitingApprovals: React.FC<{
       return typeof status === 'number' && status >= 400 && status < 500 ? 'refused' : 'unsure';
     }
     if (decision === 'reject') return 'done';
-    const target = resolveCommercialExecutionTarget(item);
+    const target = finishTarget(item);
     if (!target || !scopes.includes(target.requiredFunction)) return 'approved';
     try {
       await ApiClient.post(target.path, target.body);
@@ -135,7 +168,7 @@ export const WaitingApprovals: React.FC<{
             : `${count('done')} approved and now in use.`
         : '',
       count('approved')
-        ? list.length === 1 && !resolveCommercialExecutionTarget(list[0]!)
+        ? list.length === 1 && !finishTarget(list[0]!)
           ? 'Approved. The person who asked can now finish it.'
           : `${count('approved')} approved but not in use yet. Open “Past decisions and other tools” below to finish it.`
         : '',

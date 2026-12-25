@@ -804,12 +804,16 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
                     </td>
                     <td className="mn-inst__mono">
                       {formatTimestamp(row.grantedAt)}
-                      <span className="mn-inst__secondary">by {shortId(row.grantedBy)}</span>
+                      <span className="mn-inst__secondary">
+                        by <PersonName id={row.grantedBy} />
+                      </span>
                     </td>
                     <td className="mn-inst__mono">
                       {row.revokedAt ? formatTimestamp(row.revokedAt) : '—'}
                       {row.revokedBy ? (
-                        <span className="mn-inst__secondary">by {shortId(row.revokedBy)}</span>
+                        <span className="mn-inst__secondary">
+                          by <PersonName id={row.revokedBy} />
+                        </span>
                       ) : null}
                     </td>
                     <td>

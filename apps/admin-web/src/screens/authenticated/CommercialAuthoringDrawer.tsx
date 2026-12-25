@@ -1,3 +1,4 @@
+import { LIMIT_WORDS } from '../../components/approval-words';
 import { nairaInputToMinor } from '../../utils/operator-display';
 import { plainWords } from '../../utils/plain-words';
 import { RecordNumber } from '../../components/RecordNumber';
@@ -309,7 +310,7 @@ export const CommercialAuthoringDrawer: React.FC<{
     setBusy(true);
     try {
       if (blocked || !contract.createPathTemplate)
-        throw new Error(contract.reason ?? 'Authoring is not available for this resource.');
+        throw new Error(contract.reason ?? 'You cannot change this one here.');
       if (mode === 'modify' && version === null)
         throw new Error('This one cannot be changed because its version could not be read.');
       if (domain === 'products') {
@@ -446,48 +447,48 @@ export const CommercialAuthoringDrawer: React.FC<{
   const exactPayloadCallout =
     commission || reward || domain === 'products' ? (
       <div className="mn-cfg__note commercial-authoring__exact-note" role="note">
-        <strong>Exactly what will be sent</strong>
-        <span>Fill in what should change. Nothing is filled in for you.</span>
+        <strong>Before you start</strong>
+        <span>Change only what should be different.</span>
       </div>
     ) : null;
   const afterPanel =
     commission || reward || domain === 'products' ? (
-      <aside aria-label="After application" className="commercial-authoring__after">
-        <h3>After application</h3>
+      <aside aria-label="After it is approved" className="commercial-authoring__after">
+        <h3>After it is approved</h3>
         <dl className="commercial-authoring__after-rows">
           <div>
-            <dt>Result</dt>
-            <dd>New saved {domain === 'products' ? 'product' : 'rule'} version</dd>
+            <dt>What happens</dt>
+            <dd>A new {domain === 'products' ? 'service' : 'rule'} is saved</dd>
           </div>
           <div>
             <dt>Status</dt>
-            <dd>Set by the rules</dd>
+            <dd>Set by the dates</dd>
           </div>
           <div>
-            <dt>List</dt>
-            <dd>Reload the {domain === 'products' ? 'product' : 'rule type'}</dd>
+            <dt>To see it</dt>
+            <dd>Refresh the {domain === 'products' ? 'service' : 'list'}</dd>
           </div>
         </dl>
         <p className="commercial-authoring__after-note">
           Nothing changes until it is approved and put into use. Then press Refresh on{' '}
-          {domain === 'products' ? 'product' : 'rule type'} to see it.
+          {domain === 'products' ? 'service' : 'list'} to see it.
         </p>
       </aside>
     ) : null;
-  const backLabel = domain === 'products' ? 'Back to products' : 'Back to rules';
+  const backLabel = domain === 'products' ? 'Back to services' : 'Back';
   const pageTitle =
     domain === 'commissions'
-      ? 'Commission rule editor'
+      ? 'Commission'
       : domain === 'rewards'
-        ? 'Reward rule editor'
+        ? 'Reward'
         : domain === 'products'
-          ? 'Change a product'
+          ? 'Change a service'
           : `${contract.resource} editor`;
   const pageLede =
     domain === 'commissions'
-      ? 'Prepare the actual rule type; do not force its fields into the fee form.'
+      ? 'Fill it in. The approver sees exactly what you wrote.'
       : domain === 'rewards'
-        ? 'Prepare the actual reward rule; do not force its fields into the fee form.'
+        ? 'Fill it in. The approver sees exactly what you wrote.'
         : 'Fill it in. The approver sees exactly what you wrote.';
   const bodyNode = (
     <div className="commercial-detail__body commercial-authoring">
@@ -502,25 +503,25 @@ export const CommercialAuthoringDrawer: React.FC<{
       />
       {!review && (
         <div className="commercial-authoring__boundary" role="note">
-          <strong>Nothing is written until two people agree</strong>
+          <strong>Two people have to agree</strong>
           <ol>
             <li>
-              You submit a <b>request</b>. Nothing changes yet.
+              You send a <b>request</b>. Nothing changes yet.
             </li>
             <li>
-              A <b>different</b> A finance controller approves it under Approvals. You cannot
-              approve your own request.
+              A <b>different</b> finance controller approves it under Approvals. You cannot approve
+              your own request.
             </li>
             <li>Then it is put into use, exactly as it was approved.</li>
           </ol>
-          <p>{contract.note}</p>
+          {mode === 'create' ? <p>{contract.note}</p> : null}
           {commission && <CommissionBoundary />}
         </div>
       )}
 
       {blocked && (
         <div className="commercial-state commercial-state--error" role="alert">
-          <strong>Authoring is unavailable here.</strong>
+          <strong>You cannot change this here.</strong>
           <p>{prefill.problem || contract.reason}</p>
         </div>
       )}
@@ -535,11 +536,11 @@ export const CommercialAuthoringDrawer: React.FC<{
         <section className="fee-readback" aria-label={receipt ? 'Sent' : 'Check before you send'}>
           <p className="commercial-kicker">{receipt ? 'SENT' : 'CHECK · NOT SENT YET'}</p>
           <h3>{`${mode === 'create' ? 'Create' : 'Change'} ${ruleKind} rule`}</h3>
-          <strong>{receipt ? 'Awaiting review' : 'Check your request'}</strong>
+          <strong>{receipt ? 'Waiting for an answer' : 'Check your request'}</strong>
           <p>
             {receipt
               ? 'Sent. A finance controller must approve it. Nothing has changed yet.'
-              : 'Check these terms before sending them to an independent reviewer. Nothing has been applied.'}
+              : 'Check it before you send it. Nothing has changed yet.'}
           </p>
           {reward ? (
             // The same read-back the checker and the saved rule show, formatted from the stored
@@ -584,21 +585,13 @@ export const CommercialAuthoringDrawer: React.FC<{
                   */}
               <p className="mn-cfg__note" role="note">
                 <span>
-                  {immutable.length} of these fields are fixed on a change — they define what the
-                  rule <em>is</em>, so they are not part of this request. Only the things that can
+                  {immutable.length} of these cannot be changed later, because they say what the
+                  rule <em>is</em>. They are not part of this request. Only the things that can
                   change are sent, with your reason.
                 </span>
               </p>
             </>
           ) : null}
-          {record && (
-            <p>
-              Changes to v{String(record.version)}:{' '}
-              {Object.keys(review)
-                .filter((k) => k !== 'version' && k !== 'reason')
-                .join(', ') || 'no term changes'}
-            </p>
-          )}
           {receipt?.approvalId ? (
             <div className="fee-reference">
               <a
@@ -619,7 +612,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                 onClick={() => void submit()}
                 disabled={busy || targetRefused || requestAction?.entitled === false}
               >
-                {busy ? 'Submitting…' : 'Submit for approval'}
+                {busy ? 'Submitting…' : 'Send for approval'}
               </Button>
               <Button
                 onClick={() => {
@@ -639,7 +632,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                 }}
                 disabled={busy}
               >
-                Back to editing
+                Back
               </Button>
             </div>
           )}
@@ -655,7 +648,7 @@ export const CommercialAuthoringDrawer: React.FC<{
           <p>{state.detail}</p>
           <dl>
             <div>
-              <dt>Change</dt>
+              <dt>What</dt>
               <dd>{plainWords(receipt.actionType)}</dd>
             </div>
             <div>
@@ -692,7 +685,7 @@ export const CommercialAuthoringDrawer: React.FC<{
         >
           {operatorReview && (
             <div className="commercial-authoring__field">
-              <label htmlFor="fee-zone">Entry timezone</label>
+              <label htmlFor="fee-zone">Time zone</label>
               <select
                 id="fee-zone"
                 value={zone}
@@ -708,14 +701,17 @@ export const CommercialAuthoringDrawer: React.FC<{
                   }
                 }}
               >
-                <option value="Africa/Lagos">Lagos (WAT)</option>
+                <option value="Africa/Lagos">Lagos time</option>
                 <option value="UTC">UTC</option>
               </select>
-              <small>Switching clocks does not move the scheduled instant.</small>
+              <small>Changing this does not move the time you chose.</small>
             </div>
           )}
           {unitNotice && <p role="status">{unitNotice}</p>}
           {fields.map((spec) => {
+            // What cannot change is not offered: it stays as saved.
+            if (mode === 'modify' && immutable.includes(spec.key) && spec.key !== 'effectiveFrom')
+              return null;
             const field =
               domain === 'fees'
                 ? feeField(spec, values)
@@ -833,7 +829,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                         : reward && field.key === 'productCode' && mode === 'modify'
                           ? {
                               ...field,
-                              hint: 'The product is fixed on a saved rule — create a new rule to target a different product.',
+                              hint: 'The service cannot be changed. Make a new one for another service.',
                             }
                           : field
                 }
@@ -893,9 +889,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                     field.key === 'currency' &&
                     (values.currency === 'NGN') !== (next === 'NGN');
                   if (unitChange)
-                    setUnitNotice(
-                      'Currency unit changed. Re-enter any flat, minimum and maximum amounts.',
-                    );
+                    setUnitNotice('You changed the currency. Type the amounts again.');
                   setValues((prev) => ({
                     ...prev,
                     ...(unitChange
@@ -940,7 +934,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                 ? 'Submitting…'
                 : operatorReview
                   ? `Check ${plainWords(ruleKind)} request`
-                  : 'Submit for approval'}
+                  : 'Send for approval'}
             </Button>
             <Button size="sm" onClick={onClose} disabled={busy}>
               Cancel
@@ -958,7 +952,7 @@ export const CommercialAuthoringDrawer: React.FC<{
             </p>
           )}
           {history === null ? (
-            <p>Loading recorded changes…</p>
+            <p>Loading…</p>
           ) : history.length === 0 ? (
             <p>
               No change has been recorded for this {contract.resource.toLowerCase()} yet. It may
@@ -981,9 +975,9 @@ export const CommercialAuthoringDrawer: React.FC<{
                     <strong>{plainWords(entry.actionType)}</strong>
                     <p>{entry.reason}</p>
                     <p className="commercial-authoring__meta">
-                      Requested <time>{entry.requestedAt}</time>
+                      Asked <time>{entry.requestedAt}</time>
                       {entry.approvedAt ? ` · approved ${entry.approvedAt}` : ''}
-                      {entry.consumedAt ? ` · applied ${entry.consumedAt}` : ''}
+                      {entry.consumedAt ? `· put into use ${entry.consumedAt}` : ''}
                     </p>
                   </li>
                 );
@@ -1015,9 +1009,7 @@ export const CommercialAuthoringDrawer: React.FC<{
         </div>
         <div className="commercial-editor-page__grid">
           <div className="commercial-editor-page__draft">
-            {!review && !receipt && (
-              <h2 className="commercial-editor-page__card-title">Rule-specific draft</h2>
-            )}
+            {!review && !receipt && <h2 className="commercial-editor-page__card-title">Draft</h2>}
             {bodyNode}
           </div>
           <div className="commercial-editor-page__side">{afterPanel}</div>
@@ -1034,10 +1026,10 @@ export const CommercialAuthoringDrawer: React.FC<{
     >
       <header className="commercial-detail__header">
         <div>
-          <p className="commercial-kicker">{blocked ? 'LOOK ONLY' : 'ASK FOR A CHANGE'}</p>
+          <p className="commercial-kicker">{blocked ? 'LOOK ONLY' : 'CHANGE'}</p>
           <h2>
             {domain === 'fees' && mode === 'create'
-              ? 'Create fee rule'
+              ? 'New fee'
               : `${mode === 'create' ? 'Ask for a new' : 'Ask to change this'} ${contract.resource.toLowerCase()}`}
           </h2>
         </div>
@@ -1097,7 +1089,7 @@ const AuthoringField: React.FC<{
             )}
           {(field.options ?? []).map((option) => (
             <option key={option} value={option}>
-              {optionLabel ? optionLabel(option) : option}
+              {optionLabel ? optionLabel(option) : (LIMIT_WORDS[option] ?? plainWords(option))}
             </option>
           ))}
         </select>
@@ -1193,10 +1185,10 @@ function messageOf(error: unknown): string {
       return 'You have been signed out, or your role cannot do this. Nothing was sent.';
     if (status === 403) return message || 'Your role cannot do this. Nothing was sent.';
     if (status === 409)
-      return `${message || 'Conflict'} — the record changed since it was loaded. Reload before retrying.`;
+      return `${message || 'Conflict'} Someone changed it after you opened it. Refresh and try again.`;
     if (status === 503)
-      return `${message || 'Service unavailable'}. This change is not available here.`;
+      return `${message || 'The server did not answer.'}. This change is not available here.`;
     if (message) return message;
   }
-  return error instanceof Error ? error.message : 'The request failed.';
+  return error instanceof Error ? error.message : 'That did not work.';
 }

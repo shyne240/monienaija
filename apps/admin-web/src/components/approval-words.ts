@@ -134,6 +134,34 @@ export function approvalWords(
       ],
     };
   }
+  if (item.actionType === 'FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE')
+    return {
+      title:
+        {
+          APPROVED: 'Let an institution operate',
+          SUSPENDED: 'Suspend an institution',
+          CLOSED: 'Close an institution',
+        }[words(details.targetStatus)] ?? 'Change an institution',
+      facts: [
+        ['Institution', words(details.institutionReference) || 'Not named'],
+        ['Status now', plainWords(words(details.currentStatus))],
+      ],
+    };
+  if (item.actionType === 'INSTITUTION_AGENT_AFFILIATION_CHANGE')
+    return {
+      title:
+        {
+          ASSIGN: 'Put an agent under an institution',
+          TRANSFER: 'Move an agent to another institution',
+          SUSPEND: 'Pause an agent’s link to an institution',
+          REACTIVATE: 'Restart an agent’s link to an institution',
+          TERMINATE: 'End an agent’s link to an institution',
+        }[words(details.changeKind)] ?? 'Change an agent’s institution',
+      facts: [
+        ['Paper checked', plainWords(words(details.evidenceType))],
+        ['Document number', words(details.evidenceReference)],
+      ],
+    };
   if (/^FINANCE_ROLE_(ASSIGN|REVOKE)$/.test(item.actionType) && details.roleKey) {
     const give = item.actionType.endsWith('ASSIGN');
     const day = (value: unknown) =>

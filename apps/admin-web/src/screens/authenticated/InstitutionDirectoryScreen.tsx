@@ -41,6 +41,13 @@ import { lagosDateTime } from '../../utils/display-time';
  *     lifecycle action decided by an independent checker.
  */
 
+/** What kind of company it is, without the trade's short names. */
+export function institutionTypeWords(type: string): string {
+  return (
+    { MMO: 'Mobile money operator', PSP: 'Payment company' }[type] ?? (plainWords(type) as string)
+  );
+}
+
 interface InstitutionDirectoryScreenProps {
   onOpenInstitution: (institutionId: string) => void;
 }
@@ -82,7 +89,7 @@ export function institutionLifecycleGuidance(status: InstitutionStatus): {
     case 'SUSPENDED':
       return {
         authority: 'WITHDRAWN',
-        summary: 'Suspended. Operational authority is withdrawn while the record is retained.',
+        summary: 'Suspended. It cannot operate now. The record is kept.',
         nextAction: 'Someone else must approve before it can start again.',
       };
     case 'CLOSED':
@@ -94,16 +101,16 @@ export function institutionLifecycleGuidance(status: InstitutionStatus): {
     default:
       return {
         authority: 'NONE',
-        summary: `Unrecognised status ${String(status)} — treated as NO authority.`,
-        nextAction: 'Investigate the institution record before taking any action.',
+        summary: `Status not known: ${String(status)}. Treated as not approved.`,
+        nextAction: 'Ask support to check this record.',
       };
   }
 }
 
 const STATUS_FILTERS: Array<{ value: 'ALL' | InstitutionStatus; label: string }> = [
   { value: 'ALL', label: 'All statuses' },
-  { value: 'REGISTERED', label: 'Registered (no authority)' },
-  { value: 'EVIDENCE_SUBMITTED', label: 'Evidence submitted (no authority)' },
+  { value: 'REGISTERED', label: 'Registered' },
+  { value: 'EVIDENCE_SUBMITTED', label: 'Documents added' },
   { value: 'APPROVED', label: 'Approved' },
   { value: 'SUSPENDED', label: 'Suspended' },
   { value: 'CLOSED', label: 'Closed' },
@@ -254,7 +261,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
     setFormError(null);
     setFormNotice(null);
     if (!form.reference.trim() || !form.code.trim() || !form.legalName.trim()) {
-      setFormError('Reference, code and legal name are required.');
+      setFormError('Fill in the reference, code and legal name.');
       return;
     }
     setReviewing(true);
@@ -283,11 +290,11 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
       setFormOpen(false);
       const guidance = institutionLifecycleGuidance(created.status);
       setFormNotice(
-        `Registered ${created.reference}. ${guidance.summary} Next: ${plainWords(guidance.nextAction)}`,
+        `${created.reference} is registered. ${guidance.summary} Next: ${plainWords(guidance.nextAction)}`,
       );
       await load();
     } catch (error) {
-      setFormError(describeError(error, 'Registration failed.'));
+      setFormError(describeError(error, 'That did not work.'));
     } finally {
       setSaving(false);
     }
@@ -345,7 +352,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
       */}
 
       {formNotice ? (
-        <Alert tone="success" title="Registered — no financial authority yet">
+        <Alert tone="success" title="Registered">
           {formNotice}
         </Alert>
       ) : null}
@@ -368,7 +375,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                   <dd className="mn-inst__mono">{form.reference.trim()}</dd>
                 </div>
                 <div>
-                  <dt>Code</dt>
+                  <dt>Short code</dt>
                   <dd className="mn-inst__mono">{form.code.trim().toUpperCase()}</dd>
                 </div>
                 <div>
@@ -381,7 +388,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                 </div>
                 <div>
                   <dt>Institution type</dt>
-                  <dd>{form.institutionType.replace(/_/g, ' ').toLowerCase()}</dd>
+                  <dd>{institutionTypeWords(form.institutionType)}</dd>
                 </div>
                 <div>
                   <dt>Regulator</dt>
@@ -420,7 +427,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                   required
                 />
               </Field>
-              <Field label="Code" htmlFor="inst-code" hint="A short code nobody else uses.">
+              <Field label="Short code" htmlFor="inst-code" hint="A short code nobody else uses.">
                 <input
                   id="inst-code"
                   className="mn-input"
@@ -460,7 +467,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                 >
                   {INSTITUTION_TYPES.map((type) => (
                     <option key={type} value={type}>
-                      {type.replace(/_/g, ' ')}
+                      {institutionTypeWords(type)}
                     </option>
                   ))}
                 </select>
@@ -495,7 +502,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
             </form>
           )}
           {formError ? (
-            <Alert tone="danger" title="Registration failed">
+            <Alert tone="danger" title="Not registered">
               {formError}
             </Alert>
           ) : null}
@@ -550,11 +557,11 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
             onRetry={() => void load()}
           />
         ) : loadError && rows !== null ? (
-          <Alert tone="danger" title="Institution list unconfirmed">
+          <Alert tone="danger" title="This list may be old">
             {/* The server message carries no trailing period, so the two sentences are rendered
                 as separate blocks rather than concatenated into one run-on line. */}
             <span>{loadError}</span>
-            <span>The institutions below are the last confirmed read and may be out of date.</span>
+            <span>We could not refresh. What you see may be old.</span>
           </Alert>
         ) : null}
 
@@ -562,12 +569,16 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
           <LoadingState label="Loading institutions…" rows={6} />
         ) : rows && rows.length === 0 ? (
           <EmptyState
-            title="No institutions yet"
-            description=""
+            title="No institutions here"
+            description={
+              canSeeGaps
+                ? ''
+                : 'You see only the institutions you were added to. A Super Admin adds you under the institution’s Staff page.'
+            }
             action={
               canManage ? (
                 <Button variant="primary" onClick={() => setFormOpen(true)}>
-                  Register the first institution
+                  Register an institution
                 </Button>
               ) : undefined
             }
@@ -612,7 +623,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                       <span className="mn-inst__primary">{row.displayName || row.legalName}</span>
                       <span className="mn-inst__secondary">{row.reference}</span>
                     </td>
-                    <td>{plainWords(row.institutionType)}</td>
+                    <td>{institutionTypeWords(row.institutionType)}</td>
                     <td>
                       <StatusBadge tone={STATUS_TONES[row.status]}>
                         {row.status.replace(/_/g, ' ')}
@@ -627,10 +638,10 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                     </td>
                     <td>
                       <span className="mn-inst__secondary">
-                        {row.regulatorName || 'No regulator recorded'}
+                        {row.regulatorName || 'Regulator not given'}
                       </span>
                       <span className="mn-inst__secondary">
-                        {row.evidenceReference || 'No licence number recorded'}
+                        {row.evidenceReference || 'No licence number'}
                       </span>
                     </td>
                     <td>{lagosDateTime(row.updatedAt)}</td>
@@ -653,7 +664,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
         ) : null}
       </section>
       <details className="mn-inst__details">
-        <summary>Totals and records to tidy up</summary>
+        <summary>Totals and things to fix</summary>
         <section className="mn-inst__panel" aria-labelledby="mn-inst-coverage-title">
           <h2 id="mn-inst-coverage-title" className="mn-inst__panel-title">
             Totals
@@ -664,7 +675,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
               <dd>{rows ? totals.total : '—'}</dd>
             </div>
             <div>
-              <dt>Operationally approved</dt>
+              <dt>Approved</dt>
               <dd>{rows ? totals.approved : '—'}</dd>
             </div>
             <div>
@@ -683,7 +694,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
               {gapsError ? (
                 <p className="mn-inst__hint">{gapsError}</p>
               ) : gaps === null ? (
-                <LoadingState label="Loading gap summary…" rows={2} />
+                <LoadingState label="Loading…" rows={2} />
               ) : gaps.length === 0 ? (
                 <EmptyState title="None" description="Every agent belongs to an institution." />
               ) : (
@@ -693,13 +704,13 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                       <span className="mn-inst__gap-reason">
                         {gap.gapReason.replace(/_/g, ' ')}
                       </span>
-                      <StatusBadge tone="warning">{gap.agentCount} agent(s)</StatusBadge>
+                      <StatusBadge tone="warning">{gap.agentCount} agents</StatusBadge>
                     </li>
                   ))}
                 </ul>
               )}
               <p className="mn-inst__hint">
-                These agents could not be matched to one institution. The system never guesses.
+                These agents could not be matched to one institution. A person has to choose.
               </p>
             </div>
           ) : null}

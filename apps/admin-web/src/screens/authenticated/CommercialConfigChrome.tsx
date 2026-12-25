@@ -16,9 +16,9 @@ export type CommercialStage = 'prepare' | 'review' | 'apply' | 'saved';
 const STAGE_ORDER: CommercialStage[] = ['prepare', 'review', 'apply', 'saved'];
 const STAGE_LABEL: Record<CommercialStage, string> = {
   prepare: 'Prepare',
-  review: 'Independent review',
+  review: 'Someone else approves',
   apply: 'Apply',
-  saved: 'Saved result',
+  saved: 'In use',
 };
 
 export function CommercialStageStrip({
@@ -37,7 +37,7 @@ export function CommercialStageStrip({
 
   return (
     <>
-      {currentIndex < 0 ? <p role="note">Workflow stage could not be verified.</p> : null}
+      {currentIndex < 0 ? <p role="note">This step is not known.</p> : null}
       <ol className="mn-cfg__stages" aria-label="Steps">
         {STAGE_ORDER.map((stage, index) => {
           const done = index < currentIndex;
@@ -112,8 +112,7 @@ export function CommercialRuleFacts({
   diagnostics?: React.ReactNode;
   conversionNote?: React.ReactNode;
 }) {
-  const safeHeading =
-    typeof heading === 'string' && heading.trim() ? heading.trim() : 'Rule details';
+  const safeHeading = typeof heading === 'string' && heading.trim() ? heading.trim() : 'Details';
   const rawFacts = Array.isArray(facts) ? facts : [];
   const verifiedFacts = rawFacts.filter(
     (fact) =>
@@ -131,10 +130,8 @@ export function CommercialRuleFacts({
       <div className="mn-cfg__main">
         <section className="mn-cfg__aside-card" aria-label={safeHeading}>
           <h3 className="mn-cfg__aside-title">{safeHeading}</h3>
-          {unverifiedFacts || duplicateLabels ? (
-            <p role="note">Some rule facts could not be verified.</p>
-          ) : null}
-          {verifiedFacts.length === 0 ? <p role="note">No verified rule facts recorded.</p> : null}
+          {unverifiedFacts || duplicateLabels ? <p role="note">Details</p> : null}
+          {verifiedFacts.length === 0 ? <p role="note">Some details could not be read.</p> : null}
           <dl className="mn-cfg__facts">
             {verifiedFacts.map((fact, index) => (
               <div key={`${fact.label}-${index}`} className="mn-cfg__fact">
@@ -149,7 +146,7 @@ export function CommercialRuleFacts({
       {conversionNote ? (
         <aside className="mn-cfg__aside">
           <section className="mn-cfg__aside-card">
-            <h3 className="mn-cfg__aside-title">Exact amounts</h3>
+            <h3 className="mn-cfg__aside-title">No details yet.</h3>
             {conversionNote}
           </section>
         </aside>

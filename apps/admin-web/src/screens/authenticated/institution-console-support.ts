@@ -1,3 +1,4 @@
+import { lagosDateTime } from '../../utils/display-time';
 import { shortReference } from '../../utils/short-reference';
 import type { StatusTone } from '../../design-system/primitives';
 import type {
@@ -99,9 +100,7 @@ export function hasAnyScope(scopes: readonly string[] | undefined, ...codes: str
 /** Readable timestamp; keeps the raw value when it cannot be parsed rather than inventing one. */
 export function formatTimestamp(value: string | null | undefined): string {
   if (!value) return '—';
-  const parsed = Date.parse(value);
-  if (!Number.isFinite(parsed)) return value;
-  return new Date(parsed).toISOString().replace('T', ' ').replace('.000Z', ' UTC');
+  return lagosDateTime(value);
 }
 
 /** Actionable error text for a failed request; never claims success. */
