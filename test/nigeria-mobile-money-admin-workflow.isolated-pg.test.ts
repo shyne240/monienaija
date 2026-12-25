@@ -472,8 +472,8 @@ async function assertCombinedMigrationTail(source: DataSource): Promise<void> {
       name: 'ValidateBankRecipientIdentity1785753601401',
     },
     {
-      timestamp: '1785753601700',
-      name: 'FeeAmountRanges1785753601700',
+      timestamp: '1785753601800',
+      name: 'SecuritySettings1785753601800',
     },
   ]);
   const rewardTable = await source.query<Array<{ table_name: string | null }>>(

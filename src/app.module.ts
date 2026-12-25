@@ -95,6 +95,7 @@ import { CommissionModule } from './commission/commission.module';
 import { CommercialAccountingModule } from './commercial-accounting/commercial-accounting.module';
 import { RewardModule } from './reward/reward.module';
 import { FeeRulesModule } from './fee-rules/fee-rules.module';
+import { SecuritySettingsModule } from './security-settings/security-settings.module';
 import { CommercialConfigurationModule } from './commercial-configuration/commercial-configuration.module';
 import { LimitCatalogModule } from './limit-catalog/limit-catalog.module';
 import { ProductCatalogModule } from './product-catalog/product-catalog.module';
@@ -218,6 +219,7 @@ import { WorkforceVisibilityModule } from './workforce-visibility/workforce-visi
     CommercialAccountingModule, // V1-COMMERCIAL-ACCOUNTING-IMPLEMENTATION-01 (inert unless enabled)
     RewardModule,
     FeeRulesModule,
+    SecuritySettingsModule,
     LimitCatalogModule,
     ProductCatalogModule,
     CommercialConfigurationModule, // Arena 3: read-only preview + governed change history

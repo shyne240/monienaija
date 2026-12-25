@@ -12,6 +12,7 @@ import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { Agent } from '../agent/agent.entity';
 import { AgentStatus } from '../agent/agent.enums';
 import { AuditService } from '../operations/audit.service';
+import { idleTooLong, readSecuritySettings } from '../security-settings/security-settings';
 import { AgentAuthenticationCredential } from './agent-authentication-credential.entity';
 import { AgentAuthenticationSession } from './agent-authentication-session.entity';
 import {
@@ -116,7 +117,9 @@ export class AgentAuthenticationSessionService {
     const actor = this.normalizeActor(command.actor);
     const audience = this.normalizeAudience(command.audience ?? DEFAULT_AGENT_SESSION_AUDIENCE);
     const now = command.now ?? new Date();
-    const ttlSeconds = this.normalizeTtl(command.ttlSeconds);
+    const ttlSeconds = this.normalizeTtl(
+      command.ttlSeconds ?? (await readSecuritySettings(this.dataSource)).appSessionHours * 3600,
+    );
     const expiresAt = new Date(now.getTime() + ttlSeconds * 1000);
     const accessToken = randomBytes(TOKEN_BYTES).toString('base64url');
     const tokenHash = this.hashToken(accessToken);
@@ -207,9 +210,11 @@ export class AgentAuthenticationSessionService {
     }
 
     const now = command.now ?? new Date();
+    const { appIdleMinutes } = await readSecuritySettings(this.dataSource);
     if (
       session.status === AgentAuthenticationSessionStatus.EXPIRED ||
-      session.expiresAt.getTime() <= now.getTime()
+      session.expiresAt.getTime() <= now.getTime() ||
+      idleTooLong(session.lastSeenAt, appIdleMinutes, now)
     ) {
       if (session.status === AgentAuthenticationSessionStatus.ACTIVE) {
         await this.expire(session, now);

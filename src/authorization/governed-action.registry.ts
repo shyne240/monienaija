@@ -432,6 +432,21 @@ export const KYC_EVIDENCE_LIFETIME_ACTION: GovernedActionDefinition = {
   approvalScope: 'kyc.policy.approve',
 };
 
+/** Sign-out times and the first-day cap: the owner asks, an independent finance controller approves. */
+export const SECURITY_SETTINGS_ACTION: GovernedActionDefinition = {
+  action: 'SECURITY_SETTINGS_CHANGE',
+  resourceType: 'SECURITY_SETTINGS',
+  initiatingFunctionCodes: ['workforce.role.modify'],
+  approvingFunctionCodes: ['workforce.role.modify'],
+  initiatingRoles: ['SUPER_ADMIN'],
+  approvingRoles: ['FINANCE_CONTROLLER'],
+  minimumApprovals: 1,
+  selfApprovalProhibited: true,
+  mfaRequired: true,
+  minimumAssurance: 'MFA',
+  approvalScope: 'workforce.role.modify',
+};
+
 export const GOVERNED_ACTIONS: Readonly<Record<string, GovernedActionDefinition>> = {
   ...COMMERCIAL_RULE_ACTIONS,
   ...LIMIT_RULE_ACTIONS,
@@ -450,6 +465,7 @@ export const GOVERNED_ACTIONS: Readonly<Record<string, GovernedActionDefinition>
   [CUSTOMER_CLASS_TIER_DEFAULTS_ACTION.action]: CUSTOMER_CLASS_TIER_DEFAULTS_ACTION,
   [TIER3_ADDRESS_UPGRADE_ACTION.action]: TIER3_ADDRESS_UPGRADE_ACTION,
   [KYC_EVIDENCE_LIFETIME_ACTION.action]: KYC_EVIDENCE_LIFETIME_ACTION,
+  [SECURITY_SETTINGS_ACTION.action]: SECURITY_SETTINGS_ACTION,
 };
 
 export function governedAction(action: string): GovernedActionDefinition | undefined {

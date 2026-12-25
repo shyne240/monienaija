@@ -210,6 +210,12 @@ const ALLOWED_COMMERCIAL_REQUEST_DETAIL_KEYS = new Set([
   'classCode',
   'classId',
   'globalDefaultClassCode',
+  // Security settings
+  'appIdleMinutes',
+  'appSessionHours',
+  'staffIdleMinutes',
+  'firstDayCapEnabled',
+  'firstDayCapMinor',
 ]);
 
 /**

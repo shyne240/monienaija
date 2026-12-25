@@ -22,8 +22,8 @@ import {
 // revocation at 1200, the shared customer daily outbound allowance follows at 1300, and Customer
 // 360 one-to-one notifications append at 1301. The inventory equality check below still refuses
 // any skipped or unexpected migration.
-const EXPECTED_MIGRATION_TIMESTAMP = '1785753601700';
-const EXPECTED_MIGRATION_NAME = 'FeeAmountRanges1785753601700';
+const EXPECTED_MIGRATION_TIMESTAMP = '1785753601800';
+const EXPECTED_MIGRATION_NAME = 'SecuritySettings1785753601800';
 
 type Row = Record<string, unknown>;
 

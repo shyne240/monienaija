@@ -1,3 +1,4 @@
+import { idleTooLong, readSecuritySettings } from '../security-settings/security-settings';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { DataSource, In, type EntityManager } from 'typeorm';
@@ -134,8 +135,15 @@ export class A2WorkforceSessionService {
   ): Promise<AuthorizationPrincipal> {
     const r = this.authoritySource.getRepository(A2WorkforceSession),
       s = await r.findOne({ where: { tokenHash: hash(token) } });
-    if (!s || s.status !== 'ACTIVE' || s.expiresAt <= now || s.audience !== audience) {
-      if (s && s.status === 'ACTIVE' && s.expiresAt <= now) {
+    const idle =
+      !!s &&
+      idleTooLong(
+        s.lastSeenAt,
+        (await readSecuritySettings(this.dataSource)).staffIdleMinutes,
+        now,
+      );
+    if (!s || s.status !== 'ACTIVE' || s.expiresAt <= now || idle || s.audience !== audience) {
+      if (s && s.status === 'ACTIVE' && (s.expiresAt <= now || idle)) {
         // Never overwrite a revocation which won the race after this row was read.
         await r.update({ id: s.id, status: 'ACTIVE' }, { status: 'EXPIRED' });
       }

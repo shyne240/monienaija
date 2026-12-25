@@ -56,6 +56,7 @@ describe('governed-action registry (P0-A/P0-B)', () => {
         // Arena 12 Tier 3: the address-evidence upgrade and its approved lifetime.
         'KYC_TIER3_ADDRESS_UPGRADE',
         'KYC_EVIDENCE_LIFETIME_CONFIGURE',
+        'SECURITY_SETTINGS_CHANGE',
       ].sort(),
     );
     // Governance uses explicit rule actions, not a generic LIMIT_MODIFY action.

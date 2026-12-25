@@ -1,3 +1,4 @@
+import { readSecuritySettings } from '../security-settings/security-settings';
 import {
   Body,
   ConflictException,
@@ -130,6 +131,7 @@ export class CustomerAppController {
         expiresAt: session.expiresAt,
         customerId: session.principal.customerId,
         sessionId: session.sessionId,
+        idleTimeoutMinutes: (await readSecuritySettings(this.dataSource)).appIdleMinutes,
       };
     } catch (error) {
       if (error instanceof ConflictException) {
@@ -210,6 +212,7 @@ export class CustomerAppController {
         expiresAt: session.expiresAt,
         customerId: session.principal.customerId,
         sessionId: session.sessionId,
+        idleTimeoutMinutes: (await readSecuritySettings(this.dataSource)).appIdleMinutes,
       };
     } catch (error) {
       if (error instanceof ConflictException) {

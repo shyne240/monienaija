@@ -2102,6 +2102,23 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // Sign-out times and the first-day cap. Changes are maker/checker governed in the controller.
+    if (path.startsWith('/api/v1/internal/security-settings')) {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        resourceType: 'security-settings',
+        policy: {
+          resourceType: 'security-settings',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['SUPPORT', 'OPERATOR', 'SERVICE', 'PRIVILEGED'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     // Fee rule registry — workforce configuration surface (V1-COMMERCIAL-03). Schema foundation:
     // manages fee rule DEFINITIONS only; no runtime charging exists.
     if (path.startsWith('/api/v1/internal/fee-rules')) {

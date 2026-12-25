@@ -109,8 +109,8 @@ describe('Stage 8 consolidated financial-engine migration acceptance (real Postg
     // The published tail is Rewards (1100), #88 audit-delete revocation (1200), shared outbound
     // allowance (1300), then Customer 360 notifications (1301). Earlier identities remain unchanged.
     expect(rows[0]).toEqual({
-      timestamp: '1785753601700',
-      name: 'FeeAmountRanges1785753601700',
+      timestamp: '1785753601800',
+      name: 'SecuritySettings1785753601800',
     });
   });
 
@@ -226,7 +226,7 @@ describe('Stage 8 consolidated financial-engine migration acceptance (real Postg
       expect(appliedNames.at(-8)).toBe('KycAddressEvidenceAndLifetime1785753601000');
       expect(appliedNames.at(-7)).toBe('RewardRuleProposalLinks1785753601100');
       expect(appliedNames.at(-6)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
-      expect(appliedNames.at(-1)).toBe('FeeAmountRanges1785753601700');
+      expect(appliedNames.at(-1)).toBe('SecuritySettings1785753601800');
       expect(appliedNames.at(-5)).toBe('SharedCustomerDailyOutboundAllowance1785753601300');
       expect(await upgrade.showMigrations()).toBe(false);
     } finally {
@@ -377,7 +377,7 @@ describe('Stage 8 readiness detection of a missing earlier migration (real Postg
     // The readiness service's expected head is the current migration head. This assertion tracks it
     // rather than re-deriving it, so a stale expectation fails loudly instead of quietly accepting a
     // tree the service does not consider compatible.
-    expect(result.migrations.latestTimestamp).toBe('1785753601700');
+    expect(result.migrations.latestTimestamp).toBe('1785753601800');
     // Financial dependency gates are unverified by design, so overall readiness still refuses.
     expect(result.status).toBe('error');
     expect(result.reason).toBe('financial_dependencies_not_ready');

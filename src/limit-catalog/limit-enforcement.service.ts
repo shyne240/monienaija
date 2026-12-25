@@ -1,3 +1,4 @@
+import { readSecuritySettings } from '../security-settings/security-settings';
 import { createHash } from 'node:crypto';
 
 import {
@@ -278,6 +279,38 @@ export class LimitEnforcementService {
   }
 
   /**
+   * CBN's rule for new accounts: a small total only, in the first 24 hours. Off until switched on in
+   * Security settings. Money that came back (a failed transfer) does not count.
+   */
+  private async requireFirstDayCap(
+    manager: EntityManager,
+    customerId: string,
+    walletLedgerAccountId: string | null | undefined,
+    amount: bigint,
+    now: Date,
+  ): Promise<void> {
+    const settings = await readSecuritySettings(this.dataSource);
+    if (!settings.firstDayCapEnabled || !walletLedgerAccountId) return;
+    const [row] = await manager.query<Array<{ sent: string }>>(
+      `SELECT COALESCE((
+          SELECT SUM(l.amount_minor) FROM ledger_lines l JOIN ledger_journals j ON j.id=l.journal_id
+           WHERE l.ledger_account_id=$2::uuid AND l.direction='DEBIT'
+             AND j.reversal_of_journal_id IS NULL
+             AND j.metadata->>'accountingPurpose' IS NULL
+             AND NOT EXISTS (SELECT 1 FROM ledger_journals r WHERE r.reversal_of_journal_id=j.id)
+        ), 0)::text AS sent
+         FROM customers c WHERE c.id=$1::uuid AND c.created_at > $3::timestamptz - interval '24 hours'`,
+      [customerId, walletLedgerAccountId, now],
+    );
+    if (!row) return;
+    if (BigInt(row.sent) + amount > BigInt(settings.firstDayCapMinor))
+      throw this.limitException(
+        LimitFailureCode.LIMIT_FIRST_DAY_EXCEEDED,
+        `A new account can send up to ₦${(Number(settings.firstDayCapMinor) / 100).toLocaleString('en-NG')} in the first 24 hours`,
+      );
+  }
+
+  /**
    * Enforce limits inside an existing SERIALIZABLE manager transaction.
    * Steps:
    * 1) Resolve profile (GLOBAL/SEGMENT/AGENT_CLASS/CUSTOMER/AGENT with precedence/effective)
@@ -304,6 +337,9 @@ export class LimitEnforcementService {
     const channel = toUpper(input.channel);
     const principalType = input.principalType.trim().toUpperCase();
     const principalId = input.principalId.trim();
+
+    if (principalType === 'CUSTOMER' && direction === 'OUTGOING')
+      await this.requireFirstDayCap(manager, principalId, input.walletLedgerAccountId, amount, now);
 
     // Tier-bound operations derive the level from the trusted financial-eligibility gate inside
     // this same transaction. A caller-supplied `customers.kyc_level` or a synthetic fixture is

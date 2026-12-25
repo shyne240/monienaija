@@ -34,7 +34,7 @@ const REWARD_PROPOSAL_LINKS = 'RewardRuleProposalLinks1785753601100';
 const AUDIT_DELETE_REVOCATION = 'RevokeRuntimeAuditEventDelete1785753601200';
 const SHARED_DAILY_OUTBOUND = 'SharedCustomerDailyOutboundAllowance1785753601300';
 const CUSTOMER_NOTIFICATIONS = 'CustomerOneToOneNotifications1785753601301';
-const COMBINED_HEAD = 'FeeAmountRanges1785753601700';
+const COMBINED_HEAD = 'SecuritySettings1785753601800';
 /** Everything added after the shared daily allowance, in order. */
 const AFTER_1300 = [
   CUSTOMER_NOTIFICATIONS,
@@ -199,7 +199,7 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
       expect(applied.at(-6)!.name).toBe(AUDIT_DELETE_REVOCATION);
       expect(applied.at(-5)!.timestamp).toBe(1785753601300);
       expect(applied.at(-5)!.name).toBe(SHARED_DAILY_OUTBOUND);
-      expect(applied.at(-1)!.timestamp).toBe(1785753601700);
+      expect(applied.at(-1)!.timestamp).toBe(1785753601800);
       expect(applied.at(-1)!.name).toBe(COMBINED_HEAD);
 
       const tables = await ds.query<Array<{ table_name: string }>>(
@@ -264,7 +264,7 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
         name: SHARED_DAILY_OUTBOUND,
       });
       expect(after.at(-1)).toEqual({
-        timestamp: 1785753601700,
+        timestamp: 1785753601800,
         name: COMBINED_HEAD,
       });
       await expectSharedDailyOutboundSchema(ds);
