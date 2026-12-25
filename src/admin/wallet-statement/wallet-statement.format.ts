@@ -1,3 +1,4 @@
+import { plainReference } from '../../payment/plain-reference';
 /**
  * Wallet statement — pure formatting, masking and validation.
  *
@@ -190,7 +191,7 @@ export function readableDate(stamp: string): string {
 export function shortReference(reference: string | null): string | null {
   const long = /^((?:[A-Z]{2,5}-)?[0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const match = long.exec(reference?.trim() ?? '');
-  return match ? match[1]!.toUpperCase() : reference;
+  return match ? match[1]!.toUpperCase() : plainReference(reference);
 }
 
 export function statementReference(statementId: string): string {

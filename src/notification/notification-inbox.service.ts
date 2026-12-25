@@ -1,3 +1,4 @@
+import { plainReference } from '../payment/plain-reference';
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
@@ -56,7 +57,7 @@ const MONEY_MOVEMENTS = `
      AND (s.customer_id=$1::text OR d.customer_id=$1::text)
   UNION ALL
   SELECT f.id,'money.funded',
-         jsonb_build_object('amountMinor',f.amount_minor::text,'reference',f.reference),
+         jsonb_build_object('amountMinor',f.amount_minor::text,'reference',COALESCE(f.short_reference,f.reference)),
          NULL, COALESCE(f.approved_at,f.created_at), f.id
     FROM customer_funding_requests f WHERE f.customer_id=$1::uuid AND f.status='APPROVED'
   UNION ALL
@@ -229,7 +230,7 @@ export class NotificationInboxService {
       }
       // Safe reference — prefer public reference, fallback to aggregate short id, never ledger/journal
       const reference =
-        (payload.reference as string | undefined) ??
+        plainReference(payload.reference as string | undefined) ??
         (payload.fundingRequestId as string | undefined)?.slice(0, 8) ??
         (payload.transferId as string | undefined)?.slice(0, 8) ??
         (payload.ticketId as string | undefined)?.slice(0, 8) ??

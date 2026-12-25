@@ -231,7 +231,7 @@ export class FinanceOperationsService {
         OR EXISTS (SELECT 1 FROM transfers t WHERE t.journal_id = j.id AND (t.reference ILIKE ${like} ESCAPE '\\' OR t.payment_reference ILIKE ${like} ESCAPE '\\' OR t.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM deposits d WHERE d.journal_id = j.id AND (d.reference ILIKE ${like} ESCAPE '\\' OR d.payment_reference ILIKE ${like} ESCAPE '\\' OR d.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM withdrawals w WHERE w.journal_id = j.id AND (w.reference ILIKE ${like} ESCAPE '\\' OR w.payment_reference ILIKE ${like} ESCAPE '\\' OR w.id::text = ${exactId}))
-        OR EXISTS (SELECT 1 FROM customer_funding_requests c WHERE c.journal_id = j.id AND (c.reference ILIKE ${like} ESCAPE '\\' OR c.external_reference ILIKE ${like} ESCAPE '\\' OR c.id::text = ${exactId}))
+        OR EXISTS (SELECT 1 FROM customer_funding_requests c WHERE c.journal_id = j.id AND (c.short_reference ILIKE ${like} ESCAPE '\\' OR c.reference ILIKE ${like} ESCAPE '\\' OR c.external_reference ILIKE ${like} ESCAPE '\\' OR c.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM agent_funding_requests a WHERE a.journal_id = j.id AND (a.reference ILIKE ${like} ESCAPE '\\' OR a.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM cash_to_cash_transfers cc WHERE (cc.journal_id = j.id OR cc.claim_journal_id = j.id) AND (cc.reference ILIKE ${like} ESCAPE '\\' OR cc.id::text = ${exactId}))
       )`);
@@ -1809,7 +1809,7 @@ export class FinanceOperationsService {
           SELECT 'WITHDRAWAL', w.id::text, COALESCE(w.payment_reference,w.reference), w.status, 'JOURNAL_ID', w.created_at
             FROM withdrawals w WHERE w.journal_id = $1
           UNION ALL
-          SELECT 'CUSTOMER_FUNDING', c.id::text, c.reference, c.status, 'JOURNAL_ID', c.created_at
+          SELECT 'CUSTOMER_FUNDING', c.id::text, COALESCE(c.short_reference,c.reference), c.status, 'JOURNAL_ID', c.created_at
             FROM customer_funding_requests c WHERE c.journal_id = $1
           UNION ALL
           -- Arena 3 / B03: the governed Agent Funding request row is the authoritative business

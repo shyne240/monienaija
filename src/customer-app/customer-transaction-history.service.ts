@@ -1,3 +1,4 @@
+import { plainReference } from '../payment/plain-reference';
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-explicit-any */
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -258,7 +259,7 @@ export class CustomerTransactionHistoryService {
     }
     if (shouldInclude('FUNDING')) {
       const rows: Array<any> = await this.dataSource.query(
-        `SELECT id::text as id, 'FUNDING'::text as type, status::text as status, amount_minor::text as amount_minor, currency::text as currency, created_at, approved_at as completed_at, reference::text as reference, description::text as narration, null::text as source_wallet_id, null::text as destination_wallet_id, null::text as failure_code, rejection_reason::text as failure_message, external_reference::text as external_reference, channel::text as channel, '0'::text as fee_minor, rejected_at, approved_at FROM customer_funding_requests WHERE customer_id=$1 ORDER BY created_at DESC, id DESC`,
+        `SELECT id::text as id, 'FUNDING'::text as type, status::text as status, amount_minor::text as amount_minor, currency::text as currency, created_at, approved_at as completed_at, COALESCE(short_reference,reference)::text as reference, description::text as narration, null::text as source_wallet_id, null::text as destination_wallet_id, null::text as failure_code, rejection_reason::text as failure_message, external_reference::text as external_reference, channel::text as channel, '0'::text as fee_minor, rejected_at, approved_at FROM customer_funding_requests WHERE customer_id=$1 ORDER BY created_at DESC, id DESC`,
         [customerId],
       );
       allRows.push(...rows);
@@ -314,7 +315,7 @@ export class CustomerTransactionHistoryService {
           ...r,
           status: mapped,
           _rawStatus: rawStatus,
-          reference: r.reference ?? null,
+          reference: plainReference(r.reference ?? null),
         });
       }
     }
@@ -616,7 +617,7 @@ export class CustomerTransactionHistoryService {
           provider: 'MONNIFY',
           accountNumberLast4: account.length >= 4 ? `****${account.slice(-4)}` : null,
           providerReference: r.provider_reference ?? null,
-          businessReference: r.reference ?? null,
+          businessReference: plainReference(r.reference ?? null),
         };
         failureCode = null;
         failureMessage = null;
@@ -656,7 +657,7 @@ export class CustomerTransactionHistoryService {
         direction,
         createdAt: new Date(r.created_at),
         completedAt,
-        reference: r.reference ?? null,
+        reference: plainReference(r.reference ?? null),
         narration: r.narration ?? null,
         note: r.note ?? (r.type === 'WALLET_TRANSFER' ? (r.narration ?? null) : null),
         feeMinor:

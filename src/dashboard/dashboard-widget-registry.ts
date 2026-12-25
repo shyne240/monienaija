@@ -73,27 +73,24 @@ export interface DashboardWidgetDrilldown {
 export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
   {
     widgetKey: 'identity-session',
-    displayName: 'Session Identity',
-    description:
-      'Your own signed-in principal, session and assurance level. No function grant required — this is always your own data.',
+    displayName: 'Your login',
+    description: 'Who you are signed in as.',
     requiredFunctions: [],
     fetchMode: 'direct',
     kind: 'identity',
   },
   {
     widgetKey: 'entitlements-scopes',
-    displayName: 'Entitlements',
-    description:
-      'Your own effective roles and catalogue function grants. No function grant required — this is always your own data.',
+    displayName: 'What you can do',
+    description: 'Your role and what it allows.',
     requiredFunctions: [],
     fetchMode: 'direct',
     kind: 'entitlements',
   },
   {
     widgetKey: 'transaction-summary',
-    displayName: 'Transaction Summary',
-    description:
-      'Completed transaction value/count, success rate, and breakdown by W2W/W2C/C2W/C2C for the selected period, sourced from the authoritative transfers/deposits/withdrawals/cash-to-cash tables.',
+    displayName: 'Payments',
+    description: 'How many payments, how much, and how many went through.',
     requiredFunctions: ['reporting.transaction_summary.view'],
     fetchMode: 'proxy',
     supportsPeriodFilter: true,
@@ -105,9 +102,8 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
   },
   {
     widgetKey: 'transaction-trend',
-    displayName: 'Transaction Volume Trend',
-    description:
-      'V1-ADMIN-CONFIGURABLE-DASHBOARD-PLATFORM-02: daily completed-transaction count and value across all four V1 transaction types for the selected period (maximum 92 days), zero-filled for days with no activity, sourced from the same authoritative tables as Transaction Summary.',
+    displayName: 'Payments by day',
+    description: 'Completed payments for each day.',
     requiredFunctions: ['reporting.transaction_summary.view'],
     fetchMode: 'proxy',
     supportsPeriodFilter: true,
@@ -115,9 +111,8 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
   },
   {
     widgetKey: 'recent-transactions',
-    displayName: 'Recent Transactions',
-    description:
-      'The most recent completed/failed/pending transactions across all four V1 transaction types, with reference, type, amount, status and timestamp (no customer PII).',
+    displayName: 'Latest payments',
+    description: 'The most recent payments.',
     requiredFunctions: ['reporting.transaction_summary.view'],
     fetchMode: 'proxy',
     kind: 'table',
@@ -128,22 +123,20 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
   },
   {
     widgetKey: 'ledger-summary',
-    displayName: 'Ledger Summary',
-    description:
-      'Ledger debit/credit totals by currency, sourced from ledger_journals/ledger_lines.',
+    displayName: 'Money in and out',
+    description: 'Total money out and in, as written in the books.',
     requiredFunctions: ['ledger.view'],
     fetchMode: 'proxy',
     kind: 'status-breakdown',
     drilldown: {
       view: 'ledgerExplorer',
-      label: 'Open ledger explorer →',
+      label: 'Open accounting records →',
     },
   },
   {
     widgetKey: 'reconciliation-status',
-    displayName: 'Reconciliation Status',
-    description:
-      'The latest reconciliation run status, exceptions and trial balance, sourced from ReconciliationService.',
+    displayName: 'Money checks',
+    description: 'Whether the books add up.',
     requiredFunctions: ['reconciliation.view'],
     fetchMode: 'proxy',
     kind: 'status-breakdown',
@@ -154,8 +147,8 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
   },
   {
     widgetKey: 'audit-trail',
-    displayName: 'Recent Audit Activity',
-    description: 'The most recent audit/security events, sourced from AuditService.',
+    displayName: 'Latest activity',
+    description: 'What staff and customers did last.',
     requiredFunctions: ['audit.view'],
     fetchMode: 'proxy',
     kind: 'table',
@@ -201,7 +194,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     kind: 'table',
     drilldown: {
       view: 'roleGovernance',
-      label: 'Open role governance →',
+      label: 'Open staff roles →',
     },
   },
   {
@@ -244,9 +237,8 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
   },
   {
     widgetKey: 'compliance-case-summary',
-    displayName: 'Compliance Case Summary',
-    description:
-      'Non-FRAUD compliance case counts by status/category (AML, KYC, SANCTIONS and related).',
+    displayName: 'Compliance cases',
+    description: 'Open compliance cases, by stage.',
     requiredFunctions: ['compliance.manage_case'],
     fetchMode: 'proxy',
     kind: 'status-breakdown',
@@ -257,9 +249,8 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
   },
   {
     widgetKey: 'fraud-case-summary',
-    displayName: 'Fraud Case Summary',
-    description:
-      'FRAUD-category compliance case counts by status only — no AML/SANCTIONS visibility, per the RISK_FRAUD scope boundary.',
+    displayName: 'Fraud cases',
+    description: 'How many fraud cases are open, and at what stage.',
     requiredFunctions: ['risk_fraud.manage_fraud_case'],
     fetchMode: 'proxy',
     kind: 'status-breakdown',
@@ -270,8 +261,8 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
   },
   {
     widgetKey: 'support-ticket-queue',
-    displayName: 'Support Ticket Queue',
-    description: 'Open/assigned customer support tickets.',
+    displayName: 'Support cases',
+    description: 'Customers waiting for an answer.',
     requiredFunctions: ['customer.manage_support_case'],
     fetchMode: 'direct',
     endpoint: '/internal/support/tickets',
@@ -283,9 +274,8 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
   },
   {
     widgetKey: 'notification-delivery-exceptions',
-    displayName: 'Notification Delivery Exceptions',
-    description:
-      "Failed, dead and outcome-unknown notification deliveries in the selected window, with sanitized error codes and the next scheduled automatic retry. Read-only by policy: recovery is the worker's bounded automatic retry, so this card reports the backlog and never offers a retry control.",
+    displayName: 'Messages that failed',
+    description: 'SMS and emails that did not go out.',
     requiredFunctions: ['notification.view_deliveries'],
     fetchMode: 'proxy',
     supportsPeriodFilter: true,
@@ -297,8 +287,8 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
   },
   {
     widgetKey: 'customer-directory-shortcut',
-    displayName: 'Customer Directory',
-    description: 'Shortcut to the authorized customer directory/search workflow. No data fetch.',
+    displayName: 'Customers',
+    description: 'Find a customer.',
     requiredFunctions: ['customer.view'],
     fetchMode: 'direct',
     kind: 'link',

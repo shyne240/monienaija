@@ -31,7 +31,7 @@ SELECT w.journal_id::text, wd.payment_reference::text,
   LEFT JOIN financial_commitment_destinations d ON d.commitment_id=fc.id
   LEFT JOIN customer_beneficiaries cb ON cb.id=d.beneficiary_id
 UNION ALL
-SELECT r.journal_id::text, r.reference::text, 'Money added', NULL, NULL
+SELECT r.journal_id::text, COALESCE(r.short_reference,r.reference)::text, 'Money added', NULL, NULL
   FROM customer_funding_requests r JOIN wanted w ON w.journal_id=r.journal_id`;
 
 export async function statementEntryDetails(

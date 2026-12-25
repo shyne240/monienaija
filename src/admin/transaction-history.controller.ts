@@ -1,3 +1,4 @@
+import { plainReference } from '../payment/plain-reference';
 import {
   BadRequestException,
   Controller,
@@ -119,7 +120,7 @@ function historySql(includeInvestigation: boolean) {
  FROM agent_float_funding_receipts r JOIN ledger_journals j ON j.id=r.journal_id
  WHERE NOT EXISTS (SELECT 1 FROM banking_inbound_float_links identity WHERE identity.float_receipt_id=r.id)
  UNION ALL
- SELECT r.id,'CUSTOMER_FUNDING',r.status::text,r.reference,r.created_at,COALESCE(r.approved_at,r.rejected_at),r.amount_minor::text,NULL::text,NULL::text,r.currency,COALESCE(scope.institution_id,j.institution_id),ARRAY[r.journal_id]::uuid[],
+ SELECT r.id,'CUSTOMER_FUNDING',r.status::text,COALESCE(r.short_reference,r.reference),r.created_at,COALESCE(r.approved_at,r.rejected_at),r.amount_minor::text,NULL::text,NULL::text,r.currency,COALESCE(scope.institution_id,j.institution_id),ARRAY[r.journal_id]::uuid[],
  ${includeInvestigation ? `jsonb_build_object('customerId',r.customer_id,'channel',r.channel,'externalReference',r.external_reference,'makerId',r.maker_id,'checkerId',r.checker_id,'rejectionReason',r.rejection_reason,'scopeEvidenceId',scope.attribution_id,'scopeCapturedAt',scope.captured_at)` : 'NULL::jsonb'}
  FROM customer_funding_requests r LEFT JOIN ledger_journals j ON j.id=r.journal_id
  LEFT JOIN customer_funding_scope_evidence scope ON scope.request_id=r.id
@@ -263,7 +264,9 @@ export class TransactionHistoryController {
       // Numbers are matched with or without the MN that earlier receipts carry.
       const typed = q.reference.trim();
       const digits = /^(?:MN)?(\d{1,18})$/i.exec(typed)?.[1];
-      values.push(digits ? [typed, digits, `MN${digits}`] : [typed]);
+      values.push(
+        digits ? [typed, digits, `MN${digits}`, `MN${digits.padStart(12, '0')}`] : [typed],
+      );
       conditions.push(
         `(reference = ANY($${values.length}::text[]) OR (type='WALLET_TO_BANK' AND id IN (SELECT c.id FROM financial_commitments c JOIN banking_outbound_operations b ON b.external_operation_id=c.external_operation_id WHERE b.operation_reference = ANY($${values.length}::text[]))))`,
       );
@@ -353,6 +356,7 @@ export class TransactionHistoryController {
       : new Map<string, PartyPair>();
     const items = shown.map(({ journals: _journals, ...row }) => ({
       ...row,
+      reference: plainReference(row.reference as string | null),
       from: names.get(String(row.id))?.from ?? null,
       to: names.get(String(row.id))?.to ?? null,
     })) as unknown as HistoryListPage['items'];
@@ -466,6 +470,7 @@ export class TransactionHistoryController {
     );
     const row = rows[0];
     if (!row) throw new NotFoundException('Transaction not found');
+    row.reference = plainReference(row.reference as string | null);
     if (!req.authorizationPrincipal!.scopes.includes('customer.view')) return row;
     const journals: Array<{ journals: string[] | null }> = await this.db.query(
       `${HISTORY_LIST_SQL} SELECT journals FROM scoped WHERE type=$3 AND id=$4::uuid`,

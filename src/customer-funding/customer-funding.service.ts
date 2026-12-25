@@ -54,6 +54,7 @@ interface CustomerFundingRow {
   channel: CustomerFundingRequest['channel'];
   description: CustomerFundingRequest['description'];
   reference: CustomerFundingRequest['reference'];
+  short_reference?: string | null;
   correlation_id: CustomerFundingRequest['correlationId'];
   rejection_reason: CustomerFundingRequest['rejectionReason'];
   maker_id: CustomerFundingRequest['makerId'];
@@ -990,7 +991,7 @@ export class CustomerFundingService {
       externalReference: row.external_reference ?? null,
       channel: row.channel ?? null,
       description: row.description ?? null,
-      reference: row.reference,
+      reference: row.short_reference ?? row.reference,
       correlationId: row.correlation_id ?? null,
       rejectionReason: row.rejection_reason ?? null,
       makerId: row.maker_id,
@@ -1007,7 +1008,7 @@ export class CustomerFundingService {
     // SAFE projection — no journalId, ledger ids, hashes, idempotency, maker/checker internal security details beyond reference/status
     return {
       id: row.id,
-      reference: row.reference,
+      reference: row.short_reference ?? row.reference,
       amountMinor: row.amount_minor.toString(),
       currency: row.currency,
       status: row.status,
