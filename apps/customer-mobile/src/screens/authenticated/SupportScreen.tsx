@@ -17,6 +17,7 @@ import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { LoadingState } from '../../components/LoadingState';
+import { SupportContact } from '../../components/SupportContact';
 import { ApiClient } from '../../services/api-client';
 import { RootStackParamList } from '../../navigation/types';
 
@@ -141,6 +142,7 @@ export const SupportScreen: React.FC = () => {
                 icon="plus-circle"
                 onPress={() => navigation.navigate('CreateSupportTicket')}
               />
+              <SupportContact />
             </View>
           ) : null
         }
@@ -173,6 +175,7 @@ export const SupportScreen: React.FC = () => {
             label="Report a problem"
             onPress={() => navigation.navigate('CreateSupportTicket')}
           />
+          <SupportContact />
         </View>
       )}
     </SafeAreaView>

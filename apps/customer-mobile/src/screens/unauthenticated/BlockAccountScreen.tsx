@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button } from '../../components/Button';
 import { FormScrollView } from '../../components/FormScrollView';
 import { Input } from '../../components/Input';
+import { SupportContact } from '../../components/SupportContact';
 import type { RootStackParamList } from '../../navigation/types';
 import { blockMyAccount } from '../../services/account-block';
 import { ApiClient, ApiError } from '../../services/api-client';
@@ -58,6 +59,7 @@ export const BlockAccountScreen: React.FC = () => {
           Nobody can sign in or send money. Your balance is safe. Contact MonieNaija support when
           you are ready to open it again.
         </Text>
+        <SupportContact />
         <Button label="Done" onPress={() => navigation.popToTop()} />
       </View>
     );
@@ -97,6 +99,7 @@ export const BlockAccountScreen: React.FC = () => {
         </Text>
       ) : null}
       <Button label="Block my account now" loading={busy} onPress={() => void block()} />
+      <SupportContact />
     </FormScrollView>
   );
 };

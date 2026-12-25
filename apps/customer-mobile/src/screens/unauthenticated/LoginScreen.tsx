@@ -15,6 +15,7 @@ import { SecureStorage } from '../../services/secure-storage';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
+import { SupportContact } from '../../components/SupportContact';
 import { ConnectionUnavailableState } from '../../components/ConnectionUnavailableState';
 import { useAuthStore } from '../../store/auth-store';
 import { ApiError, NetworkError } from '../../services/api-client';
@@ -286,6 +287,8 @@ export const LoginScreen: React.FC = () => {
                 </Text>
               </View>
             )}
+
+            {feedback ? <SupportContact /> : null}
 
             <View style={styles.form}>
               <Input
