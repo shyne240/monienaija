@@ -12,6 +12,16 @@ export interface ApprovalWords {
 type Details = Record<string, unknown>;
 const words = (value: unknown) => (typeof value === 'string' ? value : '');
 const money = plainNaira;
+/** Who a link is about, when the request recorded their names. */
+const linkNames = (details: Details): Array<[string, string]> => [
+  ...(words(details.customerName)
+    ? [['Customer', words(details.customerName)] as [string, string]]
+    : []),
+  ...(words(details.agentName) ? [['Agent', words(details.agentName)] as [string, string]] : []),
+  ...(words(details.institutionName)
+    ? [['Institution', words(details.institutionName)] as [string, string]]
+    : []),
+];
 const has = (value: unknown) => value !== undefined && value !== null && value !== '';
 
 export const LIMIT_WORDS: Record<string, string> = {
@@ -171,6 +181,7 @@ export function approvalWords(
     return {
       title: 'Link a customer to an institution',
       facts: [
+        ...linkNames(details),
         ['Link becomes', plainWords(words(details.targetStatus))],
         ...(details.financialEligibility
           ? [
@@ -186,6 +197,7 @@ export function approvalWords(
     return {
       title: 'Put a wallet under an institution',
       facts: [
+        ...linkNames(details),
         ['Whose wallet', plainWords(words(details.ownerClass))],
         ['Paper checked', plainWords(words(details.evidenceType))],
         ['Document number', words(details.evidenceReference)],
@@ -202,6 +214,7 @@ export function approvalWords(
           TERMINATE: 'End an agent’s link to an institution',
         }[words(details.changeKind)] ?? 'Change an agent’s institution',
       facts: [
+        ...linkNames(details),
         ['Paper checked', plainWords(words(details.evidenceType))],
         ['Document number', words(details.evidenceReference)],
       ],

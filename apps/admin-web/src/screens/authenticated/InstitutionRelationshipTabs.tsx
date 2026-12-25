@@ -1023,6 +1023,13 @@ export const InstitutionEnrolmentsTab: React.FC<{
       payload = enrolmentPayload({
         ...form,
         reference: known?.reference ?? newSixDigitNumber(),
+        // The server reads an empty answer as "waiting for KYC", so what stands now is sent back.
+        // Only an active link may hold money, so "Eligible" is not carried into any other status.
+        financialEligibility:
+          form.financialEligibility ||
+          (known && (form.targetStatus === 'ACTIVE' || known.financialEligibility !== 'ELIGIBLE')
+            ? known.financialEligibility
+            : ''),
       });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Fill in the whole form.');
@@ -1238,7 +1245,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
                 {(enrolments.data ?? []).map((row) => (
                   <tr key={row.id}>
                     <td className="mn-inst__mono">{row.reference}</td>
-                    <td className="mn-inst__mono">{shortId(row.customerId)}</td>
+                    <td>{row.customerName ?? shortId(row.customerId)}</td>
                     <td>
                       <StatusBadge tone={ENROLMENT_TONES[row.status]}>
                         {plainWords(row.status)}
@@ -1306,7 +1313,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
             <Field
               label="Can hold money (optional)"
               htmlFor="inst-enrol-eligibility"
-              hint="Decided separately from the link."
+              hint="Decided separately. Only an active link can hold money."
             >
               <select
                 id="inst-enrol-eligibility"
@@ -1611,7 +1618,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
   const canSeePlatform = hasAnyScope(scopes, INSTITUTION_FUNCTIONS.attributionView);
 
   const [accountForm, setAccountForm] = useState({
-    code: '',
+    code: newSixDigitNumber(),
     name: '',
     accountType: 'LIABILITY' as 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE',
     normalBalance: 'CREDIT' as 'DEBIT' | 'CREDIT',
@@ -1673,7 +1680,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
       });
       setNotice('Account opened for this institution.');
       setAccountForm({
-        code: '',
+        code: newSixDigitNumber(),
         name: '',
         accountType: 'LIABILITY',
         normalBalance: 'CREDIT',
@@ -1772,7 +1779,11 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
         ) : (accounts.data ?? []).length === 0 ? (
           <EmptyState
             title="No accounts yet"
-            description="This institution has no accounts yet. You can open one here."
+            description={
+              canManage
+                ? 'This institution has no accounts yet. You can open one here.'
+                : 'This institution has no accounts yet.'
+            }
           />
         ) : (
           <ScrollRegion label="Institution accounts" hint="Scroll sideways to see everything.">
@@ -1849,6 +1860,10 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                   setAccountForm({
                     ...accountForm,
                     accountType: event.target.value as typeof accountForm.accountType,
+                    // The kind of account settles this, so staff are not asked.
+                    normalBalance: ['ASSET', 'EXPENSE'].includes(event.target.value)
+                      ? 'DEBIT'
+                      : 'CREDIT',
                   })
                 }
               >
@@ -1857,22 +1872,6 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                     {plainWords(type)}
                   </option>
                 ))}
-              </select>
-            </Field>
-            <Field label="Goes up with" htmlFor="inst-account-normal">
-              <select
-                id="inst-account-normal"
-                className="mn-input"
-                value={accountForm.normalBalance}
-                onChange={(event) =>
-                  setAccountForm({
-                    ...accountForm,
-                    normalBalance: event.target.value as 'DEBIT' | 'CREDIT',
-                  })
-                }
-              >
-                <option value="DEBIT">Money out</option>
-                <option value="CREDIT">Money in</option>
               </select>
             </Field>
             <Field label="Currency" htmlFor="inst-account-currency" hint="NGN is naira.">
@@ -1898,7 +1897,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
               >
                 {LEDGER_PURPOSES.map((purpose) => (
                   <option key={purpose} value={purpose}>
-                    {purpose}
+                    {plainWords(purpose)}
                   </option>
                 ))}
               </select>
@@ -1955,8 +1954,8 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                   <tr key={row.attributionId}>
                     <td className="mn-inst__mono">{shortId(row.walletId)}</td>
                     <td>
-                      {row.ownerClass}
-                      <span className="mn-inst__secondary">{row.ownerReference}</span>
+                      {plainWords(row.ownerClass)}
+                      <span className="mn-inst__secondary">{shortId(row.ownerReference)}</span>
                     </td>
                     <td>
                       <span className="mn-inst__secondary">{plainWords(row.evidenceType)}</span>

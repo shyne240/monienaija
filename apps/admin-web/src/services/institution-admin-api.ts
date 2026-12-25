@@ -87,6 +87,7 @@ export interface CustomerEnrolment {
   id: string;
   reference: string;
   customerId: string;
+  customerName?: string | null;
   institutionId: string;
   status: EnrolmentStatus;
   statusReason: string | null;

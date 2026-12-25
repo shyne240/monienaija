@@ -285,7 +285,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             <ul className="agent-governance__list">
               {readiness.allowedServices.map((service) => (
                 <li key={`allow-${service}`} data-testid={`agent-class-allowed-${service}`}>
-                  <code>{service}</code> : allowed
+                  {plainWords(service)}: allowed
                 </li>
               ))}
               {readiness.deniedServices.map((denial) => (
@@ -293,8 +293,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
                   key={`deny-${denial.service}`}
                   data-testid={`agent-class-denied-${denial.service}`}
                 >
-                  <code>{denial.service}</code> — {describeCapabilityReason(denial.reason)} (
-                  <code>{denial.reason}</code>)
+                  {plainWords(denial.service)}: {describeCapabilityReason(denial.reason)}
                 </li>
               ))}
             </ul>
