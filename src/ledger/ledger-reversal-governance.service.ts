@@ -110,6 +110,8 @@ export class LedgerReversalGovernanceService {
       resource: { type: definition.resourceType, id: journalId },
       actionFingerprint,
       reason,
+      requestDetails: await this.whatIsReversed(journalId),
+      requestDetailsIdentityKeys: ['transactionNumber'],
       approvalScope: definition.approvalScope,
       expiresInSeconds: command.expiresInSeconds,
       now: command.now,
@@ -278,6 +280,34 @@ export class LedgerReversalGovernanceService {
         'Only the approving FINANCE_CONTROLLER or a privileged:execute principal may execute an approved journal reversal',
       );
     }
+  }
+
+  /** The number and amount the approver recognises the entry by. */
+  private async whatIsReversed(journalId: string): Promise<Record<string, unknown>> {
+    const rows = await this.dataSource.query<
+      Array<{ number: string | null; amount: string | null; currency: string }>
+    >(
+      `SELECT COALESCE(t.payment_reference, d.payment_reference, w.payment_reference,
+                       c.short_reference, a.reference, j.reference) AS number,
+              j.currency,
+              (SELECT SUM(l.amount_minor)::text FROM ledger_lines l
+                WHERE l.journal_id = j.id AND l.direction = 'DEBIT') AS amount
+         FROM ledger_journals j
+         LEFT JOIN transfers t ON t.journal_id = j.id
+         LEFT JOIN deposits d ON d.journal_id = j.id
+         LEFT JOIN withdrawals w ON w.journal_id = j.id
+         LEFT JOIN customer_funding_requests c ON c.journal_id = j.id
+         LEFT JOIN agent_funding_requests a ON a.journal_id = j.id
+        WHERE j.id = $1
+        LIMIT 1`,
+      [journalId],
+    );
+    const row = rows[0];
+    return {
+      transactionNumber: row?.number ?? null,
+      amountMinor: row?.amount ?? null,
+      currency: row?.currency ?? null,
+    };
   }
 
   private async assertReversible(journalId: string): Promise<LedgerJournal> {
