@@ -80,6 +80,12 @@ function finishTarget(item: Item): ReturnType<typeof resolveCommercialExecutionT
       },
       requiredFunction: 'institution.enrolment.approve',
     };
+  if (item.actionType === 'CUSTOMER_CLASS_TIER_DEFAULTS_CONFIGURE' && details.tierDefaults)
+    return {
+      path: `/internal/customer-classes/tier-defaults/proposals/${encodeURIComponent(item.id)}/execute`,
+      body: { tierDefaults: details.tierDefaults, reason: details.reason ?? item.reason },
+      requiredFunction: 'customer.manage_classes',
+    };
   if (item.actionType === 'LEDGER_JOURNAL_REVERSAL' && item.resourceId)
     return {
       path: `/ledger/journals/${encodeURIComponent(item.resourceId)}/reversal`,
@@ -105,6 +111,7 @@ export const WaitingApprovals: React.FC<{
 }> = ({ principalId, scopes, canDecide, refreshToken, onDecided }) => {
   const [items, setItems] = useState<Item[] | null>(null);
   const [total, setTotal] = useState(0);
+  const [late, setLate] = useState(0);
   const [names, setNames] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState('');
@@ -115,6 +122,7 @@ export const WaitingApprovals: React.FC<{
   const [unsure, setUnsure] = useState<string[]>([]);
   const generation = useRef(0);
   const seesProducts = scopes.includes('product.view');
+  const seesClasses = scopes.includes('customer.manage_classes');
 
   const load = useCallback(async () => {
     const mine = ++generation.current;
@@ -125,8 +133,13 @@ export const WaitingApprovals: React.FC<{
       );
       if (mine !== generation.current) return;
       if (!Array.isArray(page?.items)) throw new Error('unreadable');
-      setItems(page.items.filter((item) => !ELSEWHERE.test(item.actionType)));
-      setTotal(page.total ?? page.items.length);
+      // The server marks a request as too old only when someone answers it, so sort them out here.
+      const tooOld = (item: Item) =>
+        Boolean(item.expiresAt) && Date.parse(item.expiresAt!) <= Date.now();
+      const old = page.items.filter(tooOld).length;
+      setLate(old);
+      setItems(page.items.filter((item) => !ELSEWHERE.test(item.actionType) && !tooOld(item)));
+      setTotal((page.total ?? page.items.length) - old);
       setUnsure([]);
     } catch {
       if (mine === generation.current) setProblem('The requests could not be loaded.');
@@ -146,15 +159,35 @@ export const WaitingApprovals: React.FC<{
     )
       .then((page) => {
         if (live)
-          setNames(
-            Object.fromEntries((page?.data ?? []).map((row) => [row.code, row.name ?? row.code])),
-          );
+          setNames((before) => ({
+            ...before,
+            ...Object.fromEntries(
+              (page?.data ?? []).map((row) => [row.code, row.name ?? row.code]),
+            ),
+          }));
       })
       .catch(() => undefined);
     return () => {
       live = false;
     };
   }, [seesProducts]);
+  useEffect(() => {
+    if (!seesClasses) return;
+    let live = true;
+    // A request for starting classes names each class by its id, so the names are read here.
+    ApiClient.get<Array<{ id: string; name: string }>>('/internal/customer-classes')
+      .then((rows) => {
+        if (live && Array.isArray(rows))
+          setNames((before) => ({
+            ...before,
+            ...Object.fromEntries(rows.map((row) => [row.id, row.name])),
+          }));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [seesClasses]);
 
   const serviceName = (code: string) => names[code] ?? plainWords(code);
 
@@ -170,7 +203,7 @@ export const WaitingApprovals: React.FC<{
         `/internal/a2/workforce/approvals/${encodeURIComponent(item.id)}/${decision}`,
         { comment: comment || undefined, expectedVersion: item.version },
       );
-      if (answer?.approval?.status !== wanted) return 'unsure';
+      if (answer?.approval?.status !== wanted) return answer?.reason ? 'refused' : 'unsure';
     } catch (error) {
       const status = (error as { status?: number })?.status;
       return typeof status === 'number' && status >= 400 && status < 500 ? 'refused' : 'unsure';
@@ -270,6 +303,12 @@ export const WaitingApprovals: React.FC<{
           role={message.good ? 'status' : 'alert'}
         >
           {message.text}
+        </p>
+      ) : null}
+      {late > 0 ? (
+        <p className="waiting-approvals__none">
+          {late === 1 ? '1 older request was' : `${late} older requests were`} not answered in time.
+          The person who asked has to send it again.
         </p>
       ) : null}
       {problem ? (

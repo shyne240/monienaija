@@ -62,6 +62,15 @@ export function limitAmounts(values: Values): {
 }
 
 const plainNaira = (minor: string) => naira(BigInt(minor)).slice(1);
+/** The amounts in use, as they stand in the boxes. */
+function amountsOf(rows: Rule[]): Values {
+  const known: Values = {};
+  for (const [dimension] of AMOUNTS) {
+    const minor = rows.find((row) => row.dimension === dimension)?.limitValueMinor;
+    if (minor) known[dimension] = plainNaira(minor);
+  }
+  return known;
+}
 const statusOf = (error: unknown) => (error as { status?: number })?.status;
 
 /** Everything about limits on one page. Each amount is approved by a second person. */
@@ -79,6 +88,8 @@ export const LimitWizard: React.FC<{
   const [values, setValues] = useState<Values>({});
   const [current, setCurrent] = useState<Rule[] | null>(null);
   const [profileExists, setProfileExists] = useState(false);
+  /** True when the boxes start from the amounts for every customer, because this class has none. */
+  const [copied, setCopied] = useState(false);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -123,6 +134,27 @@ export const LimitWizard: React.FC<{
     setValues({});
     setDone([]);
     setProblem('');
+    setCopied(false);
+    /** A class with nothing of its own starts from everyone's amounts, so none is lost by mistake. */
+    const startFromEveryone = async () => {
+      if (!targetId) return;
+      try {
+        const page = await ApiClient.get<{ data?: Rule[] } | Rule[]>(
+          `/internal/limit-profiles/${encodeURIComponent(profileFor(EVERYONE).code)}/rules?page=1&limit=100`,
+        );
+        if (!live) return;
+        const start = amountsOf(
+          (Array.isArray(page) ? page : (page?.data ?? [])).filter(
+            (row) => row.product === service && row.isActive,
+          ),
+        );
+        if (Object.keys(start).length === 0) return;
+        setValues(start);
+        setCopied(true);
+      } catch {
+        // The boxes stay empty; staff can still type every amount.
+      }
+    };
     // Asked for first: the list of rules is simply empty when the profile does not exist yet.
     ApiClient.get<unknown>(`/internal/limit-profiles/${encodeURIComponent(profile.code)}`)
       .then(() =>
@@ -137,24 +169,21 @@ export const LimitWizard: React.FC<{
         );
         setProfileExists(true);
         setCurrent(rows);
-        const known: Values = {};
-        for (const [dimension] of AMOUNTS) {
-          const minor = rows.find((row) => row.dimension === dimension)?.limitValueMinor;
-          if (minor) known[dimension] = plainNaira(minor);
-        }
-        setValues(known);
+        setValues(amountsOf(rows));
+        if (rows.length === 0) void startFromEveryone();
       })
       .catch((error) => {
         if (!live) return;
         if (statusOf(error) === 404) {
           setProfileExists(false);
           setCurrent([]);
+          void startFromEveryone();
         } else setProblem('The limits in use now could not be loaded. Close this and try again.');
       });
     return () => {
       live = false;
     };
-  }, [profile.code, service]);
+  }, [profile.code, service, targetId]);
 
   const send = async () => {
     const amounts = limitAmounts(values);
@@ -194,7 +223,7 @@ export const LimitWizard: React.FC<{
         setProfileExists(true);
       }
       const given = await ApiClient.get<{ data?: unknown[]; total?: number }>(
-        `/internal/limit-assignments?page=1&limit=1&isActive=true&limitProfileCode=${encodeURIComponent(profile.code)}`,
+        `/internal/limit-assignments?page=1&limit=1&limitProfileCode=${encodeURIComponent(profile.code)}`,
       );
       if (!given?.data?.length)
         await ApiClient.post('/internal/limit-assignments', {
@@ -202,7 +231,8 @@ export const LimitWizard: React.FC<{
           subjectType: target.id ? 'SEGMENT' : 'GLOBAL',
           ...(target.id ? { segmentCode: target.id } : {}),
           precedence: target.id ? 10 : 0,
-          isActive: true,
+          // Starts by itself with the first approved amount, so nobody is left without limits.
+          isActive: false,
         });
       for (const row of changed) {
         const rule = ruleOf(row.dimension);
@@ -330,6 +360,12 @@ export const LimitWizard: React.FC<{
             </label>
           </div>
           <h3>Limits</h3>
+          {copied ? (
+            <p role="status">
+              {target.name} has no limits of its own here yet, so the boxes start with the amounts
+              for every customer. Change the ones that should be different.
+            </p>
+          ) : null}
           <div className="pricing-fields">
             {AMOUNTS.map(([dimension, label, hint]) => (
               <label key={dimension}>

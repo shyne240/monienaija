@@ -36,13 +36,6 @@ interface Effective {
 }
 
 /** Staff-facing name for an assignment source. Never invents provenance the server did not send. */
-const SOURCE_LABELS: Record<string, string> = {
-  TIER_DEFAULT: 'tier default',
-  REGISTRATION_DEFAULT: 'registration default',
-  MANUAL: 'staff assignment',
-  SWITCH: 'staff switch',
-  BACKFILL: 'backfill',
-};
 
 /**
  * Accepts the effective-class projection only when it is the shape this build understands.
@@ -105,12 +98,6 @@ function isAssignment(value: unknown): value is Assignment {
   );
 }
 
-function sourceLabel(effective: Effective): string | null {
-  if (effective.resolution === 'TIER_DEFAULT') return SOURCE_LABELS.TIER_DEFAULT;
-  const source = (effective.source ?? '').toUpperCase();
-  return SOURCE_LABELS[source] ?? (source ? source.toLowerCase().replace(/_/g, ' ') : null);
-}
-
 /**
  * `true` when the class in force was produced by the tier default rather than a human decision,
  * `false` when it was chosen by staff, `null` when the server did not say.
@@ -138,7 +125,7 @@ function actionNote(effective: Effective | null): string {
   if (fromTierDefault(effective)) {
     return 'Nothing to do. Their KYC level already gives them a class. Change it only if they need a different one.';
   }
-  return 'No action needed for class assignment: this class was chosen deliberately and is in force.';
+  return 'Staff chose this class.';
 }
 
 /**
@@ -148,12 +135,12 @@ function actionNote(effective: Effective | null): string {
 function provenanceNote(effective: Effective): string {
   const source = (effective.source ?? '').toUpperCase();
   if (fromTierDefault(effective)) {
-    return 'Applied automatically from the approved tier default. Staff have not changed it.';
+    return 'Given automatically by their KYC level. Staff have not changed it.';
   }
   if (effective.explicitStaffAssignment === false || source === 'REGISTRATION_DEFAULT') {
-    return 'Applied by the system when the customer was registered. Staff have not changed it.';
+    return 'Given when the customer registered. Staff have not changed it.';
   }
-  return 'Assigned to this customer by staff.';
+  return '';
 }
 
 export const CustomerClassAssignmentPanel: React.FC<{
@@ -240,8 +227,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
       )
     )
       issues.push('That class is no longer available. Refresh and choose again.');
-    if (reason.trim().length < 3)
-      issues.push('Enter a reason of at least 3 characters before assigning.');
+    if (reason.trim().length < 3) issues.push('Say why, in a few words.');
     if (issues.length > 0) {
       setValidation(issues);
       return;
@@ -265,7 +251,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
       if (request === generation.current) onClassChanged?.();
     } catch {
       if (request !== generation.current) return;
-      setError('Update could not be confirmed. Reload class information before retrying.');
+      setError('The connection was lost. Reload to see whether the class changed.');
       setState('error');
     }
   };
@@ -304,12 +290,11 @@ export const CustomerClassAssignmentPanel: React.FC<{
             class" is reserved for the genuine case where nothing resolves at all.
           */}
           <p>
-            {effective
-              ? `Currently: ${effective.className} (${effective.classCode})` +
-                (sourceLabel(effective) ? ` — ${sourceLabel(effective)}` : '')
-              : 'This customer has no class now'}
+            {effective ? `Class now: ${effective.className}` : 'This customer has no class now'}
           </p>
-          {effective && <p className="cm-muted">{provenanceNote(effective)}</p>}
+          {effective && provenanceNote(effective) ? (
+            <p className="cm-muted">{provenanceNote(effective)}</p>
+          ) : null}
           <p className="cm-muted">{actionNote(effective)}</p>
           {canManage &&
           !classes.some(
@@ -342,7 +327,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
                     )
                     .map((c) => (
                       <option key={c.code} value={c.code}>
-                        {c.name} ({plainWords(c.code)})
+                        {c.name}
                       </option>
                     ))}
                 </select>
@@ -360,15 +345,11 @@ export const CustomerClassAssignmentPanel: React.FC<{
                   requested class and the effect are kept together, and no policy value is
                   invented to make the form look complete. */}
               <div className="cm-assignment-review" role="group" aria-label="New class">
-                <p className="cm-eyebrow">NEW CLASS</p>
+                <p className="cm-eyebrow">WHAT WILL CHANGE</p>
                 <dl className="cm-detail-grid">
                   <div>
                     <dt>Current class</dt>
-                    <dd>
-                      {effective
-                        ? `${effective.className} (${effective.classCode})`
-                        : 'Not assigned'}
-                    </dd>
+                    <dd>{effective ? effective.className : 'No class'}</dd>
                   </div>
                   <div>
                     <dt>New class</dt>
@@ -376,18 +357,18 @@ export const CustomerClassAssignmentPanel: React.FC<{
                       {target
                         ? (() => {
                             const choice = classes.find((c) => c.code === target);
-                            return choice ? `${choice.name} (${choice.code})` : target;
+                            return choice?.name ?? target;
                           })()
                         : 'None chosen'}
                     </dd>
                   </div>
                   <div>
-                    <dt>Fees</dt>
-                    <dd>Use the rules that apply</dd>
-                  </div>
-                  <div>
-                    <dt>Limits</dt>
-                    <dd>Use the limits that apply</dd>
+                    <dt>Fees and limits</dt>
+                    <dd>
+                      {target
+                        ? `Those of ${classes.find((c) => c.code === target)?.name ?? target}, straight away. You can see them under Pricing, Class of service.`
+                        : 'They change with the class'}
+                    </dd>
                   </div>
                 </dl>
               </div>
@@ -400,12 +381,12 @@ export const CustomerClassAssignmentPanel: React.FC<{
                 />
               ) : null}
               <button type="submit" disabled={state === 'saving'}>
-                {state === 'saving' ? 'Updating…' : 'Assign class'}
+                {state === 'saving' ? 'Saving…' : 'Change class'}
               </button>
             </form>
           )}
           <details>
-            <summary>Assignment history</summary>
+            <summary>Earlier classes</summary>
             {history.length ? (
               <ul>
                 {history.map((item, i) => (
@@ -417,7 +398,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
               </ul>
             ) : (
               <EmptyState
-                title="No assignments recorded."
+                title="Never changed"
                 description="This customer’s class has never been changed."
               />
             )}

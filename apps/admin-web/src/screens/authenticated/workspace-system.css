@@ -658,3 +658,15 @@
   gap: 6px;
   font-weight: 600;
 }
+
+/* The page itself is not a card; only the classes on it are. */
+.mn-shell__content section.class-service {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.mn-shell__content .cm-class-catalogue-config .mn-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+}

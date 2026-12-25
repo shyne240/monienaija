@@ -148,6 +148,13 @@ export function approvalWords(
         ['Status now', plainWords(words(details.currentStatus))],
       ],
     };
+  if (item.actionType === 'CUSTOMER_CLASS_TIER_DEFAULTS_CONFIGURE' && details.tierDefaults)
+    return {
+      title: 'Change the class each KYC level gets',
+      facts: Object.entries(details.tierDefaults as Record<string, string>).map(
+        ([level, id]) => [`KYC ${plainWords(level)}`, serviceName(id)] as [string, string],
+      ),
+    };
   if (item.actionType === 'LEDGER_JOURNAL_REVERSAL')
     return {
       title: 'Reverse a payment in the books',

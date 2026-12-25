@@ -248,7 +248,7 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
   const others = status.otherActiveRestrictions;
 
   // Nothing blocks this customer, so there is nothing here to fix.
-  if (!status.restrictionActive && transactionAccess?.outcome === 'ALLOWED') return null;
+  if (!status.restrictionActive && transactionAccess?.outcome !== 'BLOCKED') return null;
 
   return (
     <article className="cm-card cm-card-wide" data-testid="c360-config-recovery">
@@ -329,13 +329,14 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
         <>
           <p className="cm-muted" data-testid="c360-config-recovery-incomplete">
             Some fees or limits are missing for this customer
-            {status.restrictionActive ? ', and that is why they are blocked' : ''}. They cannot send
-            money until everything below is set.
+            {status.restrictionActive
+              ? ', and that is why they are blocked. They cannot send money until everything below is set.'
+              : '.'}
           </p>
           <ul data-testid="c360-config-recovery-issues">
             {status.issues.map((issue) => (
               <li key={issue.code} data-testid={`c360-config-issue-${issue.code}`}>
-                {issue.detail}
+                {issue.code === 'class' ? 'No class is chosen for this customer.' : issue.detail}
               </li>
             ))}
           </ul>

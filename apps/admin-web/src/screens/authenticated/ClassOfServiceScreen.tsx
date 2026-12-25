@@ -20,6 +20,17 @@ const rowsOf = (page: unknown): Row[] =>
         (page as { items?: Row[] })?.items ??
         []) as Row[]);
 
+/** Every row, 100 at a time. A few classes with every kind of limit already pass 100. */
+async function everyRow(path: string): Promise<Row[]> {
+  const all: Row[] = [];
+  for (let page = 1; page <= 20; page += 1) {
+    const rows = rowsOf(await ApiClient.get<unknown>(`${path}&page=${page}&limit=100`));
+    all.push(...rows);
+    if (rows.length < 100) break;
+  }
+  return all;
+}
+
 const LIMIT_WORDS: Array<[string, string]> = [
   ['MIN_AMOUNT_PER_TX', 'smallest transfer'],
   ['MAX_AMOUNT_PER_TX', 'in one transfer'],
@@ -62,6 +73,10 @@ export const ClassOfServiceScreen: React.FC = () => {
   const [services, setServices] = useState<LimitTarget[]>([]);
   const [fees, setFees] = useState<Row[]>([]);
   const [limits, setLimits] = useState<Row[]>([]);
+  /** Classes that have moved to limits of their own; everyone's limits no longer reach them. */
+  const [ownLimitClasses, setOwnLimitClasses] = useState<string[]>([]);
+  /** Which KYC levels start in which class. */
+  const [levels, setLevels] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState('');
   const [editing, setEditing] = useState<{ what: 'fee' | 'limit'; target: LimitTarget } | null>(
@@ -72,22 +87,29 @@ export const ClassOfServiceScreen: React.FC = () => {
     setLoading(true);
     setProblem('');
     try {
-      const [classPage, productPage, feePage, limitPage] = await Promise.all([
+      const [classPage, productPage, feeRows, limitRows, linkRows, levelPage] = await Promise.all([
         ApiClient.get<unknown>(
           canFee
             ? '/internal/fee-rules/target-options/customer-classes'
             : '/internal/customer-classes',
         ).catch(() => []),
         ApiClient.get<unknown>('/internal/products?page=1&limit=100'),
-        ApiClient.get<unknown>('/internal/fee-rules?isActive=true&page=1&limit=100'),
-        ApiClient.get<unknown>('/internal/limit-rules?isActive=true&page=1&limit=100'),
+        everyRow('/internal/fee-rules?isActive=true'),
+        everyRow('/internal/limit-rules?isActive=true'),
+        everyRow('/internal/limit-assignments?subjectType=SEGMENT&isActive=true').catch(() => []),
+        // Staff who set fees get the levels with the list of classes; everyone else reads them here.
+        canFee
+          ? null
+          : ApiClient.get<{ mappings?: Row[] }>('/internal/customer-classes/tier-defaults').catch(
+              () => null,
+            ),
       ]);
       const known = rowsOf(classPage).map((row) => ({
         id: text(row.code),
         name: text(row.name) || text(row.code),
       }));
       // A login that may not read the list of classes still sees every class with its own fee.
-      const used = [...new Set(rowsOf(feePage).map((row) => text(row.customerClassCode)))].filter(
+      const used = [...new Set(feeRows.map((row) => text(row.customerClassCode)))].filter(
         (code) => code && !known.some((row) => row.id === code),
       );
       setClasses([...known, ...used.map((code) => ({ id: code, name: plainWords(code) }))]);
@@ -96,8 +118,19 @@ export const ClassOfServiceScreen: React.FC = () => {
           .filter((row) => row.domain !== 'FINANCE')
           .map((row) => ({ id: text(row.code), name: text(row.name) || text(row.code) })),
       );
-      setFees(rowsOf(feePage).filter((row) => live(row)));
-      setLimits(rowsOf(limitPage).filter((row) => live(row)));
+      setLevels([
+        ...(levelPage?.mappings ?? []).filter(
+          (row) => row.status === 'APPROVED' && row.classUsable,
+        ),
+        ...rowsOf(classPage).flatMap((row) =>
+          Array.isArray(row.kycLevels)
+            ? (row.kycLevels as string[]).map((tier) => ({ tier, classCode: row.code }))
+            : [],
+        ),
+      ]);
+      setOwnLimitClasses(linkRows.map((row) => text(row.segmentCode)));
+      setFees(feeRows.filter((row) => live(row)));
+      setLimits(limitRows.filter((row) => live(row)));
     } catch {
       setProblem('The fees and limits could not be loaded.');
     } finally {
@@ -157,7 +190,7 @@ export const ClassOfServiceScreen: React.FC = () => {
       <PageHeader
         breadcrumb={['Pricing', 'Class of service']}
         title="Class of service"
-        description="What each class of customer pays, and how much they can send."
+        description="A customer’s KYC level gives them a class. The class decides what they pay and how much they can send."
       />
       {!canFee && !canLimit ? (
         <p className="mn-hint-box" role="note">
@@ -174,12 +207,29 @@ export const ClassOfServiceScreen: React.FC = () => {
           {[EVERYONE, ...classes].map((target) => {
             const ownFees = feesFor(target);
             const ownLimits = limitsFor(target);
+            const starts = levels
+              .filter((row) => target.id && row.classCode === target.id)
+              .map((row) => plainWords(text(row.tier)));
+            // Once a class has limits of its own, everyone's limits no longer apply to it.
+            const ownOnly = Boolean(target.id) && ownLimitClasses.includes(target.id);
+            const notCovered = ownOnly
+              ? limitsFor(EVERYONE).filter(
+                  (item) => !ownLimits.some((own) => own.product === item.product),
+                )
+              : [];
             return (
               <article key={target.id || 'everyone'} className="class-service__card">
                 <h2>{target.name}</h2>
+                {starts.length > 0 ? (
+                  <p className="class-service__starts">
+                    Customers get this class automatically at KYC {starts.join(', ')}.
+                  </p>
+                ) : null}
                 <p className="class-service__hint">
                   {target.id
-                    ? 'Anything not set here follows “Every customer” for fees.'
+                    ? ownOnly
+                      ? 'A fee not set here follows “Every customer”. The limits are only the ones shown here.'
+                      : 'Anything not set here follows “Every customer”.'
                     : 'Used for customers whose class has nothing of its own.'}
                 </p>
                 <div className="class-service__half">
@@ -196,7 +246,9 @@ export const ClassOfServiceScreen: React.FC = () => {
                     ) : null}
                   </div>
                   {ownFees.length === 0 ? (
-                    <p>{target.id ? 'No special fee.' : 'No fee set. Everything is free.'}</p>
+                    <p>
+                      {target.id ? 'Same as every customer.' : 'No fee set. Everything is free.'}
+                    </p>
                   ) : (
                     <dl>
                       {ownFees.map((fee) => (
@@ -222,7 +274,7 @@ export const ClassOfServiceScreen: React.FC = () => {
                     ) : null}
                   </div>
                   {ownLimits.length === 0 ? (
-                    <p>{target.id ? 'No special limits.' : 'No limits set.'}</p>
+                    <p>{target.id && !ownOnly ? 'Same as every customer.' : 'No limits set.'}</p>
                   ) : (
                     <dl>
                       {ownLimits.map((item) => (
@@ -237,6 +289,13 @@ export const ClassOfServiceScreen: React.FC = () => {
                       ))}
                     </dl>
                   )}
+                  {notCovered.length > 0 ? (
+                    <p role="note">
+                      No limit in this class for{' '}
+                      {notCovered.map((item) => serviceName(item.product)).join(', ')}. Press Set
+                      limits to add it.
+                    </p>
+                  ) : null}
                 </div>
               </article>
             );

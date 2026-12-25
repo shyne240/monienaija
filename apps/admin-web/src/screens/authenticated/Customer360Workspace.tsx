@@ -1310,7 +1310,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
 
   /** C02 "Next action" summary card: one plain-language next step, never an inferred tier. */
   const nextActionLabel = (review: RegistrationReview | null): string => {
-    if (!review) return 'Checking…';
+    if (!review) return 'Not shown to you';
     if (isWorking) return 'Nothing to do';
     if (review.requirements.some((requirement) => requirement.state !== 'MET')) {
       return 'Finish the registration';
@@ -3328,8 +3328,12 @@ const CustomerNotificationPanel: React.FC<{
         throw new Error('The list did not match this customer. Refresh.');
       }
       setWorkspace(data);
-    } catch {
-      setPageError('The messages could not be loaded.');
+    } catch (error) {
+      setPageError(
+        (error as { status?: number })?.status === 404
+          ? 'This customer belongs to an institution, so only staff of that institution can see these messages.'
+          : 'The messages could not be loaded.',
+      );
       setWorkspace(null);
     } finally {
       setLoading(false);

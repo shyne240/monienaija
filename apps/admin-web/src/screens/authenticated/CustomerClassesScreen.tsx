@@ -499,9 +499,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
       const approvalId = typeof res.approvalId === 'string' ? res.approvalId : '';
       setTierApprovalId(approvalId);
       setTierMessage(
-        approvalId
-          ? `Sent for approval. Request ${shortReference(approvalId)}. Put it into use after it is approved.`
-          : 'Sent for approval.',
+        'Sent for approval. Someone else whose role can change classes approves it here, on this page. It is used straight away after that.',
       );
       await Promise.all([
         loadTierDefaults().catch(() => undefined),
@@ -532,8 +530,8 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
           }`,
         );
       } else {
-        setTierApprovalId(proposal.id);
-        setTierMessage(`Request ${shortReference(proposal.id)} is approved. Now put it into use.`);
+        // One answer is enough: an approved change goes into use straight away.
+        await executeTierProposalRecord({ ...proposal, status: 'APPROVED' });
       }
       await loadTierProposals().catch(() => undefined);
     } catch {
@@ -780,7 +778,8 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
       >
         <h2 id="cm-tier-defaults-title">Starting class for each KYC level</h2>
         <p>
-          The class a customer gets when they reach a level. A second person approves every change.
+          A customer gets this class automatically when they reach the level, with its fees and
+          limits. A second person approves every change.
         </p>
         {tierDefaultsError ? (
           <ErrorState
@@ -880,6 +879,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                   <thead>
                     <tr>
                       <th>Status</th>
+                      <th>Change to</th>
                       <th>Reason</th>
                       <th>What to do</th>
                     </tr>
@@ -893,6 +893,14 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                       return (
                         <tr key={proposal.id}>
                           <td>{plainWords(proposal.status)}</td>
+                          <td>
+                            {Object.entries(proposal.policy?.requestDetails?.tierDefaults ?? {})
+                              .map(
+                                ([tier, id]) =>
+                                  `${plainWords(tier)}: ${classes.find((c) => c.id === id)?.name ?? 'a class no longer in use'}`,
+                              )
+                              .join(', ')}
+                          </td>
                           <td>{proposal.reason ?? '—'}</td>
                           <td>
                             {proposal.status === 'REQUESTED' ? (
