@@ -598,3 +598,63 @@
   font-weight: 600;
   color: var(--mn-action-primary, #0b624a);
 }
+.security-settings form {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+  justify-items: start;
+}
+.security-settings fieldset {
+  width: 100%;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid var(--mn-border-subtle, #dde7e2);
+  border-radius: 14px;
+  background: #fff;
+}
+.security-settings legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.security-settings__line {
+  clear: both;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  font-size: 16px;
+}
+.security-settings__line > span:last-child {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.mn-shell__content .security-settings__line input {
+  width: 110px;
+  text-align: right;
+}
+.security-settings__tick {
+  clear: both;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+}
+.mn-shell__content .security-settings__tick input {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+}
+.security-settings__why {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}

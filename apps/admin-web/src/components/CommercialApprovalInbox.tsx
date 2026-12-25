@@ -134,6 +134,12 @@ export function resolveCommercialExecutionTarget(
         requiredFunction: 'product.modify',
       };
     }
+    case 'SECURITY_SETTINGS_CHANGE':
+      return {
+        path: `/internal/security-settings/changes/${encodeURIComponent(item.id)}/execute`,
+        body: { ...details },
+        requiredFunction: 'workforce.role.modify',
+      };
     case 'LIMIT_RULE_CREATE': {
       const profileCode =
         typeof details.limitProfileCode === 'string' ? details.limitProfileCode.trim() : '';

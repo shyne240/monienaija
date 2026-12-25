@@ -36,6 +36,8 @@ import { NotificationOperationsScreen } from './NotificationOperationsScreen';
 import { WorkforceDirectoryScreen } from './WorkforceDirectoryScreen';
 import { AuditInspectionScreen } from './AuditInspectionScreen';
 import { LimitAssignmentScreen } from './LimitAssignmentScreen';
+import { SecuritySettingsScreen } from './SecuritySettingsScreen';
+import { useIdleSignOut } from '../../hooks/use-idle-sign-out';
 import { ClassOfServiceScreen } from './ClassOfServiceScreen';
 import { AgentLimitAssignmentFlow } from './AgentLimitAssignmentFlow';
 import { InstitutionDirectoryScreen } from './InstitutionDirectoryScreen';
@@ -106,6 +108,7 @@ function getFocusable(root: HTMLElement | null): HTMLElement[] {
 
 export const Layout: React.FC = () => {
   const { principal, logout } = useAuthStore();
+  useIdleSignOut();
   const [currentView, setCurrentView] = useState<View>(
     window.location.hash.startsWith('#transaction-history/') ? 'transfers' : 'dashboard',
   );
@@ -552,6 +555,11 @@ export const Layout: React.FC = () => {
           visible: isVisible('roleGovernance'),
         },
         {
+          key: 'securitySettings' as View,
+          label: 'Security settings',
+          visible: isVisible('securitySettings'),
+        },
+        {
           key: 'workforceAccess' as View,
           label: 'Support staff',
           visible: isVisible('workforceAccess'),
@@ -940,6 +948,8 @@ export const Layout: React.FC = () => {
             />
           </div>
         );
+      case 'securitySettings':
+        return <SecuritySettingsScreen />;
       case 'classOfService':
         return <ClassOfServiceScreen />;
       case 'feeRules':

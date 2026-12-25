@@ -36,6 +36,7 @@ const EVENTS: Record<string, string> = {
   'SCHEDULED_TRANSFER:SCHEDULED_TRANSFER_CANCELLED': 'Cancelled a scheduled transfer',
   'AGENT_APPLICATION:CREATED': 'Started an agent application',
   'AGENT_APPLICATION:SUBMITTED': 'Sent an agent application for approval',
+  'SECURITY_SETTINGS:SECURITY_SETTINGS_CHANGED': 'Security settings changed',
   'PRIVILEGED_ACTION_APPROVAL:PRIVILEGED_ACTION_REQUESTED': 'Asked for approval',
   'PRIVILEGED_ACTION_APPROVAL:PRIVILEGED_ACTION_APPROVED': 'Gave approval',
   'PRIVILEGED_ACTION_APPROVAL:PRIVILEGED_ACTION_REJECTED': 'Refused approval',

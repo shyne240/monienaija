@@ -30,6 +30,7 @@ export type AdminView =
   | 'fraudCases'
   | 'workforceAccess'
   | 'roleGovernance'
+  | 'securitySettings'
   | 'approvalsInbox'
   | 'superAdminRecovery'
   | 'notifications'
@@ -160,6 +161,8 @@ export function canAccessAdminView(
       // Banking governance and reconciliation triage reuse the reconciliation capability: the
       // banking workspace cannot move money, so it must not demand a money-moving function.
       return has('reconciliation.view');
+    case 'securitySettings':
+      return has('workforce.role.modify');
     case 'classOfService':
       return has('fee_rule.view') && has('limit.view') && has('product.view');
     case 'feeRules':

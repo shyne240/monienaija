@@ -133,6 +133,21 @@ export function approvalWords(
       ],
     };
   }
+  if (item.actionType === 'SECURITY_SETTINGS_CHANGE')
+    return {
+      title: 'Change the security settings',
+      facts: [
+        ['App signs out after', `${String(details.appIdleMinutes)} minutes without use`],
+        ['App always signs out after', `${String(details.appSessionHours)} hours`],
+        ['Admin Web signs out after', `${String(details.staffIdleMinutes)} minutes without use`],
+        [
+          'New accounts, first 24 hours',
+          details.firstDayCapEnabled === true
+            ? `At most ${money(details.firstDayCapMinor)}`
+            : 'No limit',
+        ],
+      ],
+    };
   const name = words(details.displayName ?? details.name ?? details.roleKey ?? details.targetName);
   return {
     title: TITLES[item.actionType] ?? plainWords(item.actionType),
