@@ -20,6 +20,7 @@ import { AgentTransactionHistoryService } from '../agent/agent-transaction-histo
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { WalletService } from '../wallet/wallet.service';
+import { completePhone } from '../customer-registration/phone-search';
 
 interface AuthenticatedRequest {
   headers: Record<string, string | string[] | undefined>;
@@ -97,6 +98,14 @@ export class AdminAgentController {
             .andWhere("origin.businessName ILIKE :businessName ESCAPE '!'")
             .getQuery();
           match.orWhere(`EXISTS ${origin}`, { businessName: contains });
+          const phone = completePhone(term);
+          if (phone)
+            match.orWhere(
+              `EXISTS (SELECT 1 FROM agent_verified_phone_contacts typed_phone
+                WHERE typed_phone.agent_id = agent.id AND typed_phone.revoked_at IS NULL
+                  AND right(regexp_replace(typed_phone.canonical_phone, '[^0-9]', '', 'g'), 10) = :phone)`,
+              { phone },
+            );
           if (this.isUuid(term)) match.orWhere('agent.id = :id', { id: term });
         }),
       );

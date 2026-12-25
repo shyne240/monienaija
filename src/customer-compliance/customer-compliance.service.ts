@@ -36,6 +36,7 @@ import type {
   CreateComplianceCaseEvidenceCommand,
   UpdateComplianceCaseCommand,
 } from './customer-compliance.types';
+import { completePhone, ownsPhoneSql } from '../customer-registration/phone-search';
 
 export const ALLOWED_NEXT_STATUSES: Readonly<
   Record<ComplianceCaseStatus, readonly ComplianceCaseStatus[]>
@@ -300,8 +301,13 @@ export class CustomerComplianceService {
         const escaped = `%${search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
         params.push(escaped);
         const idx = params.length;
+        const phone = completePhone(search);
+        if (phone) params.push(phone);
         conditions.push(
-          `(cc.case_number ILIKE $${idx} ESCAPE '\\' OR cu.reference ILIKE $${idx} ESCAPE '\\')`,
+          `(cc.case_number ILIKE $${idx} ESCAPE '\\' OR cu.reference ILIKE $${idx} ESCAPE '\\'
+            OR EXISTS (SELECT 1 FROM customer_profiles named WHERE named.customer_id = cu.id AND named.is_active = TRUE AND named.deleted_at IS NULL AND (named.display_name ILIKE $${idx} ESCAPE '\\' OR named.legal_name ILIKE $${idx} ESCAPE '\\'))${
+              phone ? ` OR ${ownsPhoneSql('cu.id', `$${params.length}`)}` : ''
+            })`,
         );
       }
     }

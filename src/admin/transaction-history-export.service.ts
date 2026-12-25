@@ -48,6 +48,12 @@ export interface TransactionHistoryExportQuery {
   readonly type?: string;
   readonly status?: string;
   readonly reference?: string;
+  /** A customer name or phone number. */
+  readonly customer?: string;
+  readonly direction?: string;
+  readonly minAmount?: string;
+  readonly maxAmount?: string;
+  readonly account?: string;
   readonly from?: string;
   readonly to?: string;
 }
@@ -127,7 +133,18 @@ export class TransactionHistoryExportService {
    */
   static appliedFilters(filters: TransactionHistoryExportQuery): Record<string, string> {
     const applied: Record<string, string> = {};
-    for (const key of ['type', 'status', 'reference', 'from', 'to'] as const) {
+    for (const key of [
+      'type',
+      'status',
+      'reference',
+      'customer',
+      'direction',
+      'minAmount',
+      'maxAmount',
+      'account',
+      'from',
+      'to',
+    ] as const) {
       const value = filters[key];
       if (typeof value === 'string' && value.length > 0) applied[key] = value;
     }
@@ -291,6 +308,11 @@ export class TransactionHistoryExportService {
                * to a spreadsheet.
                */
               reference: applied.reference ? neutralizeFormula(applied.reference) : null,
+              ...(applied.customer ? { customerSearch: true } : {}),
+              ...(applied.account ? { accountSearch: true } : {}),
+              ...(applied.direction ? { direction: applied.direction } : {}),
+              ...(applied.minAmount ? { minAmount: applied.minAmount } : {}),
+              ...(applied.maxAmount ? { maxAmount: applied.maxAmount } : {}),
               from: applied.from ?? null,
               to: applied.to ?? null,
             },

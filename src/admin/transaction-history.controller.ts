@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Controller,
+  ForbiddenException,
   Get,
   Header,
   NotFoundException,
@@ -13,6 +14,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { DataSource } from 'typeorm';
 import { AuthorizationService } from '../authorization/authorization.service';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
+import { completePhone, ownsPhoneSql } from '../customer-registration/phone-search';
 import { getRequestContext } from '../production/request-context';
 import {
   TransactionHistoryExportService,
@@ -134,6 +136,21 @@ function historySql(includeInvestigation: boolean) {
 export const HISTORY_SQL = historySql(true);
 export const HISTORY_LIST_SQL = historySql(false);
 
+interface Party {
+  name: string;
+  detail: string | null;
+}
+interface PartyPair {
+  from: Party | null;
+  to: Party | null;
+}
+interface PartyRow {
+  row_id: string;
+  side: 'from' | 'to';
+  name: string | null;
+  detail: string | null;
+}
+
 type Request = { authorizationPrincipal?: AuthorizationPrincipal };
 @Controller('internal/admin/transaction-history')
 export class TransactionHistoryController {
@@ -195,6 +212,11 @@ export class TransactionHistoryController {
       type: q.type,
       status: q.status,
       reference: q.reference,
+      customer: q.customer,
+      direction: q.direction,
+      minAmount: q.minAmount,
+      maxAmount: q.maxAmount,
+      account: q.account,
       from: q.from,
       to: q.to,
     };
@@ -243,6 +265,48 @@ export class TransactionHistoryController {
         `(reference = $${values.length} OR (type='WALLET_TO_BANK' AND id IN (SELECT c.id FROM financial_commitments c JOIN banking_outbound_operations b ON b.external_operation_id=c.external_operation_id WHERE b.operation_reference = $${values.length})))`,
       );
     }
+    if (q.customer?.trim()) {
+      if (!req.authorizationPrincipal!.scopes.includes('customer.view'))
+        throw new ForbiddenException('Customer search is not available to this role');
+      const owners = await this.findParties(q.customer.trim());
+      values.push(owners);
+      const owned = `$${values.length}::text[]`;
+      const direction = q.direction?.trim().toUpperCase();
+      if (direction && !['IN', 'OUT'].includes(direction))
+        throw new BadRequestException('direction must be IN or OUT');
+      // A wallet is a liability, so a debit is money leaving the customer.
+      const line = direction ? `AND l.direction='${direction === 'OUT' ? 'DEBIT' : 'CREDIT'}'` : '';
+      const ends =
+        direction === 'OUT'
+          ? '(t.source_wallet_id)'
+          : direction === 'IN'
+            ? '(t.destination_wallet_id)'
+            : '(t.source_wallet_id,t.destination_wallet_id)';
+      conditions.push(
+        `(journals && ARRAY(SELECT l.journal_id FROM ledger_lines l JOIN wallet_accounts w ON w.ledger_account_id=l.ledger_account_id WHERE w.customer_id::text = ANY(${owned}) ${line})
+          OR (type='WALLET_TRANSFER' AND id IN (SELECT t.id FROM transfers t JOIN wallet_accounts w ON w.id IN ${ends} WHERE w.customer_id::text = ANY(${owned}))))`,
+      );
+      if (direction === 'IN') conditions.push(`type <> 'WALLET_TO_BANK'`);
+    }
+    for (const [key, comparison] of [
+      ['minAmount', '>='],
+      ['maxAmount', '<='],
+    ] as const) {
+      const amount = q[key];
+      if (!amount) continue;
+      if (!/^\d{1,15}$/.test(amount))
+        throw new BadRequestException(`${key} must be a whole number of kobo`);
+      add(`amount_minor::bigint ${comparison} ?::bigint`, amount);
+    }
+    if (q.account) {
+      const account = q.account.replace(/\s/g, '');
+      if (!/^\d{4,10}$/.test(account))
+        throw new BadRequestException('Enter the account number, or at least its last four digits');
+      values.push(`%${account}`);
+      conditions.push(
+        `(type='WALLET_TO_BANK' AND id IN (SELECT c.id FROM financial_commitments c JOIN banking_outbound_operations b ON b.external_operation_id=c.external_operation_id WHERE b.destination_account_number LIKE $${values.length}))`,
+      );
+    }
     if (q.from) add('created_at >= ?::timestamptz', lagosBoundary(q.from));
     if (q.to) {
       const end = lagosBoundary(q.to);
@@ -276,11 +340,19 @@ export class TransactionHistoryController {
     }
     values.push(limit + 1);
     const rows: Record<string, unknown>[] = await this.db.query(
-      `${HISTORY_LIST_SQL} SELECT id,type,status,reference,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt",created_at AS "createdAt",amount_minor AS "amountMinor",fee_minor AS "feeMinor",currency FROM scoped ${conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''} ORDER BY created_at DESC,type DESC,id DESC LIMIT $${values.length}`,
+      `${HISTORY_LIST_SQL} SELECT id,type,status,reference,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt",created_at AS "createdAt",amount_minor AS "amountMinor",fee_minor AS "feeMinor",currency,journals FROM scoped ${conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''} ORDER BY created_at DESC,type DESC,id DESC LIMIT $${values.length}`,
       values,
     );
     const more = rows.length > limit;
-    const items = rows.slice(0, limit) as unknown as HistoryListPage['items'];
+    const shown = rows.slice(0, limit);
+    const names = req.authorizationPrincipal!.scopes.includes('customer.view')
+      ? await this.partyNames(shown)
+      : new Map<string, PartyPair>();
+    const items = shown.map(({ journals: _journals, ...row }) => ({
+      ...row,
+      from: names.get(String(row.id))?.from ?? null,
+      to: names.get(String(row.id))?.to ?? null,
+    })) as unknown as HistoryListPage['items'];
     const last = items[items.length - 1]!;
     return {
       items,
@@ -295,6 +367,89 @@ export class TransactionHistoryController {
         : null,
     };
   }
+
+  /** Customers whose name contains the text, or who own the whole phone number typed. */
+  private async findParties(term: string): Promise<string[]> {
+    if (term.length < 2 || term.length > 160)
+      throw new BadRequestException('Enter at least two characters of a name, or a phone number');
+    const phone = completePhone(term);
+    const rows: Array<{ id: string }> = await this.db.query(
+      phone
+        ? `SELECT c.id FROM customers c WHERE ${ownsPhoneSql('c.id', '$1')} LIMIT 200`
+        : `SELECT DISTINCT p.customer_id AS id FROM customer_profiles p
+            WHERE p.is_active = TRUE AND p.deleted_at IS NULL
+              AND strpos(lower(concat_ws(' ', p.display_name, p.legal_name)), lower($1)) > 0 LIMIT 200`,
+      [phone ?? term],
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /** Who paid and who received, for the rows on one page: a name, and enough detail to be sure. */
+  private async partyNames(rows: Record<string, unknown>[]): Promise<Map<string, PartyPair>> {
+    const parties = new Map<string, PartyPair>();
+    if (rows.length === 0) return parties;
+    const pairs = rows.flatMap((row) =>
+      ((row.journals as Array<string | null> | null) ?? [])
+        .filter((journal): journal is string => Boolean(journal))
+        .map((journal) => [String(row.id), journal] as const),
+    );
+    const idsOf = (type: string) => rows.filter((row) => row.type === type).map((row) => row.id);
+    const bankOut = idsOf('WALLET_TO_BANK');
+    const wallets: PartyRow[] = await this.db.query(
+      `WITH party AS (
+         SELECT t.id AS row_id, 'from' AS side, w.customer_id::text AS owner_id
+           FROM transfers t JOIN wallet_accounts w ON w.id=t.source_wallet_id WHERE t.id = ANY($1::uuid[])
+         UNION SELECT t.id, 'to', w.customer_id::text
+           FROM transfers t JOIN wallet_accounts w ON w.id=t.destination_wallet_id WHERE t.id = ANY($1::uuid[])
+         UNION SELECT k.row_id, CASE WHEN l.direction='DEBIT' THEN 'from' ELSE 'to' END, w.customer_id::text
+           FROM unnest($2::uuid[],$3::uuid[]) AS k(row_id,journal_id)
+           JOIN ledger_lines l ON l.journal_id=k.journal_id
+           JOIN wallet_accounts w ON w.ledger_account_id=l.ledger_account_id
+       )
+       SELECT DISTINCT party.row_id, party.side,
+              COALESCE(p.display_name,p.legal_name,a.business_name) AS name,
+              CASE WHEN ag.id IS NOT NULL THEN 'Agent'
+                   ELSE 'Phone ending ' || (SELECT right(regexp_replace(c.value,'[^0-9]','','g'),4)
+                     FROM customer_contact_methods c WHERE c.customer_id::text=party.owner_id AND c.type='PHONE'
+                       AND c.deleted_at IS NULL ORDER BY c.is_primary DESC, c.created_at DESC LIMIT 1) END AS detail
+         FROM party
+         LEFT JOIN customer_profiles p ON p.customer_id::text=party.owner_id AND p.is_active = TRUE AND p.deleted_at IS NULL
+         LEFT JOIN agents ag ON ag.id::text=party.owner_id
+         LEFT JOIN agent_applications a ON a.id=ag.origin_application_id`,
+      [rows.map((row) => row.id), pairs.map(([id]) => id), pairs.map(([, journal]) => journal)],
+    );
+    const banks: PartyRow[] = bankOut.length
+      ? await this.db.query(
+          `SELECT c.id AS row_id, 'to' AS side, b.destination_account_name AS name,
+                  concat_ws(' ', COALESCE((SELECT k.bank_name FROM banks k WHERE k.bank_code=b.destination_bank_code LIMIT 1),'Bank account'),
+                    'ending ' || right(b.destination_account_number,4)) AS detail
+             FROM financial_commitments c
+             JOIN banking_outbound_operations b ON b.external_operation_id=c.external_operation_id
+            WHERE c.id = ANY($1::uuid[])`,
+          [bankOut],
+        )
+      : [];
+    const cashOut = idsOf('CASH_TO_CASH');
+    const cash: PartyRow[] = cashOut.length
+      ? await this.db.query(
+          `SELECT t.id AS row_id, 'to' AS side, 'Cash pickup' AS name,
+                  'Phone ending ' || right(t.beneficiary_phone,4) AS detail
+             FROM cash_to_cash_transfers t WHERE t.id = ANY($1::uuid[])`,
+          [cashOut],
+        )
+      : [];
+    const isBankOut = new Set(bankOut.map(String));
+    const write = ({ row_id, side, name, detail }: PartyRow) => {
+      const entry = parties.get(row_id) ?? { from: null, to: null };
+      entry[side] = name || detail ? { name: name ?? 'No name yet', detail } : null;
+      parties.set(row_id, entry);
+    };
+    // A returned bank transfer credits the sender again; they are still the sender.
+    wallets.filter((row) => !(row.side === 'to' && isBankOut.has(row.row_id))).forEach(write);
+    [...banks, ...cash].forEach(write);
+    return parties;
+  }
+
   @Get(':type/:id')
   async detail(@Req() req: Request, @Param('type') type: string, @Param('id') id: string) {
     const values = await this.scope(req);
@@ -306,7 +461,14 @@ export class TransactionHistoryController {
  SELECT 1 FROM banking_inbound_float_links identity WHERE identity.payment_id=scoped.id AND identity.float_receipt_id=$4::uuid))`,
       [...values, type, id, req.authorizationPrincipal!.scopes.includes('ledger.view')],
     );
-    if (!rows.length) throw new NotFoundException('Transaction not found');
-    return rows[0];
+    const row = rows[0];
+    if (!row) throw new NotFoundException('Transaction not found');
+    if (!req.authorizationPrincipal!.scopes.includes('customer.view')) return row;
+    const journals: Array<{ journals: string[] | null }> = await this.db.query(
+      `${HISTORY_LIST_SQL} SELECT journals FROM scoped WHERE type=$3 AND id=$4::uuid`,
+      [...values, row.type, row.id],
+    );
+    const names = await this.partyNames([{ ...row, journals: journals[0]?.journals ?? null }]);
+    return { ...row, from: null, to: null, ...names.get(String(row.id)) };
   }
 }

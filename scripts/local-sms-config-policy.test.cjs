@@ -19,11 +19,10 @@ test('local provider configuration permits governed notification actions', () =>
   );
   assert.equal(permittedRequest('GET', '/api/v1/internal/notifications/provider-config'), true);
 });
-test('local provider configuration refuses financial and customer mutations', () => {
+test('local provider configuration refuses unlisted financial and customer mutations', () => {
   for (const path of [
     '/api/v1/customers/me/transfers',
     '/api/v1/customers/registration/start',
-    '/api/v1/internal/agents/fund',
     '/api/v1/internal/notifications/../finance/apply',
     '/api/v1/internal/notifications/%2e%2e/finance',
   ]) {
@@ -132,19 +131,31 @@ test('identity, eligibility, credential and funding writes stay blocked', () => 
     'agents/me/transfer-quotes',
     'deposits',
     'withdrawals',
-    'internal/customers/1/funding-requests',
+    'internal/kyc/providers/proposals',
+    'internal/banking/credential-profiles/proposals',
+    'internal/a2/workforce/super-admin/recovery',
+    'internal/a2/workforce/bootstrap',
+    'internal/wallets',
   ])
     assert.equal(permittedRequest('POST', '/api/v1/' + path), false, path);
 });
 
-test('staff may only work support cases and change a customer status', () => {
-  assert.equal(permittedRequest('PATCH', `/api/v1/customers/${id}`), true);
-  assert.equal(permittedCustomerJourney('PATCH', `/api/v1/customers/${id}`), false);
-  const ticket = `/api/v1/internal/support/tickets/${id}`;
-  for (const action of ['assign', 'status', 'resolve', 'close', 'messages'])
-    assert.equal(permittedRequest('POST', `${ticket}/${action}`), true);
-  for (const path of [ticket, `${ticket}/delete`, '/api/v1/internal/support/tickets'])
-    assert.equal(permittedRequest('POST', path), false, path);
+test('staff can do their work on this computer, and none of it reaches the phone relay', () => {
+  for (const [method, path] of [
+    ['PATCH', `customers/${id}`],
+    ['POST', 'customers'],
+    ['POST', `customers/${id}/address`],
+    ['POST', 'internal/support/tickets'],
+    ['POST', `internal/support/tickets/${id}/assign`],
+    ['POST', 'internal/agents/applications'],
+    ['POST', 'internal/agents/classes'],
+    ['POST', 'internal/institutions'],
+    ['POST', 'internal/limit-assignments'],
+    ['POST', 'internal/a2/workforce/role-definitions/proposals'],
+  ]) {
+    assert.equal(permittedRequest(method, '/api/v1/' + path), true, path);
+    assert.equal(permittedCustomerJourney(method, '/api/v1/' + path), false, path);
+  }
 });
 
 test('recovery SMS is limited to its exact text and to Nigerian mobiles', () => {

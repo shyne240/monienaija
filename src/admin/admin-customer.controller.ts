@@ -41,6 +41,11 @@ import {
   financialOrUnavailable,
   WalletStatementService,
 } from './wallet-statement/wallet-statement.service';
+import {
+  completePhone,
+  ownsPhoneSql,
+  phoneSearchDigits,
+} from '../customer-registration/phone-search';
 
 interface AuthenticatedRequest {
   headers: Record<string, string | string[] | undefined>;
@@ -113,6 +118,20 @@ export class AdminCustomerController {
                 OR searched_contact.normalized_value ILIKE ${searchParameter})
           )`,
         );
+      }
+      const digits = phoneSearchDigits(query.search);
+      const phone = completePhone(query.search);
+      if (canViewContactMethods && digits) {
+        parameters.push(`%${digits}%`);
+        searchFields.push(
+          `EXISTS (SELECT 1 FROM customer_contact_methods typed_phone
+            WHERE typed_phone.customer_id = customer.id AND typed_phone.deleted_at IS NULL
+              AND typed_phone.type = 'PHONE'
+              AND regexp_replace(typed_phone.value, '[^0-9]', '', 'g') LIKE $${parameters.length})`,
+        );
+      } else if (phone) {
+        parameters.push(phone);
+        searchFields.push(ownsPhoneSql('customer.id', `$${parameters.length}`));
       }
       predicates.push(`(${searchFields.join(' OR ')})`);
     }

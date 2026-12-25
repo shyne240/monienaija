@@ -22,6 +22,7 @@ import type { KycEvidenceLifetimePolicyService } from './kyc-evidence-lifetime.s
 import { KycTierEvidenceReader } from './kyc-tier-evidence.reader';
 import { KycTierPolicyService } from './kyc-tier-policy.service';
 import { PremblyCredentialGovernanceService } from './prembly-credential-governance.service';
+import { completePhone, ownsPhoneSql } from '../customer-registration/phone-search';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WORKFORCE_TYPES = ['OPERATOR', 'PRIVILEGED'] as const;
@@ -215,8 +216,12 @@ export class KycWorkforceReviewService {
         const escaped = `%${search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
         params.push(escaped);
         const idx = params.length;
+        const phone = completePhone(search);
+        if (phone) params.push(phone);
         conditions.push(
-          `(c.reference ILIKE $${idx} ESCAPE '\\' OR p.display_name ILIKE $${idx} ESCAPE '\\' OR p.legal_name ILIKE $${idx} ESCAPE '\\')`,
+          `(c.reference ILIKE $${idx} ESCAPE '\\' OR p.display_name ILIKE $${idx} ESCAPE '\\' OR p.legal_name ILIKE $${idx} ESCAPE '\\'${
+            phone ? ` OR ${ownsPhoneSql('c.id', `$${params.length}`)}` : ''
+          })`,
         );
       }
     }

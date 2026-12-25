@@ -20,6 +20,7 @@ import type { AssigneeDescriptor } from './support-assignees.service';
 import { SupportAssigneeDirectoryService } from './support-assignees.service';
 import type { SupportTicket } from './support-ticket.entity';
 import type { SupportTicketMessage } from './support-ticket-message.entity';
+import { completePhone, ownsPhoneSql } from '../customer-registration/phone-search';
 
 // Raw SQL returns snake_case columns, not the entity property names.
 interface SupportTicketRow {
@@ -677,8 +678,14 @@ export class SupportService {
         const escaped = `%${search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
         const searchIdx = idx++;
         params.push(escaped);
+        const phone = completePhone(search);
+        const phoneIdx = phone ? idx++ : 0;
+        if (phone) params.push(phone);
         where.push(
-          `(reference ILIKE $${searchIdx} ESCAPE '\\' OR subject ILIKE $${searchIdx} ESCAPE '\\')`,
+          `(reference ILIKE $${searchIdx} ESCAPE '\\' OR subject ILIKE $${searchIdx} ESCAPE '\\'
+            OR EXISTS (SELECT 1 FROM customer_profiles named WHERE named.customer_id = support_tickets.customer_id AND named.is_active = TRUE AND named.deleted_at IS NULL AND (named.display_name ILIKE $${searchIdx} ESCAPE '\\' OR named.legal_name ILIKE $${searchIdx} ESCAPE '\\'))${
+              phone ? ` OR ${ownsPhoneSql('support_tickets.customer_id', `$${phoneIdx}`)}` : ''
+            })`,
         );
       }
     }

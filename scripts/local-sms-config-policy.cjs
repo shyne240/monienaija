@@ -35,10 +35,27 @@ const CUSTOMER_JOURNEYS = [
 ];
 const permittedCustomerJourney = (method, path) =>
   CUSTOMER_JOURNEYS.some(([verb, pattern]) => verb === method && pattern.test(path));
-// Staff answer and progress the support cases customers raise here.
-const STAFF_SUPPORT_POST = new RegExp(
-  `^/api/v1/internal/support/tickets/${UUID}/(assign|status|resolve|close|messages)$`,
+// The Admin Web answers only on this computer and works on test money, so staff can run their whole
+// day: agents, institutions, classes, limits, pricing, cases, roles and approvals. Each action
+// still needs its own permission, reason and second person where the application asks for one.
+// Real identity checks, provider passwords and owner recovery stay shut.
+const STAFF_WORK = new RegExp(
+  '^/api/v1/(?:' +
+    [
+      'internal/(?:agents|aggregators|admin/agents|admin/support|agent-affiliations|institutions|institution-enrolments)',
+      'internal/(?:customers|customer-classes|limits|limit-profiles|limit-assignments|limit-rules|product-governance)',
+      'internal/(?:compliance-cases|support|finance-operations|reconciliation|kyc/tier-policies)',
+      'internal/a2/workforce/(?:roles|role-definitions|approvals|dashboard|institution-assignments)',
+      'fees/calculate',
+    ].join('|') +
+    ')(?:/|$)',
 );
+const STAFF_CUSTOMER_RECORD = new RegExp(
+  `^/api/v1/customers(?:/registration/otp(?:/verify)?|/${UUID}/(?:profile|registration-profile|address|addresses|contact-method|contact-methods|identity-document|identity-documents|preferences)(?:/${UUID})?(?:/verify)?)?$`,
+);
+const permittedStaffWork = (method, path) =>
+  ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) &&
+  (STAFF_WORK.test(path) || STAFF_CUSTOMER_RECORD.test(path));
 
 function permittedRequest(method, rawUrl) {
   const path = rawUrl.split('?')[0];
@@ -53,7 +70,7 @@ function permittedRequest(method, rawUrl) {
     return true;
   if (method === 'POST' && /^\/api\/v1\/customers\/sessions(?:\/logout)?$/.test(path)) return true;
   if (permittedCustomerJourney(method, path)) return true;
-  if (method === 'POST' && STAFF_SUPPORT_POST.test(path)) return true;
+  if (permittedStaffWork(method, path)) return true;
   // Staff suspend and reactivate customers, including one who blocked their own account.
   if (method === 'PATCH' && new RegExp(`^/api/v1/customers/${UUID}$`).test(path)) return true;
   if (method === 'POST' && path === '/api/v1/internal/a2/workforce/local-admin-sessions')
