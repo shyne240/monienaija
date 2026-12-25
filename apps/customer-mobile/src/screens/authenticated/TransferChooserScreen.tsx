@@ -62,6 +62,25 @@ export function TransferChooserScreen({ navigation }: Props) {
           </View>
           <Feather name="chevron-right" size={20} color={theme.colors.neutral.slate} />
         </TouchableOpacity>
+
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Scheduled transfers"
+          testID="route-to-scheduled"
+          style={styles.routeCard}
+          onPress={() => navigation.navigate('ScheduledTransfers')}
+        >
+          <View style={[styles.routeIcon, styles.routeIconGreen]}>
+            <Feather name="calendar" size={22} color={theme.colors.neutral.white} />
+          </View>
+          <View style={styles.routeText}>
+            <Text style={styles.routeTitle}>Scheduled transfers</Text>
+            <Text style={styles.routeDescription}>
+              Send automatically on a day you choose, once, every week or every month.
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={20} color={theme.colors.neutral.slate} />
+        </TouchableOpacity>
       </View>
       <TabBar active="Transfer" />
     </SafeAreaView>

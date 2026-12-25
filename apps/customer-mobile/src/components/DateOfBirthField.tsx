@@ -119,6 +119,8 @@ interface DateOfBirthFieldProps {
   onChange: (value: string) => void;
   /** Other dates that have already happened, such as a statement period, use the same selector. */
   label?: string;
+  /** Choose a coming date, up to the end of next year, instead of a past one. */
+  coming?: boolean;
 }
 
 /** Date of birth chosen by scrolling day, month and year, so it can never be mistyped. */
@@ -126,15 +128,22 @@ export const DateOfBirthField: React.FC<DateOfBirthFieldProps> = ({
   value,
   onChange,
   label = 'Date of birth',
+  coming = false,
 }) => {
-  const today = useMemo<Parts>(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+  const now = useMemo<Parts>(() => {
+    const date = new Date();
+    return { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() };
   }, []);
+  /** The latest date that can be chosen. */
+  const today = useMemo<Parts>(
+    () => (coming ? { year: now.year + 1, month: 12, day: 31 } : now),
+    [coming, now],
+  );
   const chosen = parse(value);
   const [draft, setDraft] = useState<Parts | null>(null);
 
-  const open = () => setDraft(chosen ?? { year: today.year - STARTING_AGE, month: 1, day: 1 });
+  const open = () =>
+    setDraft(chosen ?? (coming ? now : { year: now.year - STARTING_AGE, month: 1, day: 1 }));
   const close = () => setDraft(null);
   const update = (change: Partial<Parts>) =>
     setDraft((current) => (current ? clamp({ ...current, ...change }, today) : current));
@@ -165,8 +174,12 @@ export const DateOfBirthField: React.FC<DateOfBirthFieldProps> = ({
     [lastMonth],
   );
   const years = useMemo(
-    () => range(EARLIEST_YEAR, today.year).map((year) => ({ value: year, label: String(year) })),
-    [today.year],
+    () =>
+      range(coming ? now.year : EARLIEST_YEAR, today.year).map((year) => ({
+        value: year,
+        label: String(year),
+      })),
+    [coming, now.year, today.year],
   );
 
   return (

@@ -103,6 +103,8 @@ const CUSTOMER_JOURNEYS: ReadonlyArray<readonly [method: string, path: RegExp]> 
     ['POST', 'me/password'],
     ['PATCH', 'me/profile'],
     ['POST', 'me/block'],
+    ['POST', 'me/scheduled-transfers'],
+    ['POST', 'me/scheduled-transfers/:id/cancel'],
     ['POST', 'me/sessions/revoke-others'],
     ['PATCH', ':id/preferences'],
     ['POST', 'credential-recovery/challenges'],

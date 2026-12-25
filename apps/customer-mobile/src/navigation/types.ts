@@ -24,6 +24,9 @@ export type RootStackParamList = {
   SendMoney: { identifier?: string; amountMinor?: string; note?: string } | undefined;
   /** The customer's own QR code, and a request that adds an amount and a reason. */
   ReceiveMoney: undefined;
+  /** Transfers made automatically on chosen days. */
+  ScheduledTransfers: undefined;
+  NewScheduledTransfer: undefined;
   /** Camera scanner for MonieNaija codes. */
   ScanCode: undefined;
   /** Account statement as a PDF. */

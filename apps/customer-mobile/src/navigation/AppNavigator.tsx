@@ -33,6 +33,8 @@ import { AddMoneyScreen } from '../screens/authenticated/AddMoneyScreen';
 import { TransferStatusScreen } from '../screens/authenticated/TransferStatusScreen';
 import { BankWithdrawalScreen } from '../screens/authenticated/BankWithdrawalScreen';
 import { SavedBeneficiariesScreen } from '../screens/authenticated/SavedBeneficiariesScreen';
+import { NewScheduledTransferScreen } from '../screens/authenticated/NewScheduledTransferScreen';
+import { ScheduledTransfersScreen } from '../screens/authenticated/ScheduledTransfersScreen';
 import { ReceiveMoneyScreen } from '../screens/authenticated/ReceiveMoneyScreen';
 import { ScanCodeScreen } from '../screens/authenticated/ScanCodeScreen';
 import { SecurityScreen } from '../screens/authenticated/SecurityScreen';
@@ -181,6 +183,16 @@ export const AppNavigator: React.FC = () => {
             name="TransferStatus"
             component={TransferStatusScreen}
             options={{ title: 'Transfer status' }}
+          />
+          <Stack.Screen
+            name="ScheduledTransfers"
+            component={ScheduledTransfersScreen}
+            options={{ title: 'Scheduled transfers' }}
+          />
+          <Stack.Screen
+            name="NewScheduledTransfer"
+            component={NewScheduledTransferScreen}
+            options={{ title: 'New schedule' }}
           />
           <Stack.Screen
             name="ReceiveMoney"
