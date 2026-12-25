@@ -122,11 +122,8 @@ export class AuthorizationCatalogueRuntimeService {
     return { recognized: true, allowed };
   }
 
-  /**
-   * Of `roleKeys`, the active, writable roles made by the owner (not seeded with the system) that
-   * each hold every function with one of `allowedAccessTypes`. A built-in role is never returned.
-   */
-  async ownRoleKeysHolding(
+  /** Of `roleKeys`, the active, writable roles that each hold every function with an allowed access. */
+  async roleKeysHolding(
     roleKeys: readonly string[],
     functionCodes: readonly string[],
     allowedAccessTypes: readonly RoleFunctionAccessType[],
@@ -137,7 +134,6 @@ export class AuthorizationCatalogueRuntimeService {
         roleKey: In([...new Set(roleKeys)]),
         isActive: true,
         readOnly: false,
-        isSystemSeeded: false,
       } as never,
     });
     if (roles.length === 0) return [];

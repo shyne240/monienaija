@@ -64,7 +64,10 @@ export class CommissionOperatorService {
         resourceType: action.resourceType,
         action: 'commission-agent-options',
         allowedPrincipalTypes: ['OPERATOR', 'PRIVILEGED'],
-        requiredRoles: action.initiatingRoles,
+        requiredAnyRole: [
+          ...action.initiatingRoles,
+          ...(await this.approvals.tickedMakerRoles(action.action, p.roles)),
+        ],
         requiredFunctions: action.initiatingFunctionCodes,
         minimumAssurance: action.minimumAssurance,
         customerAccess: 'NONE',

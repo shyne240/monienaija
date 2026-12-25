@@ -9,7 +9,7 @@ import {
   formatSignedMoney,
   groupedDecimal,
   lagosDateTime,
-  LAGOS_TIME_ZONE,
+  readableDate,
   statementReference,
 } from './wallet-statement.format';
 import { TRANSACTION_TYPE_NOT_RECORDED } from './wallet-statement-transaction-type';
@@ -76,12 +76,12 @@ export const PAGE = { width: 595.28, height: 841.89 } as const;
  * hold its two lines, and a grown row still moves to the next page whole.
  */
 const COLUMNS = [
-  { key: 'date', label: 'Date (Lagos)', width: 84, align: 'left' as const },
-  { key: 'reference', label: 'Reference', width: 78, align: 'left' as const },
+  { key: 'date', label: 'Date', width: 96, align: 'left' as const },
+  { key: 'reference', label: 'Reference', width: 66, align: 'left' as const },
   { key: 'type', label: 'Type', width: 76, align: 'left' as const },
   { key: 'description', label: 'Description', width: 85, align: 'left' as const },
-  { key: 'debit', label: 'Debit', width: 62, align: 'right' as const },
-  { key: 'credit', label: 'Credit', width: 62, align: 'right' as const },
+  { key: 'debit', label: 'Money out', width: 62, align: 'right' as const },
+  { key: 'credit', label: 'Money in', width: 62, align: 'right' as const },
   { key: 'balance', label: 'Balance', width: 64.28, align: 'right' as const },
 ] as const;
 
@@ -98,8 +98,8 @@ export interface StatementAssets {
  */
 export function defaultStatementAssets(): StatementAssets {
   const candidates = [
-    join(process.cwd(), 'apps/admin-web/public/favicon.png'),
-    join(__dirname, '../../../../apps/admin-web/public/favicon.png'),
+    join(process.cwd(), 'apps/admin-web/public/one/monienaija-wordmark.png'),
+    join(__dirname, '../../../../apps/admin-web/public/one/monienaija-wordmark.png'),
   ];
   const logoPath = candidates.find((candidate) => existsSync(candidate));
   return {
@@ -278,6 +278,12 @@ export function wrapText(
   return lines;
 }
 
+function walletLine(header: WalletStatementDocument['header']): string {
+  const status = header.walletStatus.toLowerCase().replace(/_/g, ' ');
+  const currency = header.currency === 'NGN' ? 'Naira' : header.currency;
+  return `${currency} account · ${status.charAt(0).toUpperCase()}${status.slice(1)}`;
+}
+
 export interface RenderedStatement {
   readonly pdf: Buffer;
   readonly pageCount: number;
@@ -343,23 +349,26 @@ async function layout(
   const drawHeader = () => {
     pages += 1;
     const top = STYLE.margin;
+    let branded = false;
     if (logo) {
       try {
-        doc.image(logo, left, top, { fit: [44, 44] });
+        doc.image(logo, left, top - 2, { fit: [150, 27] });
+        branded = true;
       } catch {
-        // A corrupt mark must not cost the operator the document; the header text still brands it.
+        // A corrupt mark must not cost the customer the document; the name in text brands it instead.
       }
     }
-    doc
-      .font('bold')
-      .fontSize(STYLE.titleSize)
-      .fillColor(STYLE.accent)
-      .text('MonieNaija', left + 56, top + 2, { lineBreak: false });
+    if (!branded)
+      doc
+        .font('bold')
+        .fontSize(STYLE.titleSize)
+        .fillColor(STYLE.accent)
+        .text('MonieNaija', left, top + 2, { lineBreak: false });
     doc
       .font('body')
       .fontSize(STYLE.smallSize)
       .fillColor(STYLE.muted)
-      .text('Customer wallet statement', left + 56, top + 24, { lineBreak: false });
+      .text('Account statement', left, top + 33, { lineBreak: false });
     doc
       .font('bold')
       .fontSize(STYLE.smallSize)
@@ -373,16 +382,11 @@ async function layout(
       .font('body')
       .fontSize(STYLE.smallSize)
       .fillColor(STYLE.muted)
-      .text(
-        `${statement.header.currency} wallet · ${statement.header.walletStatus}`,
-        left,
-        top + 24,
-        {
-          width: contentWidth,
-          align: 'right',
-          lineBreak: false,
-        },
-      );
+      .text(walletLine(statement.header), left, top + 24, {
+        width: contentWidth,
+        align: 'right',
+        lineBreak: false,
+      });
     doc
       .moveTo(left, top + 52)
       .lineTo(left + contentWidth, top + 52)
@@ -396,8 +400,8 @@ async function layout(
       .fontSize(STYLE.smallSize)
       .fillColor(STYLE.muted)
       .text(
-        `Period ${statement.header.periodFrom} to ${statement.header.periodTo} (${LAGOS_TIME_ZONE}) · ` +
-          `Generated ${lagosDateTime(statement.header.generatedAt)} (Lagos)`,
+        `From ${readableDate(statement.header.periodFrom)} to ${readableDate(statement.header.periodTo)} · ` +
+          `Made on ${readableDate(lagosDateTime(statement.header.generatedAt))}`,
         left,
         top + 62,
         { width: contentWidth, lineBreak: false },
@@ -411,8 +415,8 @@ async function layout(
       .fontSize(STYLE.smallSize)
       .fillColor(STYLE.muted)
       .text(
-        `MonieNaija · statement ${statementReference(statement.header.statementId)} · ` +
-          'figures derive from posted ledger entries only',
+        `MonieNaija · Statement ${statementReference(statement.header.statementId)} · ` +
+          'Need help? 08125100174 or support@monienaija.com.ng',
         left,
         PAGE.height - STYLE.margin - 20,
         { width: contentWidth - 90, lineBreak: false },
@@ -445,22 +449,7 @@ async function layout(
   if (firstPage) {
     firstPage = false;
     doc.font('bold').fontSize(11).fillColor(STYLE.ink).text(statement.header.customerName, left, y);
-    /*
-     * The wallet's own verified number, directly under the account holder it belongs to. This is the
-     * line a support agent or the customer reads back, so it is the full number — never a fragment of
-     * the wallet id — and it says so plainly when the record holds none.
-     */
-    doc
-      .font('body')
-      .fontSize(STYLE.smallSize)
-      .fillColor(STYLE.ink)
-      .text(walletNumberLine(statement.header.walletNumber), left, y + 15);
-    doc
-      .font('body')
-      .fontSize(STYLE.smallSize)
-      .fillColor(STYLE.muted)
-      .text(`${statement.header.currency} wallet · ${statement.header.walletStatus}`, left, y + 28);
-    y += 48;
+    y += 24;
 
     const cards: Array<[string, string]> = [
       [
@@ -493,21 +482,6 @@ async function layout(
         });
     });
     y += 56;
-
-    doc
-      .font('body')
-      .fontSize(STYLE.smallSize)
-      .fillColor(STYLE.muted)
-      .text(
-        `Ledger-derived balance at generation: ${moneyOrUnavailable(
-          statement.balances.currentMinor,
-          statement.header.currency,
-        )}. Figures are taken from posted ledger entries only; they are not estimates.`,
-        left,
-        y,
-        { width: contentWidth },
-      );
-    y += 24;
   }
 
   // ── Activity table ────────────────────────────────────────────────────────────────────────────
@@ -535,8 +509,8 @@ async function layout(
       .fillColor(STYLE.muted)
       .text(
         statement.balances.openingMinor === null
-          ? 'No posted wallet activity in this period. Balances are unavailable for this wallet.'
-          : 'No posted wallet activity in this period.',
+          ? 'No transactions in this period. Balances are unavailable for this account.'
+          : 'No transactions in this period.',
         left + 3,
         y + 6,
       );
@@ -551,7 +525,7 @@ async function layout(
 
   for (const [index, row] of statement.rows.entries()) {
     const cells: Record<(typeof COLUMNS)[number]['key'], string> = {
-      date: lagosDateTime(row.postedAt),
+      date: readableDate(lagosDateTime(row.postedAt)),
       // A journal without a business reference prints an explicit marker; the journal id is never
       // printed as a substitute.
       reference: row.reference?.trim() ? row.reference.trim() : '—',
@@ -649,22 +623,6 @@ async function layout(
   }
 
   if (statement.rows.length > 0) {
-    /*
-     * One sentence under the table, so a reader knows what the Type column is and what
-     * "Type not recorded." means without a key: it is what the posting operation recorded, not an
-     * interpretation of the narration.
-     */
-    doc.font('body').fontSize(6.5).fillColor(STYLE.muted);
-    const note =
-      'Type is the transaction type recorded by the operation that posted each entry. Where no ' +
-      'operation recorded a type, the entry reads "Type not recorded."; it is never inferred from ' +
-      'the narration, the reference or the direction.';
-    const noteHeight = doc.heightOfString(note, { width: contentWidth });
-    if (y + noteHeight + 12 > bottom) y = newPage();
-    else y += 8;
-    doc.text(note, left, y, { width: contentWidth });
-    y += noteHeight + 6;
-
     if (y + 20 > bottom) y = newPage();
     doc
       .moveTo(left, y + 2)
@@ -696,10 +654,10 @@ async function layout(
  * "Unavailable" — never `0`, and never an empty cell that reads as zero.
  */
 export function moneyOrUnavailable(minor: string | null, currency: string): string {
-  return minor === null ? 'Unavailable' : formatMoney(minor, currency);
+  return minor === null ? 'Unavailable' : formatMoney(minor, currency).replace('NGN ', '₦');
 }
 
 /** Signed rendering used by the on-screen preview, so screen and document use one rule set. */
 export function signedOrUnavailable(minor: string | null, currency: string): string {
-  return minor === null ? 'Unavailable' : formatSignedMoney(minor, currency);
+  return minor === null ? 'Unavailable' : formatSignedMoney(minor, currency).replace('NGN ', '₦');
 }

@@ -18,7 +18,7 @@ import {
   CUSTOMER_CLASS_TIER_DEFAULTS_ACTION,
   GOVERNED_ACTIONS,
   governedAction,
-  ownRolesMayInitiate,
+  functionMayInitiate,
 } from './governed-action.registry';
 import { isProtectedAuthorityAction } from './protected-authority.actions';
 import { ProtectedAuthorityService } from './protected-authority.service';
@@ -79,11 +79,21 @@ export class PrivilegedActionApprovalService {
     return evaluation.recognized ? evaluation.allowed : true;
   }
 
-  /** The requester's own (owner-made) roles that let them start this change; often none. */
-  async ownMakerRoles(action: string, roleKeys: readonly string[]): Promise<readonly string[]> {
+  /** The requester's roles, beyond the named maker roles, whose ticked box lets them start this. */
+  async tickedMakerRoles(action: string, roleKeys: readonly string[]): Promise<readonly string[]> {
     const definition = governedAction(action);
-    if (!this.catalogueRuntime || !definition || !ownRolesMayInitiate(action)) return [];
-    return this.catalogueRuntime.ownRoleKeysHolding(roleKeys, definition.initiatingFunctionCodes, [
+    if (!definition || !functionMayInitiate(action)) return [];
+    const holding = await this.rolesThatMayStart(definition.initiatingFunctionCodes, roleKeys);
+    return holding.filter((role) => !definition.initiatingRoles.includes(role));
+  }
+
+  /** Of `roleKeys`, those granted every function to start or carry out, not merely see or approve. */
+  async rolesThatMayStart(
+    functionCodes: readonly string[],
+    roleKeys: readonly string[],
+  ): Promise<readonly string[]> {
+    if (!this.catalogueRuntime) return [];
+    return this.catalogueRuntime.roleKeysHolding(roleKeys, functionCodes, [
       RoleFunctionAccessType.INITIATE,
       RoleFunctionAccessType.EXECUTE,
     ]);
@@ -313,8 +323,8 @@ export class PrivilegedActionApprovalService {
     if (registeredAction && command.resource.type !== registeredAction.resourceType) {
       return { approved: false, reason: 'RESOURCE_TYPE_MISMATCH' };
     }
-    const ownRoles = registeredAction
-      ? await this.ownMakerRoles(registeredAction.action, command.principal.roles)
+    const tickedRoles = registeredAction
+      ? await this.tickedMakerRoles(registeredAction.action, command.principal.roles)
       : [];
     const policy = registeredAction
       ? {
@@ -326,9 +336,9 @@ export class PrivilegedActionApprovalService {
           // `requiredRoles` is evaluated all-of, so they are recorded as `requiredAnyRole`.
           // Recording them as `requiredRoles` made every multi-role action impossible to request:
           // a COMPLIANCE maker was refused because it did not also hold SUPER_ADMIN.
-          requiredAnyRole: [...registeredAction.initiatingRoles, ...ownRoles],
-          // The caller names the built-in maker role, which an owner-made role never is.
-          ...(ownRoles.length > 0 ? { requiredRoles: [] } : {}),
+          requiredAnyRole: [...registeredAction.initiatingRoles, ...tickedRoles],
+          // The caller names the built-in maker role, which a role allowed by its ticked box need not be.
+          ...(tickedRoles.length > 0 ? { requiredRoles: [] } : {}),
           requiredFunctions: registeredAction.initiatingFunctionCodes,
           minimumAssurance: registeredAction.minimumAssurance,
         }

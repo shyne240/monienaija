@@ -177,6 +177,22 @@ export function statementNarration(journal: {
  * belongs. A customer-facing document prints a short reference that an operator can quote on a call
  * and that still resolves to exactly one audit row, instead of a raw internal identifier.
  */
+/** `2026-12-25 06:35` becomes `25 Dec 2026, 06:35`; a plain day becomes `25 Dec 2026`. */
+export function readableDate(stamp: string): string {
+  const [day = '', time] = stamp.split(' ');
+  const [year, month, date] = day.split('-');
+  const name = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(month) - 1];
+  if (!name || !date) return stamp;
+  return `${Number(date)} ${name} ${year}${time ? `, ${time}` : ''}`;
+}
+
+/** Older records were given a very long reference; its first part is enough to find the record. */
+export function shortReference(reference: string | null): string | null {
+  const long = /^((?:[A-Z]{2,5}-)?[0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const match = long.exec(reference?.trim() ?? '');
+  return match ? match[1]!.toUpperCase() : reference;
+}
+
 export function statementReference(statementId: string): string {
   const compact = String(statementId ?? '').replace(/-/g, '');
   if (!/^[0-9a-f]{32}$/i.test(compact)) return 'STMT-UNKNOWN';

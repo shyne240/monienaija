@@ -148,17 +148,32 @@ export const COMMERCIAL_RULE_ACTIONS: Readonly<Record<string, GovernedActionDefi
 };
 
 /**
- * Changes a role made by the owner may start when that role holds the function, as the owner decided
- * on 25 Dec 2026. Only the maker side opens: the checker stays FINANCE_CONTROLLER, a second person,
- * with MFA. Every other governed action keeps its named maker roles.
+ * Changes that any role may start once its box is ticked, as the owner decided on 25 Dec 2026: the
+ * function grant decides, not the name of the role. Only the maker side opens. The checker stays
+ * FINANCE_CONTROLLER, a second person, with MFA, and a role holding only APPROVE still cannot start.
+ *
+ * Left on their named roles: actions with no tickable function of their own, role administration,
+ * and identity and payment provider set-up, which is on hold until those agreements are finished.
  */
-const OPEN_TO_OWN_ROLES: ReadonlySet<string> = new Set([
+const OPEN_BY_FUNCTION: ReadonlySet<string> = new Set([
   'FEE_RULE_CREATE',
   'FEE_RULE_MODIFY',
+  'COMMISSION_RULE_CREATE',
+  'COMMISSION_RULE_MODIFY',
+  'REWARD_RULE_CREATE',
+  'REWARD_RULE_MODIFY',
+  'PRODUCT_MODIFY',
+  'PRODUCT_GOVERNANCE',
   'LIMIT_RULE_CREATE',
   'LIMIT_RULE_UPDATE',
+  'AGENT_FUND',
+  'AGENT_DEFUND',
+  'INSTITUTION_AGENT_AFFILIATION_CHANGE',
+  'FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE',
+  'WALLET_INSTITUTION_ATTRIBUTION',
+  'CUSTOMER_INSTITUTION_ENROLMENT_CHANGE',
 ]);
-export const ownRolesMayInitiate = (action: string): boolean => OPEN_TO_OWN_ROLES.has(action);
+export const functionMayInitiate = (action: string): boolean => OPEN_BY_FUNCTION.has(action);
 
 /**
  * Ledger journal reversal (V1-ADMIN-ROLE-AND-FUNCTION-MODEL-01 §8/§10: registered governed

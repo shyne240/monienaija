@@ -8,7 +8,12 @@ import { DataSource } from 'typeorm';
 
 import { LedgerService } from '../../ledger/ledger.service';
 import { LedgerNormalBalance } from '../../ledger/ledger.enums';
-import { formatMoney, minorUnitsToDecimal, statementNarration } from './wallet-statement.format';
+import {
+  formatMoney,
+  minorUnitsToDecimal,
+  statementNarration,
+  shortReference,
+} from './wallet-statement.format';
 import {
   recordedTransactionTypes,
   transactionTypeLabel,
@@ -292,7 +297,7 @@ export class WalletStatementService {
           : (recordedTypes.get(line.journal_id) ?? null);
       rows.push({
         postedAt: line.posted_at.toISOString(),
-        reference: details.get(line.journal_id)?.reference ?? line.reference,
+        reference: shortReference(details.get(line.journal_id)?.reference ?? line.reference),
         description:
           details.get(line.journal_id)?.description ??
           statementNarration({

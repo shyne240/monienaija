@@ -766,7 +766,7 @@ describe('P0-A commercial rule maker-checker governance — real PostgreSQL + re
     expect(auditorApprove.status).toBe(403);
   });
 
-  it('lets an owner-made role start a fee or limit change only while its box is ticked, and never approve one', async () => {
+  it('lets any role start a change only while its box is ticked, and never approve one', async () => {
     await app.get(AuthorizationCatalogueSeedService).reseed();
     const makeRole = async (roleKey: string, codes: string[], accessType = 'EXECUTE') => {
       const [role] = await dataSource.query(
@@ -810,13 +810,38 @@ describe('P0-A commercial rule maker-checker governance — real PostgreSQL + re
     const controller = await provisionRole('FINANCE_CONTROLLER');
     expect((await approve(controller.token)).body).toMatchObject({ approved: true });
 
-    // Limits open the same way; commissions were not asked for and keep their built-in maker.
+    // The ticked box decides for every such change, and only for the boxes that are ticked.
     const makers = app.get(PrivilegedActionApprovalService);
     const own = ['PRICING_OFFICER'];
-    for (const action of ['LIMIT_RULE_CREATE', 'LIMIT_RULE_UPDATE'])
-      expect(await makers.ownMakerRoles(action, own)).toEqual(own);
-    expect(await makers.ownMakerRoles('COMMISSION_RULE_CREATE', own)).toEqual([]);
-    expect(await makers.ownMakerRoles('LIMIT_RULE_CREATE', ['PRICING_READER'])).toEqual([]);
+    for (const action of ['LIMIT_RULE_CREATE', 'LIMIT_RULE_UPDATE', 'COMMISSION_RULE_CREATE'])
+      expect(await makers.tickedMakerRoles(action, own)).toEqual(own);
+    for (const action of ['REWARD_RULE_CREATE', 'AGENT_FUND', 'PRODUCT_MODIFY'])
+      expect(await makers.tickedMakerRoles(action, own)).toEqual([]);
+    expect(await makers.tickedMakerRoles('LIMIT_RULE_CREATE', ['PRICING_READER'])).toEqual([]);
+    // Holding a function to approve it is not a licence to start it.
+    expect(await makers.tickedMakerRoles('FEE_RULE_CREATE', ['FINANCE_CONTROLLER'])).toEqual([]);
+
+    // A built-in role works the same way: nothing before the tick, everything after it.
+    const owner = await provisionRole('SUPER_ADMIN');
+    const before = await api
+      .post(FEE_PATH)
+      .set(auth(owner.token))
+      .send(feeCreateBody('Owner before the tick'));
+    expect(before.status).toBe(403);
+    await dataSource.query(
+      `INSERT INTO authorization_role_functions(role_id,function_code,access_type)
+       SELECT id,'fee_rule.create','EXECUTE' FROM authorization_roles WHERE role_key='SUPER_ADMIN'`,
+    );
+    const ticked = await api
+      .post(FEE_PATH)
+      .set(auth(owner.token))
+      .send({ ...feeCreateBody('Owner after the tick'), productCode: 'CASH_OUT' });
+    expect(ticked.status).toBe(201);
+    const ownApproval = await api
+      .post(`${APPROVE_PATH}/${ticked.body.approvalId}/approve`)
+      .set(auth(owner.token))
+      .send({});
+    expect(ownApproval.body.approved ?? false).toBe(false);
 
     // No box, no change.
     const refused = await api

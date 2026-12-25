@@ -1234,12 +1234,18 @@ describe('V1-COMMERCIAL-IMPLEMENTATION-02 Commission runtime wiring (real PG)', 
       priority: 5,
       effectiveFrom: new Date(Date.now() - 86400000),
     });
-    await seedFeeRule({
-      productCode: 'CASH_TO_WALLET',
-      flatFeeMinor: '200',
-      priority: 5,
-      effectiveFrom: new Date(Date.now() - 86399000),
-    });
+    // The pricing service refuses a second fee of the same rank, so this one is written directly.
+    const cols = (
+      await dataSource.query(
+        `SELECT string_agg(quote_ident(column_name), ',') AS list FROM information_schema.columns
+          WHERE table_name='fee_rules' AND column_name NOT IN ('id','flat_fee_minor','effective_from')`,
+      )
+    )[0].list;
+    await dataSource.query(
+      `INSERT INTO fee_rules(id,flat_fee_minor,effective_from,${cols})
+       SELECT gen_random_uuid(),200,effective_from + interval '1 second',${cols} FROM fee_rules
+        WHERE product_code='CASH_TO_WALLET'`,
+    );
     const { agent, wallet: agentWallet } = bundle;
     await fundAgent(agentWallet.ledgerAccountId, '500000');
     const phone = newPhone();

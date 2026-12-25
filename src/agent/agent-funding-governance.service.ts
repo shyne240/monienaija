@@ -71,8 +71,13 @@ export class AgentFundingGovernanceService {
       'AGENT',
       ['OPERATOR', 'PRIVILEGED'],
     );
-    if (!principal.roles.includes('AGENT_NETWORK_MANAGER') || principal.assuranceLevel !== 'MFA')
-      throw new ForbiddenException('Funding initiation requires AGENT_NETWORK_MANAGER with MFA');
+    const mayStart =
+      principal.roles.includes('AGENT_NETWORK_MANAGER') ||
+      (await this.approvals.tickedMakerRoles(definition.action, principal.roles)).length > 0;
+    if (!mayStart || principal.assuranceLevel !== 'MFA')
+      throw new ForbiddenException(
+        'Funding initiation requires a role that may start it, with MFA',
+      );
     return this.dataSource.transaction(async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
         `agent-funding-request:${principal.principalId}:${input.agentId}:${direction}:${input.idempotencyKey.trim()}`,
@@ -157,12 +162,13 @@ export class AgentFundingGovernanceService {
       (key && key.length > 255)
     )
       throw new BadRequestException('Valid Agent ID and instruction key required');
-    if (
-      principal.assuranceLevel !== 'MFA' ||
-      !principal.roles.some((role) =>
+    const entitled =
+      principal.roles.some((role) =>
         ['AGENT_NETWORK_MANAGER', 'FINANCE_CONTROLLER'].includes(role),
-      )
-    )
+      ) ||
+      (await this.approvals.tickedMakerRoles('AGENT_FUND', principal.roles)).length > 0 ||
+      (await this.approvals.tickedMakerRoles('AGENT_DEFUND', principal.roles)).length > 0;
+    if (principal.assuranceLevel !== 'MFA' || !entitled)
       throw new ForbiddenException(
         'Funding request access requires an entitled maker/checker with MFA',
       );

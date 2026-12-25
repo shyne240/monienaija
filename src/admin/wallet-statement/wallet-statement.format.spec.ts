@@ -100,7 +100,7 @@ describe('Wallet statement formatting', () => {
     });
 
     test('a genuine zero balance still prints as zero', () => {
-      expect(moneyOrUnavailable('0', 'NGN')).toBe('NGN 0.00');
+      expect(moneyOrUnavailable('0', 'NGN')).toBe('₦0.00');
       expect(financialOrUnavailable('0', 'NGN')).toBe('NGN 0.00');
     });
 
@@ -110,7 +110,7 @@ describe('Wallet statement formatting', () => {
      * panel mixed grouped row amounts with an ungrouped running balance.
      */
     test('the preview spells a figure exactly as the document does', () => {
-      expect(financialOrUnavailable('250900', 'NGN')).toBe('NGN 2,509.00');
+      expect(financialOrUnavailable('250900', 'NGN')).toBe('₦2,509.00');
       expect(financialOrUnavailable('250900', 'NGN')).toBe(moneyOrUnavailable('250900', 'NGN'));
       expect(financialOrUnavailable('453269', 'NGN')).toBe('NGN 4,532.69');
       // A negative balance keeps the document's sign placement, not a second convention.

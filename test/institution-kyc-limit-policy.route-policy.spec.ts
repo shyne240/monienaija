@@ -23,7 +23,8 @@ describe('institutional KYC tier-limit policy route authorization', () => {
   });
 
   it.each([
-    ['POST', `${policyBase}/proposals`, 'FINANCE_PREPARER'],
+    // Any role with the box ticked may propose; the service checks which role that is.
+    ['POST', `${policyBase}/proposals`, undefined],
     ['POST', `${policyBase}/proposals/${proposalId}/approve`, 'FINANCE_CONTROLLER'],
     ['POST', `${policyBase}/proposals/${proposalId}/reject`, 'FINANCE_CONTROLLER'],
   ])('%s %s requires limit.modify, %s, and MFA', (method, url, role) => {
@@ -33,7 +34,7 @@ describe('institutional KYC tier-limit policy route authorization', () => {
     expect(resolution.authenticationMode).toBe('WORKFORCE_SESSION');
     expect(resolution.resourceType).toBe('institution-kyc-tier-limit-policy');
     expect(resolution.policy?.requiredFunctions).toEqual(['limit.modify']);
-    expect(resolution.policy?.requiredRoles).toEqual([role]);
+    expect(resolution.policy?.requiredRoles).toEqual(role ? [role] : undefined);
     expect(resolution.policy?.minimumAssurance).toBe('MFA');
   });
 

@@ -1,3 +1,4 @@
+import { PrivilegedActionApprovalService } from '../authorization/privileged-action-approval.service';
 import { forwardRef, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -66,13 +67,20 @@ import { LIMIT_POLICY_CLOCK, systemLimitPolicyClock } from './limit-policy-clock
     LimitProfileResolverService,
     {
       provide: InstitutionKycLimitPolicyService,
-      inject: [DataSource, AuthorizationService, ProtectedAuthorityService, ConfigService],
+      inject: [
+        DataSource,
+        AuthorizationService,
+        ProtectedAuthorityService,
+        ConfigService,
+        PrivilegedActionApprovalService,
+      ],
       useFactory: (
         db: DataSource,
         auth: AuthorizationService,
         protectedAuthority: ProtectedAuthorityService,
         config: ConfigService<Environment, true>,
-      ) => new InstitutionKycLimitPolicyService(db, auth, protectedAuthority, config),
+        approvals: PrivilegedActionApprovalService,
+      ) => new InstitutionKycLimitPolicyService(db, auth, protectedAuthority, config, approvals),
     },
     LimitEnforcementService,
     LimitDiagnosticsService,

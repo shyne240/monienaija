@@ -13,6 +13,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { Environment } from '../config/environment';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import type { AuthorizationService } from '../authorization/authorization.service';
+import type { PrivilegedActionApprovalService } from '../authorization/privileged-action-approval.service';
 import type { ProtectedAuthorityService } from '../authorization/protected-authority.service';
 import { canonical } from '../authorization/workforce-crypto';
 
@@ -100,6 +101,7 @@ export class InstitutionKycLimitPolicyService {
     private readonly auth: AuthorizationService,
     private readonly protectedAuthority: ProtectedAuthorityService,
     config: ConfigService<Environment, true>,
+    private readonly approvals?: PrivilegedActionApprovalService,
   ) {
     this.enforcementActivationEnabled = config.get('KYC_TIER_LIMIT_ENFORCEMENT_ENABLED', {
       infer: true,
@@ -127,8 +129,15 @@ export class InstitutionKycLimitPolicyService {
     )
       throw new ForbiddenException('Institutional KYC limit policy access denied');
     const functionCode = mode === 'view' ? 'limit.view' : 'limit.modify';
-    const role =
-      mode === 'propose' ? 'FINANCE_PREPARER' : mode === 'approve' ? 'FINANCE_CONTROLLER' : null;
+    const roles =
+      mode === 'propose'
+        ? [
+            'FINANCE_PREPARER',
+            ...((await this.approvals?.rolesThatMayStart([functionCode], principal.roles)) ?? []),
+          ]
+        : mode === 'approve'
+          ? ['FINANCE_CONTROLLER']
+          : null;
     const decision = await this.auth.authorize(
       principal,
       {
@@ -136,7 +145,7 @@ export class InstitutionKycLimitPolicyService {
         action: `institution.kyc-limit-policy.${mode}`,
         allowedPrincipalTypes: ['OPERATOR', 'PRIVILEGED'],
         requiredFunctions: [functionCode],
-        ...(role ? { requiredRoles: [role] } : {}),
+        ...(roles ? { requiredAnyRole: roles } : {}),
         ...(mode === 'view' ? {} : { minimumAssurance: 'MFA' as const }),
         customerAccess: 'NONE',
       },

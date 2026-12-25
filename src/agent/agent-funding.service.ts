@@ -197,6 +197,7 @@ interface FundingExecutionApproval {
   approvalFingerprint: string;
   expectedRequestHash: string;
   makerPrincipalId: string;
+  makerRole: string;
 }
 
 function databaseRows<T>(result: unknown): T[] {
@@ -249,7 +250,7 @@ export class AgentFundingService {
   ): Promise<AgentFundingRequestView> {
     const payload = this.normalizeFundingPayload(input, direction);
     const principal = input.principal;
-    this.assertMakerPrincipal(principal, direction);
+    const makerRole = await this.assertMakerPrincipal(principal, direction);
     await this.validateFundingTarget(payload, direction);
 
     const requestHash = this.computeRequestHash({ direction, ...payload });
@@ -338,7 +339,7 @@ export class AgentFundingService {
            maker_type
          ) VALUES (
            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, $16,
-           'AGENT_NETWORK_MANAGER', $17
+           $18, $17
          ) RETURNING id`,
           [
             id,
@@ -358,6 +359,7 @@ export class AgentFundingService {
             approval.id,
             principal.principalId,
             principal.type,
+            makerRole,
           ],
         ),
       );
@@ -379,7 +381,7 @@ export class AgentFundingService {
           approvalFingerprint,
           approvalId: approval.id,
           makerPrincipalId: principal.principalId,
-          makerRole: 'AGENT_NETWORK_MANAGER',
+          makerRole,
         },
       });
       return id;
@@ -420,16 +422,20 @@ export class AgentFundingService {
     if (
       !principal?.principalId ||
       principal.assuranceLevel !== 'MFA' ||
-      principal.roles.includes('SUPER_ADMIN') ||
-      !principal.roles.some((role) =>
-        ['AGENT_NETWORK_MANAGER', 'FINANCE_CONTROLLER'].includes(role),
+      !(
+        principal.roles.some((role) =>
+          ['AGENT_NETWORK_MANAGER', 'FINANCE_CONTROLLER'].includes(role),
+        ) ||
+        (await this.approvalService.tickedMakerRoles('AGENT_FUND', principal.roles)).length > 0 ||
+        (await this.approvalService.tickedMakerRoles('AGENT_DEFUND', principal.roles)).length > 0
       )
     ) {
       throw new ForbiddenException(
         'Funding instruction access requires an entitled MFA workforce session',
       );
     }
-    const checker = principal.roles.includes('FINANCE_CONTROLLER');
+    const checker =
+      principal.roles.includes('FINANCE_CONTROLLER') && !principal.roles.includes('SUPER_ADMIN');
     const canFund = principal.scopes.includes('agent.fund');
     const canDefund = principal.scopes.includes('agent.defund');
     if (!canFund && !canDefund) throw new ForbiddenException('Funding function required');
@@ -595,10 +601,6 @@ export class AgentFundingService {
       if (row.maker_principal_id === principal.principalId) {
         throw new ForbiddenException('Funding maker cannot reject their own request');
       }
-      if (row.maker_role !== 'AGENT_NETWORK_MANAGER') {
-        throw new ConflictException('Agent funding request has an invalid Decision 7 maker role');
-      }
-
       const payload = this.payloadFromFundingRequest(row);
       const action = AGENT_FUNDING_ACTIONS[row.direction];
       const requestHash = this.computeRequestHash({ direction: row.direction, ...payload });
@@ -662,7 +664,7 @@ export class AgentFundingService {
           approvalId: row.approval_id,
           approvalFingerprint: row.approval_fingerprint,
           makerPrincipalId: row.maker_principal_id,
-          makerRole: 'AGENT_NETWORK_MANAGER',
+          makerRole: row.maker_role,
           checkerPrincipalId: principal.principalId,
           checkerRole: 'FINANCE_CONTROLLER',
           reason: comment,
@@ -764,6 +766,7 @@ export class AgentFundingService {
       approvalFingerprint: row.approval_fingerprint,
       expectedRequestHash: row.request_hash,
       makerPrincipalId: row.maker_principal_id,
+      makerRole: row.maker_role,
     });
   }
 
@@ -1120,7 +1123,7 @@ export class AgentFundingService {
                 approvalId: approvalContext.approvalId,
                 approvalFingerprint: approvalContext.approvalFingerprint,
                 makerPrincipalId: approvalContext.makerPrincipalId,
-                makerRole: 'AGENT_NETWORK_MANAGER',
+                makerRole: approvalContext.makerRole,
                 checkerPrincipalId: principal.principalId,
                 checkerRole: 'FINANCE_CONTROLLER',
               },
@@ -1235,7 +1238,7 @@ export class AgentFundingService {
               approvalId: approvalContext.approvalId,
               approvalFingerprint: approvalContext.approvalFingerprint,
               makerPrincipalId: approvalContext.makerPrincipalId,
-              makerRole: 'AGENT_NETWORK_MANAGER',
+              makerRole: approvalContext.makerRole,
               checkerPrincipalId: principal.principalId,
               checkerRole: 'FINANCE_CONTROLLER',
             },
@@ -1272,7 +1275,7 @@ export class AgentFundingService {
               approvalId: approvalContext.approvalId,
               approvalFingerprint: approvalContext.approvalFingerprint,
               makerPrincipalId: approvalContext.makerPrincipalId,
-              makerRole: 'AGENT_NETWORK_MANAGER',
+              makerRole: approvalContext.makerRole,
               checkerPrincipalId: principal.principalId,
               checkerRole: 'FINANCE_CONTROLLER',
               journalId,
@@ -1552,23 +1555,32 @@ export class AgentFundingService {
     };
   }
 
-  private assertMakerPrincipal(
+  /** Returns the role the request is made under: the named maker, or one with the box ticked. */
+  private async assertMakerPrincipal(
     principal: AuthorizationPrincipal,
     direction: 'FUND' | 'DEFUND',
-  ): void {
+  ): Promise<string> {
     if (!principal?.principalId) throw new UnauthorizedException('Workforce principal is required');
     const functionCode = AGENT_FUNDING_ACTIONS[direction].initiatingFunctionCodes[0]!;
+    const makerRole = principal.roles.includes('AGENT_NETWORK_MANAGER')
+      ? 'AGENT_NETWORK_MANAGER'
+      : (
+          await this.approvalService.tickedMakerRoles(
+            AGENT_FUNDING_ACTIONS[direction].action,
+            principal.roles,
+          )
+        )[0];
     if (
       !['OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) ||
-      principal.roles.includes('SUPER_ADMIN') ||
-      !principal.roles.includes('AGENT_NETWORK_MANAGER') ||
+      !makerRole ||
       !principal.scopes.includes(functionCode) ||
       principal.assuranceLevel !== 'MFA'
     ) {
       throw new ForbiddenException(
-        `Decision 7 requires AGENT_NETWORK_MANAGER with ${functionCode} to initiate agent funding`,
+        `Agent funding can be started only by a role that is allowed ${functionCode}`,
       );
     }
+    return makerRole;
   }
 
   private assertCheckerPrincipal(

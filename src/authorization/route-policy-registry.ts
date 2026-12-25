@@ -1310,11 +1310,8 @@ export class RoutePolicyRegistry {
     ) {
       const isRead = lookedUpMethod === 'GET';
       const isDecision = /\/proposals\/[^/]+\/(?:approve|reject)$/.test(path);
-      const requiredRole = isRead
-        ? undefined
-        : isDecision
-          ? 'FINANCE_CONTROLLER'
-          : 'FINANCE_PREPARER';
+      // Who may propose follows the ticked function, checked by the service itself.
+      const requiredRole = isDecision ? 'FINANCE_CONTROLLER' : undefined;
       return {
         public: false,
         authenticationMode: 'WORKFORCE_SESSION',

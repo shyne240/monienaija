@@ -971,9 +971,12 @@ export class NotificationProviderConfigService implements OnModuleInit {
     if (principal.readOnlyPrincipal) {
       throw new ForbiddenException('Read-only principals cannot propose provider changes.');
     }
-    if (!principal.roles.includes(INITIATOR_ROLE)) {
+    const makerRoles = principal.roles.includes(INITIATOR_ROLE)
+      ? [INITIATOR_ROLE]
+      : await approvals.rolesThatMayStart([CONFIGURE_FUNCTION], principal.roles);
+    if (!principal.roles.some((role) => makerRoles.includes(role))) {
       throw new ForbiddenException(
-        `Only ${INITIATOR_ROLE} may initiate notification provider configuration proposals.`,
+        'Only a role allowed to set up messages may propose a provider change.',
       );
     }
 
@@ -1286,7 +1289,7 @@ export class NotificationProviderConfigService implements OnModuleInit {
           resourceType: GOVERNANCE_RESOURCE_TYPE,
           action: GOVERNANCE_ACTION_TYPE,
           allowedPrincipalTypes: ['OPERATOR', 'PRIVILEGED'],
-          requiredRoles: [INITIATOR_ROLE],
+          requiredAnyRole: makerRoles,
           requiredFunctions: [CONFIGURE_FUNCTION],
           minimumAssurance: 'MFA',
           customerAccess: 'NONE',
@@ -1549,7 +1552,9 @@ export class NotificationProviderConfigService implements OnModuleInit {
       throw new ForbiddenException('Read-only principals cannot activate provider proposals.');
     }
     const canActivateRole =
-      principal.roles.includes(INITIATOR_ROLE) || principal.roles.includes(APPROVER_ROLE);
+      principal.roles.includes(INITIATOR_ROLE) ||
+      principal.roles.includes(APPROVER_ROLE) ||
+      (await approvals.rolesThatMayStart([CONFIGURE_FUNCTION], principal.roles)).length > 0;
     if (!canActivateRole || !principal.scopes.includes(CONFIGURE_FUNCTION)) {
       throw new ForbiddenException(
         `Activation requires ${INITIATOR_ROLE} or ${APPROVER_ROLE} with ${CONFIGURE_FUNCTION}.`,

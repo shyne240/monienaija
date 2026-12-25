@@ -55,7 +55,7 @@ export class FeeProposalTargetsService {
         allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
         requiredAnyRole: [
           ...action.initiatingRoles,
-          ...(await this.approvals.ownMakerRoles(action.action, p.roles)),
+          ...(await this.approvals.tickedMakerRoles(action.action, p.roles)),
         ],
         requiredFunctions: action.initiatingFunctionCodes,
         minimumAssurance: action.minimumAssurance,
