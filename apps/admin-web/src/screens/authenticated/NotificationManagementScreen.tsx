@@ -1847,15 +1847,13 @@ const NotificationManagementWorkspace: React.FC<{
                               : 'Status unavailable'
                           : providerStatus.sms.provider === 'CONSOLE'
                             ? 'Console only'
-                            : providerStatus.sms.operationalStatus === 'NOT_CONFIGURED'
-                              ? 'Not configured'
-                              : providerStatus.sms.operationalStatus === 'READY'
-                                ? 'Ready'
-                                : providerStatus.sms.operationalStatus === 'DEGRADED'
-                                  ? 'Degraded'
-                                  : providerStatus.sms.operationalStatus === 'MISCONFIGURED'
-                                    ? 'Misconfigured'
-                                    : providerStatus.sms.operationalStatus}
+                            : providerStatus.sms.operationalStatus === 'READY'
+                              ? 'Ready'
+                              : providerStatus.sms.operationalStatus === 'DEGRADED'
+                                ? 'Degraded'
+                                : providerStatus.sms.operationalStatus === 'MISCONFIGURED'
+                                  ? 'Misconfigured'
+                                  : providerStatus.sms.operationalStatus}
                       </h3>
                       <small style={{ color: '#52655f' }}>
                         {providerStatus?.sms.provider === 'CONSOLE'

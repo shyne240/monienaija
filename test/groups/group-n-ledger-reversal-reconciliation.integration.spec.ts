@@ -163,7 +163,9 @@ describe('Admin Web browser acceptance - group N ledger/reversal/reconciliation 
     await harness.openView(page, width, 'finance', 'ledgerExplorer');
     await page.getByRole('heading', { name: 'Ledger & reversals' }).waitFor({ timeout: 30000 });
     await page.getByTestId('ledger-record-reference').fill(reference);
-    await page.getByTestId('ledger-record-search-submit').click();
+    const ledgerSearchSubmit = page.getByTestId('ledger-record-search-submit');
+    await ledgerSearchSubmit.scrollIntoViewIfNeeded();
+    await ledgerSearchSubmit.click();
     await page.getByTestId(`ledger-record-open-${journalId}`).waitFor({ timeout: 30000 });
   }
 
