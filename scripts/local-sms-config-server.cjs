@@ -453,7 +453,7 @@ async function main() {
       '',
       'Use these only for this local test database. Enter the Robase key directly in Admin Web.',
       'Simulated wallet-to-wallet transfers between enrolled test accounts are enabled.',
-      'Bank transfers, real payments, live identity checks and background delivery remain blocked.',
+      'Bank transfers go to a simulated bank. Real payments and live identity checks remain blocked.',
     ].join('\r\n'),
     { mode: 0o600 },
   );
