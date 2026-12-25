@@ -160,7 +160,7 @@ test('trial balance account inspection moves focus and refreshes finance context
   fireEvent.click(screen.getByRole('button', { name: /General Trial Balance/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Inspect activity' }));
   expect(document.activeElement).toBe(
-    screen.getByRole('heading', { name: 'Account Activity Inspector' }),
+    screen.getByRole('heading', { name: 'Look at one account' }),
   );
   await screen.findByTestId('account-activity-table');
   expect(ApiClient.get).toHaveBeenCalledWith('/internal/reconciliation/finance');

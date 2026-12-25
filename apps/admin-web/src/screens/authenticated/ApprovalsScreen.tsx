@@ -7,7 +7,12 @@ import { useDialogFocus } from '../../utils/use-dialog-focus';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { PendingFundingApprovalsQueue } from '../../components/PendingFundingApprovalsQueue';
-import { CommercialApprovalInbox } from '../../components/CommercialApprovalInbox';
+import {
+  CommercialApprovalInbox,
+  resolveCommercialExecutionTarget,
+  type PrivilegedApprovalItem,
+} from '../../components/CommercialApprovalInbox';
+import { WaitingApprovals } from '../../components/WaitingApprovals';
 import { AgentFundingPanel, SelectedFundingInboxTarget } from './AgentFundingPanel';
 import { ApprovalEvaluationInbox } from '../../components/ApprovalEvaluationInbox';
 import { Arena4OperationsApi, describeHttpError } from '../../services/arena4-operations-api';
@@ -126,12 +131,12 @@ const ApprovalsWorkspace: React.FC<{
     !canReviewFunding || canAccessGlobalFundingInbox
       ? null
       : principal?.roles.includes('SUPER_ADMIN')
-        ? 'Decision 7 forbids SUPER_ADMIN from viewing or approving Agent funding requests.'
+        ? 'The owner cannot approve agent money.'
         : principal?.assuranceLevel !== 'MFA'
-          ? 'MFA session assurance is required to access the global funding inbox.'
+          ? 'Sign in again with your second step.'
           : !['OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal?.type ?? '')
-            ? 'An authorized workforce principal (OPERATOR, SERVICE, or PRIVILEGED) is required.'
-            : 'Decision 7 requires both agent.fund and agent.defund scopes to read the global funding inbox.';
+            ? 'Only staff can see them.'
+            : 'Your role needs both “Add money to an agent” and “Take money back from an agent”.';
 
   const [fundingGuard, setFundingGuard] = useState(false);
   const [fundingBusy, setFundingBusy] = useState(false);
@@ -146,10 +151,7 @@ const ApprovalsWorkspace: React.FC<{
   );
   const mayChangeFundingTarget = () =>
     !fundingBusy &&
-    (!fundingGuard ||
-      window.confirm(
-        'Change funding target? Unsaved entries and local review locks will be lost. An earlier request, decision or posting may have occurred; inspect funding, approval, ledger and audit records.',
-      ));
+    (!fundingGuard || window.confirm('Open another request? What you typed here will be lost.'));
   const [selectedInboxTarget, setSelectedInboxTarget] = useState<SelectedFundingInboxTarget | null>(
     null,
   );
@@ -168,6 +170,7 @@ const ApprovalsWorkspace: React.FC<{
   const [receiptId, setReceiptId] = useState('');
   const dialogRef = useRef<HTMLElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
+  const [inUse, setInUse] = useState('');
   const approveRef = useRef<HTMLButtonElement>(null);
   const rejectRef = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
@@ -228,6 +231,24 @@ const ApprovalsWorkspace: React.FC<{
     setPendingDecision({ action, id: approvalId.trim(), comment: comment.trim() });
   };
 
+  /**
+   * Fees, commissions, rewards, limits and products start working as soon as they are approved, so
+   * the approver does not have to find a second button. The server checks the approval again; if it
+   * refuses, the change stays approved and can still be put into use from Pricing.
+   */
+  const putIntoUse = async (id: string) => {
+    setInUse('');
+    try {
+      const record = (await Arena4OperationsApi.approval(id)) as unknown as PrivilegedApprovalItem;
+      const target = record?.id === id ? resolveCommercialExecutionTarget(record) : null;
+      if (!target || !principal?.scopes.includes(target.requiredFunction)) return;
+      await ApiClient.post(target.path, target.body);
+      setInUse('It is now in use.');
+    } catch {
+      setInUse('It is approved but not in use yet. Open Pricing to finish it.');
+    }
+  };
+
   const confirmDecision = async () => {
     if (
       !canApprove ||
@@ -273,6 +294,8 @@ const ApprovalsWorkspace: React.FC<{
         );
         return;
       }
+      if (action === 'approve') await putIntoUse(id);
+      if (request !== decisionGeneration.current) return;
       setSuccess(action);
       setReceiptId(id);
       setApprovalId('');
@@ -359,8 +382,7 @@ const ApprovalsWorkspace: React.FC<{
     return (
       <div className="mn-operational" style={styles.container} role="alert">
         <div style={styles.errorBox}>
-          The configured checker role <code>FINANCE_CONTROLLER</code> and{' '}
-          <code>privileged:approve</code> are required for these approval actions.
+          Only a finance controller can approve changes. Your login does not have that role.
         </div>
       </div>
     );
@@ -369,54 +391,19 @@ const ApprovalsWorkspace: React.FC<{
   return (
     <div className="mn-operational mn-approvals approvals-redesign" style={styles.container}>
       <PageHeader
-        breadcrumb={['Decide', 'Approvals inbox']}
-        eyebrow="Workforce and governance"
-        title="Privileged Approvals (Maker-Checker)"
-        description="Review funding requests and record authorized checker decisions."
+        breadcrumb={['Approvals']}
+        title="Approvals"
+        description="Changes that other staff have asked for. Nothing happens until you approve."
       />
-
-      <div className="approvals-redesign__boundary" role="note">
-        <strong>Separate checker workflows</strong>
-        <span>
-          Funding requests have a dedicated decision flow. For other privileged approvals, select an
-          inbox record, open Full evaluation and choose Load into checker decision, or enter a known
-          approval ID.
-        </span>
-      </div>
-      <nav className="approvals-redesign__nav" aria-label="Approval workspace sections">
-        {canReviewFunding && <a href="#funding-checker-workspace">Funding checker</a>}
-        {canApprove && <a href="#generic-checker-workspace">Generic checker decision</a>}
-      </nav>
-      <div style={styles.gapWarning}>
-        <span style={styles.gapTitle}>Approval Discovery Scope</span>
-        <p style={styles.gapText}>
-          Agent funding and defunding requests use the Global Funding Inbox when your session meets
-          its access rules (<code>GET /internal/agents/funding-requests</code>). Commercial approval
-          visibility is filtered by checker authorization.
-        </p>
-      </div>
-      <div style={styles.fundingNote}>
-        Agent funding requests use their dedicated rejection workflow so approval and request state
-        change atomically. This generic rejection action intentionally rejects funding approval IDs;
-        it does not replace that workflow.
-      </div>
-      <div style={styles.fundingNote} data-testid="notification-two-step-approval-note">
-        <strong>Two-Step Notification Governance Note:</strong> Approving a governed notification
-        template, trigger, or provider-configuration proposal ID here transitions its workforce
-        approval to <code>APPROVED</code> (Step 1). Complete Step 2 execution in{' '}
-        <strong>Notifications → Approvals &amp; Governance</strong> (
-        <code>POST /internal/notifications/changes/:approvalId/execute</code>) or{' '}
-        <strong>Provider Configuration</strong> so the approved proposal is applied.
-      </div>
-
-      <CommercialApprovalInbox
-        key={principal?.principalId}
-        currentPrincipalId={principal?.principalId}
-        canApprove={canApprove && principal?.assuranceLevel === 'MFA'}
-        canWrite={canWrite}
-        scopes={principal?.scopes}
-        onDecided={() => setInboxRefreshToken((current) => current + 1)}
-      />
+      {canApprove ? (
+        <WaitingApprovals
+          principalId={principal?.principalId}
+          scopes={principal?.scopes ?? []}
+          canDecide={canWrite && principal?.assuranceLevel === 'MFA'}
+          refreshToken={inboxRefreshToken}
+          onDecided={() => setInboxRefreshToken((current) => current + 1)}
+        />
+      ) : null}
       {canReviewFunding && (
         <section
           id="funding-checker-workspace"
@@ -424,10 +411,9 @@ const ApprovalsWorkspace: React.FC<{
           tabIndex={-1}
           aria-label="Funding checker workspace"
         >
-          <p className="approvals-redesign__eyebrow">AGENT FUNDING</p>
-          <h2>Funding checker workspace</h2>
+          <h2>Agent money</h2>
           <p className="approvals-redesign__intro">
-            Review eligible requests and use the dedicated checker panel for funding decisions.
+            Requests to add money to an agent or take it back.
           </p>
 
           <PendingFundingApprovalsQueue
@@ -450,14 +436,7 @@ const ApprovalsWorkspace: React.FC<{
           />
           {selectedInboxTarget && (
             <div style={styles.fundingNote} data-testid="funding-inbox-selected-banner">
-              Checker panel targeted to Agent <code>{selectedInboxTarget.agentId}</code>
-              {selectedInboxTarget.requestId ? (
-                <>
-                  {' '}
-                  · Request <code>{selectedInboxTarget.requestId}</code>
-                </>
-              ) : null}
-              .{' '}
+              The request you chose is open below.{' '}
               <button
                 type="button"
                 style={{
@@ -475,222 +454,231 @@ const ApprovalsWorkspace: React.FC<{
                   if (mayChangeFundingTarget()) setSelectedInboxTarget(null);
                 }}
               >
-                Clear target
+                Close it
               </button>
             </div>
           )}
-          <AgentFundingPanel
-            selectedInboxTarget={selectedInboxTarget}
-            onFundingGuardChange={reportFundingGuard}
-            externalMutationBlocked={
-              isLoading || Boolean(pendingDecision) || Object.keys(unconfirmedIds).length > 0
-            }
-            onCheckerOutcome={() => setInboxRefreshTrigger((n) => n + 1)}
-            onOpenJournal={onOpenJournal}
-          />
+          <details open={Boolean(selectedInboxTarget)} className="approvals-agent-answer">
+            <summary>{selectedInboxTarget ? 'Your answer' : 'Open a request by its code'}</summary>
+            <AgentFundingPanel
+              selectedInboxTarget={selectedInboxTarget}
+              onFundingGuardChange={reportFundingGuard}
+              externalMutationBlocked={
+                isLoading || Boolean(pendingDecision) || Object.keys(unconfirmedIds).length > 0
+              }
+              onCheckerOutcome={() => setInboxRefreshTrigger((n) => n + 1)}
+              onOpenJournal={onOpenJournal}
+            />
+          </details>
         </section>
       )}
 
-      <ApprovalEvaluationInbox
-        currentPrincipalId={principal?.principalId}
-        selectedId={approvalId.trim()}
-        canDecide={canApprove && canWrite && principal?.assuranceLevel === 'MFA'}
-        refreshToken={inboxRefreshToken}
-        onOpenApprovedEnrolment={canOpenApprovedEnrolment ? onOpenApprovedEnrolment : undefined}
-        onSelect={(record) => {
-          setApprovalId(record.id);
-          setComment('');
-          setError('');
-          setSuccess(null);
-          setReceiptId('');
-          setRecheck(null);
-        }}
-      />
+      <details className="approvals-more">
+        <summary>Past decisions and other tools</summary>
+        <CommercialApprovalInbox
+          key={principal?.principalId}
+          currentPrincipalId={principal?.principalId}
+          canApprove={canApprove && principal?.assuranceLevel === 'MFA'}
+          canWrite={canWrite}
+          scopes={principal?.scopes}
+          onDecided={() => setInboxRefreshToken((current) => current + 1)}
+        />
+        <ApprovalEvaluationInbox
+          currentPrincipalId={principal?.principalId}
+          selectedId={approvalId.trim()}
+          canDecide={canApprove && canWrite && principal?.assuranceLevel === 'MFA'}
+          refreshToken={inboxRefreshToken}
+          onOpenApprovedEnrolment={canOpenApprovedEnrolment ? onOpenApprovedEnrolment : undefined}
+          onSelect={(record) => {
+            setApprovalId(record.id);
+            setComment('');
+            setError('');
+            setSuccess(null);
+            setReceiptId('');
+            setRecheck(null);
+          }}
+        />
 
-      {canApprove && (
-        <section
-          id="generic-checker-workspace"
-          className="approvals-redesign__panel approvals-redesign__generic"
-          tabIndex={-1}
-          aria-label="Generic checker decision"
-        >
-          <p className="approvals-redesign__eyebrow">KNOWN APPROVAL ID</p>
-          <h2>Generic checker decision</h2>
-          <p className="approvals-redesign__intro">
-            Review the pending action in an authorized record before deciding. A decision may
-            require a separate execution step.
-          </p>
-          {!canWrite && (
-            <p role="note">This session is read-only. Checker decisions cannot be submitted.</p>
-          )}
-          {fundingReview && (
-            <p role="alert">
-              A funding outcome is unconfirmed. Complete independent funding review before using
-              generic checker actions.
+        {canApprove && (
+          <section
+            id="generic-checker-workspace"
+            className="approvals-redesign__panel approvals-redesign__generic"
+            tabIndex={-1}
+            aria-label="Generic checker decision"
+          >
+            <h2>Decide by request ID</h2>
+            <p className="approvals-redesign__intro">
+              Only needed when support gives you an ID. Everything else is in the list above.
             </p>
-          )}
-          {error && (
-            <div style={styles.errorBox} role="alert">
-              {error}
-            </div>
-          )}
-          {Object.keys(unconfirmedIds).length > 0 && !unconfirmedIds[approvalId.trim()] && (
-            <div className="approvals-redesign__boundary" role="note">
-              <strong>Unconfirmed decisions remain in this workspace.</strong>
-              <span>Return to an ID to review its outcome:</span>
-              {Object.keys(unconfirmedIds).map((id) => (
-                <button type="button" key={id} onClick={() => setApprovalId(id)}>
-                  {id}
-                </button>
-              ))}
-            </div>
-          )}
-          {unconfirmedIds[approvalId.trim()] && (
-            <div className="approvals-redesign__boundary" role="status">
-              <strong>Decision outcome unconfirmed — re-check the record</strong>
-              <span>
-                The decision may or may not have been recorded. Re-read the authoritative approval
-                record for this ID; the local lock is released only when the server shows your
-                decision in the direction you submitted. A read cannot exclude a late commit, so
-                confirm the audit trail before acting again.
-              </span>
-              <button
-                type="button"
-                disabled={recheck?.loading}
-                onClick={() => void recheckOutcome(approvalId.trim())}
-              >
-                {recheck?.loading ? 'Re-checking…' : 'Re-check approval state'}
-              </button>
-              {recheck?.id === approvalId.trim() && recheck.loading ? (
-                <span role="note">Reading the authoritative approval record…</span>
-              ) : null}
-              {recheck?.id === approvalId.trim() && recheck.error ? (
-                <span role="alert">{recheck.error}</span>
-              ) : null}
-              {recheck?.id === approvalId.trim() && recheck.record ? (
-                <span data-testid="approval-recheck-result">
-                  Server state: <strong>{recheck.record.status}</strong>
-                  {recheck.record.approvedBy ? (
-                    <>
-                      {' '}
-                      · decided by <code>{recheck.record.approvedBy}</code>
-                    </>
-                  ) : null}
-                  {recheck.record.consumedAt
-                    ? ` · applied ${formatInstant(recheck.record.consumedAt)}`
-                    : ' · no application recorded'}
-                  .{' '}
-                  {evaluateApproval(recheck.record, new Date(), principal?.principalId).explanation}
-                </span>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  setUnconfirmedIds((current) => {
-                    const next = { ...current };
-                    delete next[approvalId.trim()];
-                    return next;
-                  });
-                  setUnconfirmedActions((current) => {
-                    const next = { ...current };
-                    delete next[approvalId.trim()];
-                    return next;
-                  });
-                  setError('');
-                }}
-              >
-                I reviewed the approval and audit trail
-              </button>
-            </div>
-          )}
-          {success && (
-            <div ref={successRef} tabIndex={-1} style={styles.successBox} role="status">
-              <span>
-                {success === 'approve'
-                  ? 'Approval recorded. The underlying action may require a separate execution step.'
-                  : 'Approval decision recorded as rejected successfully.'}
-              </span>
-              <div>
-                Approval ID: <code>{receiptId}</code>
+            {!canWrite && (
+              <p role="note">This session is read-only. Checker decisions cannot be submitted.</p>
+            )}
+            {fundingReview && (
+              <p role="alert">
+                A funding outcome is unconfirmed. Complete independent funding review before using
+                generic checker actions.
+              </p>
+            )}
+            {error && (
+              <div style={styles.errorBox} role="alert">
+                {error}
               </div>
-            </div>
-          )}
-
-          {canApprove && (
-            <div style={styles.card}>
-              <h3 style={styles.cardTitle}>Submit Checker Decision</h3>
-              <form onSubmit={handleApproveSubmit} style={styles.form}>
-                <div style={styles.inputGroup}>
-                  <label htmlFor="checker-approval-id" style={styles.label}>
-                    Pending Approval ID (UUID)
-                  </label>
-                  <input
-                    id="checker-approval-id"
-                    type="text"
-                    style={styles.input}
-                    placeholder="e.g. 5e6f7g8h-1234-..."
-                    value={approvalId}
-                    onChange={(e) => setApprovalId(e.target.value)}
-                    disabled={isLoading || Boolean(pendingDecision)}
-                  />
-                </div>
-
-                <div style={styles.inputGroup}>
-                  <label htmlFor="checker-comment" style={styles.label}>
-                    Audit Comment / Verification Notes (Optional)
-                  </label>
-                  <textarea
-                    id="checker-comment"
-                    style={styles.textarea}
-                    placeholder="Provide context or explanation for auditing..."
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    disabled={isLoading || Boolean(pendingDecision)}
-                  />
-                </div>
-
-                <div style={styles.decisionButtons}>
-                  <button
-                    ref={approveRef}
-                    type="submit"
-                    disabled={
-                      isLoading ||
-                      fundingBusy ||
-                      fundingReview ||
-                      !canWrite ||
-                      Boolean(pendingDecision) ||
-                      !approvalId.trim() ||
-                      Boolean(unconfirmedIds[approvalId.trim()])
-                    }
-                    style={styles.submitBtn}
-                  >
-                    {isLoading && decisionAction === 'approve'
-                      ? 'Approving…'
-                      : 'Sign & Approve Action'}
+            )}
+            {Object.keys(unconfirmedIds).length > 0 && !unconfirmedIds[approvalId.trim()] && (
+              <div className="approvals-redesign__boundary" role="note">
+                <strong>Unconfirmed decisions remain in this workspace.</strong>
+                <span>Return to an ID to review its outcome:</span>
+                {Object.keys(unconfirmedIds).map((id) => (
+                  <button type="button" key={id} onClick={() => setApprovalId(id)}>
+                    {id}
                   </button>
-                  <button
-                    ref={rejectRef}
-                    type="button"
-                    disabled={
-                      isLoading ||
-                      fundingBusy ||
-                      fundingReview ||
-                      !canWrite ||
-                      Boolean(pendingDecision) ||
-                      !approvalId.trim() ||
-                      Boolean(unconfirmedIds[approvalId.trim()])
+                ))}
+              </div>
+            )}
+            {unconfirmedIds[approvalId.trim()] && (
+              <div className="approvals-redesign__boundary" role="status">
+                <strong>Decision outcome unconfirmed — re-check the record</strong>
+                <span>
+                  The decision may or may not have been recorded. Re-read the authoritative approval
+                  record for this ID; the local lock is released only when the server shows your
+                  decision in the direction you submitted. A read cannot exclude a late commit, so
+                  confirm the audit trail before acting again.
+                </span>
+                <button
+                  type="button"
+                  disabled={recheck?.loading}
+                  onClick={() => void recheckOutcome(approvalId.trim())}
+                >
+                  {recheck?.loading ? 'Re-checking…' : 'Re-check approval state'}
+                </button>
+                {recheck?.id === approvalId.trim() && recheck.loading ? (
+                  <span role="note">Reading the authoritative approval record…</span>
+                ) : null}
+                {recheck?.id === approvalId.trim() && recheck.error ? (
+                  <span role="alert">{recheck.error}</span>
+                ) : null}
+                {recheck?.id === approvalId.trim() && recheck.record ? (
+                  <span data-testid="approval-recheck-result">
+                    Server state: <strong>{recheck.record.status}</strong>
+                    {recheck.record.approvedBy ? (
+                      <>
+                        {' '}
+                        · decided by <code>{recheck.record.approvedBy}</code>
+                      </>
+                    ) : null}
+                    {recheck.record.consumedAt
+                      ? ` · applied ${formatInstant(recheck.record.consumedAt)}`
+                      : ' · no application recorded'}
+                    .{' '}
+                    {
+                      evaluateApproval(recheck.record, new Date(), principal?.principalId)
+                        .explanation
                     }
-                    onClick={() => handleDecision('reject')}
-                    style={styles.rejectBtn}
-                  >
-                    {isLoading && decisionAction === 'reject' ? 'Rejecting…' : 'Reject Action'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-        </section>
-      )}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUnconfirmedIds((current) => {
+                      const next = { ...current };
+                      delete next[approvalId.trim()];
+                      return next;
+                    });
+                    setUnconfirmedActions((current) => {
+                      const next = { ...current };
+                      delete next[approvalId.trim()];
+                      return next;
+                    });
+                    setError('');
+                  }}
+                >
+                  I reviewed the approval and audit trail
+                </button>
+              </div>
+            )}
+            {success && (
+              <div ref={successRef} tabIndex={-1} style={styles.successBox} role="status">
+                <span>
+                  {success === 'approve'
+                    ? `Approved. ${inUse || 'The person who asked can now finish it.'}`
+                    : 'Refused. Nothing changes.'}
+                </span>
+              </div>
+            )}
+
+            {canApprove && (
+              <div style={styles.card}>
+                <form onSubmit={handleApproveSubmit} style={styles.form}>
+                  <div style={styles.inputGroup}>
+                    <label htmlFor="checker-approval-id" style={styles.label}>
+                      Request ID
+                    </label>
+                    <input
+                      id="checker-approval-id"
+                      type="text"
+                      style={styles.input}
+                      placeholder="Paste the ID"
+                      value={approvalId}
+                      onChange={(e) => setApprovalId(e.target.value)}
+                      disabled={isLoading || Boolean(pendingDecision)}
+                    />
+                  </div>
+
+                  <div style={styles.inputGroup}>
+                    <label htmlFor="checker-comment" style={styles.label}>
+                      Comment (optional)
+                    </label>
+                    <textarea
+                      id="checker-comment"
+                      style={styles.textarea}
+                      placeholder="Why you decided this"
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      disabled={isLoading || Boolean(pendingDecision)}
+                    />
+                  </div>
+
+                  <div style={styles.decisionButtons}>
+                    <button
+                      ref={approveRef}
+                      type="submit"
+                      disabled={
+                        isLoading ||
+                        fundingBusy ||
+                        fundingReview ||
+                        !canWrite ||
+                        Boolean(pendingDecision) ||
+                        !approvalId.trim() ||
+                        Boolean(unconfirmedIds[approvalId.trim()])
+                      }
+                      style={styles.submitBtn}
+                    >
+                      {isLoading && decisionAction === 'approve' ? 'Approving…' : 'Approve'}
+                    </button>
+                    <button
+                      ref={rejectRef}
+                      type="button"
+                      disabled={
+                        isLoading ||
+                        fundingBusy ||
+                        fundingReview ||
+                        !canWrite ||
+                        Boolean(pendingDecision) ||
+                        !approvalId.trim() ||
+                        Boolean(unconfirmedIds[approvalId.trim()])
+                      }
+                      onClick={() => handleDecision('reject')}
+                      style={styles.rejectBtn}
+                    >
+                      {isLoading && decisionAction === 'reject' ? 'Refusing…' : 'Refuse'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </section>
+        )}
+      </details>
       {pendingDecision && (
         <div className="approvals-redesign__overlay">
           <section
@@ -702,28 +690,24 @@ const ApprovalsWorkspace: React.FC<{
             tabIndex={-1}
             className="approvals-redesign__dialog"
           >
-            <p className="approvals-redesign__eyebrow">REVIEW CHECKER DECISION</p>
             <h2 id="checker-review-title">
-              Confirm {pendingDecision.action === 'approve' ? 'approval' : 'rejection'}
+              {pendingDecision.action === 'approve' ? 'Approve this?' : 'Refuse this?'}
             </h2>
-            <p id="checker-review-description">
-              Confirm the known approval ID and decision. Funding rejections must use the dedicated
-              funding workflow; an approval may require separate execution.
-            </p>
+            <p id="checker-review-description">Check that this is the request you mean.</p>
             <dl>
               <div>
-                <dt>Approval ID</dt>
+                <dt>Request ID</dt>
                 <dd>
                   <code>{pendingDecision.id}</code>
                 </dd>
               </div>
               <div>
                 <dt>Decision</dt>
-                <dd>{pendingDecision.action === 'approve' ? 'Approve' : 'Reject'}</dd>
+                <dd>{pendingDecision.action === 'approve' ? 'Approve' : 'Refuse'}</dd>
               </div>
               <div>
-                <dt>Audit comment</dt>
-                <dd>{pendingDecision.comment || 'Not provided'}</dd>
+                <dt>Comment</dt>
+                <dd>{pendingDecision.comment || 'None'}</dd>
               </div>
             </dl>
             <div className="approvals-redesign__dialog-actions">
@@ -735,7 +719,7 @@ const ApprovalsWorkspace: React.FC<{
                 disabled={isLoading}
                 onClick={() => void confirmDecision()}
               >
-                {isLoading ? 'Recording decision…' : 'Confirm decision'}
+                {isLoading ? 'Saving…' : 'Yes, go ahead'}
               </Button>
             </div>
           </section>

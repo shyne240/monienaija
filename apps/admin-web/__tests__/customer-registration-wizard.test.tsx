@@ -666,7 +666,7 @@ describe('CustomerRegistrationWizard', () => {
       (ApiClient.post as jest.Mock).mock.calls.filter(([path]) => path === '/customers'),
     ).toHaveLength(1);
 
-    fireEvent.click(view.getByRole('button', { name: 'Open Customer 360°' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open the customer' }));
     await waitFor(() => expect(onOpenCustomer).toHaveBeenCalledWith('synthetic-customer-id'));
   });
 
@@ -971,7 +971,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.click(view.getByRole('button', { name: 'Skip identity documents' }));
     const emailTerm = view.getByText('Email');
     expect(emailTerm.nextElementSibling?.textContent).toBe('Not saved');
-    fireEvent.click(view.getByRole('button', { name: 'Open Customer 360°' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open the customer' }));
     expect(onOpen).not.toHaveBeenCalled();
     expect(view.getByRole('group', { name: 'Confirm leaving registration' }).textContent).toMatch(
       /does not save/,

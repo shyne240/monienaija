@@ -218,7 +218,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
     );
     render(<NotificationOperationsScreen />);
     await screen.findByText('PAYMENT_RECEIVED');
-    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
     const trace = await screen.findByTestId('a4-delivery-trace');
     // Step 1: the upstream event, with the publisher's own attempt count.
@@ -243,7 +243,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
   it('states the absence of a trace without implying health', async () => {
     render(<NotificationOperationsScreen />);
     await screen.findByText('PAYMENT_RECEIVED');
-    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     const note = await screen.findByTestId('a4-delivery-trace-unavailable');
     expect(note.textContent).toMatch(/without a trace projection/i);
     expect(note.textContent).toMatch(/not.*“the event was fine”/i);
@@ -262,7 +262,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
     const onOpenAuditSearch = jest.fn();
     render(<NotificationOperationsScreen onOpenAuditSearch={onOpenAuditSearch} />);
     await screen.findByText('PAYMENT_RECEIVED');
-    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     await screen.findByTestId('a4-delivery-trace');
     fireEvent.click(screen.getByTestId('open-audit-from-delivery'));
     // The correlation identifier is handed over as-is so the audit workspace opens on this request,
@@ -298,7 +298,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
     );
     render(<NotificationOperationsScreen />);
     await screen.findByText('PAYMENT_RECEIVED');
-    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
     const trace = await screen.findByTestId('a4-delivery-trace');
     expect(screen.getByTestId('a4-trace-event-not-read').textContent).toMatch(

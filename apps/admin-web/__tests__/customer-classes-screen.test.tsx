@@ -49,7 +49,7 @@ test('manager changes a name with optimistic version evidence', async () => {
   principal(['customer.view', 'customer.manage_classes']);
   (ApiClient.patch as jest.Mock).mockResolvedValue({});
   render(<CustomerClassesScreen />);
-  const input = await screen.findByLabelText('Edit name for STANDARD');
+  const input = await screen.findByLabelText('Rename STANDARD');
   fireEvent.change(input, { target: { value: 'Everyday' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
   await waitFor(() =>
@@ -111,7 +111,7 @@ test('inspects class limits and assigns a segment limit profile to a customer cl
   fireEvent.change(screen.getByLabelText('Precedence for STANDARD'), {
     target: { value: '15' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class limit profile' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   await waitFor(() =>
     expect(ApiClient.post).toHaveBeenCalledWith('/internal/limit-assignments', {
@@ -204,8 +204,8 @@ test('enforces independent checker UI for tier default proposals and executes ap
   });
 
   const { unmount } = render(<CustomerClassesScreen />);
-  expect(await screen.findByText('Independent checker required')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Approve proposal' })).toBeNull();
+  expect(await screen.findByText('Someone else must approve this')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   unmount();
 
   requester = 'maker-principal';
@@ -218,14 +218,14 @@ test('enforces independent checker UI for tier default proposals and executes ap
   });
 
   render(<CustomerClassesScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve proposal' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
   await waitFor(() =>
     expect(ApiClient.post).toHaveBeenCalledWith('/internal/a2/workforce/approvals/app-1/approve', {
       comment: 'Approved via Tier Default Service Classes',
     }),
   );
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Apply approved proposal' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Put into use' }));
   await waitFor(() =>
     expect(ApiClient.post).toHaveBeenCalledWith(
       '/internal/customer-classes/tier-defaults/proposals/app-1/execute',
@@ -333,8 +333,8 @@ test('C15 failed tier-defaults read does not hide a loaded catalogue or claim un
   });
   render(<CustomerClassesScreen />);
   expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
-  expect(await screen.findByText('Tier defaults could not be loaded')).toBeTruthy();
-  expect(screen.queryByText('Tier defaults unavailable.')).toBeNull();
+  expect(await screen.findByText('The starting classes could not be loaded')).toBeTruthy();
+  expect(screen.queryByText('Not set yet')).toBeNull();
 });
 
 test('C15 no-match search is a successful empty state naming the filter', async () => {
@@ -347,6 +347,6 @@ test('C15 no-match search is a successful empty state naming the filter', async 
   fireEvent.change(screen.getByPlaceholderText('Search visible customer classes'), {
     target: { value: 'missing-class' },
   });
-  expect(await screen.findByText('No customer classes match these filters.')).toBeTruthy();
+  expect(await screen.findByText('No class matches')).toBeTruthy();
   expect(screen.getByText('Search: missing-class')).toBeTruthy();
 });

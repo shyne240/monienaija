@@ -149,7 +149,7 @@ describe('Admin Web Portal — V1-ADMIN-CONFIGURABLE-DASHBOARD-PLATFORM-02 real 
         {
           widgetKey: 'ledger-summary',
           order: 2,
-          displayName: 'Ledger Summary',
+          displayName: 'Books summary',
           description: 'desc',
           fetchMode: 'proxy',
           kind: 'status-breakdown',
@@ -165,7 +165,7 @@ describe('Admin Web Portal — V1-ADMIN-CONFIGURABLE-DASHBOARD-PLATFORM-02 real 
 
     const { findByText } = render(<App />);
 
-    expect(await findByText('Action Items')).toBeTruthy();
+    expect(await findByText('Waiting for you')).toBeTruthy();
     // The restricted widget's own data endpoint must never be called.
     const calledUrls = (ApiClient.get as jest.Mock).mock.calls.map((c) => c[0]);
     expect(calledUrls.some((u: string) => u.includes('/widgets/ledger-summary'))).toBe(false);
@@ -198,7 +198,7 @@ describe('Admin Web Portal — V1-ADMIN-CONFIGURABLE-DASHBOARD-PLATFORM-02 real 
   });
 });
 
-describe('Admin Web Portal — Dashboard Settings (role → template assignment)', () => {
+describe('Admin Web Portal — Dashboard settings (role → template assignment)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     setPrincipal(
@@ -269,7 +269,7 @@ describe('Admin Web Portal — Dashboard Settings (role → template assignment)
 
     const { getByText, findByText, findAllByText, getByDisplayValue } = render(<App />);
 
-    fireEvent.click(getByText('Dashboard Settings'));
+    fireEvent.click(getByText('Dashboard settings'));
 
     expect((await findAllByText('EXECUTIVE_GOVERNANCE')).length).toBeGreaterThan(0);
     expect(getByText('TREASURY')).toBeTruthy();
@@ -309,7 +309,7 @@ describe('Admin Web Portal — Dashboard Settings (role → template assignment)
     });
 
     const { getByText, findByText } = render(<App />);
-    fireEvent.click(getByText('Dashboard Settings'));
+    fireEvent.click(getByText('Dashboard settings'));
 
     expect(await findByText(/do not have permission to view dashboard configuration/)).toBeTruthy();
   });
@@ -336,7 +336,7 @@ describe('Admin Web Portal — Dashboard Settings (role → template assignment)
     );
 
     const { getByText, findByText, getByDisplayValue } = render(<App />);
-    fireEvent.click(getByText('Dashboard Settings'));
+    fireEvent.click(getByText('Dashboard settings'));
 
     const select = await waitFor(
       () => getByDisplayValue('RECONCILIATION_VISIBILITY') as HTMLSelectElement,

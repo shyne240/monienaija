@@ -1,0 +1,141 @@
+import type { PrivilegedApprovalItem } from './CommercialApprovalInbox';
+import { commissionRate } from './CommissionTerms';
+import { bandWords, plainNaira, type Band } from '../screens/authenticated/pricing-wizard';
+import { plainWords } from '../utils/plain-words';
+
+export interface ApprovalWords {
+  title: string;
+  /** Short facts, already in plain words. */
+  facts: Array<[string, string]>;
+}
+type Details = Record<string, unknown>;
+const words = (value: unknown) => (typeof value === 'string' ? value : '');
+const money = plainNaira;
+const has = (value: unknown) => value !== undefined && value !== null && value !== '';
+
+const LIMITS: Record<string, string> = {
+  MAX_AMOUNT_PER_TX: 'Most in one transfer',
+  MIN_AMOUNT_PER_TX: 'Smallest transfer',
+  DAILY_AMOUNT: 'Most in one day',
+  WEEKLY_AMOUNT: 'Most in one week',
+  MONTHLY_AMOUNT: 'Most in one month',
+  YEARLY_AMOUNT: 'Most in one year',
+  DAILY_COUNT: 'Transfers in one day',
+  WEEKLY_COUNT: 'Transfers in one week',
+  MONTHLY_COUNT: 'Transfers in one month',
+  YEARLY_COUNT: 'Transfers in one year',
+  MAX_BALANCE: 'Most a wallet can hold',
+};
+const TITLES: Record<string, string> = {
+  ROLE_DEFINITION_CREATE: 'New staff role',
+  ROLE_DEFINITION_MODIFY: 'Change a staff role',
+  FINANCE_ROLE_ASSIGN: 'Give a finance role',
+  FINANCE_ROLE_REVOKE: 'Take a finance role away',
+  AGENT_FUNDING: 'Add money to an agent',
+  AGENT_DEFUNDING: 'Take money back from an agent',
+  PRODUCT_MODIFY: 'Change a service',
+};
+
+function amounts(details: Details, part: 'Fee' | 'Commission' | 'Reward'): string {
+  if (Array.isArray(details.amountBands))
+    return bandWords(details.amountBands as Band[]).join(' · ');
+  const flat = details[`flat${part}Minor`];
+  const rate = details.percentageBps ?? details.rewardBps;
+  const parts = [
+    has(flat) ? money(flat) : '',
+    typeof rate === 'number' && rate > 0 ? commissionRate(rate) : '',
+  ].filter(Boolean);
+  const least = details[`minimum${part}Minor`];
+  const most = details[`maximum${part}Minor`];
+  const bounds = [
+    has(least) ? `at least ${money(least)}` : '',
+    has(most) ? `at most ${money(most)}` : '',
+  ].filter(Boolean);
+  return [parts.join(' plus '), ...bounds].filter(Boolean).join(', ');
+}
+
+function starts(details: Details, now: number): string {
+  const at = Date.parse(words(details.effectiveFrom));
+  if (!Number.isFinite(at) || at <= now) return 'As soon as you approve';
+  return new Date(at).toLocaleDateString('en-NG', { dateStyle: 'long', timeZone: 'Africa/Lagos' });
+}
+
+/** One request in the words the approver needs: what changes, for whom, and from when. */
+export function approvalWords(
+  item: PrivilegedApprovalItem,
+  serviceName: (code: string) => string,
+  now = Date.now(),
+): ApprovalWords {
+  const details = (item.policy?.requestDetails ?? {}) as Details;
+  const service = words(details.productCode ?? details.product);
+  const forService = service ? ` for ${serviceName(service)}` : '';
+  const customerClass = words(details.customerClassCode);
+  const status: Array<[string, string]> =
+    details.isActive === false ? [['Effect', 'Switches it off']] : [];
+
+  const pricing = /^(FEE|COMMISSION|REWARD)_RULE_(CREATE|MODIFY)$/.exec(item.actionType);
+  if (pricing) {
+    const part = plainWords(pricing[1]!) as 'Fee' | 'Commission' | 'Reward';
+    const create = pricing[2] === 'CREATE';
+    const amount = amounts(details, part);
+    return {
+      title: `${create ? 'New' : 'Change'} ${part.toLowerCase()}${forService}`,
+      facts: [
+        ...(amount ? [[part, amount] as [string, string]] : []),
+        ...(has(details.vatBps)
+          ? [['VAT', `${Number(details.vatBps) / 100}% on the fee`] as [string, string]]
+          : []),
+        ...(details.recipientType
+          ? [['Earned by', plainWords(words(details.recipientType))] as [string, string]]
+          : []),
+        ...(create
+          ? ([
+              [
+                'Applies to',
+                customerClass
+                  ? `${plainWords(customerClass)} customers`
+                  : has(details.agentClassId)
+                    ? 'One agent class'
+                    : part === 'Commission'
+                      ? 'Every agent'
+                      : 'Every customer',
+              ],
+              ['Starts', starts(details, now)],
+            ] as Array<[string, string]>)
+          : []),
+        ...status,
+      ],
+    };
+  }
+  if (/^LIMIT_RULE_(CREATE|UPDATE)$/.test(item.actionType)) {
+    const name = LIMITS[words(details.dimension)] ?? 'Limit';
+    const value = has(details.limitValueMinor)
+      ? money(details.limitValueMinor)
+      : has(details.limitValueCount)
+        ? String(details.limitValueCount as number)
+        : '';
+    const profile = words(details.limitProfileCode);
+    return {
+      title: `${item.actionType.endsWith('CREATE') ? 'New' : 'Change'} limit${forService}`,
+      facts: [
+        ...(value ? [[name, value] as [string, string]] : []),
+        ...(profile
+          ? [
+              [
+                'Applies to',
+                profile === 'ALL_CUSTOMERS_LIMITS'
+                  ? 'Every customer'
+                  : `${plainWords(profile.replace(/_LIMITS$/, ''))} customers`,
+              ] as [string, string],
+            ]
+          : []),
+        ...status,
+      ],
+    };
+  }
+  const name = words(details.displayName ?? details.name ?? details.roleKey ?? details.targetName);
+  return {
+    title: TITLES[item.actionType] ?? plainWords(item.actionType),
+    facts: name ? [['Name', plainWords(name)]] : [],
+  };
+}

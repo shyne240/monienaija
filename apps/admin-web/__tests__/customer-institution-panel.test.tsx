@@ -52,14 +52,14 @@ describe('C08 Customer institution relationships', () => {
     render(<CustomerInstitutionPanel customerId={customerId} />);
     expect(await screen.findByText(/requires the institution enrolment view grant/i)).toBeTruthy();
     // A bare empty list would be indistinguishable from a permitted customer with no enrolments.
-    expect(screen.queryByText(/No institution enrolments are recorded/i)).toBeNull();
+    expect(screen.queryByText(/No Institutions are recorded/i)).toBeNull();
   });
 
   test('states the one-customer-identity rule when there are no enrolments', async () => {
     mockCustomerEnrolments.mockResolvedValueOnce([]);
     render(<CustomerInstitutionPanel customerId={customerId} />);
     await waitFor(() => expect(mockCustomerEnrolments).toHaveBeenCalled());
-    expect(await screen.findByText(/No institution enrolments are recorded/i)).toBeTruthy();
+    expect(await screen.findByText(/No Institutions are recorded/i)).toBeTruthy();
     expect(screen.getAllByText(/One customer identity/).length).toBeGreaterThan(0);
     expect(screen.getByText(/An active enrolment does not itself make/i)).toBeTruthy();
   });
@@ -106,7 +106,7 @@ describe('C08 Customer institution relationships', () => {
     render(
       <CustomerInstitutionPanel customerId={customerId} onManageEnrolment={onManageEnrolment} />,
     );
-    expect(await screen.findByRole('heading', { name: 'Institution enrolments' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Institutions' })).toBeTruthy();
     expect(await screen.findByText('Irewole Microfinance Bank')).toBeTruthy();
     expect(screen.getByText('Pending')).toBeTruthy();
     expect(screen.getByText('Pending Kyc')).toBeTruthy();
@@ -151,9 +151,9 @@ describe('C08 Customer institution relationships', () => {
       .mockResolvedValueOnce([]);
     render(<CustomerInstitutionPanel customerId={customerId} />);
     expect(await screen.findByText('Institution relationships could not be loaded')).toBeTruthy();
-    expect(screen.queryByText(/No institution enrolments are recorded/i)).toBeNull();
+    expect(screen.queryByText(/No Institutions are recorded/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reload institution relationships' }));
-    expect(await screen.findByText(/No institution enrolments are recorded/i)).toBeTruthy();
+    expect(await screen.findByText(/No Institutions are recorded/i)).toBeTruthy();
   });
 
   test('C08 a malformed or cross-customer read is an error, never empty', async () => {
@@ -168,6 +168,6 @@ describe('C08 Customer institution relationships', () => {
     ]);
     render(<CustomerInstitutionPanel customerId={customerId} />);
     expect(await screen.findByText('Institution relationships could not be loaded')).toBeTruthy();
-    expect(screen.queryByText(/No institution enrolments are recorded/i)).toBeNull();
+    expect(screen.queryByText(/No Institutions are recorded/i)).toBeNull();
   });
 });

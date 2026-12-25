@@ -108,7 +108,7 @@ test('missing optimistic limit version is not invented for an action', async () 
     within(screen.getByLabelText('Agent class limit assignments')).getByText(/version unavailable/),
   ).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: 'Deactivate class limit' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Switch off' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(ApiClient.patch).not.toHaveBeenCalled();
 });
@@ -161,7 +161,7 @@ test('rejects class limit pages containing another class and does not offer row 
   fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   expect(await screen.findByText(/Invalid Agent class limit assignments response/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Deactivate class limit' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull();
 });
 test('rejects an unrelated class limit create receipt and retains the profile code', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue([cls('a')]);
@@ -171,13 +171,13 @@ test('rejects an unrelated class limit create receipt and retains the profile co
   });
   render(<AgentClassesScreen />);
   fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
-  fireEvent.change(screen.getByLabelText('Class limit profile code'), {
+  fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'new_profile' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class limit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add limit' }));
   expect(await screen.findByText(/assignment outcome could not be confirmed/)).toBeTruthy();
   expect(screen.queryByText(/Assigned limit profile NEW_PROFILE/)).toBeNull();
-  expect(screen.getByLabelText('Class limit profile code')).toHaveProperty('value', 'new_profile');
+  expect(screen.getByLabelText('limitProfile')).toHaveProperty('value', 'new_profile');
 });
 test('confirms a matching class limit create receipt even when refresh fails', async () => {
   (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
@@ -191,13 +191,13 @@ test('confirms a matching class limit create receipt even when refresh fails', a
   });
   render(<AgentClassesScreen />);
   fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
-  fireEvent.change(screen.getByLabelText('Class limit profile code'), {
+  fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'NEW_PROFILE' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class limit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add limit' }));
   expect(await screen.findByText(/Assigned limit profile NEW_PROFILE/)).toBeTruthy();
   expect(await screen.findByText('Limits unavailable')).toBeTruthy();
-  expect(screen.getByLabelText('Class limit profile code')).toHaveProperty('value', '');
+  expect(screen.getByLabelText('limitProfile')).toHaveProperty('value', '');
 });
 test('rejects an unrelated toggle receipt, hides stale row and requires a reload', async () => {
   (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
@@ -209,10 +209,10 @@ test('rejects an unrelated toggle receipt, hides stale row and requires a reload
   render(<AgentClassesScreen />);
   fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Deactivate class limit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Switch off' }));
   expect(await screen.findByText(/update outcome could not be confirmed/)).toBeTruthy();
   expect(screen.queryByText(/SYNTHETIC_PROFILE deactivated/)).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Deactivate class limit' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull();
 });
 test('confirms a matching toggle receipt and reloads its selected page', async () => {
   (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
@@ -227,7 +227,7 @@ test('confirms a matching toggle receipt and reloads its selected page', async (
   fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Deactivate class limit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Switch off' }));
   expect(await screen.findByText(/Class limit SYNTHETIC_PROFILE deactivated/)).toBeTruthy();
   expect(
     (ApiClient.get as jest.Mock).mock.calls.filter(([url]) => url.includes('page=2')),
@@ -239,10 +239,10 @@ test('blocks concurrent class save while a class limit write is pending', async 
   (ApiClient.post as jest.Mock).mockReturnValue(pending.promise);
   render(<AgentClassesScreen />);
   fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
-  fireEvent.change(screen.getByLabelText('Class limit profile code'), {
+  fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'NEW_PROFILE' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class limit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add limit' }));
   expect((screen.getByRole('button', { name: 'Save class' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
@@ -260,10 +260,10 @@ test('a session change clears class drafts and ignores a late class limit write'
   (ApiClient.post as jest.Mock).mockReturnValue(pending.promise);
   render(<AgentClassesScreen />);
   fireEvent.click(await screen.findByRole('button', { name: 'Review / edit' }));
-  fireEvent.change(screen.getByLabelText('Class limit profile code'), {
+  fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'NEW_PROFILE' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class limit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add limit' }));
   act(() =>
     useAuthStore.setState((state) => ({
       principal: state.principal ? { ...state.principal, sessionId: 'another-session' } : null,
@@ -274,7 +274,7 @@ test('a session change clears class drafts and ignores a late class limit write'
     await pending.promise;
   });
   expect(screen.queryByText(/Assigned limit profile NEW_PROFILE/)).toBeNull();
-  expect(screen.queryByLabelText('Class limit profile code')).toBeNull();
+  expect(screen.queryByLabelText('limitProfile')).toBeNull();
 });
 test('read-only governance cannot create or modify classes and class limits', async () => {
   act(() =>
@@ -294,8 +294,8 @@ test('read-only governance cannot create or modify classes and class limits', as
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   expect(await screen.findByText('SYNTHETIC_PROFILE')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Create class' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Deactivate class limit' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Assign class limit' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add limit' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
   expect(ApiClient.patch).not.toHaveBeenCalled();
 });
@@ -385,8 +385,8 @@ test('readOnlyPrincipal overrides mutation scopes in the class workspace', async
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
   await screen.findByText('SYNTHETIC_PROFILE');
   expect(screen.queryByRole('button', { name: 'Create class' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Assign class limit' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Deactivate class limit' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add limit' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull();
 });
 test('an unconfirmed limit assignment blocks retry even after selecting another class', async () => {
   (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
@@ -401,27 +401,27 @@ test('an unconfirmed limit assignment blocks retry even after selecting another 
   render(<AgentClassesScreen />);
   await screen.findByText('REF-a');
   fireEvent.click(screen.getAllByRole('button', { name: 'Review / edit' })[0]);
-  fireEvent.change(screen.getByLabelText('Class limit profile code'), {
+  fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'NEW_PROFILE' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class limit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add limit' }));
   await screen.findByText(/assignment outcome could not be confirmed/);
   fireEvent.click(screen.getAllByRole('button', { name: 'Review / edit' })[1]);
   fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
   expect(
-    (screen.getByRole('button', { name: 'Assign class limit' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Add limit' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   fireEvent.click(screen.getAllByRole('button', { name: 'Review / edit' })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Load class limit assignments' }));
-  await screen.findByRole('button', { name: 'I reviewed the class limits and audit history' });
+  await screen.findByRole('button', { name: 'I have checked them' });
   expect(
-    (screen.getByRole('button', { name: 'Assign class limit' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Add limit' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   fireEvent.click(
-    screen.getByRole('button', { name: 'I reviewed the class limits and audit history' }),
+    screen.getByRole('button', { name: 'I have checked them' }),
   );
   expect(
-    (screen.getByRole('button', { name: 'Assign class limit' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Add limit' }) as HTMLButtonElement).disabled,
   ).toBe(false);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
 });
@@ -494,19 +494,19 @@ test('a write-only class limit principal may acknowledge externally authorized r
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   render(<AgentClassesScreen />);
   fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
-  fireEvent.change(screen.getByLabelText('Class limit profile code'), {
+  fireEvent.change(screen.getByLabelText('limitProfile'), {
     target: { value: 'NEW_PROFILE' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Assign class limit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add limit' }));
   await screen.findByText(/assignment outcome could not be confirmed/);
   expect(
-    (screen.getByRole('button', { name: 'Assign class limit' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Add limit' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   fireEvent.click(
-    screen.getByRole('button', { name: 'I reviewed the class limits and audit history' }),
+    screen.getByRole('button', { name: 'I have checked them' }),
   );
   expect(
-    (screen.getByRole('button', { name: 'Assign class limit' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Add limit' }) as HTMLButtonElement).disabled,
   ).toBe(false);
   expect(ApiClient.get).toHaveBeenCalledTimes(1);
 });

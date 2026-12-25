@@ -192,7 +192,7 @@ test('receipt inspection stays independently available when delivery reads fail'
   );
   render(<SystemHealthScreen />);
   expect(await screen.findByText('delivery unavailable')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect Outbox Receipts' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show' }));
   expect((await screen.findAllByText('receipt-1')).length).toBeGreaterThan(0);
   expect(ApiClient.get).toHaveBeenCalledWith(
     '/internal/notifications/outbox-receipts?page=1&limit=20',
@@ -205,7 +205,7 @@ test('section navigation and requests follow each independent function grant', a
   render(<SystemHealthScreen />);
   await screen.findByText('jobs');
   expect(screen.getByRole('link', { name: 'Metrics' })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: 'Deliveries & receipts' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Sent messages' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Notification deliveries' })).toBeNull();
   // `metrics.view` authorizes the metrics family only: the counter read plus the operational-metrics
   // snapshot the components panel composes. No diagnostics, outbox or delivery read is issued for a
@@ -223,7 +223,7 @@ test('system health rejects malformed receipts without manufacturing an empty li
   );
   render(<SystemHealthScreen />);
   await screen.findByText('No notification deliveries were returned for these filters.');
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect Outbox Receipts' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show' }));
   expect(await screen.findByText(/Diagnostic response could not be verified/)).toBeTruthy();
   expect(screen.queryByText('No notification outbox receipts returned.')).toBeNull();
 });
@@ -273,7 +273,7 @@ test('notification diagnostic details discard unexpected message and payload fie
   );
   render(<SystemHealthScreen />);
   await screen.findAllByText('EVENT');
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect Outbox Receipts' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show' }));
   await screen.findAllByText('receipt');
   for (const secret of [
     'PRIVATE_MESSAGE',

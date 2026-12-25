@@ -205,14 +205,14 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     // 3. Detail inspection panel
     //
-    // "Inspect details" opens the C2 AgentFundingDetail surface, which replaces the queue
+    // "See details" opens the C2 AgentFundingDetail surface, which replaces the queue
     // (detailItem ? <AgentFundingDetail/> : null). It does NOT open the `funding-inbox-detail`
     // drawer: that block is gated on `inspectedItem`, and `setInspectedItem` is only ever called
     // with null anywhere in the component, so the drawer can never open. Asserting on it failed for
     // a real reason — the test was pointing at dead markup — so it now targets the surface an
     // operator actually reaches.
-    fireEvent.click(view.getByRole('button', { name: 'Inspect details' }));
-    await waitFor(() => expect(view.getByRole('button', { name: 'Close detail' })).toBeTruthy());
+    fireEvent.click(view.getByRole('button', { name: 'See details' }));
+    await waitFor(() => expect(view.getByRole('button', { name: 'Close' })).toBeTruthy());
     // Scoped to the detail surface: the queue row behind it still shows the same request id and
     // maker, so an unscoped text query matches twice and proves nothing about what opened.
     const detailPanel = view.getByRole('region', { name: 'Funding request detail' });
@@ -357,7 +357,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     fireEvent.click(
       view.getByLabelText('I reviewed this Agent, amount, direction and business reason'),
     );
-    fireEvent.change(view.getByLabelText('Rejection reason'), {
+    fireEvent.change(view.getByLabelText('Reason, if rejecting'), {
       target: { value: 'Outlet settlement receipt mismatch' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Reject funding instruction' }));

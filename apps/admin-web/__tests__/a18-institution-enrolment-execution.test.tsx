@@ -325,8 +325,8 @@ describe('ARENA 18 — enrolment console surfaces', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /request enrolment change/i })).toBeNull();
     // Without a hand-off there is nothing to execute, and nothing to type.
-    expect(screen.queryByRole('button', { name: /execute approved enrolment change/i })).toBeNull();
-    expect(screen.queryByLabelText(/approval id/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Put into use enrolment change/i })).toBeNull();
+    expect(screen.queryByLabelText(/Approved request/i)).toBeNull();
     expect(screen.getByText(/no approved change open/i)).toBeTruthy();
   });
 
@@ -347,7 +347,7 @@ describe('ARENA 18 — enrolment console surfaces', () => {
     await waitFor(() =>
       expect(screen.getByText(/executing an approved change requires/i)).toBeTruthy(),
     );
-    expect(screen.queryByRole('button', { name: /execute approved enrolment change/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Put into use enrolment change/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /request enrolment change/i })).toBeNull();
   });
 });
@@ -388,7 +388,7 @@ describe('ARENA 18 follow-up — the console applies the frozen approved change'
     expect(screen.queryByLabelText(/target status/i)).toBeNull();
     expect(screen.queryByLabelText(/financial eligibility/i)).toBeNull();
     expect(screen.queryByLabelText(/status reason/i)).toBeNull();
-    expect(screen.queryByLabelText(/approval id/i)).toBeNull();
+    expect(screen.queryByLabelText(/Approved request/i)).toBeNull();
   });
 
   test('the execution submits the approved payload under the carried approval id', async () => {
@@ -401,7 +401,7 @@ describe('ARENA 18 follow-up — the console applies the frozen approved change'
     );
 
     const execute = await screen.findByRole('button', {
-      name: /execute approved enrolment change/i,
+      name: /Put into use enrolment change/i,
     });
     fireEvent.click(execute);
 
@@ -437,7 +437,7 @@ describe('ARENA 18 follow-up — the console applies the frozen approved change'
 
     expect(await screen.findByText(/approved change unavailable/i)).toBeTruthy();
     expect(screen.queryByTestId('approved-enrolment-change')).toBeNull();
-    expect(screen.queryByRole('button', { name: /execute approved enrolment change/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Put into use enrolment change/i })).toBeNull();
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
 
@@ -457,7 +457,7 @@ describe('ARENA 18 follow-up — the console applies the frozen approved change'
     );
 
     expect(await screen.findByText(/already been applied/i)).toBeTruthy();
-    const execute = screen.getByRole('button', { name: /execute approved enrolment change/i });
+    const execute = screen.getByRole('button', { name: /Put into use enrolment change/i });
     expect((execute as HTMLButtonElement).disabled).toBe(true);
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
@@ -539,6 +539,6 @@ describe('ARENA 18 follow-up — the hand-off lands on the enrolment surface', (
     expect(screen.getByRole('tab', { name: /overview/i }).getAttribute('aria-selected')).toBe(
       'true',
     );
-    expect(screen.queryByRole('button', { name: /execute approved enrolment change/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Put into use enrolment change/i })).toBeNull();
   });
 });

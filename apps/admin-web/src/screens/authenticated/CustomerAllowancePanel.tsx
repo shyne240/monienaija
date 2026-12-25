@@ -122,17 +122,13 @@ export const CustomerAllowancePanel: React.FC<CustomerAllowancePanelProps> = ({ 
   return (
     <section
       className="mn-customer-allowance"
-      aria-label="Current customer allowance"
+      aria-label="What this customer can send"
       data-testid="customer-allowance-panel"
     >
       <div className="mn-customer-allowance__header">
         <div>
-          <p className="mn-customer-allowance__eyebrow">READ-ONLY FINANCIAL CONTROLS</p>
           <h2>Current customer allowance</h2>
-          <p className="mn-customer-allowance__intro">
-            Resolved from active server-side limit profiles and rules. Usage includes committed
-            amounts and in-flight reservations.
-          </p>
+          <p className="mn-customer-allowance__intro">Their limits, and how much they have used.</p>
         </div>
         <button
           type="button"
@@ -166,7 +162,7 @@ export const CustomerAllowancePanel: React.FC<CustomerAllowancePanelProps> = ({ 
             {allowance.profileResolution.tierPolicyStatus === 'TIER_POLICY_ENFORCED'
               ? 'Includes active customer assignments and the institution-approved KYC tier rules.'
               : allowance.profileResolution.tierPolicyStatus === 'TIER_POLICY_DISABLED'
-                ? 'KYC tier-limit enforcement is off in this environment; figures reflect active customer assignment rules.'
+                ? 'KYC level limits are switched off on this copy.'
                 : 'The tier-based policy could not be fully resolved. Treat the figures below as incomplete; they are not a complete admission decision.'}
           </div>
 
@@ -176,25 +172,16 @@ export const CustomerAllowancePanel: React.FC<CustomerAllowancePanelProps> = ({ 
             ))}
           </div>
 
-          <section
-            className="mn-customer-allowance__shared"
-            aria-label="Shared daily outbound allowance"
-          >
+          <section className="mn-customer-allowance__shared" aria-label="Daily total">
             <div>
-              <p className="mn-customer-allowance__eyebrow">SEPARATE CROSS-PRODUCT POLICY</p>
               <h3>Shared daily outbound allowance</h3>
-              <p>
-                One gross-debit cap across wallet transfers and wallet-to-cash withdrawals. It is
-                separate from each product's configured limits.
-              </p>
+              <p>The most they can send in one day, all services together.</p>
             </div>
             {allowance.sharedDailyOutbound.status === 'NOT_ENFORCED' ? (
-              <p className="mn-customer-allowance__shared-state">
-                Not enforced — this policy is off.
-              </p>
+              <p className="mn-customer-allowance__shared-state">Switched off</p>
             ) : allowance.sharedDailyOutbound.status === 'CONFIGURATION_REQUIRED' ? (
               <p className="mn-customer-allowance__shared-state is-warning">
-                Not available — the shared policy is enabled without a valid cap.
+                Switched on, but no amount is set
               </p>
             ) : (
               <dl className="mn-customer-allowance__shared-values">
@@ -268,27 +255,25 @@ const ProductCard: React.FC<{ product: StaffCustomerLimitProduct }> = ({ product
         <span
           className={`mn-customer-allowance__badge ${product.configured ? 'is-configured' : 'is-unconfigured'}`}
         >
-          {product.configured ? 'Configured' : 'No active rule'}
+          {product.configured ? 'Configured' : 'No limit set'}
         </span>
       </header>
       {!product.configured ? (
-        <p className="mn-customer-allowance__empty">
-          No active product rule is resolved for this customer and currency.
-        </p>
+        <p className="mn-customer-allowance__empty">No limit set.</p>
       ) : (
         <>
           <dl className="mn-customer-allowance__limits">
             <Metric
-              label="Minimum per transaction"
+              label="Least each time"
               value={dimensionLabel('MIN_AMOUNT_PER_TX', product.perTransactionMinMinor)}
             />
             <Metric
-              label="Maximum per transaction"
+              label="Most each time"
               value={dimensionLabel('MAX_AMOUNT_PER_TX', product.perTransactionMaxMinor)}
             />
             {product.direction === 'INCOMING' && (
               <Metric
-                label="Wallet balance ceiling"
+                label="Most they can keep"
                 value={dimensionLabel('WALLET_BALANCE_MAX', product.walletBalanceMaxMinor)}
               />
             )}
@@ -320,7 +305,7 @@ const ProductCard: React.FC<{ product: StaffCustomerLimitProduct }> = ({ product
               ))}
             </div>
           ) : (
-            <p className="mn-customer-allowance__empty">No active windowed limit is configured.</p>
+            <p className="mn-customer-allowance__empty">No daily or monthly limit.</p>
           )}
         </>
       )}

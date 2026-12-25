@@ -56,7 +56,7 @@ test('U03 searches the scoped customer endpoint and states the search-integratio
   expect(view.getByRole('note', { name: 'Search integration required' }).textContent).toMatch(
     /Use the existing scoped directory when a source cannot support search/,
   );
-  fireEvent.click(view.getByRole('button', { name: 'Open Customer 360' }));
+  fireEvent.click(view.getByRole('button', { name: 'Open customer' }));
   expect(open).toHaveBeenCalledWith('cust-1');
 });
 

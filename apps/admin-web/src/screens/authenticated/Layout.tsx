@@ -36,6 +36,7 @@ import { NotificationOperationsScreen } from './NotificationOperationsScreen';
 import { WorkforceDirectoryScreen } from './WorkforceDirectoryScreen';
 import { AuditInspectionScreen } from './AuditInspectionScreen';
 import { LimitAssignmentScreen } from './LimitAssignmentScreen';
+import { ClassOfServiceScreen } from './ClassOfServiceScreen';
 import { AgentLimitAssignmentFlow } from './AgentLimitAssignmentFlow';
 import { InstitutionDirectoryScreen } from './InstitutionDirectoryScreen';
 import { InstitutionWorkspaceScreen } from './InstitutionWorkspaceScreen';
@@ -483,6 +484,11 @@ export const Layout: React.FC = () => {
       id: 'commercial',
       title: 'Pricing',
       items: [
+        {
+          key: 'classOfService' as View,
+          label: 'Class of service',
+          visible: isVisible('classOfService'),
+        },
         { key: 'feeRules' as View, label: 'Fees', visible: isVisible('feeRules') },
         {
           key: 'commissionRules' as View,
@@ -934,6 +940,8 @@ export const Layout: React.FC = () => {
             />
           </div>
         );
+      case 'classOfService':
+        return <ClassOfServiceScreen />;
       case 'feeRules':
         return <CommercialRulesScreen initialTab="fees" />;
       case 'commissionRules':

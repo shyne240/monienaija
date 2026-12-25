@@ -62,7 +62,7 @@ const messages = [
     ticketId: ticket.id,
     authorType: 'SUPPORT',
     authorId: 'support-1',
-    body: 'Internal note for staff.',
+    body: 'Staff only for staff.',
     isInternal: true,
     createdAt: '2026-10-23T10:02:00.000Z',
   },
@@ -122,7 +122,7 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
 
     fireEvent.click(view.getByRole('button', { name: 'View' }));
     expect(await view.findByText('Customer said the receipt is missing.')).toBeTruthy();
-    expect(await view.findByText('Internal note for staff.')).toBeTruthy();
+    expect(await view.findByText('Staff only for staff.')).toBeTruthy();
     expect(view.getByText('Internal')).toBeTruthy();
     expect(view.getByText('Customer-visible')).toBeTruthy();
 
@@ -131,7 +131,7 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
     fireEvent.change(view.getByRole('combobox', { name: 'Assign to operator' }), {
       target: { value: 'issuer:support-operator' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Assign Ticket' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith(`/internal/support/tickets/${ticket.id}/assign`, {
         assignedTo: 'issuer:support-operator',
@@ -180,11 +180,11 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
     fireEvent.change(view.getByPlaceholderText('e.g. 5e6f7g8h-1234-...'), {
       target: { value: 'approval-reject-1' },
     });
-    fireEvent.change(view.getByPlaceholderText('Provide context or explanation for auditing...'), {
+    fireEvent.change(view.getByPlaceholderText('Why you decided this'), {
       target: { value: 'Not approved: evidence is incomplete.' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Reject Action' }));
-    fireEvent.click(view.getByRole('button', { name: 'Confirm decision' }));
+    fireEvent.click(view.getByRole('button', { name: 'Refuse' }));
+    fireEvent.click(view.getByRole('button', { name: 'Yes, go ahead' }));
     expect(
       await view.findByText('Approval decision recorded as rejected successfully.'),
     ).toBeTruthy();
@@ -198,8 +198,8 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
     fireEvent.change(view.getByPlaceholderText('e.g. 5e6f7g8h-1234-...'), {
       target: { value: 'approval-approve-2' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Sign & Approve Action' }));
-    fireEvent.click(view.getByRole('button', { name: 'Confirm decision' }));
+    fireEvent.click(view.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(view.getByRole('button', { name: 'Yes, go ahead' }));
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith(
         '/internal/a2/workforce/approvals/approval-approve-2/approve',

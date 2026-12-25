@@ -54,7 +54,7 @@ beforeEach(() => {
 
 test('Finance money workspace exposes History, Trace and Cash-to-Cash as one guarded destination', async () => {
   render(<FinanceMoneyWorkspace />);
-  expect(screen.getByRole('tablist', { name: 'Money movement workspaces' })).toBeTruthy();
+  expect(screen.getByRole('tablist', { name: 'Transactions' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'History list' }).getAttribute('aria-selected')).toBe(
     'true',
   );

@@ -8,7 +8,7 @@ jest.mock('../src/services/api-client', () => ({
   ApiClient: { get: jest.fn(), post: jest.fn(), delete: jest.fn() },
 }));
 
-describe('Transaction History replaces the legacy global trace and simulator navigation', () => {
+describe('Transactions replaces the legacy global trace and simulator navigation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     window.location.hash = '';
@@ -46,7 +46,7 @@ describe('Transaction History replaces the legacy global trace and simulator nav
     const view = render(<App />);
     fireEvent.click(view.getByTestId('nav-transfers'));
     expect(await view.findByText('No matching transactions')).toBeTruthy();
-    expect(view.getByRole('heading', { name: 'Transaction History' })).toBeTruthy();
+    expect(view.getByRole('heading', { name: 'Transactions' })).toBeTruthy();
     for (const key of ['cashIn', 'cashOut', 'cashToCashOps'])
       expect(view.queryByTestId(`nav-${key}`)).toBeNull();
     expect(view.queryByText('Run Simulation')).toBeNull();
@@ -55,12 +55,12 @@ describe('Transaction History replaces the legacy global trace and simulator nav
   test('read errors stay visible and never trigger settlement commands', async () => {
     (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
       path.includes('transaction-history')
-        ? Promise.reject(new Error('Institution scope unavailable'))
+        ? Promise.reject(new Error('Institution unavailable'))
         : Promise.resolve({ widgets: [] }),
     );
     const view = render(<App />);
     fireEvent.click(view.getByTestId('nav-transfers'));
-    expect(await view.findByText('Institution scope unavailable')).toBeTruthy();
+    expect(await view.findByText('Institution unavailable')).toBeTruthy();
     expect(view.queryByText('Trigger Sandbox Completion')).toBeNull();
     expect(ApiClient.post).not.toHaveBeenCalled();
   });

@@ -360,7 +360,7 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
           internalPlatformFeeMinor: '5000',
           internalCustomerCreditMinor: '980000',
           ambiguousCandidatesCount: 0,
-          explanation: 'Exact match',
+          explanation: 'Exact code',
         },
         {
           rowNumber: 2,
@@ -426,7 +426,7 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
     expect(screen.getByText('VERIFIED_OFFICIAL_API_JSON')).toBeTruthy();
   });
 
-  it('renders active #transaction-history/<TYPE>/<UUID> link when principal holds transaction.view (e.g. FINANCE_AUDITOR / SUPER_ADMIN)', async () => {
+  it('renders active #transaction-history/<TYPE>/<UUID> link when principal holds transaction.view (Any role / SUPER_ADMIN)', async () => {
     useAuthStore.setState({
       isAuthenticated: true,
       isLoading: false,

@@ -31,13 +31,13 @@ test('audit distinguishes initial, failed and empty search', async () => {
     .mockRejectedValueOnce(new Error('Audit unavailable'))
     .mockResolvedValueOnce([]);
   render(<AuditTrailScreen />);
-  expect(screen.queryByText(/No audit events/)).toBeNull();
+  expect(screen.queryByText(/Nothing yet/)).toBeNull();
   expect(screen.getByLabelText('Entity ID (optional)')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText('Audit unavailable')).toBeTruthy();
-  expect(screen.queryByText(/No audit events/)).toBeNull();
+  expect(screen.queryByText(/Nothing yet/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  expect(await screen.findByText(/No audit events/)).toBeTruthy();
+  expect(await screen.findByText(/Nothing yet/)).toBeTruthy();
 });
 
 test('customer history failure is not presented as empty or zero', async () => {

@@ -189,10 +189,10 @@ describe('Admin Web Portal F1 Shell Tests', () => {
 
     // Admin links must be present for SUPER_ADMIN
     expect(getByText('Role governance')).toBeTruthy();
-    expect(getByText('Dashboard Settings')).toBeTruthy();
+    expect(getByText('Dashboard settings')).toBeTruthy();
 
     // All major links present for SUPER_ADMIN
-    expect(getByText('Ledger & reversals')).toBeTruthy();
+    expect(getByText('Accounting records')).toBeTruthy();
   });
 
   test('should render Dashboard and Privileged Approvals sidebar link for FINANCE_CONTROLLER operator', async () => {
@@ -259,7 +259,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     expect(queryByText('Role governance')).toBeNull();
     expect(queryByText('Approvals')).toBeNull();
     // But ledger should be visible for auditor
-    expect(getByText('Ledger & reversals')).toBeTruthy();
+    expect(getByText('Accounting records')).toBeTruthy();
   });
 
   test('should execute approvals POST trigger on form submit', async () => {
@@ -295,13 +295,13 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     fireEvent.change(getByPlaceholderText('e.g. 5e6f7g8h-1234-...'), {
       target: { value: 'approval-uuid-555' },
     });
-    fireEvent.change(getByPlaceholderText('Provide context or explanation for auditing...'), {
+    fireEvent.change(getByPlaceholderText('Why you decided this'), {
       target: { value: 'Approved for pilot compliance check' },
     });
 
     // Submit
-    fireEvent.click(getByText('Sign & Approve Action'));
-    fireEvent.click(getByText('Confirm decision'));
+    fireEvent.click(getByText('Approve'));
+    fireEvent.click(getByText('Yes, go ahead'));
 
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith(

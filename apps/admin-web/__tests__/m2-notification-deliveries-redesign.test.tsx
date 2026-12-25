@@ -72,7 +72,7 @@ test('latest applied delivery filter wins over a late earlier read and inspector
     await old.promise;
   });
   expect(screen.queryByTestId('delivery-row-old')).toBeNull();
-  const results = screen.getByRole('region', { name: 'Delivery results' });
+  const results = screen.getByRole('region', { name: 'Messages' });
   expect(within(results).getByText(/Filters applied: FAILED/)).toBeTruthy();
   const trigger = screen.getByRole('button', { name: 'Inspect delivery fresh' });
   trigger.focus();

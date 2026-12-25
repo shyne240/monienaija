@@ -539,31 +539,31 @@ const SECTION_KEYS: Record<string, readonly NavKey[]> = {
 
 const SCREEN_MARKERS: Record<NavKey, RegExp> = {
   dashboard: /Welcome back/i,
-  dashboardSettings: /Dashboard Settings/i,
+  dashboardSettings: /Dashboard settings/i,
   customers: /Customer directory/i,
   customerClasses: /Class of service is independent of KYC tier/i,
-  agents: /Agent network/i,
+  agents: /Agents/i,
   agentClasses: /Agent Classes & Service Eligibility/i,
   support: /Support inbox/i,
-  transfers: /Transaction History/i,
+  transfers: /Transactions/i,
   cashIn: /Transaction trace & fee simulation/i,
   cashOut: /Transaction trace & fee simulation/i,
   cashToCashOps: /Cash-to-Cash Operations/i,
   ledgerExplorer: /Ledger & reversals/i,
   reconciliation: /Independent Reconciliation & Breaks Desk/i,
-  platformFunds: /Platform Funds vs\. Bank/i,
-  bankingOperations: /Banking operations/i,
-  bankingCredentials: /Monnify Banking credentials/i,
+  platformFunds: /Bank balance check/i,
+  bankingOperations: /Bank transfers/i,
+  bankingCredentials: /Monnify connection/i,
   feeRules: /Fee rules/i,
-  commissionRules: /Commission rules/i,
-  rewardRules: /Reward rules/i,
+  commissionRules: /Commissions/i,
+  rewardRules: /Rewards/i,
   productCatalogue: /Products & service configuration/i,
-  limitCatalogue: /Limit catalogue/i,
-  limitAssignments: /Limit Assignments/i,
+  limitCatalogue: /Limits/i,
+  limitAssignments: /Who has which limit/i,
   kycQueue: /KYC assessment review/i,
   complianceCases: /Compliance Case Lookup/i,
   fraudCases: /Fraud Case Lookup/i,
-  workforceAccess: /Workforce Overview & Support Provisioning/i,
+  workforceAccess: /Staff at a glance & Support Provisioning/i,
   roleGovernance: /Role (Assignments|Governance)/i,
   approvalsInbox: /Privileged Approvals/i,
   superAdminRecovery: /Super-Admin Recovery/i,
@@ -735,7 +735,7 @@ describe('V1-MENU-VISIBILITY-11-ROLES — implemented routes for all catalogue r
         const marker =
           key === 'agents' && !roleScopes.includes('agent.view')
             ? fundingOnlyAgentView
-              ? /Agent funding and defunding/
+              ? /Add or take back agent money/
               : /Agent directory and Agent receiving-number lookup require/
             : SCREEN_MARKERS[key];
         if (!marker.test(container.textContent ?? ''))
@@ -750,7 +750,7 @@ describe('V1-MENU-VISIBILITY-11-ROLES — implemented routes for all catalogue r
     const view = render(<AgentNetworkScreen />);
 
     expect(
-      await view.findAllByRole('heading', { name: 'Agent funding and defunding' }),
+      await view.findAllByRole('heading', { name: 'Add or take back agent money' }),
     ).toHaveLength(2);
     expect(view.getByTestId('agent-funding-only-workspace')).toBeTruthy();
     expect(view.queryByTestId('agent-directory-not-entitled')).toBeNull();

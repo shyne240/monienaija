@@ -232,7 +232,7 @@ describe('ARENA 6 — health components and source availability', () => {
     expect(list.textContent).toContain('internal/operational-metrics');
 
     expect(screen.getByTestId('health-centre-verdict').textContent).toMatch(
-      /PARTIAL — at least one source could not be read/,
+      /Some checks could not run/,
     );
     // A partial read with items listed is not the same as an empty list, and is not written as one.
     expect(screen.getByTestId('health-attention-items').textContent).toContain(
@@ -267,7 +267,7 @@ describe('ARENA 6 — health components and source availability', () => {
     });
     render(<SystemHealthScreen />);
     const verdict = await screen.findByTestId('health-centre-verdict');
-    expect(verdict.textContent).toMatch(/UNKNOWN — the operations centre view could not be read/);
+    expect(verdict.textContent).toMatch(/Not known\. This list could not be loaded/);
     expect(verdict.textContent).toMatch(/not a clean bill of health/i);
     expect(screen.getByTestId('health-no-attention-items').textContent).toMatch(
       /not a measured all-clear/i,

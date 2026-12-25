@@ -127,15 +127,15 @@ describe('ARENA 4 institutional console — directory', () => {
   test('lists institutions and keeps secondary coverage available without crowding the directory', async () => {
     render(<InstitutionDirectoryScreen onOpenInstitution={jest.fn()} />);
     expect(await screen.findByText('Example MMO')).toBeTruthy();
-    expect(screen.getByText('No financial authority')).toBeTruthy();
+    expect(screen.getByText('Not approved yet')).toBeTruthy();
     expect(screen.getByText(/never proof of a valid licence/i)).toBeTruthy();
     const directoryHeading = screen.getByRole('heading', { name: 'Institutions' });
-    const coverageHeading = screen.getByRole('heading', { name: 'Directory coverage' });
+    const coverageHeading = screen.getByRole('heading', { name: 'Totals' });
     const headings = screen.getAllByRole('heading');
     expect(headings.indexOf(directoryHeading)).toBeLessThan(headings.indexOf(coverageHeading));
     expect(coverageHeading.closest('details')?.open).toBe(false);
-    fireEvent.click(screen.getByText('Directory coverage & attribution'));
-    expect(screen.getByRole('heading', { name: 'Directory coverage' })).toBeTruthy();
+    fireEvent.click(screen.getByText('Totals and records to tidy up'));
+    expect(screen.getByRole('heading', { name: 'Totals' })).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/institutions');
   });
 
@@ -151,7 +151,7 @@ describe('ARENA 4 institutional console — directory', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Register institution' }));
     const panel = screen.getByRole('heading', { name: 'Register institution' });
     expect(panel).toBeTruthy();
-    expect(screen.getByLabelText('Licence reference (optional)')).toBeTruthy();
+    expect(screen.getByLabelText('Licence number (optional)')).toBeTruthy();
     expect(screen.getByText(/it never activates the institution/i)).toBeTruthy();
   });
 
@@ -187,7 +187,7 @@ describe('ARENA 4 institutional console — directory', () => {
     );
     // The registration receipt (the mocked INSTITUTION is EVIDENCE_SUBMITTED) must name the
     // authority position AND the next step rather than a bare "created" claim.
-    expect(await screen.findByText(/no financial authority yet/i)).toBeTruthy();
+    expect(await screen.findByText(/Not approved yet yet/i)).toBeTruthy();
     // The receipt AND the refreshed directory row both carry the next step.
     expect(screen.getAllByText(/other than the requester must decide/i).length).toBeGreaterThan(0);
   });
@@ -202,7 +202,7 @@ describe('I05 registration review step', () => {
     fireEvent.change(screen.getByLabelText('Legal name'), {
       target: { value: 'Ninth Example PSP' },
     });
-    fireEvent.change(screen.getByLabelText('Licence reference (optional)'), {
+    fireEvent.change(screen.getByLabelText('Licence number (optional)'), {
       target: { value: 'LIC-9' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Review registration' }));
@@ -211,7 +211,7 @@ describe('I05 registration review step', () => {
     expect(review.textContent).toMatch(/unverified evidence/i);
     expect(ApiClient.post).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
     expect((screen.getByLabelText('Reference') as HTMLInputElement).value).toBe('INST-009');
     expect((screen.getByLabelText('Legal name') as HTMLInputElement).value).toBe(
       'Ninth Example PSP',
@@ -243,8 +243,8 @@ describe('ARENA 4 institutional console — registration → evidence → approv
 
     // Never "created successfully" — always "registered, no financial authority yet", plus what to
     // do next and who has to do it.
-    expect(await screen.findByText(/no financial authority yet/i)).toBeTruthy();
-    expect(screen.getAllByText(/Record regulatory evidence/i).length).toBeGreaterThan(0);
+    expect(await screen.findByText(/Not approved yet yet/i)).toBeTruthy();
+    expect(screen.getAllByText(/Add a licence or document/i).length).toBeGreaterThan(0);
     expect(
       screen.getAllByText(/principal other than the requester must decide/i).length,
     ).toBeGreaterThan(0);
@@ -272,7 +272,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
     await screen.findAllByText(/INST-REG/);
 
     expect(screen.getByTestId('inst-next-action-INST-REG').textContent).toMatch(
-      /Record regulatory evidence/,
+      /Add a licence or document/,
     );
     expect(screen.getByTestId('inst-next-action-INST-EV').textContent).toMatch(
       /other than the requester must decide/,
@@ -281,8 +281,8 @@ describe('ARENA 4 institutional console — registration → evidence → approv
       /Affiliations, enrolments and attribution/,
     );
     // Only the APPROVED row claims authority.
-    expect(screen.getAllByText('Operational authority')).toHaveLength(1);
-    expect(screen.getAllByText('No financial authority')).toHaveLength(2);
+    expect(screen.getAllByText('Yes')).toHaveLength(1);
+    expect(screen.getAllByText('Not approved yet')).toHaveLength(2);
   });
 
   test('the workspace states status, authority and next action before offering any lifecycle form', async () => {
@@ -290,10 +290,10 @@ describe('ARENA 4 institutional console — registration → evidence → approv
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     await screen.findByRole('heading', { name: 'Example MMO' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Lifecycle & approvals' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Status and approval' }));
 
     const guidance = await screen.findByTestId('institution-lifecycle-guidance');
-    expect(guidance.textContent).toMatch(/Still no financial authority/i);
+    expect(guidance.textContent).toMatch(/Still Not approved yet/i);
     expect(screen.getByTestId('institution-next-action').textContent).toMatch(
       /other than the requester must decide/,
     );
@@ -316,7 +316,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     await screen.findByRole('heading', { name: 'Example MMO' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Lifecycle & approvals' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Status and approval' }));
     expect(await screen.findByText(/Authority flag disagrees with status/i)).toBeTruthy();
     expect(screen.getByTestId('institution-lifecycle-guidance').textContent).toMatch(
       /investigate before acting/i,
@@ -356,7 +356,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     await screen.findByRole('heading', { name: 'Example MMO' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Lifecycle & approvals' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Status and approval' }));
     expect(await screen.findByText(/Institution lifecycle change/)).toBeTruthy();
     // The maker SEES the control but it is disabled with the reason — hiding it outright would
     // leave the requester wondering why nothing happens.
@@ -381,7 +381,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     await screen.findByRole('heading', { name: 'Example MMO' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Lifecycle & approvals' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Status and approval' }));
     const approve = await screen.findByRole('button', { name: /^Approve$/ });
     fireEvent.click(approve);
     await waitFor(() =>
@@ -423,7 +423,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     await screen.findByRole('heading', { name: 'Example MMO' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Lifecycle & approvals' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Status and approval' }));
     expect(await screen.findByText(/MFA-authenticated session/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Approve$/ })).toBeNull();
     expect(ApiClient.post).not.toHaveBeenCalled();
@@ -442,11 +442,11 @@ describe('ARENA 4 institutional console — workspace', () => {
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     expect(await screen.findByRole('heading', { name: 'Example MMO' })).toBeTruthy();
-    expect(screen.getByText(/This institution is not operationally approved/i)).toBeTruthy();
+    expect(screen.getByText(/This institution is not Approved/i)).toBeTruthy();
     expect(
       screen.getByText(/recorded evidence for verification, not a verified licence/i),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Execute approved change/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Put into use change/i })).toBeNull();
   });
 
   test('a lifecycle request creates a governed approval and reports the checker requirement', async () => {
@@ -459,7 +459,7 @@ describe('ARENA 4 institutional console — workspace', () => {
     render(
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
-    fireEvent.click(await screen.findByRole('tab', { name: 'Lifecycle & approvals' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Status and approval' }));
     const reason = await screen.findByLabelText('Reason');
     fireEvent.change(reason, { target: { value: 'Regulator confirmed the operational licence.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Request change' }));
@@ -504,7 +504,7 @@ describe('ARENA 4 institutional console — workspace', () => {
     render(
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
-    fireEvent.click(await screen.findByRole('tab', { name: 'Lifecycle & approvals' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Status and approval' }));
     const approve = await screen.findByRole('button', { name: 'Approve' });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(approve);
@@ -541,7 +541,7 @@ describe('ARENA 4 institutional console — workspace', () => {
     render(
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
-    fireEvent.click(await screen.findByRole('tab', { name: 'Lifecycle & approvals' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Status and approval' }));
     const approve = await screen.findByRole('button', { name: 'Approve' });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
     expect(ApiClient.post).not.toHaveBeenCalled();
@@ -578,7 +578,7 @@ describe('ARENA 4 institutional console — workspace', () => {
     render(
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
-    fireEvent.click(await screen.findByRole('tab', { name: 'Lifecycle & approvals' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Status and approval' }));
     const approve = await screen.findByRole('button', { name: 'Approve' });
     expect((approve as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(approve);
@@ -629,8 +629,8 @@ describe('ARENA 4 institutional console — workspace', () => {
     render(
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
-    fireEvent.click(await screen.findByRole('tab', { name: 'Lifecycle & approvals' }));
-    const execute = await screen.findByRole('button', { name: /Execute approved change/i });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Status and approval' }));
+    const execute = await screen.findByRole('button', { name: /Put into use change/i });
 
     // I03/I04: the approval is selected from the already-fetched pending list, never typed,
     // and only checker-approved lifecycle changes are offered. The execute button renders
@@ -638,12 +638,12 @@ describe('ARENA 4 institutional console — workspace', () => {
     // so wait for the approved option itself rather than asserting on the placeholder-only
     // picker that exists while the fetch is still in flight.
     await waitFor(() => {
-      const loadingPicker = screen.getByLabelText('Approval id') as HTMLSelectElement;
+      const loadingPicker = screen.getByLabelText('Approved request') as HTMLSelectElement;
       expect(Array.from(loadingPicker.options).map((option) => option.value)).toContain(
         APPROVAL_ID,
       );
     });
-    const picker = screen.getByLabelText('Approval id') as HTMLSelectElement;
+    const picker = screen.getByLabelText('Approved request') as HTMLSelectElement;
     expect(picker.tagName).toBe('SELECT');
     expect(picker.value).toBe('');
     expect(Array.from(picker.options).map((option) => option.value)).not.toContain(
@@ -696,14 +696,14 @@ describe('ARENA 4 institutional console — workspace', () => {
     render(
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
-    fireEvent.click(await screen.findByRole('tab', { name: 'Accounts & attribution' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Accounts' }));
     expect(await screen.findByText('Posted history — not attributable')).toBeTruthy();
     expect(screen.getByText(/no institutional attribution/i)).toBeTruthy();
     expect(screen.getByText(/never migrates a balance/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Request attribution/i })).toBeNull();
   });
 
-  test('KYC tier-limit policy matches the API and separates preparer from checker', async () => {
+  test('KYC limits matches the API and separates preparer from checker', async () => {
     const proposalId = '77777777-7777-4777-8777-777777777777';
     const proposalCreatedAt = new Date().toISOString();
     const proposalExpiresAt = new Date(
@@ -982,15 +982,15 @@ describe('ARENA 4 institutional console — workspace', () => {
     render(
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
-    fireEvent.click(await screen.findByRole('tab', { name: 'KYC tier-limit policy' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'KYC limits' }));
     expect(await screen.findByText(/Initial tier mapping/)).toBeTruthy();
     expect(await screen.findByText(/Expired tier mapping/)).toBeTruthy();
     expect(
       screen.getByText(/Decision unavailable: proposal is expired or has an invalid expiry\./),
     ).toBeTruthy();
-    expect(await screen.findByText(/Latest approved version:/)).toBeTruthy();
-    expect(screen.getByText(/Runtime enforcement:/).parentElement?.textContent).toMatch(
-      /Inactive by deployment configuration/,
+    expect(await screen.findByText(/Approved version:/)).toBeTruthy();
+    expect(screen.getByText(/In force:/).parentElement?.textContent).toMatch(
+      /No, switched off/,
     );
     expect(screen.getByTestId('institution-kyc-limit-lifecycle').textContent).toMatch(
       /APPROVED — RUNTIME ACTIVATION OFF; NOT ACTIVE/,
@@ -1025,7 +1025,7 @@ describe('ARENA 4 institutional console — workspace', () => {
     expect(document.querySelectorAll('details a')[0]?.getAttribute('href')).toBe(
       'https://www.cbn.gov.ng/Out/2017/BPSD/Review%20of%20Daily%20MM%20Wallet%20Transaction%20&%20BVN%20Requirement%20for%20Mobile%20Money%20Wallet%20Holders.pdf',
     );
-    expect(screen.queryByRole('button', { name: 'Approve proposal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Tier policy reason'), {
       target: { value: 'Update institution tier limits' },
@@ -1075,7 +1075,7 @@ describe('ARENA 4 institutional console — workspace', () => {
     );
     expect(submittedMappings.every((mapping) => !('profileDigest' in mapping))).toBe(true);
 
-    await screen.findByText(/Policy proposal submitted\./);
+    await screen.findByText(/Change the rules submitted\./);
     await waitFor(() => expect(screen.queryByText('Loading policy proposals…')).toBeNull());
 
     act(() =>
@@ -1085,7 +1085,7 @@ describe('ARENA 4 institutional console — workspace', () => {
         principalId: 'issuer:checker',
       }),
     );
-    expect(screen.queryByRole('button', { name: 'Approve proposal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
 
     act(() =>
       setPrincipal({
@@ -1094,8 +1094,8 @@ describe('ARENA 4 institutional console — workspace', () => {
         principalId: 'issuer:checker',
       }),
     );
-    expect(screen.getAllByRole('button', { name: 'Approve proposal' })).toHaveLength(1);
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve proposal' }));
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
         `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals/${proposalId}/approve`,
@@ -1114,11 +1114,11 @@ describe('I02 institution record — unavailable is not zero', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Example MMO' })).toBeTruthy();
     expect(
-      await screen.findByText('No coverage row is recorded for this institution'),
+      await screen.findByText('No numbers yet'),
     ).toBeTruthy();
     expect(screen.getByText(/must not be read as zero/)).toBeTruthy();
-    expect(screen.queryByText('Active affiliations')).toBeNull();
+    expect(screen.queryByText('Agents')).toBeNull();
     // Attribution badges the maker cannot see must not read as a zero count.
-    expect(screen.getAllByText('not visible to this role').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('hidden for your role').length).toBeGreaterThan(0);
   });
 });

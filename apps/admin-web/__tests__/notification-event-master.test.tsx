@@ -826,10 +826,10 @@ describe('H-04/H-06 — versioned event-master controls', () => {
     expect(offline.getByTestId(`effective-channels-${A}`).textContent).toBe('Unavailable');
     fireEvent.click(offline.getByRole('button', { name: `Inspect event ${A}` }));
     expect(
-      offline.getByRole('dialog', { name: 'Event catalogue inspection' }).textContent,
+      offline.getByRole('dialog', { name: 'When we send inspection' }).textContent,
     ).toContain('Code-derived reference only; live configuration is unavailable.');
     expect(
-      offline.getByRole('dialog', { name: 'Event catalogue inspection' }).textContent,
+      offline.getByRole('dialog', { name: 'When we send inspection' }).textContent,
     ).toContain('Unavailable');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(ApiClient.post).not.toHaveBeenCalled();
@@ -1128,9 +1128,9 @@ test('event catalogue filters, empty state and drawer focus remain keyboard disc
   await ready(view);
   const search = view.getByLabelText('Search event or description');
   fireEvent.change(search, { target: { value: 'no-synthetic-match' } });
-  expect(view.getByText('No catalogue events match these filters.')).toBeTruthy();
+  expect(view.getByText('Nothing matches.')).toBeTruthy();
   expect(view.getByText(/Showing 0 of \d+ catalogue events/)).toBeTruthy();
-  fireEvent.click(view.getByRole('button', { name: 'Reset filters' }));
+  fireEvent.click(view.getByRole('button', { name: 'Clear' }));
   expect((search as HTMLInputElement).value).toBe('');
   const trigger = view.getByTestId(`configure-trigger-${A}`) as HTMLButtonElement;
   expect(trigger.getAttribute('aria-label')).toContain(A);
@@ -1149,19 +1149,19 @@ test('read-only event inspection preserves the trigger draft and returns focus w
   const view = render(<NotificationManagementScreen initialTab="events" />);
   await ready(view);
   await openEvent(view, A);
-  fireEvent.change(view.getByLabelText('Operational audit reason (required)'), {
+  fireEvent.change(view.getByLabelText('Why'), {
     target: { value: 'Local draft reason' },
   });
   const trigger = view.getByRole('button', { name: `Inspect event ${A}` });
   trigger.focus();
   fireEvent.click(trigger);
-  expect(view.getByRole('dialog', { name: 'Event catalogue inspection' }).textContent).toContain(
+  expect(view.getByRole('dialog', { name: 'When we send inspection' }).textContent).toContain(
     'Last loaded registry state',
   );
   fireEvent.keyDown(document, { key: 'Escape' });
-  expect(view.queryByRole('dialog', { name: 'Event catalogue inspection' })).toBeNull();
+  expect(view.queryByRole('dialog', { name: 'When we send inspection' })).toBeNull();
   expect(document.activeElement).toBe(trigger);
-  expect(view.getByLabelText('Operational audit reason (required)')).toHaveProperty(
+  expect(view.getByLabelText('Why')).toHaveProperty(
     'value',
     'Local draft reason',
   );

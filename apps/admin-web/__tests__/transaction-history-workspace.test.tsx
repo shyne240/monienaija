@@ -90,7 +90,7 @@ test('combines filters server side and resets pagination', async () => {
   });
   fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'CLAIMED' } });
   fireEvent.change(screen.getByLabelText('Exact reference'), { target: { value: 'SYN-C2C' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await waitFor(() =>
     expect(get).toHaveBeenLastCalledWith(
       expect.stringContaining(
@@ -230,7 +230,7 @@ describe('Transaction history CSV export', () => {
     });
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'CLAIMED' } });
     fireEvent.change(screen.getByLabelText('Exact reference'), { target: { value: 'SYN-C2C' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     await waitFor(() =>
       expect(get).toHaveBeenLastCalledWith(expect.stringContaining('type=CASH_TO_CASH')),
     );
@@ -371,7 +371,7 @@ describe('Agent Funding return target needs both reads (B03)', () => {
     render(<TransactionHistoryScreen />);
     expect(
       await screen.findByText(
-        'Permission required: transaction.view. Contact your workforce administrator.',
+        'Not for your role: transaction.view. Contact your workforce administrator.',
       ),
     ).toBeTruthy();
     expect(get).not.toHaveBeenCalled();

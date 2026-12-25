@@ -25,7 +25,7 @@ function setPrincipal(sessionId: string, scopes: string[] = []) {
 const dashboard = (displayName: string) => ({
   templateKey: 'SYNTHETIC',
   displayName,
-  description: 'Synthetic fixture',
+  description: 'Test provider',
   isFallback: true,
   fallbackReason: displayName,
   widgets: [],

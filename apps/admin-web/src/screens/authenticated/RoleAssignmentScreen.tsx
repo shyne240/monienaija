@@ -534,16 +534,12 @@ const RoleWorkspace: React.FC<{
         <PageHeader
           breadcrumb={['Staff', 'Staff roles']}
           eyebrow="Workforce and governance"
-          title="Role definition review"
-          description="This session cannot change role assignments. It can review role definitions that await an independent decision."
+          title="Staff roles"
+          description="Approve or refuse new roles and changes to roles."
         />
         <RoleDefinitionsPanel canDefine={false} canDecide={canDecideDefinitions} canApply={false} />
         <div className="role-redesign__boundary" role="note">
-          <strong>Assignment authority not held</strong>
-          <span>
-            Assigning or revoking a role requires an applicable workforce role function, the
-            authorized initiator role, and a session that is not read-only.
-          </span>
+          <strong>You cannot give roles to staff with this login.</strong>
         </div>
       </div>
     );

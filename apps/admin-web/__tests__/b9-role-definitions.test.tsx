@@ -60,7 +60,7 @@ test('the function catalogue and definitions load on open, with an empty state',
   render(<RoleDefinitionsPanel canDefine canDecide canApply />);
   fireEvent.click(screen.getByTestId('rd-open'));
   await waitFor(() => expect(screen.getByTestId('rd-function-fee_rule.view')).toBeTruthy());
-  expect(screen.getByText(/No role definition has been proposed yet/)).toBeTruthy();
+  expect(screen.getByText(/No role changes yet/)).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith('/internal/a2/workforce/role-definitions/functions');
 });
 
@@ -74,13 +74,13 @@ test('a definition submits the selected catalogue functions and states why it ca
   await waitFor(() => expect(screen.getByTestId('rd-function-audit.search')).toBeTruthy());
 
   fireEvent.change(screen.getByLabelText('Role key'), { target: { value: 'soc_analyst' } });
-  fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'SOC Analyst' } });
+  fireEvent.change(screen.getByLabelText('Name of the role'), { target: { value: 'SOC Analyst' } });
   fireEvent.change(screen.getByLabelText('Description'), {
     target: { value: 'Read-only commercial and audit visibility.' },
   });
   fireEvent.click(screen.getByTestId('rd-function-fee_rule.view'));
   fireEvent.click(screen.getByTestId('rd-function-audit.search'));
-  fireEvent.change(screen.getByLabelText('Reason for the definition'), {
+  fireEvent.change(screen.getByLabelText('Why are you making it?'), {
     target: { value: 'Need read-only visibility' },
   });
   fireEvent.click(screen.getByTestId('rd-submit'));
@@ -119,7 +119,7 @@ test('a definition submits the selected catalogue functions and states why it ca
   // W04: recorded is distinguished from approved/applied.
   const receipt = screen.getByTestId('rd-result-receipt');
   expect(receipt.getAttribute('data-stage')).toBe('recorded');
-  expect(receipt.textContent).toContain('Proposal recorded — awaiting independent approval');
+  expect(receipt.textContent).toContain('Sent for approval');
   expect(receipt.textContent).toContain('Recorded is not approved and not applied');
 });
 
@@ -179,7 +179,7 @@ test('seeded-role grant editor submits a MODIFY proposal and preserves locked au
   await waitFor(() => expect(screen.getByTestId('rd-seeded-function-agent.view')).toBeTruthy());
   expect(screen.getByTestId('rd-seeded-locked-workforce.role.modify')).toBeTruthy();
   fireEvent.click(screen.getByTestId('rd-seeded-function-agent.view'));
-  fireEvent.change(screen.getByLabelText('Reason for the grant change'), {
+  fireEvent.change(screen.getByLabelText('Why are you changing it?'), {
     target: { value: 'Operations needs read-only agent directory access.' },
   });
   fireEvent.click(screen.getByTestId('rd-seeded-submit'));
@@ -229,7 +229,7 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
   fireEvent.click(screen.getByTestId('rd-open'));
   await waitFor(() => expect(screen.getByTestId('rd-proposal-p-1')).toBeTruthy());
   expect(screen.getByTestId('rd-proposal-p-1').textContent).toContain(
-    'Awaiting independent approval',
+    'Waiting for approval',
   );
 
   // W03: decision review first — cancelling sends nothing.
@@ -257,11 +257,11 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
   // W04: approved is distinguished from applied.
   expect(screen.getByTestId('rd-result-receipt').getAttribute('data-stage')).toBe('approved');
   expect(screen.getByTestId('rd-result-receipt').textContent).toContain(
-    'Proposal approved — not yet applied',
+    'Approved, not in use yet',
   );
   await waitFor(() =>
     expect(screen.getByTestId('rd-proposal-p-1').textContent).toContain(
-      'Approved — not yet applied',
+      'Approved, not in use yet',
     ),
   );
 
@@ -272,7 +272,7 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
     '/internal/a2/workforce/role-definitions/proposals/p-1/apply',
   );
   await waitFor(() =>
-    expect(screen.getByTestId('rd-proposal-p-1').textContent).toContain('Applied to the catalogue'),
+    expect(screen.getByTestId('rd-proposal-p-1').textContent).toContain('In use'),
   );
   expect(screen.getByTestId('rd-result-receipt').getAttribute('data-stage')).toBe('applied');
   expect(screen.getByTestId('rd-result-receipt').textContent).toContain(
@@ -329,19 +329,19 @@ test('a rejected catalogue read is stated, not hidden behind an empty list', asy
 test('W01: a failed catalogue read never renders as empty, and retry recovers', async () => {
   (ApiClient.get as jest.Mock).mockRejectedValue({ status: 500 });
   render(<RoleDefinitionsPanel canDefine canDecide canApply />);
-  expect(screen.getByRole('heading', { name: 'Roles & configured functions' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'What each role can do' })).toBeTruthy();
   fireEvent.click(screen.getByTestId('rd-open'));
-  expect(await screen.findByText('Role definitions could not be loaded')).toBeTruthy();
+  expect(await screen.findByText('The roles could not be loaded')).toBeTruthy();
   // X02: failure is not "none proposed" and not "no function matches".
-  expect(screen.queryByText(/No role definition has been proposed yet/)).toBeNull();
+  expect(screen.queryByText(/No role changes yet/)).toBeNull();
   expect(screen.queryByText(/No function matches this filter/)).toBeNull();
   expect(screen.getByText(/no function can be selected from a failed read/)).toBeTruthy();
 
   (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
     Promise.resolve(url.includes('/functions') ? FUNCTIONS : []),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Retry loading role definitions' }));
-  expect(await screen.findByText(/No role definition has been proposed yet/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText(/No role changes yet/)).toBeTruthy();
   expect(screen.getByTestId('rd-function-fee_rule.view')).toBeTruthy();
 });
 

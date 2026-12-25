@@ -96,12 +96,12 @@ test('unmatched decision receipts remain unconfirmed and block writes until a fr
     true,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Refresh applications' }));
-  await screen.findByRole('button', { name: 'I reviewed the application and audit history' });
+  await screen.findByRole('button', { name: 'I have checked it' });
   expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   fireEvent.click(
-    screen.getByRole('button', { name: 'I reviewed the application and audit history' }),
+    screen.getByRole('button', { name: 'I have checked it' }),
   );
   expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
     false,
@@ -278,18 +278,18 @@ test('uncertain new application requires fresh queue and explicit review before 
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
   await screen.findByText(/Draft outcome not confirmed/);
   fireEvent.click(screen.getByRole('button', { name: 'Load applications' }));
-  await screen.findByRole('button', { name: 'I reviewed the application and audit history' });
+  await screen.findByRole('button', { name: 'I have checked it' });
   expect((screen.getByRole('button', { name: 'Save draft' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   fireEvent.click(
-    screen.getByRole('button', { name: 'I reviewed the application and audit history' }),
+    screen.getByRole('button', { name: 'I have checked it' }),
   );
   expect((screen.getByLabelText('Applicant reference') as HTMLInputElement).value).toBe('AG-NEW');
   expect(report).toHaveBeenLastCalledWith(true, false);
   confirm.mockReturnValue(true);
   fireEvent.click(
-    screen.getByRole('button', { name: 'I reviewed the application and audit history' }),
+    screen.getByRole('button', { name: 'I have checked it' }),
   );
   expect(screen.queryByLabelText('Applicant reference')).toBeNull();
   expect(

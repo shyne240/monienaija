@@ -90,9 +90,9 @@ test('the directory keeps supported exact-match search: the typed term is sent a
   session();
   render(<AgentNetworkScreen />);
   await screen.findByTestId(`agent-class-name-${agentRow.id}`);
-  const input = screen.getByPlaceholderText('Business name, reference or exact Agent ID');
+  const input = screen.getByPlaceholderText('Business name, phone number or agent code');
   fireEvent.change(input, { target: { value: agentRow.reference } });
-  fireEvent.click(screen.getByRole('button', { name: 'Search agents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await waitFor(() => {
     const calls = get.mock.calls.map((c) => String(c[0]));
     expect(calls.some((u) => u.includes('/internal/agents') && u.includes(`search=${encodeURIComponent(agentRow.reference)}`))).toBe(true);

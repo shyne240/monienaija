@@ -5623,6 +5623,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       {!selected && view === 'agents' && (
         <>
           <form
+            id="agent-directory"
+            tabIndex={-1}
             aria-label="Search agent directory"
             className="agent-network-filters agent-directory-search"
             style={filters}

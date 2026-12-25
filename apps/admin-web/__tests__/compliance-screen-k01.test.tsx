@@ -49,7 +49,7 @@ test('K01 malformed operational queue is an error with reload, never empty or ze
   );
   render(<ComplianceScreen mode="kyc" liveWorkspace />);
   expect(
-    await screen.findByText(/Operational KYC review queue returned an invalid response/),
+    await screen.findByText(/Operational Held by the automatic checks returned an invalid response/),
   ).toBeTruthy();
   expect(screen.queryByText(/No customers match/)).toBeNull();
   expect(screen.queryByTestId('operational-kyc-kpis')).toBeNull();
@@ -63,7 +63,7 @@ test('K01 empty customer lookup is validation and sends no read', async () => {
   principal(['kyc.view']);
   render(<ComplianceScreen mode="kyc" />);
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  expect(await screen.findByText('Enter a customer UUID')).toBeTruthy();
+  expect(await screen.findByText('Choose a customer first')).toBeTruthy();
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
 

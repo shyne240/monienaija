@@ -71,7 +71,7 @@ test('unavailable provider and diagnostics reads do not invent runtime defaults'
 test('editing the probe context requires a fresh attestation and clears validation without sending', async () => {
   principal(['notification.test_send']);
   render(<NotificationManagementScreen initialTab="testSend" />);
-  await screen.findByRole('button', { name: 'Refresh Console' });
+  await screen.findByRole('button', { name: 'Refresh' });
   const destination = screen.getByTestId('test-send-destination-input'),
     attest = screen.getByTestId('test-send-workforce-attestation') as HTMLInputElement;
   fireEvent.change(destination, { target: { value: 'invalid' } });

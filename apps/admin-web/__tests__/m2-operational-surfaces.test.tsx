@@ -79,7 +79,7 @@ test('commercial tabs reject out-of-order responses', async () => {
     commissions.resolve([{ id: 'c1', productCode: 'COMMISSION' }]);
     await commissions.promise;
   });
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   expect(screen.getAllByText('COMMISSION').length).toBeGreaterThan(0);
   await act(async () => {
     fees.resolve([{ id: 'f1', productCode: 'OLD FEE' }]);
@@ -116,10 +116,10 @@ test('fraud search distinguishes an empty response from an error', async () => {
   fireEvent.change(screen.getByLabelText('Customer UUID'), {
     target: { value: '11111111-1111-4111-8111-111111111111' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Search FRAUD cases' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
   expect(await screen.findByText('Fraud service unavailable')).toBeTruthy();
   expect(screen.queryByText(/No FRAUD cases/)).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Search FRAUD cases' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
   await waitFor(() => expect(screen.getByText(/No FRAUD cases/)).toBeTruthy());
 });
 

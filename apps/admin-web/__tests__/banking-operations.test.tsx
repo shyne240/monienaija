@@ -48,8 +48,8 @@ describe('Admin Web banking operations workspace', () => {
 
   async function openWorkspace() {
     render(<App />);
-    fireEvent.click(await screen.findByText('Banking operations'));
-    return screen.findByRole('heading', { name: /Banking operations/i });
+    fireEvent.click(await screen.findByText('Bank transfers'));
+    return screen.findByRole('heading', { name: /Bank transfers/i });
   }
 
   beforeEach(() => {
@@ -64,7 +64,7 @@ describe('Admin Web banking operations workspace', () => {
 
   it('shows no readiness until an institution is loaded', async () => {
     await openWorkspace();
-    expect(screen.getByText(/Load an institution to see provider readiness/i)).toBeTruthy();
+    expect(screen.getByText(/Load an institution to see Providers/i)).toBeTruthy();
     // Crucially: no account numbers, no balances, no invented readiness.
     expect(screen.queryByText(/^Operational/)).toBeNull();
   });
@@ -106,7 +106,7 @@ describe('Admin Web banking operations workspace', () => {
     await openWorkspace();
     expect(screen.getByTestId('banking-reconciliation-only-access')).toBeTruthy();
     expect(screen.queryByText('Adapter capabilities')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Institution ID'), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));
@@ -144,7 +144,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.resolve([]);
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('Institution ID'), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));
@@ -186,7 +186,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.resolve([]);
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('Institution ID'), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));
@@ -222,7 +222,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.resolve([]);
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('Institution ID'), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));
@@ -253,7 +253,7 @@ describe('Admin Web banking operations workspace', () => {
     });
     api.post.mockResolvedValue({ exceptionId: 'exc-1', resolution: 'ESCALATED' });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('Institution ID'), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));
@@ -273,7 +273,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.reject(new ApiError('Forbidden', 403));
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('Institution ID'), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));
@@ -303,7 +303,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.reject(new ApiError('Banking down', 500));
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('Institution ID'), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));

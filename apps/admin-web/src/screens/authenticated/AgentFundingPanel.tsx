@@ -482,7 +482,7 @@ function AgentFundingWorkspace({
   function applyCheckerHandoff() {
     const parsed = parseCheckerHandoffInput(handoffInput);
     if (!parsed) {
-      setMessage('Enter a valid Maker handoff JSON package or Agent ID.');
+      setMessage('That code is not right. Ask the finance preparer to copy it again.');
       return;
     }
     if (
@@ -820,7 +820,7 @@ function AgentFundingWorkspace({
 
   return (
     <section className="mn-funding" aria-label="Agent funding workflow">
-      <h3>Agent funding and defunding</h3>
+      <h3>Add or take back agent money</h3>
       {!mfa && (
         <p role="alert">Sign in with MFA before initiating, reviewing or executing funding.</p>
       )}
@@ -832,10 +832,10 @@ function AgentFundingWorkspace({
       {isChecker && !suppliedAgentId && (
         <div style={{ marginBottom: 10 }}>
           <label>
-            Maker handoff token or Agent ID
+            Request code
             <input
-              aria-label="Checker handoff token"
-              placeholder='Paste {"agentId":...,"idempotencyKey":...} or Agent UUID'
+              aria-label="Request code"
+              placeholder="Paste the code the finance preparer sent you"
               value={handoffInput}
               onChange={(event) => setHandoffInput(event.target.value)}
               disabled={busy}
@@ -846,7 +846,7 @@ function AgentFundingWorkspace({
             disabled={busy || !handoffInput.trim() || !mfa}
             onClick={applyCheckerHandoff}
           >
-            Apply handoff &amp; load
+            Open it
           </button>
         </div>
       )}

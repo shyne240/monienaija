@@ -199,7 +199,7 @@ describe('Admin Web shared-screen improvements', () => {
     (ApiClient.post as jest.Mock).mockResolvedValue({ id: 'support-user-42', status: 'DISABLED' });
 
     const view = render(<WorkforceAdminScreen />);
-    expect(await view.findByText('Active workforce headcount')).toBeTruthy();
+    expect(await view.findByText('Staff')).toBeTruthy();
     expect(view.getByText('7')).toBeTruthy();
     expect(view.getByText('2')).toBeTruthy();
     expect(view.getByText('OPERATIONS')).toBeTruthy();
@@ -208,11 +208,11 @@ describe('Admin Web shared-screen improvements', () => {
     fireEvent.change(view.getByPlaceholderText('SUPPORT user ID'), {
       target: { value: 'support-user-42' },
     });
-    fireEvent.change(view.getByPlaceholderText('Reason for disabling access'), {
+    fireEvent.change(view.getByPlaceholderText('For example, left the company'), {
       target: { value: 'Access no longer required' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Disable SUPPORT User' }));
-    fireEvent.click(view.getByRole('button', { name: 'Confirm disable' }));
+    fireEvent.click(view.getByRole('button', { name: 'Switch off a login User' }));
+    fireEvent.click(view.getByRole('button', { name: 'Yes, switch it off' }));
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith(
         '/internal/admin/support/workforce-users/support-user-42/disable',
@@ -286,7 +286,7 @@ describe('Admin Web shared-screen improvements', () => {
 
     const view = render(<CustomerDirectoryScreen />);
     fireEvent.click(
-      await view.findByRole('button', { name: 'Open Customer 360° for Synthetic Customer' }),
+      await view.findByRole('button', { name: 'Open the customer for Synthetic Customer' }),
     );
     expect((await view.findAllByText('Synthetic Customer')).length).toBeGreaterThan(0);
     expect(view.queryByText('Identity Documents')).toBeNull();
@@ -336,7 +336,7 @@ describe('Admin Web shared-screen improvements', () => {
 
     const view = render(<CustomerDirectoryScreen />);
     fireEvent.click(
-      await view.findByRole('button', { name: 'Open Customer 360° for Restricted Customer' }),
+      await view.findByRole('button', { name: 'Open the customer for Restricted Customer' }),
     );
     fireEvent.click(await view.findByRole('tab', { name: 'Personal information & contact' }));
     expect(

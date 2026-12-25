@@ -14,6 +14,7 @@ import { plainWords } from '../../utils/plain-words';
 import { lagosDate } from '../../utils/display-time';
 import { RecordPicker } from '../../components/RecordPicker';
 import { PageHeader, StatusBadge } from '../../design-system/primitives';
+import { classCodeFrom } from '../../utils/class-code';
 
 interface CustomerClass {
   id: string;
@@ -297,15 +298,6 @@ export function validCustomerClassReceipt(
 }
 
 /** Customer class governance catalogue surface wired into shared Admin Web navigation. */
-/** The system code for a class, made from its name so nobody has to invent one. */
-const classCodeFrom = (name: string) =>
-  name
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 80);
-
 export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
   onOpenCustomerDirectory,
 }) => {

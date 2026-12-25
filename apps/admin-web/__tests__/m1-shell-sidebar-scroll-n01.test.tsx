@@ -301,7 +301,7 @@ describe('Mission 19B (Defect N-01) — sidebar navigation scroll containment an
         // Limit catalogue title here proves the two destinations are genuinely distinct surfaces —
         // which is what this test is about. The old shared "Commercial Rule Registries" string would
         // have passed even if both clicks landed on the same tab.
-        expect(view.getByTestId('main-content').textContent).toMatch(/Limit catalogue/i);
+        expect(view.getByTestId('main-content').textContent).toMatch(/Limits/i);
       });
 
       expect(logoutSpy).not.toHaveBeenCalled();
@@ -337,7 +337,7 @@ describe('Mission 19B (Defect N-01) — sidebar navigation scroll containment an
       fireEvent.click(limitAssignments);
       await waitFor(() => {
         expect(limitAssignments.getAttribute('aria-current')).toBe('page');
-        expect(view.getByTestId('main-content').textContent).toMatch(/Limit Assignments/i);
+        expect(view.getByTestId('main-content').textContent).toMatch(/Who has which limit/i);
       });
 
       // Verify compact modal drawer keeps nav and logout in separate sibling containers too.

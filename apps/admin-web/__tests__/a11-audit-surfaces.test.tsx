@@ -139,7 +139,7 @@ describe('audit inspection paging (Group 2.2)', () => {
       expect(screen.getByTestId('a4-audit-results').getAttribute('data-row-count')).toBe('1'),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(await screen.findByTestId('a4-audit-detail')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Correlation ID'), { target: { value: 'A11-NOTHING' } });
@@ -149,7 +149,7 @@ describe('audit inspection paging (Group 2.2)', () => {
       expect(screen.queryByTestId('a4-audit-detail')).toBeNull();
       expect(screen.getByTestId('a4-audit-results').getAttribute('data-row-count')).toBe('0');
     });
-    expect(screen.getByText('No audit records match these filters.')).toBeTruthy();
+    expect(screen.getByText('Nothing found. Try other dates or a different person.')).toBeTruthy();
   });
 
   test('a failed search shows the refusal and clears previous results and detail', async () => {
@@ -161,11 +161,11 @@ describe('audit inspection paging (Group 2.2)', () => {
     });
     render(<AuditInspectionScreen />);
     await screen.findByTestId('a4-audit-results');
-    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(await screen.findByTestId('a4-audit-detail')).toBeTruthy();
 
     fail = true;
-    fireEvent.change(screen.getByLabelText('Institution ID'), { target: { value: 'not-a-uuid' } });
+    fireEvent.change(screen.getByLabelText('institution'), { target: { value: 'not-a-uuid' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search audit records' }));
 
     await waitFor(() => expect(screen.queryByTestId('a4-audit-results')).toBeNull());
@@ -305,9 +305,9 @@ describe('Administration batch 3 audit states (W06/W07)', () => {
     render(<AuditTrailScreen />);
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByText('Audit search failed')).toBeTruthy();
-    expect(screen.queryByText(/No audit events returned/)).toBeNull();
+    expect(screen.queryByText(/Nothing yet returned/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Search again' }));
-    expect(await screen.findByText('No audit events returned for this search')).toBeTruthy();
+    expect(await screen.findByText('Nothing yet returned for this search')).toBeTruthy();
     expect(screen.getByText(/search succeeded/)).toBeTruthy();
   });
 
@@ -317,7 +317,7 @@ describe('Administration batch 3 audit states (W06/W07)', () => {
     render(<AuditInspectionScreen />);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('could not be verified');
-    expect(screen.queryByText('No audit records match these filters.')).toBeNull();
+    expect(screen.queryByText('Nothing found. Try other dates or a different person.')).toBeNull();
     expect(screen.queryByTestId('a4-audit-no-results')).toBeNull();
   });
 
@@ -329,9 +329,9 @@ describe('Administration batch 3 audit states (W06/W07)', () => {
     });
     render(<AuditInspectionScreen />);
     await screen.findByText('actor-1');
-    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('did not match the selected record');
-    expect(screen.queryByText('Approval history')).toBeNull();
+    expect(screen.queryByText('Approvals')).toBeNull();
   });
 });

@@ -48,10 +48,10 @@ test('late one-time credential never crosses principal or scope changes', async 
   const previous = deferred();
   (ApiClient.post as jest.Mock).mockReturnValue(previous.promise);
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByLabelText('Support username or email'), {
+  fireEvent.change(screen.getByLabelText('Their email'), {
     target: { value: 'synthetic' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Create SUPPORT User' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
   expect((screen.getByRole('button', { name: 'Creating…' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
@@ -66,19 +66,19 @@ test('late one-time credential never crosses principal or scope changes', async 
     await previous.promise;
   });
   expect(screen.queryByText(/synthetic-secret/)).toBeNull();
-  expect((screen.getByLabelText('Support username or email') as HTMLInputElement).value).toBe('');
+  expect((screen.getByLabelText('Their email') as HTMLInputElement).value).toBe('');
   act(() => principal('two', []));
-  expect(screen.queryByRole('button', { name: 'Create SUPPORT User' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create login' })).toBeNull();
 });
 
 test('incomplete provisioning response is not presented as a valid one-time credential', async () => {
   principal('one', ['workforce.user.create']);
   (ApiClient.post as jest.Mock).mockResolvedValue({ username: 'synthetic', supportUserId: 'id' });
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByLabelText('Support username or email'), {
+  fireEvent.change(screen.getByLabelText('Their email'), {
     target: { value: 'synthetic' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Create SUPPORT User' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
   expect(await screen.findByText(/provisioning response was incomplete/i)).toBeTruthy();
   expect(screen.queryByText(/One-time temporary password:/)).toBeNull();
 });
@@ -90,16 +90,16 @@ test('disable confirms the requested identity and DISABLED status, not just HTTP
     .mockResolvedValueOnce({ id: 'user-1', status: 'DISABLED' });
   render(<WorkforceAdminScreen />);
   fireEvent.change(screen.getByPlaceholderText('SUPPORT user ID'), { target: { value: 'user-1' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Disable SUPPORT User' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm disable' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Switch off a login User' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, switch it off' }));
   expect(await screen.findByText(/Disable outcome not confirmed/)).toBeTruthy();
   expect(screen.queryByText('Support user user-1 disabled.')).toBeNull();
   expect(
-    (screen.getByRole('button', { name: 'Disable SUPPORT User' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Switch off a login User' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'I reviewed workforce and audit records' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Disable SUPPORT User' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm disable' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Switch off a login User' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, switch it off' }));
   expect(await screen.findByText('Support user user-1 disabled.')).toBeTruthy();
 });
 
@@ -112,10 +112,10 @@ test('a new session for the same operator clears one-time credentials', async ()
     passwordExpiresAt: '2027-01-01',
   });
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByLabelText('Support username or email'), {
+  fireEvent.change(screen.getByLabelText('Their email'), {
     target: { value: 'synthetic' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Create SUPPORT User' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
   await screen.findByText(/synthetic-secret/);
   act(() =>
     useAuthStore.setState((state) => ({
@@ -128,16 +128,16 @@ test('a new session for the same operator clears one-time credentials', async ()
 test('disable review captures identity and reason, traps focus and allows escape without a write', () => {
   principal('one', ['workforce.user.suspend']);
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByLabelText('Support user ID'), { target: { value: ' user/1 ' } });
+  fireEvent.change(screen.getByLabelText('Support person'), { target: { value: ' user/1 ' } });
   fireEvent.change(screen.getByLabelText('Reason (optional)'), { target: { value: ' review ' } });
-  const trigger = screen.getByRole('button', { name: 'Disable SUPPORT User' });
+  const trigger = screen.getByRole('button', { name: 'Switch off a login User' });
   fireEvent.click(trigger);
-  const dialog = screen.getByRole('dialog', { name: 'Disable SUPPORT user?' });
+  const dialog = screen.getByRole('dialog', { name: 'Switch off this login?' });
   expect(dialog.textContent).toContain('user/1');
   expect(dialog.textContent).toContain('review');
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm disable' }));
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Yes, switch it off' }));
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.activeElement).toBe(trigger);
@@ -149,10 +149,10 @@ test('disable is single flight and session changes remove the review and ignore 
   const previous = deferred();
   (ApiClient.post as jest.Mock).mockReturnValue(previous.promise);
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByLabelText('Support user ID'), { target: { value: 'user/1' } });
+  fireEvent.change(screen.getByLabelText('Support person'), { target: { value: 'user/1' } });
   fireEvent.change(screen.getByLabelText('Reason (optional)'), { target: { value: ' review ' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Disable SUPPORT User' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm disable' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Switch off a login User' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, switch it off' }));
   expect(ApiClient.post).toHaveBeenCalledWith(
     '/internal/admin/support/workforce-users/user%2F1/disable',
     { reason: 'review' },
@@ -183,8 +183,8 @@ test('read-only workforce sessions cannot provision or disable even with mutatio
     })),
   );
   render(<WorkforceAdminScreen />);
-  expect(screen.queryByRole('button', { name: 'Create SUPPORT User' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Disable SUPPORT User' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create login' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Switch off a login User' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -193,15 +193,15 @@ test('provisioning is single-flight, mutually exclusive, and locks on mismatched
   const previous = deferred();
   (ApiClient.post as jest.Mock).mockReturnValue(previous.promise);
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByLabelText('Support username or email'), {
+  fireEvent.change(screen.getByLabelText('Their email'), {
     target: { value: 'USER' },
   });
-  const form = screen.getByRole('button', { name: 'Create SUPPORT User' }).closest('form')!;
+  const form = screen.getByRole('button', { name: 'Create login' }).closest('form')!;
   fireEvent.submit(form);
   fireEvent.submit(form);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   expect(
-    (screen.getByRole('button', { name: 'Disable SUPPORT User' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Switch off a login User' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   await act(async () => {
     previous.resolve({
@@ -215,15 +215,15 @@ test('provisioning is single-flight, mutually exclusive, and locks on mismatched
   expect(screen.queryByText(/synthetic-secret/)).toBeNull();
   expect(await screen.findByText(/provisioning response was incomplete/i)).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: 'Create SUPPORT User' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Create login' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(screen.getByText(/fresh read cannot exclude a late commit/)).toBeTruthy();
   expect(screen.getByText(/no request reference was returned/i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'I reviewed workforce and audit records' }));
   expect(
-    (screen.getByRole('button', { name: 'Create SUPPORT User' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Create login' }) as HTMLButtonElement).disabled,
   ).toBe(false);
-  expect(screen.getByLabelText('Support username or email')).toHaveProperty('value', 'USER');
+  expect(screen.getByLabelText('Their email')).toHaveProperty('value', 'USER');
 });
 
 test('a visible one-time credential cannot be replaced or dismissed without confirmation', async () => {
@@ -237,22 +237,22 @@ test('a visible one-time credential cannot be replaced or dismissed without conf
     passwordExpiresAt: '2027-01-01',
   });
   render(<WorkforceAdminScreen onWorkforceGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText('Support username or email'), {
+  fireEvent.change(screen.getByLabelText('Their email'), {
     target: { value: 'USER' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Create SUPPORT User' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
   await screen.findByText(/synthetic-secret/);
   expect(report).toHaveBeenLastCalledWith(true, false);
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
   expect(
-    (screen.getByRole('button', { name: 'Create SUPPORT User' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Create login' }) as HTMLButtonElement).disabled,
   ).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Dismiss credential' }));
+  fireEvent.click(screen.getByRole('button', { name: 'I have passed it on' }));
   expect(screen.getByText(/synthetic-secret/)).toBeTruthy();
   confirm.mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Dismiss credential' }));
+  fireEvent.click(screen.getByRole('button', { name: 'I have passed it on' }));
   expect(screen.queryByText(/synthetic-secret/)).toBeNull();
   expect(report).toHaveBeenLastCalledWith(false, false);
   confirm.mockRestore();
@@ -270,8 +270,8 @@ test('shell navigation warns before losing a visible one-time credential', async
   });
   const view = render(<Layout />);
   fireEvent.click(view.getByTestId('nav-workforceAccess'));
-  fireEvent.change(view.getByLabelText('Support username or email'), { target: { value: 'user' } });
-  fireEvent.click(view.getByRole('button', { name: 'Create SUPPORT User' }));
+  fireEvent.change(view.getByLabelText('Their email'), { target: { value: 'user' } });
+  fireEvent.click(view.getByRole('button', { name: 'Create login' }));
   await view.findByText(/synthetic-secret/);
   fireEvent.click(view.getByTestId('nav-dashboard'));
   expect(view.getByRole('dialog', { name: 'Leave workforce access review?' })).toBeTruthy();
@@ -294,20 +294,20 @@ test('filters only returned role totals without changing support drafts or makin
   });
   render(<WorkforceAdminScreen />);
   await screen.findByText('OPERATIONS');
-  fireEvent.change(screen.getByLabelText('Support username or email'), {
+  fireEvent.change(screen.getByLabelText('Their email'), {
     target: { value: 'local-draft' },
   });
   const calls = (ApiClient.get as jest.Mock).mock.calls.length;
-  fireEvent.change(screen.getByLabelText('Search returned roles'), {
+  fireEvent.change(screen.getByLabelText('Find a role'), {
     target: { value: 'support' },
   });
   expect(screen.queryByText('OPERATIONS')).toBeNull();
   expect(screen.getByText('SUPPORT')).toBeTruthy();
-  expect(screen.getByText('1 of 2 returned roles shown')).toBeTruthy();
-  expect(screen.getByLabelText('Support username or email')).toHaveProperty('value', 'local-draft');
+  expect(screen.getByText('1 of 2 shown')).toBeTruthy();
+  expect(screen.getByLabelText('Their email')).toHaveProperty('value', 'local-draft');
   expect((ApiClient.get as jest.Mock).mock.calls.length).toBe(calls);
   expect(ApiClient.post).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('Search returned roles'), {
+  fireEvent.change(screen.getByLabelText('Find a role'), {
     target: { value: 'not-present' },
   });
   expect(screen.getByText('No returned roles match this search.')).toBeTruthy();

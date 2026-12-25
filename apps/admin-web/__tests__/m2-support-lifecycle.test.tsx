@@ -159,7 +159,7 @@ test('mismatched message receipt is uncertain, single-flight and requires reload
   ).toBeTruthy();
   expect(screen.queryByText('Customer-visible message added.')).toBeNull();
   expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Reload ticket and inspect' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload the case' }));
   await waitFor(() => expect(screen.queryByText(/Message receipt did not match/)).toBeNull());
 });
 
@@ -209,9 +209,9 @@ test('status updates require a matching newer version before confirmation', asyn
   confirmResolution();
   await screen.findByText(/Status receipt did not match/);
   expect(screen.queryByText('Status → RESOLVED')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Reload ticket and inspect' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload the case' }));
   fireEvent.click(
-    await screen.findByRole('button', { name: 'I reviewed the ticket and audit history' }),
+    await screen.findByRole('button', { name: 'I have checked it' }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
   confirmResolution();
@@ -262,16 +262,16 @@ test('unconfirmed message retains a single idempotency key across reload and ret
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByText('No messages on this ticket.');
+  await screen.findByText('No messages yet');
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Customer reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   confirmSend();
   await screen.findByText(/Network lost/);
   const first = (ApiClient.post as jest.Mock).mock.calls[0][2].idempotencyKey;
   expect(first).toMatch(/^[0-9a-f]{48}$/);
-  fireEvent.click(screen.getByRole('button', { name: 'Reload ticket and inspect' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload the case' }));
   fireEvent.click(
-    await screen.findByRole('button', { name: 'I reviewed the ticket and audit history' }),
+    await screen.findByRole('button', { name: 'I have checked it' }),
   );
   await waitFor(() =>
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(
@@ -302,15 +302,15 @@ test('failed history reload does not unlock an uncertain message retry', async (
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByText('No messages on this ticket.');
+  await screen.findByText('No messages yet');
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Customer reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   confirmSend();
   await screen.findByText(/Network lost/);
-  fireEvent.click(screen.getByRole('button', { name: 'Reload ticket and inspect' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload the case' }));
   await screen.findByText('History unavailable');
   expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByRole('button', { name: 'Reload ticket and inspect' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Reload the case' })).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
 });
 
@@ -330,7 +330,7 @@ test('read-only session cannot perform ticket mutations even with a support scop
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByText('No messages on this ticket.');
+  await screen.findByText('No messages yet');
   expect((screen.getByRole('button', { name: 'Resolve' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
@@ -351,14 +351,14 @@ test('expired message retry key is not reused after its retention window', async
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByText('No messages on this ticket.');
+  await screen.findByText('No messages yet');
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   confirmSend();
   await screen.findByText(/Network lost/);
-  fireEvent.click(screen.getByRole('button', { name: 'Reload ticket and inspect' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload the case' }));
   fireEvent.click(
-    await screen.findByRole('button', { name: 'I reviewed the ticket and audit history' }),
+    await screen.findByRole('button', { name: 'I have checked it' }),
   );
   await waitFor(() =>
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(
@@ -384,7 +384,7 @@ test('dirty ticket close retains the draft and restores focus when kept', async 
   await screen.findByText('T-A');
   views()[0].focus();
   fireEvent.click(views()[0]);
-  await screen.findByText('No messages on this ticket.');
+  await screen.findByText('No messages yet');
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Ticket T-A' }));
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Draft reply' } });
   const close = screen.getAllByRole('button', { name: 'Close' })[0];
@@ -410,7 +410,7 @@ test('unconfirmed status stays locked after fresh detail and history until indep
   render(<SupportTicketsScreen onSupportGuardChange={report} />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByText('No messages on this ticket.');
+  await screen.findByText('No messages yet');
   fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
   confirmResolution();
   await screen.findByText(/network lost/);
@@ -418,15 +418,15 @@ test('unconfirmed status stays locked after fresh detail and history until indep
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Reload ticket and inspect' }));
-  await screen.findByRole('button', { name: 'I reviewed the ticket and audit history' });
+  fireEvent.click(screen.getByRole('button', { name: 'Reload the case' }));
+  await screen.findByRole('button', { name: 'I have checked it' });
   expect((screen.getByRole('button', { name: 'Resolve' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   expect(
     screen.getByText(/fresh read or missing message cannot exclude a late commit/),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'I reviewed the ticket and audit history' }));
+  fireEvent.click(screen.getByRole('button', { name: 'I have checked it' }));
   expect((screen.getByRole('button', { name: 'Resolve' }) as HTMLButtonElement).disabled).toBe(
     false,
   );
@@ -445,7 +445,7 @@ test('closing an uncertain status requires explicit discard of the local lock', 
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByText('No messages on this ticket.');
+  await screen.findByText('No messages yet');
   fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
   confirmResolution();
   await screen.findByText(/network lost/);
@@ -453,7 +453,7 @@ test('closing an uncertain status requires explicit discard of the local lock', 
   expect(screen.getByRole('group', { name: 'Discard ticket changes' })).toBeTruthy();
   expect(screen.getByText(/unconfirmed action may already have occurred/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
-  expect(screen.getByRole('button', { name: 'Reload ticket and inspect' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Reload the case' })).toBeTruthy();
 });
 
 test('shell navigation protects support message drafts', async () => {
@@ -471,7 +471,7 @@ test('shell navigation protects support message drafts', async () => {
   fireEvent.click(view.getByTestId('nav-support'));
   await view.findByText('T-A');
   fireEvent.click(view.getAllByRole('button', { name: 'View' })[0]);
-  await view.findByText('No messages on this ticket.');
+  await view.findByText('No messages yet');
   fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Draft message' } });
   fireEvent.click(view.getByTestId('nav-dashboard'));
   expect(view.getByRole('dialog', { name: 'Leave support ticket review?' })).toBeTruthy();
@@ -585,7 +585,7 @@ test('S02: the composer states which mode it is in, and the request carries isIn
 
   // Switching to an internal note changes the statement to the "never sent" rule.
   fireEvent.click(screen.getByLabelText('Internal operator note'));
-  // "Internal note" is also the checkbox's own label, so assert on the disclosure's text, which
+  // "Staff only" is also the checkbox's own label, so assert on the disclosure's text, which
   // only the note carries. Finding the words "never sent to the customer" is the substantive check:
   // that is the frame's rule, stated where the operator is writing.
   expect(screen.getByText(/never sent to the customer, and not a reply/)).toBeTruthy();
@@ -595,7 +595,7 @@ test('S02: the composer states which mode it is in, and the request carries isIn
     target: { value: 'Investigating outcome' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-  expect(screen.getByText(/Internal note on ticket T-A/)).toBeTruthy();
+  expect(screen.getByText(/Staff only on ticket T-A/)).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
   confirmSend();
   await waitFor(() => expect(ApiClient.post).toHaveBeenCalled());
@@ -620,7 +620,7 @@ test('S03/S04: agent ticket review and receipt use agent copy, never customer co
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByText('No messages on this ticket.');
+  await screen.findByText('No messages yet');
   expect(screen.getByText('Agent-visible reply')).toBeTruthy();
   expect(screen.getByText(/The agent will be able to read this/)).toBeTruthy();
   expect(screen.queryByText(/Customer-visible/)).toBeNull();
@@ -635,7 +635,7 @@ test('S03/S04: agent ticket review and receipt use agent copy, never customer co
   expect(ApiClient.post).not.toHaveBeenCalled();
 
   // Back to editing preserves the draft and still posts nothing.
-  fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Go backing' }));
   expect((screen.getByLabelText('Message') as HTMLInputElement).value).toBe('Agent reply');
   expect(ApiClient.post).not.toHaveBeenCalled();
 
@@ -671,7 +671,7 @@ test('S06/S07: resolution review can be cancelled, confirm posts no reason and s
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  await screen.findByText('No messages on this ticket.');
+  await screen.findByText('No messages yet');
 
   fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
   const review = screen.getByTestId('support-status-review');
@@ -736,6 +736,6 @@ test('S02: a failed message-history read is an error, never an empty history', a
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
   fireEvent.click(views()[0]);
-  expect(await screen.findByText('Message history could not be loaded')).toBeTruthy();
-  expect(screen.queryByText('No messages on this ticket.')).toBeNull();
+  expect(await screen.findByText('Messages could not be loaded')).toBeTruthy();
+  expect(screen.queryByText('No messages yet')).toBeNull();
 });

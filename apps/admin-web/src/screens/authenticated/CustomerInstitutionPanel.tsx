@@ -155,7 +155,7 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
       <div className="cm-card-heading">
         <div>
           <p className="cm-eyebrow">INSTITUTIONS</p>
-          <h2>Institution enrolments</h2>
+          <h2>Institutions</h2>
         </div>
         <button
           type="button"
@@ -166,9 +166,6 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
-      <p className="cm-muted">
-        An active enrolment does not itself make the customer financially eligible.
-      </p>
 
       {loading ? (
         <LoadingState label="Loading institution relationships…" rows={3} />
@@ -185,8 +182,8 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
         )
       ) : !enrolments || enrolments.length === 0 ? (
         <EmptyState
-          title="No institution enrolments are recorded for this customer"
-          description="The institution relationship read completed successfully. Institution relationships attach to the existing customer — never register a duplicate to add one."
+          title="Not linked to any institution"
+          description="The banks and partners this customer belongs to will show here."
         />
       ) : (
         <table className="cm-institution-panel__table">
@@ -242,10 +239,6 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
           </tbody>
         </table>
       )}
-      <p className="cm-policy-note" role="note">
-        <strong>One customer identity.</strong> Institution relationships attach to the existing
-        customer. Never register a duplicate to add a relationship.
-      </p>
     </section>
   );
 };

@@ -58,7 +58,7 @@ test('restricted catalogue is not advertised as live and manual tab navigation p
   principal(['notification.test_send']);
   render(<NotificationManagementScreen />);
   expect(
-    within(screen.getByRole('region', { name: 'Event catalogue and outbox health' })).getByText(
+    within(screen.getByRole('region', { name: 'When we send and outbox health' })).getByText(
       'SCOPE RESTRICTED',
     ),
   ).toBeTruthy();
@@ -91,7 +91,7 @@ test('refresh does not present an earlier provider observation as current while 
     .mockReturnValueOnce(pending.promise);
   render(<NotificationManagementScreen />);
   expect((await screen.findAllByText('CONSOLE_ONLY')).length).toBeGreaterThan(0);
-  const refresh = await screen.findByRole('button', { name: 'Refresh Console' });
+  const refresh = await screen.findByRole('button', { name: 'Refresh' });
   fireEvent.click(refresh);
   expect(screen.queryByText('CONSOLE_ONLY')).toBeNull();
   expect(

@@ -72,7 +72,7 @@ test('late saved customer lookup does not replace a subsequently selected direct
   await screen.findByText('existing');
   fireEvent.click(screen.getByRole('button', { name: 'Register a customer' }));
   fireEvent.click(screen.getByRole('button', { name: 'Open saved customer' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Open Customer 360° for existing' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open the customer for existing' }));
   await act(async () => {
     late.resolve(row('new'));
     await late.promise;

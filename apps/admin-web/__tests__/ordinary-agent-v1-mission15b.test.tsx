@@ -72,7 +72,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     jest.restoreAllMocks();
   });
 
-  test('Priority 1: validates Agent onboarding form, creates/edits DRAFT, enforces class requirements, and submits into review queue', async () => {
+  test('Priority 1: validates Agent applications form, creates/edits DRAFT, enforces class requirements, and submits into review queue', async () => {
     setPrincipal(['AGENT_NETWORK_MANAGER'], ['agent.view', 'agent.review_application']);
 
     const activeClass = {
@@ -574,10 +574,10 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     fireEvent.click(classesView.getByRole('button', { name: 'Load class limit assignments' }));
     expect(await classesView.findByText('AGENT_CLASS_STD')).toBeTruthy();
 
-    fireEvent.change(classesView.getByLabelText('Class limit profile code'), {
+    fireEvent.change(classesView.getByLabelText('limitProfile'), {
       target: { value: 'agent_class_tier2' },
     });
-    fireEvent.click(classesView.getByRole('button', { name: 'Assign class limit' }));
+    fireEvent.click(classesView.getByRole('button', { name: 'Add limit' }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith('/internal/limit-assignments', {
         subjectType: 'AGENT_CLASS',
@@ -782,12 +782,12 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
 
     // Unified history replaces the four money-movement destinations.
     const rail = appShell.getByTestId('desktop-nav');
-    expect(within(rail).getByTestId('nav-transfers').textContent).toBe('Transaction History');
+    expect(within(rail).getByTestId('nav-transfers').textContent).toBe('Transactions');
     for (const key of ['cashIn', 'cashOut', 'cashToCashOps'])
       expect(within(rail).queryByTestId(`nav-${key}`)).toBeNull();
 
     // Dashboard widget navigates directly to Agent Network Management
-    fireEvent.click(await appShell.findByRole('button', { name: 'Agent network' }));
+    fireEvent.click(await appShell.findByRole('button', { name: 'Agents' }));
     expect(await appShell.findByText('AGT-NAV-01')).toBeTruthy();
 
     // Open Agent drawer -> jump to Agent-filtered Support Tickets -> return to Agent Network drawer
@@ -944,7 +944,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     });
 
     const shell = render(<Layout />);
-    fireEvent.click(await shell.findByRole('button', { name: 'Agent onboarding' }));
+    fireEvent.click(await shell.findByRole('button', { name: 'Agent applications' }));
     // Navigating from agent-applications-queue auto-loads the onboarding applications table
     expect(await shell.findByText('APP-QUEUE-77')).toBeTruthy();
 

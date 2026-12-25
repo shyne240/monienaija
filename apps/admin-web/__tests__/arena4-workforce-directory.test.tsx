@@ -146,10 +146,10 @@ test('normalizes the role filter and sends it server-side', async () => {
   fireEvent.change(screen.getByLabelText('Role key'), {
     target: { value: 'finance_auditor' },
   });
-  fireEvent.change(screen.getByLabelText('Account status'), {
+  fireEvent.change(screen.getByLabelText('Sign-in'), {
     target: { value: 'ACTIVE' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   const calls = (ApiClient.get as jest.Mock).mock.calls.map((call) => String(call[0]));
   expect(calls.some((path) => path.includes('roleKey=FINANCE_AUDITOR'))).toBe(true);
   expect(calls.some((path) => path.includes('status=ACTIVE'))).toBe(true);
@@ -158,11 +158,11 @@ test('normalizes the role filter and sends it server-side', async () => {
 test('detail shows effective permissions and the no-elevation boundary', async () => {
   render(<WorkforceDirectoryScreen />);
   await screen.findByText('workforce-principal-a');
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
   expect(await screen.findByText('Effective permissions (2)')).toBeTruthy();
   expect(screen.getAllByText(/workforce\.role\.assign/).length).toBeGreaterThan(0);
-  expect(screen.getByText('Administrative authorizations')).toBeTruthy();
+  expect(screen.getByText('Sensitive permissions')).toBeTruthy();
   expect(document.body.textContent).toContain('MFA');
   expect(ApiClient.get).toHaveBeenCalledWith('/internal/workforce/directory/workforce-principal-a');
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -174,7 +174,7 @@ test('an authorized operator hands the inspected identity to the governed role w
   const onGovernAccess = jest.fn();
   render(<WorkforceDirectoryScreen onGovernAccess={onGovernAccess} />);
   await screen.findByText('workforce-principal-a');
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   const govern = await screen.findByTestId('a4-govern-access');
   fireEvent.click(govern);
   expect(onGovernAccess).toHaveBeenCalledWith('workforce-principal-a');
@@ -187,7 +187,7 @@ test('an authorized operator hands the inspected identity to the governed role w
 test('a view-only operator sees the identity but is told governing needs a role function', async () => {
   render(<WorkforceDirectoryScreen onGovernAccess={jest.fn()} />);
   await screen.findByText('workforce-principal-a');
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   await screen.findByText('Effective permissions (2)');
   expect(screen.queryByTestId('a4-govern-access')).toBeNull();
   expect(document.body.textContent).toContain(
@@ -239,15 +239,15 @@ test('shows distinct states for failed read, empty directory and search with no 
   expect(screen.queryByTestId('a4-workforce-no-matches')).toBeNull();
 
   // 3. Search with no matches
-  fireEvent.change(screen.getByLabelText('Search staff member'), {
+  fireEvent.change(screen.getByLabelText('Find a person'), {
     target: { value: 'missing-staff' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByTestId('a4-workforce-no-matches')).toBeTruthy();
   expect(screen.queryByTestId('a4-workforce-empty-directory')).toBeNull();
 
   // Clearing filters removes active search and re-fetches
-  fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Clear' })[0]);
   expect(await screen.findByTestId('a4-workforce-empty-directory')).toBeTruthy();
 });
 
@@ -328,7 +328,7 @@ test('clears open detail and explains next steps when scope is revoked (404)', a
 
   render(<WorkforceDirectoryScreen />);
   await screen.findByText('workforce-principal-a');
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   expect(await screen.findByText('ada.okafor@monienaija.local')).toBeTruthy();
 
   (ApiClient.get as jest.Mock).mockImplementation((path: string) => {

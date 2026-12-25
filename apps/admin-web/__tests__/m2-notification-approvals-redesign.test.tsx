@@ -145,7 +145,7 @@ test('filters the loaded queue and returns focus from the inspector even if its 
   expect(document.activeElement).toBe(
     screen.getByRole('region', { name: 'Notification change requests queue' }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Reset queue filters' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
   expect(screen.getByTestId(`change-request-row-${id}`)).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -159,7 +159,7 @@ test('stale or refreshing queue rows cannot be actioned', async () => {
   render(<NotificationManagementScreen initialTab="approvals" />);
   const approve = await screen.findByRole('button', { name: `Approve change ${id}` });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh Console' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect((approve as HTMLButtonElement).disabled).toBe(true);
   await act(async () => {
     pending.resolve(Promise.reject(new Error('Queue failed')));
@@ -189,7 +189,7 @@ test('denial is not success and requires fresh queue plus independent review', a
   expect(screen.queryByTestId('checker-feedback-success')).toBeNull();
   expect((approve as HTMLButtonElement).disabled).toBe(true);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh Console' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   const acknowledge = await screen.findByRole('button', {
     name: 'Acknowledge independent approval review',
   });
@@ -240,7 +240,7 @@ test('partial audit failure is visibly distinguished from a complete empty sampl
   render(<NotificationManagementScreen initialTab="approvals" />);
   const section = screen.getByTestId('notification-governance-audit-section');
   expect(await within(section).findByText(/Results are partial/)).toBeTruthy();
-  expect(within(section).getByText(/No audit events returned in the loaded sample/)).toBeTruthy();
+  expect(within(section).getByText(/Nothing yet returned in the loaded sample/)).toBeTruthy();
 });
 
 test('a refresh started before an uncertain decision cannot clear its required-refresh guard', async () => {
@@ -256,7 +256,7 @@ test('a refresh started before an uncertain decision cannot clear its required-r
   const approve = await screen.findByRole('button', { name: `Approve change ${id}` });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh Console' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await act(async () => {
     decision.resolve({ approved: false, reason: 'ROLE_MISSING' });
     await decision.promise;
@@ -267,7 +267,7 @@ test('a refresh started before an uncertain decision cannot clear its required-r
   });
   expect((approve as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText(/Refresh the queue before acting on its entries/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh Console' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   const acknowledge = await screen.findByRole('button', {
     name: 'Acknowledge independent approval review',
   });

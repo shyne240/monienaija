@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../design-system/primitives';
+import { FunctionPicker } from './FunctionPicker';
+import { functionWords } from '../utils/function-words';
+import { classCodeFrom } from '../utils/class-code';
+import { lagosDateTime } from '../utils/display-time';
 import { EmptyState, ErrorState, LoadingState } from '../design-system/workflow-states';
 import {
   Arena4OperationsApi,
@@ -23,12 +27,12 @@ import {
  */
 
 const STATUS_LABEL: Record<RoleDefinitionProposal['status'], string> = {
-  REQUESTED: 'Awaiting independent approval',
-  APPROVED: 'Approved — not yet applied',
-  APPLIED: 'Applied to the catalogue',
-  REJECTED: 'Rejected',
-  EXPIRED: 'Expired before a decision',
-  FAILED: 'Apply failed — nothing changed',
+  REQUESTED: 'Waiting for approval',
+  APPROVED: 'Approved, not in use yet',
+  APPLIED: 'In use',
+  REJECTED: 'Refused',
+  EXPIRED: 'Ran out of time',
+  FAILED: 'Did not work. Nothing changed',
 };
 
 const styles = {
@@ -233,31 +237,28 @@ const RECEIPT_COPY: Record<
   { heading: string; meaning: string; tone: 'pending' | 'ok' | 'bad' | 'neutral' }
 > = {
   recorded: {
-    heading: 'Proposal recorded — awaiting independent approval',
-    meaning:
-      'Recorded is not approved and not applied: the catalogue is unchanged and no one has been granted this role.',
+    heading: 'Sent for approval',
+    meaning: 'Nothing has changed yet.',
     tone: 'pending',
   },
   approved: {
-    heading: 'Proposal approved — not yet applied',
-    meaning:
-      'Approved is not applied: the catalogue is still unchanged until a SUPER_ADMIN applies the definition, and approval grants the role to no one.',
+    heading: 'Approved, not in use yet',
+    meaning: 'The owner now has to press “Put it into use”.',
     tone: 'pending',
   },
   applied: {
-    heading: 'Role applied to the catalogue',
-    meaning:
-      'Applied means the definition is now in the catalogue. It has not been granted to anyone; assignment still goes through the governed role-change form below.',
+    heading: 'The role is in use',
+    meaning: 'Nobody has it until you give it to them.',
     tone: 'ok',
   },
   rejected: {
-    heading: 'Proposal rejected — nothing applied',
-    meaning: 'The checker rejected this definition. The catalogue is unchanged.',
+    heading: 'Refused',
+    meaning: 'Nothing changed.',
     tone: 'bad',
   },
   failed: {
-    heading: 'Not completed — nothing changed',
-    meaning: 'This step did not complete. Re-read the proposal state before retrying.',
+    heading: 'It did not work',
+    meaning: 'Nothing changed. Refresh before you try again.',
     tone: 'bad',
   },
 };
@@ -275,7 +276,7 @@ export const RoleDefinitionResultReceipt: React.FC<{
       data-stage={receipt.stage}
     >
       <strong>
-        {copy.heading} ({receipt.targetRoleKey})
+        {copy.heading}: {receipt.targetRoleKey}
       </strong>
       <span>{receipt.detail}</span>
       <span>{copy.meaning}</span>
@@ -286,10 +287,34 @@ export const RoleDefinitionResultReceipt: React.FC<{
           onClick={onDismiss}
           data-testid="rd-receipt-dismiss"
         >
-          Dismiss receipt
+          Close
         </Button>
       </div>
     </div>
+  );
+};
+
+/** What a request really changes: everything for a new role, only the differences for an old one. */
+const GrantChanges: React.FC<{ proposal: RoleDefinitionProposal }> = ({ proposal }) => {
+  const now = proposal.proposedFunctionGrants.map((grant) => grant.functionCode);
+  const before = proposal.priorSnapshot?.functionGrants.map((grant) => grant.functionCode) ?? [];
+  const lines: Array<[string, string[]]> =
+    proposal.proposalType === 'CREATE'
+      ? [['It can', now]]
+      : [
+          ['Added', now.filter((code) => !before.includes(code))],
+          ['Taken away', before.filter((code) => !now.includes(code))],
+        ];
+  return (
+    <ul className="role-summary">
+      {lines
+        .filter(([, codes]) => codes.length > 0)
+        .map(([label, codes]) => (
+          <li key={label}>
+            <strong>{label}:</strong> {codes.map((code) => functionWords(code)).join(', ')}
+          </li>
+        ))}
+    </ul>
   );
 };
 
@@ -312,7 +337,6 @@ export const RoleDefinitionsPanel: React.FC<{
   const [pendingDecision, setPendingDecision] = useState<PendingDecisionReview | null>(null);
   const [receipt, setReceipt] = useState<RoleDefinitionReceipt | null>(null);
 
-  const [roleKey, setRoleKey] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [description, setDescription] = useState('');
   const [readOnly, setReadOnly] = useState(true);
@@ -321,7 +345,6 @@ export const RoleDefinitionsPanel: React.FC<{
   const [selectedSeededGrants, setSelectedSeededGrants] = useState<string[]>([]);
   const [seededReason, setSeededReason] = useState('');
   const [reason, setReason] = useState('');
-  const [filter, setFilter] = useState('');
 
   const reload = useCallback(async () => {
     setLoadError('');
@@ -343,10 +366,7 @@ export const RoleDefinitionsPanel: React.FC<{
       setRoles(null);
       setProposals(null);
       setLoadError(
-        describeHttpError(
-          error,
-          'Role definitions could not be loaded from the catalogue service.',
-        ),
+        describeHttpError(error, 'The roles could not be loaded from the catalogue service.'),
       );
     }
   }, []);
@@ -357,22 +377,7 @@ export const RoleDefinitionsPanel: React.FC<{
     if (open) void reload();
   }, [open, reload]);
 
-  const visibleFunctions = useMemo(() => {
-    const list = functions ?? [];
-    const needle = filter.trim().toLowerCase();
-    if (!needle) return list;
-    return list.filter(
-      (fn) =>
-        fn.functionCode.toLowerCase().includes(needle) ||
-        fn.name.toLowerCase().includes(needle) ||
-        fn.domain.toLowerCase().includes(needle),
-    );
-  }, [functions, filter]);
-
-  const seededRoles = useMemo(
-    () => (roles ?? []).filter((role) => role.isSystemSeeded && role.isActive),
-    [roles],
-  );
+  const seededRoles = useMemo(() => (roles ?? []).filter((role) => role.isActive), [roles]);
   const selectedSeededRole = seededRoles.find((role) => role.roleKey === selectedSeededRoleKey);
   const lockedSeededGrants = (selectedSeededRole?.functionGrants ?? []).filter(
     (grant) => !functions?.some((fn) => fn.functionCode === grant.functionCode),
@@ -383,25 +388,22 @@ export const RoleDefinitionsPanel: React.FC<{
       setSelectedSeededGrants(selectedSeededRole.functionGrants.map((grant) => grant.functionCode));
   }, [selectedSeededRole]);
 
-  const toggle = (code: string) =>
-    setSelected((current) =>
-      current.includes(code) ? current.filter((item) => item !== code) : [...current, code],
-    );
-  const toggleSeeded = (code: string) =>
-    setSelectedSeededGrants((current) =>
-      current.includes(code) ? current.filter((item) => item !== code) : [...current, code],
-    );
+  /** The system key is made from the name; nobody has to invent one. */
+  const roleKey = classCodeFrom(displayName);
+
+  const nameOf = (code: string) =>
+    functionWords(code, functions?.find((fn) => fn.functionCode === code)?.name);
 
   const submitSeededModify = async (event: React.FormEvent) => {
     event.preventDefault();
     setActionError('');
     setActionNotice('');
     if (!selectedSeededRole) {
-      setActionError('Select an active seeded role to modify.');
+      setActionError('Choose the role to change.');
       return;
     }
     if (!seededReason.trim()) {
-      setActionError('A reason is required for a seeded-role grant change.');
+      setActionError('Say why, in a few words.');
       return;
     }
     const grants = [
@@ -419,7 +421,7 @@ export const RoleDefinitionsPanel: React.FC<{
         }),
     ];
     if (grants.length === 0) {
-      setActionError('A seeded role must retain at least one function grant.');
+      setActionError('A role must keep at least one function.');
       return;
     }
     setPendingProposal({
@@ -441,24 +443,31 @@ export const RoleDefinitionsPanel: React.FC<{
     setActionError('');
     setActionNotice('');
     if (!roleKey.trim() || !displayName.trim() || !description.trim() || !reason.trim()) {
-      setActionError('Role key, display name, description and reason are all required.');
+      setActionError('Fill in the name, what the role is for, and why.');
       return;
     }
-    if (selected.length === 0) {
-      setActionError('Select at least one function for the role.');
+    if (
+      !(functions ?? []).some(
+        (fn) => selected.includes(fn.functionCode) && (!readOnly || fn.sensitivity === 'READ'),
+      )
+    ) {
+      setActionError('Tick at least one function.');
       return;
     }
     setPendingProposal({
       payload: {
         proposalType: 'CREATE',
-        roleKey: roleKey.trim().toUpperCase(),
+        roleKey,
         displayName: displayName.trim(),
         description: description.trim(),
         readOnly,
-        functionGrants: selected.map((code) => ({
-          functionCode: code,
-          accessType: readOnly ? 'VIEW' : 'EXECUTE',
-        })),
+        functionGrants: (functions ?? [])
+          .filter((fn) => selected.includes(fn.functionCode))
+          .filter((fn) => !readOnly || fn.sensitivity === 'READ')
+          .map((fn) => ({
+            functionCode: fn.functionCode,
+            accessType: fn.sensitivity === 'READ' ? 'VIEW' : 'EXECUTE',
+          })),
         reason: reason.trim(),
       },
     });
@@ -476,11 +485,9 @@ export const RoleDefinitionsPanel: React.FC<{
     try {
       const result = await Arena4OperationsApi.submitRoleDefinition(payload);
       const detail =
-        payload.proposalType === 'MODIFY'
-          ? `Grant change for ${result.proposal.targetRoleKey} submitted. An independent FINANCE_CONTROLLER must approve it before it can be applied.`
-          : result.proposal.status === 'REQUESTED'
-            ? `Proposal ${result.proposal.targetRoleKey} submitted. An independent checker must decide it before it can be applied.`
-            : `Proposal ${result.proposal.targetRoleKey} recorded as ${result.proposal.status}.`;
+        result.proposal.status === 'REQUESTED'
+          ? `${payload.displayName} was sent for approval. A finance controller has to approve it first.`
+          : `${payload.displayName}: ${STATUS_LABEL[result.proposal.status].toLowerCase()}.`;
       setReceipt({
         stage:
           result.proposal.status === 'APPLIED'
@@ -492,14 +499,13 @@ export const RoleDefinitionsPanel: React.FC<{
                 : result.proposal.status === 'FAILED' || result.proposal.status === 'EXPIRED'
                   ? 'failed'
                   : 'recorded',
-        targetRoleKey: result.proposal.targetRoleKey,
+        targetRoleKey: result.proposal.proposedDisplayName,
         detail,
       });
       setPendingProposal(null);
       if (payload.proposalType === 'MODIFY') {
         setSeededReason('');
       } else {
-        setRoleKey('');
         setDisplayName('');
         setDescription('');
         setSelected([]);
@@ -512,8 +518,8 @@ export const RoleDefinitionsPanel: React.FC<{
         describeHttpError(
           error,
           payload.proposalType === 'MODIFY'
-            ? 'The seeded-role grant proposal was not accepted. Protected recovery and approval grants may require authorization-owner review.'
-            : 'The role definition proposal was not accepted by the server.',
+            ? 'The change was not accepted. Some functions must stay on this role to protect the platform.'
+            : 'The new role was not accepted.',
         ),
       );
     } finally {
@@ -531,8 +537,8 @@ export const RoleDefinitionsPanel: React.FC<{
       decision,
       comment:
         decision === 'approve'
-          ? 'Reviewed the requested functions and their sensitivity.'
-          : 'Rejected: the requested functions are not appropriate for this role.',
+          ? 'Checked what the role can do.'
+          : 'This role should not have these functions.',
     });
   };
 
@@ -554,15 +560,18 @@ export const RoleDefinitionsPanel: React.FC<{
               : result.proposal.status === 'APPLIED'
                 ? 'applied'
                 : 'failed',
-        targetRoleKey: result.proposal.targetRoleKey,
-        detail: `Proposal ${result.proposal.targetRoleKey} recorded as ${result.proposal.status}.`,
+        targetRoleKey: result.proposal.proposedDisplayName,
+        detail: `${result.proposal.proposedDisplayName}: ${STATUS_LABEL[result.proposal.status].toLowerCase()}.`,
       });
       setPendingDecision(null);
       await reload();
     } catch (error) {
       setPendingDecision(null);
       setActionError(
-        describeHttpError(error, 'The decision was not accepted — re-read the proposal state.'),
+        describeHttpError(
+          error,
+          'Your answer was not accepted. Refresh and look at the role again.',
+        ),
       );
     } finally {
       setBusy(false);
@@ -578,15 +587,15 @@ export const RoleDefinitionsPanel: React.FC<{
       const result = await Arena4OperationsApi.applyRoleDefinition(id);
       setReceipt({
         stage: result.success && result.proposal.status === 'APPLIED' ? 'applied' : 'failed',
-        targetRoleKey: result.proposal.targetRoleKey,
+        targetRoleKey: result.proposal.proposedDisplayName,
         detail: result.success
-          ? `Role ${result.proposal.targetRoleKey} applied. It can now be assigned through the governed role-change form below.`
-          : `Apply did not complete: ${result.reason ?? result.proposal.status}. Nothing was changed.`,
+          ? `${result.proposal.proposedDisplayName} is ready. You can now give it to staff, below.`
+          : `It did not work: ${result.reason ?? STATUS_LABEL[result.proposal.status]}. Nothing was changed.`,
       });
       await reload();
     } catch (error) {
       setActionError(
-        describeHttpError(error, 'The approved definition was not applied — re-read its state.'),
+        describeHttpError(error, 'The role could not be put into use. Refresh and try again.'),
       );
     } finally {
       setBusy(false);
@@ -597,9 +606,9 @@ export const RoleDefinitionsPanel: React.FC<{
     <section style={styles.panel} data-testid="role-definitions-panel">
       <div style={styles.heading}>
         <div>
-          <h2 style={styles.title}>Roles &amp; configured functions</h2>
+          <h2 style={styles.title}>What each role can do</h2>
           <p style={styles.muted}>
-            See or change what a role is allowed to do. A second person approves every change.
+            Make a new role, or change what a role can do. A second person approves it.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -609,11 +618,11 @@ export const RoleDefinitionsPanel: React.FC<{
             onClick={() => setOpen((current) => !current)}
             data-testid="rd-open"
           >
-            {open ? 'Hide configurable roles' : 'Open roles'}
+            {open ? 'Close' : 'Open'}
           </Button>
           {open ? (
             <Button type="button" variant="secondary" onClick={() => void reload()} disabled={busy}>
-              Refresh definitions
+              Refresh
             </Button>
           ) : null}
         </div>
@@ -621,10 +630,10 @@ export const RoleDefinitionsPanel: React.FC<{
 
       {loadError ? (
         <ErrorState
-          title="Role definitions could not be loaded"
+          title="The roles could not be loaded"
           description={loadError}
           onRetry={() => void reload()}
-          retryLabel="Retry loading role definitions"
+          retryLabel="Try again"
         />
       ) : null}
       {actionError ? (
@@ -643,131 +652,74 @@ export const RoleDefinitionsPanel: React.FC<{
       {!open ? <p style={styles.muted} data-testid="rd-closed"></p> : null}
       {open && canDefine ? (
         <form style={styles.form} onSubmit={submit} data-testid="role-definition-form">
+          <h3 style={{ ...styles.title, margin: 0 }}>Make a new role</h3>
           <div style={styles.row}>
             <div style={styles.field}>
-              <label style={styles.label} htmlFor="rd-role-key">
-                Role key
-              </label>
-              <input
-                id="rd-role-key"
-                style={styles.input}
-                value={roleKey}
-                onChange={(event) => setRoleKey(event.target.value.toUpperCase())}
-                placeholder="e.g. SOC_ANALYST"
-                disabled={busy}
-              />
-            </div>
-            <div style={styles.field}>
               <label style={styles.label} htmlFor="rd-display-name">
-                Display name
+                Name of the role
               </label>
               <input
                 id="rd-display-name"
                 style={styles.input}
                 value={displayName}
+                maxLength={80}
                 onChange={(event) => setDisplayName(event.target.value)}
-                placeholder="e.g. SOC Analyst"
+                placeholder="For example, Customer Care"
+                disabled={busy}
+              />
+            </div>
+            <div style={styles.field}>
+              <label style={styles.label} htmlFor="rd-description">
+                What is it for?
+              </label>
+              <input
+                id="rd-description"
+                style={styles.input}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="For example, answers customers on the phone"
                 disabled={busy}
               />
             </div>
           </div>
-          <div style={styles.field}>
-            <label style={styles.label} htmlFor="rd-description">
-              Description
-            </label>
-            <input
-              id="rd-description"
-              style={styles.input}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="What this role is for, in one sentence"
-              disabled={busy}
-            />
-          </div>
-          <label style={{ ...styles.label, display: 'flex', gap: '0.4rem' }}>
+          <label style={{ ...styles.label, display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <input
               type="checkbox"
               checked={readOnly}
               onChange={(event) => setReadOnly(event.target.checked)}
               disabled={busy}
             />
-            Read-only role (only READ-sensitivity functions may be granted)
+            This role can only look. It cannot change anything.
           </label>
-          <div style={styles.field}>
-            <label style={styles.label} htmlFor="rd-function-filter">
-              Permitted functions ({selected.length} selected)
-            </label>
-            <input
-              id="rd-function-filter"
-              style={styles.input}
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder="Filter by code, name or domain"
+          {functions === null ? (
+            loadError ? null : (
+              <LoadingState label="Loading the functions…" rows={3} />
+            )
+          ) : (
+            <FunctionPicker
+              testId="rd-function"
+              functions={functions}
+              selected={selected}
+              onChange={setSelected}
+              lookOnly={readOnly}
               disabled={busy}
             />
-            <div style={styles.functionList} data-testid="rd-function-list">
-              {functions === null ? (
-                loadError ? (
-                  <p style={styles.muted}>
-                    The function catalogue is unavailable because its read failed. Retry loading
-                    role definitions above; no function can be selected from a failed read.
-                  </p>
-                ) : (
-                  <LoadingState label="Loading the function catalogue…" rows={3} />
-                )
-              ) : visibleFunctions.length === 0 ? (
-                <EmptyState
-                  title={
-                    functions.length === 0
-                      ? 'No assignable functions in the catalogue'
-                      : 'No function matches this filter'
-                  }
-                  description={
-                    functions.length === 0
-                      ? 'The catalogue read succeeded and returned no assignable function. This is an empty catalogue, not a failed read.'
-                      : 'The catalogue read succeeded. The catalogue offers no assignable function for this search.'
-                  }
-                  appliedFilters={filter.trim() ? [`Filter: ${filter.trim()}`] : undefined}
-                />
-              ) : (
-                visibleFunctions.map((fn) => (
-                  <label
-                    key={fn.functionCode}
-                    style={{ display: 'flex', gap: '0.45rem', fontSize: '0.82rem' }}
-                    data-testid={`rd-function-${fn.functionCode}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(fn.functionCode)}
-                      onChange={() => toggle(fn.functionCode)}
-                      disabled={busy}
-                    />
-                    <span>
-                      <code style={styles.code}>{fn.functionCode}</code> — {fn.name}{' '}
-                      <span style={styles.muted}>
-                        ({fn.domain}, {fn.sensitivity})
-                      </span>
-                    </span>
-                  </label>
-                ))
-              )}
-            </div>
-          </div>
+          )}
           <div style={styles.field}>
             <label style={styles.label} htmlFor="rd-reason">
-              Reason for the definition
+              Why are you making it?
             </label>
             <input
               id="rd-reason"
               style={styles.input}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Recorded on the proposal and its audit trail"
+              placeholder="For example, we are hiring support staff"
               disabled={busy}
             />
           </div>
           <Button type="submit" disabled={busy} data-testid="rd-submit">
-            {busy ? 'Submitting…' : 'Submit definition for approval'}
+            {busy ? 'Sending…' : 'Continue'}
           </Button>
         </form>
       ) : null}
@@ -777,15 +729,10 @@ export const RoleDefinitionsPanel: React.FC<{
           onSubmit={submitSeededModify}
           data-testid="seeded-role-grant-form"
         >
-          <h3 style={{ ...styles.title, margin: 0 }}>Modify a seeded role’s grants</h3>
-          <p style={styles.muted}>
-            Role identity, seeded status, read-only class, accounts and passwords are immutable
-            here. Grant changes use the same independent FINANCE_CONTROLLER approval and SUPER_ADMIN
-            apply flow.
-          </p>
+          <h3 style={{ ...styles.title, margin: 0 }}>Change what a role can do</h3>
           <div style={styles.field}>
             <label style={styles.label} htmlFor="rd-seeded-role">
-              Seeded role
+              Role
             </label>
             <select
               id="rd-seeded-role"
@@ -801,100 +748,49 @@ export const RoleDefinitionsPanel: React.FC<{
               style={styles.input}
               data-testid="rd-seeded-role-select"
             >
-              <option value="">Select one of the eleven seeded roles</option>
+              <option value="">Choose a role</option>
               {seededRoles.map((role) => (
                 <option key={role.roleKey} value={role.roleKey}>
-                  {role.displayName} ({role.roleKey})
+                  {role.displayName}
                 </option>
               ))}
             </select>
           </div>
           {selectedSeededRole ? (
             <>
-              <p style={styles.muted}>
-                Definition version {selectedSeededRole.definitionVersion};{' '}
-                {selectedSeededRole.functionGrants.length} active grants.
-              </p>
-              <div style={styles.functionList} data-testid="rd-seeded-function-list">
-                {functions === null ? (
-                  loadError ? (
-                    <p style={styles.muted}>
-                      The function catalogue is unavailable because its read failed. Retry loading
-                      role definitions above; grants cannot be edited from a failed read.
-                    </p>
-                  ) : (
-                    <LoadingState label="Loading the function catalogue…" rows={3} />
-                  )
-                ) : visibleFunctions.length === 0 ? (
-                  <EmptyState
-                    title={
-                      functions.length === 0
-                        ? 'No assignable functions in the catalogue'
-                        : 'No function matches this filter'
-                    }
-                    description={
-                      functions.length === 0
-                        ? 'The catalogue read succeeded and returned no assignable function. Protected grants below, if any, are unchanged.'
-                        : 'The catalogue read succeeded. The catalogue offers no assignable function for this search; protected grants below, if any, are unchanged.'
-                    }
-                    appliedFilters={filter.trim() ? [`Filter: ${filter.trim()}`] : undefined}
-                  />
-                ) : (
-                  visibleFunctions.map((fn) => (
-                    <label
-                      key={fn.functionCode}
-                      style={{ display: 'flex', gap: '0.45rem', fontSize: '0.82rem' }}
-                      data-testid={`rd-seeded-function-${fn.functionCode}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedSeededGrants.includes(fn.functionCode)}
-                        onChange={() => toggleSeeded(fn.functionCode)}
-                        disabled={busy}
-                      />
-                      <span>
-                        <code style={styles.code}>{fn.functionCode}</code> — {fn.name}{' '}
-                        <span style={styles.muted}>
-                          ({fn.domain}, {fn.sensitivity})
-                        </span>
-                      </span>
-                    </label>
-                  ))
-                )}
-                {lockedSeededGrants.map((grant) => (
-                  <label
-                    key={grant.functionCode}
-                    style={{ display: 'flex', gap: '0.45rem', fontSize: '0.82rem', opacity: 0.78 }}
-                    data-testid={`rd-seeded-locked-${grant.functionCode}`}
-                  >
-                    <input type="checkbox" checked disabled />
-                    <span>
-                      <code style={styles.code}>{grant.functionCode}</code> ({grant.accessType}) —
-                      protected authority grant; owner review required for changes
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <p style={styles.notice} role="note">
-                Removing or changing the last protected recovery, role-review or approval path is
-                blocked and surfaced for authorization-owner review. MFA and maker/checker controls
-                remain required.
-              </p>
+              <p style={styles.muted}>{selectedSeededRole.description}</p>
+              {functions === null ? (
+                loadError ? null : (
+                  <LoadingState label="Loading the functions…" rows={3} />
+                )
+              ) : (
+                <FunctionPicker
+                  testId="rd-seeded-function"
+                  functions={functions}
+                  selected={selectedSeededGrants.filter((code) =>
+                    functions.some((fn) => fn.functionCode === code),
+                  )}
+                  onChange={setSelectedSeededGrants}
+                  locked={lockedSeededGrants.map((grant) => grant.functionCode)}
+                  lookOnly={selectedSeededRole.readOnly}
+                  disabled={busy}
+                />
+              )}
               <div style={styles.field}>
                 <label style={styles.label} htmlFor="rd-seeded-reason">
-                  Reason for the grant change
+                  Why are you changing it?
                 </label>
                 <input
                   id="rd-seeded-reason"
                   style={styles.input}
                   value={seededReason}
                   onChange={(event) => setSeededReason(event.target.value)}
-                  placeholder="Recorded on the proposal and audit trail"
+                  placeholder="For example, support staff now close cases"
                   disabled={busy}
                 />
               </div>
               <Button type="submit" disabled={busy} data-testid="rd-seeded-submit">
-                {busy ? 'Submitting…' : 'Submit seeded-role grant change'}
+                {busy ? 'Sending…' : 'Continue'}
               </Button>
             </>
           ) : null}
@@ -902,8 +798,7 @@ export const RoleDefinitionsPanel: React.FC<{
       ) : null}
       {open && !canDefine ? (
         <p style={styles.muted} data-testid="rd-no-authoring">
-          Your session cannot author role definitions. Only SUPER_ADMIN holds the initiating
-          function; a FINANCE_CONTROLLER decides them independently.
+          Only the owner can make or change roles. A finance controller approves them.
         </p>
       ) : null}
 
@@ -913,12 +808,12 @@ export const RoleDefinitionsPanel: React.FC<{
             // On a failed read the ErrorState above is the state; rendering a
             // loading or empty list here would misstate the outcome (X02).
             loadError ? null : (
-              <LoadingState label="Loading role definitions…" rows={3} />
+              <LoadingState label="Loading…" rows={3} />
             )
           ) : proposals.length === 0 ? (
             <EmptyState
-              title="No role definition has been proposed yet"
-              description="The proposals read succeeded and returned no role definition. A definition is not a grant: nothing changes until an approved definition is applied and then assigned."
+              title="No role changes yet"
+              description="New roles and changes to roles will show here."
             />
           ) : (
             proposals.map((proposal) => (
@@ -928,29 +823,18 @@ export const RoleDefinitionsPanel: React.FC<{
                 data-testid={`rd-proposal-${proposal.id}`}
               >
                 <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'baseline' }}>
-                  <strong style={{ fontSize: '0.92rem' }}>{proposal.targetRoleKey}</strong>
+                  <strong style={{ fontSize: '1rem' }}>{proposal.proposedDisplayName}</strong>
                   <span style={styles.badge(toneFor(proposal.status))}>
                     {STATUS_LABEL[proposal.status]}
                   </span>
                 </div>
                 <p style={styles.muted}>
-                  {proposal.proposedDisplayName} · {proposal.proposalType}
-                  {proposal.proposedReadOnly ? ' · read-only' : ''}
-                  {proposal.priorSnapshot?.isSystemSeeded ? ' · seeded role grant change' : ''}
+                  {proposal.proposalType === 'CREATE' ? 'New role' : 'Change to a role'}, asked{' '}
+                  {lagosDateTime(proposal.requestedAt)}
+                  {proposal.proposedReadOnly ? '. Can only look.' : '.'}
+                  {proposal.decisionReason ? ` Answer: ${proposal.decisionReason}` : ''}
                 </p>
-                <p style={styles.muted}>
-                  Functions:{' '}
-                  {proposal.proposedFunctionGrants.length === 0
-                    ? 'none'
-                    : proposal.proposedFunctionGrants
-                        .map((grant) => `${grant.functionCode} (${grant.accessType})`)
-                        .join(', ')}
-                </p>
-                <p style={styles.muted}>
-                  Requested {new Date(proposal.requestedAt).toISOString()} · expires{' '}
-                  {new Date(proposal.expiresAt).toISOString()}
-                  {proposal.decisionReason ? ` · decision: ${proposal.decisionReason}` : ''}
-                </p>
+                <GrantChanges proposal={proposal} />
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   {proposal.status === 'REQUESTED' && canDecide ? (
                     <>
@@ -960,7 +844,7 @@ export const RoleDefinitionsPanel: React.FC<{
                         disabled={busy}
                         data-testid={`rd-approve-${proposal.id}`}
                       >
-                        Approve role change
+                        Approve
                       </Button>
                       <Button
                         type="button"
@@ -969,15 +853,12 @@ export const RoleDefinitionsPanel: React.FC<{
                         disabled={busy}
                         data-testid={`rd-reject-${proposal.id}`}
                       >
-                        Reject
+                        Refuse
                       </Button>
                     </>
                   ) : null}
                   {proposal.status === 'REQUESTED' && !canDecide ? (
-                    <p style={styles.muted}>
-                      Awaiting an independent checker. The proposer can never decide its own
-                      definition.
-                    </p>
+                    <p style={styles.muted}>A finance controller has to approve it.</p>
                   ) : null}
                   {proposal.status === 'APPROVED' && canApply ? (
                     <Button
@@ -986,13 +867,11 @@ export const RoleDefinitionsPanel: React.FC<{
                       disabled={busy}
                       data-testid={`rd-apply-${proposal.id}`}
                     >
-                      Apply approved role change
+                      Put it into use
                     </Button>
                   ) : null}
                   {proposal.status === 'APPLIED' ? (
-                    <p style={styles.notice}>
-                      Applied. Assign it to a workforce user in the governed role-change form below.
-                    </p>
+                    <p style={styles.notice}>You can give this role to staff below.</p>
                   ) : null}
                 </div>
               </article>
@@ -1014,39 +893,24 @@ export const RoleDefinitionsPanel: React.FC<{
             }}
           >
             <h3 id="rd-proposal-review-title" style={styles.dialogTitle}>
-              Review role definition proposal before submitting
+              Send this for approval?
             </h3>
             <p style={styles.muted}>
-              Nothing has been sent yet. Confirming records this proposal for an independent
-              checker; it does not approve it, apply it to the catalogue, or grant it to anyone. The
-              proposer can never decide its own definition.
+              Nothing changes until a finance controller approves it and you put it into use.
             </p>
             <ul style={styles.summaryList}>
               <li>
-                Proposal type: <strong>{pendingProposal.payload.proposalType}</strong>
-                {pendingProposal.payload.proposalType === 'MODIFY'
-                  ? ' (seeded-role grant change)'
-                  : ' (new role definition)'}
+                <strong>{pendingProposal.payload.displayName}</strong>:{' '}
+                {pendingProposal.payload.description}
               </li>
+              {pendingProposal.payload.readOnly ? <li>It can only look.</li> : null}
               <li>
-                Role key: <code style={styles.code}>{pendingProposal.payload.roleKey}</code>
-              </li>
-              <li>Display name: {pendingProposal.payload.displayName}</li>
-              <li>Description: {pendingProposal.payload.description}</li>
-              <li>Read-only: {pendingProposal.payload.readOnly ? 'yes' : 'no'}</li>
-              {'expectedDefinitionVersion' in pendingProposal.payload &&
-              pendingProposal.payload.expectedDefinitionVersion !== undefined ? (
-                <li>
-                  Expected definition version: {pendingProposal.payload.expectedDefinitionVersion}
-                </li>
-              ) : null}
-              <li>
-                Function grants ({pendingProposal.payload.functionGrants.length}):{' '}
+                It can do {pendingProposal.payload.functionGrants.length} things:{' '}
                 {pendingProposal.payload.functionGrants
-                  .map((grant) => `${grant.functionCode} (${grant.accessType})`)
+                  .map((grant) => nameOf(grant.functionCode))
                   .join(', ')}
               </li>
-              <li>Reason: {pendingProposal.payload.reason}</li>
+              <li>Why: {pendingProposal.payload.reason}</li>
             </ul>
             <div style={styles.dialogActions}>
               <Button
@@ -1056,7 +920,7 @@ export const RoleDefinitionsPanel: React.FC<{
                 disabled={busy}
                 data-testid="rd-proposal-review-cancel"
               >
-                Back to edit
+                Go back
               </Button>
               <Button
                 type="button"
@@ -1064,7 +928,7 @@ export const RoleDefinitionsPanel: React.FC<{
                 disabled={busy}
                 data-testid="rd-proposal-review-confirm"
               >
-                {busy ? 'Submitting…' : 'Confirm and submit proposal'}
+                {busy ? 'Sending…' : 'Send for approval'}
               </Button>
             </div>
           </div>
@@ -1084,46 +948,17 @@ export const RoleDefinitionsPanel: React.FC<{
             }}
           >
             <h3 id="rd-decision-review-title" style={styles.dialogTitle}>
-              Review checker decision before submitting
+              {pendingDecision.decision === 'approve' ? 'Approve this role?' : 'Refuse this role?'}
             </h3>
             <p style={styles.muted}>
-              Nothing has been sent yet.{' '}
               {pendingDecision.decision === 'approve'
-                ? 'Approving does not apply the definition to the catalogue and grants the role to no one; a SUPER_ADMIN must still apply it.'
-                : 'Rejecting closes this proposal without applying anything; the catalogue is unchanged.'}
+                ? 'The owner can then put it into use and give it to staff.'
+                : 'Nothing changes.'}
             </p>
-            <ul style={styles.summaryList}>
-              <li>
-                Decision:{' '}
-                <strong>{pendingDecision.decision === 'approve' ? 'Approve' : 'Reject'}</strong>
-              </li>
-              <li>
-                Role key: <code style={styles.code}>{pendingDecision.proposal.targetRoleKey}</code>
-              </li>
-              <li>
-                {pendingDecision.proposal.proposedDisplayName} ·{' '}
-                {pendingDecision.proposal.proposalType}
-                {pendingDecision.proposal.proposedReadOnly ? ' · read-only' : ''}
-                {pendingDecision.proposal.priorSnapshot?.isSystemSeeded
-                  ? ' · seeded role grant change'
-                  : ''}
-              </li>
-              <li>Description: {pendingDecision.proposal.proposedDescription}</li>
-              <li>
-                Function grants ({pendingDecision.proposal.proposedFunctionGrants.length}):{' '}
-                {pendingDecision.proposal.proposedFunctionGrants.length === 0
-                  ? 'none'
-                  : pendingDecision.proposal.proposedFunctionGrants
-                      .map((grant) => `${grant.functionCode} (${grant.accessType})`)
-                      .join(', ')}
-              </li>
-              <li>Proposal reason: {pendingDecision.proposal.reason}</li>
-              <li>
-                Requested {new Date(pendingDecision.proposal.requestedAt).toISOString()} · expires{' '}
-                {new Date(pendingDecision.proposal.expiresAt).toISOString()}
-              </li>
-              <li>Decision comment to be recorded: {pendingDecision.comment}</li>
-            </ul>
+            <strong>{pendingDecision.proposal.proposedDisplayName}</strong>
+            <p style={styles.muted}>{pendingDecision.proposal.proposedDescription}</p>
+            <GrantChanges proposal={pendingDecision.proposal} />
+            <p style={styles.muted}>Why they asked: {pendingDecision.proposal.reason}</p>
             <div style={styles.dialogActions}>
               <Button
                 type="button"
@@ -1132,7 +967,7 @@ export const RoleDefinitionsPanel: React.FC<{
                 disabled={busy}
                 data-testid="rd-decision-review-cancel"
               >
-                Back without deciding
+                Go back
               </Button>
               <Button
                 type="button"
@@ -1140,11 +975,7 @@ export const RoleDefinitionsPanel: React.FC<{
                 disabled={busy}
                 data-testid="rd-decision-review-confirm"
               >
-                {busy
-                  ? 'Submitting…'
-                  : pendingDecision.decision === 'approve'
-                    ? 'Confirm approval'
-                    : 'Confirm rejection'}
+                {busy ? 'Saving…' : pendingDecision.decision === 'approve' ? 'Approve' : 'Refuse'}
               </Button>
             </div>
           </div>

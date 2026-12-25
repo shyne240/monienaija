@@ -137,10 +137,10 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     expect(rejectBtn.disabled).toBe(true);
     await waitFor(() =>
       expect(
-        (view.getByLabelText('Rejection reason for APP-003') as HTMLInputElement).disabled,
+        (view.getByLabelText('Reason, if rejecting for APP-003') as HTMLInputElement).disabled,
       ).toBe(false),
     );
-    fireEvent.change(view.getByLabelText('Rejection reason for APP-003'), {
+    fireEvent.change(view.getByLabelText('Reason, if rejecting for APP-003'), {
       target: { value: 'Incomplete CAC registration' },
     });
     expect(rejectBtn.disabled).toBe(false);
@@ -405,10 +405,10 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     const view = render(<LimitAssignmentScreen />);
     expect(await view.findByText(`AGENT: ${AGENT_ID}`)).toBeTruthy();
 
-    fireEvent.change(view.getByLabelText('Assignment subject type'), {
+    fireEvent.change(view.getByLabelText('Applies to'), {
       target: { value: 'AGENT' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Filter assignments' }));
+    fireEvent.click(view.getByRole('button', { name: 'Search' }));
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith('/internal/limit-assignments?subjectType=AGENT'),
     );

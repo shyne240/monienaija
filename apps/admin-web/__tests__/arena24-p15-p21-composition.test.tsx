@@ -129,7 +129,7 @@ test('P15 fee rule detail omits apply panel, parent header and workflow aside, t
   expect(screen.getByRole('region', { name: 'Apply approved commercial change' })).toBeTruthy();
   expect(screen.getByRole('complementary', { name: 'Configuration workflow' })).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
   const detail = await screen.findByRole('region', { name: 'Commercial rule details' });
   expect(within(detail).getByRole('heading', { level: 1, name: 'Commercial rule details' })).toBeTruthy();
@@ -140,7 +140,7 @@ test('P15 fee rule detail omits apply panel, parent header and workflow aside, t
   expect(within(detail).getByRole('region', { name: 'Exact API conversion' })).toBeTruthy();
   expect(within(detail).getByRole('complementary', { name: 'No policy invented' })).toBeTruthy();
   expect(within(detail).getByText('Name unavailable with your current access')).toBeTruthy();
-  expect(within(detail).getByRole('button', { name: 'Propose a governed change' })).toBeTruthy();
+  expect(within(detail).getByRole('button', { name: 'Change this' })).toBeTruthy();
   expect(within(detail).queryByRole('button', { name: 'Prepare governed change' })).toBeNull();
 
   fireEvent.click(within(detail).getByRole('button', { name: 'Back to fee rules' }));
@@ -155,7 +155,7 @@ test('P20 commission and P21 reward detail pages render two columns with No esti
   const { unmount } = render(<CommercialRulesScreen initialTab="commissions" />);
 
   expect(await screen.findByText('TRANSFER')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
   const commDetail = await screen.findByRole('region', { name: 'Commission rule details' });
   expect(within(commDetail).getByRole('heading', { level: 1, name: 'Commission rule details' })).toBeTruthy();
@@ -165,7 +165,7 @@ test('P20 commission and P21 reward detail pages render two columns with No esti
   expect(within(commSide).getByRole('complementary', { name: 'No estimated policy' })).toBeTruthy();
   expect(within(commSide).getByText(/Use recorded configuration only/i)).toBeTruthy();
   // Missing commission_rule.modify disables governed change.
-  expect((within(commDetail).getByRole('button', { name: 'Propose a governed change' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((within(commDetail).getByRole('button', { name: 'Change this' }) as HTMLButtonElement).disabled).toBe(true);
   expect(commDetail.querySelector('[data-testid="commission-rule-identity"]')).toBeTruthy();
   expect(commDetail.querySelector('details a')?.textContent).toBe('Open saved commission rule');
   expect(within(commDetail).queryByRole('button', { name: /Open rule-specific editor/i })).toBeNull();
@@ -174,17 +174,17 @@ test('P20 commission and P21 reward detail pages render two columns with No esti
 
   render(<CommercialRulesScreen initialTab="rewards" />);
   expect(await screen.findByText('BILL_PAY')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
   const rewDetail = await screen.findByRole('region', { name: 'Reward rule details' });
   expect(within(rewDetail).getByRole('heading', { level: 1, name: 'Reward rule details' })).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Apply approved commercial change' })).toBeNull();
   expect(screen.queryByRole('complementary', { name: 'Configuration workflow' })).toBeNull();
-  expect(screen.queryByText('Your reward proposals')).toBeNull();
+  expect(screen.queryByText('Your requests')).toBeNull();
   const rewSide = within(rewDetail).getByRole('complementary', { name: 'Policy boundaries' });
   expect(within(rewSide).getByRole('complementary', { name: 'No estimated policy' })).toBeTruthy();
   expect(within(rewDetail).getByRole('region', { name: 'Reward window' })).toBeTruthy();
-  expect((within(rewDetail).getByRole('button', { name: 'Propose a governed change' }) as HTMLButtonElement).disabled).toBe(false);
+  expect((within(rewDetail).getByRole('button', { name: 'Change this' }) as HTMLButtonElement).disabled).toBe(false);
 });
 
 test('P16 inline limit profile page omits parent chrome, tabs, apply panel, workflow aside and sibling Limit rules', async () => {
@@ -221,8 +221,8 @@ test('P18 reward editor page omits tabs, proposal panel and apply panel, places 
   render(<CommercialRulesScreen initialTab="rewards" />);
 
   expect(await screen.findByText('BILL_PAY')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Propose a governed change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
 
   const page = await screen.findByRole('region', { name: 'Reward rule editor' });
   expect(within(page).getByRole('heading', { level: 1, name: 'Reward rule editor' })).toBeTruthy();
@@ -230,7 +230,7 @@ test('P18 reward editor page omits tabs, proposal panel and apply panel, places 
   expect(screen.queryByRole('tablist', { name: 'Commercial registries' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Apply approved commercial change' })).toBeNull();
   expect(screen.queryByRole('complementary', { name: 'Configuration workflow' })).toBeNull();
-  expect(screen.queryByText('Your reward proposals')).toBeNull();
+  expect(screen.queryByText('Your requests')).toBeNull();
   expect(within(page).queryByRole('button', { name: /Shared independent-review pattern/i })).toBeNull();
 
   // Exact payload callout sits inside the left form card, while After application sits in the right column.
@@ -281,8 +281,8 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
     String(u).startsWith('/internal/products'),
   ).length;
 
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Propose a governed change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
 
   const page = await screen.findByRole('region', { name: 'Product configuration editor' });
   expect(screen.queryByRole('tablist', { name: 'Commercial registries' })).toBeNull();
@@ -353,34 +353,34 @@ test('P19 create-mode blocks reason-only and incomplete submissions inline with 
   fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
 
   const alert = await within(page).findByRole('alert');
-  expect(alert.textContent).toContain('Product code is required');
+  expect(alert.textContent).toContain('Service code is required');
   expect(alert.textContent).toContain('Product name is required');
   expect(alert.textContent).toContain('Domain is required');
   expect(alert.textContent).toContain('Currency is required');
   expect(alert.textContent).toContain('Product scope is required');
-  expect(alert.textContent).toContain('Lifecycle status is required');
+  expect(alert.textContent).toContain('Account is required');
   expect(alert.textContent).toContain('Configuration status is required');
-  expect(within(page).getByLabelText(/Product code/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/Service code/i).getAttribute('aria-invalid')).toBe('true');
   expect(within(page).getByLabelText(/Product name/i).getAttribute('aria-invalid')).toBe('true');
   expect(within(page).getByLabelText(/^Domain/i).getAttribute('aria-invalid')).toBe('true');
   expect(within(page).getByLabelText(/^Currency/i).getAttribute('aria-invalid')).toBe('true');
   expect(within(page).getByLabelText(/Product scope/i).getAttribute('aria-invalid')).toBe('true');
-  expect(within(page).getByLabelText(/Lifecycle status/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/Account/i).getAttribute('aria-invalid')).toBe('true');
   expect(within(page).getByLabelText(/Configuration status/i).getAttribute('aria-invalid')).toBe('true');
   expect(ApiClient.post).not.toHaveBeenCalled();
 
   // Partial/malformed values still refuse cleanly without any write.
-  fireEvent.change(within(page).getByLabelText(/Product code/i), { target: { value: 'ab-1' } });
+  fireEvent.change(within(page).getByLabelText(/Service code/i), { target: { value: 'ab-1' } });
   fireEvent.change(within(page).getByLabelText(/Product name/i), { target: { value: 'Bad code product' } });
   fireEvent.change(within(page).getByLabelText(/^Currency/i), { target: { value: 'NG' } });
   fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
 
   const partialAlert = await within(page).findByRole('alert');
-  expect(partialAlert.textContent).toContain('Product code must be 3–80 characters');
+  expect(partialAlert.textContent).toContain('Service code must be 3–80 characters');
   expect(partialAlert.textContent).toContain('Currency must be a 3-letter ISO code');
   expect(partialAlert.textContent).toContain('Domain is required');
   expect(partialAlert.textContent).toContain('Product scope is required');
-  expect(partialAlert.textContent).toContain('Lifecycle status is required');
+  expect(partialAlert.textContent).toContain('Account is required');
   expect(partialAlert.textContent).toContain('Configuration status is required');
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -400,7 +400,7 @@ test('P19 create-mode proposal with all required fields retains receipt and hone
   fireEvent.click(screen.getByRole('button', { name: /Propose a new product|New product/i }));
 
   const page = await screen.findByRole('region', { name: 'Product configuration editor' });
-  fireEvent.change(within(page).getByLabelText(/Product code/i), {
+  fireEvent.change(within(page).getByLabelText(/Service code/i), {
     target: { value: 'SYN_NEW_PROD' },
   });
   fireEvent.change(within(page).getByLabelText(/Product name/i), {
@@ -415,7 +415,7 @@ test('P19 create-mode proposal with all required fields retains receipt and hone
   fireEvent.change(within(page).getByLabelText(/Product scope/i), {
     target: { value: 'V1' },
   });
-  fireEvent.change(within(page).getByLabelText(/Lifecycle status/i), {
+  fireEvent.change(within(page).getByLabelText(/Account/i), {
     target: { value: 'DISABLED' },
   });
   fireEvent.change(within(page).getByLabelText(/Configuration status/i), {
@@ -477,8 +477,8 @@ test('P19 Back to products reports honestly when change-history re-verification 
 
   render(<CommercialRulesScreen initialTab="products" />);
   expect(await screen.findByText('Transfer')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Propose a governed change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
   const page = await screen.findByRole('region', { name: 'Product configuration editor' });
   fireEvent.change(within(page).getByLabelText(/Description/i), {
     target: { value: 'Another description change' },
@@ -550,8 +550,8 @@ test('P17 commission editor page keeps maker receipt open and shows persisted pe
     String(u).startsWith('/internal/commission-rules'),
   ).length;
 
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
-  fireEvent.click(await screen.findByRole('button', { name: /Propose a governed change/i }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Change this/i }));
   const page = await screen.findByRole('region', { name: 'Commission rule editor' });
   fireEvent.change(within(page).getByLabelText(/Priority/i), { target: { value: '11' } });
   fireEvent.change(within(page).getByLabelText(/Reason/i), {

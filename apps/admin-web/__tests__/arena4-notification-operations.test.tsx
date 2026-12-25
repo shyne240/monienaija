@@ -149,7 +149,7 @@ test('shows read-only retry policy, status counts and failure diagnostics', asyn
   expect((await screen.findAllByText('ATTEMPTS_EXHAUSTED')).length).toBeGreaterThan(0);
   expect(screen.getByTestId('a4-notification-readonly-notice').textContent).toContain('read-only');
   expect(screen.getByTestId('a4-notification-provider-scope').textContent).toContain('MINIMAL');
-  expect(document.body.textContent).toContain('Next scheduled retry:');
+  expect(document.body.textContent).toContain('Next try:');
 });
 
 test('applies server-side filters including bounded search', async () => {
@@ -158,10 +158,10 @@ test('applies server-side filters including bounded search', async () => {
 
   fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'FAILED' } });
   fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'SMS' } });
-  fireEvent.change(screen.getByLabelText('Search event, key or aggregate'), {
+  fireEvent.change(screen.getByLabelText('Find a message'), {
     target: { value: 'evt-1' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 
   const calls = (ApiClient.get as jest.Mock).mock.calls.map((call) => String(call[0]));
   const filtered = calls.filter((path) => path.startsWith('/internal/notifications/deliveries?'));
@@ -173,7 +173,7 @@ test('applies server-side filters including bounded search', async () => {
 test('delivery detail exposes retry history but no retry control', async () => {
   render(<NotificationOperationsScreen />);
   await screen.findByText('PAYMENT_RECEIVED');
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
   expect(await screen.findByText('Retry history')).toBeTruthy();
   expect(screen.getAllByText('PROVIDER_REJECTED_RETRYABLE').length).toBeGreaterThan(0);
@@ -277,10 +277,10 @@ test('editing the upper bound ends the card handoff: the inclusive bound returns
   );
   await screen.findByTestId('a4-applied-window-card-match');
 
-  fireEvent.change(screen.getByLabelText('Created to'), {
+  fireEvent.change(screen.getByLabelText('To'), {
     target: { value: localStamp('2026-11-25T14:00:00.000Z') },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 
   expect(screen.queryByTestId('a4-applied-window-card-match')).toBeNull();
   const paths = (ApiClient.get as jest.Mock).mock.calls
@@ -288,7 +288,7 @@ test('editing the upper bound ends the card handoff: the inclusive bound returns
     .filter((path) => path.startsWith('/internal/notifications/deliveries?'));
   // The edited request is identified by its own `to` value rather than by being last, so the assertion
   // cannot pass against the drill-down request that preceded it. No exclusive bound, an inclusive `to`,
-  // and `Created from` still the card's because it was not touched: ordinary queue behaviour.
+  // and `From` still the card's because it was not touched: ordinary queue behaviour.
   const last = paths.find((path) => path.includes('to=2026-11-25T14%3A00%3A00.000Z'))!;
   expect(last).not.toContain('toExclusive');
   expect(last).toContain('to=2026-11-25T14%3A00%3A00.000Z');
@@ -345,7 +345,7 @@ test('N09 a failed summary does not discard a successful delivery read', async (
   render(<NotificationOperationsScreen />);
   expect(await screen.findByText('Unable to load notification summary')).toBeTruthy();
   expect(await screen.findByText('PAYMENT_RECEIVED')).toBeTruthy();
-  expect(screen.queryByText('No deliveries match these filters.')).toBeNull();
+  expect(screen.queryByText('No messages found.')).toBeNull();
 });
 
 test('N09 a failed delivery read is not an empty queue and summary survives', async () => {
@@ -359,7 +359,7 @@ test('N09 a failed delivery read is not an empty queue and summary survives', as
   render(<NotificationOperationsScreen />);
   expect(await screen.findByText('Unable to load notification deliveries')).toBeTruthy();
   expect(screen.getByTestId('a4-notification-provider-scope')).toBeTruthy();
-  expect(screen.queryByText('No deliveries match these filters.')).toBeNull();
+  expect(screen.queryByText('No messages found.')).toBeNull();
 });
 
 test('N10 detail for a different delivery is not displayed', async () => {
@@ -373,7 +373,7 @@ test('N10 detail for a different delivery is not displayed', async () => {
   });
   render(<NotificationOperationsScreen />);
   await screen.findByText('PAYMENT_RECEIVED');
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toContain('did not match the selected record');
   expect(screen.queryByText('Retry history')).toBeNull();

@@ -474,7 +474,7 @@ function History({
           Reference
           <input
             type="search"
-            placeholder="For example MN000108"
+            placeholder="For example 000108"
             maxLength={255}
             value={draft.reference}
             onChange={(e) => setDraft({ ...draft, reference: e.target.value })}

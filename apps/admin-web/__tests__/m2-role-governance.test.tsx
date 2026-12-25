@@ -23,10 +23,10 @@ function fill() {
   fireEvent.change(screen.getByLabelText('Target Principal ID (e.g. issuer:subject)'), {
     target: { value: 'synthetic-target' },
   });
-  fireEvent.change(screen.getByLabelText('Effective From'), {
+  fireEvent.change(screen.getByLabelText('Starts'), {
     target: { value: '2026-10-23T10:00' },
   });
-  fireEvent.change(screen.getByLabelText('Effective To'), {
+  fireEvent.change(screen.getByLabelText('Ends'), {
     target: { value: '2027-10-23T10:00' },
   });
 }
@@ -42,10 +42,10 @@ test('role governance freezes action context while submitting and ignores comple
   (ApiClient.post as jest.Mock).mockReturnValue(pending);
   render(<RoleAssignmentScreen />);
   fill();
-  fireEvent.click(screen.getByRole('button', { name: 'Commit Role Assignment' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm role change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Give this role' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, do it' }));
   expect(
-    (screen.getByRole('button', { name: 'Operational Roles' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Other roles' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   act(() => principal('two', ['workforce.role.assign', 'workforce.role.assign_operational']));
   await act(async () => {
@@ -61,8 +61,8 @@ test('an inconsistent role receipt does not claim success', async () => {
   (ApiClient.post as jest.Mock).mockResolvedValue({ status: 'REVOKED' });
   render(<RoleAssignmentScreen />);
   fill();
-  fireEvent.click(screen.getByRole('button', { name: 'Commit Role Assignment' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm role change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Give this role' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, do it' }));
   expect(await screen.findByText(/outcome is unconfirmed/i)).toBeTruthy();
   expect(screen.queryByText('Finance role assigned successfully.')).toBeNull();
 });
@@ -70,8 +70,8 @@ test('a status-only receipt cannot prove which role or principal changed', async
   (ApiClient.post as jest.Mock).mockResolvedValue({ status: 'ACTIVE' });
   render(<RoleAssignmentScreen />);
   fill();
-  fireEvent.click(screen.getByRole('button', { name: 'Commit Role Assignment' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm role change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Give this role' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, do it' }));
   expect(await screen.findByText(/outcome is unconfirmed/i)).toBeTruthy();
   expect(screen.queryByText('Finance role assigned successfully.')).toBeNull();
 });
@@ -87,7 +87,7 @@ test('role assignment requires MFA and clears draft when assurance changes', () 
     (screen.getByLabelText('Target Principal ID (e.g. issuer:subject)') as HTMLInputElement).value,
   ).toBe('');
   expect(
-    (screen.getByRole('button', { name: 'Commit Role Assignment' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Give this role' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(screen.getByText(/MFA session assurance is required/)).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -96,7 +96,7 @@ test('role assignment requires MFA and clears draft when assurance changes', () 
 test('review captures the role, principal and UTC window; Escape cancels and restores focus without a write', () => {
   render(<RoleAssignmentScreen />);
   fill();
-  const trigger = screen.getByRole('button', { name: 'Commit Role Assignment' });
+  const trigger = screen.getByRole('button', { name: 'Give this role' });
   fireEvent.click(trigger);
   const dialog = screen.getByRole('dialog', { name: 'Confirm role assignment' });
   expect(dialog.textContent).toContain('synthetic-target');
@@ -104,7 +104,7 @@ test('review captures the role, principal and UTC window; Escape cancels and res
   expect(dialog.textContent).toContain(new Date('2026-10-23T10:00').toISOString());
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm role change' }));
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Yes, do it' }));
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.activeElement).toBe(trigger);
@@ -115,10 +115,10 @@ test('review freezes finance approvals and a session change dismisses the review
   render(<RoleAssignmentScreen />);
   fill();
   fireEvent.change(
-    screen.getByLabelText('Related Maker-Checker Approval IDs (comma separated, when required)'),
+    screen.getByLabelText('Related Maker-Checker Approval (comma separated, when required)'),
     { target: { value: 'approval-a, approval-b' } },
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Commit Role Assignment' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Give this role' }));
   expect(screen.getByRole('dialog').textContent).toContain('approval-a, approval-b');
   expect(
     (screen.getByLabelText('Target Principal ID (e.g. issuer:subject)') as HTMLInputElement)
@@ -137,8 +137,8 @@ test('in-flight review is single flight and cannot be dismissed while executing'
   (ApiClient.post as jest.Mock).mockReturnValue(pending);
   render(<RoleAssignmentScreen />);
   fill();
-  fireEvent.click(screen.getByRole('button', { name: 'Commit Role Assignment' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm role change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Give this role' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, do it' }));
   expect(document.activeElement).toBe(screen.getByRole('dialog'));
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.getByRole('dialog')).toBeTruthy();
@@ -169,7 +169,7 @@ test('read-only principal cannot write despite privileged role and mutation scop
   );
   render(<RoleAssignmentScreen />);
   expect(screen.getByText(/session that is not read-only/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Commit Role Assignment' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Give this role' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -188,8 +188,8 @@ test('a mismatched assignment window locks all changes until independent role an
   });
   render(<RoleAssignmentScreen onRoleGuardChange={report} />);
   fill();
-  fireEvent.click(screen.getByRole('button', { name: 'Commit Role Assignment' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm role change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Give this role' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, do it' }));
   await screen.findByText(/outcome is unconfirmed/);
   expect(screen.getByLabelText('Local role change draft').textContent).toContain(
     'OUTCOME UNCONFIRMED',
@@ -198,23 +198,23 @@ test('a mismatched assignment window locks all changes until independent role an
     'NOT SUBMITTED',
   );
   expect(
-    (screen.getByRole('button', { name: 'Commit Role Assignment' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Give this role' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(
-    (screen.getByRole('button', { name: 'Operational Roles' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Other roles' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(screen.getByText(/fresh read cannot exclude a late commit/)).toBeTruthy();
   expect(report).toHaveBeenLastCalledWith(true, false);
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
-  fireEvent.submit(screen.getByRole('button', { name: 'Commit Role Assignment' }).closest('form')!);
+  fireEvent.submit(screen.getByRole('button', { name: 'Give this role' }).closest('form')!);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   fireEvent.click(
     screen.getByRole('button', { name: 'I reviewed the role, approvals and audit history' }),
   );
   expect(
-    (screen.getByRole('button', { name: 'Commit Role Assignment' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Give this role' }) as HTMLButtonElement).disabled,
   ).toBe(false);
   expect(
     (screen.getByLabelText('Target Principal ID (e.g. issuer:subject)') as HTMLInputElement).value,
@@ -225,17 +225,17 @@ test('changing role domain protects entered approval identifiers', () => {
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   render(<RoleAssignmentScreen />);
   fireEvent.change(
-    screen.getByLabelText('Related Maker-Checker Approval IDs (comma separated, when required)'),
+    screen.getByLabelText('Related Maker-Checker Approval (comma separated, when required)'),
     { target: { value: 'approval-one' } },
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Operational Roles' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Other roles' }));
   expect(
-    screen.getByLabelText('Related Maker-Checker Approval IDs (comma separated, when required)'),
+    screen.getByLabelText('Related Maker-Checker Approval (comma separated, when required)'),
   ).toHaveProperty('value', 'approval-one');
   confirm.mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Operational Roles' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Other roles' }));
   expect(
-    screen.queryByLabelText('Related Maker-Checker Approval IDs (comma separated, when required)'),
+    screen.queryByLabelText('Related Maker-Checker Approval (comma separated, when required)'),
   ).toBeNull();
   confirm.mockRestore();
 });
@@ -243,7 +243,7 @@ test('changing role domain protects entered approval identifiers', () => {
 test('a store session change clears the local role draft and pending review', () => {
   render(<RoleAssignmentScreen />);
   fill();
-  fireEvent.click(screen.getByRole('button', { name: 'Commit Role Assignment' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Give this role' }));
   act(() => useAuthStore.setState({ sessionId: 'different-session' }));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByLabelText('Target Principal ID (e.g. issuer:subject)')).toHaveProperty(
@@ -274,11 +274,11 @@ test('local summary tracks the governed draft without implying a current assignm
   render(<RoleAssignmentScreen />);
   const summary = screen.getByLabelText('Local role change draft');
   expect(summary.textContent).toContain('NOT SUBMITTED');
-  expect(summary.textContent).toContain('Not entered');
+  expect(summary.textContent).toContain('Not chosen');
   fill();
   expect(summary.textContent).toContain('synthetic-target');
-  expect(summary.textContent).toContain('Entered · review UTC before sending');
-  fireEvent.click(screen.getByRole('button', { name: 'Operational Roles' }));
+  expect(summary.textContent).toContain('Chosen');
+  fireEvent.click(screen.getByRole('button', { name: 'Other roles' }));
   expect(summary.textContent).toContain('OPERATIONS');
   expect(summary.textContent).toContain('synthetic-target');
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -334,10 +334,10 @@ const targetDetail = (roleStatus: 'ACTIVE' | 'REVOKED' | null, roleKey = 'OPERAT
 });
 
 const fillWindow = () => {
-  fireEvent.change(screen.getByLabelText('Effective From'), {
+  fireEvent.change(screen.getByLabelText('Starts'), {
     target: { value: '2026-10-23T10:00' },
   });
-  fireEvent.change(screen.getByLabelText('Effective To'), {
+  fireEvent.change(screen.getByLabelText('Ends'), {
     target: { value: '2027-10-23T10:00' },
   });
 };
@@ -372,7 +372,7 @@ test('an identity that already holds the selected role blocks a duplicate assign
   expect(screen.getByRole('alert').textContent).toContain(
     'already holds an active OPERATIONS assignment',
   );
-  const submit = screen.getByRole('button', { name: 'Commit Role Assignment' });
+  const submit = screen.getByRole('button', { name: 'Give this role' });
   expect((submit as HTMLButtonElement).disabled).toBe(true);
   fillWindow();
   fireEvent.click(submit);
@@ -392,7 +392,7 @@ test('revoking a role the target does not hold is blocked with the reason stated
   fireEvent.click(screen.getByRole('button', { name: 'Revoke Operational Role' }));
   expect(screen.getByRole('alert').textContent).toContain('nothing to revoke');
   expect(
-    (screen.getByRole('button', { name: 'Execute Revocation' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Take this role away' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(ApiClient.delete).not.toHaveBeenCalled();
 });
@@ -406,9 +406,9 @@ test('without workforce.role.view the form says the identity is unverified and s
   );
   expect(ApiClient.get).not.toHaveBeenCalled();
   fillWindow();
-  fireEvent.click(screen.getByRole('button', { name: 'Commit Role Assignment' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Give this role' }));
   expect(screen.getByRole('dialog', { name: 'Confirm role assignment' })).toBeTruthy();
-  expect(screen.getByRole('dialog').textContent).toContain('Not verified in this form');
+  expect(screen.getByRole('dialog').textContent).toContain('Not loaded');
 });
 
 test('clears stale handoff target and explains next steps when target scope is revoked (404)', async () => {
@@ -439,7 +439,7 @@ test('clears stale handoff target and explains next steps when target scope is r
   (ApiClient.get as jest.Mock).mockRejectedValueOnce({ status: 404, message: 'Not Found' });
   fillWindow();
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Commit Role Assignment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Give this role' }));
   });
 
   const problem = await screen.findByTestId('role-target-identity-problem');

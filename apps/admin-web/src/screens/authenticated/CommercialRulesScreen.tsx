@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CommercialApplyPanel } from './CommercialApplyPanel';
+import { LimitWizard } from './LimitWizard';
+import { PricingWizard } from './PricingWizard';
 import { Button, PageHeader, StatusBadge } from '../../design-system/primitives';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
@@ -695,6 +697,30 @@ const RegistrySection: React.FC<{
           ),
       ) ?? [];
   const headingId = `registry-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const startsHere = authoringDomain ?? (profileProposal ? ('limits' as const) : null);
+  const canStart = startsHere
+    ? authoringActions({
+        domain: startsHere,
+        mode: 'create',
+        scopes: principal?.scopes ?? [],
+        readOnlyPrincipal: principal?.readOnlyPrincipal === true,
+      })[0]?.entitled === true
+    : true;
+  const closeSimple = () => {
+    setAuthoring(null);
+    void load();
+  };
+  // New fees, commissions and limits use the short step-by-step forms.
+  if (authoring?.mode === 'create' && (drawerDomain === 'fees' || drawerDomain === 'commissions'))
+    return (
+      <PricingWizard
+        kind={drawerDomain}
+        onClose={closeSimple}
+        onSent={() => setLastFeeProposal(null)}
+      />
+    );
+  if (authoring?.mode === 'create' && drawerDomain === 'limits')
+    return <LimitWizard onClose={closeSimple} onSent={() => undefined} />;
   // Approved P17–P19 editors are full pages (breadcrumb, title, side column), not drawers.
   if (authoring && drawerDomain && drawerDomain !== 'fees' && drawerDomain !== 'limits') {
     return (
@@ -941,6 +967,12 @@ const RegistrySection: React.FC<{
           <h2 id={headingId}>{title}</h2>
           <p>{description}</p>
           {precedence && <p className="commercial-precedence">{precedence}</p>}
+          {!canStart && (
+            <p className="mn-hint-box" role="note">
+              Your login can look here but cannot start a change. A finance preparer starts it, then
+              a finance controller approves it.
+            </p>
+          )}
         </div>
         <div className="commercial-registry__heading-actions">
           {authoringDomain &&
@@ -994,7 +1026,7 @@ const RegistrySection: React.FC<{
               }
               onClick={() => setAuthoring({ mode: 'create', record: null })}
             >
-              New limit rule
+              Set limits
             </Button>
           )}
           {canModifyLimitProfiles && (

@@ -302,7 +302,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     fireEvent.click(view.getByRole('tab', { name: 'Activity' }));
-    fireEvent.click(view.getByRole('button', { name: 'Open transaction workspace →' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open all transactions' }));
     expect(onNavigate).toHaveBeenCalledWith('transfers', customer.id);
     expect(view.queryByPlaceholderText(/customer id|uuid/i)).toBeNull();
   });

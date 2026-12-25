@@ -143,7 +143,7 @@ describe('M1 Customer Directory — request contract and result truth', () => {
       expect(lastUrl).toContain('page=1');
       expect(lastUrl).toContain('limit=20');
 
-      fireEvent.change(view.getByLabelText('Lifecycle status'), { target: { value: 'ACTIVE' } });
+      fireEvent.change(view.getByLabelText('Account'), { target: { value: 'ACTIVE' } });
       fireEvent.change(view.getByLabelText('Type'), { target: { value: 'INDIVIDUAL' } });
       fireEvent.change(view.getByLabelText('KYC level'), { target: { value: 'LEVEL_1' } });
       fireEvent.change(view.getByLabelText('KYC status'), { target: { value: 'APPROVED' } });
@@ -179,7 +179,7 @@ describe('M1 Customer Directory — request contract and result truth', () => {
       expect((ApiClient.get as jest.Mock).mock.calls.at(-1)?.[0]).toContain('page=2');
     });
 
-    fireEvent.change(view.getByLabelText('Lifecycle status'), { target: { value: 'SUSPENDED' } });
+    fireEvent.change(view.getByLabelText('Account'), { target: { value: 'SUSPENDED' } });
     await waitFor(() => {
       expect((ApiClient.get as jest.Mock).mock.calls.at(-1)?.[0]).toContain('page=1');
     });
@@ -209,7 +209,7 @@ describe('M1 Customer Directory — request contract and result truth', () => {
     expect(view.getByText('Customer count unavailable')).toBeTruthy();
     expect(view.queryByText('0 customers')).toBeNull();
     // A failed fetch must never be presented as a successful empty result.
-    expect(view.queryByText('No customer records match these search criteria.')).toBeNull();
+    expect(view.queryByText('No customer found')).toBeNull();
   });
 
   test('a failed read renders the shared error state with a retry, not an empty table', async () => {
@@ -220,11 +220,11 @@ describe('M1 Customer Directory — request contract and result truth', () => {
     const errorState = await view.findByRole('alert');
     // Named state component, not an inline alert: this is the one an operator can retry from.
     expect(errorState.getAttribute('class')).toBeTruthy();
-    expect(view.getByText('Customer records unavailable')).toBeTruthy();
+    expect(view.getByText('Customers could not be loaded')).toBeTruthy();
     // The retry affordance lives inside the state, so recovery does not depend on the toolbar.
     expect(view.getAllByText('Retry').length).toBeGreaterThan(0);
     expect(
-      view.queryByText('The search completed successfully and returned no customers.'),
+      view.queryByText('Check the number or spelling, or clear the search.'),
     ).toBeNull();
   });
 
@@ -232,11 +232,11 @@ describe('M1 Customer Directory — request contract and result truth', () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(directoryResponse([], 1, false, 0));
 
     const view = render(<CustomerDirectoryScreen />);
-    await view.findByText('No customer records match these search criteria.');
+    await view.findByText('No customer found');
 
     // Without the applied filters an operator cannot tell an empty scope from a wrong dropdown.
     expect(
-      view.getByText('The search completed successfully and returned no customers.'),
+      view.getByText('Check the number or spelling, or clear the search.'),
     ).toBeTruthy();
   });
 
@@ -244,7 +244,7 @@ describe('M1 Customer Directory — request contract and result truth', () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(directoryResponse([], 1, false, 0));
 
     const view = render(<CustomerDirectoryScreen />);
-    await view.findByText('No customer records match these search criteria.');
+    await view.findByText('No customer found');
 
     expect(view.getByText('0 customers')).toBeTruthy();
     expect(view.queryByRole('alert')).toBeNull();
@@ -372,9 +372,9 @@ describe('M1 Customer Directory — privacy, permissions and actions', () => {
     await view.findByText('Synthetic Directory Alpha');
 
     const alpha = view.getByRole('button', {
-      name: 'Open Customer 360° for Synthetic Directory Alpha',
+      name: 'Open the customer for Synthetic Directory Alpha',
     });
-    view.getByRole('button', { name: 'Open Customer 360° for Synthetic Directory Beta' });
+    view.getByRole('button', { name: 'Open the customer for Synthetic Directory Beta' });
 
     fireEvent.click(alpha);
     await waitFor(() => {
@@ -406,9 +406,9 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     expect(table.querySelector('caption')?.textContent).toContain('Customer directory results');
 
     const headers = Array.from(table.querySelectorAll('thead th'));
-    // Status and KYC share one "Account / KYC" column (approved frame C01).
+    // Status and KYC share one "Account and KYC" column (approved frame C01).
     expect(headers.map((header) => header.getAttribute('scope'))).toEqual(Array(4).fill('col'));
-    expect(headers[1].textContent).toBe('Account / KYC');
+    expect(headers[1].textContent).toBe('Account and KYC');
     expect(headers[0].textContent).toBe('Customer');
     expect(headers[0].className).toContain('mn-dir-table__sticky');
 
@@ -435,19 +435,19 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     const view = render(<CustomerDirectoryScreen />);
     await view.findByText('Synthetic Directory Alpha');
 
-    const labels = ['Search', 'Lifecycle status', 'Type', 'KYC level', 'KYC status'];
+    const labels = ['Search', 'Account', 'Type', 'KYC level', 'KYC status'];
     for (const label of labels) {
       expect(view.getByLabelText(label, { exact: true })).toBeTruthy();
     }
 
-    fireEvent.change(view.getByLabelText('Lifecycle status'), { target: { value: 'ACTIVE' } });
-    expect(view.getByRole('button', { name: 'Clear filters' })).toBeTruthy();
+    fireEvent.change(view.getByLabelText('Account'), { target: { value: 'ACTIVE' } });
+    expect(view.getByRole('button', { name: 'Clear' })).toBeTruthy();
 
-    fireEvent.click(view.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.click(view.getByRole('button', { name: 'Clear' }));
     await waitFor(() => {
-      expect((view.getByLabelText('Lifecycle status') as HTMLSelectElement).value).toBe('');
+      expect((view.getByLabelText('Account') as HTMLSelectElement).value).toBe('');
     });
-    expect(view.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Clear' })).toBeNull();
   });
   test('directory close control protects an in-progress draft and blocks row navigation', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(directoryResponse([customer], 1, false, 1));
@@ -456,7 +456,7 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     fireEvent.click(view.getByRole('button', { name: 'Register a customer' }));
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Unsaved synthetic' } });
     const rowAction = view.getByRole('button', {
-      name: 'Open Customer 360° for Synthetic Directory Alpha',
+      name: 'Open the customer for Synthetic Directory Alpha',
     }) as HTMLButtonElement;
     expect(rowAction.disabled).toBe(true);
     const close = view.getByRole('button', { name: 'Close registration' });
@@ -499,7 +499,7 @@ describe('Customer directory session and response safeguards', () => {
   test('contradictory pagination is not rendered as confirmed customer data', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue({ ...directoryResponse(), total: 0 });
     const view = render(<CustomerDirectoryScreen />);
-    expect(await view.findByText('Customer records unavailable')).toBeTruthy();
+    expect(await view.findByText('Customers could not be loaded')).toBeTruthy();
     expect(view.queryByText('Synthetic Directory Alpha')).toBeNull();
     expect(view.getByText('Result range unconfirmed')).toBeTruthy();
   });
@@ -514,7 +514,7 @@ describe('Customer directory session and response safeguards', () => {
   test('stale results cannot be opened while a changed search is waiting for debounce', async () => {
     const view = render(<CustomerDirectoryScreen />);
     const open = await view.findByRole('button', {
-      name: 'Open Customer 360° for Synthetic Directory Alpha',
+      name: 'Open the customer for Synthetic Directory Alpha',
     });
     fireEvent.change(view.getByRole('searchbox', { name: 'Search customers' }), {
       target: { value: 'other' },
@@ -538,7 +538,7 @@ describe('MonieNaija One directory interactions', () => {
     fireEvent.click(await view.findByRole('button', { name: 'Preview Synthetic Directory Alpha' }));
     expect(view.getByRole('dialog', { name: 'Customer preview' })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
-    fireEvent.change(view.getByLabelText('Lifecycle status'), { target: { value: 'ACTIVE' } });
+    fireEvent.change(view.getByLabelText('Account'), { target: { value: 'ACTIVE' } });
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
         '/internal/customers?page=1&limit=20&status=ACTIVE',
@@ -554,7 +554,7 @@ describe('MonieNaija One directory interactions', () => {
     const preview = view.getByRole('dialog', { name: 'Customer preview' });
     expect(within(preview).getByText('Level 1')).toBeTruthy();
     expect(within(preview).getByText('+234*****4321')).toBeTruthy();
-    fireEvent.click(within(preview).getByRole('button', { name: 'Open Customer 360°' }));
+    fireEvent.click(within(preview).getByRole('button', { name: 'Open the customer' }));
     expect(await view.findByRole('tablist', { name: 'Customer 360 sections' })).toBeTruthy();
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
@@ -617,11 +617,11 @@ describe('C01 batch5 truthful states', () => {
   test('the empty state does not name a search term that has not been applied yet', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(directoryResponse([], 1, false, 0));
     const view = render(<CustomerDirectoryScreen />);
-    await view.findByText('No customer records match these search criteria.');
+    await view.findByText('No customer found');
     fireEvent.change(view.getByRole('searchbox', { name: 'Search customers' }), {
       target: { value: 'unapplied-term' },
     });
     expect(view.queryByText(/Search: “unapplied-term”/)).toBeNull();
-    expect(view.queryByText('No customer records match these search criteria.')).toBeNull();
+    expect(view.queryByText('No customer found')).toBeNull();
   });
 });

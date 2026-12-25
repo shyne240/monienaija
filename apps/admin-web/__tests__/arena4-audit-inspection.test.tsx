@@ -127,7 +127,7 @@ test('sends actor, action, resource, outcome, institution and bounded time filte
     target: { value: 'authorization_decision' },
   });
   fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'DENIED' } });
-  fireEvent.change(screen.getByLabelText('Institution ID'), {
+  fireEvent.change(screen.getByLabelText('institution'), {
     target: { value: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
   });
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-21T00:00' } });
@@ -147,9 +147,9 @@ test('sends actor, action, resource, outcome, institution and bounded time filte
 test('detail shows approval history and related events', async () => {
   render(<AuditInspectionScreen />);
   await screen.findByText('role.assignment.approved');
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
-  expect(await screen.findByText('Approval history')).toBeTruthy();
+  expect(await screen.findByText('Approvals')).toBeTruthy();
   expect(screen.getByText('workforce-principal-b')).toBeTruthy();
   expect(document.body.textContent).toContain('role.assignment.requested');
   expect(ApiClient.get).toHaveBeenCalledWith('/internal/audit/inspection/evt-1');
@@ -162,9 +162,9 @@ test('an excluded or absent record does not reveal whether it exists', async () 
   });
   render(<AuditInspectionScreen />);
   await screen.findByText('role.assignment.approved');
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toContain('Record not found or excluded from this read surface.');
-  expect(screen.queryByText('Approval history')).toBeNull();
+  expect(screen.queryByText('Approvals')).toBeNull();
 });

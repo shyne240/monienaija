@@ -812,7 +812,7 @@ test('funding inspection respects checker guard, restores focus and hands off wi
     />,
   );
   /*
-   * This test previously drove the `funding-inbox-detail` drawer: click "Inspect details", expect a
+   * This test previously drove the `funding-inbox-detail` drawer: click "See details", expect a
    * dialog named "Inspected funding request details", click "Proceed to Checker Decision", expect
    * Escape to dismiss it and restore focus.
    *
@@ -821,12 +821,12 @@ test('funding inspection respects checker guard, restores focus and hands off wi
    * exists only inside that dead branch, so the test was asserting a screen an operator cannot
    * reach, and its passing or failing told us nothing about the product.
    *
-   * "Inspect details" now opens the real C2 AgentFundingDetail surface (detailItem), which is
+   * "See details" now opens the real C2 AgentFundingDetail surface (detailItem), which is
    * read-only and returns via "Back to inbox". The Checker hand-off is the row button, which calls
    * onSelectRequest directly. The intent of the test — the queue hands the correct identifiers to
    * the Checker and posts nothing itself — is preserved below against the reachable path.
    */
-  fireEvent.click(await screen.findByRole('button', { name: 'Inspect details' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'See details' }));
   const detail = await screen.findByRole('region', { name: 'Funding request detail' });
   expect(detail.textContent).toContain('request');
   fireEvent.click(screen.getByRole('button', { name: /Back to inbox/ }));

@@ -429,7 +429,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(within(strip).getByText('NEXT ACTION')).toBeTruthy();
     // The frame's tab wording; the panel keeps documentary and physical verification distinct.
     expect(view.getByRole('tab', { name: 'Address evidence' })).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Inspect address evidence' }));
+    fireEvent.click(view.getByRole('button', { name: 'See their address' }));
     expect(view.getByRole('tab', { name: 'Address evidence' }).getAttribute('aria-selected')).toBe(
       'true',
     );
@@ -642,7 +642,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
     openTab(view, 'Activity');
-    fireEvent.click(view.getByRole('button', { name: 'Open transaction workspace →' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open all transactions' }));
     expect(onNavigate).toHaveBeenCalledWith('transfers', customer.id);
     expect(view.queryByPlaceholderText(/customer id|uuid/i)).toBeNull();
   });
@@ -1002,11 +1002,11 @@ test('personal draft requires explicit confirmation before tab change or return 
   );
   fireEvent.click(view.getByRole('tab', { name: 'Personal information & contact' }));
   fireEvent.click(await view.findByRole('button', { name: 'Edit profile' }));
-  fireEvent.change(view.getByLabelText(/Display name/), { target: { value: 'Unfinished name' } });
+  fireEvent.change(view.getByLabelText(/Name of the role/), { target: { value: 'Unfinished name' } });
   fireEvent.click(view.getByRole('tab', { name: 'Overview' }));
   expect(view.getByRole('dialog', { name: 'Leave personal information?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
-  expect((view.getByLabelText(/Display name/) as HTMLInputElement).value).toBe('Unfinished name');
+  expect((view.getByLabelText(/Name of the role/) as HTMLInputElement).value).toBe('Unfinished name');
   fireEvent.click(view.getByRole('button', { name: /Back to directory/ }));
   expect(onBack).not.toHaveBeenCalled();
   fireEvent.click(view.getByRole('button', { name: 'Discard and leave' }));
@@ -1264,7 +1264,7 @@ describe('B02 — activation refusals and post-activation refresh', () => {
    * `{ items: [], data: [], total: 0 }` envelope has no `pagination.total`,
    * so the workspace cannot prove the transaction read empty and passes a
    * nonEmpty read with zero rows; batch10 correctly renders that as an
-   * unverified-read alert ("Transaction activity could not be verified…")
+   * unverified-read alert ("Transactions each day could not be verified…")
    * beside the lifecycle alert, which made the singular findByRole('alert')
    * below match two alerts — the same failure mode as the C16 class reads
    * above. The profile envelope was likewise not a profile. Answer all
@@ -1948,7 +1948,7 @@ test('C22 does NOT claim no activity when the transaction read fails or returns 
   );
   const activity = await view.findByRole('article', { name: 'Activity' });
   await waitFor(() =>
-    expect(activity.textContent).toMatch(/Transaction activity could not be read/),
+    expect(activity.textContent).toMatch(/Transactions each day could not be read/),
   );
   expect(activity.textContent).toMatch(/does not\s+mean there is no activity/);
   expect(view.queryByRole('note', { name: 'No recorded financial activity' })).toBeNull();
@@ -2015,7 +2015,7 @@ test('C22 draft overview reports unavailable reads as unavailable rather than em
   expect(wallet.textContent).toMatch(/Balance\s*Unavailable/);
 });
 
-test('C07 Recorded activity filters only the returned page and keeps the customer context on Inspect', async () => {
+test('C07 Transactions filters only the returned page and keeps the customer context on Inspect', async () => {
   const onNavigate = jest.fn();
   setPrincipal(['customer.view', 'customer.view_transactions']);
   (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
@@ -2063,19 +2063,19 @@ test('C07 Recorded activity filters only the returned page and keeps the custome
   expect(view.getByText(/Use the returned record/i)).toBeTruthy();
   expect(view.getByText(/do not imply a global transaction search/i)).toBeTruthy();
 
-  fireEvent.change(view.getByPlaceholderText('Search returned customer records'), {
+  fireEvent.change(view.getByPlaceholderText('Find on this page'), {
     target: { value: 'MN-DEMO-0582' },
   });
   expect(within(view.getByRole('table')).queryByText('WITHDRAWAL')).toBeNull();
   expect(within(view.getByRole('table')).getByText('Wallet transfer')).toBeTruthy();
 
-  fireEvent.change(view.getByPlaceholderText('Search returned customer records'), {
+  fireEvent.change(view.getByPlaceholderText('Find on this page'), {
     target: { value: 'nothing-matches' },
   });
   expect(view.getByText(/No returned record matches this search/i)).toBeTruthy();
-  expect(view.queryByText(/No recent transactions are available/i)).toBeNull();
+  expect(view.queryByText(/No Latest transactions are available/i)).toBeNull();
 
-  fireEvent.change(view.getByPlaceholderText('Search returned customer records'), {
+  fireEvent.change(view.getByPlaceholderText('Find on this page'), {
     target: { value: '' },
   });
   fireEvent.change(view.getByLabelText('Filter returned records by type'), {

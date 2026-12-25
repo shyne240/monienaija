@@ -54,7 +54,7 @@ test('fraud lookup displays only returned fraud rows and keeps category boundary
   ]);
   render(<RiskFraudScreen />);
   fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: customerId } });
-  fireEvent.submit(screen.getByRole('button', { name: 'Search FRAUD cases' }).closest('form')!);
+  fireEvent.submit(screen.getByRole('button', { name: 'Show cases' }).closest('form')!);
   expect(await screen.findByText('FRAUD-1')).toBeTruthy();
   expect(screen.queryByText('AML-1')).toBeNull();
   expect(screen.getByText('1 shown')).toBeTruthy();
@@ -67,15 +67,15 @@ test('a customer-context compliance handoff prioritizes returned cases and keeps
   render(<ComplianceScreen mode="cases" initialCustomerId="customer" />);
 
   expect(await screen.findByText('AML-1')).toBeTruthy();
-  const queue = screen.getByText('Open the compliance case triage queue').closest('details');
+  const queue = screen.getByText('Show all cases').closest('details');
   expect(queue?.open).toBe(false);
   expect(
-    screen.getByRole('heading', { name: 'Non-FRAUD compliance case queue' }).closest('details')
+    screen.getByRole('heading', { name: 'All cases' }).closest('details')
       ?.open,
   ).toBe(false);
 
-  fireEvent.click(screen.getByText('Open the compliance case triage queue'));
-  expect(screen.getByRole('heading', { name: 'Non-FRAUD compliance case queue' })).toBeTruthy();
+  fireEvent.click(screen.getByText('Show all cases'));
+  expect(screen.getByRole('heading', { name: 'All cases' })).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -86,7 +86,7 @@ test('a Customer 360 FRAUD handoff prioritizes the scoped case list and keeps th
   render(<RiskFraudScreen initialCustomerId={customerId} />);
 
   expect(await screen.findByText('FRAUD-1')).toBeTruthy();
-  expect(screen.getByText('Customer context carried from Customer 360°.')).toBeTruthy();
+  expect(screen.getByText('Opened from the customer’s page.')).toBeTruthy();
   const contextualHeading = screen.getByRole('heading', { name: 'Find a customer' });
   const queueHeading = screen.getByRole('heading', { name: 'Active FRAUD case triage' });
   const headings = screen.getAllByRole('heading');
@@ -108,14 +108,14 @@ test('review-only KYC mode keeps read restriction explicit and clears a reason w
   principal(['kyc.review']);
   render(<ComplianceScreen mode="kyc" />);
   expect(screen.getByText(/Assessment lookup requires/)).toBeTruthy();
-  const decision = screen.getByRole('region', { name: 'Submit KYC assessment decision' });
+  const decision = screen.getByRole('region', { name: 'Make a decision' });
   expect(within(decision).queryByRole('option', { name: 'APPROVED' })).toBeNull();
   fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: 'customer-one' } });
-  fireEvent.change(screen.getByLabelText('Assessment reason (optional)'), {
+  fireEvent.change(screen.getByLabelText('Reason (optional)'), {
     target: { value: 'previous customer note' },
   });
   fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: 'customer-two' } });
-  expect((screen.getByLabelText('Assessment reason (optional)') as HTMLInputElement).value).toBe(
+  expect((screen.getByLabelText('Reason (optional)') as HTMLInputElement).value).toBe(
     '',
   );
   confirm.mockRestore();
@@ -146,7 +146,7 @@ test.each([
     render(mode === 'cases' ? <ComplianceScreen mode="cases" /> : <RiskFraudScreen />);
     fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: customerId } });
     fireEvent.click(
-      screen.getByRole('button', { name: mode === 'cases' ? 'Search' : 'Search FRAUD cases' }),
+      screen.getByRole('button', { name: mode === 'cases' ? 'Search' : 'Show cases' }),
     );
     const trigger = await screen.findByRole('button', { name: `View case ${category}-1` });
     trigger.focus();

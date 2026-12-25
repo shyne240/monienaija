@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './agent-workspaces.css';
 import { formatMinorUnits } from '../utils/financial-display';
@@ -313,13 +314,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
     >
       <div className="mn-agent-workspace__header">
         <div>
-          <h3 className="mn-agent-workspace__title">
-            Global Funding &amp; Defunding Approvals Inbox
-          </h3>
-          <p className="mn-agent-workspace__description">
-            Live read-only checker discovery (<code>GET /internal/agents/funding-requests</code>).
-            Own maker requests are excluded server-side; <code>agent.view</code> is not required.
-          </p>
+          <h3 className="mn-agent-workspace__title">Agent money requests</h3>
         </div>
         {canAccessGlobalInbox && !forbiddenMessage && (
           <button
@@ -328,16 +323,15 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
             disabled={loading}
             onClick={() => void loadPage(page, limit, statusFilter, directionFilter)}
           >
-            {loading ? 'Loading inbox…' : 'Refresh inbox'}
+            {loading ? 'Loading…' : 'Check again'}
           </button>
         )}
       </div>
 
       {!canAccessGlobalInbox ? (
         <div style={styles.unauthorizedBox} role="status" data-testid="funding-inbox-unauthorized">
-          <strong>Not entitled to global funding inbox:</strong>{' '}
-          {unauthorizedReason ||
-            'Decision 7 requires a non-SUPER_ADMIN FINANCE_CONTROLLER signed in with MFA and holding both agent.fund and agent.defund.'}
+          <strong>Your login cannot see these requests.</strong>{' '}
+          {unauthorizedReason || 'Only a finance controller can.'}
         </div>
       ) : forbiddenMessage ? (
         <div style={styles.unauthorizedBox} role="status" data-testid="funding-inbox-unauthorized">
@@ -351,7 +345,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
         <>
           <div className="mn-agent-workspace__controls">
             <label className="mn-agent-workspace__field">
-              Request status
+              Show
               <select
                 aria-label="Funding inbox status filter"
                 value={statusFilter}
@@ -362,15 +356,15 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                 }}
                 className="mn-agent-workspace__input"
               >
-                <option value="PENDING">PENDING (awaiting checker action)</option>
-                <option value="EXECUTED">EXECUTED</option>
-                <option value="REJECTED">REJECTED</option>
-                <option value="ALL">All statuses</option>
+                <option value="PENDING">Waiting</option>
+                <option value="EXECUTED">Done</option>
+                <option value="REJECTED">Refused</option>
+                <option value="ALL">All</option>
               </select>
             </label>
 
             <label className="mn-agent-workspace__field">
-              Direction
+              Kind
               <select
                 aria-label="Funding inbox direction filter"
                 value={directionFilter}
@@ -381,14 +375,14 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                 }}
                 className="mn-agent-workspace__input"
               >
-                <option value="ALL">All directions</option>
-                <option value="FUND">FUND</option>
-                <option value="DEFUND">DEFUND</option>
+                <option value="ALL">Both</option>
+                <option value="FUND">Money added</option>
+                <option value="DEFUND">Money taken back</option>
               </select>
             </label>
 
             <label className="mn-agent-workspace__field">
-              Page size
+              Rows
               <select
                 aria-label="Funding inbox page size"
                 value={String(limit)}
@@ -415,25 +409,22 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                 disabled={loading}
                 onClick={() => void loadPage(page, limit, statusFilter, directionFilter)}
               >
-                Retry inbox
+                Try again
               </button>
             </div>
           )}
 
           {loading && !loaded ? (
             <div style={styles.loading} data-testid="funding-inbox-loading">
-              Loading global funding inbox…
+              Loading…
             </div>
           ) : loaded && items.length === 0 ? (
             <div style={styles.empty} data-testid="funding-inbox-empty">
-              No funding instructions match these filters. Instructions initiated by your own
-              principal are excluded by Decision 7 maker-checker separation.
+              No requests. Requests you made yourself are not shown, because another person has to
+              approve them.
             </div>
           ) : loaded ? (
             <div>
-              <p className="mn-agent-workspace__description">
-                Scroll horizontally to see all funding instruction columns.
-              </p>
               <div
                 className="mn-agent-workspace__scroll"
                 role="region"
@@ -443,13 +434,14 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                 <table className="mn-agent-workspace__table">
                   <thead>
                     <tr>
-                      <th style={styles.th}>Created / Expires</th>
-                      <th style={styles.th}>Request / Approval</th>
+                      <th style={styles.th}>Asked</th>
                       <th style={styles.th}>Agent</th>
-                      <th style={styles.th}>Direction &amp; Amount</th>
-                      <th style={styles.th}>State</th>
-                      <th style={styles.th}>Maker &amp; Reason</th>
-                      <th style={styles.th}>Actions</th>
+                      <th style={styles.th}>Amount</th>
+                      <th style={styles.th}>Status</th>
+                      <th style={styles.th}>Asked by</th>
+                      <th style={styles.th}>
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -471,12 +463,6 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                             </div>
                           </td>
                           <td style={styles.td}>
-                            <code>{item.id}</code>
-                            <div style={styles.muted}>
-                              Approval: <code>{item.approvalId}</code>
-                            </div>
-                          </td>
-                          <td style={styles.td}>
                             {/*
                               Approved frame C1 promises the queue shows "the Agent, the maker and
                               the time you have left — never a bare identifier". The Agent record
@@ -488,29 +474,26 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                             {item.agentReference ? (
                               <>
                                 <strong>{item.agentReference}</strong>
-                                <div style={styles.muted}>
-                                  <code>{item.agentId}</code>
-                                </div>
                               </>
                             ) : (
                               <>
                                 <strong data-testid={`funding-agent-unresolved-${item.id}`}>
-                                  Agent {item.agentId.slice(0, 8)}…
+                                  Name not shown to your role
                                 </strong>
-                                <div style={styles.muted}>
-                                  Business name unavailable — the Agent directory needs{' '}
-                                  <code>agent.view</code>, which this role does not hold.
-                                </div>
                               </>
                             )}
                           </td>
                           <td style={styles.td}>
-                            <strong>{item.direction}</strong> ·{' '}
+                            <strong>{item.direction === 'FUND' ? 'Add' : 'Take back'}</strong>{' '}
                             {formatMinor(item.amountMinor, item.currency)}
                           </td>
                           <td style={styles.td}>
-                            <span style={styles.badge}>{item.status}</span>{' '}
-                            <span style={styles.subBadge}>{item.approvalStatus}</span>
+                            <span style={styles.badge}>
+                              {{ PENDING: 'Waiting', EXECUTED: 'Done', REJECTED: 'Refused' }[
+                                item.status
+                              ] ?? plainWords(item.status)}
+                            </span>
+
                             {/*
                               Approved frame C3 is the executed state: a posting without its journal
                               receipt leaves the checker unable to prove money moved, and the receipt
@@ -520,25 +503,21 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                             */}
                             {item.journalId ? (
                               <div style={styles.muted} data-testid={`funding-journal-${item.id}`}>
-                                Journal: <code>{item.journalId}</code>
+                                Written to the books
                               </div>
                             ) : item.status === 'EXECUTED' ? (
-                              <div style={styles.muted}>
-                                Journal withheld — only the recording checker can read it.
-                              </div>
+                              <div style={styles.muted}>Written to the books</div>
                             ) : null}
                             {item.executedAt ? (
                               <div style={styles.muted}>
-                                Executed {formatTimestamp(item.executedAt)}
+                                Done {formatTimestamp(item.executedAt)}
                               </div>
                             ) : null}
                           </td>
                           <td style={styles.td}>
                             <div>{item.reason}</div>
                             <div style={styles.muted}>
-                              Maker:{' '}
-                              <code>{item.makerPrincipalId || item.requesterPrincipalId}</code>
-                              {item.makerRole ? ` (${item.makerRole})` : ''}
+                              {plainWords(item.makerRole ?? 'STAFF_MEMBER')}
                             </div>
                           </td>
                           <td style={styles.td}>
@@ -550,7 +529,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                                   setDetailItem((cur) => (cur?.id === item.id ? null : item))
                                 }
                               >
-                                {detailItem?.id === item.id ? 'Close detail' : 'Inspect details'}
+                                {detailItem?.id === item.id ? 'Close' : 'See details'}
                               </button>
                               <button
                                 type="button"
@@ -564,9 +543,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                                   })
                                 }
                               >
-                                {item.status === 'PENDING'
-                                  ? 'Review in Checker'
-                                  : 'Load in Checker'}
+                                {item.status === 'PENDING' ? 'Answer' : 'Open'}
                               </button>
                             </div>
                           </td>

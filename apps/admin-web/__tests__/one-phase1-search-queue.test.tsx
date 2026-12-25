@@ -76,7 +76,7 @@ test('action queue only calls permitted sources and uses real support counts', a
   await waitFor(() => expect(within(queue).getByText('12')).toBeTruthy());
   expect(mockGet).toHaveBeenCalledTimes(1);
   expect(mockGet).toHaveBeenCalledWith('/internal/support/tickets?page=1&limit=1&status=OPEN');
-  fireEvent.click(within(queue).getByRole('button', { name: 'Open support tickets' }));
+  fireEvent.click(within(queue).getByRole('button', { name: 'Support cases' }));
   expect(navigate).toHaveBeenCalledWith('support');
 });
 

@@ -187,7 +187,7 @@ test('one invalid widget does not hide another loaded widget', async () => {
     </>,
   );
   expect(await screen.findByRole('alert')).toBeTruthy();
-  const section = screen.getByText('Workforce Overview').closest('section')!;
+  const section = screen.getByText('Staff at a glance').closest('section')!;
   expect(within(section).getByText('Active Headcount')).toBeTruthy();
   expect(within(section).getAllByText('4').length).toBeGreaterThan(0);
 });

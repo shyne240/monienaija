@@ -19,7 +19,7 @@ describe('Wallet to Bank status copy', () => {
     const copy = walletToBankStatusCopy('RESERVED');
     expect(copy.label).toBe('Reserved');
     expect(copy.explanation).toBe(
-      'Funds are reserved and the bank transfer is awaiting confirmation.',
+      'The money has left the wallet. We are waiting for the bank to confirm.',
     );
     expect(copy.explanation.toLowerCase()).not.toContain('completed');
   });

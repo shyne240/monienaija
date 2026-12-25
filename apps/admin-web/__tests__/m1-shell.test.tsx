@@ -396,7 +396,7 @@ describe('MonieNaija One workspace search', () => {
     fireEvent.change(view.getByRole('searchbox', { name: 'Search navigation' }), {
       target: { value: 'ledger' },
     });
-    expect(view.getByText('No matching workspaces')).toBeTruthy();
+    expect(view.getByText('No page with that name')).toBeTruthy();
   });
 });
 

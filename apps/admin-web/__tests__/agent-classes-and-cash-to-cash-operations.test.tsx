@@ -258,7 +258,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
       expect.stringContaining('all sessions using it will be invalidated'),
     );
     expect(
-      await view.findByText(/previous credential and its active sessions were invalidated/i),
+      await view.findByText(/previous credential and its Signed in now were invalidated/i),
     ).toBeTruthy();
     confirm.mockRestore();
   });

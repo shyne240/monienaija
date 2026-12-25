@@ -49,8 +49,8 @@ test('agent network and onboarding actions respect each resolved widget grant', 
   );
   const onNavigateToAgents = jest.fn();
   render(<DashboardScreen onNavigateToAgents={onNavigateToAgents} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Agent network' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Agent onboarding' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Agents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agent applications' }));
   expect(onNavigateToAgents).toHaveBeenNthCalledWith(1);
   expect(onNavigateToAgents).toHaveBeenNthCalledWith(2, { openApplications: true });
 });
@@ -62,9 +62,9 @@ test('restricted widgets do not expose agent actions or request their data', asy
     ]),
   );
   render(<DashboardScreen onNavigateToAgents={jest.fn()} />);
-  await screen.findByText('No action sources are available to this session.');
-  expect(screen.queryByRole('button', { name: 'Agent network' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Agent onboarding' })).toBeNull();
+  await screen.findByText('Nothing for your role.');
+  expect(screen.queryByRole('button', { name: 'Agents' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Agent applications' })).toBeNull();
   expect(calls).toHaveBeenCalledTimes(1);
 });
 test('fallback is disclosed and configuration errors are retryable', async () => {
@@ -81,8 +81,8 @@ test('an unconfigured agent widget is not mislabeled as a permission denial', as
       : Promise.reject(new Error('Synthetic unavailable')),
   );
   render(<DashboardScreen />);
-  expect(await screen.findByText('Not configured')).toBeTruthy();
-  expect(screen.getByText('Not in this dashboard')).toBeTruthy();
+  expect(await screen.findByText('Not shown')).toBeTruthy();
+  expect(screen.getByText('Open Agents to see them')).toBeTruthy();
   expect(calls.mock.calls.some(([url]: [string]) => url.includes('agent-lifecycle-summary'))).toBe(
     false,
   );

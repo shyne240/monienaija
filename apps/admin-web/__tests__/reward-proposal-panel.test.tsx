@@ -117,7 +117,7 @@ it('reloads the maker list when a fresh receipt arrives, so the receipt never si
   get.mockResolvedValue({ scope: 'own', generatedAt: '2026-12-04T18:10:00.000Z', items: [] });
 
   const { rerender } = render(<RewardProposalPanel />);
-  expect(await screen.findByText(/You have no reward proposals yet/)).toBeTruthy();
+  expect(await screen.findByText(/No requests yet/)).toBeTruthy();
 
   // The drawer hands the panel the proposal it just created; the panel is already mounted.
   get.mockResolvedValue({
@@ -139,10 +139,10 @@ it('reloads the maker list when a fresh receipt arrives, so the receipt never si
     await screen.findByText('Your proposal is with an independent Finance Controller'),
   ).toBeTruthy();
   const card = await screen.findByLabelText(`Reward proposal ${id}`);
-  expect(within(card).getByText('Awaiting independent approval')).toBeTruthy();
+  expect(within(card).getByText('Waiting for approval')).toBeTruthy();
   // The receipt names the live status rather than falling back to the ledger-loading placeholder.
   expect(screen.queryByText(/loading from the approval ledger/)).toBeNull();
-  expect(screen.queryByText(/You have no reward proposals yet/)).toBeNull();
+  expect(screen.queryByText(/No requests yet/)).toBeNull();
 });
 
 it('gives a controller one queue, one apply action, and reopens the exact saved rule afterwards', async () => {
@@ -240,7 +240,7 @@ it('P09 a failed queue read does not discard own proposals or claim an empty que
   expect(await screen.findByLabelText(`Reward proposal ${id}`)).toBeTruthy();
   expect(await screen.findByText(/reward approval queue could not be loaded/i)).toBeTruthy();
   expect(
-    screen.queryByText(/No reward proposals are awaiting a decision or an application/i),
+    screen.queryByText(/No Changes waiting for approval are awaiting a decision or an application/i),
   ).toBeNull();
   get.mockImplementation(async (url: string) => ({
     scope: url.includes('scope=queue') ? 'queue' : 'own',
@@ -249,7 +249,7 @@ it('P09 a failed queue read does not discard own proposals or claim an empty que
   }));
   fireEvent.click(screen.getByRole('button', { name: 'Reload reward approval queue' }));
   expect(
-    await screen.findByText(/No reward proposals are awaiting a decision or an application/i),
+    await screen.findByText(/No Changes waiting for approval are awaiting a decision or an application/i),
   ).toBeTruthy();
 });
 

@@ -146,7 +146,7 @@ describe('Arena 9: Monnify Banking credential settings', () => {
     render(<BankingCredentialSettings principal={proposer} />);
     await waitFor(() => expect(screen.getByTestId('banking-credential-settings')).toBeTruthy());
 
-    expect(screen.getByText('Live execution disabled')).toBeTruthy();
+    expect(screen.getByText('Real money off')).toBeTruthy();
     expect(screen.getByText(/this deployment will not place Live calls/i)).toBeTruthy();
     // Live is still editable, and the screen says so rather than hiding the card.
     expect(screen.getByTestId('banking-credential-card-production')).toBeTruthy();
@@ -188,13 +188,13 @@ describe('F16 failed credential read', () => {
       .mockResolvedValue(MASKED);
     render(<BankingCredentialSettings principal={proposer} />);
     expect(await screen.findByText('Monnify credential profiles could not be loaded')).toBeTruthy();
-    expect(screen.getByText('Live execution unknown')).toBeTruthy();
-    expect(screen.queryByText('Not configured')).toBeNull();
-    expect(screen.queryByText('Live execution disabled')).toBeNull();
-    expect(screen.queryByText('No credential proposals yet.')).toBeNull();
+    expect(screen.getByText('Not known')).toBeTruthy();
+    expect(screen.queryByText('Not shown')).toBeNull();
+    expect(screen.queryByText('Real money off')).toBeNull();
+    expect(screen.queryByText('No changes waiting.')).toBeNull();
     expect(screen.queryByTestId('banking-credential-card-sandbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Load credential profiles again' }));
     await waitFor(() => expect(screen.getByTestId('banking-credential-card-sandbox')).toBeTruthy());
-    expect(screen.getByText('Live execution disabled')).toBeTruthy();
+    expect(screen.getByText('Real money off')).toBeTruthy();
   });
 });

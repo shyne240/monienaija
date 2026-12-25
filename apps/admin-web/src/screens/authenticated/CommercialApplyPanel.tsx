@@ -177,10 +177,12 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
     await load();
   };
 
+  // Approving now puts a change into use, so this panel shows only what is left over.
+  if (!loadError && items.length === 0 && !applied) return null;
   return (
     <section className="commercial-apply" aria-label="Apply approved commercial change">
       <div className="commercial-apply__head">
-        <strong>Approved change · apply</strong>
+        <strong>Approved, but not in use yet</strong>
         <button
           type="button"
           className="commercial-apply__btn"

@@ -231,7 +231,7 @@ test('limit catalogue rejects malformed and duplicate thresholds while isolating
   render(<CommercialRulesScreen initialTab="limits" />);
   expect((await screen.findAllByText('VALID_PROFILE')).length).toBeGreaterThan(0);
   expect(await screen.findByText(/Limit rules returned an invalid page/)).toBeTruthy();
-  fireEvent.click(screen.getByText('View details'));
+  fireEvent.click(screen.getByText('Open'));
   expect(screen.queryByText('PRIVATE')).toBeNull();
   expect(screen.queryByText('unrecognized')).toBeNull();
   (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
@@ -315,7 +315,7 @@ test('fee record details open the read-only rule page and Back returns to the re
     ]),
   );
   render(<CommercialRulesScreen initialTab="fees" />);
-  const trigger = await screen.findByRole('button', { name: 'View details' });
+  const trigger = await screen.findByRole('button', { name: 'Open' });
   fireEvent.click(trigger);
   // Approved P15 composition: rule page, not a drawer. Registry is the entry point; Back returns to it.
   const ruleSection = screen.getByRole('region', { name: 'Commercial rule details' });
@@ -324,7 +324,7 @@ test('fee record details open the read-only rule page and Back returns to the re
   expect(ruleSection.textContent).toContain('97');
   expect(screen.queryByRole('dialog', { name: 'Fees record details' })).toBeNull();
   fireEvent.click(within(ruleSection).getByRole('button', { name: 'Back to fee rules' }));
-  expect(await screen.findByRole('button', { name: 'View details' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Open' })).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Commercial rule details' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -345,7 +345,7 @@ test('fee rule page keeps the active flag separate from the effective window', a
     ]),
   );
   render(<CommercialRulesScreen initialTab="fees" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'View details' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
   const ruleSection = screen.getByRole('region', { name: 'Commercial rule details' });
   const activeRow = within(ruleSection).getByText('Active flag').parentElement as HTMLElement;
   expect(activeRow.textContent).toContain('Not active');
@@ -378,7 +378,7 @@ test('catalogue filters reset pagination, persist to later pages and clear witho
     '/internal/fee-rules?page=1&limit=20&productCode=TRANSFER&currency=NGN&isActive=false',
   );
   expect(
-    screen.getByText('Applied: Product code: TRANSFER · Currency: NGN · Active flag: No'),
+    screen.getByText('Applied: Service code: TRANSFER · Currency: NGN · Active flag: No'),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Next Fees page' }));
   await screen.findByText('21 total records · Page 2 of 2');
@@ -424,7 +424,7 @@ test.each([
   [
     'assignments',
     'limit.view',
-    'Limit assignments',
+    'Who has which limit',
     'subject type',
     'AGENT_CLASS',
     'limit-assignments',
@@ -489,15 +489,15 @@ test('assignments show subject, profile, precedence and UTC window without imply
     expect(screen.getByRole('cell', { name: 'Ended' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Open-ended' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'No' })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Limit assignments effective window on this page'), {
+    fireEvent.change(screen.getByLabelText('Who has which limit effective window on this page'), {
       target: { value: 'In window' },
     });
     expect(screen.queryByRole('cell', { name: 'GLOBAL' })).toBeNull();
     expect(
       screen.getByText('2 total records · Page 1 of 1 · 1 matching on this page'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
-    const detail = screen.getByRole('dialog', { name: 'Limit assignments record details' });
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    const detail = screen.getByRole('dialog', { name: 'Who has which limit record details' });
     expect(detail.textContent).toContain(assignment.effectiveFrom);
     expect(detail.textContent).not.toContain('Do not show');
     expect(ApiClient.get).toHaveBeenCalledTimes(1);
@@ -555,7 +555,7 @@ test('reward configuration exposes documented targeting and tier fields, not raw
   expect(await screen.findByText('Campaign: CAMPAIGN_X')).toBeTruthy();
   expect(screen.getByRole('cell', { name: 'Scheduled' })).toBeTruthy();
   expect(screen.getByText(/Equal highest priorities are ambiguous/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   // Reward details are a rule page (approved P21 composition), not a drawer; same record content.
   const dialog = screen.getByRole('region', { name: 'Reward rule details' });
   expect(dialog.textContent).toContain('900719925474099301');

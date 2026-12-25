@@ -95,7 +95,7 @@ const exceptionsPayload = {
 const widget = (overrides: Partial<ResolvedWidget>): ResolvedWidget =>
   ({
     widgetKey: 'notification-delivery-exceptions',
-    displayName: 'Notification Delivery Exceptions',
+    displayName: 'Messages that failed',
     description: 'Delivery exceptions in the selected period.',
     order: 1,
     fetchMode: 'proxy',
@@ -250,7 +250,7 @@ describe('ARENA 6 — dashboard drill-down', () => {
     ]);
   });
 
-  it('calls a placed-but-restricted placement "Restricted", not "Not configured"', async () => {
+  it('calls a placed-but-restricted placement "Restricted", not "Not shown"', async () => {
     calls.mockImplementation(async (path: string) => {
       if (path.endsWith('/my-dashboard'))
         return configuration([
@@ -275,8 +275,8 @@ describe('ARENA 6 — dashboard drill-down', () => {
     // The summary card answers "Restricted" for the agent panel, and the agent tile itself carries
     // the same wording: the source exists in this template, this session just may not read it.
     await waitFor(() => expect(screen.getAllByText('Restricted').length).toBeGreaterThan(0));
-    expect(screen.getAllByText('Permission required').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Not configured')).toBeNull();
+    expect(screen.getAllByText('Not for your role').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Not shown')).toBeNull();
   });
 
   it('shows an error rather than an empty state when the exception source returns something unusable', async () => {

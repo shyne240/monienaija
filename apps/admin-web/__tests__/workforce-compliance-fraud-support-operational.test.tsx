@@ -150,14 +150,14 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
 
     render(<ComplianceScreen mode="kyc" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Load operational KYC queue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Load customers' }));
     expect(await screen.findByText('Amina Abdullahi')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: `Review customer ${CUST_UUID}` }));
 
     expect(await screen.findByText(/customer\.view_identity_documents/)).toBeTruthy();
     expect(screen.getByText(/customer\.view_proof_of_address_metadata/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Submit Assessment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save decision' })).toBeNull();
   });
 
   test('ComplianceScreen (mode="cases") opens ComplianceCaseDrawer and executes singular assignment + version-consistent status update', async () => {
@@ -284,7 +284,7 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
       ),
     );
     await waitFor(() =>
-      expect(screen.getByTestId('compliance-case-kpis').textContent).toContain('Under Review1'),
+      expect(screen.getByTestId('compliance-case-kpis').textContent).toContain('Being reviewed1'),
     );
     expect(screen.getByTestId('compliance-case-kpis').textContent).toContain('Open0');
   });
@@ -396,7 +396,7 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
     expect(await screen.findByText('TKT-OPS-0001')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'View' }));
 
-    const openCustomerBtn = await screen.findByRole('button', { name: 'Open Customer 360°' });
+    const openCustomerBtn = await screen.findByRole('button', { name: 'Open the customer' });
     fireEvent.click(openCustomerBtn);
     expect(onNavigateToCustomer).toHaveBeenCalledWith(CUST_UUID);
   });
@@ -496,12 +496,12 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
 
     render(<KycProviderManagementScreen />);
 
-    expect(await screen.findByRole('heading', { name: 'Provider readiness' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Providers' })).toBeTruthy();
     expect(
       screen.getByRole('heading', { name: 'Provider roles & routing paths' }).closest('details')
         ?.open,
     ).toBe(false);
-    fireEvent.click(screen.getByText('Provider responsibilities and routing paths'));
+    fireEvent.click(screen.getByText('What each provider is for'));
     expect(screen.getByRole('heading', { name: 'Provider roles & routing paths' })).toBeTruthy();
     expect(screen.getByText('MONNIFY — Identity (BVN / NIN)')).toBeTruthy();
     expect(screen.getByText('DOJAH — Identity & Address Assurance')).toBeTruthy();
@@ -517,8 +517,8 @@ describe('K06 batch5 lookup truth', () => {
   test('an invalid customer UUID is validation, and no read is issued', async () => {
     render(<RiskFraudScreen />);
     fireEvent.change(screen.getByLabelText(/Customer UUID/), { target: { value: 'not-a-uuid' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search FRAUD cases' }));
-    expect(await screen.findByText(/Enter a valid customer UUID/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
+    expect(await screen.findByText(/Choose a customer first/)).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalled();
   });
   test('a failed lookup is not empty and its retry recovers to a truthful empty', async () => {
@@ -527,7 +527,7 @@ describe('K06 batch5 lookup truth', () => {
       .mockResolvedValue([]);
     render(<RiskFraudScreen />);
     fireEvent.change(screen.getByLabelText(/Customer UUID/), { target: { value: CUST_UUID } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search FRAUD cases' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
     expect(await screen.findByText('fraud lookup failed')).toBeTruthy();
     expect(screen.queryByText('No FRAUD cases were returned for this customer.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reload fraud cases' }));

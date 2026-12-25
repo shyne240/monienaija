@@ -46,7 +46,7 @@ test('the status filter has the accessible name "Status" in the directory form',
   const status = screen.getByRole('combobox', { name: 'Status' }) as HTMLSelectElement;
   expect(status.value).toBe('');
   expect(Array.from(status.options).map((o) => o.textContent)).toEqual([
-    'All Agent statuses',
+    'All statuses',
     'Pending',
     'Active',
     'Suspended',
@@ -61,10 +61,10 @@ test('the record is a full-page workspace; Back returns to the directory with it
 
   // Set a status and a search term, then submit the search (normal directory use).
   fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'ACTIVE' } });
-  fireEvent.change(screen.getByLabelText('Search Agents'), {
+  fireEvent.change(screen.getByLabelText('Find an agent'), {
     target: { value: 'AG-two' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Search agents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await waitFor(() =>
     expect((ApiClient.get as jest.Mock).mock.calls.some((c) => String(c[0]).includes('search=AG-two'))).toBe(true),
   );
@@ -82,7 +82,7 @@ test('the record is a full-page workspace; Back returns to the directory with it
   expect(screen.queryByRole('region', { name: 'Agent workspace' })).toBeNull();
   const status = screen.getByRole('combobox', { name: 'Status' }) as HTMLSelectElement;
   expect(status.value).toBe('ACTIVE');
-  expect((screen.getByLabelText('Search Agents') as HTMLInputElement).value).toBe('AG-two');
+  expect((screen.getByLabelText('Find an agent') as HTMLInputElement).value).toBe('AG-two');
   // Focus returns to the directory heading.
   expect(document.activeElement).toBe(document.getElementById('agent-directory'));
 });

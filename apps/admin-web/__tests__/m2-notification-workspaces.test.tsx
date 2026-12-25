@@ -48,7 +48,7 @@ test('a late server preview cannot replace the preview of an edited draft', asyn
   });
   jest.spyOn(NotificationManagementApi, 'previewTemplate').mockReturnValue(pending);
   render(<NotificationTemplateWorkspace {...props} templatesRegistryBlocked={false} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Verify via Server Preview' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
   fireEvent.change(screen.getByLabelText(/SMS Message Body/), {
     target: { value: 'New draft {{reference}}' },
   });
@@ -65,7 +65,7 @@ test('a late server preview cannot replace the preview of an edited draft', asyn
     await pending;
   });
   expect(screen.queryByText('STALE SERVER CONTENT')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Verify via Server Preview' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
 });
 
 test('read-only notification principals retain read access but cannot mutate any notification surface', () => {

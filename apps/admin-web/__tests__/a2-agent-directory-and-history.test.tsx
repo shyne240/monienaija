@@ -95,15 +95,15 @@ test('search composes encoded server filters, resets the page, and ignores a sta
   render(<AgentNetworkScreen />);
   await screen.findByText(onPage.reference);
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  fireEvent.change(screen.getByLabelText('Search Agents'), {
+  fireEvent.change(screen.getByLabelText('Find an agent'), {
     target: { value: ' an & _agent ' },
   });
-  fireEvent.change(screen.getByLabelText('Agent class ID'), { target: { value: classId } });
+  fireEvent.change(screen.getByLabelText('agentClass'), { target: { value: classId } });
   fireEvent.change(screen.getByLabelText('Aggregator ID (active assignments)'), {
     target: { value: aggregatorId },
   });
   fireEvent.change(screen.getByLabelText('Sort agents'), { target: { value: 'oldest' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Search agents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await screen.findByText(offPage.reference);
   expect(get).toHaveBeenCalledWith(
     `/internal/agents?page=1&limit=20&search=an+%26+_agent&agentClassId=${classId}&aggregatorId=${aggregatorId}&sort=oldest`,
@@ -147,10 +147,10 @@ test('business-name search sends the term the staff typed, unmodified, as the di
   // Copy changed when the shared empty state was adopted: the state now says the read succeeded
   // and names the applied filters, rather than a bare "no agents" that reads like a failure.
   await screen.findByText('No agents match the current filters');
-  fireEvent.change(screen.getByLabelText('Search Agents'), {
+  fireEvent.change(screen.getByLabelText('Find an agent'), {
     target: { value: '  Zuru Kad' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Search agents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await waitFor(() =>
     expect(get).toHaveBeenCalledWith('/internal/agents?page=1&limit=20&search=Zuru+Kad'),
   );

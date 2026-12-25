@@ -1070,7 +1070,7 @@ const LedgerWorkspace: React.FC<{
               data-testid="ledger-record-reference"
               type="text"
               style={{ ...styles.input, flex: 'none' }}
-              placeholder="For example MN000108"
+              placeholder="For example 000108"
               value={recordReference}
               onChange={(e) => {
                 setRecordReference(e.target.value);

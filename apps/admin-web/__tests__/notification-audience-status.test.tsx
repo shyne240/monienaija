@@ -8,7 +8,7 @@ test('N12 shows audience authority per row; only Customer is routed, others stay
   const row = (name: string) => within(table).getByText(name).closest('tr') as HTMLElement;
   expect(within(row('Customer')).getByText(/Open a customer in Customer 360/)).toBeTruthy();
   for (const name of ['Agent', 'Staff', 'Groups / bulk']) {
-    expect(within(row(name)).getByText('Not enabled')).toBeTruthy();
+    expect(within(row(name)).getByText('Needs the agent app first')).toBeTruthy();
   }
   expect(screen.queryByRole('button')).toBeNull();
   expect(screen.getByText('No capability grant in the design.')).toBeTruthy();

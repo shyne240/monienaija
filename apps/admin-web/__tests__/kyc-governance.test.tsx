@@ -154,7 +154,7 @@ test('provider workspace uses the backend governance endpoints and presents read
   render(<KycProviderManagementScreen />);
 
   expect(await screen.findByRole('heading', { name: 'KYC provider management' })).toBeTruthy();
-  expect(screen.getAllByText('Not dispatch-ready')).toHaveLength(3);
+  expect(screen.getAllByText('Not ready')).toHaveLength(3);
   expect(screen.getByRole('heading', { name: 'Dojah' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Prembly' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Prembly credentials' })).toBeTruthy();
@@ -169,7 +169,7 @@ test('provider workspace uses the backend governance endpoints and presents read
   expect(screen.getByRole('list', { name: 'DOJAH capability readiness' }).textContent).toContain(
     'Address verification (candidate; review workflow disabled): not ready · unconfirmed',
   );
-  expect(screen.getByRole('button', { name: 'Submit proposal' })).toHaveProperty('disabled', true);
+  expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveProperty('disabled', true);
   expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
 
   await waitFor(() => {
@@ -187,10 +187,10 @@ test('provider workspace uses the backend governance endpoints and presents read
 test('tier policy workspace stays unconfigured and does not allow proposals without a maker grant', async () => {
   render(<KycTierPolicyManagementScreen />);
 
-  expect(await screen.findByRole('heading', { name: 'KYC tier policies' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'KYC level rules' })).toBeTruthy();
   expect(
     screen.getByText(
-      'No policy version is published. Tier evaluation stays unconfigured and fails closed.',
+      'No rules yet. Nobody can move up a level until rules are approved.',
     ),
   ).toBeTruthy();
   expect(
@@ -198,7 +198,7 @@ test('tier policy workspace stays unconfigured and does not allow proposals with
       /The engine always retains the built-in Tier 1 BVN-or-NIN and Tier 2 and Tier 3 BVN-and-NIN floors/,
     ),
   ).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Submit policy proposal' })).toHaveProperty(
+  expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveProperty(
     'disabled',
     true,
   );
@@ -213,10 +213,10 @@ test('tier policy workspace stays unconfigured and does not allow proposals with
 
 test('tier-policy inputs are grouped by legal layer and tier without changing the proposal contract', async () => {
   render(<KycTierPolicyManagementScreen />);
-  await screen.findByRole('heading', { name: 'KYC tier policies' });
+  await screen.findByRole('heading', { name: 'KYC level rules' });
 
-  expect(screen.getByRole('group', { name: 'Regulatory requirements' })).toBeTruthy();
-  expect(screen.getByRole('group', { name: 'Operator policy requirements' })).toBeTruthy();
+  expect(screen.getByRole('group', { name: 'Required by the CBN' })).toBeTruthy();
+  expect(screen.getByRole('group', { name: 'Extra checks MonieNaija asks for' })).toBeTruthy();
   for (const layer of ['Regulatory', 'Operator']) {
     for (const tier of [1, 2, 3]) {
       expect(screen.getByLabelText(`${layer} · Tier ${tier} · all required`)).toBeTruthy();
@@ -313,12 +313,12 @@ test('K08 failed tier-policy read is unknown head version, never unconfigured or
   expect(screen.getByText(/Policy head version is unknown/)).toBeTruthy();
   expect(
     screen.queryByText(
-      'No policy version is published. Tier evaluation stays unconfigured and fails closed.',
+      'No rules yet. Nobody can move up a level until rules are approved.',
     ),
   ).toBeNull();
   expect(screen.queryByText(/Policy head version 0/)).toBeNull();
-  expect(screen.getByLabelText(/Effective from/)).toHaveProperty('disabled', true);
-  expect(screen.getByRole('button', { name: 'Submit policy proposal' })).toHaveProperty(
+  expect(screen.getByLabelText(/Starts/)).toHaveProperty('disabled', true);
+  expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveProperty(
     'disabled',
     true,
   );
@@ -326,7 +326,7 @@ test('K08 failed tier-policy read is unknown head version, never unconfigured or
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(
     await screen.findByText(
-      'No policy version is published. Tier evaluation stays unconfigured and fails closed.',
+      'No rules yet. Nobody can move up a level until rules are approved.',
     ),
   ).toBeTruthy();
   expect(screen.getByText(/Policy head version 0/)).toBeTruthy();
@@ -365,7 +365,7 @@ test('K07 proposals failure does not discard the workspace or claim no proposals
   render(<KycProviderManagementScreen />);
   expect(await screen.findByRole('heading', { name: 'KYC provider management' })).toBeTruthy();
   expect(await screen.findByText('proposals unavailable')).toBeTruthy();
-  expect(screen.queryByText('No provider proposals.')).toBeNull();
+  expect(screen.queryByText('No changes waiting.')).toBeNull();
   expect(screen.getByText('No approved provider configuration versions.')).toBeTruthy();
 });
 
@@ -406,7 +406,7 @@ test('K07 failed workspace read claims no configuration and retry recovers', asy
   });
   render(<KycProviderManagementScreen />);
   expect(await screen.findByText(/workspace unavailable/)).toBeTruthy();
-  expect(screen.queryByText('No provider proposals.')).toBeNull();
+  expect(screen.queryByText('No changes waiting.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByText('No provider proposals.')).toBeTruthy();
+  expect(await screen.findByText('No changes waiting.')).toBeTruthy();
 });

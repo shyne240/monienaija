@@ -132,7 +132,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     );
     expect(await view.findByText('Float top-up Abuja outlet')).toBeTruthy();
 
-    fireEvent.change(view.getByLabelText('Checker handoff token'), {
+    fireEvent.change(view.getByLabelText('Request code'), {
       target: { value: JSON.stringify({ agentId: 'agent-fc-1', idempotencyKey: 'idem-fc-1' }) },
     });
     fireEvent.click(view.getByRole('button', { name: /Apply handoff & load/i }));
@@ -364,7 +364,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     // Inspect onboarding application detail via GET /internal/agents/applications/:id
     fireEvent.click(view.getByRole('button', { name: 'Load applications' }));
     expect(await view.findByText('APP-100')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Inspect details' }));
+    fireEvent.click(view.getByRole('button', { name: 'See details' }));
     expect((await view.findByTestId('inspected-agent-application')).textContent).toContain(
       'RC-998877',
     );
@@ -383,7 +383,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     expect(view.queryByRole('button', { name: 'Resolve class name' })).toBeNull();
 
     fireEvent.click(view.getByRole('button', { name: 'Load agent limits' }));
-    await view.findByText(/No limit assignments on this page/i);
+    await view.findByText(/No Who has which limit on this page/i);
     fireEvent.click(view.getByRole('button', { name: 'Load limit catalog' }));
     expect(await view.findByLabelText('Select catalog limit profile')).toBeTruthy();
 
@@ -610,7 +610,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     fireEvent.change(view.getByLabelText('Ledger Account UUID'), {
       target: { value: 'acc-uuid-1' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Load Account Activity' }));
+    fireEvent.click(view.getByRole('button', { name: 'Show activity' }));
     const activityTable = await view.findByTestId('account-activity-table');
     expect(activityTable.textContent).toContain('2100-AGENT-FLOAT');
   });

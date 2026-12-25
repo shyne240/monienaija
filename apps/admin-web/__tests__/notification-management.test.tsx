@@ -658,13 +658,13 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     const sms = within(view.getByRole('region', { name: 'SMS channel status' }));
     expect(sms.getByText('STATUS UNAVAILABLE')).toBeTruthy();
     expect(sms.queryByText('PIPELINE ACTIVE')).toBeNull();
-    const health = view.getByRole('region', { name: 'Event catalogue and outbox health' });
+    const health = view.getByRole('region', { name: 'When we send and outbox health' });
     expect(health.textContent).toMatch(/Pending Shared Outbox:\s*Unavailable/);
     expect(health.textContent).toMatch(/Total Recorded Deliveries:\s*Unavailable/);
     fireEvent.click(view.getByTestId('notif-tab-deliveries'));
     expect(await view.findByText('Delivery records unavailable.')).toBeTruthy();
     expect(
-      view.queryByText('No notification delivery records matched the selected filters.'),
+      view.queryByText('No messages found.'),
     ).toBeNull();
     expect(view.queryByTestId('delivery-summary-cards')).toBeNull();
     expect(view.queryByTestId('notification-deliveries-pager')).toBeNull();
@@ -1557,7 +1557,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
 
       expect(execBtn.disabled).toBe(false);
       expect(selfExecBtn.disabled).toBe(true);
-      expect(selfExecBtn.textContent).toContain('Maker ≠ Checker');
+      expect(selfExecBtn.textContent).toContain('Someone else must approve');
 
       fireEvent.click(execBtn);
       await waitFor(() =>
@@ -2018,7 +2018,7 @@ test('catalogue jumps to another event ask before replacing an existing channel 
     target: { value: 'Protected local draft' },
   });
   fireEvent.click(view.getByTestId('notif-tab-events'));
-  fireEvent.click(view.getByRole('button', { name: 'SMS Template for customer.funding.approved' }));
+  fireEvent.click(view.getByRole('button', { name: 'SMS wording for customer.funding.approved' }));
   expect(within(workspace).getByTestId('template-event-switch-prompt')).toBeTruthy();
   expect((within(workspace).getByTestId('template-event-select') as HTMLSelectElement).value).toBe(
     'transfer.completed',

@@ -20,8 +20,7 @@ export const ApprovedRequestPicker: React.FC<{
     setProblem('');
     try {
       const page = await Arena4OperationsApi.approvals({ status: 'APPROVED', actionType });
-      const items =
-        (page as unknown as { data?: ApprovalRecord[]; items?: ApprovalRecord[] }) ?? {};
+      setRows(page.items ?? []);
     } catch {
       setRows(null);
       setProblem('Approved requests could not be loaded.');
