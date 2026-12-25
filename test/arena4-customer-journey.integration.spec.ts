@@ -40,8 +40,8 @@ import {
 
 const PASSCODE = '123456';
 const RECOVERED_PASSCODE = '246810';
-const PIN = '654321';
-const RECOVERED_PIN = '135790';
+const PIN = '6428';
+const RECOVERED_PIN = '1379';
 
 class CapturingSmsProvider implements NotificationProvider {
   readonly name = 'capturing-sms';
@@ -402,6 +402,10 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
     expect(policy.body.enabled).toBe(true);
     expect(policy.body.authority.phoneNumberAloneIsSufficient).toBe(false);
 
+    // Five wrong passcodes lock sign-in, so even the right one is refused until it is reset.
+    for (let i = 0; i < 5; i += 1) expect((await login(storedPhone, '111222')).status).toBe(401);
+    expect((await login(storedPhone, PASSCODE)).status).toBe(401);
+
     // --- Passcode recovery. The client never needs database access: the accepted response
     // carries the opaque challenge reference the real mobile API client uses.
     const requested = await request(server())
@@ -449,7 +453,8 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
       })
       .expect(200);
     expect(completed.body.status).toBe('COMPLETED');
-    expect(completed.body.sessionsRevoked).toBeGreaterThanOrEqual(1);
+    // The lock above already ended the open session, so there may be none left to end here.
+    expect(completed.body.sessionsRevoked).toBeGreaterThanOrEqual(0);
 
     // The pre-recovery session is revoked; the old passcode no longer works; the new one does.
     await request(server())

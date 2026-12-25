@@ -172,6 +172,11 @@ interface AgentServiceImpact {
  *    column. The basis is reported verbatim so the UI can label it honestly, and an operator may
  *    always override it explicitly.
  */
+/** `CASH_TO_WALLET` as staff read it: "cash to wallet". */
+function serviceNames(codes: readonly string[]): string {
+  return codes.map((code) => code.toLowerCase().replace(/_/g, ' ')).join(', ');
+}
+
 @Injectable()
 export class AgentClassTransitionService {
   constructor(
@@ -554,14 +559,14 @@ export class AgentClassTransitionService {
       missing.push({
         code: 'CLASS_INACTIVE',
         surface: 'AGENT_CLASSES',
-        detail: `The assigned class ${currentClass.code} is inactive. Its services remain on the record, but reactivate the class or move the Agent before relying on it.`,
+        detail: `This agent’s class is switched off. Switch it on, or give the agent another class.`,
       });
     }
     if (allowedServices.length === 0) {
       missing.push({
         code: 'NO_APPLICABLE_SERVICES',
         surface: 'AGENT_CLASSES',
-        detail: `The assigned class ${currentClass.code} permits no services, so this Agent cannot transact at all.`,
+        detail: `This agent’s class allows no services, so the agent cannot do anything.`,
       });
       // Nothing downstream can be meaningful without a service to resolve configuration for.
       return missing;
@@ -586,7 +591,7 @@ export class AgentClassTransitionService {
       missing.push({
         code: 'NO_EFFECTIVE_LIMITS',
         surface: 'LIMITS',
-        detail: `No active limit profile is assigned to class ${currentClass.code}. Transactions that consult limits cannot resolve one; this is NOT the same as unlimited.`,
+        detail: `No limits are set for this agent’s class.`,
       });
     }
 
@@ -623,14 +628,14 @@ export class AgentClassTransitionService {
         missing.push({
           code: 'NO_EFFECTIVE_FEE',
           surface: 'FEES',
-          detail: `No active fee rule resolves for ${noFee.join(', ')} under class ${currentClass.code}. A missing rule is not a zero fee — the charge is simply undefined.`,
+          detail: `No fee is set for: ${serviceNames(noFee)}.`,
         });
       }
       if (noCommission.length > 0) {
         missing.push({
           code: 'NO_EFFECTIVE_COMMISSION',
           surface: 'COMMISSIONS',
-          detail: `No active commission rule resolves for ${noCommission.join(', ')} under class ${currentClass.code}. No commission would accrue for those operations.`,
+          detail: `No commission is set for: ${serviceNames(noCommission)}. The agent earns nothing on these.`,
         });
       }
     }

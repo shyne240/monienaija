@@ -268,7 +268,7 @@ export class CustomerAuthenticationService {
     customerId: string,
     credentialId: string,
     command: RotatePasswordCommand,
-    options?: { revokeSessions?: boolean },
+    options?: { revokeSessions?: boolean; clearFailedTries?: boolean },
   ): Promise<AuthenticationCredentialView> {
     this.assertUuid(customerId, 'customerId');
     this.assertUuid(credentialId, 'credentialId');
@@ -290,6 +290,14 @@ export class CustomerAuthenticationService {
     credential.passwordVersion = command.passwordVersion;
     credential.passwordChangedAt = new Date();
     credential.passwordExpiresAt = passwordExpiresAt;
+    // This lock is only ever set by wrong passcodes. A customer who has proved who they are and
+    // chosen a new passcode must be able to use it.
+    if (options?.clearFailedTries) {
+      credential.failedAuthenticationCount = 0;
+      credential.accountLocked = false;
+      credential.lockedAt = null;
+      credential.lockReason = null;
+    }
     const saved = await repository.save(credential);
     await this.audit(
       manager,

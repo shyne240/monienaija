@@ -445,7 +445,7 @@ export class CustomerCredentialRecoveryService {
           },
           // Session revocation is done once, explicitly, below, so the caller receives an accurate
           // count and a single auditable reason. It runs in the same transaction: no window exists.
-          { revokeSessions: false },
+          { revokeSessions: false, clearFailedTries: true },
         );
       } else {
         const pin = await this.requireExistingPin(manager, challenge.customerId);
