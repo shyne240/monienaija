@@ -134,6 +134,28 @@ export function approvalWords(
       ],
     };
   }
+  if (/^FINANCE_ROLE_(ASSIGN|REVOKE)$/.test(item.actionType) && details.roleKey) {
+    const give = item.actionType.endsWith('ASSIGN');
+    const day = (value: unknown) =>
+      new Date(words(value)).toLocaleDateString('en-NG', {
+        dateStyle: 'long',
+        timeZone: 'Africa/Lagos',
+      });
+    return {
+      title: `${give ? 'Give' : 'Take away'} the ${plainWords(words(details.roleKey))} role`,
+      facts: [
+        ['Person', words(details.targetPrincipalId)],
+        ...(give && details.effectiveFrom && details.effectiveTo
+          ? [
+              ['Dates', `${day(details.effectiveFrom)} to ${day(details.effectiveTo)}`] as [
+                string,
+                string,
+              ],
+            ]
+          : []),
+      ],
+    };
+  }
   if (item.actionType === 'SECURITY_SETTINGS_CHANGE')
     return {
       title: 'Change the security settings',

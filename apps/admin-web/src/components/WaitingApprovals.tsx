@@ -1,3 +1,4 @@
+import { PersonName } from './PersonName';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '../design-system/primitives';
@@ -224,7 +225,7 @@ export const WaitingApprovals: React.FC<{
                     {facts.map(([label, value]) => (
                       <div key={label + value}>
                         <dt>{label}</dt>
-                        <dd>{value}</dd>
+                        <dd>{label === 'Person' ? <PersonName id={value} /> : value}</dd>
                       </div>
                     ))}
                     {first.reason ? (

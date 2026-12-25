@@ -1,3 +1,4 @@
+import { PersonName } from '../../components/PersonName';
 import './operational-surfaces.css';
 import { Button, PageHeader } from '../../design-system/primitives';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -38,6 +39,17 @@ const OPERATIONAL_ROLES = [
   'CUSTOMER_SERVICE',
   'TREASURY',
 ];
+
+/** Roles start now and last a year unless someone picks other dates. */
+function roleDate(days: number): string {
+  return localMinute(new Date(Date.now() + days * 86_400_000).toISOString());
+}
+
+/** A moment as the date box on this page writes it. */
+function localMinute(value: string): string {
+  const at = new Date(value);
+  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
 
 export const RoleAssignmentScreen: React.FC<{
   onRoleGuardChange?: (guarded: boolean, busy: boolean) => void;
@@ -180,8 +192,8 @@ const RoleWorkspace: React.FC<{
   const [roleKey, setRoleKey] = useState(
     initialDomain === 'finance' ? 'FINANCE_PREPARER' : 'OPERATIONS',
   );
-  const [effectiveFrom, setEffectiveFrom] = useState('');
-  const [effectiveTo, setEffectiveTo] = useState('');
+  const [effectiveFrom, setEffectiveFrom] = useState(() => roleDate(0));
+  const [effectiveTo, setEffectiveTo] = useState(() => roleDate(365));
   const [approvalIds, setApprovalIds] = useState('');
   const [customRoleKey, setCustomRoleKey] = useState('');
   const [approvalNotice, setApprovalNotice] = useState('');
@@ -196,7 +208,7 @@ const RoleWorkspace: React.FC<{
     isLoading ||
     Boolean(pendingReview) ||
     Boolean(uncertainRole) ||
-    Boolean(targetPrincipalId.trim() || effectiveFrom || effectiveTo || approvalIds.trim());
+    Boolean(targetPrincipalId.trim() || approvalIds.trim());
   useEffect(() => {
     onRoleGuardChange?.(roleGuard, isLoading);
   }, [onRoleGuardChange, roleGuard, isLoading]);
@@ -380,7 +392,7 @@ const RoleWorkspace: React.FC<{
       return;
     }
     if (trimmedTarget === principalId) {
-      setError('Self assignment or revocation is prohibited.');
+      setError('You cannot change your own role.');
       return;
     }
     if (identityConflict) {
@@ -504,8 +516,8 @@ const RoleWorkspace: React.FC<{
       setSuccess(true);
       setSuccessDetails(review);
       setTargetPrincipalId('');
-      setEffectiveFrom('');
-      setEffectiveTo('');
+      setEffectiveFrom(roleDate(0));
+      setEffectiveTo(roleDate(365));
       setApprovalIds('');
     } catch (err: any) {
       if (request === requestGeneration.current) {
@@ -699,15 +711,14 @@ const RoleWorkspace: React.FC<{
           )}
           {success && (
             <div style={styles.successBox} role="status">
-              <span>
-                {domain === 'finance' ? 'Finance' : 'Operational'} role{' '}
-                {action === 'assign' ? 'assigned' : 'revoked'} successfully.
-              </span>
-              {successDetails && (
-                <div className="role-redesign__receipt">
-                  Target: <code>{successDetails.target}</code> · Role:{' '}
-                  <code>{plainWords(successDetails.role)}</code>
-                </div>
+              {successDetails ? (
+                <span>
+                  Done. <PersonName id={successDetails.target} />{' '}
+                  {action === 'assign' ? 'now has' : 'no longer has'} the role{' '}
+                  {plainWords(successDetails.role)}.
+                </span>
+              ) : (
+                <span>Done.</span>
               )}
             </div>
           )}
@@ -715,10 +726,14 @@ const RoleWorkspace: React.FC<{
           <div style={styles.card}>
             <h2 style={styles.cardTitle}>
               {action === 'assign'
-                ? `Give a ${domain === 'finance' ? 'finance' : 'everyday'} role`
-                : `Take away a ${domain === 'finance' ? 'finance' : 'everyday'} role`}
+                ? `Give a ${domain === 'finance' ? 'finance ' : ''}role`
+                : `Take away a ${domain === 'finance' ? 'finance ' : ''}role`}
             </h2>
-            <p className="role-redesign__form-help">Choose the person, the role and the dates.</p>
+            <p className="role-redesign__form-help">
+              {action === 'assign'
+                ? 'Choose the person and the role. It starts now and lasts a year unless you change the dates.'
+                : 'Choose the person and the role to take away. It stops at once.'}
+            </p>
             <form onSubmit={handleRoleAction} style={styles.form}>
               <div className="role-redesign__form-section">
                 <div className="role-redesign__section-title">
@@ -892,52 +907,54 @@ const RoleWorkspace: React.FC<{
                   </details>
                 )}
               </div>
-              <div className="role-redesign__form-section">
-                <div className="role-redesign__section-title">
-                  <span>02</span>
-                  <div>
-                    <h3>Dates</h3>
-                    <p>When the role starts and ends.</p>
+              {action === 'assign' && (
+                <div className="role-redesign__form-section">
+                  <div className="role-redesign__section-title">
+                    <span>02</span>
+                    <div>
+                      <h3>Dates</h3>
+                      <p>When the role starts and ends.</p>
+                    </div>
+                  </div>
+                  <div style={styles.grid}>
+                    <div style={styles.inputGroup}>
+                      <label style={styles.label} htmlFor="role-effective-from">
+                        Starts
+                      </label>
+                      <input
+                        id="role-effective-from"
+                        type="datetime-local"
+                        style={styles.input}
+                        value={effectiveFrom}
+                        onChange={(event) => setEffectiveFrom(event.target.value)}
+                        disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
+                      />
+                    </div>
+                    <div style={styles.inputGroup}>
+                      <label style={styles.label} htmlFor="role-effective-to">
+                        Ends
+                      </label>
+                      <input
+                        id="role-effective-to"
+                        type="datetime-local"
+                        style={styles.input}
+                        value={effectiveTo}
+                        onChange={(event) => setEffectiveTo(event.target.value)}
+                        disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
+                      />
+                    </div>
                   </div>
                 </div>
-                <div style={styles.grid}>
-                  <div style={styles.inputGroup}>
-                    <label style={styles.label} htmlFor="role-effective-from">
-                      Starts
-                    </label>
-                    <input
-                      id="role-effective-from"
-                      type="datetime-local"
-                      style={styles.input}
-                      value={effectiveFrom}
-                      onChange={(event) => setEffectiveFrom(event.target.value)}
-                      disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
-                    />
-                  </div>
-                  <div style={styles.inputGroup}>
-                    <label style={styles.label} htmlFor="role-effective-to">
-                      Ends
-                    </label>
-                    <input
-                      id="role-effective-to"
-                      type="datetime-local"
-                      style={styles.input}
-                      value={effectiveTo}
-                      onChange={(event) => setEffectiveTo(event.target.value)}
-                      disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
-                    />
-                  </div>
-                </div>
-              </div>
+              )}
               {domain === 'finance' && (
                 <div className="role-redesign__form-section">
                   <div className="role-redesign__section-title">
-                    <span>03</span>
+                    <span>{action === 'assign' ? '03' : '02'}</span>
                     <div>
                       <h3>Approval</h3>
                       <p>
-                        First ask for approval. When a finance controller has approved it in
-                        Approvals, come back and press the green button.
+                        Ask for approval first. When a finance controller has approved it, come
+                        back, choose it under “Approved request” and press the green button.
                       </p>
                     </div>
                   </div>
@@ -976,9 +993,8 @@ const RoleWorkspace: React.FC<{
                             effectiveTo: end.toISOString(),
                             reason: 'Role change asked for in Admin Web.',
                           });
-                          setApprovalIds(prepared.approvalId);
                           setApprovalNotice(
-                            'Sent. A finance controller must approve it in Approvals. Then come back here and press the green button.',
+                            'Sent. When a finance controller has approved it, come back here, choose it under “Approved request” and press the green button.',
                           );
                         } catch (requestError) {
                           setError(
@@ -995,7 +1011,25 @@ const RoleWorkspace: React.FC<{
                   <ApprovedRequestPicker
                     actionType={action === 'assign' ? 'FINANCE_ROLE_ASSIGN' : 'FINANCE_ROLE_REVOKE'}
                     value={approvalIds}
-                    onChange={setApprovalIds}
+                    onChange={(id, request) => {
+                      setApprovalIds(id);
+                      // The approval is for one exact person, role and time, so the form follows it.
+                      const asked = request?.policy?.requestDetails as
+                        | Record<
+                            'targetPrincipalId' | 'roleKey' | 'effectiveFrom' | 'effectiveTo',
+                            string
+                          >
+                        | undefined;
+                      if (!asked?.targetPrincipalId || !asked.roleKey) return;
+                      setTargetPrincipalId(asked.targetPrincipalId);
+                      if ((roleOptions as readonly string[]).includes(asked.roleKey)) {
+                        setRoleKey(asked.roleKey);
+                        setCustomRoleKey('');
+                      } else setCustomRoleKey(asked.roleKey);
+                      setEffectiveFrom(localMinute(asked.effectiveFrom));
+                      setEffectiveTo(localMinute(asked.effectiveTo));
+                      if (canViewDirectory) void loadIdentity(asked.targetPrincipalId);
+                    }}
                     disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
                   />
                   {approvalNotice ? (

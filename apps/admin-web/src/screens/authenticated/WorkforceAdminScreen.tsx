@@ -1,3 +1,4 @@
+import { lagosDateTime } from '../../utils/display-time';
 import { shortReference } from '../../utils/short-reference';
 import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
@@ -252,15 +253,19 @@ const WorkforceWorkspace: React.FC<{
     setCreateRes('');
     setCreateErr('');
     if (!createUsername.trim()) {
-      setCreateErr('Enter their email first.');
+      setCreateErr('Type a login name first.');
       return;
     }
     if (!isSingleTokenInput(createUsername)) {
-      setCreateErr('Support username or email must be a single value without spaces.');
+      setCreateErr('The login name cannot have spaces.');
       return;
     }
 
-    const username = createUsername.trim();
+    const username = createUsername.trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,160}$/.test(username)) {
+      setCreateErr('Use at least 3 small letters, numbers, dots or dashes. Do not use an email.');
+      return;
+    }
     const request = ++createRequest.current;
     mutationInFlight.current = true;
     setCreateLoading(true);
@@ -277,13 +282,16 @@ const WorkforceWorkspace: React.FC<{
         return;
       }
       setCreateRes(
-        `Support staff ${result.username} added (number ${result.supportUserId}). Temporary password, shown once: ${result.temporaryPassword}. It stops working on ${result.passwordExpiresAt}. Give it to them privately.`,
+        `${result.username} is added. First password, shown once: ${result.temporaryPassword}. It stops working on ${lagosDateTime(result.passwordExpiresAt)}. Give it to them privately.`,
       );
       if (canSuspendSupportUser) setDisableUserId(result.supportUserId);
       setCreateUsername('');
       if (canViewOverview) void fetchOverview();
     } catch (err: any) {
-      if (request === createRequest.current) {
+      if (request === createRequest.current && [400, 403, 409, 422].includes(err?.status)) {
+        // The server refused it, so nothing was made and nothing needs checking.
+        setCreateErr(err?.message || 'The login could not be made.');
+      } else if (request === createRequest.current) {
         setUncertain({ action: 'provision', target: username });
         setCreateErr(
           `We could not confirm the new staff member. Check the staff list before you try again. ${err?.message || 'Service unavailable.'}`,
@@ -526,7 +534,7 @@ const WorkforceWorkspace: React.FC<{
             ) : null}
             <form onSubmit={handleCreate} className="workforce-redesign__form">
               <label>
-                Their email
+                Login name
                 <input
                   disabled={
                     workforceBusy ||
@@ -569,8 +577,8 @@ const WorkforceWorkspace: React.FC<{
                 </Button>
               </div>
             )}
-            {createErr === 'Enter their email first.' ? (
-              <ValidationState issues={[{ field: 'Their email', message: createErr }]} />
+            {createErr === 'Type a login name first.' ? (
+              <ValidationState issues={[{ field: 'Login name', message: createErr }]} />
             ) : createErr ? (
               <div
                 className="workforce-redesign__state workforce-redesign__state--error"

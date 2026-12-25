@@ -2,7 +2,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Arena4OperationsApi } from '../services/arena4-operations-api';
 import type { ApprovalRecord } from '../utils/approval-evaluation';
 import { Button } from '../design-system/primitives';
+import { plainWords } from '../utils/plain-words';
 import { lagosDateTime } from '../utils/display-time';
+
+function said(row: ApprovalRecord): string {
+  const role = (row.policy?.requestDetails as { roleKey?: unknown } | undefined)?.roleKey;
+  return typeof role === 'string'
+    ? `${plainWords(role)}, asked ${lagosDateTime(row.requestedAt)}`
+    : `Asked ${lagosDateTime(row.requestedAt)}${row.reason ? ` · ${row.reason}` : ''}`;
+}
 
 /**
  * Lets staff pick a request that has already been approved, instead of copying its internal ID.
@@ -11,7 +19,7 @@ import { lagosDateTime } from '../utils/display-time';
 export const ApprovedRequestPicker: React.FC<{
   actionType: string;
   value: string;
-  onChange: (approvalId: string) => void;
+  onChange: (approvalId: string, request?: ApprovalRecord) => void;
   disabled?: boolean;
 }> = ({ actionType, value, onChange, disabled = false }) => {
   const [rows, setRows] = useState<ApprovalRecord[] | null>(null);
@@ -37,7 +45,12 @@ export const ApprovedRequestPicker: React.FC<{
           id="approved-request"
           value={rows?.some((row) => row.id === value) ? value : ''}
           disabled={disabled || !rows?.length}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) =>
+            onChange(
+              event.target.value,
+              rows?.find((row) => row.id === event.target.value),
+            )
+          }
         >
           <option value="">
             {rows === null
@@ -48,8 +61,7 @@ export const ApprovedRequestPicker: React.FC<{
           </option>
           {(rows ?? []).map((row) => (
             <option key={row.id} value={row.id}>
-              Asked {lagosDateTime(row.requestedAt)}
-              {row.reason ? ` · ${row.reason}` : ''}
+              {said(row)}
             </option>
           ))}
         </select>

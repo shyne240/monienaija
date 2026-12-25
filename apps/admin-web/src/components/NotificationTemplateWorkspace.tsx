@@ -529,7 +529,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       const approvalNote = result.data.approvalId
         ? `Request ${shortReference(result.data.approvalId)}.`
         : '';
-      setSubmitSuccessMessage(`Sent for approval.${approvalNote}`);
+      setSubmitSuccessMessage(`Sent for approval. ${approvalNote}`);
       setChangeSummary('');
 
       if (onTemplateSubmitted) {
@@ -562,7 +562,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       } else {
         setProposalReviewRequired(true);
         setSubmitError(
-          `We could not confirm it. Check Approvals before you try again. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm it. Check Approvals before you try again. ${err?.message || 'The server did not answer.'}`,
         );
       }
     } finally {
@@ -635,7 +635,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       setProposalReviewRequired(true);
       setActivationFeedback({
         kind: 'error',
-        message: `We could not confirm it. Check Approvals before you try again. ${err?.message || 'Service unavailable.'}`,
+        message: `We could not confirm it. Check Approvals before you try again. ${err?.message || 'The server did not answer.'}`,
       });
     } finally {
       activationInFlight.current = false;
@@ -658,7 +658,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       </header>
       {templatesReadError && (
         <div role="alert" style={styles.blockedBanner}>
-          Could not be loaded: {templatesReadError}. Displayed data is not confirmed current.
+          Could not be loaded: {templatesReadError}. What you see may be old.
         </div>
       )}
       {/* Integration Status Banner */}
@@ -671,9 +671,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           <div style={styles.blockedTitleRow}>
             <span style={styles.blockedBadge}>BLOCKED</span>
             <strong>
-              {templatesRegistryBlocked
-                ? 'Could not be loaded'
-                : 'Email channel support unavailable'}
+              {templatesRegistryBlocked ? 'Could not be loaded' : 'Email is not available'}
             </strong>
           </div>
           <p style={styles.blockedBodyText}>
@@ -688,8 +686,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       {!permissions.canManageTemplates && (
         <div style={styles.readonlyNotice} data-testid="template-readonly-scope-notice">
           You can only look here. Changing it needs{' '}
-          <code>“Change message wording” on your role</code> to draft or submit new{' '}
-          {plainWords(channel)} saved versions. You can still read them and make a sample.
+          <code>“Change message wording” on your role</code> to write new {plainWords(channel)}{' '}
+          saved versions. You can still read them and make a sample.
         </div>
       )}
 
@@ -697,7 +695,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       <section
         style={styles.card}
         className="mn-template-context"
-        aria-label={`${plainWords(channel)} event context`}
+        aria-label={`${plainWords(channel)} message`}
       >
         <h3>1. Pick a message</h3>
         <div style={styles.selectorRow}>
@@ -708,7 +706,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             <select
               ref={eventSelectRef}
               id={`template-event-select-${channel}`}
-              aria-label="Notification event"
+              aria-label="Message"
               data-testid="template-event-select"
               style={styles.select}
               value={selectedEventType}
@@ -755,10 +753,10 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             ref={switchPromptRef}
             tabIndex={-1}
             role="group"
-            aria-label="Confirm event switch"
+            aria-label="Change to another message"
             data-testid="template-event-switch-prompt"
           >
-            <strong>Discard this event's draft?</strong>
+            <strong>Leave what you wrote?</strong>
             <p>
               Switching from <code>{plainWords(selectedEventType)}</code> to{' '}
               <code>{plainWords(pendingEventType)}</code> replaces what you are writing. Nothing is
@@ -772,7 +770,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   setPendingEventType(null);
                 }}
               >
-                Keep draft
+                Keep writing
               </button>
               <button
                 type="button"
@@ -782,7 +780,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   setPendingEventType(null);
                 }}
               >
-                Discard and switch
+                Leave it
               </button>
             </div>
           </div>
@@ -794,10 +792,10 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             ref={replacementPromptRef}
             tabIndex={-1}
             role="group"
-            aria-label="Confirm draft replacement"
+            aria-label="Replace what you wrote"
             data-testid="template-replacement-prompt"
           >
-            <strong>Replace the current draft?</strong>
+            <strong>Replace what you wrote?</strong>
             <p>
               {pendingReplacement.kind === 'active'
                 ? 'This replaces what you are writing and clears the reason.'
@@ -812,7 +810,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             )}
             <div>
               <button type="button" onClick={closeReplacement}>
-                Keep draft
+                Keep writing
               </button>
               <button
                 type="button"
@@ -823,7 +821,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   closeReplacement();
                 }}
               >
-                Replace draft
+                Replace it
               </button>
             </div>
           </div>
@@ -852,11 +850,10 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           <div style={styles.c2cNoticeBox} data-testid="template-c2c-nondisclosure-banner">
             <strong>What the receiver may see</strong>
             <p style={{ margin: '6px 0 0 0', fontSize: 13 }}>
-              The message to the receiver may use ONLY <code>{'{{sender_name}}'}</code>,{' '}
-              <code>{'{{amount}}'}</code>, and <code>{'{{locator_clause}}'}</code>. Including the
-              6-digit <code>transferNumber</code>, <code>senderPhone</code>, or secret{' '}
-              <code>transferCode</code> is strictly rejected; the sender shares redemption details
-              out-of-band.
+              The message to the receiver can use only <code>{'{{sender_name}}'}</code>,{' '}
+              <code>{'{{amount}}'}</code>, and <code>{'{{locator_clause}}'}</code>. The 6-digit{' '}
+              <code>transferNumber</code>, <code>senderPhone</code>and the secret{' '}
+              <code>transferCode</code> cannot be put in it. The sender tells the receiver these.
             </p>
           </div>
         )}
@@ -918,7 +915,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   data-testid="email-template-subject-input"
                   type="text"
                   style={styles.input}
-                  placeholder="e.g. MonieNaija Funding Approved — Ref {{reference}}"
+                  placeholder="For example: Money added, reference {{reference}}"
                   value={subject}
                   onChange={(e) => {
                     hasUserEditedRef.current = true;
@@ -956,8 +953,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 style={styles.textarea}
                 placeholder={
                   channel === 'SMS'
-                    ? 'Enter concise SMS message using approved {{variables}} only (max 1000 characters)…'
-                    : 'Enter transactional email body using approved {{variables}} only (max 4000 characters)…'
+                    ? 'Type the SMS (at most 1000 letters)'
+                    : 'Type the email (at most 4000 letters)'
                 }
                 value={body}
                 onChange={(e) => {
@@ -1003,7 +1000,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               </label>
               <input
                 id={`template-summary-${channel}`}
-                aria-label="Change summary"
+                aria-label="Why"
                 data-testid="template-change-summary-input"
                 type="text"
                 style={styles.input}
@@ -1034,7 +1031,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 role="alert"
                 data-testid="template-submit-blocked-banner"
               >
-                <strong>Submission not confirmed</strong>
+                <strong>We could not confirm it</strong>
                 <p style={{ margin: '4px 0 0 0' }}>{submitBlockedMessage}</p>
               </div>
             )}
@@ -1222,7 +1219,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   style={styles.secondarySmallBtn}
                   onClick={() => setServerPreview(null)}
                 >
-                  Show Local Preview Only
+                  Show my example only
                 </button>
               </div>
             )}
@@ -1238,11 +1235,9 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 data-testid="local-custom-override-preview"
               >
                 <div style={styles.previewBadgeRow}>
-                  <span style={styles.previewSourceBadge}>
-                    Local Safe Preview (Your Custom Sample Overrides Preserved)
-                  </span>
+                  <span style={styles.previewSourceBadge}>Your example</span>
                   <span style={{ fontSize: 11, color: 'var(--mn-text-secondary, #52655f)' }}>
-                    {localSafePreview.characterCount} chars
+                    {localSafePreview.characterCount} letters
                   </span>
                 </div>
                 {channel === 'EMAIL' && (
@@ -1254,7 +1249,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   </div>
                 )}
                 <div style={styles.previewBodyBox} data-testid="local-custom-override-preview-body">
-                  {localSafePreview.renderedBody || '(empty message body)'}
+                  {localSafePreview.renderedBody || '(no words yet)'}
                 </div>
               </div>
             )}
@@ -1270,9 +1265,9 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                         : 'Example'}
                   </span>
                   <span style={{ fontSize: 11, color: 'var(--mn-text-secondary, #52655f)' }}>
-                    {displayedPreview.characterCount} chars
+                    {displayedPreview.characterCount} letters
                     {displayedPreview.estimatedSmsSegments !== null
-                      ? ` · ${displayedPreview.estimatedSmsSegments} SMS segment(s)`
+                      ? `· ${displayedPreview.estimatedSmsSegments} SMS`
                       : ''}
                   </span>
                 </div>
@@ -1347,7 +1342,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                             color: 'var(--mn-text-primary, #132b25)',
                           }}
                         >
-                          {(displayedPreview.renderedBody || '(empty message body)')
+                          {(displayedPreview.renderedBody || '(no words yet)')
                             .split(/\n{2,}/)
                             .map((paragraph, pIdx) => (
                               <p
@@ -1377,7 +1372,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   </div>
                 ) : (
                   <div style={styles.previewBodyBox} data-testid="rendered-preview-body">
-                    {displayedPreview.renderedBody || '(empty message body)'}
+                    {displayedPreview.renderedBody || '(no words yet)'}
                   </div>
                 )}
                 {displayedPreview.warnings.length > 0 && (
@@ -1399,7 +1394,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
         tabIndex={-1}
         className="mn-template-card"
         style={styles.card}
-        aria-label="Approved variable browser"
+        aria-label="Details you can add"
         data-testid="approved-variable-browser"
       >
         <h3 style={styles.sectionTitle}>Details you can add</h3>
@@ -1409,7 +1404,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           <div style={styles.emptyBox}>
             {isSecurityLocked
               ? 'This is a security message, so nothing in it can be changed.'
-              : 'No dynamic variables are registered for this event.'}
+              : 'This message has no customer details.'}
           </div>
         ) : (
           <div style={styles.variableList}>
@@ -1429,29 +1424,29 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                     color: 'var(--mn-text-primary, #132b25)',
                   }}
                 >
-                  {variable.description} · Sample: <strong>{variable.sampleValue}</strong>
+                  {variable.description} · Example: <strong>{variable.sampleValue}</strong>
                 </p>
                 <div style={styles.variableActions}>
                   <button
                     type="button"
                     data-testid={`insert-var-body-${variable.name}`}
-                    aria-label={`Insert ${variable.name} into body`}
+                    aria-label={`Add ${variable.name} to the message`}
                     disabled={!canEditFields || isSubmitting || Boolean(activatingTemplateId)}
                     style={canEditFields ? styles.secondarySmallBtn : styles.disabledSmallBtn}
                     onClick={() => insertTokenIntoField('body', variable)}
                   >
-                    + Insert into Body
+                    Add to the message
                   </button>
                   {channel === 'EMAIL' && (
                     <button
                       type="button"
                       data-testid={`insert-var-subject-${variable.name}`}
-                      aria-label={`Put ${variable.name} in the subject`}
+                      aria-label={`Add ${variable.name} to the subject`}
                       disabled={!canEditFields || isSubmitting || Boolean(activatingTemplateId)}
                       style={canEditFields ? styles.secondarySmallBtn : styles.disabledSmallBtn}
                       onClick={() => insertTokenIntoField('subject', variable)}
                     >
-                      + Put in the subject
+                      Add to the subject
                     </button>
                   )}
                 </div>
@@ -1533,7 +1528,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               'The wording could not be loaded.'
             ) : (
               <>
-                No saved {plainWords(channel)} versions saved yet for{' '}
+                No saved {plainWords(channel)} wording yet for{' '}
                 <code>{plainWords(selectedEventType)}</code>.
               </>
             )}
@@ -1551,13 +1546,13 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               <thead>
                 <tr>
                   <th style={styles.th}>Version</th>
-                  <th style={styles.th}>Origin</th>
+                  <th style={styles.th}>Made by</th>
                   <th style={styles.th}>Status</th>
                   {channel === 'EMAIL' && <th style={styles.th}>Subject</th>}
-                  <th style={styles.th}>Body Summary</th>
-                  <th style={styles.th}>Author</th>
+                  <th style={styles.th}>Words</th>
+                  <th style={styles.th}>Who</th>
                   <th style={styles.th}>Updated</th>
-                  <th style={styles.th}>Change Note</th>
+                  <th style={styles.th}>Why</th>
                   <th style={styles.th}>Actions</th>
                 </tr>
               </thead>
@@ -1587,7 +1582,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   return (
                     <tr key={ver.id}>
                       <td style={styles.td}>
-                        <strong>v{ver.version}</strong>
+                        <strong>Version {ver.version}</strong>
                       </td>
                       <td style={styles.td}>
                         {ver.sourceOrigin === 'CODE_BASELINE' ? (
@@ -1607,9 +1602,9 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                           }
                         >
                           {ver.sourceOrigin === 'CODE_BASELINE'
-                            ? 'REFERENCE · activation unconfirmed'
+                            ? 'Standard wording'
                             : !verifiedRegistry
-                              ? 'STATE UNCONFIRMED'
+                              ? 'NOT CONFIRMED'
                               : ver.isActive
                                 ? 'ACTIVE'
                                 : plainWords(ver.approvalStatus)}
@@ -1640,7 +1635,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                                 requestReplacement('history', ver, event.currentTarget)
                               }
                             >
-                              Load v{ver.version}
+                              Use version {ver.version}
                             </button>
                           )}
                           {activeVersionConfirmed &&
@@ -1703,7 +1698,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           >
             <div style={styles.labelRow}>
               <strong>
-                Comparing Active (v{activeVersion.version}) vs Selected (v{comparedVersion.version})
+                In use now (version{activeVersion.version}) and the one you picked (version
+                {comparedVersion.version})
               </strong>
               <button
                 type="button"
@@ -1714,12 +1710,12 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                   else document.getElementById(`template-history-${channel}`)?.focus();
                 }}
               >
-                Close Comparison
+                Close
               </button>
             </div>
             <div style={styles.compareGrid}>
               <div style={styles.compareCol}>
-                <div style={styles.compareHeader}>Active v{activeVersion.version}</div>
+                <div style={styles.compareHeader}>In use now, version{activeVersion.version}</div>
                 {channel === 'EMAIL' && (
                   <div style={{ fontSize: 12, marginBottom: 6 }}>
                     <strong>Subject:</strong> {activeVersion.subject || '—'}
@@ -1729,8 +1725,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               </div>
               <div style={styles.compareCol}>
                 <div style={styles.compareHeader}>
-                  Candidate v{comparedVersion.version} ({plainWords(comparedVersion.approvalStatus)}
-                  )
+                  The one you picked, version{comparedVersion.version} (
+                  {plainWords(comparedVersion.approvalStatus)})
                 </div>
                 {channel === 'EMAIL' && (
                   <div style={{ fontSize: 12, marginBottom: 6 }}>
