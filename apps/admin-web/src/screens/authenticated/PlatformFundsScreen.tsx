@@ -1,3 +1,6 @@
+import { PersonName } from '../../components/PersonName';
+import { lagosDateTime } from '../../utils/display-time';
+import { shortReference } from '../../utils/short-reference';
 import { NairaInput } from '../../components/NairaInput';
 import { plainWords } from '../../utils/plain-words';
 import { RecordNumber } from '../../components/RecordNumber';
@@ -8,7 +11,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PageHeader } from '../../design-system/primitives';
 import { WorkspaceFilterTabs } from '../../design-system/WorkspaceDrawer';
 import { useAuthStore } from '../../store/auth-store';
-import { formatFinancialAmount, formatMinorUnits } from '../../utils/financial-display';
+import { formatFinancialAmount } from '../../utils/financial-display';
 import { SettlementReportReconciliationPanel } from './SettlementReportReconciliationPanel';
 import {
   PlatformFundsApi,
@@ -44,12 +47,6 @@ const describeDetailFailure = (error: unknown): string => {
   return errorMessage(error);
 };
 
-/** Deterministic, locale-independent rendering of a server ISO timestamp (UTC). */
-const fmtUtc = (iso: string): string => {
-  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(iso);
-  return match ? `${match[1]} ${match[2]}:${match[3]} UTC` : iso;
-};
-
 const toLocalInput = (date: Date): string => {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -61,6 +58,40 @@ const signedFinancialAmount = (value: string, currency: string): string => {
   return value.startsWith('-') || value === '0' ? formatted : `+${formatted}`;
 };
 
+/** The lines of the comparison, in everyday words. */
+const LINE_WORDS: Record<string, [string, string]> = {
+  CUSTOMER_WALLETS: ['Customer wallets', 'Money that belongs to customers.'],
+  AGENT_FLOAT: ['Agent wallets', 'Money that belongs to agents, with commission already paid.'],
+  UNPAID_AGENT_COMMISSIONS: ['Commission we still owe', 'Earned by agents but not paid yet.'],
+  PLATFORM_EARNINGS_HELD: ['Our own earnings', 'Fees we earned, less commission.'],
+  OTHER_HELD: [
+    'Other money we hold',
+    'VAT, bank transfers still on their way and cash waiting to be collected.',
+  ],
+  SETTLEMENT_CLEARING: ['Money on its way', 'Sent or received, but not in the bank yet.'],
+  SECONDARY_SETTLEMENT_ASSETS: ['Money owed to us', 'It is not in the bank yet.'],
+  UNMAPPED: ['Accounts with no place yet', 'A new account we do not know where to put.'],
+  INSTITUTION_SUBLEDGER_NET_ZERO: ['Institutions’ own books', ''],
+  PLATFORM_BOOKS_NET_ZERO: ['Platform’s own books', ''],
+};
+/** Why a check cannot be signed off, and what to do about it. */
+const BLOCKER_WORDS: Record<string, string> = {
+  ACCOUNT_NOT_MAPPED: 'This account is new and has no place in the check. Tell your developer.',
+  PLATFORM_ACCOUNT_NOT_CLASSIFIED:
+    'This account is new and has no place in the check. Tell your developer.',
+  WALLET_OWNER_AMBIGUOUS:
+    'We do not know if this wallet belongs to a customer or an agent. Find out and correct it.',
+  INSTITUTION_SUBLEDGER_NOT_CONSERVED:
+    'An institution’s books do not add up. Run Money checks and find the wrong record.',
+  PLATFORM_BOOKS_NOT_CONSERVED:
+    'The platform’s books do not add up. Run Money checks and find the wrong record.',
+  CONSERVATION_GAP:
+    'The lines do not add up to the total. Run Money checks and find the wrong record.',
+  LEDGER_NOT_CONSERVED: 'Money in and money out are not the same. Run Money checks first.',
+};
+const accountWords = (code: string) =>
+  plainWords(code.replace(/^PAYMENT-|-NGN$/g, '').replace(/-/g, '_'));
+
 const StatusChip: React.FC<{ status: PlatformFundsStatus }> = ({ status }) => (
   <span className={`mn-platform-funds__chip mn-platform-funds__chip--${status.toLowerCase()}`}>
     {plainWords(status)}
@@ -69,27 +100,18 @@ const StatusChip: React.FC<{ status: PlatformFundsStatus }> = ({ status }) => (
 
 const ScopeChip: React.FC<{ scope: PlatformFundsScope }> = ({ scope }) => (
   <span className="mn-platform-funds__chip mn-platform-funds__chip--draft">
-    {scope === 'PLATFORM' ? 'PLATFORM BANK' : 'INSTITUTION'}
+    {scope === 'PLATFORM' ? 'MonieNaija’s bank' : 'Institution’s bank'}
   </span>
 );
 
 const BlockerList: React.FC<{ blockers: PlatformFundsBlocker[] }> = ({ blockers }) => (
   <div className="mn-platform-funds__blockers" role="alert">
-    <strong>You cannot sign this off until every account is set up.</strong>
+    <strong>This cannot be signed off yet.</strong>
     {blockers.map((blocker, index) => (
       <div className="mn-platform-funds__blocker-item" key={`${blocker.code}-${index}`}>
         <div>
-          <code>{plainWords(blocker.code)}</code>
-          {blocker.accountCode ? (
-            <>
-              {' '}
-              · account <code>{plainWords(blocker.accountCode)}</code>
-            </>
-          ) : null}
-        </div>
-        <div>{blocker.message}</div>
-        <div>
-          <strong>What Finance must do:</strong> {blocker.needed}
+          {blocker.accountCode ? <strong>{accountWords(blocker.accountCode)}: </strong> : null}
+          {BLOCKER_WORDS[blocker.code] ?? plainWords(blocker.code)}
         </div>
       </div>
     ))}
@@ -125,33 +147,22 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
         {[...bySubLine.entries()].map(([subLine, rows]) => (
           <div key={`${lineKey}-${subLine}`}>
             <div className="mn-platform-funds__tile-label" style={{ margin: '8px 0 4px' }}>
-              {subLine.replace(/_/g, ' ')}
+              {plainWords(subLine)}
             </div>
             <table className="mn-platform-funds__table">
               <thead>
                 <tr>
                   <th>Account</th>
                   <th>Balance in our records</th>
-                  <th className="num">Contribution</th>
-                  <th className="num">Lines</th>
+                  <th className="num">Counted here</th>
+                  <th className="num">Payments</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((account) => (
                   <tr key={account.accountId}>
-                    <td>
-                      <div>
-                        <code>{plainWords(account.code)}</code>
-                      </div>
-                      <div style={{ fontSize: 11, opacity: 0.8 }}>{account.name}</div>
-                    </td>
-                    <td>
-                      {formatFinancialAmount(account.balanceMinor, ccy)}
-                      <div style={{ fontSize: 11, opacity: 0.7 }}>
-                        D {account.debitMinor} / C {account.creditMinor} · {account.lineCount}{' '}
-                        {account.lineCount === 1 ? 'line' : 'lines'}
-                      </div>
-                    </td>
+                    <td>{shortReference(account.name)}</td>
+                    <td>{formatFinancialAmount(account.balanceMinor, ccy)}</td>
                     <td className="num">{formatFinancialAmount(account.contributionMinor, ccy)}</td>
                     <td className="num">{account.lineCount}</td>
                   </tr>
@@ -169,9 +180,9 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
       <table className="mn-platform-funds__table">
         <thead>
           <tr>
-            <th>Account</th>
+            <th>What it is</th>
             <th className="num">Accounts</th>
-            <th className="num">Contribution to expected bank</th>
+            <th className="num">Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -195,9 +206,11 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
                     }}
                   >
                     {open.has(line.key) ? '▾ ' : '▸ '}
-                    {line.label}
+                    {LINE_WORDS[line.key]?.[0] ?? line.label}
                   </button>
-                  <div style={{ fontSize: 11, opacity: 0.75, marginTop: 2 }}>{line.note}</div>
+                  <div style={{ fontSize: 11, opacity: 0.75, marginTop: 2 }}>
+                    {LINE_WORDS[line.key]?.[1] ?? line.note}
+                  </div>
                 </td>
                 <td className="num">{line.accounts.length}</td>
                 <td className="num">{formatFinancialAmount(line.contributionMinor, ccy)}</td>
@@ -211,12 +224,13 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
           ))}
           <tr>
             <td>
-              <strong>{breakdown.controlLine.label}</strong>
+              <strong>
+                {LINE_WORDS[breakdown.controlLine.key]?.[0] ?? breakdown.controlLine.label}
+              </strong>
               <div style={{ fontSize: 11, opacity: 0.75 }}>
-                {breakdown.controlLine.accountCount} account(s) ·{' '}
                 {breakdown.controlLine.ok
-                  ? 'nets to zero — books conserved'
-                  : 'NON-ZERO — books broken'}
+                  ? 'They add up, so nothing is counted here.'
+                  : 'They do not add up.'}
               </div>
             </td>
             <td className="num">{breakdown.controlLine.accountCount}</td>
@@ -224,7 +238,7 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
           </tr>
           <tr>
             <td>
-              <strong>Breakdown total (Σ every bucket)</strong>
+              <strong>Total of the lines above</strong>
             </td>
             <td className="num" />
             <td className="num">
@@ -233,12 +247,7 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
           </tr>
           <tr>
             <td>
-              <strong>What our records say (settlement account)</strong>
-              <div style={{ fontSize: 11, opacity: 0.75 }}>
-                {plainWords(breakdown.settlementAccount.code)} · debits{' '}
-                {breakdown.settlementAccount.debitMinor} − credits{' '}
-                {breakdown.settlementAccount.creditMinor}
-              </div>
+              <strong>What our bank account record says</strong>
             </td>
             <td className="num" />
             <td className="num">
@@ -249,7 +258,7 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
           </tr>
           <tr>
             <td>
-              <strong>Conservation gap (breakdown − expected)</strong>
+              <strong>Difference between the two</strong>
             </td>
             <td className="num" />
             <td className="num" style={{ color: gapOk ? undefined : '#b3261e', fontWeight: 700 }}>
@@ -260,33 +269,14 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
       </table>
       <div style={{ fontSize: 11, marginTop: 10, opacity: 0.85, lineHeight: 1.5 }}>
         <div>
-          Payment records counted, up to the date: {breakdown.journalEvidence.journalsConsidered} ·
-          lines: {breakdown.journalEvidence.linesConsidered} · last payment:{' '}
+          {breakdown.journalEvidence.journalsConsidered} records counted.
           {breakdown.journalEvidence.maxPostedAt
-            ? fmtUtc(breakdown.journalEvidence.maxPostedAt)
-            : '—'}
+            ? ` The last one was on ${lagosDateTime(breakdown.journalEvidence.maxPostedAt)}.`
+            : ''}{' '}
+          {breakdown.journalEvidence.conserved
+            ? 'Money in and money out are the same.'
+            : 'Money in and money out are not the same. Look into this first.'}
         </div>
-        <div>
-          Money in = money out:{' '}
-          <strong>
-            {breakdown.journalEvidence.conserved
-              ? `YES (${breakdown.journalEvidence.totalDebitsMinor} in)`
-              : 'NO — the books do not balance; escalate before sign-off'}
-          </strong>
-        </div>
-        <div>
-          Evidence hash (sha256):{' '}
-          <span className="mn-platform-funds__mono">
-            {<RecordNumber value={breakdown.evidenceHash} />}
-          </span>
-        </div>
-        {breakdown.notes.length > 0 ? (
-          <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
-            {breakdown.notes.map((note, index) => (
-              <li key={index}>{note}</li>
-            ))}
-          </ul>
-        ) : null}
       </div>
     </div>
   );
@@ -524,7 +514,8 @@ export const PlatformFundsScreen: React.FC<{
       const ledgerCutoff = new Date(createForm.ledgerCutoff);
       const bankCutoff = new Date(createForm.bankCutoff);
       if (Number.isNaN(ledgerCutoff.getTime())) throw new Error('That date is not correct');
-      if (Number.isNaN(bankCutoff.getTime())) throw new Error('Bank cutoff is not a valid date');
+      if (Number.isNaN(bankCutoff.getTime()))
+        throw new Error('Statement goes up to is not a valid date');
       const response = await PlatformFundsApi.create({
         settlementAccountId: createForm.settlementAccountId,
         ledgerCutoff: ledgerCutoff.toISOString(),
@@ -625,7 +616,8 @@ export const PlatformFundsScreen: React.FC<{
         const ledgerCutoff = new Date(editLedgerCutoff);
         const bankCutoff = new Date(editBankCutoff);
         if (Number.isNaN(ledgerCutoff.getTime())) throw new Error('That date is not correct');
-        if (Number.isNaN(bankCutoff.getTime())) throw new Error('Bank cutoff is not a valid date');
+        if (Number.isNaN(bankCutoff.getTime()))
+          throw new Error('Statement goes up to is not a valid date');
         return PlatformFundsApi.update(detail.id, {
           ledgerCutoff: ledgerCutoff.toISOString(),
           bankCutoff: bankCutoff.toISOString(),
@@ -771,7 +763,7 @@ export const PlatformFundsScreen: React.FC<{
             }}
           >
             <strong>
-              <code>{plainWords(item.settlementAccountCode)}</code>
+              <strong>{item.settlementAccountName ?? accountWords(item.settlementAccountCode)}</strong>
             </strong>
             <StatusChip status={item.status} />
           </div>
@@ -790,7 +782,7 @@ export const PlatformFundsScreen: React.FC<{
               Difference{' '}
               <strong>{signedFinancialAmount(item.differenceMinor, item.currency)}</strong>
             </span>
-            <span>{fmtUtc(item.createdAt)}</span>
+            <span>{lagosDateTime(item.createdAt)}</span>
           </div>
         </button>
       ))}
@@ -951,7 +943,7 @@ export const PlatformFundsScreen: React.FC<{
               label="Should be"
               value={preview.settlementAccount.expectedMinor}
               currency={preview.currency}
-              sub={`As of ${fmtUtc(preview.ledgerCutoff)} · ${preview.accountingUnit}`}
+              sub={`As of ${lagosDateTime(preview.ledgerCutoff)} · ${preview.accountingUnit}`}
             />
             <MoneyTile
               label="Breakdown total"
@@ -998,23 +990,21 @@ export const PlatformFundsScreen: React.FC<{
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: 16 }}>
-            <code>{plainWords(detail.settlementAccountCode)}</code> — {detail.settlementAccountName}
-          </h2>
+          <h2 style={{ margin: 0, fontSize: 16 }}>{detail.settlementAccountName}</h2>
           <div style={{ fontSize: 12, opacity: 0.8, marginTop: 4 }}>
-            Statement <strong>{detail.statementReference}</strong> · recorded by {detail.createdBy}{' '}
-            · {fmtUtc(detail.createdAt)}
+            Statement <strong>{detail.statementReference}</strong> · recorded by{' '}
+            <PersonName id={detail.createdBy} /> · {lagosDateTime(detail.createdAt)}
           </div>
           <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <StatusChip status={detail.status} />
             <ScopeChip scope={detail.scope} />
             {detail.mappingComplete ? (
               <span className="mn-platform-funds__chip mn-platform-funds__chip--approved">
-                MAPPING COMPLETE
+                Ready to sign off
               </span>
             ) : (
               <span className="mn-platform-funds__chip mn-platform-funds__chip--rejected">
-                MAPPING BLOCKED
+                Cannot be signed off yet
               </span>
             )}
           </div>
@@ -1029,30 +1019,20 @@ export const PlatformFundsScreen: React.FC<{
           label="Should be"
           value={detail.expectedMinor}
           currency={detail.currency}
-          sub={
-            <>
-              As of cutoff {fmtUtc(detail.ledgerCutoff)} · {detail.currency} ·{' '}
-              {detail.accountingUnit}
-            </>
-          }
+          sub={<>From our records, up to {lagosDateTime(detail.ledgerCutoff)}</>}
         />
         <MoneyTile
-          label="Bank (staff-entered)"
+          label="In the bank"
           value={detail.bankBalanceMinor}
           currency={detail.currency}
-          sub={
-            <>
-              Statement {detail.statementReference} · cutoff {fmtUtc(detail.bankCutoff)} · typed by
-              staff, not read from the bank
-            </>
-          }
+          sub={<>Typed by staff, up to {lagosDateTime(detail.bankCutoff)}</>}
         />
         <MoneyTile
           label="Difference"
           value={detail.differenceMinor}
           currency={detail.currency}
           signed
-          sub="Bank − expected. Positive: bank holds more than the ledger expects."
+          sub="A plus means the bank has more than our records."
         />
         <MoneyTile
           label="Unexplained difference"
@@ -1060,23 +1040,27 @@ export const PlatformFundsScreen: React.FC<{
           currency={detail.currency}
           signed
           alert={detail.unexplainedMinor !== '0'}
-          sub={`After ${detail.timingTotalMinor === '0' ? 'no' : formatFinancialAmount(detail.timingTotalMinor, detail.currency)} of recorded timing items.`}
+          sub={
+            detail.timingTotalMinor === '0'
+              ? 'Nothing explained yet.'
+              : `After explaining ${formatFinancialAmount(detail.timingTotalMinor, detail.currency)}.`
+          }
         />
       </div>
 
       {!detail.breakdown.mappingComplete ? <BlockerList blockers={detail.blockers} /> : null}
 
-      <h3 style={{ fontSize: 14, marginBottom: 4 }}>Where the expected balance comes from</h3>
+      <h3 style={{ fontSize: 14, marginBottom: 4 }}>What makes up our figure</h3>
       <BreakdownTable breakdown={detail.breakdown} />
 
-      <h3 style={{ fontSize: 14, margin: '16px 0 4px' }}>Timing items (recorded by Finance)</h3>
+      <h3 style={{ fontSize: 14, margin: '16px 0 4px' }}>Explain the difference</h3>
       <p style={{ fontSize: 12, marginTop: 0, opacity: 0.85 }}>
         Use a plus amount when the bank has MORE than our records (money on its way in). Use a minus
         amount when it has LESS (charges we have not recorded). Whatever is left unexplained stays
         on show.
       </p>
       {detail.timingItems.length === 0 ? (
-        <p style={{ fontSize: 13, opacity: 0.8 }}>No timing items recorded.</p>
+        <p style={{ fontSize: 13, opacity: 0.8 }}>Nothing explained yet.</p>
       ) : (
         <table className="mn-platform-funds__table">
           <thead>
@@ -1119,7 +1103,7 @@ export const PlatformFundsScreen: React.FC<{
       {isDraft ? (
         <div style={{ marginTop: 10 }}>
           <div className="mn-platform-funds__tile-label" style={{ marginBottom: 6 }}>
-            Record a timing item
+            Add an explanation
           </div>
           <div
             style={{
@@ -1172,12 +1156,12 @@ export const PlatformFundsScreen: React.FC<{
             }
             onClick={() => void addTiming()}
           >
-            {busyAction === 'add-timing' ? 'Recording…' : 'Record timing item'}
+            {busyAction === 'add-timing' ? 'Saving…' : 'Add'}
           </button>
         </div>
       ) : null}
 
-      <h3 style={{ fontSize: 14, margin: '16px 0 4px' }}>Verified bank evidence</h3>
+      <h3 style={{ fontSize: 14, margin: '16px 0 4px' }}>The bank statement</h3>
       {isDraft ? (
         <div>
           <div
@@ -1255,20 +1239,17 @@ export const PlatformFundsScreen: React.FC<{
             <dd style={{ margin: 0 }}>{detail.statementReference}</dd>
           </div>
           <div>
-            <dt className="mn-platform-funds__tile-label">Bank cutoff</dt>
-            <dd style={{ margin: 0 }}>{fmtUtc(detail.bankCutoff)}</dd>
+            <dt className="mn-platform-funds__tile-label">Statement goes up to</dt>
+            <dd style={{ margin: 0 }}>{lagosDateTime(detail.bankCutoff)}</dd>
           </div>
           <div>
             <dt className="mn-platform-funds__tile-label">Up to</dt>
-            <dd style={{ margin: 0 }}>{fmtUtc(detail.ledgerCutoff)}</dd>
+            <dd style={{ margin: 0 }}>{lagosDateTime(detail.ledgerCutoff)}</dd>
           </div>
           <div>
-            <dt className="mn-platform-funds__tile-label">Verified balance</dt>
+            <dt className="mn-platform-funds__tile-label">Bank balance</dt>
             <dd style={{ margin: 0 }}>
-              {formatFinancialAmount(detail.bankBalanceMinor, detail.currency)}{' '}
-              <span style={{ opacity: 0.7 }}>
-                ({formatMinorUnits(detail.bankBalanceMinor, detail.currency)})
-              </span>
+              {formatFinancialAmount(detail.bankBalanceMinor, detail.currency)}
             </dd>
           </div>
         </dl>
@@ -1278,23 +1259,16 @@ export const PlatformFundsScreen: React.FC<{
       {detail.status === 'DRAFT' ? (
         <div>
           <p style={{ fontSize: 12, marginTop: 0 }}>
-            A <strong>A finance preparer</strong> submits; an independent{' '}
-            <strong>finance controller</strong> decides. You cannot approve your own. Nothing here
-            moves money.
+            A finance controller has to approve it. You cannot approve your own. Nothing here moves
+            money.
           </p>
-          {detail.blockingReasons.length > 0 ? (
-            <ul style={{ fontSize: 12, color: '#b3261e' }}>
-              {detail.blockingReasons.map((reason, index) => (
-                <li key={index}>{reason}</li>
-              ))}
-            </ul>
-          ) : null}
+
           <div className="mn-platform-funds__form-row">
             <label htmlFor="pf-submit-reason">Note for the approver</label>
             <input
               id="pf-submit-reason"
               className="mn-platform-funds__input"
-              placeholder="e.g. Statement verified against branch zero-balance certificate"
+              placeholder="For example, checked against the bank statement"
               value={submitReason}
               onChange={(event) => setSubmitReason(event.target.value)}
             />
@@ -1307,7 +1281,7 @@ export const PlatformFundsScreen: React.FC<{
             }
             onClick={() => void submitForReview()}
           >
-            {busyAction === 'submit' ? 'Submitting…' : 'Submit for independent review'}
+            {busyAction === 'submit' ? 'Sending…' : 'Send for approval'}
           </button>
         </div>
       ) : null}
@@ -1315,13 +1289,13 @@ export const PlatformFundsScreen: React.FC<{
       {detail.status === 'SUBMITTED' ? (
         <div>
           <p style={{ fontSize: 12, marginTop: 0 }}>
-            Submitted by {detail.submittedBy} ·{' '}
-            {detail.submittedAt ? fmtUtc(detail.submittedAt) : ''}
+            Submitted by <PersonName id={detail.submittedBy} /> ·{' '}
+            {detail.submittedAt ? lagosDateTime(detail.submittedAt) : ''}
             {detail.approval ? (
               <>
                 {' '}
                 · approval <code>{plainWords(detail.approval.status)}</code> (expires{' '}
-                {fmtUtc(detail.approval.expiresAt)})
+                {lagosDateTime(detail.approval.expiresAt)})
               </>
             ) : null}
           </p>
@@ -1332,12 +1306,12 @@ export const PlatformFundsScreen: React.FC<{
           ) : canReviewRole ? (
             <div>
               <div className="mn-platform-funds__form-row">
-                <label htmlFor="pf-review-reason">Decision note (recorded verbatim)</label>
+                <label htmlFor="pf-review-reason">Your comment</label>
                 <textarea
                   id="pf-review-reason"
                   className="mn-platform-funds__textarea"
                   style={{ minHeight: 60 }}
-                  placeholder="What you verified: statement reference, cutoff, mapping, unexplained difference…"
+                  placeholder="What you checked"
                   value={reviewReason}
                   onChange={(event) => setReviewReason(event.target.value)}
                 />
@@ -1351,7 +1325,7 @@ export const PlatformFundsScreen: React.FC<{
                   }
                   onClick={() => void decide('APPROVE')}
                 >
-                  {busyAction === 'approve' ? 'Recording decision…' : 'Approve — sign off'}
+                  {busyAction === 'approve' ? 'Saving…' : 'Approve'}
                 </button>
                 <button
                   type="button"
@@ -1361,7 +1335,7 @@ export const PlatformFundsScreen: React.FC<{
                   }
                   onClick={() => void decide('REJECT')}
                 >
-                  {busyAction === 'reject' ? 'Recording decision…' : 'Reject'}
+                  {busyAction === 'reject' ? 'Saving…' : 'Refuse'}
                 </button>
               </div>
             </div>
@@ -1378,10 +1352,11 @@ export const PlatformFundsScreen: React.FC<{
           className={`mn-platform-funds__decision mn-platform-funds__decision--${detail.status.toLowerCase()}`}
           role="status"
         >
-          <strong>{detail.status === 'APPROVED' ? 'Signed off' : 'Rejected'}</strong> by{' '}
-          {detail.reviewedBy} · {detail.reviewedAt ? fmtUtc(detail.reviewedAt) : ''}
+          <strong>{detail.status === 'APPROVED' ? 'Signed off' : 'Refused'}</strong> by{' '}
+          <PersonName id={detail.reviewedBy} /> ·{' '}
+          {detail.reviewedAt ? lagosDateTime(detail.reviewedAt) : ''}
           {detail.decisionReason ? (
-            <div style={{ marginTop: 6 }}>Decision note: {detail.decisionReason}</div>
+            <div style={{ marginTop: 6 }}>Comment: {detail.decisionReason}</div>
           ) : null}
           <div style={{ fontSize: 11, opacity: 0.8, marginTop: 6 }}>
             This has been decided and cannot be changed.
@@ -1396,11 +1371,11 @@ export const PlatformFundsScreen: React.FC<{
           onClick={toggleSnapshots}
           aria-expanded={showSnapshots}
         >
-          {showSnapshots ? 'Hide' : 'Show'} evidence snapshots ({detail.snapshotCount})
+          {showSnapshots ? 'Hide' : 'Show'} saved copies ({detail.snapshotCount})
         </button>
         {showSnapshots ? (
           <div style={{ marginTop: 8 }}>
-            {snapshotsLoading ? <p style={{ fontSize: 13 }}>Loading snapshots…</p> : null}
+            {snapshotsLoading ? <p style={{ fontSize: 13 }}>Loading…</p> : null}
             {snapshotsError ? (
               <div className="mn-platform-funds__error">{snapshotsError}</div>
             ) : null}
@@ -1408,21 +1383,21 @@ export const PlatformFundsScreen: React.FC<{
               <table className="mn-platform-funds__table">
                 <thead>
                   <tr>
-                    <th>v</th>
+                    <th>Version</th>
                     <th>Reason</th>
                     <th>Created</th>
-                    <th>Evidence hash</th>
+                    <th>Check code</th>
                   </tr>
                 </thead>
                 <tbody>
                   {snapshots.map((snapshot) => (
                     <tr key={snapshot.id}>
                       <td>{snapshot.version}</td>
-                      <td>{snapshot.reason}</td>
-                      <td>{fmtUtc(snapshot.createdAt)}</td>
+                      <td>{plainWords(snapshot.reason)}</td>
+                      <td>{lagosDateTime(snapshot.createdAt)}</td>
                       <td>
                         <span className="mn-platform-funds__mono">
-                          {snapshot.evidenceHash.slice(0, 24)}…
+                          {snapshot.evidenceHash.slice(0, 8).toUpperCase()}
                         </span>
                       </td>
                     </tr>
@@ -1432,11 +1407,6 @@ export const PlatformFundsScreen: React.FC<{
             ) : null}
           </div>
         ) : null}
-      </div>
-
-      <div className="mn-platform-funds__mono" style={{ marginTop: 12, opacity: 0.7 }}>
-        comparison {<RecordNumber value={detail.id} />} · evidence{' '}
-        {detail.breakdown.evidenceHash.slice(0, 32)}…
       </div>
     </section>
   ) : (

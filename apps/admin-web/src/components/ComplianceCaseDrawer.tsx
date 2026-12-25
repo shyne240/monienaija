@@ -1,3 +1,4 @@
+import { PersonName } from './PersonName';
 import { plainWords } from '../utils/plain-words';
 import { RecordNumber } from './RecordNumber';
 import React, { useEffect, useRef, useState } from 'react';
@@ -451,7 +452,9 @@ export function ComplianceCaseDrawer({
             </div>
             <div>
               <dt>Assigned to</dt>
-              <dd>{activeRecord.assignedTo || 'Unassigned'}</dd>
+              <dd>
+                <PersonName id={activeRecord.assignedTo} none="Nobody yet" />
+              </dd>
             </div>
             <div>
               <dt>Resolution</dt>
@@ -725,7 +728,7 @@ export function ComplianceCaseDrawer({
                         <code>{plainWords(ev.documentType)}</code> · Ref:{' '}
                         <code>{ev.reference}</code>
                         <div style={metaStyle}>
-                          Uploaded by {ev.uploadedBy} · {fmtDate(ev.createdAt)}
+                          Uploaded by <PersonName id={ev.uploadedBy} /> · {fmtDate(ev.createdAt)}
                         </div>
                       </li>
                     ))}
@@ -755,7 +758,7 @@ export function ComplianceCaseDrawer({
                       <li key={cm.id} style={itemStyle}>
                         <div>{cm.comment}</div>
                         <div style={metaStyle}>
-                          {cm.actor} · {fmtDate(cm.createdAt)}
+                          <PersonName id={cm.actor} /> · {fmtDate(cm.createdAt)}
                         </div>
                       </li>
                     ))}
@@ -783,7 +786,8 @@ export function ComplianceCaseDrawer({
                   <ul style={listStyle}>
                     {assignments.map((asgn) => (
                       <li key={asgn.id} style={itemStyle}>
-                        Assigned to <code>{asgn.assignedTo}</code> by <code>{asgn.assignedBy}</code>
+                        Assigned to <PersonName id={asgn.assignedTo} /> by{' '}
+                        <PersonName id={asgn.assignedBy} />
                         <div style={metaStyle}>{fmtDate(asgn.createdAt)}</div>
                       </li>
                     ))}
@@ -811,7 +815,7 @@ export function ComplianceCaseDrawer({
                           ? ` (${h.fromStatus ?? '—'} → ${h.toStatus ?? '—'})`
                           : ''}
                         <div style={metaStyle}>
-                          Actor: <code>{h.actor}</code> · {fmtDate(h.createdAt)}
+                          By <PersonName id={h.actor} /> · {fmtDate(h.createdAt)}
                         </div>
                       </li>
                     ))}

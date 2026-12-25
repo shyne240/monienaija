@@ -1,3 +1,4 @@
+import { PersonName } from '../../components/PersonName';
 import { plainWords } from '../../utils/plain-words';
 import { RecordNumber } from '../../components/RecordNumber';
 import './settlement-reconciliation.css';
@@ -1497,10 +1498,11 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   <div className="mn-sr__banner" style={{ marginBottom: 12 }}>
                     <strong>Request ({plainWords(selectedTx.reviewState)}):</strong>{' '}
                     <code>{plainWords(selectedTx.proposedDecision)}</code> by{' '}
-                    <code>{selectedTx.proposedBy}</code> — {selectedTx.proposedNote}
+                    <PersonName id={selectedTx.proposedBy} /> — {selectedTx.proposedNote}
                     {selectedTx.reviewedBy ? (
                       <span>
-                        Reviewed by <code>{selectedTx.reviewedBy}</code>: {selectedTx.reviewNote}
+                        Reviewed by <PersonName id={selectedTx.reviewedBy} />:{' '}
+                        {selectedTx.reviewNote}
                       </span>
                     ) : null}
                   </div>
@@ -1828,10 +1830,10 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   <div className="mn-sr__banner" style={{ marginBottom: 12 }}>
                     <strong>Request ({plainWords(selectedBatch.reviewState)}):</strong>{' '}
                     <code>{plainWords(selectedBatch.proposedDecision)}</code> by{' '}
-                    <code>{selectedBatch.proposedBy}</code> — {selectedBatch.proposedNote}
+                    <PersonName id={selectedBatch.proposedBy} /> — {selectedBatch.proposedNote}
                     {selectedBatch.reviewedBy ? (
                       <span>
-                        Reviewed by <code>{selectedBatch.reviewedBy}</code>:{' '}
+                        Reviewed by <PersonName id={selectedBatch.reviewedBy} />:{' '}
                         {selectedBatch.reviewNote}
                       </span>
                     ) : null}

@@ -1,3 +1,4 @@
+import { PersonName } from '../../components/PersonName';
 import { ApprovedRequestPicker } from '../../components/ApprovedRequestPicker';
 import { RecordPicker } from '../../components/RecordPicker';
 import { formatFinancialAmount } from '../../utils/financial-display';
@@ -793,7 +794,9 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
               <tbody>
                 {(assignments.data ?? []).map((row) => (
                   <tr key={row.id}>
-                    <td className="mn-inst__mono">{shortId(row.principalId)}</td>
+                    <td>
+                      <PersonName id={row.principalId} />
+                    </td>
                     <td>
                       <StatusBadge tone={row.status === 'ACTIVE' ? 'success' : 'neutral'}>
                         {plainWords(row.status)}
@@ -1968,7 +1971,9 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                       <span className="mn-inst__secondary">{row.evidenceReference}</span>
                     </td>
                     <td className="mn-inst__mono">{formatTimestamp(row.executedAt)}</td>
-                    <td className="mn-inst__mono">{shortId(row.executedBy)}</td>
+                    <td>
+                      <PersonName id={row.executedBy} />
+                    </td>
                     <td className="mn-inst__mono">{shortId(row.approvalId)}</td>
                   </tr>
                 ))}

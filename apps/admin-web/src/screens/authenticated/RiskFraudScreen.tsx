@@ -1,3 +1,4 @@
+import { PersonName } from '../../components/PersonName';
 import { plainWords } from '../../utils/plain-words';
 import './operational-surfaces.css';
 import React, { useState, useEffect, useRef } from 'react';
@@ -754,7 +755,9 @@ const FraudWorkspace: React.FC<
                           </span>
                         </td>
                         <td>{plainWords(item.severity)}</td>
-                        <td>{item.assignedTo || 'Unassigned'}</td>
+                        <td>
+                          <PersonName id={item.assignedTo} none="Nobody yet" />
+                        </td>
                         <td>{fmtShortDate(item.openedAt)}</td>
                         <td>
                           <button

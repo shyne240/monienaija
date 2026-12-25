@@ -1,3 +1,4 @@
+import { PersonName } from '../../components/PersonName';
 import { formatFinancialAmount } from '../../utils/financial-display';
 import { plainWords } from '../../utils/plain-words';
 import { shortReference } from '../../utils/short-reference';
@@ -610,7 +611,7 @@ function AgentFundingWorkspace({
 
     if (
       !window.confirm(
-        `${action === 'reject' ? 'Refuse' : 'Approve'} request ${shortReference(selected.id)}: ${plainWords(selected.direction)} ${formatFinancialAmount(selected.amountMinor, selected.currency)} for agent ${shortReference(selected.agentId)}? Asked by ${shortReference(selected.requesterPrincipalId)}. Reason: ${selected.reason}${action === 'reject' ? `. Why you refuse: ${rejectionReason.trim()}` : ''}`,
+        `${action === 'reject' ? 'Refuse' : 'Approve'} request ${shortReference(selected.id)}: ${plainWords(selected.direction)} ${formatFinancialAmount(selected.amountMinor, selected.currency)} for agent ${shortReference(selected.agentId)}? Reason: ${selected.reason}${action === 'reject' ? `. Why you refuse: ${rejectionReason.trim()}` : ''}`,
       )
     )
       return;
@@ -1169,7 +1170,7 @@ function AgentFundingWorkspace({
             {plainWords(selected.direction)}{' '}
             {formatFinancialAmount(selected.amountMinor, selected.currency)} for agent{' '}
             {<RecordNumber value={selected.agentId} />}. Asked by:{' '}
-            {<RecordNumber value={selected.requesterPrincipalId} />}
+            <PersonName id={selected.requesterPrincipalId} />
           </p>
           <p>Business reason: {selected.reason}</p>
           {handoffToken && ['REQUESTED', 'APPROVED'].includes(selected.approvalStatus) && (

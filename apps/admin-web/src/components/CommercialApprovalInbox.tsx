@@ -1,3 +1,4 @@
+import { PersonName } from './PersonName';
 import { plainWords } from '../utils/plain-words';
 import { shortReference } from '../utils/short-reference';
 import { RecordNumber } from './RecordNumber';
@@ -886,7 +887,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                       <div style={{ fontSize: '12px', opacity: 0.78 }}>
                         {item.approvedBy && (
                           <>
-                            Decided by <code>{item.approvedBy}</code>{' '}
+                            Decided by <PersonName id={item.approvedBy} />{' '}
                           </>
                         )}
                         {item.approvedAt && <>· Approved {lagosDateTime(item.approvedAt)} </>}

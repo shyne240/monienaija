@@ -1,3 +1,4 @@
+import { PersonName } from '../../components/PersonName';
 import { RecordNumber } from '../../components/RecordNumber';
 import './agent-funding-detail.css';
 import React from 'react';
@@ -262,7 +263,7 @@ export function AgentFundingDetail({
                 'not verified'
               )}
             </code>{' '}
-            · prepared by {shortPrincipal(request.requesterPrincipalId)} ·{' '}
+            · prepared by <PersonName id={request.requesterPrincipalId} /> ·{' '}
             {formatTimestamp(request.createdAt)}
           </p>
         </div>

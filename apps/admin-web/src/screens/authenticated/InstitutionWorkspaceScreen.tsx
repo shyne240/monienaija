@@ -1,3 +1,4 @@
+import { PersonName } from '../../components/PersonName';
 import { CodeSelect } from '../../components/CodeSelect';
 import { activityPerson, activityWords } from '../../utils/activity-words';
 import { shortReference } from '../../utils/short-reference';
@@ -801,7 +802,9 @@ const LifecycleTab: React.FC<{
                             {item.awaitingChecker ? 'Waiting for approval' : 'Approved'}
                           </StatusBadge>
                         </td>
-                        <td className="mn-inst__mono">{shortId(item.requesterPrincipalId)}</td>
+                        <td>
+                          <PersonName id={item.requesterPrincipalId} />
+                        </td>
                         <td className="mn-inst__reason">{item.reason}</td>
                         <td className="mn-inst__mono">{formatTimestamp(item.requestedAt)}</td>
                         <td className="mn-inst__mono">{formatTimestamp(item.expiresAt)}</td>

@@ -1,3 +1,4 @@
+import { PersonName } from '../PersonName';
 import { RecordNumber } from '../RecordNumber';
 import React, { useState } from 'react';
 import { plainWords } from '../../utils/plain-words';
@@ -700,7 +701,9 @@ export const AuditTrailWidget: React.FC<{
                   <td style={styles.td}>{formatDate(row.occurredAt)}</td>
                   <td style={styles.td}>{plainWords(row.entityType)}</td>
                   <td style={styles.td}>{plainWords(row.action)}</td>
-                  <td style={styles.td}>{row.actor}</td>
+                  <td style={styles.td}>
+                    <PersonName id={row.actor} />
+                  </td>
                   {onOpenRecord ? (
                     <td style={styles.td}>
                       <button

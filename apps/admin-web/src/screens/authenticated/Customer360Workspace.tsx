@@ -1,3 +1,4 @@
+import { PersonName } from '../../components/PersonName';
 import { RecordNumber } from '../../components/RecordNumber';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -1641,7 +1642,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             </div>
             <div>
               <dt>Actor</dt>
-              <dd>{recordedChange.actor}</dd>
+              <dd>
+                <PersonName id={recordedChange.actor} />
+              </dd>
             </div>
           </dl>
           <div className="cm-actions-row">

@@ -1,3 +1,4 @@
+import { PersonName } from '../../components/PersonName';
 import { shortReference } from '../../utils/short-reference';
 import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
@@ -3632,7 +3633,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             · {lagosDateTime(entry.occurredAt)}
                           </span>
                           <span>
-                            {entry.reason ?? 'No reason recorded'} · {entry.actor}
+                            {entry.reason ?? 'No reason recorded'} · <PersonName id={entry.actor} />
                           </span>
                         </li>
                       ))}

@@ -1,3 +1,4 @@
+import { PersonName } from './PersonName';
 import { shortReference } from '../utils/short-reference';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './notification-workspaces.css';
@@ -1617,7 +1618,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                       {channel === 'EMAIL' && <td style={styles.td}>{ver.subject || '—'}</td>}
                       <td style={{ ...styles.td, maxWidth: 280 }}>{ver.body}</td>
                       <td style={styles.td}>
-                        <code>{ver.createdBy || '—'}</code>
+                        <PersonName id={ver.createdBy} />
                       </td>
                       <td style={styles.td}>
                         {ver.updatedAt ? lagosDateTime(ver.updatedAt) : '—'}

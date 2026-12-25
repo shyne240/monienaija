@@ -23,8 +23,9 @@ const money = (minor: string | null | undefined) =>
 
 /** Server finding codes, said as something a person can act on. */
 const FINDINGS: Record<string, string> = {
-  LIMIT_PROFILE_MISSING: 'No limits are set for them, so the payment would be refused.',
-  LIMIT_RULE_MISSING: 'Their limits do not cover this service, so the payment would be refused.',
+  PREVIEW_KYC_INELIGIBLE: 'They have not finished KYC, so the payment would be refused.',
+  LIMIT_PROFILE_MISSING: 'No limits are set for them.',
+  LIMIT_RULE_MISSING: 'Their limits do not cover this service.',
   TIER_ENFORCEMENT_INACTIVE: 'Limits by KYC level are switched off, so they were not used.',
   TIER_POLICY_UNAVAILABLE: 'The limits for their KYC level could not be read.',
   TIER_POLICY_EXPLICIT_NON_APPLICABILITY: 'Their KYC level has no limit of its own here.',
@@ -143,7 +144,12 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
       </div>
     );
   const answer = result?.limits.status === 'RESTRICTED' ? null : result?.limits.decision;
-  const said = answer ? verdict(answer) : null;
+  const blocked = result?.explanation.find((item) => item.code === 'PREVIEW_KYC_INELIGIBLE');
+  const said = blocked
+    ? { tone: 'danger' as const, title: 'Refused', detail: FINDINGS.PREVIEW_KYC_INELIGIBLE! }
+    : answer
+      ? verdict(answer)
+      : null;
   const problems = result ? findings(result) : [];
   return (
     <section className="commercial-preview" aria-labelledby="commercial-preview-heading">
