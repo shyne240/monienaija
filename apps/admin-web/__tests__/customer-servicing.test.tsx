@@ -74,7 +74,7 @@ describe('Batch 1 customer directory', () => {
     // to expand it and then the nav item specifically. Using the bare name matched two buttons.
     fireEvent.click(view.getByTestId('section-servicing'));
     fireEvent.click(view.getByTestId('nav-customers'));
-    await view.findByRole('heading', { name: 'Customer directory' });
+    await view.findByRole('heading', { name: "All customers" });
     const row = await view.findByRole('row', { name: /Synthetic Directory Alpha/ });
     expect(within(row).getByText('mn-••••5678')).toBeTruthy();
     expect(within(row).getByText('+234*****4321')).toBeTruthy();

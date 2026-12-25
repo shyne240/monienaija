@@ -57,7 +57,7 @@ test('invalid monetary data is unavailable rather than rendered as a receipt', a
     totalPages: 1,
   });
   render(<CashToCashOperationsScreen />);
-  expect(await screen.findByText(/invalid or mismatched response/)).toBeTruthy();
+  expect(await screen.findByText(/The transfers could not be read\./i)).toBeTruthy();
   expect(screen.queryByRole('button', { name: "See details" })).toBeNull();
 });
 test('unrecognized expiry status is explicitly unconfirmed', async () => {
@@ -141,7 +141,7 @@ test('response that does not match applied filters is unavailable rather than a 
   fireEvent.click(screen.getByRole('button', { name: 'Claimed' }));
   expect(screen.getByText('Applied: All transfers')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  expect(await screen.findByText(/invalid or mismatched response/)).toBeTruthy();
+  expect(await screen.findByText(/The transfers could not be read\./i)).toBeTruthy();
   expect(screen.getByText('Applied: status: CLAIMED')).toBeTruthy();
   expect(screen.queryByRole('button', { name: "See details" })).toBeNull();
 });

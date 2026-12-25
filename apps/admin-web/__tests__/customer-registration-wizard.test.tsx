@@ -274,7 +274,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
-    expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
+    expect(await view.findByText(/We could not confirm it\. Look for the customer before you try again\./i)).toBeTruthy();
     expect(ApiClient.post).toHaveBeenCalledTimes(1);
     expect(callback).not.toHaveBeenCalled();
   });
@@ -298,7 +298,7 @@ describe('CustomerRegistrationWizard', () => {
     await view.findByText(/customer or profile outcome is unconfirmed or conflicted/);
     fireEvent.submit(form);
     expect(ApiClient.post).toHaveBeenCalledTimes(1);
-    expect(view.getByText(/customer identifier was not confirmed/)).toBeTruthy();
+    expect(view.getByText(/We could not confirm the customer\. Search for them before you register them again\./i)).toBeTruthy();
     expect(onGuardChange).toHaveBeenLastCalledWith(true, false);
     fireEvent.click(view.getByRole('button', { name: 'Leave to review directory' }));
     expect(onClose).not.toHaveBeenCalled();
@@ -386,7 +386,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
-    expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
+    expect(await view.findByText(/We could not confirm it\. Look for the customer before you try again\./i)).toBeTruthy();
     expect(view.queryByLabelText(/Primary phone number/)).toBeNull();
   });
 
@@ -417,7 +417,7 @@ describe('CustomerRegistrationWizard', () => {
       target: { value: '+2348012340001' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
-    expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
+    expect(await view.findByText(/We could not confirm it\. Look for the customer before you try again\./i)).toBeTruthy();
     expect(
       (view.getByRole('button', { name: 'Send phone OTP' }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -456,7 +456,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText('One-time code'), { target: { value: '123456' } });
     fireEvent.click(view.getByRole('button', { name: 'Verify primary phone' }));
     expect(
-      await view.findByText(/phone verification save outcome could not be confirmed/i),
+      await view.findByText(/We could not confirm the phone was saved\. Check it before you try again\./i),
     ).toBeTruthy();
     expect(view.queryByText(/Primary phone verified/)).toBeNull();
   });
@@ -496,7 +496,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/^City/), { target: { value: 'Abuja' } });
     fireEvent.change(view.getByLabelText(/State \/ province/), { target: { value: 'FCT' } });
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
-    expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
+    expect(await view.findByText(/We could not confirm it\. Look for the customer before you try again\./i)).toBeTruthy();
     expect(view.queryByLabelText(/Document number/)).toBeNull();
   });
 
@@ -534,7 +534,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Document number/), { target: { value: '00000000001' } });
     fireEvent.click(view.getByRole('button', { name: 'Save this document' }));
     expect(
-      (await view.findAllByText(/request outcome could not be confirmed/i)).length,
+      (await view.findAllByText(/We could not confirm it\. Look for the customer before you try again\./i)).length,
     ).toBeGreaterThan(0);
     expect(view.queryByText('••••0001 · Saved')).toBeNull();
     expect((view.getByLabelText(/Document number/) as HTMLInputElement).value).toBe('00000000001');
@@ -618,7 +618,7 @@ describe('CustomerRegistrationWizard', () => {
     await view.findByRole('heading', { name: 'Customer draft saved' });
 
     expect(view.getByText('DRAFT', { exact: true })).toBeTruthy();
-    expect(view.getByText(/No activation or ledger wallet creation was requested/)).toBeTruthy();
+    expect(view.getByText(/\. The account is not open yet and there is no wallet\./i)).toBeTruthy();
     // C14 — the saved-draft summary states what is saved and what still blocks activation.
     const note = view.getByRole('note', { name: 'What happens next' });
     expect(note.textContent).toMatch(/continue the required assessment/i);
@@ -994,7 +994,7 @@ test('registration is unavailable in a read-only session even when customer.crea
       onOpenCustomer={jest.fn()}
     />,
   );
-  expect(view.getByRole('alert').textContent).toContain('unavailable for this session');
+  expect(view.getByRole('alert').textContent).toContain("Your role cannot register customers.");
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -1007,11 +1007,11 @@ test('C10 draft context aside names the record state and the resume rule', async
       onClose={jest.fn()}
     />,
   );
-  const aside = view.getByRole('complementary', { name: 'Draft context' });
+  const aside = view.getByRole('complementary', { name: "What is saved so far" });
   expect(aside.textContent).toMatch(/Record state\s*Not created yet/);
   expect(aside.textContent).toMatch(/Saved through\s*Not created yet/);
   expect(aside.textContent).toMatch(
-    /If a request is uncertain, reopen its existing draft before creating another/,
+    /If you are not sure something was saved, look for the customer before you start again\./i,
   );
 });
 
@@ -1075,7 +1075,7 @@ test('C11 contact step states ownership is verified separately and shows the sav
   fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
   await view.findByLabelText(/Primary phone number/);
   const note = view.getByRole('note', { name: 'Verify ownership separately' });
-  expect(note.textContent).toMatch(/Adding the phone is not verification/);
+  expect(note.textContent).toMatch(/Adding a phone does not confirm it\. The customer must give the code we send\./i);
   expect(view.getByLabelText('Saved phone state').textContent).toMatch(/Unverified/);
 });
 

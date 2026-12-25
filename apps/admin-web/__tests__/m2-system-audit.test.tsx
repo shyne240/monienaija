@@ -47,7 +47,7 @@ test('invalid delivery pages are errors rather than zero matches', async () => {
   principal();
   (ApiClient.get as jest.Mock).mockResolvedValue({ unexpected: 'shape' });
   render(<SystemHealthScreen />);
-  expect(await screen.findByText(/response could not be verified/)).toBeTruthy();
+  expect(await screen.findByText(/The checks could not be read\. Press Refresh\./i)).toBeTruthy();
   expect(screen.queryByText(/found/i)).toBeNull();
   expect(screen.queryByText(/No notification deliveries were returned/)).toBeNull();
 });
@@ -61,7 +61,7 @@ test('a late delivery page from another principal cannot replace the new workspa
   render(<SystemHealthScreen />);
   await waitFor(() => expect(calls).toBe(1));
   act(() => principal('two'));
-  expect((await screen.findAllByText('FRESH_EVENT')).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText("Fresh event")).length).toBeGreaterThan(0);
   await act(async () => {
     old.resolve(page([delivery('old', 'OLD_EVENT')]));
     await old.promise;
@@ -121,7 +121,7 @@ test('health panels resolve independently and delivery filtering does not reload
     return Promise.reject(new Error('Unexpected request'));
   });
   render(<SystemHealthScreen />);
-  expect(await screen.findByText('SYNTHETIC_METRIC')).toBeTruthy();
+  expect(await screen.findByText("Synthetic metric")).toBeTruthy();
   expect(screen.getByText("Loading checks…")).toBeTruthy();
   await screen.findByText('No notification deliveries were returned for these filters.');
   fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'EMAIL' } });
@@ -274,7 +274,7 @@ test('notification diagnostic details discard unexpected message and payload fie
   render(<SystemHealthScreen />);
   await screen.findAllByText('EVENT');
   fireEvent.click(screen.getByRole('button', { name: 'Show' }));
-  await screen.findAllByText('receipt');
+  await screen.findAllByText("Details");
   for (const secret of [
     'PRIVATE_MESSAGE',
     'PRIVATE_DESTINATION',

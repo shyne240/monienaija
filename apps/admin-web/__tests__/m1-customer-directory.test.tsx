@@ -416,7 +416,7 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     expect(region.getAttribute('tabindex')).toBe('0');
     expect(region.querySelector('table')).toBe(table);
     expect(
-      view.getByText('Scroll horizontally to view every column and the row actions.'),
+      view.getByText("Scroll sideways to see everything."),
     ).toBeTruthy();
   });
 
@@ -493,7 +493,7 @@ describe('Customer directory session and response safeguards', () => {
   test('missing customer view does not request the directory or selected customer', async () => {
     setPrincipal(['customer.create']);
     const view = render(<CustomerDirectoryScreen selectedCustomerId="other" />);
-    expect(await view.findByText(/requires customer.view/)).toBeTruthy();
+    expect(await view.findByText(/Your role cannot see customers\./i)).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalled();
   });
   test('contradictory pagination is not rendered as confirmed customer data', async () => {

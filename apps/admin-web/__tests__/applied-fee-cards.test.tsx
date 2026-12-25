@@ -92,7 +92,7 @@ it('distinguishes unauthorized or unrecorded labels and dates from true wildcard
   expect(screen.getByText('Start date unavailable')).toBeTruthy();
   view.rerender(<AppliedFeeCard item={{ ...globalFee, terms: null }} />);
   expect(screen.queryByText('All customer classes')).toBeNull();
-  expect(screen.getByText(/terms are unavailable/)).toBeTruthy();
+  expect(screen.getByText(/Your role cannot see the fee details\./i)).toBeTruthy();
 });
 
 it('P07 does not claim wildcard, version, date or link from malformed values', () => {

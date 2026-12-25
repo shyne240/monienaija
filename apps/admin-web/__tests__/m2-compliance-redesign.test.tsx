@@ -34,8 +34,8 @@ test('compliance case search submits with the form and filters only non-fraud re
   principal(['compliance.manage_case']);
   (ApiClient.get as jest.Mock).mockResolvedValue([row('AML'), row('KYC'), row('FRAUD')]);
   render(<ComplianceScreen mode="cases" />);
-  fireEvent.change(screen.getByLabelText("customer"), { target: { value: 'customer' } });
-  fireEvent.submit(screen.getByRole('button', { name: 'Search' }).closest('form')!);
+  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: 'customer' } });
+  fireEvent.submit(screen.getByRole('button', { name: "Find a case" }).closest('form')!);
   expect(await screen.findByText('AML-1')).toBeTruthy();
   expect(screen.queryByText('FRAUD-1')).toBeNull();
   fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'KYC' } });
@@ -53,7 +53,7 @@ test('fraud lookup displays only returned fraud rows and keeps category boundary
     { ...row('FRAUD'), customerId },
   ]);
   render(<RiskFraudScreen />);
-  fireEvent.change(screen.getByLabelText("customer"), { target: { value: customerId } });
+  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: customerId } });
   fireEvent.submit(screen.getByRole('button', { name: 'Show cases' }).closest('form')!);
   expect(await screen.findByText('FRAUD-1')).toBeTruthy();
   expect(screen.queryByText('AML-1')).toBeNull();
@@ -124,10 +124,10 @@ test('review-only KYC mode keeps read restriction explicit and clears a reason w
 test('fraud permission does not grant compliance or KYC access', () => {
   principal(['risk_fraud.manage_fraud_case']);
   const view = render(<ComplianceScreen mode="cases" />);
-  expect(screen.getByRole('alert').textContent).toContain('compliance.manage_case');
+  expect(screen.getByRole('alert').textContent).toContain("Your role cannot see compliance cases.");
   view.unmount();
   render(<ComplianceScreen mode="kyc" />);
-  expect(screen.getByRole('alert').textContent).toContain('kyc.view');
+  expect(screen.getByRole('alert').textContent).toContain("see KYC");
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
 
@@ -144,7 +144,7 @@ test.each([
       { ...row(category === 'AML' ? 'FRAUD' : 'AML'), customerId },
     ]);
     render(mode === 'cases' ? <ComplianceScreen mode="cases" /> : <RiskFraudScreen />);
-    fireEvent.change(screen.getByLabelText("customer"), { target: { value: customerId } });
+    fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: customerId } });
     fireEvent.click(
       screen.getByRole('button', { name: mode === 'cases' ? 'Search' : 'Show cases' }),
     );

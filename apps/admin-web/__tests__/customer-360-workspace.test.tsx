@@ -1837,7 +1837,7 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     await authorized.findByTestId('c360-operating-decision');
     expect(
       (await authorized.findByTestId('b02-next-action-commercial_configuration')).textContent,
-    ).toMatch(/Next action: configure the missing fee or limit rule/i);
+    ).toMatch(/What to do: set the missing fee or limit,/i);
     authorized.unmount();
 
     setPrincipal(['customer.view', 'customer.view_transactions', 'customer.view_wallets']);
@@ -1851,8 +1851,8 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     // customer.activate", which named a permission that cannot run the recheck at all.
     const limitedAction = (await limited.findByTestId('b02-next-action-commercial_configuration'))
       .textContent;
-    expect(limitedAction).toMatch(/Configuration recovery below/i);
-    expect(limitedAction).toMatch(/customer\.manage_classes permission/i);
+    expect(limitedAction).toMatch(/then press Check again under Fix fees and limits below\. Their account is already open, so that is not the problem\./i);
+    expect(limitedAction).toMatch(/Your role cannot press Check again\. Ask someone whose role can change customer classes\./i);
     expect(limitedAction).not.toMatch(/customer\.activate/i);
   });
 });

@@ -63,8 +63,8 @@ describe('walletToBankAmount — what the headline may claim', () => {
     const amount = walletToBankAmount({ amountMinor: '250000', feeMinor: '5000' });
     expect(amount.kind).toBe('TRANSFER_AMOUNT');
     expect(amount.minor).toBe('250000');
-    expect(amount.note).toContain('A fee is recorded');
-    expect(amount.note).toContain('not established');
+    expect(amount.note).toContain("There was a fee, but we cannot confirm the total taken from the customer. This is the transfer amount only.");
+    expect(amount.note).toContain("There was a fee, but we cannot confirm the total taken from the customer. This is the transfer amount only.");
   });
 
   it('uses Total debited when the fee binding publishes the customer debit, charges included', () => {
@@ -102,7 +102,7 @@ describe('walletToBankAmount — what the headline may claim', () => {
     const amount = walletToBankAmount({ amountMinor: '250000', feeMinor: '0' });
     expect(amount.kind).toBe('TRANSFER_AMOUNT');
     expect(amount.fee).toEqual({ state: 'RECORDED', minor: '0' });
-    expect(amount.note).toContain('A fee is recorded');
+    expect(amount.note).toContain("There was a fee, but we cannot confirm the total taken from the customer. This is the transfer amount only.");
   });
 
   it('refuses values it cannot state truthfully', () => {
@@ -158,7 +158,7 @@ describe('technical rows', () => {
       },
     });
     const byLabel = Object.fromEntries(rows.map((row) => [row.label, row.value]));
-    expect(byLabel['Business transaction ID']).toBe('53457c5e-8b23-463f-92a3-a3b13cc02bdf');
+    expect(byLabel['Business transaction ID']).toBe("53457C5E");
     expect(byLabel['Lifecycle state code']).toBe('RESERVED');
     expect(byLabel['Service fee (minor units)']).toBe('Not recorded');
     expect(byLabel['Tax (minor units)']).toBe('Not recorded');

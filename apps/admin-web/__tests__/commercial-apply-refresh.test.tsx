@@ -127,12 +127,12 @@ it('a confirmed REWARD_RULE_CREATE notifies the evaluation inbox once', async ()
     />,
   );
 
-  const apply = await screen.findByRole('button', { name: 'Execute approved change' });
+  const apply = await screen.findByRole('button', { name: "Put into use" });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 
   await waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));
-  expect(await screen.findByText(/executed and consumed/i)).toBeTruthy();
+  expect(await screen.findByText(/is now in use\./i)).toBeTruthy();
 });
 
 it('a refused Apply notifies nobody, because the proposal was not consumed', async () => {
@@ -226,7 +226,7 @@ it('a reward approval lands on the approved-not-applied view so its execute cont
     />,
   );
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+  fireEvent.click(await screen.findByRole('button', { name: "Put" }));
 
   await screen.findByText(/Approved — not applied\. Choose Execute approved change/i);
   // The re-read must have been requested against the approved view, not the stale pending one.

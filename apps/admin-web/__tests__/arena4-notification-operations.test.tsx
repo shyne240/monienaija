@@ -146,15 +146,15 @@ test('requires the delivery-visibility function', () => {
 
 test('shows read-only retry policy, status counts and failure diagnostics', async () => {
   render(<NotificationOperationsScreen />);
-  expect((await screen.findAllByText('ATTEMPTS_EXHAUSTED')).length).toBeGreaterThan(0);
-  expect(screen.getByTestId('a4-notification-readonly-notice').textContent).toContain('read-only');
-  expect(screen.getByTestId('a4-notification-provider-scope').textContent).toContain('MINIMAL');
+  expect((await screen.findAllByText("Attempts exhausted")).length).toBeGreaterThan(0);
+  expect(screen.getByTestId('a4-notification-readonly-notice').textContent).toContain("Messages that fail are sent again automatically.");
+  expect(screen.getByTestId('a4-notification-provider-scope').textContent).toContain("HIDDEN");
   expect(document.body.textContent).toContain('Next try:');
 });
 
 test('applies server-side filters including bounded search', async () => {
   render(<NotificationOperationsScreen />);
-  await screen.findByText('PAYMENT_RECEIVED');
+  await screen.findByText("Payment received");
 
   fireEvent.change(screen.getByLabelText("Account"), { target: { value: 'FAILED' } });
   fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'SMS' } });
@@ -172,10 +172,10 @@ test('applies server-side filters including bounded search', async () => {
 
 test('delivery detail exposes retry history but no retry control', async () => {
   render(<NotificationOperationsScreen />);
-  await screen.findByText('PAYMENT_RECEIVED');
+  await screen.findByText("Payment received");
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
-  expect(await screen.findByText('Retry history')).toBeTruthy();
+  expect(await screen.findByText("Did our SMS, emails and app messages arrive?")).toBeTruthy();
   expect(screen.getAllByText('PROVIDER_REJECTED_RETRYABLE').length).toBeGreaterThan(0);
   expect(document.body.textContent).toContain('AWAITING_AUTOMATIC_RETRY');
   expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
@@ -344,7 +344,7 @@ test('N09 a failed summary does not discard a successful delivery read', async (
   });
   render(<NotificationOperationsScreen />);
   expect(await screen.findByText('Unable to load notification summary')).toBeTruthy();
-  expect(await screen.findByText('PAYMENT_RECEIVED')).toBeTruthy();
+  expect(await screen.findByText("Payment received")).toBeTruthy();
   expect(screen.queryByText('No messages found.')).toBeNull();
 });
 
@@ -372,9 +372,9 @@ test('N10 detail for a different delivery is not displayed', async () => {
     return Promise.reject(new Error(`unexpected ${path}`));
   });
   render(<NotificationOperationsScreen />);
-  await screen.findByText('PAYMENT_RECEIVED');
+  await screen.findByText("Payment received");
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toContain('did not match the selected record');
-  expect(screen.queryByText('Retry history')).toBeNull();
+  expect(screen.queryByText("Did our SMS, emails and app messages arrive?")).toBeNull();
 });

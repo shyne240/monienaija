@@ -135,7 +135,7 @@ describe('batch20 verified state', () => {
         status: 'DRAFT',
         businessName: null,
       }),
-    ).toThrow(/could not be verified/);
+    ).toThrow(/We could not confirm the application\./i);
     expect(() =>
       verifyApplicationReceipt(applicationReceipt({ businessName: null }), {
         id: 'app-20',
@@ -143,14 +143,14 @@ describe('batch20 verified state', () => {
         businessName: null,
         afterVersion: 2,
       }),
-    ).toThrow(/could not be verified/);
+    ).toThrow(/We could not confirm the application\./i);
     expect(() =>
       verifyApplicationReceipt(applicationReceipt({ status: 'SUBMITTED' }), {
         id: 'app-20',
         reference: 'APP-B20-99',
         status: 'SUBMITTED',
       }),
-    ).toThrow(/could not be verified/);
+    ).toThrow(/We could not confirm the application\./i);
     expect(() =>
       verifyApplicationReceipt(applicationReceipt({ payload: [] }), {
         id: 'app-20',

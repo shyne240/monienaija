@@ -232,7 +232,7 @@ describe('ARENA 18 follow-up — the internal approval id is carried, never type
     ).toMatch(/already been applied/i);
     expect(
       approvedEnrolmentBlocker({ ...ENROLMENT_APPROVAL, status: 'REQUESTED' } as never, now),
-    ).toMatch(/until an independent checker approves/i);
+    ).toMatch(/\. Someone must approve it first\./i);
     expect(
       approvedEnrolmentBlocker(
         { ...ENROLMENT_APPROVAL, approvedBy: ENROLMENT_APPROVAL.requesterPrincipalId } as never,
@@ -535,7 +535,7 @@ describe('ARENA 18 follow-up — the hand-off lands on the enrolment surface', (
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
 
-    await screen.findByRole('tab', { name: /enrolments/i });
+    await screen.findByRole('tab', { name: /Customers/i });
     expect(screen.getByRole('tab', { name: /overview/i }).getAttribute('aria-selected')).toBe(
       'true',
     );

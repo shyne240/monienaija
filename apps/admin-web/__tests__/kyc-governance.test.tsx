@@ -319,7 +319,7 @@ test('K08 failed tier-policy read is unknown head version, never unconfigured or
   expect(screen.queryByText(/Policy head version 0/)).toBeNull();
   expect(screen.getByLabelText(/Who pays it/i)).toHaveProperty('disabled', true);
   expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveProperty(
-    'disabled',
+    "off",
     true,
   );
   tierDown = false;

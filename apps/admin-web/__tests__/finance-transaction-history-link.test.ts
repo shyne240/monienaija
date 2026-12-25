@@ -60,7 +60,7 @@ describe('Finance → Transaction History detail-link contract', () => {
       journal('IS_REVERSAL'),
     );
     expect(resolved.available).toBe(false);
-    if (!resolved.available) expect(resolved.reason).toMatch(/reversal journal/i);
+    if (!resolved.available) expect(resolved.reason).toMatch(/This is a reversed record\. Open the first record to see the cash in or cash out\./i);
   });
 
   it('links Bank to Wallet by the persisted immutable bank-intake UUID', () => {
@@ -85,7 +85,7 @@ describe('Finance → Transaction History detail-link contract', () => {
     expect(missing.available).toBe(false);
     if (!missing.available) expect(missing.reason).toMatch(/We could not find the bank payment for this record\./i);
     expect(reversal.available).toBe(false);
-    if (!reversal.available) expect(reversal.reason).toMatch(/reversal journal/i);
+    if (!reversal.available) expect(reversal.reason).toMatch(/This is a reversed record\. Open the first record to see the transaction\./i);
   });
 
   it('returns Agent Funding to its governed funding request UUID (B03)', () => {

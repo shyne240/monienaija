@@ -87,5 +87,5 @@ test('malformed template pages cannot silently become a live empty list', async 
   (ApiClient.get as jest.Mock).mockResolvedValue({ unexpected: 'response' });
   await expect(
     NotificationManagementApi.listTemplates({ eventType: 'transfer.completed', channel: 'SMS' }),
-  ).rejects.toThrow('invalid list');
+  ).rejects.toThrow("The wording could not be read.");
 });

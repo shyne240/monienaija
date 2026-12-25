@@ -210,7 +210,7 @@ test('read-only principals cannot edit or send assignments', async () => {
     })),
   );
   render(<DashboardSettingsScreen />);
-  await screen.findByText('ROLE_A');
+  await screen.findByText("Role a");
   expect(screen.queryByLabelText('Dashboard template for ROLE_A')).toBeNull();
   expect(ApiClient.put).not.toHaveBeenCalled();
 });

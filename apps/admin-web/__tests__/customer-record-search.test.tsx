@@ -73,7 +73,7 @@ test('U03 never fabricates results: an error offers the directory fallback inste
 test('U03 denies itself without the customer.view function', () => {
   setPrincipal([]);
   const view = render(<CustomerRecordSearchScreen />);
-  expect(view.getByRole('alert').textContent).toMatch(/not available to this workforce role/);
+  expect(view.getByRole('alert').textContent).toMatch(/Your role cannot search records\./i);
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
 

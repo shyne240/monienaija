@@ -43,7 +43,7 @@ test('malformed response does not claim recovery was executed and clears the sub
   });
   fireEvent.click(screen.getByRole('button', { name: "Recover the owner’s access" }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm recovery' }));
-  expect(await screen.findByText(/outcome is unconfirmed/)).toBeTruthy();
+  expect(await screen.findByText(/We could not confirm the recovery\. Check the activity log before you try again\./i)).toBeTruthy();
   expect(screen.queryByText("Access recovered")).toBeNull();
   expect((screen.getByLabelText('Recovery statement (JWT)') as HTMLTextAreaElement).value).toBe('');
   expect(ApiClient.post).toHaveBeenCalledWith('/internal/a2/workforce/super-admin/recovery', {

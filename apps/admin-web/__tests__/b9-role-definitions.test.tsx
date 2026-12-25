@@ -87,11 +87,11 @@ test('a definition submits the selected catalogue functions and states why it ca
   // W02: review dialog first — no POST until the operator confirms the exact payload.
   expect(ApiClient.post).not.toHaveBeenCalled();
   const review = screen.getByTestId('rd-proposal-review-dialog');
-  expect(review.textContent).toContain('SOC_ANALYST');
+  expect(review.textContent).toContain("Soc analyst");
   expect(review.textContent).toContain('fee_rule.view (VIEW)');
   expect(review.textContent).toContain('audit.search (VIEW)');
   expect(review.textContent).toContain('Need read-only visibility');
-  expect(review.textContent).toContain('does not approve it, apply it');
+  expect(review.textContent).toContain("Nothing changes until a finance controller approves it and you put it into use.");
   fireEvent.click(screen.getByTestId('rd-proposal-review-cancel'));
   expect(screen.queryByTestId('rd-proposal-review-dialog')).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -244,9 +244,9 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
   expect(ApiClient.post).not.toHaveBeenCalled();
   const decisionReview = screen.getByTestId('rd-decision-review-dialog');
   expect(decisionReview.textContent).toContain("Approve “");
-  expect(decisionReview.textContent).toContain('SOC_ANALYST');
+  expect(decisionReview.textContent).toContain("Soc analyst");
   expect(decisionReview.textContent).toContain('fee_rule.view (VIEW)');
-  expect(decisionReview.textContent).toContain('Approving does not apply');
+  expect(decisionReview.textContent).toContain("The owner can then put it into use and give it to staff.");
   await act(async () => {
     fireEvent.click(screen.getByTestId('rd-decision-review-confirm'));
   });

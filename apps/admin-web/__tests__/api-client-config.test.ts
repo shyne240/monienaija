@@ -26,10 +26,10 @@ describe('Admin Web API client configuration safety', () => {
     await expect(ApiClient.get('/internal/readiness')).rejects.toBeInstanceOf(NetworkError);
     await expect(
       ApiClient.postForm('/customers/customer-1/proof-of-address', new FormData()),
-    ).rejects.toThrow('Admin API base URL is not configured');
+    ).rejects.toThrow("This page is not connected to the server yet. Please tell your developer.");
     await expect(
       ApiClient.getBlob('/customers/customer-1/proof-of-address/document-1/content'),
-    ).rejects.toThrow('Admin API base URL is not configured');
+    ).rejects.toThrow("This page is not connected to the server yet. Please tell your developer.");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

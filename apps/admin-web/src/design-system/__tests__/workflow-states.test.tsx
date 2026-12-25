@@ -75,7 +75,7 @@ describe('Arena 24 shared workflow states X01–X08', () => {
       />,
     );
 
-    expect(screen.getByRole('status').textContent).toMatch(/not a zero value/i);
+    expect(screen.getByRole('status').textContent).toMatch(/This is not zero\. We do not know it until it is set up\./i);
     expect(screen.getByText('published tier-policy version')).toBeTruthy();
   });
 
@@ -106,10 +106,10 @@ describe('Arena 24 shared workflow states X01–X08', () => {
       />,
     );
 
-    expect(screen.getByRole('alert').textContent).toMatch(/Your changes have been kept/i);
+    expect(screen.getByRole('alert').textContent).toMatch(/Someone changed this while you were working\. What you typed is kept\. Load the latest one and put your changes in again\./i);
     expect(screen.getByText('Version 2')).toBeTruthy();
     expect(screen.getByText('Version 3')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Load the current version' }));
+    fireEvent.click(screen.getByRole('button', { name: "Load the latest one" }));
     expect(reload).toHaveBeenCalledTimes(1);
   });
 

@@ -58,7 +58,7 @@ test('the reviewed PATCH omits every untouched term, including timestamps and ze
     version: 3,
     isActive: false,
   });
-  expect(() => reviewFee({ ...d, reason: 'No edits' }, row)).toThrow(/at least one/);
+  expect(() => reviewFee({ ...d, reason: 'No edits' }, row)).toThrow(/Change something before you send it\./i);
 });
 test.each([
   ['flatFeeMinor', ''],
@@ -272,7 +272,7 @@ test('P15 a 403 saved-rule read is denied with no retry and no terms shown', asy
   );
   render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
   expect(await screen.findByText('You do not have access to this reference')).toBeTruthy();
-  expect(screen.getByRole('alert').textContent).toContain('could not be loaded');
+  expect(screen.getByRole('alert').textContent).toContain("request could not be opened. Refresh and try again.");
   expect(screen.queryByRole('button', { name: 'Reload saved record' })).toBeNull();
   expect(screen.queryByText('0.50%')).toBeNull();
 });

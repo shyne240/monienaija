@@ -63,7 +63,7 @@ async function open(view = true) {
   const section = screen.getByLabelText('Agent limit assignments');
   if (view) {
     fireEvent.click(within(section).getByRole('button', { name: 'Load agent limits' }));
-    await within(section).findByText('AGENT_STD');
+    await within(section).findByText("Agent std");
   }
   return section;
 }
@@ -187,7 +187,7 @@ test('limit pagination distinguishes empty later pages and validates page metada
   await within(section).findByText('No limit assignments on this page.');
   expect(within(section).getByText(/Page 2/)).toBeTruthy();
   fireEvent.click(within(section).getByRole('button', { name: 'Previous limit page' }));
-  await within(section).findByText('AGENT_STD');
+  await within(section).findByText("Agent std");
 });
 
 test('limit draft warns before closing and can only be cleared explicitly', async () => {
@@ -351,12 +351,12 @@ test('late catalogue response from another Agent cannot replace the current work
   await screen.findByText('AG-one');
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Load agent limits' }));
-  await screen.findByText('AGENT_STD');
+  await screen.findByText("Agent std");
   fireEvent.click(screen.getByRole('button', { name: 'Load limit catalog' }));
   if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   fireEvent.click(screen.getByRole('button', { name: 'Load agent limits' }));
-  await screen.findByText('AGENT_STD');
+  await screen.findByText("Agent std");
   fireEvent.click(screen.getByRole('button', { name: 'Load limit catalog' }));
   await screen.findByText('CURRENT — Current');
   await act(async () => {

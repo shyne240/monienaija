@@ -588,6 +588,6 @@ test('G14 successful empty catalogue is an empty state, not a failure', async ()
   (ApiClient.get as jest.Mock).mockResolvedValue([]);
   render(<AgentClassesScreen />);
   expect(await screen.findByText("No agent classes yet")).toBeTruthy();
-  expect(screen.getByText(/catalogue read succeeded/i)).toBeTruthy();
+  expect(screen.getByText(/Create the first class\. Agents can only be registered once there is an active class\./i)).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
 });

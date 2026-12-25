@@ -206,7 +206,7 @@ test('an open comparison A is never rendered as B after B access is revoked', as
 
   const denial = await screen.findByTestId('platform-funds-detail-denial');
   expect(denial.textContent).toContain('Comparison not shown');
-  expect(denial.textContent).toContain('no longer has institution access');
+  expect(denial.textContent).toContain("This check cannot be opened. It may have been removed.");
   expect(detailPane()?.getAttribute('data-comparison-id')).toBeNull();
   expect(detailText()).not.toContain(SUMMARY_A.id);
   expect(detailText()).not.toContain('A11-STMT-A-1129');

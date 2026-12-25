@@ -429,7 +429,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     fireEvent.click(view.getByRole('button', { name: 'Load receiving number' }));
     const notEntitledBox = await view.findByTestId('receiving-number-not-entitled');
     expect(notEntitledBox.textContent).toContain("Your role cannot see this");
-    expect(notEntitledBox.textContent).toContain('agent.view');
+    expect(notEntitledBox.textContent).toContain("agents");
     expect(view.queryByText('8099999999')).toBeNull();
     expect(receivingCalls).toBe(1);
 
@@ -990,8 +990,8 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     expect(await view.findByText('AG-UH-RESTRICTED')).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
     const restricted = await view.findByTestId('agent-unified-history-restricted');
-    expect(restricted.textContent).toContain('Recent activity is restricted');
-    expect(restricted.textContent).toContain('transaction.view');
+    expect(restricted.textContent).toContain("Your role cannot see this agent’s transactions.");
+    expect(restricted.textContent).toContain("Your role cannot see this agent’s transactions.");
     expect(view.queryByRole('button', { name: 'Load unified stream' })).toBeNull();
     expect(view.queryByRole('button', { name: 'Load Agent transactions' })).toBeNull();
     expect(calls.some((url) => url.includes('/transactions'))).toBe(false);

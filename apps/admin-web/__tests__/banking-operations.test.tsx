@@ -106,7 +106,7 @@ describe('Admin Web banking operations workspace', () => {
     await openWorkspace();
     expect(screen.getByTestId('banking-reconciliation-only-access')).toBeTruthy();
     expect(screen.queryByText("What each connection can do")).toBeNull();
-    fireEvent.change(screen.getByLabelText('institution'), {
+    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -144,7 +144,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.resolve([]);
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('institution'), {
+    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -186,7 +186,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.resolve([]);
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('institution'), {
+    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -222,7 +222,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.resolve([]);
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('institution'), {
+    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -253,7 +253,7 @@ describe('Admin Web banking operations workspace', () => {
     });
     api.post.mockResolvedValue({ exceptionId: 'exc-1', resolution: 'ESCALATED' });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('institution'), {
+    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -273,7 +273,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.reject(new ApiError('Forbidden', 403));
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('institution'), {
+    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -303,7 +303,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.reject(new ApiError('Banking down', 500));
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText('institution'), {
+    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));

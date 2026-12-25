@@ -89,7 +89,7 @@ test('disable confirms the requested identity and DISABLED status, not just HTTP
     .mockResolvedValueOnce({ id: 'other', status: 'DISABLED' })
     .mockResolvedValueOnce({ id: 'user-1', status: 'DISABLED' });
   render(<WorkforceAdminScreen />);
-  fireEvent.change(screen.getByPlaceholderText('SUPPORT user ID'), { target: { value: 'user-1' } });
+  fireEvent.change(screen.getByPlaceholderText("Support person"), { target: { value: 'user-1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Switch off a login User' }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, switch it off' }));
   expect(await screen.findByText(/We could not confirm it\. Check the staff list before you try again\./i)).toBeTruthy();

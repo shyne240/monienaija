@@ -72,7 +72,7 @@ test('latest applied delivery filter wins over a late earlier read and inspector
     await old.promise;
   });
   expect(screen.queryByTestId('delivery-row-old')).toBeNull();
-  const results = screen.getByRole('region', { name: 'Messages' });
+  const results = screen.getByRole('region', { name: "Refresh" });
   expect(within(results).getByText(/Filters applied: FAILED/)).toBeTruthy();
   const trigger = screen.getByRole('button', { name: 'Inspect delivery fresh' });
   trigger.focus();
@@ -129,7 +129,7 @@ test('latest outbox status filter wins over a late earlier read', async () => {
       ]),
     );
   render(<NotificationManagementScreen initialTab="deliveries" />);
-  fireEvent.change(screen.getByLabelText("Status"), { target: { value: 'FAILED' } });
+  fireEvent.change(screen.getByLabelText("A phone with no account"), { target: { value: 'FAILED' } });
   expect(await screen.findByTestId('outbox-receipt-row-new-receipt')).toBeTruthy();
   await act(async () => {
     old.resolve(

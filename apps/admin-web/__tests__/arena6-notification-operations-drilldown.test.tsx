@@ -190,9 +190,9 @@ const deliveryRequests = () =>
 describe('ARENA 6 — delivery workspace drill-down', () => {
   it('arrives with the failure filter already applied, and says so', async () => {
     render(<NotificationOperationsScreen initialStatus="FAILED" />);
-    await screen.findByText('PAYMENT_RECEIVED');
+    await screen.findByText("Payment received");
 
-    expect((screen.getByLabelText("Account") as HTMLSelectElement).value).toBe("Failed");
+    expect((screen.getByLabelText("Account") as HTMLSelectElement).value).toBe("The");
     expect(deliveryRequests()[0]).toContain('status=FAILED');
     // The pre-filter is stated on the page, and it says plainly which parts of the screen it does not
     // narrow — otherwise the aggregate cards read as "3 failures out of what I am looking at".
@@ -203,7 +203,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
 
   it('an unrecognized pre-filter falls back to no filter rather than a blank status', async () => {
     render(<NotificationOperationsScreen initialStatus="NOT_A_STATUS" />);
-    await screen.findByText('PAYMENT_RECEIVED');
+    await screen.findByText("Payment received");
     expect((screen.getByLabelText("Account") as HTMLSelectElement).value).toBe('');
     expect(deliveryRequests()[0]).not.toContain('status=');
   });
@@ -217,7 +217,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
           : Promise.resolve(summary),
     );
     render(<NotificationOperationsScreen />);
-    await screen.findByText('PAYMENT_RECEIVED');
+    await screen.findByText("Payment received");
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
     const trace = await screen.findByTestId('a4-delivery-trace');
@@ -242,13 +242,13 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
 
   it('states the absence of a trace without implying health', async () => {
     render(<NotificationOperationsScreen />);
-    await screen.findByText('PAYMENT_RECEIVED');
+    await screen.findByText("Payment received");
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     const note = await screen.findByTestId('a4-delivery-trace-unavailable');
     expect(note.textContent).toMatch(/We cannot trace this message from start to end\. That does not mean it was fine\./i);
     expect(note.textContent).toMatch(/not.*“the event was fine”/i);
     // The delivery record the operator came for is still shown.
-    expect(screen.getByText('Retry history')).toBeTruthy();
+    expect(screen.getByText("Did our SMS, emails and app messages arrive?")).toBeTruthy();
   });
 
   it('hands the correlation identifiers to audit search when the operator asks for the trail', async () => {
@@ -261,7 +261,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
     );
     const onOpenAuditSearch = jest.fn();
     render(<NotificationOperationsScreen onOpenAuditSearch={onOpenAuditSearch} />);
-    await screen.findByText('PAYMENT_RECEIVED');
+    await screen.findByText("Payment received");
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     await screen.findByTestId('a4-delivery-trace');
     fireEvent.click(screen.getByTestId('open-audit-from-delivery'));
@@ -297,7 +297,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
           : Promise.resolve(summary),
     );
     render(<NotificationOperationsScreen />);
-    await screen.findByText('PAYMENT_RECEIVED');
+    await screen.findByText("Payment received");
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
     const trace = await screen.findByTestId('a4-delivery-trace');

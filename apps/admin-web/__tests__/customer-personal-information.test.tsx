@@ -604,7 +604,7 @@ describe('CustomerPersonalInformationPanel', () => {
     fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
     fireEvent.change(view.getByLabelText(/Display name/), { target: { value: 'Changed' } });
     fireEvent.click(view.getByRole('button', { name: 'Save profile' }));
-    expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
+    expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(callback).not.toHaveBeenCalled();
     expect(view.queryByText(/Personal information saved/)).toBeNull();
   });
@@ -649,7 +649,7 @@ describe('CustomerPersonalInformationPanel', () => {
     fireEvent.click(within(addressCard).getByRole('button', { name: 'Edit' }));
     fireEvent.change(view.getByLabelText(/Address line 1/), { target: { value: 'Changed road' } });
     fireEvent.click(view.getByRole('button', { name: 'Save address' }));
-    expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
+    expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(view.queryByText(/Address correction saved/)).toBeNull();
     expect((view.getByRole('button', { name: 'Save address' }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -662,7 +662,7 @@ describe('CustomerPersonalInformationPanel', () => {
     fireEvent.click(within(contactCard).getByRole('button', { name: 'Edit' }));
     fireEvent.click(view.getByLabelText('Mark as primary'));
     fireEvent.click(view.getByRole('button', { name: 'Save contact' }));
-    expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
+    expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(view.queryByText(/Contact correction saved/)).toBeNull();
   });
 
@@ -685,7 +685,7 @@ describe('CustomerPersonalInformationPanel', () => {
     fireEvent.click(within(identityCard).getByRole('button', { name: 'Edit' }));
     fireEvent.change(view.getByLabelText(/Document number/), { target: { value: '00000000002' } });
     fireEvent.click(view.getByRole('button', { name: 'Save identity details' }));
-    expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
+    expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(view.queryByText(/Identity metadata saved/)).toBeNull();
   });
 
@@ -716,7 +716,7 @@ describe('CustomerPersonalInformationPanel', () => {
     fireEvent.change(view.getByLabelText('One-time code'), { target: { value: '123456' } });
     fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
     expect(
-      await view.findByText(/Phone verification outcome could not be confirmed/i),
+      await view.findByText(/We could not confirm the phone check\. Refresh and look before you try again\./i),
     ).toBeTruthy();
     expect(view.queryByText(/Phone verified. The customer remains/)).toBeNull();
     expect(callback).not.toHaveBeenCalled();
@@ -815,7 +815,7 @@ describe('CustomerPersonalInformationPanel', () => {
     );
     await view.findByText(/Primary · Not verified/);
     fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
-    expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
+    expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(view.queryByText(/OTP request accepted/)).toBeNull();
     expect(view.queryByLabelText('One-time code')).toBeNull();
   });
@@ -838,7 +838,7 @@ describe('CustomerPersonalInformationPanel', () => {
     await view.findByLabelText('One-time code');
     fireEvent.change(view.getByLabelText('One-time code'), { target: { value: '123456' } });
     fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
-    expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
+    expect(await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(ApiClient.patch).not.toHaveBeenCalled();
   });
 
@@ -1115,7 +1115,7 @@ describe('personal information draft and outcome safety', () => {
       view.getByRole('button', { name: 'I reviewed the records; discard draft and unlock' }),
     );
     expect(view.queryByLabelText(/Display name/)).toBeNull();
-    expect(view.getByText(/earlier action may still have occurred/)).toBeTruthy();
+    expect(view.getByText(/Thank you\. Check what is saved now before you start again\./i)).toBeTruthy();
     expect(ApiClient.patch).toHaveBeenCalledTimes(1);
   });
 
@@ -1167,7 +1167,7 @@ describe('personal information draft and outcome safety', () => {
     expect(ApiClient.post).toHaveBeenCalledTimes(1);
     fireEvent.click(view.getByRole('button', { name: 'Refresh personal records for review' }));
     await view.findByRole('button', { name: 'I reviewed the records; discard draft and unlock' });
-    expect(view.getByText(/cannot prove whether an OTP was delivered/)).toBeTruthy();
+    expect(view.getByText(/may have gone through, so nothing more can be done here\. Refresh and check first\. We cannot tell whether a code was delivered\./i)).toBeTruthy();
   });
 });
 
@@ -1192,7 +1192,7 @@ test('phone verification save failure locks the one-time proof until fresh conta
   fireEvent.click(await view.findByRole('button', { name: 'Verify phone' }));
   fireEvent.change(await view.findByLabelText('One-time code'), { target: { value: '123456' } });
   fireEvent.click(view.getByRole('button', { name: 'Verify phone' }));
-  await view.findByText(/Phone verification outcome could not be confirmed/);
+  await view.findByText(/We could not confirm the phone check\. Refresh and look before you try again\./i);
   const retry = view.getByRole('button', { name: 'Retry verification save' });
   expect((retry as HTMLButtonElement).disabled).toBe(true);
   fireEvent.submit(retry.closest('form')!);
@@ -1267,7 +1267,7 @@ test('C04 Before and after lists only changed fields and states the effect befor
   expect(table.textContent).toMatch(/Ngozi/);
   expect(table.textContent).not.toMatch(/Display name/);
   expect(
-    view.getByText(/This does not change KYC, account lifecycle, class or institution eligibility/),
+    view.getByText(/This does not change their KYC level, account status or class\./i),
   ).toBeTruthy();
   expect(ApiClient.patch as jest.Mock).not.toHaveBeenCalled();
 });
@@ -1311,7 +1311,7 @@ test('C26 identity editor states metadata is not verification and how the identi
   fireEvent.click(view.getByRole('button', { name: 'Add document' }));
   const note = view.getByText(/Metadata is not verification\./);
   expect(note.parentElement?.textContent).toMatch(
-    /not present this operation as BVN\/NIN validation, KYC approval or document authenticity/,
+    /Saving this is not a BVN or NIN check\. That is done separately\./i,
   );
   const handling = view.getByLabelText('Sensitive data handling');
   expect(handling.textContent).toMatch(/Evidence export\s*Always redacted/);
@@ -1334,7 +1334,7 @@ test('C28 saved confirmation names the changed section and refuses to imply elig
   fireEvent.click(view.getByRole('button', { name: 'Save profile' }));
   const card = await view.findByRole('region', { name: 'Customer information saved' });
   expect(card.textContent).toMatch(/Changed section\s*profile/);
-  expect(card.textContent).toMatch(/Only the result actually returned/);
+  expect(card.textContent).toMatch(/What was saved/i);
   expect(card.textContent).toMatch(/No KYC, lifecycle, tier or financial\s*eligibility is inferred/);
   expect(card.textContent).toMatch(/Partial and uncertain writes/);
 });

@@ -96,7 +96,7 @@ describe('authoring actions gate on the function the backend checks', () => {
     });
     expect(actions[0].entitled).toBe(false);
     expect(actions[0].unavailableReason).toMatch(/\(can look, cannot change\)/i);
-    expect(actions[0].unavailableReason).toMatch(/backend/i);
+    expect(actions[0].unavailableReason).toMatch(/Your role can only look here\./i);
   });
 });
 
@@ -554,7 +554,7 @@ describe('authoring paths resolve from the contracts', () => {
     expect(authoringPath('limits', 'create', null, { limitProfileCode: 'standard tier' })).toBe(
       '/internal/limit-profiles/STANDARD%20TIER/rules',
     );
-    expect(() => authoringPath('limits', 'create', null, {})).toThrow(/profile code is required/);
+    expect(() => authoringPath('limits', 'create', null, {})).toThrow(/Choose a set of limits first\./i);
   });
 
   test('modify requires a readable id', () => {

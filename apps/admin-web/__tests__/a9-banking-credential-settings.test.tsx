@@ -167,7 +167,7 @@ describe('Arena 9: Monnify Banking credential settings', () => {
     expect(
       screen.getByTestId('banking-credential-proposal-22222222-2222-4222-8222-222222222222'),
     ).toBeTruthy();
-    expect(screen.getByText('Requested')).toBeTruthy();
+    expect(screen.getByText("Waiting for approval")).toBeTruthy();
     // A proposer cannot approve; the screen must not offer a working approve control.
     expect(screen.getByText(/Approval requires MFA/i)).toBeTruthy();
   });

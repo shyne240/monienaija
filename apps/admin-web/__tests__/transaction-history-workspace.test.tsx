@@ -78,7 +78,7 @@ test('combines filters server side and resets pagination', async () => {
     'Agent Defunding',
   ])
     expect(screen.getByRole('option', { name })).toBeTruthy();
-  expect(screen.getByRole('option', { name: 'VERIFIED' })).toBeTruthy();
+  expect(screen.getByRole('option', { name: "Yes" })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() =>
     expect(get).toHaveBeenLastCalledWith(expect.stringContaining('cursor=cursor-2')),

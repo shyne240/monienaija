@@ -159,7 +159,7 @@ describe('ARENA 4 institutional console — directory', () => {
     (ApiClient.post as jest.Mock).mockResolvedValue({ ...INSTITUTION, reference: 'INST-002' });
     render(<InstitutionDirectoryScreen onOpenInstitution={jest.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Register institution' }));
-    fireEvent.change(screen.getByLabelText("Business"), { target: { value: 'INST-002' } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: 'INST-002' } });
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'mmo2' } });
     fireEvent.change(screen.getByLabelText('Legal name'), {
       target: { value: 'Second Example MMO' },
@@ -197,7 +197,7 @@ describe('I05 registration review step', () => {
   test('back to edit preserves entered values and posts nothing', async () => {
     render(<InstitutionDirectoryScreen onOpenInstitution={jest.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Register institution' }));
-    fireEvent.change(screen.getByLabelText("Business"), { target: { value: 'INST-009' } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: 'INST-009' } });
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'psp9' } });
     fireEvent.change(screen.getByLabelText('Legal name'), {
       target: { value: 'Ninth Example PSP' },
@@ -232,7 +232,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
     });
     render(<InstitutionDirectoryScreen onOpenInstitution={jest.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Register institution' }));
-    fireEvent.change(screen.getByLabelText("Business"), { target: { value: 'INST-003' } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: 'INST-003' } });
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'psp3' } });
     fireEvent.change(screen.getByLabelText('Legal name'), {
       target: { value: 'Third Example PSP' },
@@ -297,7 +297,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
     expect(screen.getByTestId('institution-next-action').textContent).toMatch(
       /Ask for approval\. Someone else must decide it\./i,
     );
-    expect(guidance.textContent).toMatch(/not held/i);
+    expect(guidance.textContent).toMatch(/no, nothing can belong to it yet\./i);
     // Maker-side guidance: self-approval is impossible, not merely discouraged.
     expect(guidance.textContent).toMatch(/Ask here, then someone else approves it\./i);
   });

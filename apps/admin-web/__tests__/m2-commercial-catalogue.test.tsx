@@ -480,7 +480,7 @@ test('assignments show subject, profile, precedence and UTC window without imply
     );
     render(<CommercialRulesScreen initialTab="assignments" />);
     expect(await screen.findByText(assignment.subjectId)).toBeTruthy();
-    expect(screen.getAllByRole('cell', { name: 'AGENT_STANDARD' })).toHaveLength(2);
+    expect(screen.getAllByRole('cell', { name: "Agent standard" })).toHaveLength(2);
     expect(screen.getByText(/If more than one applies, the one with the higher priority is used\./i)).toBeTruthy();
     expect(screen.getByRole('cell', { name: "In use" })).toBeTruthy();
     // The inactive assignment is in its date window but is not applied: the flag decides.
@@ -512,7 +512,7 @@ test('assignment read requires limit.view, ignores late responses on scope loss 
   const late = deferred<unknown>();
   (ApiClient.get as jest.Mock).mockReturnValue(late.promise);
   render(<CommercialRulesScreen initialTab="assignments" />);
-  expect(screen.getByRole('alert').textContent).toContain('limit.view');
+  expect(screen.getByRole('alert').textContent).toContain("see limits");
   expect(ApiClient.get).not.toHaveBeenCalled();
   act(() => session(['limit.view']));
   expect(ApiClient.get).toHaveBeenCalledWith('/internal/limit-assignments?page=1&limit=20');

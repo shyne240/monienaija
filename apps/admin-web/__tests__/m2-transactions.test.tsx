@@ -328,7 +328,7 @@ test('F19 failed transfer investigation shows a failure banner and no refund ins
   );
   expect(await screen.findByTestId('trace-failure-banner')).toBeTruthy();
   expect(screen.getByText('Failure is not a refund instruction')).toBeTruthy();
-  expect(screen.getByText('INSUFFICIENT_FUNDS')).toBeTruthy();
+  expect(screen.getByText("Insufficient funds")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: "Back to money checks" }));
   expect(onBackToReconciliation).toHaveBeenCalledTimes(1);
 });
@@ -426,7 +426,7 @@ test('customer history failure is not empty and reload recovers to a truthful em
   expect(
     await screen.findByText('No transactions found for this customer and type filter.'),
   ).toBeTruthy();
-  expect(screen.getByText(/history read succeeded/)).toBeTruthy();
+  expect(screen.getByText(/No transactions here\./i)).toBeTruthy();
 });
 
 test('an empty trace id is validation, not a server error, and sends no read', async () => {

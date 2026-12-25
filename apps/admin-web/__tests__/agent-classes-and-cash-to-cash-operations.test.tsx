@@ -208,7 +208,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     const view = render(<CashToCashOperationsScreen />);
     await view.findByText("No transfers match.");
     fireEvent.click(view.getByRole('button', { name: 'Claimed' }));
-    fireEvent.change(view.getByLabelText('Agent UUID'), { target: { value: 'agent-uuid' } });
+    fireEvent.change(view.getByLabelText("Agent"), { target: { value: 'agent-uuid' } });
     fireEvent.click(view.getByRole('button', { name: 'Search' }));
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
@@ -315,7 +315,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     (ApiClient.post as jest.Mock).mockRejectedValueOnce(conflict);
     fireEvent.click(view.getByRole('button', { name: "Make a password" }));
     const alertText = (await view.findByRole('alert')).textContent ?? '';
-    expect(alertText).toContain('Check the Agent status and existing credential');
+    expect(alertText).toContain("). Check the agent’s status first.");
     expect(alertText).not.toContain('The result may be uncertain');
   });
 

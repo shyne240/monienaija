@@ -269,7 +269,7 @@ test('an unconfirmed funding decision blocks generic checker decisions in the sa
   (ApiClient.get as jest.Mock).mockResolvedValue([row]);
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<ApprovalsScreen />);
-  fireEvent.change(screen.getByLabelText("An agent"), { target: { value: 'agent-one' } });
+  fireEvent.change(screen.getByLabelText("Type an agent code"), { target: { value: 'agent-one' } });
   fireEvent.click(screen.getByRole('button', { name: 'Load funding instructions' }));
   await screen.findByRole('button', { name: /request-one.*REQUESTED/ });
   fireEvent.click(
@@ -406,7 +406,7 @@ function mockApprovalReads(list: any[], detail: any, detailError?: unknown) {
 test('the inbox shows the proposed change, affected records, required authority and applied state', async () => {
   mockApprovalReads([pendingApproval()], pendingApproval());
   render(<ApprovalsScreen />);
-  expect(await screen.findByText('LEDGER_JOURNAL_REVERSAL')).toBeTruthy();
+  expect(await screen.findByText("Ledger journal reversal")).toBeTruthy();
   expect(screen.getByText('Awaiting decision')).toBeTruthy();
   expect(screen.getByText('journal-42')).toBeTruthy();
   expect(screen.getByText(/FINANCE_CONTROLLER · MFA/)).toBeTruthy();

@@ -827,8 +827,8 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     fireEvent.click(view.getByTestId('submit-template-version-btn'));
 
     const validationAlert = view.getByTestId('template-validation-errors');
-    expect(validationAlert.textContent).toMatch(/non-disclosure rule/i);
-    expect(validationAlert.textContent).toMatch(/forbidden: secret codes/i);
+    expect(validationAlert.textContent).toMatch(/\}\}” cannot go to the receiver: the transfer number, the sender’s phone and the secret code must never be in their message\./i);
+    expect(validationAlert.textContent).toMatch(/\}\}” cannot be used\. Codes, PINs, passwords and account numbers can never be part of a message\./i);
     expect(ApiClient.post).not.toHaveBeenCalled();
 
     // Compose valid C2C beneficiary SMS using the registry allowlist (sender_name, amount,
@@ -869,7 +869,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     });
     fireEvent.click(view.getByTestId('submit-template-version-btn'));
     const successBox = await view.findByTestId('template-submit-success');
-    expect(successBox.textContent).toContain('550e8400-e29b-41d4-a716-4466554400aa');
+    expect(successBox.textContent).toContain("550E8400");
     expect(ApiClient.post).toHaveBeenCalledWith(
       '/internal/notifications/changes',
       expect.objectContaining({
@@ -1021,7 +1021,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
       ),
     );
     expect(await mfaView.findByTestId('checker-feedback-success')).toBeTruthy();
-    expect(mfaView.getByTestId('checker-feedback-success').textContent).toMatch(/APPLIED/i);
+    expect(mfaView.getByTestId('checker-feedback-success').textContent).toMatch(/In use/i);
 
     // Direct live workforce approval endpoint validates UUID and calls POST /internal/a2/workforce/approvals/:id/approve
     fireEvent.change(mfaView.getByTestId('direct-workforce-approval-id-input'), {
@@ -1185,7 +1185,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     fireEvent.click(view.getByTestId('submit-test-send-btn'));
     const valErrors = view.getByTestId('test-send-validation-errors');
     expect(valErrors.textContent).toMatch(/valid E\.164 or Nigerian mobile number/i);
-    expect(valErrors.textContent).toMatch(/authorized workforce operator/i);
+    expect(valErrors.textContent).toMatch(/Confirm that this belongs to staff, never a customer\./i);
     expect(ApiClient.post).not.toHaveBeenCalled();
 
     // Valid Nigerian number (normalized to +2348030000100) + attestation ->
@@ -1464,7 +1464,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
       expect(calledGetPaths).not.toContain('/internal/configuration');
       expect(calledGetPaths).not.toContain('/internal/diagnostics');
       expect(calledGetPaths).not.toContain('/internal/outbox');
-      expect(view.getByTestId('provider-worker-redacted-value').textContent).toContain('REDACTED');
+      expect(view.getByTestId('provider-worker-redacted-value').textContent).toContain("HIDDEN");
       expect(view.getByTestId('provider-worker-redacted-value').textContent).not.toContain(
         'NOTIFICATION_WORKER_ENABLED=false',
       );
@@ -1865,9 +1865,9 @@ test('offline template baselines are references, not confirmation of an active r
       initialEventType="transfer.completed"
     />,
   );
-  expect(view.getByText(/Active SMS:/).textContent).toContain('Not confirmed');
+  expect(view.getByText(/Active SMS:/).textContent).toContain("The wording could not be loaded, so it cannot be changed now.");
   expect(view.getByText('REFERENCE · activation unconfirmed')).toBeTruthy();
-  expect(view.queryByText('ACTIVE')).toBeNull();
+  expect(view.queryByText("In use")).toBeNull();
 });
 
 test('a console test response is shown as simulation, not live delivery', async () => {

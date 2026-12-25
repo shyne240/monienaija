@@ -111,7 +111,7 @@ describe('audit inspection paging (Group 2.2)', () => {
     );
     render(<AuditInspectionScreen />);
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('could not be verified against this request');
+    expect(alert.textContent).toContain("The answer could not be read, so nothing is shown. This does not mean nothing was found.");
     expect(screen.queryByTestId('a4-audit-results')).toBeNull();
   });
 
@@ -122,7 +122,7 @@ describe('audit inspection paging (Group 2.2)', () => {
     });
     render(<AuditInspectionScreen />);
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('could not be verified against this request');
+    expect(alert.textContent).toContain("The answer could not be read, so nothing is shown. This does not mean nothing was found.");
   });
 
   test('an empty search clears previous rows and the previous detail', async () => {
@@ -224,9 +224,9 @@ describe('audit events entity id validation (Group 2.3)', () => {
     fireEvent.change(screen.getByLabelText("Record number (optional)"), {
       target: { value: 'A11-CORRECTION-001' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(screen.getByRole('button', { name: "This has to be a long system number. For any other reference, use Reference." }));
     const alert = await screen.findByTestId('audit-events-error');
-    expect(alert.textContent).toContain('UUID resource identifier');
+    expect(alert.textContent).toContain("This has to be a long system number. For any other reference, use Reference.");
     expect(alert.textContent).toContain("Request number");
     expect(ApiClient.get).not.toHaveBeenCalled();
   });
@@ -308,7 +308,7 @@ describe('Administration batch 3 audit states (W06/W07)', () => {
     expect(screen.queryByText(/Nothing yet returned/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Search again' }));
     expect(await screen.findByText('Nothing yet returned for this search')).toBeTruthy();
-    expect(screen.getByText(/search succeeded/)).toBeTruthy();
+    expect(screen.getByText(/Nothing matches\. Try something else, or clear the boxes\./i)).toBeTruthy();
   });
 
   test('W07 a page without excluded categories is unverified, not empty', async () => {
@@ -316,7 +316,7 @@ describe('Administration batch 3 audit states (W06/W07)', () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(malformed);
     render(<AuditInspectionScreen />);
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('could not be verified');
+    expect(alert.textContent).toContain("The answer could not be read, so nothing is shown. This does not mean nothing was found.");
     expect(screen.queryByText('Nothing found. Try other dates or a different person.')).toBeNull();
     expect(screen.queryByTestId('a4-audit-no-results')).toBeNull();
   });

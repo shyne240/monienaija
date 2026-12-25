@@ -320,7 +320,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
       />,
     );
     const next = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
-    expect(next).toMatch(/Next action: open Configuration recovery below/i);
+    expect(next).toMatch(/What to do: open Fix fees and limits below\./i);
     expect(next).toMatch(
       /Fix fees and limits, below, checks again and removes the block once every service has a fee and all five limits\. Until then they cannot send money\./i,
     );
@@ -330,7 +330,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(next).not.toMatch(/risk\/compliance|commercial configuration owner/i);
     // The customer is ACTIVE, so the restriction cannot be an activation problem. Saying
     // activation was still blocked beside "Staff activation: Complete" was the contradiction.
-    expect(next).toMatch(/Staff activation is already complete/i);
+    expect(next).toMatch(/This customer is blocked because of fees or limits\. Their account is already open, so that is not the problem\./i);
     expect(next).not.toMatch(/stays blocked|still blocked|activation cannot/i);
     authorized.unmount();
 
@@ -338,7 +338,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     // exists and whose permission it needs — never that the action does not exist.
     render(<CustomerRegistrationReviewPanel review={restricted} canGovernActivation />);
     const withoutRecovery = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
-    expect(withoutRecovery).toMatch(/customer.manage_classes permission/i);
+    expect(withoutRecovery).toMatch(/Your role cannot press Check again\. Ask someone whose role can change customer classes\./i);
     expect(withoutRecovery).toMatch(/Next action: none available to you/i);
     expect(withoutRecovery).not.toMatch(/No supported action lifts/i);
   });
@@ -451,8 +451,8 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     // that control actually checks.
     render(<CustomerRegistrationReviewPanel review={configurationHold} />);
     const unsigned = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
-    expect(unsigned).toMatch(/Configuration recovery below/i);
-    expect(unsigned).toMatch(/customer\.manage_classes permission/i);
+    expect(unsigned).toMatch(/Fix fees and limits, below, checks again and removes the block once every service has a fee and all five limits\. Until then they cannot send money\./i);
+    expect(unsigned).toMatch(/Your role cannot press Check again\. Ask someone whose role can change customer classes\./i);
     expect(unsigned).not.toMatch(/customer\.activate/i);
 
     // Requirement-level guidance must not resurrect the activation claim either.

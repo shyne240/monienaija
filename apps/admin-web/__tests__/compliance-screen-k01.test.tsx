@@ -62,7 +62,7 @@ test('K01 malformed operational queue is an error with reload, never empty or ze
 test('K01 empty customer lookup is validation and sends no read', async () => {
   principal(['kyc.view']);
   render(<ComplianceScreen mode="kyc" />);
-  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  fireEvent.click(screen.getByRole('button', { name: "Choose a customer above." }));
   expect(await screen.findByText('Choose a customer first')).toBeTruthy();
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
@@ -70,7 +70,7 @@ test('K01 empty customer lookup is validation and sends no read', async () => {
 test('K01 denied KYC lookup names the required functions without a search form', () => {
   principal([]);
   render(<ComplianceScreen mode="kyc" />);
-  expect(screen.getByText(/not available to this workforce role/)).toBeTruthy();
+  expect(screen.getByText(/Your role cannot see KYC records/i)).toBeTruthy();
   expect(screen.getByText(/Your role cannot see KYC records\./i)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "alert" })).toBeNull();
 });

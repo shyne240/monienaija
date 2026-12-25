@@ -102,7 +102,7 @@ test('template change uses the reviewed version and rejects an unconfirmed recei
       changeSummary: 'Synthetic explanation',
       expectedVersion: 3,
     }),
-  ).rejects.toThrow(/outcome not confirmed/);
+  ).rejects.toThrow(/We could not confirm it\. Check Approvals before you try again\./i);
   expect(ApiClient.post).toHaveBeenCalledWith(
     '/internal/notifications/changes',
     expect.objectContaining({ expectedVersion: 3 }),
@@ -311,7 +311,7 @@ test('configuration receipt must identify the correct governed action and a comp
   (ApiClient.post as jest.Mock).mockResolvedValue(receipt);
   await expect(
     NotificationManagementApi.submitEventConfigurationChange(event.eventType, payload),
-  ).rejects.toThrow(/not be confirmed/);
+  ).rejects.toThrow(/We could not confirm the status\. Check Approvals before you try again\./i);
   (ApiClient.post as jest.Mock).mockResolvedValue({
     ...receipt,
     actionType: 'NOTIFICATION_EVENT_CONFIGURATION_CHANGE',
@@ -319,7 +319,7 @@ test('configuration receipt must identify the correct governed action and a comp
   });
   await expect(
     NotificationManagementApi.submitEventConfigurationChange(event.eventType, payload),
-  ).rejects.toThrow(/not be confirmed/);
+  ).rejects.toThrow(/We could not confirm the status\. Check Approvals before you try again\./i);
   (ApiClient.post as jest.Mock).mockResolvedValue({
     ...receipt,
     actionType: 'NOTIFICATION_EVENT_CONFIGURATION_CHANGE',

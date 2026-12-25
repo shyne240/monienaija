@@ -287,7 +287,7 @@ test('C15 catalogue renders card rows with Review assignment handing off to the 
   principal(['customer.view', 'customer.manage_classes']);
   const onOpenCustomerDirectory = jest.fn();
   render(<CustomerClassesScreen onOpenCustomerDirectory={onOpenCustomerDirectory} />);
-  expect(await screen.findByRole('heading', { name: 'Class catalogue' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: "All classes" })).toBeTruthy();
   const review = screen.getAllByRole('button', { name: 'Review assignment' });
   expect(review.length).toBeGreaterThan(0);
   expect(screen.getByText('Current scope · all visible classes')).toBeTruthy();
@@ -298,7 +298,7 @@ test('C15 catalogue renders card rows with Review assignment handing off to the 
 test('C15 omits Review assignment when the directory is not reachable', async () => {
   principal(['customer.view']);
   render(<CustomerClassesScreen />);
-  await screen.findByRole('heading', { name: 'Class catalogue' });
+  await screen.findByRole('heading', { name: "All classes" });
   expect(screen.queryByRole('button', { name: 'Review assignment' })).toBeNull();
 });
 
@@ -344,7 +344,7 @@ test('C15 no-match search is a successful empty state naming the filter', async 
   );
   render(<CustomerClassesScreen />);
   expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
-  fireEvent.change(screen.getByPlaceholderText('Search visible customer classes'), {
+  fireEvent.change(screen.getByPlaceholderText("Class name"), {
     target: { value: 'missing-class' },
   });
   expect(await screen.findByText('No class matches')).toBeTruthy();

@@ -79,7 +79,7 @@ test('directory class column shows the class name only; the code is inside a col
   expect(visibleText(cell)).not.toContain('STD_AGENT_L1');
   expect(visibleText(cell)).not.toMatch(/\(.*\)/);
   const code = within(cell).getByTestId(`agent-class-code-${agentRow.id}`);
-  expect(code.textContent).toBe('STD_AGENT_L1');
+  expect(code.textContent).toBe("Std agent l1");
   const details = code.closest('details')!;
   expect(details).not.toBeNull();
   expect(details.hasAttribute('open')).toBe(false);

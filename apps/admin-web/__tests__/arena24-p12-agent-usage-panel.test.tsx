@@ -109,7 +109,7 @@ describe('P12 Agent usage and reservations panel (read-only)', () => {
     render(<AgentLimitUsagePanel agentId={AGENT} canRead />);
     await waitFor(() => expect(screen.getByTestId('agent-usage-table')).toBeTruthy());
     expect(screen.getByTestId('agent-usage-table').textContent).toContain('Not reported');
-    expect(screen.getByTestId('agent-reservation-stale').textContent).toContain('Diagnostic only');
+    expect(screen.getByTestId('agent-reservation-stale').textContent).toContain("minutes. That alone does not prove a problem.");
     expect(screen.queryByRole('button', { name: /release/i })).toBeNull();
     expect(screen.queryByText(/^remaining/i)).toBeNull();
   });
@@ -117,7 +117,7 @@ describe('P12 Agent usage and reservations panel (read-only)', () => {
   it('does not read when limit.view is absent', () => {
     render(<AgentLimitUsagePanel agentId={AGENT} canRead={false} />);
     expect(ApiClient.get).not.toHaveBeenCalled();
-    expect(screen.getByText(/requires limit.view/)).toBeTruthy();
+    expect(screen.getByText(/Your role cannot see limits\./i)).toBeTruthy();
   });
 });
 

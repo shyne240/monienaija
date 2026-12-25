@@ -114,7 +114,7 @@ describe('Agent funding maker-checker panel', () => {
         idempotencyKey: IDEMPOTENCY_KEY,
         reason: 'Liquidity allocation',
       });
-      expect(view.getByRole('status').textContent).toContain('Await an independent checker');
+      expect(view.getByRole('status').textContent).toContain("Someone else has to approve it.");
     });
     const saved = JSON.parse(
       localStorage.getItem('monienaija.agent-funding.v1:maker-1:agent-1') ?? 'null',

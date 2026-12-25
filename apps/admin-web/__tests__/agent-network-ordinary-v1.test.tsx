@@ -341,7 +341,7 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     await view.findByText('Terminal TRM-ABJ-02 created.');
     // Agent limit assignment & toggle
     fireEvent.click(view.getByRole('button', { name: 'Load agent limits' }));
-    expect(await view.findByText('AGENT_STANDARD')).toBeTruthy();
+    expect(await view.findByText("Agent standard")).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'Deactivate limit' }));
     await waitFor(() =>
       expect(ApiClient.patch).toHaveBeenCalledWith(

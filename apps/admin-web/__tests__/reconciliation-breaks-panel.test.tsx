@@ -66,7 +66,7 @@ test('F12 a contradictory established claim is unverified, never a pass', async 
     summary: { ...emptyResult.summary, unavailableSources: 2 },
   });
   render(<ReconciliationBreaksPanel />);
-  expect(await screen.findByText(/could not be verified/i)).toBeTruthy();
+  expect(await screen.findByText(/The problems could not be read\. Try again\./i)).toBeTruthy();
   expect(screen.queryByText(/Everything matches for this period/i)).toBeNull();
   expect(screen.queryByTestId('reconciliation-breaks-empty')).toBeNull();
 });
@@ -78,6 +78,6 @@ test('F12 a result for another institution is unverified', async () => {
     institution: { ...institution, id: 'inst-other' },
   });
   render(<ReconciliationBreaksPanel />);
-  expect(await screen.findByText(/could not be verified/i)).toBeTruthy();
+  expect(await screen.findByText(/The problems could not be read\. Try again\./i)).toBeTruthy();
   expect(screen.queryByTestId('reconciliation-breaks-empty')).toBeNull();
 });

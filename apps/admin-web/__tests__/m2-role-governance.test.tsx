@@ -390,7 +390,7 @@ test('revoking a role the target does not hold is blocked with the reason stated
   render(<RoleAssignmentScreen initialTargetPrincipalId="synthetic-target" />);
   expect(await screen.findByTestId('role-target-identity')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: "Take a role away" }));
-  expect(screen.getByRole('alert').textContent).toContain('nothing to revoke');
+  expect(screen.getByRole('alert').textContent).toContain("role, so there is nothing to take away.");
   expect(
     (screen.getByRole('button', { name: 'Take this role away' }) as HTMLButtonElement).disabled,
   ).toBe(true);

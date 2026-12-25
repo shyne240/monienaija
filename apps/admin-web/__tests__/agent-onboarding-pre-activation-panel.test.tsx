@@ -42,7 +42,7 @@ test('G07 a malformed limits read is an error, never no-limit-profile, and reloa
     ),
   ).toBeTruthy();
   expect(screen.getByText(/This class has no limits yet\./i)).toBeTruthy();
-  expect(screen.getByTestId('pre-activation-gaps').textContent).toContain('NO_EFFECTIVE_LIMITS');
+  expect(screen.getByTestId('pre-activation-gaps').textContent).toContain("No effective limits");
 });
 
 test('G07 an unverified fee preview errors instead of reading forever', async () => {

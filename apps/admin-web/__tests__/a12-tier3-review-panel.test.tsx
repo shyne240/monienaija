@@ -88,7 +88,7 @@ describe('Tier3AddressReviewPanel component behavior', () => {
 
     const audit = screen.getByTestId('tier3-address-audit-details');
     expect((audit as HTMLDetailsElement).open).toBe(false);
-    expect(audit.textContent).toContain('KYC_EVIDENCE_LIFETIME_CONFIGURE');
+    expect(audit.textContent).toContain("“Decide how long papers last”");
 
     expect((screen.getByTestId('tier3-address-verify') as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId('tier3-address-request') as HTMLButtonElement).disabled).toBe(true);

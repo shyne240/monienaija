@@ -4,7 +4,7 @@ describe('delivery outcome classification', () => {
   it('SENT is accepted by provider and never claims handset receipt', () => {
     const v = describeDeliveryOutcome('SENT');
     expect(v.classification).toBe('ACCEPTED');
-    expect(v.meaning).toMatch(/receipt is not verified/i);
+    expect(v.meaning).toMatch(/The company accepted the message\. We cannot tell if the phone received it\./i);
     expect(v.providerCallRecordedAsNotMade).toBe(false);
   });
 

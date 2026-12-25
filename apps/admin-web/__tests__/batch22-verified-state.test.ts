@@ -207,7 +207,7 @@ describe('batch22 verified state', () => {
     );
     await expect(
       NotificationManagementApi.approveProviderConfigProposal('proposal-1'),
-    ).rejects.toThrow('Provider proposal outcome not confirmed.');
+    ).rejects.toThrow("We could not confirm it. Press Refresh before you try again.");
     post.mockResolvedValue({
       proposal: proposal({
         status: 'ACTIVATED',
@@ -219,7 +219,7 @@ describe('batch22 verified state', () => {
     });
     await expect(
       NotificationManagementApi.activateProviderConfigProposal('proposal-1'),
-    ).rejects.toThrow('Provider proposal outcome not confirmed.');
+    ).rejects.toThrow("We could not confirm it. Press Refresh before you try again.");
     post.mockResolvedValue({
       proposal: proposal({
         status: 'ACTIVATED',

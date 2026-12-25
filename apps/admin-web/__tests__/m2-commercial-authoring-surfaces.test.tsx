@@ -365,7 +365,7 @@ describe('governed authoring drawer', () => {
     fireEvent.change(screen.getByLabelText(/Service/i), {
       target: { value: 'wallet_transfer' },
     });
-    fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
+    fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: '50.00' } });
     fireEvent.change(screen.getByLabelText('Entry timezone'), { target: { value: 'UTC' } });
     fireEvent.change(screen.getByLabelText(/Who pays it/i), {
@@ -424,10 +424,10 @@ describe('governed authoring drawer', () => {
     fireEvent.change(screen.getByLabelText(/Set of limits/i), {
       target: { value: 'standard' },
     });
-    fireEvent.change(screen.getByLabelText(/^Service/i), { target: { value: 'TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/^Wallet/i), { target: { value: 'TRANSFER' } });
     fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Limit/i), { target: { value: 'DAILY_AMOUNT' } });
-    fireEvent.change(screen.getByLabelText(/Amount limit/), { target: { value: '500000' } });
+    fireEvent.change(screen.getByLabelText(/Amount \(₦\)/i), { target: { value: '500000' } });
     fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-03-01T00:00' },
     });
@@ -466,11 +466,11 @@ describe('governed authoring drawer', () => {
     fireEvent.change(screen.getByLabelText(/Set of limits/i), {
       target: { value: 'STANDARD' },
     });
-    fireEvent.change(screen.getByLabelText(/^Service/i), { target: { value: 'TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/^Wallet/i), { target: { value: 'TRANSFER' } });
     fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Limit/i), { target: { value: 'DAILY_COUNT' } });
     fireEvent.change(screen.getByLabelText(/Money in or out/i), { target: { value: '5' } });
-    fireEvent.change(screen.getByLabelText(/Amount limit/), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText(/Amount \(₦\)/i), { target: { value: '100' } });
     fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-03-01T00:00' },
     });
@@ -520,14 +520,14 @@ describe('governed authoring drawer', () => {
       /^Product/,
       /Currency/,
       /Dimension/,
-      /Effective from/,
+      /Starts/i,
     ]) {
       const control = screen.getByLabelText(label);
       expect(control.getAttribute('aria-invalid')).toBe('true');
       const describedBy = control.getAttribute('aria-describedby') ?? '';
       expect(describedBy).toContain('-error');
     }
-    expect(screen.getByRole('alert').textContent).toMatch(/Limit profile code is required/);
+    expect(screen.getByRole('alert').textContent).toMatch(/Choose a set of limits\./i);
     expect(ApiClient.post).not.toHaveBeenCalled();
     expect(ApiClient.patch).not.toHaveBeenCalled();
 
@@ -652,7 +652,7 @@ describe('governed authoring drawer', () => {
     );
 
     expect(screen.getByText(/Nothing is written until two people agree/i)).toBeTruthy();
-    expect(screen.getByText(/cannot approve their own request/)).toBeTruthy();
+    expect(screen.getByText(/A finance controller approves it under Approvals\. You cannot approve your own request\./i)).toBeTruthy();
     expect(screen.getByText(/This only sets the fee\. Nothing is charged now\./i)).toBeTruthy();
   });
 
@@ -686,10 +686,10 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    expect((screen.getByLabelText(/Service/i) as HTMLElement).hasAttribute('disabled')).toBe(
+    expect((screen.getByLabelText(/Wallet/i) as HTMLElement).hasAttribute('disabled')).toBe(
       true,
     );
-    expect((screen.getByLabelText(/Fixed fee/i) as HTMLElement).hasAttribute('disabled')).toBe(true);
+    expect((screen.getByLabelText(/Fee/i) as HTMLElement).hasAttribute('disabled')).toBe(true);
     expect(screen.getAllByText(/This cannot be changed later\. Make a new one instead\./i).length).toBeGreaterThanOrEqual(3);
 
     fireEvent.change(screen.getByLabelText(/Biggest fee \(₦\)/i), { target: { value: '20.00' } });
@@ -727,7 +727,7 @@ describe('governed authoring drawer', () => {
 
     fireEvent.change(screen.getByLabelText(/Service/i), { target: { value: 'TRANSFER' } });
     fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: '0.00' } });
-    fireEvent.change(screen.getByLabelText(/Fixed fee/i), { target: { value: 'NGN' } });
+    fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-03-01T00:00' },
     });

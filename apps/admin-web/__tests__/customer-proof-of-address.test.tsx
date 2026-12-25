@@ -772,7 +772,7 @@ test('uncertain withdrawal is locked until a fresh record and its history are re
     target: { value: 'Synthetic reason' },
   });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm withdrawal' }));
-  expect(await within(dialog).findByText(/outcome could not be confirmed/)).toBeTruthy();
+  expect(await within(dialog).findByText(/\. Refresh and check before you try again\./i)).toBeTruthy();
   expect(
     (within(dialog).getByRole('button', { name: 'Confirm withdrawal' }) as HTMLButtonElement)
       .disabled,
@@ -997,7 +997,7 @@ test('evidence filters only loaded records and keeps lifecycle review locks visi
     target: { value: 'Synthetic reason' },
   });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm withdrawal' }));
-  await within(dialog).findByText(/outcome could not be confirmed/);
+  await within(dialog).findByText(/\. Refresh and check before you try again\./i);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   expect(screen.getByText(/quarantined.pdf/)).toBeTruthy();
   expect((screen.getByRole('button', { name: 'Available' }) as HTMLButtonElement).disabled).toBe(

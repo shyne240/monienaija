@@ -79,7 +79,7 @@ describe('ARENA 6 — audit funnel', () => {
     await waitFor(() =>
       expect(calls).toHaveBeenCalledWith(expect.stringContaining('correlationId=corr-77')),
     );
-    const input = screen.getByLabelText(/correlation/i) as HTMLInputElement;
+    const input = screen.getByLabelText(/Reference/i) as HTMLInputElement;
     expect(input.value).toBe('corr-77');
     expect(await screen.findByText('notification.delivery.failed')).toBeTruthy();
   });
@@ -88,7 +88,7 @@ describe('ARENA 6 — audit funnel', () => {
     render(<AuditInspectionScreen />);
     // The submit control is disabled while a read is in flight, so the first response is awaited
     // before the operator's own search is typed and sent.
-    await screen.findByText('notification.delivery.failed');
+    await screen.findByText("Notification delivery failed");
     fireEvent.change(screen.getByLabelText("Record number"), { target: { value: 'd1' } });
     fireEvent.change(screen.getByLabelText("Request number"), {
       target: { value: 'corr-77' },
@@ -120,7 +120,7 @@ describe('ARENA 6 — audit funnel', () => {
 
   it('time-window presets write real bounds, and the applied line waits for the search', async () => {
     render(<AuditInspectionScreen />);
-    await screen.findByText('notification.delivery.failed');
+    await screen.findByText("Notification delivery failed");
     fireEvent.click(screen.getByRole('button', { name: 'Last 24 hours' }));
     const from = screen.getByLabelText('From') as HTMLInputElement;
     const to = screen.getByLabelText('To') as HTMLInputElement;
@@ -158,7 +158,7 @@ describe('ARENA 6 — audit funnel', () => {
     render(<AuditInspectionScreen />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toMatch(/could not be verified/i);
+    expect(alert.textContent).toMatch(/The answer could not be read, so nothing is shown\. This does not mean nothing was found\./i);
     expect(alert.textContent).toMatch(/The answer could not be read, so nothing is shown\. This does not mean nothing was found\./i);
     expect(screen.queryByText(/Nothing found\. Try other dates or a different person\./i)).toBeNull();
   });

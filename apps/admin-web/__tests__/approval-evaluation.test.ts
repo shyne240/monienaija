@@ -61,7 +61,7 @@ describe('evaluateApproval', () => {
     const result = evaluateApproval(base(), NOW, 'maker');
     expect(result.state).toBe('SELF_APPROVAL_BLOCKED');
     expect(result.canDecide).toBe(false);
-    expect(result.blockedReason).toMatch(/Self-approval is prohibited/);
+    expect(result.blockedReason).toMatch(/You cannot decide your own request\./i);
   });
 
   it.each([
@@ -98,7 +98,7 @@ describe('evaluateApproval', () => {
     );
     expect(result.state).toBe('STALE');
     expect(result.canDecide).toBe(false);
-    expect(result.explanation).toMatch(/refuse both the decision and any execution/);
+    expect(result.explanation).toMatch(/This request has expired\. Make a new one\./i);
   });
 
   it('treats an approved request that expired before execution as stale, not applied', () => {
@@ -123,7 +123,7 @@ describe('evaluateApproval', () => {
       'other-checker',
     );
     expect(result.state).toBe('APPROVED_NOT_APPLIED');
-    expect(result.explanation).toMatch(/must execute the approved change/);
+    expect(result.explanation).toMatch(/, but not in use yet\. Someone has to put it into use\./i);
     expect(result.decidedBy).toBe('checker');
     expect(result.decidedAt).toBe('2026-11-21T10:00:00.000Z');
   });
@@ -162,7 +162,7 @@ describe('describeRequiredAuthority', () => {
       approvalScope: 'fee_rule.modify',
       resolved: true,
     });
-    expect(authority.separation).toMatch(/different principals/);
+    expect(authority.separation).toMatch(/The person who approves must not be the person who asked\./i);
   });
 
   it('admits when the server could not resolve a rule instead of guessing one', () => {

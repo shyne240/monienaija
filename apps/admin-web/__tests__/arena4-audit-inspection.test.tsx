@@ -112,14 +112,14 @@ test('requires both audit.view and audit.search', () => {
 
 test('renders the server-enforced privacy boundary', async () => {
   render(<AuditInspectionScreen />);
-  expect(await screen.findByText('role.assignment.approved')).toBeTruthy();
+  expect(await screen.findByText("Role assignment approved")).toBeTruthy();
   expect(screen.getByTestId('a4-audit-privacy-notice').textContent).toContain('provider-secret');
   expect(document.body.textContent).toContain('COMPLIANCE_CASE');
 });
 
 test('sends actor, action, resource, outcome, institution and bounded time filters', async () => {
   render(<AuditInspectionScreen />);
-  await screen.findByText('role.assignment.approved');
+  await screen.findByText("Role assignment approved");
 
   fireEvent.change(screen.getByLabelText('Actor'), { target: { value: 'workforce-principal-a' } });
   fireEvent.change(screen.getByLabelText("Event code"), { target: { value: 'role.assignment' } });
@@ -146,7 +146,7 @@ test('sends actor, action, resource, outcome, institution and bounded time filte
 
 test('detail shows approval history and related events', async () => {
   render(<AuditInspectionScreen />);
-  await screen.findByText('role.assignment.approved');
+  await screen.findByText("Role assignment approved");
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
   expect(await screen.findByText('Approvals')).toBeTruthy();
@@ -161,7 +161,7 @@ test('an excluded or absent record does not reveal whether it exists', async () 
     return Promise.reject(new ApiError('Not Found', 404));
   });
   render(<AuditInspectionScreen />);
-  await screen.findByText('role.assignment.approved');
+  await screen.findByText("Role assignment approved");
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
   const alert = await screen.findByRole('alert');

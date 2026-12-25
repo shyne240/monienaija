@@ -516,7 +516,7 @@ describe('K06 batch5 lookup truth', () => {
   });
   test('an invalid customer UUID is validation, and no read is issued', async () => {
     render(<RiskFraudScreen />);
-    fireEvent.change(screen.getByLabelText(/customer/i), { target: { value: 'not-a-uuid' } });
+    fireEvent.change(screen.getByLabelText(/A customer/i), { target: { value: 'not-a-uuid' } });
     fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
     expect(await screen.findByText(/Choose a customer first/)).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalled();
@@ -526,7 +526,7 @@ describe('K06 batch5 lookup truth', () => {
       .mockRejectedValueOnce(new Error('fraud lookup failed'))
       .mockResolvedValue([]);
     render(<RiskFraudScreen />);
-    fireEvent.change(screen.getByLabelText(/customer/i), { target: { value: CUST_UUID } });
+    fireEvent.change(screen.getByLabelText(/A customer/i), { target: { value: CUST_UUID } });
     fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
     expect(await screen.findByText('fraud lookup failed')).toBeTruthy();
     expect(screen.queryByText("No fraud cases for this customer.")).toBeNull();

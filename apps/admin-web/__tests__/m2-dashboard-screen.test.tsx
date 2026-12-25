@@ -129,7 +129,7 @@ test('session scopes are available through a keyboard-operable disclosure', asyn
   expect(disclosure.parentElement?.hasAttribute('open')).toBe(false);
   fireEvent.click(disclosure);
   expect(disclosure.parentElement?.hasAttribute('open')).toBe(true);
-  expect(screen.getByText('test.scope')).toBeTruthy();
+  expect(screen.getByText("Test scope")).toBeTruthy();
 });
 
 test.each([0, 1, 2])('summary cards use correct singular and plural for %i', async (count) => {

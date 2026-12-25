@@ -380,7 +380,7 @@ test('Cash-to-Cash list discards an older search response', async () => {
       : Promise.reject(new Error('synthetic unavailable')),
   );
   render(<CashToCashOperationsScreen />);
-  fireEvent.change(screen.getByLabelText("Business"), { target: { value: 'current' } });
+  fireEvent.change(screen.getByLabelText("Business name, phone number or agent code"), { target: { value: 'current' } });
   fireEvent.submit(screen.getByRole('form', { name: 'Cash-to-Cash filters' }));
   const row = (id: string) => ({
     id,
@@ -540,8 +540,8 @@ test('uncertain credential issuance blocks all access actions until independent 
   expect(await screen.findByText(/We could not confirm it\. Check the agent before you try again\./i)).toBeTruthy();
   for (const name of [
     'Issue initial credential',
-    'Reissue + invalidate sessions',
-    'Invalidate active sessions',
+    "Give a new password and sign out",
+    "Sign out everywhere",
   ])
     expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
   view.rerender(<AgentCredentialPanel agentId="agent" agentStatus="SUSPENDED" canManage />);

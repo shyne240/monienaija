@@ -148,7 +148,7 @@ test('conflicted metadata preserves editor until review and explicit discard; ed
   fireEvent.click(within(section).getByRole('button', { name: 'Edit terminal' }));
   expect(within(section).getByLabelText('Edit outlet name for OUT-1')).toBeTruthy();
   fireEvent.click(within(section).getByRole('button', { name: 'Save outlet changes' }));
-  expect(await within(section).findByText(/outcome is unconfirmed or conflicted/)).toBeTruthy();
+  expect(await within(section).findByText(/\. Refresh and check before you try again\./i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   expect(screen.getByLabelText('Agent outlets and terminals')).toBeTruthy();
   const event = new Event('beforeunload', { cancelable: true });
@@ -216,7 +216,7 @@ test.each(['outlet', 'terminal'])(
     expect(ApiClient.post).toHaveBeenCalledWith(`/internal/${kind}s/${kind}/suspend`, {
       expectedVersion: 1,
     });
-    expect(await within(section).findByText(/outcome is unconfirmed/)).toBeTruthy();
+    expect(await within(section).findByText(/\. Refresh and check before you try again\./i)).toBeTruthy();
     expect(
       (within(section).getByRole('button', { name: `Suspend ${kind}` }) as HTMLButtonElement)
         .disabled,
@@ -233,7 +233,7 @@ test('terminal lifecycle rejects a receipt for a different outlet', async () => 
   });
   const section = await open();
   fireEvent.click(within(section).getByRole('button', { name: 'Suspend terminal' }));
-  expect(await within(section).findByText(/outcome is unconfirmed/)).toBeTruthy();
+  expect(await within(section).findByText(/\. Refresh and check before you try again\./i)).toBeTruthy();
 });
 
 test.each([

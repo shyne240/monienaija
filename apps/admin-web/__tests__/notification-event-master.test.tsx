@@ -413,9 +413,9 @@ async function approve(view: View, approvalId: string) {
   );
   fireEvent.click(view.getByTestId(`approve-change-${approvalId}`));
   await waitFor(() =>
-    expect(view.getByTestId(`change-request-row-${approvalId}`).textContent).toContain('APPLIED'),
+    expect(view.getByTestId(`change-request-row-${approvalId}`).textContent).toContain("In use now."),
   );
-  expect(view.getByTestId('checker-feedback-success').textContent).toMatch(/executed/i);
+  expect(view.getByTestId('checker-feedback-success').textContent).toMatch(/In use/i);
   await ready(view);
 }
 
@@ -691,7 +691,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
     expect(feedback.textContent).toMatch(
       /Created 1 separate proposal.*EVENT=.*Version conflict for SMS/i,
     );
-    expect(feedback.textContent).toMatch(/Remaining targets were not attempted/i);
+    expect(feedback.textContent).toMatch(/The rest were not sent\. Nothing changes until it is approved and put into use\./i);
     expect(server.proposals).toHaveLength(1);
     expect(server.proposals[0].change.channel).toBe('EVENT');
     expect(maker.getByTestId(`event-pending-${A}`).textContent).toContain('EVENT: disable');
@@ -740,7 +740,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
         expectedVersion: 1,
         reason,
       }),
-    ).rejects.toThrow(/SECURITY events/i);
+    ).rejects.toThrow(/Security messages cannot be changed\./i);
     expect(ApiClient.post).not.toHaveBeenCalled();
 
     await openEvent(view, A);
@@ -760,7 +760,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
       true,
     );
     expect(
-      view.getByText('Versioned configuration unavailable; refresh the registry.'),
+      view.getByText("Not loaded. Press Refresh."),
     ).toBeTruthy();
     expect((view.getByTestId('toggle-email-enabled-checkbox') as HTMLInputElement).disabled).toBe(
       false,
@@ -954,7 +954,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
       /version has changed/i,
     );
     await waitFor(() =>
-      expect(checker.getByTestId(`change-request-row-${id}`).textContent).toContain('APPROVED'),
+      expect(checker.getByTestId(`change-request-row-${id}`).textContent).toContain("In use"),
     );
     await ready(checker);
     expect(server.events[0].eventEnabled).toBe(true);

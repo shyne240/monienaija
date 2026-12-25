@@ -128,7 +128,7 @@ describe('ARENA 6 — dashboard drill-down', () => {
     render(<DashboardScreen onNavigate={onNavigate} />);
 
     const button = await screen.findByTestId('notification-exceptions-drilldown');
-    expect(button.textContent).toContain('Investigate failures');
+    expect(button.textContent).toContain("See messages");
     fireEvent.click(button);
     // The card's own labeled window travels with the status, and it is the half-open interval the
     // aggregate was computed over — otherwise the list would carry the rows stamped exactly at `to` that

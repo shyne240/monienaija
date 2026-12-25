@@ -339,7 +339,7 @@ describe('Admin Web Portal — Dashboard settings (role → template assignment)
     fireEvent.click(getByText('Dashboard settings'));
 
     const select = await waitFor(
-      () => getByDisplayValue('RECONCILIATION_VISIBILITY') as HTMLSelectElement,
+      () => getByDisplayValue("Reconciliation visibility") as HTMLSelectElement,
     );
     fireEvent.change(select, { target: { value: 'EXECUTIVE_GOVERNANCE' } });
     fireEvent.click(getByText('Save'));

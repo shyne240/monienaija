@@ -38,7 +38,7 @@ test('overview distinguishes an unresolved registry from an actual read and labe
   const events = deferred();
   jest.spyOn(NotificationManagementApi, 'listEvents').mockReturnValue(events.promise);
   render(<NotificationManagementScreen />);
-  expect(screen.getByText("CHECKING")).toBeTruthy();
+  expect(screen.getByText("Checking…")).toBeTruthy();
   expect(screen.queryByText("LOADED")).toBeNull();
   const matrix = screen.getByTestId('backend-readiness-matrix');
   expect(within(matrix).getByText('Evidence')).toBeTruthy();
@@ -90,7 +90,7 @@ test('refresh does not present an earlier provider observation as current while 
     .mockResolvedValueOnce({ status: 'LIVE', data: status })
     .mockReturnValueOnce(pending.promise);
   render(<NotificationManagementScreen />);
-  expect((await screen.findAllByText('CONSOLE_ONLY')).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText("Console only")).length).toBeGreaterThan(0);
   const refresh = await screen.findByRole('button', { name: 'Refresh' });
   fireEvent.click(refresh);
   expect(screen.queryByText('CONSOLE_ONLY')).toBeNull();
@@ -101,5 +101,5 @@ test('refresh does not present an earlier provider observation as current while 
     pending.resolve({ status: 'LIVE', data: status });
     await pending.promise;
   });
-  expect((await screen.findAllByText('CONSOLE_ONLY')).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText("Console only")).length).toBeGreaterThan(0);
 });

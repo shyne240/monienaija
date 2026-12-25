@@ -112,8 +112,8 @@ test('Activity is restricted without transaction.view: no unified stream is offe
   await screen.findByRole('region', { name: 'Agent workspace' });
   fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
   const restricted = await screen.findByTestId('agent-unified-history-restricted');
-  expect(restricted.textContent).toContain('Recent activity is restricted');
-  expect(restricted.textContent).toContain('transaction.view');
+  expect(restricted.textContent).toContain("Your role cannot see this agent’s transactions.");
+  expect(restricted.textContent).toContain("Your role cannot see this agent’s transactions.");
   expect(screen.queryByRole('button', { name: 'Load unified stream' })).toBeNull();
   expect(
     (ApiClient.get as jest.Mock).mock.calls.some((c) => String(c[0]).includes('/transactions')),

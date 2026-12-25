@@ -1065,7 +1065,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     expect(card.textContent).toContain('Awaiting decision');
     expect(view.getByTestId('provider-review-applied').textContent).toContain('No');
     expect(view.getByTestId('provider-review-applied').textContent).not.toContain('Yes, version');
-    expect(view.getByTestId('provider-review-message-sent').textContent).toContain('does not dispatch messages');
+    expect(view.getByTestId('provider-review-message-sent').textContent).toContain("No. This does not send any message.");
     expect(view.getByTestId('provider-review-reopen').getAttribute('href')).toBe('#provider-proposals');
     expect(ApiClient.post).not.toHaveBeenCalled();
     view.unmount();

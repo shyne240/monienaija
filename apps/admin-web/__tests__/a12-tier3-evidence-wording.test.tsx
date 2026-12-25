@@ -33,7 +33,7 @@ describe('Tier 3 address evidence wording', () => {
     expect(state.nextStep).toMatch(/not the submitter/i);
     expect(state.headline).not.toMatch(/KYC_|kyc\./);
     expect(state.nextStep).not.toMatch(/KYC_|kyc\./);
-    expect(state.auditRef).toContain('KYC_EVIDENCE_LIFETIME_CONFIGURE');
+    expect(state.auditRef).toContain("“Decide how long papers last”");
   });
 
   it('distinguishes "never asked" from "the provider could not confirm"', () => {
@@ -90,7 +90,7 @@ describe('Tier 3 address evidence wording', () => {
       false,
     );
     expect(noLifetimeState).toMatchObject({ code: 'VERIFIED', tone: 'ready' });
-    expect(noLifetimeState.auditRef).toContain('KYC_EVIDENCE_LIFETIME_CONFIGURE');
+    expect(noLifetimeState.auditRef).toContain("“Decide how long papers last”");
   });
 
   it('adjusts verified evidence next-step once pending or already approved at Tier 3', () => {

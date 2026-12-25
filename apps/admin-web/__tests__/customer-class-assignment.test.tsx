@@ -120,7 +120,7 @@ test('a tier-default class is named as the effective class, not reported as unre
   expect(await screen.findByText('Currently: Standard (STANDARD) — tier default')).toBeTruthy();
   expect(screen.queryByText(/This customer has no class now/i)).toBeNull();
   // Both facts: it comes from the tier default, and nobody assigned it explicitly.
-  expect(screen.getByText(/Staff have made no explicit assignment/)).toBeTruthy();
+  expect(screen.getByText(/Applied automatically from the approved tier default\. Staff have not changed it\./i)).toBeTruthy();
   // The operator must be able to tell that nothing is expected of them here — and that this
   // promise is about the class only, never about eligibility, activation or limits.
   expect(screen.getByText(/Nothing to do\. Their KYC level already gives them a class\. Change it only if they need a different one\./i)).toBeTruthy();
@@ -259,7 +259,7 @@ test('C16 a denied class read is denied, not a generic failure with retry', asyn
     Object.assign(new Error('Forbidden'), { status: 403 }),
   );
   render(<CustomerClassAssignmentPanel customerId="one" canManage={false} />);
-  expect(await screen.findByText(/not available to this workforce role/)).toBeTruthy();
+  expect(await screen.findByText(/Your role cannot see customer classes/i)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
   expect(screen.queryByText(/This customer has no class now/i)).toBeNull();
 });

@@ -113,7 +113,7 @@ test('fraud search distinguishes an empty response from an error', async () => {
     .mockRejectedValueOnce(new Error('Fraud service unavailable'))
     .mockResolvedValueOnce([]);
   render(<RiskFraudScreen />);
-  fireEvent.change(screen.getByLabelText("customer"), {
+  fireEvent.change(screen.getByLabelText("Search by phone number or name."), {
     target: { value: '11111111-1111-4111-8111-111111111111' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));

@@ -57,7 +57,7 @@ test('a malformed create receipt does not claim assignment success', async () =>
   (ApiClient.get as jest.Mock).mockResolvedValue({ data: [] });
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   render(<LimitAssignmentScreen />);
-  fireEvent.change(screen.getByLabelText("Agent class"), {
+  fireEvent.change(screen.getByLabelText("Give limits to an agent class"), {
     target: { value: 'synthetic-class' },
   });
   fireEvent.change(screen.getByLabelText('Agent class limit profile code'), {
@@ -125,14 +125,14 @@ test('assignment pagination preserves applied filters and uses the server page',
     });
   });
   render(<LimitAssignmentScreen />);
-  await screen.findByText('CLASS_STANDARD');
+  await screen.findByText("Class standard");
   fireEvent.change(screen.getByLabelText('Applies to'), {
     target: { value: 'AGENT_CLASS' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await screen.findByText('21 assignments · Page 1 of 2');
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(await screen.findByText('SECOND_PROFILE')).toBeTruthy();
+  expect(await screen.findByText("Second profile")).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith(
     '/internal/limit-assignments?page=2&subjectType=AGENT_CLASS',
   );
@@ -198,7 +198,7 @@ test('an unconfirmed toggle requires a verified matching read and explicit indep
 test('customer context rejects another subject rather than displaying its assignment', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({ data: [{ ...row, version: 1 }] });
   render(<LimitAssignmentScreen initialCustomerId="customer-1" />);
-  expect(await screen.findByText(/invalid or mismatched response/)).toBeTruthy();
+  expect(await screen.findByText(/The limits could not be read\./i)).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Deactivate CLASS_STANDARD/ })).toBeNull();
   expect(ApiClient.get).toHaveBeenCalledWith('/internal/limit-assignments/customer/customer-1');
 });
@@ -212,7 +212,7 @@ test('section navigation and action cards respect read and assignment scopes', a
   expect(screen.getByRole('link', { name: 'Give someone a limit' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Limit used so far' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Limits given out' })).toBeNull();
-  expect(screen.getByLabelText('Agent UUID')).toBeTruthy();
+  expect(screen.getByLabelText("Agent")).toBeTruthy();
   expect(screen.queryByLabelText("Agent class")).toBeNull();
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
@@ -269,8 +269,8 @@ test('read-only principals cannot issue assignment writes even when scopes inclu
   }));
   (ApiClient.get as jest.Mock).mockResolvedValue({ data: [{ ...row, version: 1 }] });
   render(<LimitAssignmentScreen />);
-  await screen.findByText('CLASS_STANDARD');
-  expect(screen.getByText(/This session is read-only/)).toBeTruthy();
+  await screen.findByText("Class standard");
+  expect(screen.getByText(/You can only look here\./i)).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Deactivate CLASS_STANDARD/ })).toBeNull();
   expect(
     (screen.getByRole('button', { name: 'Assign to class' }) as HTMLButtonElement).disabled,
@@ -287,7 +287,7 @@ test('write-only principals must acknowledge independent review after an uncerta
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   const report = jest.fn();
   render(<LimitAssignmentScreen onLimitGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText('Agent UUID'), { target: { value: 'agent-1' } });
+  fireEvent.change(screen.getByLabelText("Agent"), { target: { value: 'agent-1' } });
   fireEvent.change(screen.getByLabelText("Set of limits"), {
     target: { value: 'STANDARD' },
   });
@@ -316,7 +316,7 @@ test('a mismatched review cannot unlock a create and navigation guard preserves 
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   const report = jest.fn();
   render(<LimitAssignmentScreen onLimitGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText("Agent class"), {
+  fireEvent.change(screen.getByLabelText("Give limits to an agent class"), {
     target: { value: 'synthetic-class' },
   });
   fireEvent.change(screen.getByLabelText('Agent class limit profile code'), {
@@ -357,8 +357,8 @@ test('assignment actions are mutually exclusive while a request is pending', asy
   const pending = deferred();
   (ApiClient.post as jest.Mock).mockReturnValue(pending.promise);
   render(<LimitAssignmentScreen />);
-  await screen.findByText('CLASS_STANDARD');
-  fireEvent.change(screen.getByLabelText('Agent UUID'), { target: { value: 'agent-1' } });
+  await screen.findByText("Class standard");
+  fireEvent.change(screen.getByLabelText("Agent"), { target: { value: 'agent-1' } });
   fireEvent.change(screen.getByLabelText("Set of limits"), {
     target: { value: 'STANDARD' },
   });
@@ -390,7 +390,7 @@ test('shell navigation protects an unfinished assignment draft', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({ data: [] });
   const view = render(<Layout />);
   fireEvent.click(view.getByTestId('nav-limitAssignments'));
-  fireEvent.change(await view.findByLabelText('Agent UUID'), { target: { value: 'draft-agent' } });
+  fireEvent.change(await view.findByLabelText("Agent"), { target: { value: 'draft-agent' } });
   fireEvent.click(view.getByTestId('nav-dashboard'));
   expect(view.getByRole('dialog', { name: 'Leave limit assignment review?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
@@ -410,7 +410,7 @@ test('assignment filters reject mismatched rows rather than offering actions', a
     hasNextPage: false,
   });
   render(<LimitAssignmentScreen />);
-  await screen.findByText('CLASS_STANDARD');
+  await screen.findByText("Class standard");
   fireEvent.change(screen.getByLabelText('Assignment profile code'), {
     target: { value: 'OTHER_PROFILE' },
   });

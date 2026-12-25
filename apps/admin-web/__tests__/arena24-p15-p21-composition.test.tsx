@@ -220,7 +220,7 @@ test('P18 reward editor page omits tabs, proposal panel and apply panel, places 
   session(['reward_rule.view', 'reward_rule.modify']);
   render(<CommercialRulesScreen initialTab="rewards" />);
 
-  expect(await screen.findByText('BILL_PAY')).toBeTruthy();
+  expect(await screen.findByText("Bill pay")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
 
@@ -545,7 +545,7 @@ test('P17 commission editor page keeps maker receipt open and shows persisted pe
   });
 
   render(<CommercialRulesScreen initialTab="commissions" />);
-  expect(await screen.findByText('WALLET_TRANSFER')).toBeTruthy();
+  expect(await screen.findByText("Wallet transfer")).toBeTruthy();
   const initialGets = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
     String(u).startsWith('/internal/commission-rules'),
   ).length;

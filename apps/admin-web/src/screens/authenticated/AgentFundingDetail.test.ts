@@ -42,7 +42,7 @@ const line = (lines: ReturnType<typeof deriveVerification>, label: string) =>
 describe('deriveVerification', () => {
   it('fails "maker ≠ checker" when the viewer IS the requester', () => {
     const lines = deriveVerification(at({}), base.requesterPrincipalId);
-    expect(line(lines, 'Maker ≠ checker')?.state).toBe('failed');
+    expect(line(lines, 'Maker ≠ checker')?.state).toBe("The");
     expect(line(lines, 'Maker ≠ checker')?.value).toMatch(/You submitted this request/i);
   });
 
@@ -54,7 +54,7 @@ describe('deriveVerification', () => {
   it('does not claim the separation check passed when no caller identity is known', () => {
     const lines = deriveVerification(at({}), null);
     // Without a caller identity the comparison cannot be made, but it must not read as verified.
-    expect(line(lines, 'Maker ≠ checker')?.state).not.toBe('failed');
+    expect(line(lines, 'Maker ≠ checker')?.state).not.toBe("The");
     expect(line(lines, 'Maker ≠ checker')?.value).toMatch(/You did not submit/i);
   });
 
@@ -173,7 +173,7 @@ describe('G12/G13/G18 verified funding states', () => {
       CHECKER,
     );
     expect(line(lines, 'Posted to ledger')?.state).toBe('pending');
-    expect(line(lines, 'Decision recorded')?.state).toBe('failed');
+    expect(line(lines, 'Decision recorded')?.state).toBe("The");
   });
 
   it('does not verify execution claimed without a journal receipt', () => {

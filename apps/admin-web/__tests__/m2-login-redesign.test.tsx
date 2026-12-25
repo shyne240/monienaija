@@ -114,7 +114,7 @@ test('U02: an ended session shows the distinct session-ended state, not a generi
   render(<LoginScreen />);
   const alert = screen.getByRole('alert');
   expect(alert.textContent).toContain("You have been signed out");
-  expect(alert.textContent).toContain('sign in again to continue');
+  expect(alert.textContent).toContain("To keep your account safe, sign in again. Anything you had not sent was not saved.");
   // The sign-in form remains available for re-authentication.
   expect(screen.getByLabelText('Email or username')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Sign In' })).toBeTruthy();

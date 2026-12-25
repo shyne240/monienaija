@@ -545,7 +545,7 @@ test('S01: the queue leads with subject, customer context, priority, and assignm
   expect(screen.getByRole('columnheader', { name: "Case" })).toBeTruthy();
   expect(screen.getByRole('columnheader', { name: "From" })).toBeTruthy();
   expect(screen.getByRole('columnheader', { name: 'Priority' })).toBeTruthy();
-  expect(screen.getByRole('columnheader', { name: "Account" })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: "Sign-in" })).toBeTruthy();
   expect(screen.getByRole('columnheader', { name: "Handled by" })).toBeTruthy();
   expect(row?.textContent).toContain('T-A');
   expect(row?.textContent).toContain('Customer customer');

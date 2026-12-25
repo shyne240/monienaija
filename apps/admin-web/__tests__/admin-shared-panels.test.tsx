@@ -90,7 +90,7 @@ describe('Admin Web shared-screen improvements', () => {
     });
 
     const view = render(<CommercialRulesScreen initialTab="limits" />);
-    expect((await view.findAllByText('AGENT_STANDARD')).length).toBeGreaterThan(0);
+    expect((await view.findAllByText("Agent standard")).length).toBeGreaterThan(0);
     expect((await view.findAllByText("Cash in")).length).toBeGreaterThan(0);
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/limit-profiles?page=1&limit=20');
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/limit-rules?page=1&limit=20');
@@ -152,14 +152,14 @@ describe('Admin Web shared-screen improvements', () => {
 
     const view = render(<SystemHealthScreen />);
     expect(await view.findByText('jobs_completed')).toBeTruthy();
-    expect((await view.findAllByText('customer.created')).length).toBeGreaterThan(0);
-    expect((await view.findAllByText('KYC_APPROVED')).length).toBeGreaterThan(0);
+    expect((await view.findAllByText("Customer created")).length).toBeGreaterThan(0);
+    expect((await view.findAllByText("KYC approved")).length).toBeGreaterThan(0);
     expect(ApiClient.get).toHaveBeenCalledWith(
       '/internal/notifications/deliveries?page=1&limit=20',
     );
     expect(view.container.querySelector('pre')).toBeNull();
 
-    fireEvent.change(view.getByLabelText("Account"), { target: { value: 'FAILED' } });
+    fireEvent.change(view.getByLabelText("Try again"), { target: { value: 'FAILED' } });
     fireEvent.change(view.getByLabelText('Event type'), { target: { value: 'KYC_APPROVED' } });
     fireEvent.click(view.getByRole('button', { name: 'Search' }));
     await waitFor(() => {
@@ -205,7 +205,7 @@ describe('Admin Web shared-screen improvements', () => {
     expect(view.getByText('OPERATIONS')).toBeTruthy();
     expect(view.container.querySelector('pre')).toBeNull();
 
-    fireEvent.change(view.getByPlaceholderText('SUPPORT user ID'), {
+    fireEvent.change(view.getByPlaceholderText("Support person"), {
       target: { value: 'support-user-42' },
     });
     fireEvent.change(view.getByPlaceholderText('For example, left the company'), {

@@ -139,7 +139,7 @@ test('a saved edit shows its version and reopens the saved profile from the serv
 
   const banner = await screen.findByRole('status', { name: "Limits saved" });
   expect(banner.textContent).toContain('Saved limit profile CUSTOMER_STD (version 4)');
-  expect(banner.textContent).toContain('Threshold rules are unchanged by this save.');
+  expect(banner.textContent).toContain(". The amounts have not changed.");
   fireEvent.click(screen.getByRole('button', { name: 'Open saved profile' }));
   expect(await screen.findByText('Renamed')).toBeTruthy();
 });

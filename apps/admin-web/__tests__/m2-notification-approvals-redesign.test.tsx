@@ -58,7 +58,7 @@ test.each([
   (ApiClient.post as jest.Mock).mockResolvedValue(receipt);
   await expect(
     NotificationManagementApi.decideNotificationChangeRequest(id, 'approve', ''),
-  ).rejects.toThrow(/not confirmed/i);
+  ).rejects.toThrow(/We could not confirm it\. Refresh and check before you try again\./i);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   await expect(NotificationManagementApi.decideWorkforceApproval(id, 'approve')).rejects.toThrow(
     /not confirmed/i,
@@ -99,7 +99,7 @@ test.each([
   );
   (ApiClient.post as jest.Mock).mockResolvedValueOnce(execution);
   await expect(NotificationManagementApi.executeApprovedNotificationChange(id)).rejects.toThrow(
-    /not confirmed/i,
+    /We could not confirm it\. Refresh and check before you try again\./i,
   );
 });
 
@@ -216,7 +216,7 @@ test('a pending checker decision prevents a second direct or queue mutation', as
   render(<NotificationManagementScreen initialTab="approvals" />);
   const approve = await screen.findByRole('button', { name: `Approve change ${id}` });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.change(screen.getByLabelText('Pending approval ID'), { target: { value: other } });
+  fireEvent.change(screen.getByLabelText("Request number"), { target: { value: other } });
   fireEvent.click(approve);
   expect(
     (screen.getByRole('button', { name: `Approve change ${other}` }) as HTMLButtonElement).disabled,

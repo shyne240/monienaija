@@ -30,7 +30,7 @@ test('non-boolean and contradictory trial balance cannot render a balanced fact'
   });
   render(<ReconciliationObservabilityScreen />);
   fireEvent.click(screen.getByRole('button', { name: /All balances/i }));
-  expect(await screen.findByText(/invalid or inconsistent response/)).toBeTruthy();
+  expect(await screen.findByText(/The account totals could not be read\./i)).toBeTruthy();
   expect(screen.queryByText("Yes")).toBeNull();
 });
 test('finance refresh rejects a contradictory balanced claim and marks previous report stale', async () => {
@@ -50,8 +50,8 @@ test('finance refresh rejects a contradictory balanced claim and marks previous 
   fireEvent.click(screen.getByRole('button', { name: /Account activity/i }));
   await screen.findByTestId('finance-verification-summary');
   fireEvent.click(screen.getByRole('button', { name: 'Refresh Finance Verification' }));
-  expect(await screen.findByText(/invalid or inconsistent response/)).toBeTruthy();
-  expect(screen.getByRole('alert').textContent).toContain('Previous results are stale');
+  expect(await screen.findByText(/The check could not be read\./i)).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain("These results are old. Refreshing did not work.");
 });
 test('old reconciliation response cannot cross principals', async () => {
   let resolve!: (v: any) => void;
@@ -103,7 +103,7 @@ test('contradictory report aggregate or missing discrepancies cannot appear as a
   });
   render(<ReconciliationObservabilityScreen />);
   fireEvent.click(screen.getByRole('button', { name: "Run the check now" }));
-  expect(await screen.findByText(/invalid response/)).toBeTruthy();
+  expect(await screen.findByText(/The report could not be read\./i)).toBeTruthy();
   expect(screen.queryByText("status")).toBeNull();
 });
 test('empty trial balance is presented as a report without evidence of activity', async () => {

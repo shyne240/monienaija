@@ -146,7 +146,7 @@ test('a 403 tells the operator which permission the action needs', async () => {
 test('an operator without the permission sees the action exists and whose permission it needs', async () => {
   render(<CustomerConfigurationRecoveryPanel customerId={customerId} canRecover={false} />);
   const note = await screen.findByTestId('c360-config-recovery-unauthorized');
-  expect(note.textContent).toMatch(/needs the customer.manage_classes permission/i);
+  expect(note.textContent).toMatch(/Your role cannot do this\. Once the fees and limits above are set, ask someone whose role can change customer classes to press Check again\./i);
   expect(screen.queryByTestId('c360-config-recovery-recheck')).toBeNull();
   // It never claims nothing supports the customer: the control exists, this operator cannot run it.
   expect(note.textContent).not.toMatch(/No supported action/i);
@@ -195,7 +195,7 @@ test("after the hold is cleared it confirms the clear, and states the gate's own
   );
   const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
   // The clear is confirmed first, so the operator knows the recheck worked...
-  expect(blocked.textContent).toMatch(/configuration hold is cleared/i);
+  expect(blocked.textContent).toMatch(/The fees and limits block is gone, but they still cannot send money\./i);
   // ...then the gate's own words, quoted, not a diagnosis the card invented.
   expect(blocked.textContent).toMatch(/Customer is not eligible for financial access/);
   // It must not claim a restriction, activation, or commercial configuration is the cause: the
@@ -228,7 +228,7 @@ test('after the hold is cleared it names the readiness requirements that still k
     />,
   );
   const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
-  expect(blocked.textContent).toMatch(/configuration hold is cleared/i);
+  expect(blocked.textContent).toMatch(/The fees and limits block is gone, but they still cannot send money\./i);
   expect(blocked.textContent).toMatch(/Identity verified by an approved provider/);
   expect(blocked.textContent).toMatch(/Wallet made/i);
   // Three labels must read as a list, not "A and B and C".
@@ -253,7 +253,7 @@ test('after the hold is cleared, remaining restrictions are named as the reason 
     />,
   );
   const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
-  expect(blocked.textContent).toMatch(/configuration hold is cleared/i);
+  expect(blocked.textContent).toMatch(/The fees and limits block is gone, but they still cannot send money\./i);
   expect(blocked.textContent).toMatch(/a frozen restriction is also in force/i);
   expect(blocked.textContent).toMatch(/not cleared here/i);
   // The "outstanding requirement" explanation belongs only to the no-restriction case.

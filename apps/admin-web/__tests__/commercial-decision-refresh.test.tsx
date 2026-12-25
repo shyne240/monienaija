@@ -191,14 +191,14 @@ it('P05 a failed inbox read is an error with retry, never an empty inbox or a ze
       scopes={['privileged:approve']}
     />,
   );
-  expect(await screen.findByText('Commercial approval proposals could not be loaded')).toBeTruthy();
+  expect(await screen.findByText("The requests could not be loaded")).toBeTruthy();
   expect(screen.getByText(/matching count unavailable/)).toBeTruthy();
   expect(screen.queryByText('No matching approval proposals in your authorized scope.')).toBeNull();
   expect(screen.queryByText(/\(0 matching\)/)).toBeNull();
   mockInbox([]);
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(
-    await screen.findByText('No matching approval proposals in your authorized scope.'),
+    await screen.findByText("Nothing waiting for you."),
   ).toBeTruthy();
 });
 
@@ -213,7 +213,7 @@ it('P05 a malformed inbox response is not verified as empty', async () => {
     />,
   );
   expect(
-    await screen.findByText(/Commercial approval proposals could not be verified/),
+    await screen.findByText(/The requests could not be checked\. Press Refresh\./i),
   ).toBeTruthy();
   expect(screen.queryByText('No matching approval proposals in your authorized scope.')).toBeNull();
 });

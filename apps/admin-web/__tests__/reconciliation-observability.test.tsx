@@ -91,7 +91,7 @@ describe('Admin Web Portal W5 Reconciliation & Breaks Desk Tests', () => {
 
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/reconciliation/report');
 
-    expect(await findByText("status")).toBeTruthy();
+    expect(await findByText("None")).toBeTruthy();
     expect(await findByText('Every wallet has a calculable ledger-derived balance')).toBeTruthy();
     expect(await findByText('Financial wallet has no customer binding')).toBeTruthy();
     expect(getAllByText('WARNING').length).toBeGreaterThan(0);
