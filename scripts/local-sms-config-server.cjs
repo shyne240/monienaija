@@ -45,6 +45,8 @@ if (feePreparer && !secrets.preparerPassword) {
   secrets.preparerPassword = randomBytes(18).toString('base64url');
   fs.writeFileSync(secretFile, JSON.stringify(secrets), { mode: 0o600 });
 }
+// The owner's eleven default logins, one for each built-in role, added at his request.
+const elevenLogins = fs.existsSync(path.join(ROOT, 'scripts', 'test-eleven-logins.on'));
 const REQUIRED = {
   BANKING_ENABLED: 'false',
   BANK_TO_WALLET_ENABLED: 'false',
@@ -335,7 +337,14 @@ async function main() {
   // Seed the separate checker using the same persisted, role-scoped fixture
   // representation as local-dev-seed-11-roles. The provider workflow requires
   // FINANCE_CONTROLLER; a second SUPER_ADMIN is not a substitute for that role.
-  const { principalFor, assertSafe } = require('./local-dev-seed-11-roles.js');
+  const {
+    principalFor,
+    assertSafe,
+    seedLocalRoles,
+    ROLES,
+    emailFor,
+    passwordFor,
+  } = require('./local-dev-seed-11-roles.js');
   const {
     financeRoleAssignmentReference,
   } = require('../src/authorization/finance-role-administration.service');
@@ -403,6 +412,8 @@ async function main() {
   // A preparer login exists only when the owner has asked for it by adding this file.
   if (feePreparer)
     await seedStaff('fees@monienaija.local', secrets.preparerPassword, 'FINANCE_PREPARER');
+  // Adds only what is missing; an existing login or a changed password is left alone.
+  if (elevenLogins) await seedLocalRoles(ds, config, audit);
   await app.listen({ host: '127.0.0.1', port: 3100 });
   const { ProductionReadinessService } = require('../src/production/production-readiness.service');
   const readiness = await app.get(ProductionReadinessService).getReadiness();
@@ -482,6 +493,13 @@ async function main() {
         ? [
             'Fees and pricing login (starts changes, cannot approve): fees@monienaija.local',
             'Password: ' + secrets.preparerPassword,
+            '',
+          ]
+        : []),
+      ...(elevenLogins
+        ? [
+            'One login for each role:',
+            ...ROLES.flatMap((role) => [emailFor(role), 'Password: ' + passwordFor(role)]),
             '',
           ]
         : []),
