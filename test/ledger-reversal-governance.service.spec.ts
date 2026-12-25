@@ -129,6 +129,8 @@ class MemoryDataSource {
 
   query(sql: string, parameters: unknown[] = []): Promise<unknown[]> {
     this.queries.push({ sql, parameters });
+    // What the approver is shown; the binding under test does not depend on it.
+    if (sql.includes('payment_reference')) return Promise.resolve([]);
     if (!/external_settlements/i.test(sql)) {
       throw new Error(`Unexpected raw query in this unit fixture: ${sql}`);
     }
