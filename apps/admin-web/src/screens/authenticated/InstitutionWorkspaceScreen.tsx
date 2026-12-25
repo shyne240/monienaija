@@ -315,9 +315,7 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
           </div>
           <div>
             <dt>Code</dt>
-            <dd className="mn-inst__mono">
-              {institution.code}
-            </dd>
+            <dd className="mn-inst__mono">{institution.code}</dd>
           </div>
           <div>
             <dt>Type</dt>
@@ -350,10 +348,7 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
             <dt>Licence number</dt>
             <dd>
               {institution.licenceReference || 'Not recorded'}
-              <span className="mn-inst__secondary">
-                {' '}
-                (as given, not checked here)
-              </span>
+              <span className="mn-inst__secondary"> (as given, not checked here)</span>
             </dd>
           </div>
           <div>
@@ -364,7 +359,9 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
             <div>
               <dt>Stopped</dt>
               <dd>
-                {institution.suspendedAt ? `Suspended ${lagosDateTime(institution.suspendedAt)}` : ''}
+                {institution.suspendedAt
+                  ? `Suspended ${lagosDateTime(institution.suspendedAt)}`
+                  : ''}
                 {institution.closedAt ? ` Closed ${lagosDateTime(institution.closedAt)}` : ''}
               </dd>
             </div>
@@ -737,9 +734,7 @@ const LifecycleTab: React.FC<{
           </Alert>
         ) : null}
         {institution.status !== 'APPROVED' && canRequest ? (
-          <p className="mn-inst__hint">
-            Ask here, then someone else approves it.
-          </p>
+          <p className="mn-inst__hint">Ask here, then someone else approves it.</p>
         ) : null}
       </section>
 
@@ -747,15 +742,13 @@ const LifecycleTab: React.FC<{
         <div className="mn-inst__list-head">
           <h2 id="mn-inst-pending" className="mn-inst__panel-title">
             Waiting for approval
-        </h2>
+          </h2>
           <Button variant="quiet" size="sm" onClick={pending.reload} disabled={pending.loading}>
             Refresh
           </Button>
         </div>
         <p className="mn-inst__panel-note">The person who asked cannot approve.</p>
-        {!canCheck ? (
-          
-        ) : null}
+        {!canCheck ? <p className="mn-inst__hint">Your login cannot approve these.</p> : null}
         {pending.error ? (
           <Alert tone="danger" title="Pending actions unavailable">
             {pending.error}
@@ -763,10 +756,7 @@ const LifecycleTab: React.FC<{
         ) : pending.loading && !pending.data ? (
           <LoadingState label="Loading pending actions…" rows={3} />
         ) : (pending.data ?? []).length === 0 ? (
-          <EmptyState
-            title="Nothing is waiting"
-            description=""
-          />
+          <EmptyState title="Nothing is waiting" description="" />
         ) : (
           <ScrollRegion
             label="Pending governed actions"
@@ -939,9 +929,7 @@ const LifecycleTab: React.FC<{
           <h2 id="mn-inst-request" className="mn-inst__panel-title">
             Ask for a status change
           </h2>
-          <p className="mn-inst__panel-note">
-            Nothing changes until someone else approves it.
-          </p>
+          <p className="mn-inst__panel-note">Nothing changes until someone else approves it.</p>
           <form className="mn-inst__grid" onSubmit={submitRequest}>
             <Field label="New status" htmlFor="inst-request-target">
               <select
@@ -1001,8 +989,7 @@ const LifecycleTab: React.FC<{
           <h2 id="mn-inst-execute" className="mn-inst__panel-title">
             Put an approved change into use
           </h2>
-          <p className="mn-inst__panel-note">
-            Use the same status and reason that were approved.</p>
+          <p className="mn-inst__panel-note">Use the same status and reason that were approved.</p>
           <form className="mn-inst__grid" onSubmit={submitExecute}>
             <Field
               label="Approved request"
@@ -1051,9 +1038,7 @@ const LifecycleTab: React.FC<{
                 pending actions before executing.
               </p>
             ) : executableApprovals.length === 0 ? (
-              <p className="mn-inst__hint">
-                Nothing approved yet.
-              </p>
+              <p className="mn-inst__hint">Nothing approved yet.</p>
             ) : null}
             <Field label="New status" htmlFor="inst-execute-target">
               <select
@@ -1167,10 +1152,7 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
         ) : events.loading && !events.data ? (
           <LoadingState label="Loading audit events…" rows={4} />
         ) : (events.data ?? []).length === 0 ? (
-          <EmptyState
-            title="Nothing yet"
-            description=""
-          />
+          <EmptyState title="Nothing yet" description="" />
         ) : (
           <ScrollRegion
             label="Institution audit events"
@@ -1781,11 +1763,8 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           <>
             <p>
               <strong>Approved version:</strong>{' '}
-              {currentVersion > 0 ? `v${currentVersion}` : 'None'} ·{' '}
-              <strong>In force:</strong>{' '}
-              {policyData.enforcementActivationEnabled
-                ? 'Yes'
-                : 'No, switched off'}
+              {currentVersion > 0 ? `v${currentVersion}` : 'None'} · <strong>In force:</strong>{' '}
+              {policyData.enforcementActivationEnabled ? 'Yes' : 'No, switched off'}
             </p>
             {effectivePolicy ? (
               <>
@@ -2081,7 +2060,10 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             </select>
             {renderSelectedProfileRules('LEVEL_3')}
           </Field>
-          <Field label="Starts (for example 2027-01-01T00:00:00.000Z)" htmlFor="kyc-limit-effective">
+          <Field
+            label="Starts (for example 2027-01-01T00:00:00.000Z)"
+            htmlFor="kyc-limit-effective"
+          >
             <input
               id="kyc-limit-effective"
               aria-label="Tier policy effective from"
@@ -2138,10 +2120,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
         {!proposalsState.loading &&
           !proposalsState.error &&
           (proposalsState.data ?? []).length === 0 && (
-            <EmptyState
-              title="Nothing is waiting"
-              description=""
-            />
+            <EmptyState title="Nothing is waiting" description="" />
           )}
         {!proposalsState.loading &&
           !proposalsState.error &&
