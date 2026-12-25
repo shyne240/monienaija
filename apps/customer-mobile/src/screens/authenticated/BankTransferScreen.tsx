@@ -148,6 +148,7 @@ export function BankTransferScreen({ navigation }: Props) {
   const [recentHint, setRecentHint] = useState<string | null>(null);
   const [stage, setStage] = useState<'details' | 'review'>('details');
   const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
   const [showAmount, setShowAmount] = useState(false);
   const [pinStep, setPinStep] = useState(false);
   const [error, setError] = useState('');
@@ -655,6 +656,7 @@ export function BankTransferScreen({ navigation }: Props) {
           beneficiaryId: destinationBeneficiaryId,
           amountMinor: parsed,
           pin,
+          ...(note.trim() ? { note: note.trim() } : {}),
         },
         effectiveIdempotencyKey,
       );
@@ -710,6 +712,7 @@ export function BankTransferScreen({ navigation }: Props) {
     setSelectedBank(null);
     setStage('details');
     setAmount('');
+    setNote('');
     setError('');
     setSelectedName(null);
     book.reload();
@@ -769,7 +772,7 @@ export function BankTransferScreen({ navigation }: Props) {
         <View style={styles.referenceCard}>
           <Text style={styles.referenceLabel}>Reference</Text>
           <Text style={styles.referenceValue} selectable>
-            {result.operationReference ?? result.commitmentId}
+            {result.paymentReference ?? result.operationReference ?? result.commitmentId}
           </Text>
         </View>
         {result.replayed && (
@@ -809,6 +812,8 @@ export function BankTransferScreen({ navigation }: Props) {
     return (
       <AmountStep
         testIDPrefix="bank"
+        note={note}
+        onNote={setNote}
         name={selectedName}
         detail={recipientDetail}
         amount={amount}
@@ -846,6 +851,7 @@ export function BankTransferScreen({ navigation }: Props) {
       >
         <RecipientSummary name={selectedName} detail={recipientDetail} testID="review-recipient" />
         <TransferBreakdown
+          note={note}
           amountMinor={pricing.principalMinor}
           feeMinor={pricing.feeMinor}
           vatMinor={pricing.vatMinor}

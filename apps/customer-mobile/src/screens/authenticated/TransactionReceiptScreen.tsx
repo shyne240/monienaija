@@ -12,7 +12,13 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { CustomerAccountApi, type TransactionDetail } from '../../services/customer-account';
 import { useBankName } from '../../services/bank-directory';
 import { statusTone } from '../../services/presentation';
-import { saveReceiptImage, shareReceiptImage } from '../../services/receipt-image';
+import {
+  RECEIPT_PDF_AVAILABLE,
+  saveReceiptImage,
+  saveReceiptPdf,
+  shareReceiptImage,
+  shareReceiptPdf,
+} from '../../services/receipt-image';
 import {
   breakable,
   describeTransaction,
@@ -47,7 +53,9 @@ export const TransactionReceiptScreen: React.FC = () => {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState<'download' | 'share' | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState('');
+  /** Which button is waiting for the customer to choose image or PDF. */
+  const [choosing, setChoosing] = useState<'download' | 'share' | null>(null);
   const [owner, setOwner] = useState<{ name: string | null; number: string | null }>({
     name: null,
     number: null,
@@ -132,18 +140,22 @@ export const TransactionReceiptScreen: React.FC = () => {
     async (
       action: 'download' | 'share',
       run: (card: React.RefObject<View>, name: string) => Promise<void>,
+      done: string,
     ) => {
       if (!detail) return;
       setShareError('');
       setDownloadError('');
-      setSaved(false);
+      setSaved('');
+      setChoosing(null);
       setBusy(action);
       try {
         await nextFrame();
         const name = (reference ?? transactionId).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80);
         await run(cardRef, `MonieNaija-${name}`);
-        if (action === 'download') setSaved(true);
+        if (action === 'download') setSaved(done);
       } catch (caught) {
+        // The customer closed the folder chooser: nothing went wrong.
+        if (caught instanceof Error && caught.message === 'CANCELLED') return;
         if (action === 'share') setShareError('The receipt could not be shared on this device.');
         else
           setDownloadError(
@@ -157,6 +169,23 @@ export const TransactionReceiptScreen: React.FC = () => {
     },
     [detail, reference, transactionId],
   );
+
+  const asImage = (action: 'download' | 'share') =>
+    withPicture(
+      action,
+      action === 'download' ? saveReceiptImage : shareReceiptImage,
+      'Receipt saved to your photos.',
+    );
+  const asPdf = (action: 'download' | 'share') =>
+    withPicture(
+      action,
+      action === 'download' ? saveReceiptPdf : shareReceiptPdf,
+      'Receipt saved as a PDF.',
+    );
+  const start = (action: 'download' | 'share') => {
+    if (RECEIPT_PDF_AVAILABLE) setChoosing((current) => (current === action ? null : action));
+    else void asImage(action);
+  };
 
   if (isLoading) {
     return <LoadingState message="Loading receipt…" />;
@@ -279,7 +308,7 @@ export const TransactionReceiptScreen: React.FC = () => {
         ) : null}
         {saved ? (
           <Text style={styles.copyDone} accessibilityLiveRegion="polite">
-            Receipt saved to your photos.
+            {saved}
           </Text>
         ) : null}
         {copied && !copyError ? (
@@ -288,13 +317,39 @@ export const TransactionReceiptScreen: React.FC = () => {
           </Text>
         ) : null}
 
+        {choosing ? (
+          <View style={styles.choice} testID="receipt-format">
+            <Text style={styles.choiceTitle}>
+              {choosing === 'download' ? 'Download as' : 'Share as'}
+            </Text>
+            <View style={styles.actions}>
+              <Button
+                label="Image"
+                icon="image"
+                variant="outline"
+                testID="receipt-as-image"
+                onPress={() => void asImage(choosing)}
+                style={styles.actionButton}
+              />
+              <Button
+                label="PDF"
+                icon="file-text"
+                variant="outline"
+                testID="receipt-as-pdf"
+                onPress={() => void asPdf(choosing)}
+                style={styles.actionButton}
+              />
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.actions}>
           <Button
             label="Download"
             icon="download"
             variant="mint"
             testID="download-receipt"
-            onPress={() => void withPicture('download', saveReceiptImage)}
+            onPress={() => start('download')}
             disabled={!detail || busy !== null}
             loading={busy === 'download'}
             style={styles.actionButton}
@@ -304,7 +359,7 @@ export const TransactionReceiptScreen: React.FC = () => {
             icon="share-2"
             variant="accent"
             testID="share-receipt"
-            onPress={() => void withPicture('share', shareReceiptImage)}
+            onPress={() => start('share')}
             disabled={!detail || busy !== null}
             loading={busy === 'share'}
             style={styles.actionButton}
@@ -466,6 +521,12 @@ const styles = StyleSheet.create({
     color: theme.colors.feedback.error,
     textAlign: 'center',
     fontSize: theme.typography.sizes.sm,
+  },
+  choice: { gap: theme.spacing.sm },
+  choiceTitle: {
+    color: theme.colors.neutral.slate,
+    fontSize: theme.typography.sizes.sm,
+    textAlign: 'center',
   },
   actions: { flexDirection: 'row', gap: theme.spacing.sm },
   actionButton: { flex: 1 },

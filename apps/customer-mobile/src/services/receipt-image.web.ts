@@ -11,3 +11,8 @@ export async function saveReceiptImage(card: RefObject<View>, name: string): Pro
 }
 
 export const shareReceiptImage = saveReceiptImage;
+
+/** The browser build offers the picture only. */
+export const RECEIPT_PDF_AVAILABLE = false;
+export const saveReceiptPdf = saveReceiptImage;
+export const shareReceiptPdf = saveReceiptImage;

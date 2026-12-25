@@ -16,6 +16,7 @@ import { Feather } from '@expo/vector-icons';
 
 import { theme } from '../theme';
 import { Button } from './Button';
+import { Input } from './Input';
 import { FormScrollView } from './FormScrollView';
 import { editDisplayedAmount, formatEditableAmount } from '../services/bank-amount-input';
 
@@ -150,6 +151,9 @@ export function SaveRecipientSwitch({
 
 const PRESETS = ['1000', '2000', '5000', '10000'];
 
+/** Matches the server's limit. */
+export const NOTE_MAX_LENGTH = 60;
+
 export function AmountStep({
   name,
   detail,
@@ -160,6 +164,8 @@ export function AmountStep({
   onReview,
   onChangeRecipient,
   testIDPrefix,
+  note,
+  onNote,
 }: {
   name: string;
   detail: string;
@@ -170,6 +176,8 @@ export function AmountStep({
   onReview: () => void;
   onChangeRecipient: () => void;
   testIDPrefix: 'send' | 'bank';
+  note: string;
+  onNote: (text: string) => void;
 }) {
   const [focused, setFocused] = useState(false);
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>();
@@ -259,6 +267,15 @@ export function AmountStep({
           })}
         </View>
       </View>
+      <Input
+        label="Note (optional)"
+        accessibilityLabel="Note, optional"
+        placeholder="For example, Rent"
+        testID={`${testIDPrefix}-note`}
+        value={note}
+        maxLength={NOTE_MAX_LENGTH}
+        onChangeText={(text) => onNote(text.replace(/[<>\n\r]/g, ''))}
+      />
       {!!error && (
         <Text style={styles.error} testID={`${testIDPrefix}-error`} accessibilityRole="alert">
           {error}
@@ -283,6 +300,7 @@ export function TransferBreakdown({
   vatMinor,
   totalMinor,
   amountLabel = 'Amount',
+  note,
   testID = 'quote-summary',
 }: {
   amountMinor: string;
@@ -290,6 +308,7 @@ export function TransferBreakdown({
   vatMinor: string;
   totalMinor: string;
   amountLabel?: string;
+  note?: string;
   testID?: string;
 }) {
   return (
@@ -310,6 +329,12 @@ export function TransferBreakdown({
           {formatNaira(vatMinor)}
         </Text>
       </View>
+      {note?.trim() ? (
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>Note</Text>
+          <Text style={[styles.rowValue, styles.rowNote]}>{note.trim()}</Text>
+        </View>
+      ) : null}
       <View style={styles.total}>
         <Text style={styles.totalLabel}>Total</Text>
         <Text style={styles.totalValue} testID="quote-total">
@@ -527,6 +552,7 @@ const styles = StyleSheet.create({
     borderBottomColor: theme.colors.board.hairline,
   },
   rowLabel: { fontSize: 15, color: theme.colors.neutral.charcoal },
+  rowNote: { flexShrink: 1, textAlign: 'right', marginLeft: 16 },
   rowValue: { fontSize: 15, color: theme.colors.board.ink },
   rowStrong: { fontSize: 16, fontWeight: '700', color: theme.colors.board.ink },
   total: {

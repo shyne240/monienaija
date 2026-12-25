@@ -48,6 +48,8 @@ export interface InitiateBankWithdrawalResult {
    * reference.
    */
   operationReference: string | null;
+  /** The customer's short reference for this transfer. */
+  paymentReference?: string | null;
 }
 
 export const BankWithdrawalApi = {
@@ -77,6 +79,7 @@ export const BankWithdrawalApi = {
       beneficiaryId: string;
       amountMinor: string;
       pin: string;
+      note?: string;
     },
     idempotencyKey: string,
   ): Promise<InitiateBankWithdrawalResult> {
@@ -88,6 +91,7 @@ export const BankWithdrawalApi = {
         amountMinor: input.amountMinor,
         currency: 'NGN',
         pin: input.pin,
+        ...(input.note ? { note: input.note } : {}),
       },
       { idempotencyKey },
     );

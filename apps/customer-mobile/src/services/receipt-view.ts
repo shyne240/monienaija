@@ -123,8 +123,10 @@ export function receiptLines(
     if (from) lines.push({ label: 'From', value: from });
     if (to) lines.push({ label: 'To', value: to });
   }
+  const note = text(detail.note);
+  if (note) lines.push({ label: 'Note', value: note });
   const narration = text(detail.narration);
-  if (narration && narration !== name && narration !== wording.title)
+  if (narration && narration !== note && narration !== name && narration !== wording.title)
     lines.push({ label: 'Description', value: narration });
   lines.push({ label: 'Date', value: formatDateTime(detail.createdAt) });
   if (

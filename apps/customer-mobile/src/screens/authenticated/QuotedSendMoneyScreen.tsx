@@ -72,6 +72,8 @@ interface Pending {
   quote: Quote;
   recipient: Recipient;
   key: string;
+  /** The customer's own note, sent again unchanged if this same confirmation is retried. */
+  note?: string;
   /** ARENA 17: server-confirmed terminal rejection persisted before cleanup attempts. */
   definitiveRejection?: 'INSUFFICIENT_FUNDS';
 }
@@ -183,6 +185,7 @@ const QuotedSendMoneyForOwner: React.FC<{
   const [recipient, setRecipient] = useState<Recipient | null>(null);
   const [identifier, setIdentifier] = useState(initialIdentifier);
   const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
   const [quote, setQuote] = useState<Quote | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [canRetry, setCanRetry] = useState(true);
@@ -571,6 +574,7 @@ const QuotedSendMoneyForOwner: React.FC<{
       quote,
       recipient,
       key: `confirm:${quote.quoteId}`,
+      ...(note.trim() ? { note: note.trim() } : {}),
     };
     let posted = false;
     try {
@@ -583,7 +587,7 @@ const QuotedSendMoneyForOwner: React.FC<{
       posted = true;
       const result = await ApiClient.post<Receipt>(
         `${base}/transfer-quotes/${encodeURIComponent(record.quote.quoteId)}/confirm`,
-        { pin: secret },
+        { pin: secret, ...(record.note ? { note: record.note } : {}) },
         { idempotencyKey: record.key, preserveSessionOn401: true },
       );
       await finish(record, result);
@@ -731,6 +735,7 @@ const QuotedSendMoneyForOwner: React.FC<{
     setRecipient(null);
     setIdentifier('');
     setAmount('');
+    setNote('');
     setError('');
     setLookup('idle');
     setSelected(false);
@@ -1103,6 +1108,7 @@ const QuotedSendMoneyForOwner: React.FC<{
           />
         ) : null}
         <TransferBreakdown
+          note={note}
           amountLabel="Amount sent"
           amountMinor={quote.amountMinor}
           feeMinor={quote.feeMinor}
@@ -1161,6 +1167,7 @@ const QuotedSendMoneyForOwner: React.FC<{
       <ScrollView contentContainerStyle={styles.container}>
         <RecipientSummary name={recipient.display} detail={maskNumber(recipient.receivingNumber)} />
         <TransferBreakdown
+          note={note}
           amountMinor={quote.amountMinor}
           feeMinor={quote.feeMinor}
           vatMinor={quote.vatMinor}
@@ -1221,6 +1228,7 @@ const QuotedSendMoneyForOwner: React.FC<{
           </View>
         ) : null}
         <TransferBreakdown
+          note={note}
           amountMinor={quote.amountMinor}
           feeMinor={quote.feeMinor}
           vatMinor={quote.vatMinor}
@@ -1262,6 +1270,8 @@ const QuotedSendMoneyForOwner: React.FC<{
     return (
       <AmountStep
         testIDPrefix="send"
+        note={note}
+        onNote={setNote}
         name={recipient.display}
         detail={maskNumber(recipient.receivingNumber)}
         amount={amount}

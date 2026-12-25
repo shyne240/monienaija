@@ -6,6 +6,11 @@ import { Feather } from '@expo/vector-icons';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { FormScrollView } from '../../components/FormScrollView';
+import {
+  disableFingerprint,
+  fingerprintOwner,
+  readWithFingerprint,
+} from '../../services/fingerprint-sign-in';
 import { SecureStorage } from '../../services/secure-storage';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
@@ -89,7 +94,10 @@ export function describeLoginFailure(error: unknown): LoginFeedback {
   };
 }
 
-/** Only the phone number or Customer ID is remembered on this phone. The passcode never is. */
+/**
+ * Only the phone number or Customer ID is remembered in ordinary storage. The passcode is kept only
+ * for customers who switch fingerprint sign-in on, locked behind the phone's own fingerprint check.
+ */
 const LAST_IDENTIFIER_KEY = 'sign-in.identifier';
 
 export const LoginScreen: React.FC = () => {
@@ -113,6 +121,17 @@ export const LoginScreen: React.FC = () => {
         if (live && remembered) setIdentifier((current) => current || remembered);
       })
       .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const [fingerprintReady, setFingerprintReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void fingerprintOwner().then((owner) => {
+      if (live) setFingerprintReady(!!owner);
+    });
     return () => {
       live = false;
     };
@@ -157,6 +176,47 @@ export const LoginScreen: React.FC = () => {
         setNetworkDown(true);
       } else {
         setNetworkDown(false);
+        setFailure(describeLoginFailure(error));
+      }
+    }
+  };
+
+  const handleFingerprint = async () => {
+    setValidationError('');
+    setFailure(null);
+    let saved: Awaited<ReturnType<typeof readWithFingerprint>>;
+    try {
+      saved = await readWithFingerprint();
+    } catch {
+      // Cancelled or not recognised. The passcode form is still there.
+      return;
+    }
+    if (!saved) {
+      // The phone's fingerprints changed, so it threw the saved passcode away.
+      await disableFingerprint();
+      setFingerprintReady(false);
+      setFailure({
+        title: 'Use your passcode',
+        body: 'The fingerprints on this phone have changed. Sign in with your passcode, then turn fingerprint sign-in on again in Profile.',
+        tone: 'warning',
+      });
+      return;
+    }
+    try {
+      await login(saved.customerId, saved.passcode);
+      setNetworkDown(false);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        await disableFingerprint();
+        setFingerprintReady(false);
+        setFailure({
+          title: 'Use your new passcode',
+          body: 'Your passcode has changed. Sign in with it, then turn fingerprint sign-in on again in Profile.',
+          tone: 'warning',
+        });
+      } else {
+        // The retry button on the no-connection page repeats the passcode form, so keep the
+        // customer on the form and let them try either way again.
         setFailure(describeLoginFailure(error));
       }
     }
@@ -325,6 +385,15 @@ export const LoginScreen: React.FC = () => {
                   style={styles.button}
                   onPress={handleLogin}
                 />
+                {fingerprintReady ? (
+                  <Button
+                    testID="login-fingerprint"
+                    label="Sign in with fingerprint"
+                    variant="outline"
+                    disabled={isLoading}
+                    onPress={() => void handleFingerprint()}
+                  />
+                ) : null}
               </View>
 
               {rotationRequired && (
@@ -415,6 +484,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'flex-end',
     paddingTop: theme.spacing.xl,
+    gap: theme.spacing.md,
   },
   formLinks: {
     flexDirection: 'column',

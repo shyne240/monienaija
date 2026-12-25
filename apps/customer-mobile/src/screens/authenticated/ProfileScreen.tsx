@@ -19,6 +19,7 @@ import { TabBar } from '../../components/TabBar';
 import { Button } from '../../components/Button';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { Card } from '../../components/Card';
+import { FingerprintCard } from '../../components/FingerprintCard';
 import { LoadingState } from '../../components/LoadingState';
 import { Feather } from '@expo/vector-icons';
 import { useAuthStore } from '../../store/auth-store';
@@ -578,6 +579,19 @@ export const ProfileScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.menuRow}
             accessibilityRole="button"
+            onPress={() => navigation.navigate('Notifications')}
+            testID="profile-menu-notifications"
+          >
+            <View style={styles.menuIcon}>
+              <Feather name="bell" size={16} color={theme.colors.board.green} />
+            </View>
+            <Text style={styles.menuLabel}>Notifications</Text>
+            <Feather name="chevron-right" size={18} color={theme.colors.neutral.slate} />
+          </TouchableOpacity>
+          <View style={styles.menuDivider} />
+          <TouchableOpacity
+            style={styles.menuRow}
+            accessibilityRole="button"
             onPress={() => navigation.navigate('Support')}
             testID="profile-menu-help"
           >
@@ -588,6 +602,8 @@ export const ProfileScreen: React.FC = () => {
             <Feather name="chevron-right" size={18} color={theme.colors.neutral.slate} />
           </TouchableOpacity>
         </View>
+
+        <FingerprintCard customerId={customerId ?? null} />
 
         {!PUSH_DISABLED && Platform.OS === 'android' && (
           <PushPreferencesCard

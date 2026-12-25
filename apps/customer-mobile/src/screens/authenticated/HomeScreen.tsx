@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   RefreshControl,
   SafeAreaView,
@@ -31,6 +31,8 @@ import {
   activationIdempotencyKey,
   type CustomerActivationView,
 } from '../../services/customer-activation';
+import { useMoneyAlerts } from '../../services/money-alerts';
+import { SecureStorage } from '../../services/secure-storage';
 import { mapTransactionToRow } from '../../services/transfer-view';
 import {
   HIDDEN_BALANCE,
@@ -41,6 +43,8 @@ import {
   KYC_STATUS_LABELS,
 } from '../../services/presentation';
 import { RootStackParamList } from '../../navigation/types';
+
+const HIDE_BALANCE_KEY = 'home.hide-balance';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
 
@@ -64,7 +68,9 @@ export const HomeScreen: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [kycError, setKycError] = useState('');
-  const [balanceVisible, setBalanceVisible] = useState(true);
+  // Hidden until this phone's saved choice is known, so a hidden balance never flashes on opening.
+  const [balanceVisible, setBalanceVisible] = useState(false);
+  const { unread, arrivalCount } = useMoneyAlerts();
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
   /**
@@ -165,6 +171,29 @@ export const HomeScreen: React.FC = () => {
     }
   }, [activation, activationBusy, load]);
 
+  useEffect(() => {
+    let live = true;
+    SecureStorage.getDurable(HIDE_BALANCE_KEY)
+      .catch(() => null)
+      .then((hidden) => {
+        if (live) setBalanceVisible(hidden !== '1');
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const toggleBalance = useCallback(() => {
+    const next = !balanceVisible;
+    setBalanceVisible(next);
+    SecureStorage.setDurable(HIDE_BALANCE_KEY, next ? '0' : '1').catch(() => undefined);
+  }, [balanceVisible]);
+
+  // Money arrived while Home is open: show the new balance without waiting for a pull-down.
+  useEffect(() => {
+    if (arrivalCount > 0) void load();
+  }, [arrivalCount, load]);
+
   const onRefresh = useCallback(() => {
     setIsRefreshing(true);
     void load().finally(() => setIsRefreshing(false));
@@ -223,6 +252,17 @@ export const HomeScreen: React.FC = () => {
           </View>
           <TouchableOpacity
             accessibilityRole="button"
+            accessibilityLabel={unread ? 'Notifications, new messages' : 'Notifications'}
+            onPress={() => navigation.navigate('Notifications')}
+            style={styles.avatarButton}
+            hitSlop={8}
+            testID="home-notifications"
+          >
+            <Feather name="bell" size={20} color={theme.colors.board.green} />
+            {unread ? <View style={styles.unreadDot} /> : null}
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
             accessibilityLabel="Open profile and security"
             onPress={() => navigation.navigate('Profile')}
             style={styles.avatarButton}
@@ -279,7 +319,7 @@ export const HomeScreen: React.FC = () => {
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={balanceVisible ? 'Hide balance' : 'Show balance'}
-                  onPress={() => setBalanceVisible((visible) => !visible)}
+                  onPress={toggleBalance}
                   hitSlop={10}
                   style={styles.eyeButton}
                 >
@@ -603,6 +643,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.lg,
   },
   brand: { flex: 1, alignItems: 'flex-start' },
@@ -630,6 +671,17 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.primary.dark,
+  },
+  unreadDot: {
+    position: 'absolute',
+    top: 8,
+    right: 9,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: theme.colors.neutral.white,
+    backgroundColor: theme.colors.feedback.error,
   },
   avatarButton: {
     width: 44,

@@ -139,7 +139,9 @@ export const TransactionDetailScreen: React.FC = () => {
   const amountMinor = detail?.amountMinor ?? preview?.amountMinor ?? null;
   const currency = detail?.currency ?? preview?.currency ?? 'NGN';
   const status = detail?.status ?? preview?.status ?? null;
-  const narration = detail ? (detail.narration ?? null) : (preview?.narration ?? null);
+  const narration = detail
+    ? (detail.note ?? detail.narration ?? null)
+    : (preview?.narration ?? null);
   const type = detail?.type ?? preview?.type ?? null;
   const createdAt = detail?.createdAt ?? preview?.createdAt ?? null;
   const settled = (status ?? '').toUpperCase() === 'COMPLETED';
@@ -230,7 +232,9 @@ export const TransactionDetailScreen: React.FC = () => {
             {formatMinor(amountMinor)}
           </Text>
           <Text style={styles.heroDate}>{formatDateTime(createdAt)}</Text>
-          {narration && narration !== fullTitle ? (
+          {narration &&
+          narration !== fullTitle &&
+          narration !== detail?.counterparty?.displayName ? (
             <Text style={styles.heroNarration}>{narration}</Text>
           ) : null}
         </View>

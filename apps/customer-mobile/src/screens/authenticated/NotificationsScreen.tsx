@@ -1,11 +1,23 @@
 import React, { useCallback, useState } from 'react';
-import { FlatList, RefreshControl, SafeAreaView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import {
+  FlatList,
+  RefreshControl,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../theme';
 import { Card } from '../../components/Card';
 import { LoadingState } from '../../components/LoadingState';
+import type { RootStackParamList } from '../../navigation/types';
 import { ApiClient } from '../../services/api-client';
+import { markInboxSeen } from '../../services/money-alerts';
+import { useAuthStore } from '../../store/auth-store';
 
 /**
  * ARENA 22 — Customer notification history (in-app inbox).
@@ -35,6 +47,8 @@ interface NotificationInboxItem {
   reference: string | null;
   channel: string;
   status: string;
+  /** Present when the message is about one transaction. */
+  transactionId?: string;
 }
 
 interface NotificationInboxResponse {
@@ -67,6 +81,7 @@ export function channelLabel(channel: string): string {
 }
 
 export const NotificationsScreen: React.FC = () => {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [items, setItems] = useState<NotificationInboxItem[]>([]);
   const [page, setPage] = useState(1);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -85,6 +100,8 @@ export const NotificationsScreen: React.FC = () => {
       setItems((current) => (mode === 'replace' ? fresh : [...current, ...fresh]));
       setPage(nextPage);
       setHasNextPage(Boolean(result?.pagination?.hasNextPage));
+      const customerId = useAuthStore.getState().customerId;
+      if (mode === 'replace' && customerId) void markInboxSeen(customerId, fresh[0]?.createdAt);
     } catch {
       // A failed read is reported as a failed read; the list is never back-filled with cached or
       // invented notifications.
@@ -120,10 +137,7 @@ export const NotificationsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.subtitle}>
-          Every message we sent you, with the full details. App notifications never carry amounts on
-          your lock screen — open one here to see the complete message.
-        </Text>
+        <Text style={styles.subtitle}>Money in, money out and support updates.</Text>
       </View>
 
       {!!error && (
@@ -149,13 +163,30 @@ export const NotificationsScreen: React.FC = () => {
           <Card variant="flat" style={styles.card}>
             <View style={styles.cardHeader}>
               <Text style={styles.cardTitle}>{item.title}</Text>
-              <Text style={styles.cardChannel}>{channelLabel(item.channel)}</Text>
+              {item.channel === 'IN_APP' ? null : (
+                <Text style={styles.cardChannel}>{channelLabel(item.channel)}</Text>
+              )}
             </View>
             <Text style={styles.cardMessage}>{item.message}</Text>
             <Text style={styles.cardMeta}>
               {formatTimestamp(item.createdAt)}
               {item.reference ? ` · ${item.reference}` : ''}
             </Text>
+            {item.transactionId ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`View ${item.title}`}
+                hitSlop={8}
+                style={styles.view}
+                onPress={() =>
+                  navigation.navigate('TransactionDetail', {
+                    transactionId: item.transactionId as string,
+                  })
+                }
+              >
+                <Text style={styles.viewText}>View transaction</Text>
+              </TouchableOpacity>
+            ) : null}
           </Card>
         )}
         ListEmptyComponent={
@@ -234,6 +265,12 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xs,
     fontSize: theme.typography.sizes.xs,
     color: theme.colors.neutral.slate,
+  },
+  view: { alignSelf: 'flex-start', paddingTop: theme.spacing.sm },
+  viewText: {
+    color: theme.colors.board.green,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
   },
   emptyContainer: { padding: theme.spacing.lg, alignItems: 'center' },
   emptyText: {

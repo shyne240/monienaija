@@ -41,6 +41,7 @@ export interface TransferListItem {
   transferId?: string;
   type: UnifiedTransactionType | string;
   narration: string | null;
+  note?: string | null;
   reference: string | null;
   amountMinor: string | number;
   currency: string;
@@ -261,7 +262,8 @@ function resolveSign(item: TransferListItem): TransactionSign {
 export function mapTransactionToRow(item: TransferListItem): TransactionRowView {
   return {
     id: item.id ?? item.transferId ?? '',
-    narration: item.narration?.trim() || defaultLabel(item),
+    // The sender's note is not a title; the title says who the money was with.
+    narration: (item.narration !== item.note && item.narration?.trim()) || defaultLabel(item),
     reference: item.reference ?? '',
     amountMinor: Number(item.amountMinor),
     currency: item.currency,

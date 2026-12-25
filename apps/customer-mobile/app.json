@@ -23,7 +23,7 @@
     },
     "android": {
       "package": "ng.monienaija.customer",
-      "versionCode": 3,
+      "versionCode": 4,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",

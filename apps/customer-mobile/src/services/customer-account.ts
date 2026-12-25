@@ -140,6 +140,8 @@ export interface TransactionDetail {
   paymentReference?: string | null;
   reference?: string | null;
   narration?: string | null;
+  /** The short note the sender added, when there is one. */
+  note?: string | null;
   createdAt: string;
   completedAt?: string | null;
   failureCode?: string | null;
