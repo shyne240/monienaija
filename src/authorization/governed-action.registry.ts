@@ -172,6 +172,7 @@ const OPEN_BY_FUNCTION: ReadonlySet<string> = new Set([
   'FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE',
   'WALLET_INSTITUTION_ATTRIBUTION',
   'CUSTOMER_INSTITUTION_ENROLMENT_CHANGE',
+  'LEDGER_JOURNAL_REVERSAL',
 ]);
 export const functionMayInitiate = (action: string): boolean => OPEN_BY_FUNCTION.has(action);
 
