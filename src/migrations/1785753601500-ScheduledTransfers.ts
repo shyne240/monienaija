@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /** Transfers a customer sets up once and MonieNaija makes on the agreed days. Additive only. */
 export class ScheduledTransfers1785753601500 implements MigrationInterface {
