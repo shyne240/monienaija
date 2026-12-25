@@ -356,7 +356,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     const subj = newSubject.trim();
     const desc = newDescription.trim();
     if (subj.length < 3 || desc.length < 3) {
-      setCreateTicketErr('Subject and description must each be at least 3 characters.');
+      setCreateTicketErr('Write at least 3 letters for both the subject and the message.');
       return;
     }
     setCreatingTicket(true);
@@ -572,7 +572,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         setNeedsReload(true);
         setReviewReady(false);
         setDetailErr(
-          `${err?.message || 'Action failed'}. The outcome may be uncertain or the ticket may have changed; reload and inspect before retrying.`,
+          `${err?.message || 'Action failed'}. It may have gone through. Refresh and check before you try again.`,
         );
       }
     } finally {
@@ -600,7 +600,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     }
     setStatusReview(null);
     await runMutation(async (ticket, current) => {
-      if (!Number.isInteger(ticket.version)) throw new Error('Ticket version is unavailable');
+      if (!Number.isInteger(ticket.version)) throw new Error('This case could not be read');
       const updated = await ApiClient.post<Ticket>(
         `/internal/support/tickets/${ticket.id}/status`,
         { status: newStatus, version: ticket.version },
@@ -618,7 +618,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         title: `Status → ${plainWords(newStatus)}`,
         description:
           newStatus === 'RESOLVED'
-            ? 'The ticket is now resolved. No message was sent by this action and no resolution reason was recorded.'
+            ? 'The case is resolved. No message was sent.'
             : newStatus === 'CLOSED'
               ? 'The ticket is now closed and cannot receive new messages. No message was sent by this action and no closure reason was recorded.'
               : 'The ticket status has been updated. No message was sent by this action.',
@@ -683,7 +683,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       return;
     }
     await runMutation(async (ticket, current) => {
-      if (!Number.isInteger(ticket.version)) throw new Error('Ticket version is unavailable');
+      if (!Number.isInteger(ticket.version)) throw new Error('This case could not be read');
       const previousStatus = ticket.status;
       const updated = await ApiClient.post<Ticket>(
         `/internal/support/tickets/${ticket.id}/assign`,
@@ -762,9 +762,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         attempt.isInternal !== isInternal ||
         Date.now() - attempt.createdAt >= 24 * 60 * 60 * 1000)
     ) {
-      setDetailErr(
-        'The previous message attempt cannot be safely retried. Inspect history before abandoning it.',
-      );
+      setDetailErr('The last message cannot safely be sent again. Check the messages first.');
       return;
     }
     if (!attempt) {
@@ -938,7 +936,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               <label style={fieldLabel}>
                 Subject
                 <input
-                  aria-label="Ticket subject"
+                  aria-label="Subject"
                   value={newSubject}
                   onChange={(e) => setNewSubject(e.target.value)}
                   placeholder="Concise issue summary"
@@ -1065,7 +1063,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 Urgent <strong>{summaryCounts.criticalOrHigh}</strong>
               </span>
               <span>
-                Resolved <strong>{summaryCounts.resolved}</strong>
+                Finished <strong>{summaryCounts.resolved}</strong>
               </span>
             </div>
           </div>
@@ -1105,7 +1103,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               <option value="">All statuses</option>
               <option value="OPEN">Open</option>
               <option value="IN_PROGRESS">In progress</option>
-              <option value="RESOLVED">Resolved</option>
+              <option value="RESOLVED">Finished</option>
               <option value="CLOSED">Closed</option>
             </select>
           </label>
@@ -1277,7 +1275,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   <tr key={ticket.id}>
                     <td>
                       <strong className="mn-support-redesign__subject">
-                        {ticket.subject?.trim() || 'Subject not recorded'}
+                        {ticket.subject?.trim() || 'No subject'}
                       </strong>
                       <span className="mn-support-redesign__reference">{caseNumber(ticket)}</span>
                     </td>

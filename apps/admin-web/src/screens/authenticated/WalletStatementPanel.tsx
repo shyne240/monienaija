@@ -261,9 +261,7 @@ export const WalletStatementPanel: React.FC<{
       window.setTimeout(() => URL.revokeObjectURL(url), 0);
       const pages = file.pageCount ?? null;
       setDownloadMessage(
-        `Downloaded ${file.fileName}${
-          pages ? ` (${pages} ${pages === 1 ? 'page' : 'pages'})` : ''
-        }. The statement covers posted activity only.`,
+        `Downloaded ${file.fileName}${pages ? ` (${pages} ${pages === 1 ? 'page' : 'pages'})` : ''}. It shows completed activity only.`,
       );
     } catch (e) {
       if (activeDownload.current !== request) return;
@@ -287,8 +285,8 @@ export const WalletStatementPanel: React.FC<{
           <p className="cm-eyebrow">STATEMENT</p>
           <h3 id="cm-statement-title">Printable wallet statement</h3>
           <p className="cm-statement__hint">
-            A branded PDF of this wallet&rsquo;s posted activity for the selected period, with
-            opening, closing and running balances from the ledger. Days are Africa/Lagos days.
+            A PDF statement for this wallet, with the opening and closing balance. Days are Lagos
+            days.
           </p>
         </div>
       </div>
@@ -320,7 +318,7 @@ export const WalletStatementPanel: React.FC<{
           onClick={load}
           disabled={loading || !from || !to}
         >
-          {loading ? 'Reading ledger…' : 'Preview statement'}
+          {loading ? 'Loading…' : 'Preview statement'}
         </button>
         <button
           type="button"
@@ -398,13 +396,13 @@ export const WalletStatementPanel: React.FC<{
             </div>
           </dl>
           <p className="cm-statement__note">
-            Ledger-derived balance at generation: {preview.balances.currentLabel}. {rows.length}{' '}
+            Balance when it was made: {preview.balances.currentLabel}. {rows.length}{' '}
             {rows.length === 1 ? 'entry' : 'entries'} in {preview.periodFrom} to {preview.periodTo}{' '}
             ({debitTotal} out, {creditTotal} in).
           </p>
           {rows.length === 0 ? (
             <EmptyState
-              title="No posted wallet activity in this period."
+              title="Nothing happened in this period."
               description="Nothing happened in this period."
               appliedFilters={[`${from} to ${to} (Africa/Lagos)`]}
             />
@@ -412,7 +410,7 @@ export const WalletStatementPanel: React.FC<{
             <div className="cm-statement__table-wrap">
               <table className="cm-statement__table">
                 <caption className="cm-visually-hidden">
-                  Posted wallet activity for {preview.periodFrom} to {preview.periodTo}
+                  Activity for {preview.periodFrom} to {preview.periodTo}
                 </caption>
                 <thead>
                   <tr>

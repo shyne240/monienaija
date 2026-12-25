@@ -501,7 +501,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
       setTierMessage(
         approvalId
           ? `Sent for approval. Request ${shortReference(approvalId)}. Put it into use after it is approved.`
-          : 'Tier default proposal submitted.',
+          : 'Sent for approval.',
       );
       await Promise.all([
         loadTierDefaults().catch(() => undefined),
@@ -509,7 +509,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
       ]);
     } catch {
       setError(
-        'Tier default proposal could not be submitted. Check class usability and approval permissions.',
+        'It could not be sent. Check that the class is in use and that your role can do this.',
       );
     } finally {
       setBusy(false);
@@ -868,7 +868,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
             )}
             {canManage && tierProposalsError ? (
               <ErrorState
-                title="Tier default proposals could not be loaded"
+                title="The requests could not be loaded"
                 description={tierProposalsError}
                 onRetry={() => void load().catch(() => undefined)}
               />
@@ -1023,12 +1023,12 @@ const CustomerClassPolicyPanel: React.FC<{
         ...(Number.isSafeInteger(prec) ? { precedence: prec } : {}),
       });
       setMessage(
-        `Assigned limit profile ${profileCode.trim().toUpperCase()} to class ${plainWords(classCode)}.`,
+        `${profileCode.trim().toUpperCase()} now applies to class ${plainWords(classCode)}.`,
       );
       setProfileCode('');
       await loadPolicy();
     } catch {
-      setErr(`Limit profile assignment for ${plainWords(classCode)} could not be confirmed.`);
+      setErr(`We could not confirm the limits for ${plainWords(classCode)}.`);
     } finally {
       setBusy(false);
     }
@@ -1069,7 +1069,7 @@ const CustomerClassPolicyPanel: React.FC<{
           <RecordPicker
             kind="limitProfile"
             id={`class-limit-${classCode}`}
-            label="Give this class a limit profile"
+            label="Give this class limits"
             value={profileCode}
             onChange={(next) => setProfileCode(next)}
             disabled={busy}

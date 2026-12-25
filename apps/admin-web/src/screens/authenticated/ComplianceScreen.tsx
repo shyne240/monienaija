@@ -513,12 +513,12 @@ const ComplianceWorkspace: React.FC<
       );
       if (gen !== dossierGeneration.current) return;
       if (response?.customer?.id !== id.toLowerCase())
-        throw new Error('Unverified customer dossier.');
+        throw new Error('These papers could not be read.');
       setKycDossier(response);
       setConsentNotice(response.consentNotice ?? null);
     } catch (err: any) {
       if (gen === dossierGeneration.current) {
-        setKycDossierError(err?.message || 'Unable to load extended KYC review dossier.');
+        setKycDossierError(err?.message || 'These papers could not be loaded.');
       }
     } finally {
       if (gen === dossierGeneration.current) setKycDossierLoading(false);
@@ -819,7 +819,7 @@ const ComplianceWorkspace: React.FC<
         created.caseNumber !== normalizedNum ||
         created.category !== newCaseCategory
       ) {
-        throw new Error('Case creation response was invalid.');
+        throw new Error('We could not confirm the new case.');
       }
       setCreateCaseMsg(`Created compliance case ${created.caseNumber}.`);
       setNewCaseNumber('');
@@ -988,7 +988,7 @@ const ComplianceWorkspace: React.FC<
         setReviewReady(false);
         setUncertain({ id: decision.id, level: decision.level, status: decision.status });
         setAssessErr(
-          `Assessment outcome not confirmed. Check the customer assessment and audit trail before retrying. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm it. Check this customer before you try again. ${err?.message || 'Service unavailable.'}`,
         );
       }
     } finally {
@@ -1060,7 +1060,7 @@ const ComplianceWorkspace: React.FC<
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
             {onNavigateToKycProviders && hasFn('kyc.provider.view') && (
               <Button variant="secondary" onClick={onNavigateToKycProviders}>
-                ID check providers
+                ID check companies
               </Button>
             )}
             {onNavigateToKycTierPolicies && hasFn('kyc.policy.view') && (
@@ -1372,7 +1372,7 @@ const ComplianceWorkspace: React.FC<
                       <tr>
                         <th scope="col">Customer</th>
                         <th scope="col">Reason</th>
-                        <th scope="col">Policy version</th>
+                        <th scope="col">Version of the rules</th>
                         <th scope="col">Opened</th>
                         <th scope="col">Action</th>
                       </tr>
@@ -1596,12 +1596,12 @@ const ComplianceWorkspace: React.FC<
                   }}
                 >
                   <option value="ALL">All statuses</option>
-                  <option value="ACTIVE">Active (Unresolved)</option>
+                  <option value="ACTIVE">Active (not finished)</option>
                   <option value="ESCALATED">Escalated</option>
                   <option value="OPEN">Open</option>
                   <option value="UNDER_REVIEW">Under review</option>
                   <option value="PENDING_CUSTOMER">Pending customer</option>
-                  <option value="RESOLVED">Resolved</option>
+                  <option value="RESOLVED">Finished</option>
                   <option value="CLOSED">Closed</option>
                 </select>
               </label>
@@ -1742,7 +1742,7 @@ const ComplianceWorkspace: React.FC<
                             <button
                               type="button"
                               className="compliance-case-detail"
-                              aria-label={`Inspect queue case ${item.caseNumber}`}
+                              aria-label={`Open case ${item.caseNumber}`}
                               onClick={() => setSelectedCase(item)}
                             >
                               Manage case
@@ -1799,7 +1799,7 @@ const ComplianceWorkspace: React.FC<
           <span>
             Saved for customer {<RecordNumber value={completedDecision.id} />}, level{' '}
             {plainWords(completedDecision.level)}, status {plainWords(completedDecision.status)}.
-            Review the assessment and audit history before submitting another decision.
+            Check it before you send another decision.
           </span>
           <button
             type="button"
@@ -1841,7 +1841,7 @@ const ComplianceWorkspace: React.FC<
                 setAssessErr('');
               }}
             >
-              I reviewed the assessment and audit history
+              I have checked
             </button>
           )}
         </div>
@@ -2007,7 +2007,7 @@ const ComplianceWorkspace: React.FC<
               <div style={{ display: 'grid', gap: 10, fontSize: 13 }}>
                 <div>
                   <span style={{ color: '#64748B', display: 'block', fontSize: 11 }}>
-                    Consent notice version
+                    Consent notice
                   </span>
                   <strong>{consentNotice.version}</strong>
                 </div>
@@ -2075,9 +2075,7 @@ const ComplianceWorkspace: React.FC<
         {mode === 'kyc' && kycDossier && (
           <div style={{ display: 'grid', gap: 14, marginTop: 16 }} data-testid="kyc-review-dossier">
             <div style={subPanelStyle}>
-              <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
-                Customer KYC Review Dossier &amp; Tier Progression
-              </h3>
+              <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>Customer’s KYC papers and level</h3>
               <div
                 style={{
                   display: 'grid',
@@ -2309,7 +2307,7 @@ const ComplianceWorkspace: React.FC<
                       }}
                     >
                       <div>
-                        <strong>Effective Tier Policy:</strong>{' '}
+                        <strong>Rules for this level:</strong>{' '}
                         {tp ? (
                           <span>
                             Status: <strong>{tp.status || 'PUBLISHED'}</strong> · Published v

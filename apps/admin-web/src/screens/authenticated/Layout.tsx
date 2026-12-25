@@ -524,7 +524,7 @@ export const Layout: React.FC = () => {
         { key: 'kycQueue' as View, label: 'KYC reviews', visible: isVisible('kycQueue') },
         {
           key: 'kycProviders' as View,
-          label: 'ID check providers',
+          label: 'ID check companies',
           visible: isVisible('kycProviders'),
         },
         {
@@ -1506,41 +1506,41 @@ export const Layout: React.FC = () => {
                                     : canonicalAdminView(currentView) === 'superAdminRecovery'
                                       ? 'Leave recovery review?'
                                       : canonicalAdminView(currentView) === 'ledgerExplorer'
-                                        ? 'Leave ledger reversal review?'
+                                        ? 'Leave this page?'
                                         : canonicalAdminView(currentView) === 'notifications'
                                           ? 'Leave notification review?'
                                           : 'Leave customer information?'}
             </h2>
             <p>
               {canonicalAdminView(currentView) === 'agents'
-                ? 'Leaving discards unsaved Agent and funding entries, any visible one-time credential and local review locks. A funding key may remain in browser storage, but an earlier action may already have occurred; inspect Agent, funding, approval, ledger and audit records before acting again.'
+                ? 'What you typed will be cleared, and a password shown once cannot be shown again. A request may already have gone through, so check first.'
                 : canonicalAdminView(currentView) === 'approvalsInbox'
                   ? 'What you typed will be cleared. A decision or payment may already have gone through, so check before you try again.'
                   : canonicalAdminView(currentView) === 'limitAssignments'
-                    ? 'Leaving discards assignment entries and local review locks. An action may already have occurred; inspect assignments and audit history before acting again.'
+                    ? 'What you typed will be cleared. It may already have been saved, so check first.'
                     : canonicalAdminView(currentView) === 'agentClasses'
-                      ? 'Leaving discards class and limit drafts and local review locks. An action may already have occurred; inspect class, assignment and audit records before acting again.'
+                      ? 'What you typed will be cleared. It may already have been saved, so check first.'
                       : canonicalAdminView(currentView) === 'dashboardSettings'
-                        ? 'Leaving discards dashboard assignment drafts and local review locks. An action may already have occurred; inspect assignment and audit history before acting again.'
+                        ? 'What you typed will be cleared. It may already have been saved, so check first.'
                         : canonicalAdminView(currentView) === 'support'
-                          ? 'Leaving discards ticket drafts, message retry keys and local review locks. An action may already have occurred; inspect ticket, message and audit history before acting again.'
+                          ? 'What you typed will be cleared. A message may already have been sent, so check first.'
                           : canonicalAdminView(currentView) === 'roleGovernance'
                             ? 'What you typed will be cleared. The role change may already have gone through, so check before you try again.'
                             : canonicalAdminView(currentView) === 'workforceAccess'
                               ? 'What you typed will be cleared, and a password shown once cannot be shown again. Check the staff list before you try again.'
                               : canonicalAdminView(currentView) === 'kycQueue'
-                                ? 'Leaving discards the KYC decision draft and local review lock. An action may already have occurred; inspect the customer assessment and audit history before acting again.'
+                                ? 'What you typed will be cleared. A decision may already have been saved, so check first.'
                                 : canonicalAdminView(currentView) === 'kycProviders'
-                                  ? 'Leaving discards provider-routing edits and any local retry request id. A proposal may already have been recorded; reload proposals and published history before submitting a replacement.'
+                                  ? 'What you typed will be cleared. A request may already have been sent, so check first.'
                                   : canonicalAdminView(currentView) === 'kycTierPolicies'
-                                    ? 'Leaving discards the tier-policy draft and any local retry request id. A proposal may already have been recorded; reload proposals and published versions before submitting a replacement.'
+                                    ? 'What you typed will be cleared. A request may already have been sent, so check first.'
                                     : canonicalAdminView(currentView) === 'superAdminRecovery'
                                       ? 'What you typed will be cleared. The recovery may already have gone through, so check the activity log before you try again.'
                                       : canonicalAdminView(currentView) === 'ledgerExplorer'
                                         ? 'What you typed will be cleared. The reversal may already have gone through, so check the record before you try again.'
                                         : canonicalAdminView(currentView) === 'notifications'
                                           ? 'What you typed will be cleared. A change or a test message may already have gone through, so check before you try again.'
-                                          : 'Leaving discards the customer draft, one-time proof or upload retry key, and any local uncertain-outcome lock. An earlier action may already have occurred; inspect current records and audit history before acting again.'}
+                                          : 'What you typed will be cleared, including any code. Something may already have been saved, so check first.'}
             </p>
             {(customerBusy ||
               agentBusy ||

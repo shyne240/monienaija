@@ -32,7 +32,7 @@ export interface CurrentProposedRow {
 }
 
 const NOT_LOADED = 'Not loaded';
-const NOT_PROPOSED = 'Not in this proposal';
+const NOT_PROPOSED = 'Not part of this request';
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const KNOWN_STATUSES = [
@@ -211,11 +211,7 @@ export function templateComparisonRows(
   const active = currentActiveTemplate(record, templates, loadedChannel);
   const rows: CurrentProposedRow[] = [];
   const proposedText = (value: unknown): string | null =>
-    value == null
-      ? null
-      : typeof value === 'string'
-        ? value
-        : 'Proposed value could not be verified';
+    value == null ? null : typeof value === 'string' ? value : 'This could not be read';
   const subjectProposed = proposedText(record.proposedSubject);
   const bodyProposed = proposedText(record.proposedBody);
   if (subjectProposed !== null) {
@@ -255,8 +251,8 @@ export function templateComparisonRows(
   }
   if (rows.length === 0) {
     rows.push({
-      label: 'Proposed template',
-      current: active ? 'Active version loaded' : NOT_LOADED,
+      label: 'New wording',
+      current: active ? 'In use when you opened this' : NOT_LOADED,
       proposed: NOT_PROPOSED,
       changed: null,
     });
@@ -386,18 +382,17 @@ export function changeResultRows(
   ) {
     const active = currentActiveTemplate(record, templates, loadedChannel);
     rows.push({
-      label: 'Active version now',
+      label: 'In use now',
       value: active
         ? versionText(active.version)
           ? `Version ${versionText(active.version)}`
-          : 'Version could not be verified'
+          : 'The version could not be read'
         : 'Not loaded',
     });
   }
   rows.push({
     label: 'Verification',
-    value:
-      'Compare the saved value on the Events or template tab with the Current column above. Nothing is re-run from this page.',
+    value: 'To check it, open Messages again and look at what is in use now.',
   });
   const target = reopenTarget(record);
   rows.push({
@@ -425,8 +420,8 @@ export function reopenTarget(record: NotificationChangeRequestRecord): ReopenTar
     return { tab: 'events', label: 'event catalogue' };
   if (record.changeType !== 'TEMPLATE_CREATE' && record.changeType !== 'TEMPLATE_ACTIVATE')
     return null;
-  if (record.channel === 'SMS') return { tab: 'smsTemplates', label: 'SMS template' };
-  if (record.channel === 'EMAIL') return { tab: 'emailTemplates', label: 'Email template' };
+  if (record.channel === 'SMS') return { tab: 'smsTemplates', label: 'SMS wording' };
+  if (record.channel === 'EMAIL') return { tab: 'emailTemplates', label: 'Email wording' };
   return null;
 }
 
@@ -487,10 +482,9 @@ export function basedOnLine(
   )
     return null;
   const active = currentActiveTemplate(record, templates, loadedChannel);
-  if (!active)
-    return "Active version loaded in this browser: Not loaded. This is not the proposal's original base version.";
+  if (!active) return 'The wording in use now is not loaded.';
   const version = versionText(active.version);
   return version
     ? `The wording in use now is version ${version}.`
-    : "Active version loaded in this browser: version could not be verified. This is not the proposal's original base version.";
+    : 'The version in use now could not be read.';
 }

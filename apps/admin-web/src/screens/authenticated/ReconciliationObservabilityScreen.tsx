@@ -377,7 +377,7 @@ const ReconciliationWorkspace: React.FC<{
       setReport(res);
     } catch (err: any) {
       if (request === generations.current.run)
-        setRunError(err?.message || 'Reconciliation run failed.');
+        setRunError(err?.message || 'The check did not work.');
     } finally {
       if (request === generations.current.run) setRunLoading(false);
     }
@@ -398,7 +398,7 @@ const ReconciliationWorkspace: React.FC<{
       setTbReport(res);
     } catch (err: any) {
       if (request === generations.current.trial)
-        setTbError(err?.message || 'Trial balance query failed.');
+        setTbError(err?.message || 'The account totals could not be loaded.');
     } finally {
       if (request === generations.current.trial) setTbLoading(false);
     }
@@ -418,7 +418,7 @@ const ReconciliationWorkspace: React.FC<{
       setFinanceReport(res);
     } catch (err: any) {
       if (request === generations.current.finance)
-        setFinanceError(err?.message || 'Finance verification query failed.');
+        setFinanceError(err?.message || 'The check could not be loaded.');
     } finally {
       if (request === generations.current.finance) setFinanceLoading(false);
     }
@@ -428,7 +428,7 @@ const ReconciliationWorkspace: React.FC<{
     if (!canView) return;
     const id = (targetAccountId ?? accountActivityId).trim();
     if (!id) {
-      setActivityError('Choose a ledger account first.');
+      setActivityError('Choose an account first.');
       return;
     }
     const request = ++generations.current.activity;
@@ -483,7 +483,7 @@ const ReconciliationWorkspace: React.FC<{
       </div>
 
       <WorkspaceFilterTabs
-        label="Reconciliation workspaces"
+        label="Money checks"
         value={activeTab}
         options={[
           { value: 'runs', label: 'Run a check' },
@@ -584,7 +584,7 @@ const ReconciliationWorkspace: React.FC<{
                   <p style={styles.emptyText}>Every wallet is linked correctly.</p>
                 ) : (
                   <ScrollRegion
-                    label="Binding discrepancies"
+                    label="Wallets that do not match"
                     hint="Scroll horizontally to see all discrepancy columns."
                   >
                     <table className="mn-reconciliation__breaks-table">
@@ -751,7 +751,7 @@ const ReconciliationWorkspace: React.FC<{
                                 fontSize: 12,
                               }}
                             >
-                              Inspect activity
+                              See payments
                             </button>
                           </td>
                         </tr>
@@ -789,11 +789,11 @@ const ReconciliationWorkspace: React.FC<{
           {financeError && (
             <div style={styles.errorBox} role="alert">
               {financeError}
-              {financeReport && ' Previous results are stale; the refresh failed.'}
+              {financeReport && 'These results are old. Refreshing did not work.'}
             </div>
           )}
           {financeLoading && financeReport && (
-            <p role="status">Refreshing; previous finance verification results may be stale.</p>
+            <p role="status">Refreshing. These results may be old.</p>
           )}
           {financeReport && (
             <p>These are our own records. They do not prove that a bank has paid.</p>
@@ -961,13 +961,13 @@ const ReconciliationWorkspace: React.FC<{
       )}
       {selectedBreak && (
         <WorkspaceDrawer
-          label="Binding discrepancy details"
+          label="Details of the wallet that does not match"
           className="mn-reconciliation__drawer"
           onDismiss={() => setSelectedBreak(null)}
         >
           <header className="mn-reconciliation__drawer-header">
             <div>
-              <h2>Binding discrepancy</h2>
+              <h2>Wallet that does not match</h2>
             </div>
             <button
               type="button"
@@ -991,7 +991,7 @@ const ReconciliationWorkspace: React.FC<{
               <dd>{selectedBreak.message}</dd>
               <dt>Owner</dt>
               <dd>{selectedBreak.owner}</dd>
-              <dt>Binding</dt>
+              <dt>Link</dt>
               <dd>
                 {typeof selectedBreak.bindingId === 'string' ? (
                   <RecordNumber value={selectedBreak.bindingId} />
@@ -1015,7 +1015,7 @@ const ReconciliationWorkspace: React.FC<{
                   '—'
                 )}
               </dd>
-              <dt>Ledger account</dt>
+              <dt>Account</dt>
               <dd>
                 {typeof selectedBreak.ledgerAccountId === 'string' ? (
                   <RecordNumber value={selectedBreak.ledgerAccountId} />

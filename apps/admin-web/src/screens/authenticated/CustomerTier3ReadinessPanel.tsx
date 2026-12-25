@@ -77,7 +77,7 @@ export const CustomerTier3ReadinessPanel: React.FC<CustomerTier3ReadinessPanelPr
     {
       label: 'Identity verification',
       value: 'Not separately recorded',
-      explanation: 'Stored identity-document metadata is not proof of official verification.',
+      explanation: 'Saving an ID number does not prove it is correct.',
     },
     {
       label: 'Address-document review',
@@ -93,7 +93,7 @@ export const CustomerTier3ReadinessPanel: React.FC<CustomerTier3ReadinessPanelPr
     {
       label: 'Wallet-tier change',
       value: 'No action',
-      explanation: `Customer type: ${verifiedText(customerType)}. No tier mutation or privilege activation occurs here.`,
+      explanation: `Customer type: ${verifiedText(customerType)}. This does not change their level or open the account.`,
     },
   ];
   return (

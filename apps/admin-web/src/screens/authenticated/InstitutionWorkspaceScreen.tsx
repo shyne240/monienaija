@@ -646,7 +646,7 @@ const LifecycleTab: React.FC<{
     }
     if (
       !window.confirm(
-        `Apply ${plainWords(executeForm.targetStatus)} to ${institution.reference}? This changes the institution's financial authority and is audited.`,
+        `${plainWords(executeForm.targetStatus)} ${institution.reference}? This changes what the institution can do.`,
       )
     ) {
       return;
@@ -857,8 +857,8 @@ const LifecycleTab: React.FC<{
             Add a licence or document
           </h2>
           <p className="mn-inst__panel-note">
-            Records the reference supplied for verification. Recording evidence moves the
-            institution no further than <strong>documents sent</strong> and grants no authority.
+            Write down the paper you checked. This moves the institution only as far as{' '}
+            <strong>documents sent</strong> and grants no authority.
           </p>
           <form className="mn-inst__grid" onSubmit={submitEvidence}>
             <Field label="Evidence reference" htmlFor="inst-evidence-ref">
@@ -938,7 +938,7 @@ const LifecycleTab: React.FC<{
             <Field
               label="Reason"
               htmlFor="inst-request-reason"
-              hint="At least 10 characters; stored on the approval."
+              hint="At least 10 letters. It is kept with the request."
             >
               <textarea
                 id="inst-request-reason"
@@ -1086,7 +1086,7 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
         ? InstitutionAdminApi.auditEvents('FINANCIAL_INSTITUTION', institution.id)
         : Promise.resolve([]),
     [institution.id, canRead],
-    'Audit history could not be loaded.',
+    'The history could not be loaded.',
   );
 
   const columns = useMemo(() => {
@@ -1102,9 +1102,9 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
   if (!canRead) {
     return (
       <div className="mn-inst__stack">
-        <Alert tone="info" title="Audit history is not available to this role">
-          Reading audit events requires <code>Activity</code>. You can still see what is waiting in
-          Approvals.
+        <Alert tone="info" title="Your role cannot see the history">
+          To see the history your role needs <code>Activity</code>. You can still see what is
+          waiting in Approvals.
         </Alert>
       </div>
     );
@@ -1123,18 +1123,15 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
         </div>
         <p className="mn-inst__panel-note">Everything done to this institution, newest first.</p>
         {events.error ? (
-          <Alert tone="danger" title="Audit history unavailable">
+          <Alert tone="danger" title="The history could not be loaded">
             {events.error}
           </Alert>
         ) : events.loading && !events.data ? (
-          <LoadingState label="Loading audit events…" rows={4} />
+          <LoadingState label="Loading history…" rows={4} />
         ) : (events.data ?? []).length === 0 ? (
           <EmptyState title="Nothing yet" description="" />
         ) : (
-          <ScrollRegion
-            label="Institution audit events"
-            hint="Scroll horizontally for all columns."
-          >
+          <ScrollRegion label="History" hint="Scroll horizontally for all columns.">
             <table className="mn-inst__table">
               <thead>
                 <tr>
@@ -1488,7 +1485,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
   const proposalsState = useConsoleData<InstitutionKycPolicyProposal[]>(
     () => (canView ? ApiClient.get(`${basePath}/proposals`) : Promise.resolve([])),
     [basePath, canView],
-    'Institutional KYC tier-limit policy proposals could not be loaded.',
+    'The requests could not be loaded.',
   );
 
   const proposedDefaultsState = useConsoleData<ProposedNigeriaMobileMoneyDefaultsResponse | null>(
@@ -1497,7 +1494,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
         ? ApiClient.get(`${basePath}/proposed-nigeria-mobile-money-defaults`)
         : Promise.resolve(null),
     [basePath, canView],
-    'Proposed Nigeria mobile-money reference defaults could not be loaded.',
+    'The suggested amounts could not be loaded.',
   );
 
   const [product, setProduct] = useState('WALLET_TRANSFER');
@@ -1514,7 +1511,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
   const limitProfilesState = useConsoleData(
     () => loadEligibleLimitProfiles(product, currency, effectiveFrom),
     [product, currency, effectiveFrom],
-    'Eligible limit profiles could not be loaded.',
+    'The sets of limits could not be loaded.',
   );
 
   const policyData = policyState.data;
@@ -1545,9 +1542,9 @@ const InstitutionKycLimitPolicyTab: React.FC<{
         ? 'Waiting for approval, not in use'
         : 'NO APPROVED INSTITUTION POLICY'
       : !effectivePolicy
-        ? 'APPROVED — NO EFFECTIVE VERSION; NOT ACTIVE'
+        ? 'Approved, but nothing is in use yet'
         : !effectivePolicy.definition.enabled
-          ? 'APPROVED — EFFECTIVE VERSION DISABLED; NOT ACTIVE'
+          ? 'Approved, but it is switched off'
           : !policyData.enforcementActivationEnabled
             ? 'Approved, not switched on yet'
             : !institutionApprovedForRuntime
@@ -1649,7 +1646,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
       policyState.reload();
       proposalsState.reload();
     } catch (error) {
-      setErr(describeError(error, 'Could not submit KYC tier-limit policy proposal.'));
+      setErr(describeError(error, 'The request could not be sent.'));
     } finally {
       setBusy(false);
     }
@@ -1665,12 +1662,12 @@ const InstitutionKycLimitPolicyTab: React.FC<{
       setMessage(
         action === 'approve'
           ? `Approved. The limits apply on the dates given, once KYC limits are switched on.`
-          : `Proposal ${shortReference(proposalId)} rejected.`,
+          : `Request ${shortReference(proposalId)} refused.`,
       );
       policyState.reload();
       proposalsState.reload();
     } catch (error) {
-      setErr(describeError(error, `Could not ${plainWords(action)} proposal.`));
+      setErr(describeError(error, `Could not ${plainWords(action)} the request.`));
     } finally {
       setBusy(false);
     }
@@ -1703,12 +1700,12 @@ const InstitutionKycLimitPolicyTab: React.FC<{
       <section className="mn-inst__card" aria-label="Institutional KYC tier-limit policy">
         <h3 className="mn-inst__card-title">Limits for each KYC level</h3>
         <p className="mn-inst__hint">
-          Which limit profile customers of this institution get at each KYC level.
+          Which limits customers of this institution get at each KYC level.
         </p>
         <p data-testid="institution-kyc-limit-lifecycle">
           <strong>Status:</strong> {plainWords(institutionPolicyRuntimeStatus)}.
           {pendingProposalExists && currentVersion > 0
-            ? ' A new proposal is pending separately from the latest approved version.'
+            ? 'A new request is waiting. It is separate from the one in use.'
             : ''}
         </p>
         {err && (
@@ -1721,7 +1718,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             {message}
           </Alert>
         )}
-        {policyState.loading && <LoadingState label="Loading approved policy versions…" rows={2} />}
+        {policyState.loading && <LoadingState label="Loading…" rows={2} />}
         {policyState.error && (
           <Alert tone="danger" title="Policy state unavailable">
             {policyState.error}
@@ -1737,7 +1734,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             {effectivePolicy ? (
               <>
                 <p>
-                  <strong>Effective dated version:</strong> v{effectivePolicy.version} ·{' '}
+                  <strong>In use from its date:</strong> v{effectivePolicy.version} ·{' '}
                   {effectivePolicy.definition.enabled ? 'policy enabled' : 'policy disabled'} ·{' '}
                   {effectivePolicy.definition.effectiveFrom}
                   {effectivePolicy.definition.effectiveUntil
@@ -1746,7 +1743,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                   .
                 </p>
                 {effectivePolicy.definition.mappings.length > 0 && (
-                  <ul aria-label="Effective tier profile mappings">
+                  <ul aria-label="Limits in use at each level">
                     {effectivePolicy.definition.mappings.map((mapping) => (
                       <li
                         key={`${mapping.product}|${mapping.currency}|${mapping.serviceClass ?? '<NULL>'}|${mapping.tier}`}
@@ -1766,21 +1763,21 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               <p className="mn-inst__hint">
                 {currentVersion === 0
                   ? 'Nothing approved yet.'
-                  : 'No approved version is effective now. Check the latest version’s effective dates before relying on a tier mapping.'}
+                  : 'Nothing is in use now. Check the start date of the latest one.'}
               </p>
             )}
           </>
         )}
       </section>
 
-      <section className="mn-inst__card" aria-label="Proposed Nigeria mobile-money defaults">
-        <h3 className="mn-inst__card-title">Proposed Nigeria mobile-money defaults</h3>
+      <section className="mn-inst__card" aria-label="Suggested amounts for mobile money">
+        <h3 className="mn-inst__card-title">Suggested amounts for mobile money</h3>
         <p className="mn-inst__hint">These are suggested amounts only. Nothing here is in use.</p>
         {proposedDefaultsState.loading && (
-          <LoadingState label="Loading proposed reference defaults…" rows={2} />
+          <LoadingState label="Loading suggested amounts…" rows={2} />
         )}
         {proposedDefaultsState.error && (
-          <Alert tone="danger" title="Proposed defaults unavailable">
+          <Alert tone="danger" title="Suggested amounts could not be loaded">
             {proposedDefaultsState.error}
           </Alert>
         )}
@@ -1789,15 +1786,15 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           !proposedDefaultsState.error &&
           !proposedDefaultsState.data.template && (
             <p data-testid="proposed-mobile-money-template-status" className="mn-inst__hint">
-              Template state: {plainWords(proposedDefaultsState.data.deploymentState)}. No proposed
-              monetary values are seeded in this environment.
+              Status: {plainWords(proposedDefaultsState.data.deploymentState)}. No amounts have been
+              suggested here.
             </p>
           )}
         {proposedDefaultsState.data?.template && !proposedDefaultsState.loading && (
           <>
             <p data-testid="proposed-mobile-money-template-status">
               <strong>
-                Template state: PROPOSED · v{proposedDefaultsState.data.template.version}.
+                Status: suggested · version{proposedDefaultsState.data.template.version}.
               </strong>{' '}
               They come with the system. They do not limit any transaction.
             </p>
@@ -1806,13 +1803,13 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               historical source-backed references, not confirmation that today’s licensed product
               must use them.
             </p>
-            <table className="mn-inst__table" aria-label="Proposed mobile-money tier amounts">
+            <table className="mn-inst__table" aria-label="Suggested amounts at each level">
               <thead>
                 <tr>
                   <th scope="col">Tier</th>
                   <th scope="col">Daily cumulative outflow</th>
                   <th scope="col">Cumulative wallet balance</th>
-                  <th scope="col">Template status</th>
+                  <th scope="col">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -1823,7 +1820,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                     <td>
                       {formatNairaMinorUnits(tier.cumulativeBalanceMinor, tier.balanceUnlimited)}
                     </td>
-                    <td>PROPOSED · NOT ACTIVE</td>
+                    <td>SUGGESTED · NOT IN USE</td>
                   </tr>
                 ))}
               </tbody>
@@ -1832,7 +1829,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               <strong>Daily-outflow route candidates — policy decision required:</strong> each
               service has its own limit. They are not added together into one daily total.
             </p>
-            <ul aria-label="Proposed outflow route candidates">
+            <ul aria-label="Suggested for money going out">
               {proposedDefaultsState.data.template.definition.customerWalletDebitRoutes.map(
                 (route) => (
                   <li key={route.product}>
@@ -1849,7 +1846,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             </ul>
             <details>
               <summary>Balance-ceiling candidates, source links, and open decisions</summary>
-              <ul aria-label="Proposed balance-ceiling route candidates">
+              <ul aria-label="Suggested for the most a wallet can hold">
                 {proposedDefaultsState.data.template.definition.customerWalletCreditRoutes.map(
                   (route) => (
                     <li key={route.product}>
@@ -1904,11 +1901,11 @@ const InstitutionKycLimitPolicyTab: React.FC<{
         </Alert>
       ) : null}
 
-      <section className="mn-inst__card" aria-label="Propose KYC tier-limit policy">
+      <section className="mn-inst__card" aria-label="Set limits by KYC level">
         <h3 className="mn-inst__card-title">Change the limits</h3>
         {limitProfilesState.loading && <LoadingState label="Loading limits…" rows={2} />}
         {limitProfilesState.error && (
-          <Alert tone="danger" title="Limit profiles unavailable">
+          <Alert tone="danger" title="No sets of limits to choose from">
             {limitProfilesState.error}
           </Alert>
         )}
@@ -1917,8 +1914,8 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           eligibleProfiles.length === 0 && (
             <p role="status">
               You have no limits in use for {product.trim().toUpperCase()}/
-              {currency.trim().toUpperCase()} at {effectiveFrom}. The proposal remains blocked until
-              deployment setup supplies eligible profiles.
+              {currency.trim().toUpperCase()} at {effectiveFrom}. You cannot send this until there
+              is a set of limits to choose. Make one under Pricing, then Limits.
             </p>
           )}
         {!limitProfilesState.loading &&
@@ -1959,10 +1956,10 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               required
             />
           </Field>
-          <Field label="LEVEL_1 limit profile" htmlFor="kyc-limit-l1">
+          <Field label="Limits for Level 1" htmlFor="kyc-limit-l1">
             <select
               id="kyc-limit-l1"
-              aria-label="LEVEL_1 limit profile code"
+              aria-label="Limits for Level 1"
               value={selectedProfileByTier.LEVEL_1}
               onChange={(e) => setLevel1Profile(e.target.value)}
               disabled={
@@ -1978,10 +1975,10 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             </select>
             {renderSelectedProfileRules('LEVEL_1')}
           </Field>
-          <Field label="LEVEL_2 limit profile" htmlFor="kyc-limit-l2">
+          <Field label="Limits for Level 2" htmlFor="kyc-limit-l2">
             <select
               id="kyc-limit-l2"
-              aria-label="LEVEL_2 limit profile code"
+              aria-label="Limits for Level 2"
               value={selectedProfileByTier.LEVEL_2}
               onChange={(e) => setLevel2Profile(e.target.value)}
               disabled={
@@ -1997,10 +1994,10 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             </select>
             {renderSelectedProfileRules('LEVEL_2')}
           </Field>
-          <Field label="LEVEL_3 limit profile" htmlFor="kyc-limit-l3">
+          <Field label="Limits for Level 3" htmlFor="kyc-limit-l3">
             <select
               id="kyc-limit-l3"
-              aria-label="LEVEL_3 limit profile code"
+              aria-label="Limits for Level 3"
               value={selectedProfileByTier.LEVEL_3}
               onChange={(e) => setLevel3Profile(e.target.value)}
               disabled={
@@ -2022,7 +2019,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           >
             <input
               id="kyc-limit-effective"
-              aria-label="Tier policy effective from"
+              aria-label="Starts"
               value={effectiveFrom}
               onChange={(e) => setEffectiveFrom(e.target.value)}
               disabled={!policyCanBeProposed || busy}
@@ -2032,7 +2029,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           <Field label="Ends (optional)" htmlFor="kyc-limit-effective-until">
             <input
               id="kyc-limit-effective-until"
-              aria-label="Tier policy effective until"
+              aria-label="Ends"
               value={effectiveUntil}
               onChange={(e) => setEffectiveUntil(e.target.value)}
               disabled={!policyCanBeProposed || busy}
@@ -2060,16 +2057,16 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               !allSelectedProfilesEligible
             }
           >
-            {busy ? 'Submitting…' : 'Propose tier-limit policy'}
+            {busy ? 'Submitting…' : 'Send for approval'}
           </Button>
         </form>
       </section>
 
-      <section className="mn-inst__card" aria-label="KYC tier-limit proposals">
+      <section className="mn-inst__card" aria-label="Requests">
         <h3 className="mn-inst__card-title">Changes waiting for approval</h3>
-        {proposalsState.loading && <LoadingState label="Loading policy proposals…" rows={2} />}
+        {proposalsState.loading && <LoadingState label="Loading requests…" rows={2} />}
         {proposalsState.error && (
-          <Alert tone="danger" title="Policy proposals unavailable">
+          <Alert tone="danger" title="The requests could not be loaded">
             {proposalsState.error}
           </Alert>
         )}
@@ -2090,17 +2087,17 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                 return (
                   <li key={p.id} data-testid={`kyc-policy-proposal-${p.id}`}>
                     <strong>
-                      Proposed v{p.expected_version + 1} · {plainWords(p.state)}
+                      Version{p.expected_version + 1} · {plainWords(p.state)}
                     </strong>{' '}
                     — {p.reason} (prepared by <code>{p.maker_id}</code>; approved by:{' '}
                     <code>{p.checker_id ?? 'not decided'}</code>; expires {p.expires_at}).{' '}
                     <p>
-                      Policy {p.definition.enabled ? 'enabled' : 'disabled'} · effective from{' '}
-                      {p.definition.effectiveFrom} · effective until{' '}
+                      Policy {p.definition.enabled ? 'enabled' : 'disabled'} · starts{' '}
+                      {p.definition.effectiveFrom} · ends{' '}
                       {p.definition.effectiveUntil ?? 'no scheduled end'}.
                       {p.decided_at ? ` Decision recorded ${p.decided_at}.` : ''}
                     </p>
-                    <ul aria-label={`Proposal ${shortReference(p.id)} tier mappings`}>
+                    <ul aria-label={`Limits in request ${shortReference(p.id)}`}>
                       {p.definition.mappings.map((mapping) => {
                         const profile = eligibleProfiles.find(
                           (candidate) => candidate.code === mapping.profileCode,
@@ -2134,9 +2131,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                       })}
                     </ul>
                     {p.state === 'REQUESTED' && !isLive && (
-                      <span>
-                        Decision unavailable: proposal is expired or has an invalid expiry.
-                      </span>
+                      <span>This request has expired, so it cannot be decided.</span>
                     )}
                     {isLive && canDecide && (
                       <>
@@ -2145,14 +2140,14 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                           disabled={busy || isSelf}
                           onClick={() => void decideProposal(p.id, 'approve')}
                         >
-                          Approve proposal
+                          Approve
                         </Button>{' '}
                         <Button
                           size="sm"
                           disabled={busy || isSelf}
                           onClick={() => void decideProposal(p.id, 'reject')}
                         >
-                          Reject proposal
+                          Refuse
                         </Button>
                       </>
                     )}

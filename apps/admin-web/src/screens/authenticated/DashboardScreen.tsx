@@ -131,7 +131,7 @@ const DashboardWorkspace: React.FC<DashboardScreenProps> = ({
     error,
   } = useWidgetData<ResolvedDashboard>(async () => {
     const value: unknown = await ApiClient.get(`${DASH}/my-dashboard`);
-    if (!validDashboard(value)) throw new Error('Invalid dashboard response.');
+    if (!validDashboard(value)) throw new Error('The dashboard could not be read.');
     return value;
   }, [loadAttempt]);
 

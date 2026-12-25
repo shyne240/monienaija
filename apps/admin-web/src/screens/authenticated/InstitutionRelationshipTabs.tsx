@@ -155,7 +155,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
     setError(null);
     setNotice(null);
     if (!requestForm.agentId.trim() || !requestForm.evidenceReference.trim()) {
-      setError('Agent id and evidence reference are required.');
+      setError('Choose the agent and write down the paper you checked.');
       return;
     }
     if (requestForm.reason.trim().length < 10) {
@@ -193,7 +193,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
     setError(null);
     setNotice(null);
     if (!executeForm.agentId.trim() || !executeForm.approvalId.trim()) {
-      setError('Agent id and approval id are required.');
+      setError('Choose the agent and the approved request.');
       return;
     }
     if (
@@ -236,9 +236,9 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
     <div className="mn-inst__stack">
       <Alert tone="info" title="Three relationships are distinct">
         An <strong>Linking an agent here</strong> lets this institution see and manage that agent.
-        An <strong>aggregator relationship</strong> is a different thing: it only joins agents under
-        one group head. An agent with neither is <strong>independent</strong>. The directory below
-        reports the relationship; it never infers one.
+        An <strong>group head</strong> is a different thing: it only joins agents under one group
+        head. An agent with neither is <strong>independent</strong>. The directory below reports the
+        relationship; it never infers one.
       </Alert>
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-affiliations">
@@ -275,7 +275,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                   <th scope="col">Status</th>
                   <th scope="col">Change</th>
                   <th scope="col">Evidence</th>
-                  <th scope="col">Effective</th>
+                  <th scope="col">In use</th>
                   <th scope="col">Approval</th>
                   <th scope="col">
                     <span className="mn-inst__sr-only">Actions</span>
@@ -408,7 +408,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                   <th scope="col">Agent status</th>
                   <th scope="col">Relationship</th>
                   <th scope="col">Institution</th>
-                  <th scope="col">Aggregator</th>
+                  <th scope="col">Group head</th>
                   <th scope="col">
                     <span className="mn-inst__sr-only">Actions</span>
                   </th>
@@ -487,7 +487,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
             the agent to this institution.
           </p>
           <form className="mn-inst__grid" onSubmit={submitRequest}>
-            <Field label="Agent id" htmlFor="inst-affiliate-agent">
+            <Field label="Agent" htmlFor="inst-affiliate-agent">
               <input
                 id="inst-affiliate-agent"
                 className="mn-input mn-inst__mono"
@@ -575,7 +575,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
           </h2>
           <p className="mn-inst__panel-note">Fill it in exactly as it was approved.</p>
           <form className="mn-inst__grid" onSubmit={submitExecute}>
-            <Field label="Agent id" htmlFor="inst-affiliate-exec-agent">
+            <Field label="Agent" htmlFor="inst-affiliate-exec-agent">
               <input
                 id="inst-affiliate-exec-agent"
                 className="mn-input mn-inst__mono"
@@ -586,7 +586,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 required
               />
             </Field>
-            <Field label="Approval id" htmlFor="inst-affiliate-exec-approval">
+            <Field label="Approved request" htmlFor="inst-affiliate-exec-approval">
               <input
                 id="inst-affiliate-exec-approval"
                 className="mn-input mn-inst__mono"
@@ -795,7 +795,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
                   <th scope="col">Staff member</th>
                   <th scope="col">Status</th>
                   <th scope="col">Granted</th>
-                  <th scope="col">Revoked</th>
+                  <th scope="col">Ended</th>
                   <th scope="col">
                     <span className="mn-inst__sr-only">Actions</span>
                   </th>
@@ -828,7 +828,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
                           disabled={busy}
                           onClick={() => void revoke(row)}
                         >
-                          Revoke
+                          End it
                         </Button>
                       ) : null}
                     </td>
@@ -1121,7 +1121,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
       return;
     }
     if (!change.customerId || !change.reference) {
-      setExecutionError('The approved change did not carry a customer id and reference.');
+      setExecutionError('The approved request does not say which customer.');
       return;
     }
     if (change.statusReason.length < 10) {
@@ -1242,7 +1242,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
                   <th scope="col">Status</th>
                   <th scope="col">Financial eligibility</th>
                   <th scope="col">KYC reuse</th>
-                  <th scope="col">Effective</th>
+                  <th scope="col">In use</th>
                   <th scope="col">Approval</th>
                 </tr>
               </thead>
@@ -1294,7 +1294,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
               void submitRequest();
             }}
           >
-            <Field label="Customer id" htmlFor="inst-enrol-customer">
+            <Field label="Customer" htmlFor="inst-enrol-customer">
               <input
                 id="inst-enrol-customer"
                 className="mn-input mn-inst__mono"
@@ -1452,7 +1452,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
                   </dd>
                 </div>
                 <div>
-                  <dt>Customer id</dt>
+                  <dt>Customer</dt>
                   <dd className="mn-inst__mono" data-testid="approved-enrolment-customer">
                     {<RecordNumber value={approved.change.customerId} />}
                   </dd>
@@ -1573,7 +1573,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
           </h2>
           <p className="mn-inst__panel-note">See every institution this customer is linked to.</p>
           <div className="mn-inst__execute-row">
-            <Field label="Customer id" htmlFor="inst-enrol-lookup">
+            <Field label="Customer" htmlFor="inst-enrol-lookup">
               <input
                 id="inst-enrol-lookup"
                 className="mn-input mn-inst__mono"
@@ -1660,7 +1660,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
   const accounts = useConsoleData<InstitutionLedgerAccount[]>(
     () => InstitutionAdminApi.listLedgerAccounts(institution.id),
     [institution.id],
-    'Institutional ledger accounts could not be loaded.',
+    'The accounts could not be loaded.',
   );
   const attributions = useConsoleData<AttributionRecord[]>(
     () => InstitutionAdminApi.listAttributions(institution.id),
@@ -1702,7 +1702,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
       });
       accounts.reload();
     } catch (caught) {
-      setError(describeError(caught, 'The ledger account could not be opened.'));
+      setError(describeError(caught, 'The account could not be opened.'));
     } finally {
       setBusy(false);
     }
@@ -1713,7 +1713,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
     setError(null);
     setNotice(null);
     if (!attributionForm.walletId.trim() || !attributionForm.evidenceReference.trim()) {
-      setError('Wallet id and evidence reference are required.');
+      setError('Choose the wallet and write down the paper you checked.');
       return;
     }
     if (attributionForm.reason.trim().length < 10) {
@@ -1777,7 +1777,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-accounts">
         <div className="mn-inst__list-head">
           <h2 id="mn-inst-accounts" className="mn-inst__panel-title">
-            Institutional ledger accounts
+            Institution accounts
           </h2>
           <Button variant="quiet" size="sm" onClick={accounts.reload} disabled={accounts.loading}>
             Refresh
@@ -1791,14 +1791,11 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
           <LoadingState label="Loading accounts…" rows={3} />
         ) : (accounts.data ?? []).length === 0 ? (
           <EmptyState
-            title="No institutional ledger accounts"
-            description="The accounts read completed successfully. No institutional ledger account is open. Settlement, suspense and clearing accounts are opened here; platform operations accounts are not yours to open."
+            title="No accounts yet"
+            description="This institution has no accounts yet. You can open one here."
           />
         ) : (
-          <ScrollRegion
-            label="Institutional ledger accounts"
-            hint="Scroll horizontally for all columns."
-          >
+          <ScrollRegion label="Institution accounts" hint="Scroll horizontally for all columns.">
             <table className="mn-inst__table">
               <thead>
                 <tr>
@@ -1840,7 +1837,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
       {canManage ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-open-account">
           <h2 id="mn-inst-open-account" className="mn-inst__panel-title">
-            Open an institutional ledger account
+            Open an account
           </h2>
           <form className="mn-inst__grid" onSubmit={openAccount}>
             <Field label="Code" htmlFor="inst-account-code" hint="3–100 characters.">
@@ -2005,7 +2002,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
               void submitAttribution('request');
             }}
           >
-            <Field label="Wallet id" htmlFor="inst-attr-wallet">
+            <Field label="Wallet" htmlFor="inst-attr-wallet">
               <input
                 id="inst-attr-wallet"
                 className="mn-input mn-inst__mono"
@@ -2070,7 +2067,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
 
         {canExecute ? (
           <div className="mn-inst__execute-row">
-            <Field label="Approval id" htmlFor="inst-attr-approval">
+            <Field label="Approved request" htmlFor="inst-attr-approval">
               <input
                 id="inst-attr-approval"
                 className="mn-input mn-inst__mono"
@@ -2133,8 +2130,8 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                     <th scope="col">Owner</th>
                     <th scope="col">Currency</th>
                     <th scope="col">Status</th>
-                    <th scope="col">Posted ledger lines</th>
-                    <th scope="col">Balance (minor)</th>
+                    <th scope="col">Payment lines</th>
+                    <th scope="col">Balance (kobo)</th>
                     <th scope="col">Can be given</th>
                   </tr>
                 </thead>

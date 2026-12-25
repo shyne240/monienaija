@@ -247,11 +247,11 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
     <section
       id="approval-evaluation-inbox"
       className="approvals-redesign__panel"
-      aria-label="Approval evaluation inbox"
+      aria-label="Requests to check"
       data-testid="approval-evaluation-inbox"
     >
-      <p className="approvals-redesign__eyebrow">EVALUATE A REQUEST</p>
-      <h2>Approval evaluation inbox</h2>
+      <p className="approvals-redesign__eyebrow">CHECK A REQUEST</p>
+      <h2>Requests to check</h2>
       <p className="approvals-redesign__intro">
         Requests you can see. Each one shows what will change, who has to approve it and whether it
         is already in use. Approving does not put a change into use.
@@ -320,7 +320,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                   <p>{record.reason}</p>
                   <p style={styles.muted}>Submitted {formatInstant(record.requestedAt)}</p>
                   <a href={feeRef('proposal', record.id)} target="_blank" rel="noreferrer">
-                    Review fee proposal{record.status === 'CONSUMED' ? ' and find saved rule' : ''}
+                    Check fee request{record.status === 'CONSUMED' ? ' and find saved rule' : ''}
                   </a>
                 </li>
               );
@@ -370,7 +370,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                         ? `${authority.roles.join(', ') || 'role rule unresolved'}${
                             authority.functions.length ? ` + ${authority.functions.join(', ')}` : ''
                           } · ${authority.assurance}`
-                        : 'Authority could not be resolved for this action — confirm policy before acting.'}
+                        : 'We could not tell who should decide this. Ask before you act.'}
                     </dd>
                   </div>
                   <div>
@@ -404,7 +404,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                     aria-expanded={expanded}
                     onClick={() => setExpandedId(expanded ? null : record.id)}
                   >
-                    {expanded ? 'Hide full evaluation' : 'Full evaluation'}
+                    {expanded ? 'Hide details' : 'Details'}
                   </button>
                   <button
                     type="button"
@@ -438,7 +438,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
 
                 {expanded ? (
                   <div style={styles.detail} data-testid={`approval-detail-${record.id}`}>
-                    <h3 style={styles.detailTitle}>Proposed change</h3>
+                    <h3 style={styles.detailTitle}>What will change</h3>
                     {describeProposedChange(record).length === 0 ? (
                       <p style={styles.muted}>
                         This request does not say what it changes. Check the record before you
@@ -482,7 +482,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                         </dd>
                       </div>
                       <div style={styles.detailRow}>
-                        <dt style={styles.dt}>Minimum assurance</dt>
+                        <dt style={styles.dt}>Sign-in needed</dt>
                         <dd style={styles.dd}>{plainWords(authority.assurance)}</dd>
                       </div>
                       <div style={styles.detailRow}>
@@ -527,7 +527,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
           Showing {visible.length} of {total} approval{total === 1 ? '' : 's'} you can see · loaded
           at {formatInstant(loadedAt.toISOString())}
           {pollIntervalMs > 0 && !pollFailed ? ' · re-checked automatically' : ''}
-          {pollFailed ? ' · latest automatic re-check failed, counts may be stale' : ''} .
+          {pollFailed ? '· could not refresh, so the numbers may be old' : ''} .
         </p>
       ) : null}
     </section>

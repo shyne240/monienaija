@@ -329,11 +329,11 @@ const RoleWorkspace: React.FC<{
   const identityConflict = verifiedIdentity
     ? action === 'assign'
       ? activeRoleKeys.includes(effectiveRole)
-        ? `The target already holds an active ${plainWords(effectiveRole)} assignment. Revoke that assignment instead of assigning it again.`
+        ? `They already have the ${plainWords(effectiveRole)} role.`
         : ''
       : activeRoleKeys.includes(effectiveRole)
         ? ''
-        : `The target holds no active ${plainWords(effectiveRole)} assignment, so there is nothing to revoke.`
+        : `They do not have the ${plainWords(effectiveRole)} role, so there is nothing to take away.`
     : '';
 
   const changeDomain = (nextDomain: RoleDomain) => {
@@ -388,13 +388,13 @@ const RoleWorkspace: React.FC<{
       return;
     }
     if (!effectiveFrom.trim() || !effectiveTo.trim()) {
-      setError('Effective window dates are required');
+      setError('Choose the dates');
       return;
     }
     const start = new Date(effectiveFrom);
     const end = new Date(effectiveTo);
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
-      setError('Enter a valid effective window where Effective To is later than Effective From.');
+      setError('The end must be after the start.');
       return;
     }
     if (canViewDirectory) {
@@ -408,11 +408,11 @@ const RoleWorkspace: React.FC<{
       const freshConflict =
         action === 'assign'
           ? freshActiveRoles.includes(effectiveRole)
-            ? `The target already holds an active ${plainWords(effectiveRole)} assignment. Revoke that assignment instead of assigning it again.`
+            ? `They already have the ${plainWords(effectiveRole)} role.`
             : ''
           : freshActiveRoles.includes(effectiveRole)
             ? ''
-            : `The target holds no active ${plainWords(effectiveRole)} assignment, so there is nothing to revoke.`;
+            : `They do not have the ${plainWords(effectiveRole)} role, so there is nothing to take away.`;
       if (freshConflict) {
         setError(freshConflict);
         return;
@@ -574,7 +574,7 @@ const RoleWorkspace: React.FC<{
               setError('');
             }}
           >
-            I reviewed the role, approvals and audit history
+            I have checked
           </button>
         </div>
       )}
@@ -822,7 +822,7 @@ const RoleWorkspace: React.FC<{
                                   .join(', ')
                               : 'All of MonieNaija'}
                             {verifiedIdentity.institutionScope.revokedCount > 0
-                              ? ` · ${verifiedIdentity.institutionScope.revokedCount} revoked in history`
+                              ? `· ${verifiedIdentity.institutionScope.revokedCount} taken away before`
                               : ''}
                           </dd>
                         </div>

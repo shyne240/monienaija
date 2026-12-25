@@ -48,8 +48,8 @@ export function FeeReferenceBoundary({ children }: { children: React.ReactNode }
         {rule
           ? `Saved ${plainWords(kind)} rule`
           : commission
-            ? 'Commission proposal'
-            : 'Fee proposal'}
+            ? 'Commission request'
+            : 'Fee request'}
       </h1>
 
       {allowed ? (
@@ -112,7 +112,7 @@ function ReadRule({ id, commission }: { id: string; commission: boolean }) {
             row.creationProposalId !== null &&
             typeof row.creationProposalId !== 'string')
         )
-          throw new Error('Invalid saved-rule reference');
+          throw new Error('This link is not correct');
         if (active) setData(row);
       })
       .catch((caught: unknown) => {
@@ -144,7 +144,7 @@ function ReadRule({ id, commission }: { id: string; commission: boolean }) {
       {!commission && data.createdByProposal === true && (
         <p className="commercial-kicker">Create fee rule</p>
       )}
-      <h2>Rule version {String(data.version)}</h2>
+      <h2>Version {String(data.version)}</h2>
       {commission ? (
         <>
           <CommissionTerms terms={data} />
@@ -157,7 +157,7 @@ function ReadRule({ id, commission }: { id: string; commission: boolean }) {
       typeof data.creationProposalId === 'string' &&
       RULE_ID.test(data.creationProposalId) ? (
         <p>
-          <a href={feeRef('proposal', data.creationProposalId)}>Open proposal reference</a>
+          <a href={feeRef('proposal', data.creationProposalId)}>Open the request</a>
         </p>
       ) : !commission && data.createdByProposal === true ? (
         <p>Only an approver can open the request.</p>

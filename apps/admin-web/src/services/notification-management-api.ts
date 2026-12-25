@@ -65,9 +65,7 @@ function validateWorkforceDecisionReceipt(
     receipt.reason !== expectedStatus ||
     receipt.approved !== (decision === 'approve')
   ) {
-    throw new Error(
-      'Decision outcome not confirmed. Refresh the approval queue and audit record before retrying.',
-    );
+    throw new Error('We could not confirm it. Refresh and check before you try again.');
   }
 }
 
@@ -412,9 +410,7 @@ function requireDiagnosticPage<T>(
     result.data.length > (result.total as number) ||
     !result.data.every(isRow)
   ) {
-    throw new Error(
-      'Diagnostic response could not be verified. Refresh before relying on these results.',
-    );
+    throw new Error('The checks could not be read. Press Refresh.');
   }
   return result as {
     data: T[];
@@ -513,7 +509,7 @@ const VARIABLE_METADATA: Record<
     sourceSummary: 'CASH_TO_CASH_LOCATOR_URL (https-validated)',
   },
   ticket_status: {
-    description: 'Support ticket status token (allowlisted enum value)',
+    description: 'The status of the support case',
     sampleValue: 'IN_PROGRESS',
     sourceSummary: 'redactedPayload.status (allowlisted)',
   },
@@ -982,9 +978,7 @@ function requireProviderProposalReceipt(
     (expected.credentialAction !== undefined &&
       value.credentialAction !== expected.credentialAction)
   ) {
-    throw new Error(
-      'Provider proposal outcome not confirmed. Refresh the provider proposals before retrying.',
-    );
+    throw new Error('We could not confirm it. Press Refresh before you try again.');
   }
   return value;
 }
@@ -1160,7 +1154,7 @@ export const NotificationManagementApi = {
           payload.reason.trim().length < 10 ||
           payload.reason.trim().length > 500
         ) {
-          throw new Error('Operational audit reason must be 10 to 500 characters.');
+          throw new Error('Give a reason of 10 to 500 letters.');
         }
         if (!Number.isSafeInteger(payload.expectedVersion) || payload.expectedVersion < 1) {
           throw new Error('Refresh first.');
@@ -1178,9 +1172,7 @@ export const NotificationManagementApi = {
           { idempotencyKey },
         );
         if (!confirmedRegistryCreation(created, 'NOTIFICATION_EVENT_CONFIGURATION_CHANGE')) {
-          throw new Error(
-            'Proposal status could not be confirmed. Check the approval queue before retrying.',
-          );
+          throw new Error('We could not confirm the status. Check Approvals before you try again.');
         }
         return {
           status: 'PENDING_APPROVAL',
@@ -1272,7 +1264,7 @@ export const NotificationManagementApi = {
       run: async () => {
         const expectedVersion = payload.expectedVersion;
         if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
-          throw new Error('A confirmed active template snapshot is required.');
+          throw new Error('Load the wording in use now first.');
         const created = await ApiClient.post<RegistryChangeCreation>(
           '/internal/notifications/changes',
           {
@@ -1288,9 +1280,7 @@ export const NotificationManagementApi = {
           { idempotencyKey },
         );
         if (!confirmedRegistryCreation(created, 'NOTIFICATION_TEMPLATE_CHANGE'))
-          throw new Error(
-            'Template proposal outcome not confirmed. Check the approval queue before retrying.',
-          );
+          throw new Error('We could not confirm it. Check Approvals before you try again.');
         return {
           status: 'PENDING_APPROVAL',
           approvalId: created.approvalId,
@@ -1325,7 +1315,7 @@ export const NotificationManagementApi = {
         }
         const expectedVersion = body.expectedVersion;
         if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
-          throw new Error('A confirmed active template snapshot is required.');
+          throw new Error('Load the wording in use now first.');
         if (
           !isPlainObject(version) ||
           !isSingleTokenText(version.eventType) ||
@@ -1334,7 +1324,7 @@ export const NotificationManagementApi = {
           version.version < 1 ||
           (body.comment !== undefined && typeof body.comment !== 'string')
         ) {
-          throw new Error('A verified template version row is required.');
+          throw new Error('Choose a version first.');
         }
         const created = await ApiClient.post<RegistryChangeCreation>(
           '/internal/notifications/changes',
@@ -1348,14 +1338,12 @@ export const NotificationManagementApi = {
             reason:
               body.comment?.trim() && body.comment.trim().length >= 5
                 ? body.comment.trim()
-                : `Rollback ${version.channel} template to version ${version.version}.`,
+                : `Go back to version ${version.version} of the ${version.channel} message.`,
           },
           { idempotencyKey },
         );
         if (!confirmedRegistryCreation(created, 'NOTIFICATION_TEMPLATE_CHANGE'))
-          throw new Error(
-            'Template proposal outcome not confirmed. Check the approval queue before retrying.',
-          );
+          throw new Error('We could not confirm it. Check Approvals before you try again.');
         return {
           status: 'PENDING_APPROVAL',
           approvalId: created.approvalId,
@@ -1671,7 +1659,7 @@ export const NotificationManagementApi = {
             senderIdentitySummary:
               smsProvider === 'robase'
                 ? raw.sms?.senderId
-                  ? `Workspace sender ID "${raw.sms.senderId}" recorded (bound at Robase workspace level).`
+                  ? `Sender name “${raw.sms.senderId}” saved (it is set on your Robase account).`
                   : 'The sender name is set on your Robase account.'
                 : smsProvider === 'console'
                   ? 'Console provider simulates sends; no live sender identity is reported.'
@@ -1828,7 +1816,7 @@ export const NotificationManagementApi = {
             );
           })
         )
-          throw new Error('Notification queue contains an invalid entry.');
+          throw new Error('The requests could not be read.');
         const enriched = await Promise.all(
           rows.slice(0, 10).map(async (row) => {
             try {
@@ -1931,8 +1919,7 @@ export const NotificationManagementApi = {
             approvalId: requestId,
             changeRequestId: requestId,
             updatedAt: new Date().toISOString(),
-            message:
-              'Change request rejected; the frozen proposal was discarded and nothing was applied.',
+            message: 'Refused. Nothing was changed.',
           };
         }
         try {
@@ -2176,8 +2163,7 @@ export const NotificationManagementApi = {
    */
   async getDiagnostics(): Promise<LiveDiagnosticsSummary> {
     const raw = await ApiClient.get<unknown>('/internal/diagnostics');
-    if (!validDiagnosticsSummary(raw))
-      throw new Error('Diagnostics response could not be verified.');
+    if (!validDiagnosticsSummary(raw)) throw new Error('The checks could not be read.');
     return raw;
   },
 
@@ -2251,7 +2237,7 @@ export const NotificationManagementApi = {
         (Array.isArray((res as any).items) || Array.isArray((res as any).data))
       )
     )
-      throw new Error('Audit response could not be verified.');
+      throw new Error('The history could not be read.');
     return extractArray<Record<string, unknown>>(res).map((row) => ({
       ...row,
       entityType: row.entityType ?? entityType,
@@ -2375,7 +2361,7 @@ export const NotificationManagementApi = {
             );
           })
         )
-          throw new Error('Invalid provider proposals response.');
+          throw new Error('The requests could not be read.');
         return sanitizeProviderStatusForDisplay(rows as ProviderConfigProposal[]);
       },
     });
@@ -2413,7 +2399,7 @@ export const NotificationManagementApi = {
     idempotencyKey = generateNotificationIdempotencyKey(),
   ): Promise<ProviderConfigProposal> {
     if (!isSingleTokenText(proposalId) || (comment !== undefined && typeof comment !== 'string')) {
-      throw new Error('A verified provider proposal is required.');
+      throw new Error('Choose a request first.');
     }
     const raw = await ApiClient.post<ProviderConfigProposal>(
       `/internal/notifications/provider-config/proposals/${encodeURIComponent(proposalId)}/approve`,
@@ -2433,7 +2419,7 @@ export const NotificationManagementApi = {
     idempotencyKey = generateNotificationIdempotencyKey(),
   ): Promise<ProviderConfigProposal> {
     if (!isSingleTokenText(proposalId) || (comment !== undefined && typeof comment !== 'string')) {
-      throw new Error('A verified provider proposal is required.');
+      throw new Error('Choose a request first.');
     }
     const raw = await ApiClient.post<ProviderConfigProposal>(
       `/internal/notifications/provider-config/proposals/${encodeURIComponent(proposalId)}/reject`,
@@ -2452,7 +2438,7 @@ export const NotificationManagementApi = {
     idempotencyKey = generateNotificationIdempotencyKey(),
   ): Promise<{ proposal: ProviderConfigProposal; configuration: ProviderChannelSnapshot }> {
     if (!isSingleTokenText(proposalId)) {
-      throw new Error('A verified provider proposal is required.');
+      throw new Error('Choose a request first.');
     }
     const raw = await ApiClient.post<{
       proposal: ProviderConfigProposal;
@@ -2474,9 +2460,7 @@ export const NotificationManagementApi = {
       (configuration.channel !== undefined && configuration.channel !== proposal.channel) ||
       (configuration.version !== undefined && configuration.version !== proposal.resultingVersion)
     ) {
-      throw new Error(
-        'Provider proposal outcome not confirmed. Refresh the provider proposals before retrying.',
-      );
+      throw new Error('We could not confirm it. Press Refresh before you try again.');
     }
     return sanitizeProviderStatusForDisplay(raw);
   },

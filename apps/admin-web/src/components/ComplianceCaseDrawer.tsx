@@ -385,7 +385,7 @@ export function ComplianceCaseDrawer({
         <p>
           {canMutate
             ? isClosed
-              ? 'Closed compliance case — record is immutable and preserved for audit inspection.'
+              ? 'This case is closed. It can be read but not changed.'
               : 'Authorized compliance case workspace — status transitions, assignment, evidence, comments, and history.'
             : 'Case details for this customer.'}
         </p>
@@ -468,7 +468,7 @@ export function ComplianceCaseDrawer({
               </div>
             )}
             <div>
-              <dt>Case ID</dt>
+              <dt>Case</dt>
               <dd className="compliance-case-drawer__identifier">
                 {<RecordNumber value={activeRecord.id} />}
               </dd>
@@ -539,12 +539,12 @@ export function ComplianceCaseDrawer({
                     </select>
                   </label>
                   <label style={labelStyle}>
-                    Resolution / disposition summary
+                    What was decided
                     <input
                       aria-label="Case resolution"
                       value={resolution}
                       onChange={(e) => setResolution(e.target.value)}
-                      placeholder="Summarize disposition or escalation basis"
+                      placeholder="Say what was decided and why"
                       disabled={Boolean(busyAction)}
                       style={fieldStyle}
                     />
@@ -791,10 +791,8 @@ export function ComplianceCaseDrawer({
                 ) : null}
               </section>
 
-              <section style={cardStyle} aria-label="Case audit timeline">
-                <h3 style={subheadStyle}>
-                  Immutable case history{history ? ` (${history.length})` : ''}
-                </h3>
+              <section style={cardStyle} aria-label="What happened, in order">
+                <h3 style={subheadStyle}>History{history ? ` (${history.length})` : ''}</h3>
                 {subresourceErrors.history ? (
                   <ErrorState
                     title="Case history could not be loaded"

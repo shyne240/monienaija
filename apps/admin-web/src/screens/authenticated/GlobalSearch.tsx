@@ -73,7 +73,7 @@ export const GlobalSearch: React.FC<Props> = ({
                 (item.legalName == null || typeof item.legalName === 'string'),
             )
           )
-            throw new Error('Invalid search response');
+            throw new Error('The search could not be read');
           if (active)
             setState({
               sessionKey,

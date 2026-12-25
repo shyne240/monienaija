@@ -10,7 +10,7 @@ const PARTS: Record<string, { name: string; ok: string; bad: string }> = {
     bad: 'Records may not be saving. Call the technical team now.',
   },
   migrations: {
-    name: 'Database version',
+    name: 'Database',
     ok: 'The database matches this version of the system.',
     bad: 'The database is not on the right version. Call the technical team.',
   },

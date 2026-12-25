@@ -325,7 +325,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
         <div className="agent-history__header">
           <div>
             <p className="agent-history__eyebrow">AGENT ACTIVITY · READ ONLY</p>
-            <h4 className="mn-agent-workspace__title">Unified Agent Service Ledger Stream</h4>
+            <h4 className="mn-agent-workspace__title">All transactions</h4>
           </div>
         </div>
         <div
@@ -356,7 +356,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
       });
       if (!isCurrent()) return;
       if (!validHistoryPage(response, targetPage, targetLimit)) {
-        throw new Error('Invalid Agent transaction history response.');
+        throw new Error('The transactions could not be read.');
       }
       setData(response);
       setPage(response.pagination.page);
@@ -385,7 +385,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
       <div className="agent-history__header">
         <div>
           <p className="agent-history__eyebrow">AGENT ACTIVITY · READ ONLY</p>
-          <h4 className="mn-agent-workspace__title">Unified Agent Service Ledger Stream</h4>
+          <h4 className="mn-agent-workspace__title">All transactions</h4>
           <p className="agent-history__intro">
             This agent’s transactions, with fees and commission.
           </p>

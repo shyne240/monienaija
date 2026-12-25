@@ -18,7 +18,8 @@ function KycItems({ onNavigate }: { onNavigate: Props['onNavigate'] }) {
     const response: unknown = await ApiClient.get(
       '/internal/a2/workforce/dashboard/widgets/kyc-queue-summary',
     );
-    if (!isStatusCountData(response, 'kyc-queue-summary')) throw new Error('Invalid KYC counts');
+    if (!isStatusCountData(response, 'kyc-queue-summary'))
+      throw new Error('The KYC numbers could not be read');
     return response as StatusCountData;
   }, []);
   return (
@@ -55,7 +56,7 @@ function SupportItems({ onNavigate }: { onNavigate: Props['onNavigate'] }) {
       response.items.length > Math.min(1, response.pagination.total) ||
       response.items.some((ticket: any) => ticket.status !== 'OPEN')
     )
-      throw new Error('Invalid support queue');
+      throw new Error('The support cases could not be read');
     return response.pagination.total;
   }, []);
   return (
@@ -74,7 +75,7 @@ function ApprovalsItems({ onNavigate }: { onNavigate: Props['onNavigate'] }) {
       '/internal/a2/workforce/approvals?status=REQUESTED&limit=1&offset=0',
     )) as { total?: unknown } | null;
     if (!response || !Number.isSafeInteger(response.total) || (response.total as number) < 0)
-      throw new Error('Invalid approvals total');
+      throw new Error('The approvals could not be read');
     return response.total as number;
   }, []);
   return (

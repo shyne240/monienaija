@@ -1,3 +1,4 @@
+import { nairaInputToMinor } from '../../utils/operator-display';
 import { plainWords } from '../../utils/plain-words';
 import { RecordNumber } from '../../components/RecordNumber';
 import { CommercialStageStrip } from './CommercialConfigChrome';
@@ -140,7 +141,7 @@ export const CommercialAuthoringDrawer: React.FC<{
       for (const f of AUTHORING_FIELDS[domain])
         if (f.type === 'date-time' && data[f.key] != null)
           instantToFeeWallTime(String(data[f.key]), 'UTC');
-      let initialZone: FeeTimeZone = operatorReview ? 'Africa/Lagos' : 'UTC';
+      let initialZone: FeeTimeZone = 'Africa/Lagos';
       // At the extreme end of a four-digit year the Lagos projection can require a fifth digit.
       try {
         for (const f of AUTHORING_FIELDS[domain])
@@ -153,12 +154,18 @@ export const CommercialAuthoringDrawer: React.FC<{
     } catch (err) {
       return {
         data: {},
-        problem: `Cannot safely edit the stored terms: ${messageOf(err)}`,
+        problem: `This cannot be changed here: ${messageOf(err)}`,
         initialZone: 'UTC' as const,
       };
     }
   });
   const [values, setValues] = useState<Record<string, unknown>>(prefill.data);
+  const [limitNaira, setLimitNaira] = useState(() => {
+    const saved = String(prefill.data.limitValueMinor ?? '');
+    if (!/^\d+$/.test(saved)) return saved;
+    const kobo = saved.padStart(3, '0');
+    return `${kobo.slice(0, -2)}.${kobo.slice(-2)}`.replace(/\.00$/, '');
+  });
   const [zone, setZone] = useState<FeeTimeZone>(prefill.initialZone);
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
   // What the catalogue said about the product on the review screen. Captured once, when the
@@ -224,8 +231,8 @@ export const CommercialAuthoringDrawer: React.FC<{
        * contradiction on the one field where being an hour out changes which day a fee applies.
        */
       const label =
-        spec.type === 'date-time' && zone !== 'UTC'
-          ? spec.label.replace('UTC', 'WAT · Lagos')
+        spec.type === 'date-time' && zone === 'UTC'
+          ? spec.label.replace('Lagos time', 'UTC')
           : spec.label;
       // Narrowed explicitly: the DiffRow contract accepts only displayable primitives, and an
       // unexpected object here should read as "not comparable" rather than be stringified into
@@ -440,10 +447,7 @@ export const CommercialAuthoringDrawer: React.FC<{
     commission || reward || domain === 'products' ? (
       <div className="mn-cfg__note commercial-authoring__exact-note" role="note">
         <strong>Exactly what will be sent</strong>
-        <span>
-          Retain the actual DTO fields, bounds, version and independent governance. No defaults or
-          policy values are invented.
-        </span>
+        <span>Fill in what should change. Nothing is filled in for you.</span>
       </div>
     ) : null;
   const afterPanel =
@@ -456,7 +460,7 @@ export const CommercialAuthoringDrawer: React.FC<{
             <dd>New saved {domain === 'products' ? 'product' : 'rule'} version</dd>
           </div>
           <div>
-            <dt>Effective state</dt>
+            <dt>Status</dt>
             <dd>Set by the rules</dd>
           </div>
           <div>
@@ -494,14 +498,14 @@ export const CommercialAuthoringDrawer: React.FC<{
           */}
       <CommercialStageStrip
         current={review ? 'review' : 'prepare'}
-        savedResultLabel={receipt ? 'Proposal recorded' : undefined}
+        savedResultLabel={receipt ? 'Request sent' : undefined}
       />
       {!review && (
         <div className="commercial-authoring__boundary" role="note">
           <strong>Nothing is written until two people agree</strong>
           <ol>
             <li>
-              You submit a <b>proposal</b>. Nothing changes yet.
+              You submit a <b>request</b>. Nothing changes yet.
             </li>
             <li>
               A <b>different</b> A finance controller approves it under Approvals. You cannot
@@ -531,10 +535,10 @@ export const CommercialAuthoringDrawer: React.FC<{
         <section className="fee-readback" aria-label={receipt ? 'Sent' : 'Check before you send'}>
           <p className="commercial-kicker">{receipt ? 'SENT' : 'CHECK · NOT SENT YET'}</p>
           <h3>{`${mode === 'create' ? 'Create' : 'Change'} ${ruleKind} rule`}</h3>
-          <strong>{receipt ? 'Awaiting review' : 'Review your proposal'}</strong>
+          <strong>{receipt ? 'Awaiting review' : 'Check your request'}</strong>
           <p>
             {receipt
-              ? 'Proposal recorded. Waiting for an independent Finance Controller. The live rule has not changed.'
+              ? 'Sent. A finance controller must approve it. Nothing has changed yet.'
               : 'Check these terms before sending them to an independent reviewer. Nothing has been applied.'}
           </p>
           {reward ? (
@@ -566,7 +570,7 @@ export const CommercialAuthoringDrawer: React.FC<{
           {mode === 'modify' && record && diffRows.length > 0 ? (
             <>
               <CommercialProposalDiff
-                heading="CURRENT / PROPOSED"
+                heading="NOW / NEW"
                 rows={diffRows}
                 reason={review.reason === undefined ? null : String(review.reason)}
               />
@@ -581,9 +585,8 @@ export const CommercialAuthoringDrawer: React.FC<{
               <p className="mn-cfg__note" role="note">
                 <span>
                   {immutable.length} of these fields are fixed on a change — they define what the
-                  rule <em>is</em>, so the submitted proposal cannot carry them: it contains only
-                  the modifiable fields plus the reason and the loaded version. Where a fixed field
-                  reads differently above, it is context for the reviewer, not a proposed edit.
+                  rule <em>is</em>, so they are not part of this request. Only the things that can
+                  change are sent, with your reason.
                 </span>
               </p>
             </>
@@ -606,7 +609,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                 Open the request
               </a>
               <details>
-                <summary>Proposal reference</summary>
+                <summary>Request number</summary>
                 <code>{<RecordNumber value={receipt.approvalId} />}</code>
               </details>
             </div>
@@ -644,7 +647,7 @@ export const CommercialAuthoringDrawer: React.FC<{
         </section>
       ) : receipt ? (
         <section className="commercial-authoring__receipt" aria-live="polite">
-          <h3>Proposal recorded</h3>
+          <h3>Request sent</h3>
           <p>
             Approval <code>{<RecordNumber value={receipt.approvalId} />}</code> is{' '}
             <b>{state.headline.toLowerCase()}</b>.
@@ -706,7 +709,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                 }}
               >
                 <option value="Africa/Lagos">Lagos (WAT)</option>
-                <option value="UTC">Utc</option>
+                <option value="UTC">UTC</option>
               </select>
               <small>Switching clocks does not move the scheduled instant.</small>
             </div>
@@ -817,41 +820,53 @@ export const CommercialAuthoringDrawer: React.FC<{
                 zone={zone}
                 optionLabel={commission ? commissionLabel : undefined}
                 field={
-                  field.type === 'date-time' && operatorReview
+                  field.type === 'date-time'
                     ? {
                         ...field,
-                        label: field.label.replace('UTC', zone === 'UTC' ? 'UTC' : 'WAT · Lagos'),
+                        label:
+                          zone === 'UTC' ? field.label.replace('Lagos time', 'UTC') : field.label,
                       }
-                    : commission && field.key === 'productCode' && mode === 'modify'
-                      ? { ...field, label: 'Product' }
-                      : reward && field.key === 'productCode' && mode === 'modify'
-                        ? {
-                            ...field,
-                            hint: 'The product is fixed on a saved rule — create a new rule to target a different product.',
-                          }
-                        : field
+                    : field.key === 'limitValueMinor'
+                      ? { ...field, pattern: undefined }
+                      : commission && field.key === 'productCode' && mode === 'modify'
+                        ? { ...field, label: 'Product' }
+                        : reward && field.key === 'productCode' && mode === 'modify'
+                          ? {
+                              ...field,
+                              hint: 'The product is fixed on a saved rule — create a new rule to target a different product.',
+                            }
+                          : field
                 }
                 value={
-                  commission && field.key === 'productCode' && mode === 'modify'
-                    ? (draftNames.product ?? values.productCode)
-                    : reward && field.key === 'productCode' && mode === 'modify'
-                      ? // Reopened rule: name the stored product, and say plainly when the code
-                        // is no longer in the catalogue instead of showing a bare string.
-                        typeof record?.productName === 'string' && record.productName
-                        ? `${record.productName} (${String(values.productCode)})`
-                        : `${String(values.productCode ?? '')} (no longer in the list)`
-                      : values[field.key]
+                  field.key === 'limitValueMinor'
+                    ? limitNaira
+                    : commission && field.key === 'productCode' && mode === 'modify'
+                      ? (draftNames.product ?? values.productCode)
+                      : reward && field.key === 'productCode' && mode === 'modify'
+                        ? // Reopened rule: name the stored product, and say plainly when the code
+                          // is no longer in the catalogue instead of showing a bare string.
+                          typeof record?.productName === 'string' && record.productName
+                          ? `${record.productName} (${String(values.productCode)})`
+                          : `${String(values.productCode ?? '')} (no longer in the list)`
+                        : values[field.key]
                 }
                 disabled={disabled}
                 fieldError={fieldErrors[field.key]}
                 suffix={
                   mode === 'modify' && immutable.includes(field.key)
-                    ? 'Immutable after creation — create a new rule instead.'
+                    ? 'This cannot be changed later. Make a new one instead.'
                     : undefined
                 }
                 onChange={(value) => {
-                  const next =
+                  let next =
                     field.uppercase && typeof value === 'string' ? value.toUpperCase() : value;
+                  // Staff type naira; the saved value stays in kobo. Anything unreadable is kept as
+                  // typed so the check below refuses it instead of guessing.
+                  if (field.key === 'limitValueMinor') {
+                    setLimitNaira(String(value ?? ''));
+                    const parsed = nairaInputToMinor(String(value ?? ''));
+                    next = 'minorUnits' in parsed ? parsed.minorUnits : String(value ?? '');
+                  }
                   if (
                     fieldErrors[field.key] ||
                     (domain === 'limits' &&
@@ -924,7 +939,7 @@ export const CommercialAuthoringDrawer: React.FC<{
               {busy
                 ? 'Submitting…'
                 : operatorReview
-                  ? `Review ${plainWords(ruleKind)} proposal`
+                  ? `Check ${plainWords(ruleKind)} request`
                   : 'Submit for approval'}
             </Button>
             <Button size="sm" onClick={onClose} disabled={busy}>
@@ -1023,7 +1038,7 @@ export const CommercialAuthoringDrawer: React.FC<{
           <h2>
             {domain === 'fees' && mode === 'create'
               ? 'Create fee rule'
-              : `${mode === 'create' ? 'Propose a new' : 'Propose a change to this'} ${contract.resource.toLowerCase()}`}
+              : `${mode === 'create' ? 'Ask for a new' : 'Ask to change this'} ${contract.resource.toLowerCase()}`}
           </h2>
         </div>
         <Button size="sm" onClick={onClose} disabled={busy}>

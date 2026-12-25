@@ -29,7 +29,7 @@ export const feeActionLabel = (action: string) =>
       : 'Fee rule action could not be verified';
 export function FeeClocks({ instant }: { instant: string }) {
   if (typeof instant !== 'string' || !instant.trim() || !Number.isFinite(Date.parse(instant)))
-    return <>Invalid schedule — check the stored value</>;
+    return <>The dates are not correct</>;
   try {
     return (
       <span className="fee-clocks">
@@ -42,7 +42,7 @@ export function FeeClocks({ instant }: { instant: string }) {
       </span>
     );
   } catch {
-    return <>Invalid schedule — check the stored value</>;
+    return <>The dates are not correct</>;
   }
 }
 export function FeeTerms({
@@ -65,29 +65,29 @@ export function FeeTerms({
       ? value.trim()
       : typeof value === 'number' && Number.isFinite(value)
         ? String(value)
-        : 'Invalid value';
+        : 'Not correct';
   };
   const amount = (key: string) => {
     const v = safeTerms[key];
     if (v == null || v === '') return unset;
-    if (typeof v !== 'number' && typeof v !== 'string') return 'Invalid amount';
+    if (typeof v !== 'number' && typeof v !== 'string') return 'Amount is not correct';
     try {
       const raw = integerInput(typeof v === 'number' ? v : String(v));
       return safeTerms.currency === 'NGN'
         ? `₦${minorToNairaInput(raw)}`
-        : `${raw} minor units${typeof safeTerms.currency === 'string' && /^[A-Z]{3}$/.test(safeTerms.currency) ? ' · ' + safeTerms.currency : ''}`;
+        : `${raw} kobo${typeof safeTerms.currency === 'string' && /^[A-Z]{3}$/.test(safeTerms.currency) ? ' · ' + safeTerms.currency : ''}`;
     } catch {
-      return 'Invalid amount';
+      return 'Amount is not correct';
     }
   };
   const rate = (key: string) => {
     const v = safeTerms[key];
     if (v == null || v === '') return unset;
-    if (typeof v !== 'number' && typeof v !== 'string') return 'Invalid rate';
+    if (typeof v !== 'number' && typeof v !== 'string') return 'Percentage is not correct';
     try {
       return `${bpsToPercentInput(typeof v === 'number' ? v : String(v))}%`;
     } catch {
-      return 'Invalid rate';
+      return 'Percentage is not correct';
     }
   };
   const clock = (key: string, empty: string) =>
@@ -100,7 +100,7 @@ export function FeeTerms({
         empty
       )
     ) : (
-      'Invalid schedule — check the stored value'
+      'The dates are not correct'
     );
   const rawLabels = names ?? (safeTerms.names as FeeNames | undefined);
   const labels: FeeNames =
@@ -117,18 +117,18 @@ export function FeeTerms({
   const identifiers = [
     ['Product code', 'productCode'],
     ['Customer class code', 'customerClassCode'],
-    ['Agent class ID', 'agentClassId'],
-    ['Institution ID', 'institutionId'],
+    ['Agent class', 'agentClassId'],
+    ['Institution', 'institutionId'],
   ].filter(([, key]) => safeTerms[key] != null && safeTerms[key] !== '');
   const rows: [string, React.ReactNode][] = [
-    ['Product', target('productCode', 'product', 'Not supplied')],
+    ['Product', target('productCode', 'product', 'Not set')],
     [
       'Currency',
       safeTerms.currency == null || safeTerms.currency === ''
         ? unset
         : typeof safeTerms.currency === 'string' && /^[A-Z]{3}$/.test(safeTerms.currency)
           ? safeTerms.currency
-          : 'Invalid currency',
+          : 'Currency is not correct',
     ],
     ['Flat fee', amount('flatFeeMinor')],
     ['Fee rate', rate('percentageBps')],
@@ -141,7 +141,7 @@ export function FeeTerms({
           ? String(safeTerms.priority)
           : typeof safeTerms.priority === 'string' && /^\d+$/.test(safeTerms.priority)
             ? safeTerms.priority
-            : 'Invalid priority',
+            : 'Not correct',
     ],
     ['Customer class', target('customerClassCode', 'customerClass', 'All customer classes')],
     ['Agent class', target('agentClassId', 'agentClass', 'All agent classes')],
@@ -165,11 +165,11 @@ export function FeeTerms({
       </dl>
       <dl className="fee-window">
         <div>
-          <dt>Effective from · inclusive</dt>
-          <dd>{clock('effectiveFrom', 'Not supplied')}</dd>
+          <dt>Starts</dt>
+          <dd>{clock('effectiveFrom', 'Not set')}</dd>
         </div>
         <div>
-          <dt>Effective until · exclusive</dt>
+          <dt>Ends</dt>
           <dd>{clock('effectiveTo', 'Open-ended')}</dd>
         </div>
       </dl>
@@ -181,7 +181,7 @@ export function FeeTerms({
               <div key={key}>
                 <dt>{label}</dt>
                 <dd>
-                  <code>{text(key, 'Invalid value')}</code>
+                  <code>{text(key, 'Not correct')}</code>
                 </dd>
               </div>
             ))}
@@ -194,7 +194,7 @@ export function FeeTerms({
       Number.isFinite(Date.parse(safeTerms.effectiveFrom)) &&
       Number.isFinite(Date.parse(safeTerms.effectiveTo)) &&
       Date.parse(safeTerms.effectiveTo) <= Date.parse(safeTerms.effectiveFrom) ? (
-        <p role="note">Effective window is invalid: effective until is not after effective from.</p>
+        <p role="note">The end date is not after the start date.</p>
       ) : null}
       {(() => {
         const min = safeTerms.minimumFeeMinor;

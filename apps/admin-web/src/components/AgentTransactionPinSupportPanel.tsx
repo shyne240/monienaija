@@ -96,9 +96,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
     event.preventDefault();
     if (!onUnlockPin || unlockBusy || loading) return;
     if (!reason.trim()) {
-      setValidationError(
-        'Audit reason is required before unlocking a locked Agent Transaction PIN.',
-      );
+      setValidationError('Give a reason before you unlock the PIN.');
       return;
     }
     const current = ++generation.current;
@@ -127,9 +125,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
           setPinState(verifyPinStatus(refreshed));
         } catch {
           if (valid()) {
-            setError(
-              'The lockout was cleared, but the PIN status could not be refreshed. Inspect the PIN state before taking any further action.',
-            );
+            setError('The PIN was unlocked, but this page could not be refreshed. Check it again.');
           }
         }
       }
@@ -149,9 +145,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
       <div className="mn-agent-workspace__header">
         <div>
           <p className="agent-governance__eyebrow">SUPPORT · SECURITY</p>
-          <h4 className="mn-agent-workspace__title">
-            Transaction PIN Support &amp; Lockout Remediation
-          </h4>
+          <h4 className="mn-agent-workspace__title">PIN help</h4>
         </div>
         {loadPinStatus && (
           <button
@@ -160,7 +154,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
             disabled={loading || unlockBusy}
             onClick={() => void inspectStatus()}
           >
-            {loading ? 'Loading PIN state…' : pinState ? 'Refresh PIN state' : 'Inspect PIN state'}
+            {loading ? 'Loading PIN state…' : pinState ? 'Refresh PIN state' : 'Check the PIN'}
           </button>
         )}
       </div>
@@ -178,16 +172,14 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
             data-testid="agent-pin-support-dependency"
           >
             <strong>Policy-Blocked Capability (V1-AGENT-05 §7):</strong> Checking or unlocking an
-            agent’s PIN from here is not available yet (
-            <code>GET /internal/admin/agents/:id/transaction-pin</code> and{' '}
-            <code>POST /internal/admin/agents/:id/transaction-pin/unlock</code>) remain disabled
-            pending explicit dual-control governance policy. Record verified out-of-band identity
-            evidence in the Support ticket thread for Agent{' '}
-            <code>{<RecordNumber value={agentId} />}</code>.
+            agent’s PIN from here is not available yet (<code>Check the PIN</code> and{' '}
+            <code>Unlock the PIN</code>) remain disabled pending explicit dual-control governance
+            policy. Record verified out-of-band identity evidence in the Support ticket thread for
+            Agent <code>{<RecordNumber value={agentId} />}</code>.
           </div>
           <div className="agent-governance__actions">
             <button type="button" disabled className="mn-agent-workspace__button">
-              Inspect PIN state (Unavailable)
+              Check the PIN (not available yet)
             </button>
             <button type="button" disabled className="mn-agent-workspace__button">
               Clear PIN Lockout (Policy blocked)
@@ -200,7 +192,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
             <ValidationState
               issues={[
                 {
-                  field: 'Support verification & unlock audit reason',
+                  field: 'What you checked, and why you are unlocking it',
                   message: validationError,
                 },
               ]}
@@ -211,7 +203,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
               title="Agent Transaction PIN support could not be completed"
               description={error}
               onRetry={loadPinStatus ? () => void inspectStatus() : undefined}
-              retryLabel="Inspect PIN state again"
+              retryLabel="Check the PIN again"
             />
           )}
           {loading && !pinState && <LoadingState label="Loading PIN state…" rows={2} />}
@@ -225,9 +217,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
           )}
 
           {!pinState && !loading && !error && loadPinStatus && (
-            <p className="agent-governance__hint">
-              PIN state has not been loaded. Inspect the state before considering remediation.
-            </p>
+            <p className="agent-governance__hint">Check the PIN first.</p>
           )}
           {!onUnlockPin && loadPinStatus && (
             <p className="agent-governance__hint">
@@ -271,9 +261,9 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
                   className="mn-agent-workspace__controls agent-governance__form"
                 >
                   <label className="mn-agent-workspace__field">
-                    Support verification &amp; unlock audit reason
+                    What you checked, and why you are unlocking it
                     <input
-                      aria-label="PIN unlock audit reason"
+                      aria-label="Why you are unlocking it"
                       placeholder="e.g. Verified Agent KYC & outlet manager callback on SUP-..."
                       value={reason}
                       onChange={(e) => {

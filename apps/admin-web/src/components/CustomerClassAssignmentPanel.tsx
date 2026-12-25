@@ -307,7 +307,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
             {effective
               ? `Currently: ${effective.className} (${effective.classCode})` +
                 (sourceLabel(effective) ? ` — ${sourceLabel(effective)}` : '')
-              : 'Unresolved class — no class is in force for this customer'}
+              : 'This customer has no class now'}
           </p>
           {effective && <p className="cm-muted">{provenanceNote(effective)}</p>}
           <p className="cm-muted">{actionNote(effective)}</p>
@@ -359,8 +359,8 @@ export const CustomerClassAssignmentPanel: React.FC<{
               {/* C16 — review the proposed assignment before it is sent: current class,
                   requested class and the effect are kept together, and no policy value is
                   invented to make the form look complete. */}
-              <div className="cm-assignment-review" role="group" aria-label="Proposed assignment">
-                <p className="cm-eyebrow">PROPOSED ASSIGNMENT</p>
+              <div className="cm-assignment-review" role="group" aria-label="New class">
+                <p className="cm-eyebrow">NEW CLASS</p>
                 <dl className="cm-detail-grid">
                   <div>
                     <dt>Current class</dt>

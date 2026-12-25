@@ -43,7 +43,7 @@ const labels: Record<string, string> = {
   NET: 'Transaction amount minus fee',
 };
 export const commissionLabel = (value: unknown) =>
-  Object.hasOwn(labels, String(value)) ? labels[String(value)] : String(value ?? 'Not supplied');
+  Object.hasOwn(labels, String(value)) ? labels[String(value)] : String(value ?? 'Not set');
 const modelFields: Record<string, string[]> = {
   FIXED: ['flatCommissionMinor'],
   PERCENTAGE: ['percentageBps'],
@@ -94,7 +94,7 @@ export function commissionField(f: AuthoringFieldSpec, values: Terms): Authoring
       hint:
         rate || values.currency === 'NGN'
           ? 'Up to two decimal places. Enter 0 for an explicit zero.'
-          : 'Whole minor units.',
+          : 'Type the amount in naira.',
     };
   }
   if (f.key === 'calculationBasis')
@@ -129,7 +129,7 @@ export function reviewCommission(draft: Terms, record?: Terms | null): Terms {
     !draft.calculationBasis ||
     !draft.effectiveFrom
   )
-    throw Error('Choose a product, currency, recipient, basis and effective start.');
+    throw Error('Choose a service, who earns it and a start date.');
   if (targetKeys.filter((k) => draft[k]).length > 1) throw Error('Choose at most one target.');
   for (const k of scaledFields) {
     if (!modelFields[model]!.includes(k)) {
@@ -141,7 +141,7 @@ export function reviewCommission(draft: Terms, record?: Terms | null): Terms {
   }
   if (record) {
     if (!Number.isSafeInteger(record.version) || Number(record.version) < 1)
-      throw Error('Reload the saved rule version before editing.');
+      throw Error('Refresh before you change it.');
     for (const k of Object.keys(terms)) {
       if (k === 'reason') continue;
       if (terms[k] === initial[k] || IMMUTABLE_ON_MODIFY.commissions.includes(k)) delete terms[k];
@@ -170,6 +170,6 @@ export function reviewCommission(draft: Terms, record?: Terms | null): Terms {
     full.effectiveTo &&
     Date.parse(String(full.effectiveTo)) <= Date.parse(String(full.effectiveFrom))
   )
-    throw Error('Effective until must be after effective from.');
+    throw Error('The end must be after the start.');
   return body;
 }

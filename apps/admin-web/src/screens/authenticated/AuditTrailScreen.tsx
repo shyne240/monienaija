@@ -176,22 +176,26 @@ const AuditTrailWorkspace: React.FC<{
     if (submitted.correlationId.length > 255) {
       setLoading(false);
       setValidation({
-        field: 'Correlation ID',
-        message: 'Correlation ID must be 255 characters or fewer.',
+        field: 'Reference',
+        message: 'The reference is too long.',
         fieldId: 'audit-correlation',
       });
       return;
     }
     if (submitted.entityId && !ENTITY_ID_PATTERN.test(submitted.entityId)) {
       setLoading(false);
-      setValidation({ field: 'Entity ID', message: ENTITY_ID_MESSAGE, fieldId: 'audit-entity' });
+      setValidation({
+        field: 'Record number',
+        message: ENTITY_ID_MESSAGE,
+        fieldId: 'audit-entity',
+      });
       return;
     }
     if (submitted.limitProfileCode && !/^[A-Z0-9_]{3,80}$/.test(submitted.limitProfileCode)) {
       setLoading(false);
       setValidation({
-        field: 'Limit profile code',
-        message: 'Limit profile code must contain 3–80 letters, digits or underscores.',
+        field: 'Set of limits',
+        message: 'Type the name of the limits using letters and numbers.',
         fieldId: 'audit-limit-profile',
       });
       return;
@@ -202,8 +206,8 @@ const AuditTrailWorkspace: React.FC<{
     ) {
       setLoading(false);
       setValidation({
-        field: 'Limit profile code',
-        message: 'Limit profile code cannot be combined with another entity ID or type.',
+        field: 'Set of limits',
+        message: 'You cannot search by limits and by another record together.',
         fieldId: 'audit-limit-profile',
       });
       return;
@@ -217,12 +221,12 @@ const AuditTrailWorkspace: React.FC<{
       const res: any = await ApiClient.get(`/internal/audit?${query.toString()}`);
       if (currentRequest !== requestId.current) return;
       const rows = parseAuditRows(res, submitted);
-      if (!rows) throw new Error('Audit search response could not be verified.');
+      if (!rows) throw new Error('The search could not be read.');
       setEvents(rows);
       setApplied(submitted);
     } catch (e: any) {
       if (currentRequest === requestId.current) {
-        setError(e?.message || 'Failed to load audit trail');
+        setError(e?.message || 'The activity log could not be loaded');
         setFailedCriteria(submitted);
       }
     } finally {
@@ -265,7 +269,7 @@ const AuditTrailWorkspace: React.FC<{
     return (
       <div className="mn-audit">
         <DeniedState
-          title="Audit search is not available"
+          title="You cannot search here"
           description="Your role cannot search the activity log."
           requiredFunction="audit.search"
         />
@@ -276,7 +280,7 @@ const AuditTrailWorkspace: React.FC<{
         applied.entityId && `Entity: ${applied.entityId}`,
         applied.entityType && `Type: ${applied.entityType}`,
         applied.correlationId && `Correlation: ${applied.correlationId}`,
-        applied.limitProfileCode && `Limit profile: ${plainWords(applied.limitProfileCode)}`,
+        applied.limitProfileCode && `Limits: ${plainWords(applied.limitProfileCode)}`,
       ].filter(Boolean)
     : [];
   return (
@@ -291,7 +295,7 @@ const AuditTrailWorkspace: React.FC<{
         <div className="mn-audit__heading">
           <div>
             <p className="mn-audit__eyebrow">SEARCH CRITERIA</p>
-            <h2 id="audit-search-heading">Find audit events</h2>
+            <h2 id="audit-search-heading">Find activity</h2>
             <p>
               Leave a box empty to see everything. What you type must match exactly. Searching by a
               set of limits works on its own.
@@ -305,13 +309,17 @@ const AuditTrailWorkspace: React.FC<{
             void fetchEvents();
           }}
         >
-          <Field label="Entity ID (optional)" htmlFor="audit-entity" className="mn-audit__field">
+          <Field
+            label="Record number (optional)"
+            htmlFor="audit-entity"
+            className="mn-audit__field"
+          >
             <input
               id="audit-entity"
               className="mn-audit__input"
               value={filter.entityId}
               onChange={(e) => updateFilter('entityId', e.target.value)}
-              placeholder="e.g. customer or resource ID"
+              placeholder="e.g. a customer’s system number"
             />
           </Field>
           <Field label="Entity type (optional)" htmlFor="audit-type" className="mn-audit__field">
@@ -324,7 +332,7 @@ const AuditTrailWorkspace: React.FC<{
             />
           </Field>
           <Field
-            label="Limit profile code (optional)"
+            label="Set of limits (optional)"
             htmlFor="audit-limit-profile"
             className="mn-audit__field"
           >
@@ -338,7 +346,7 @@ const AuditTrailWorkspace: React.FC<{
             />
           </Field>
           <Field
-            label="Correlation ID (optional)"
+            label="Reference (optional)"
             htmlFor="audit-correlation"
             className="mn-audit__field"
           >
@@ -348,7 +356,7 @@ const AuditTrailWorkspace: React.FC<{
               value={filter.correlationId}
               onChange={(e) => updateFilter('correlationId', e.target.value)}
               maxLength={255}
-              placeholder="Correlation identifier"
+              placeholder="Reference"
             />
           </Field>
           <div className="mn-audit__actions">
@@ -375,7 +383,7 @@ const AuditTrailWorkspace: React.FC<{
       >
         <div className="mn-audit__heading">
           <div>
-            <p className="mn-audit__eyebrow">AUDIT RECORDS</p>
+            <p className="mn-audit__eyebrow">ACTIVITY</p>
             <h2 id="audit-results-heading">Search results</h2>
           </div>
           {applied && (
@@ -402,16 +410,16 @@ const AuditTrailWorkspace: React.FC<{
         {error && (
           <div data-testid="audit-events-error">
             <ErrorState
-              title="Audit search failed"
+              title="The search did not work"
               description={error}
               onRetry={failedCriteria ? () => void fetchEvents(failedCriteria) : undefined}
               retryLabel="Search again"
             />
           </div>
         )}
-        {loading && <LoadingState label="Searching audit events…" rows={3} />}
+        {loading && <LoadingState label="Searching…" rows={3} />}
         {!loading && !error && !validation && !applied && (
-          <p className="mn-audit__state">Enter an entity ID or search all events.</p>
+          <p className="mn-audit__state">Type something, or show everything.</p>
         )}
         {!loading && !error && !validation && applied && events.length === 0 && (
           <EmptyState
@@ -426,7 +434,7 @@ const AuditTrailWorkspace: React.FC<{
           </p>
         )}
         {!loading && !error && !validation && applied && events.length > 0 && (
-          <ScrollRegion label="Audit events" hint="Scroll horizontally to see all columns.">
+          <ScrollRegion label="Activity" hint="Scroll horizontally to see all columns.">
             <table className="mn-audit__table">
               <thead>
                 <tr>
@@ -434,7 +442,7 @@ const AuditTrailWorkspace: React.FC<{
                   <th scope="col">Actor</th>
                   <th scope="col">Action</th>
                   <th scope="col">Entity</th>
-                  <th scope="col">Entity ID</th>
+                  <th scope="col">Record number</th>
                   <th scope="col">Details</th>
                 </tr>
               </thead>
@@ -450,7 +458,7 @@ const AuditTrailWorkspace: React.FC<{
                       <button
                         type="button"
                         className="mn-audit__detail-trigger"
-                        aria-label={`View audit event ${shortReference(ev.id)}`}
+                        aria-label={`Open ${shortReference(ev.id)}`}
                         onClick={() => setSelected(ev)}
                       >
                         View details
@@ -465,13 +473,13 @@ const AuditTrailWorkspace: React.FC<{
       </section>
       {selected && (
         <WorkspaceDrawer
-          label="Audit event details"
+          label="Details"
           className="mn-audit__drawer"
           onDismiss={() => setSelected(null)}
         >
           <header className="mn-audit__drawer-header">
             <div>
-              <p className="mn-audit__eyebrow">AUDIT RECORD</p>
+              <p className="mn-audit__eyebrow">ACTIVITY</p>
               <h2>Event details</h2>
             </div>
             <Button size="sm" onClick={() => setSelected(null)}>
@@ -481,7 +489,7 @@ const AuditTrailWorkspace: React.FC<{
           <div className="mn-audit__drawer-body">
             <p>What was recorded.</p>
             <dl>
-              <dt>Event ID</dt>
+              <dt>Number</dt>
               <dd>{display(selected.id)}</dd>
               <dt>Time</dt>
               <dd>{formatTime(selected.occurredAt)}</dd>
@@ -491,7 +499,7 @@ const AuditTrailWorkspace: React.FC<{
               <dd>{display(selected.action)}</dd>
               <dt>Entity type</dt>
               <dd>{display(selected.entityType)}</dd>
-              <dt>Entity ID</dt>
+              <dt>Record number</dt>
               <dd>{display(selected.entityId)}</dd>
             </dl>
             <p>Nothing more is shown here.</p>

@@ -477,7 +477,7 @@ export const StaleConflictState: React.FC<StaleConflictStateProps> = ({
   currentVersion,
   changedFields,
   onReload,
-  reloadLabel = 'Load the current version',
+  reloadLabel = 'Load the latest one',
   className,
 }) => (
   <div
@@ -486,9 +486,8 @@ export const StaleConflictState: React.FC<StaleConflictStateProps> = ({
   >
     <p className="mn-state__title">This record changed while you were working on it</p>
     <p className="mn-state__description">
-      Your changes have been kept, but they cannot be saved against the version you were editing.
-      Load the current version and re-apply your changes so that any approval matches what is
-      actually stored.
+      Someone changed this while you were working. What you typed is kept. Load the latest one and
+      put your changes in again.
     </p>
     <dl className="mn-state__facts">
       <div className="mn-state__fact">
@@ -496,7 +495,7 @@ export const StaleConflictState: React.FC<StaleConflictStateProps> = ({
         <dd>Version {yourVersion}</dd>
       </div>
       <div className="mn-state__fact">
-        <dt>Now stored</dt>
+        <dt>Saved now</dt>
         <dd>Version {currentVersion}</dd>
       </div>
     </dl>

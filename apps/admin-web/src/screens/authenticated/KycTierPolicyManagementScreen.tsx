@@ -212,21 +212,19 @@ function requirements(all: string, any: string): KycTierRequirements {
 }
 function definitionFromEditor(editor: TierPolicyEditor): KycTierPolicyDefinition {
   if (!editor.regulatoryRequirementsConfirmed)
-    throw new Error(
-      'Confirm that this policy is sourced from approved regulatory and product-governance decisions before proposing it.',
-    );
-  if (!editor.effectiveFrom) throw new Error('Choose an effective-from date and time.');
+    throw new Error('Confirm that these rules were agreed before you send them.');
+  if (!editor.effectiveFrom) throw new Error('Choose when it starts.');
   const effectiveFromDate = new Date(editor.effectiveFrom);
   const effectiveUntilDate = editor.effectiveUntil ? new Date(editor.effectiveUntil) : null;
   if (!Number.isFinite(effectiveFromDate.getTime()))
-    throw new Error('The effective-from date is invalid.');
+    throw new Error('The start date is not correct.');
   if (
     editor.effectiveUntil &&
     (!effectiveUntilDate ||
       !Number.isFinite(effectiveUntilDate.getTime()) ||
       effectiveUntilDate <= effectiveFromDate)
   )
-    throw new Error('The effective-until date must be later than effective-from.');
+    throw new Error('The end must be after the start.');
   return {
     regulatoryRequirementsConfirmed: true,
     effectiveFrom: effectiveFromDate.toISOString(),
@@ -371,7 +369,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
           definition: definitionFromEditor(editor),
         };
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'The tier policy is invalid.');
+        setError(e instanceof Error ? e.message : 'These rules are not correct.');
         return;
       }
     }
@@ -385,16 +383,14 @@ const KycTierPolicyManagementWorkspace: React.FC<
       setBaseline(nextBaseline);
       setNotice(
         result.replay
-          ? `Existing proposal ${shortReference(result.id)} reloaded.`
-          : `Tier-policy proposal ${shortReference(result.id)} submitted for independent review.`,
+          ? `Request ${shortReference(result.id)} opened again.`
+          : `Request ${shortReference(result.id)} sent for approval.`,
       );
       await refresh(false);
     } catch (e) {
       setRetryPending(true);
-      setError(e instanceof Error ? e.message : 'Proposal outcome is not confirmed.');
-      setNotice(
-        'The same request id is retained in this screen. Retry only to replay this exact proposal, or reload and inspect proposal state.',
-      );
+      setError(e instanceof Error ? e.message : 'We could not confirm it.');
+      setNotice('If you try again from here, the same request is sent, not a second one.');
     } finally {
       setBusy(false);
     }
@@ -418,10 +414,10 @@ const KycTierPolicyManagementWorkspace: React.FC<
         decision === 'approve'
           ? await KycTierPolicyApi.approve(proposal.id)
           : await KycTierPolicyApi.reject(proposal.id);
-      setNotice(`Proposal ${shortReference(proposal.id)} ${result.state.toLowerCase()}.`);
+      setNotice(`Request ${shortReference(proposal.id)} ${result.state.toLowerCase()}.`);
       await refresh(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Decision outcome is not confirmed.');
+      setError(e instanceof Error ? e.message : 'We could not confirm your decision.');
       setNotice(
         'Look at the status now. Your decision may have been saved even if you saw an error.',
       );
@@ -441,7 +437,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
     pendingProposal.current = null;
     setRetryPending(false);
     setError('');
-    setNotice('Draft reset to the latest approved policy version.');
+    setNotice('Back to the rules in use.');
   };
 
   if (loading && !loaded) {
@@ -468,7 +464,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
           )}
           {onNavigateToProviders && (
             <Button variant="secondary" onClick={onNavigateToProviders}>
-              ID check providers
+              ID check companies
             </Button>
           )}
         </div>
@@ -513,8 +509,8 @@ const KycTierPolicyManagementWorkspace: React.FC<
         </div>
         {!loaded ? (
           <UnavailableState
-            title="Published tier-policy versions could not be loaded"
-            description="The current policy head is unknown. This is not version 0 and does not mean that no policy version is published; refresh before proposing or deciding."
+            title="The rules could not be loaded"
+            description="We do not know which rules are in use. Refresh before you ask for a change or decide."
           />
         ) : versions.length === 0 ? (
           <EmptyState
@@ -684,8 +680,8 @@ const KycTierPolicyManagementWorkspace: React.FC<
         </div>
         {!loaded ? (
           <UnavailableState
-            title="Tier-policy proposals could not be loaded"
-            description="Whether any proposal is awaiting a decision is unknown until the proposals read succeeds; refresh before deciding."
+            title="The requests could not be loaded"
+            description="We do not know if anything is waiting. Refresh before you decide."
           />
         ) : proposals.length === 0 ? (
           <EmptyState title="No changes waiting." description="" />

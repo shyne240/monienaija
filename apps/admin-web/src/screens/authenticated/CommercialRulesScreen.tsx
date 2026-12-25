@@ -1,3 +1,4 @@
+import { CodeSelect } from '../../components/CodeSelect';
 import { shortReference } from '../../utils/short-reference';
 import { RecordNumber } from '../../components/RecordNumber';
 import React, { useEffect, useRef, useState } from 'react';
@@ -72,7 +73,7 @@ const TAB_FUNCTIONS: Record<Tab, string> = {
   assignments: 'limit.view',
 };
 const TAB_LABELS: Record<Tab, string> = {
-  preview: 'Try the rules',
+  preview: 'Test a payment',
   fees: 'Fees',
   commissions: 'Commissions',
   rewards: 'Rewards',
@@ -81,7 +82,7 @@ const TAB_LABELS: Record<Tab, string> = {
   assignments: 'Who has which limit',
 };
 const TAB_TITLES: Record<Tab, string> = {
-  preview: 'Try the rules',
+  preview: 'Test a payment',
   fees: 'Fees',
   commissions: 'Commissions',
   rewards: 'Rewards',
@@ -99,13 +100,13 @@ const TAB_LEDE: Record<Tab, string> = {
   assignments: 'Which customers, agents and classes each limit applies to.',
 };
 const TAB_ORDER: Tab[] = [
-  'preview',
   'fees',
   'commissions',
   'rewards',
   'products',
   'limits',
   'assignments',
+  'preview',
 ];
 const TAB_DESCRIPTION: Record<CommercialTab, string> = {
   fees: 'A change takes effect after a second person approves it.',
@@ -179,13 +180,13 @@ const ENDPOINTS: Record<CommercialTab, string> = {
   products: '/internal/products',
 };
 const PROFILE_COLUMNS: StructuredColumn[] = [
-  { key: 'name', label: 'Limit profile' },
+  { key: 'name', label: 'Set of limits' },
   { key: 'kind', label: 'For', render: words },
   { key: 'status', label: 'Status', render: words },
   { key: 'configurationStatus', label: 'Set up', render: words },
 ];
 const LIMIT_RULE_COLUMNS: StructuredColumn[] = [
-  { key: 'limitProfileCode', label: 'Limit profile', render: words },
+  { key: 'limitProfileCode', label: 'Set of limits', render: words },
   { key: 'product', label: 'Service', render: words },
   { key: 'dimension', label: 'What is limited', render: words },
   {
@@ -203,7 +204,7 @@ const LIMIT_RULE_COLUMNS: StructuredColumn[] = [
   ...WINDOW_COLUMNS,
 ];
 const ASSIGNMENT_COLUMNS: StructuredColumn[] = [
-  { key: 'limitProfileCode', label: 'Limit profile', render: words },
+  { key: 'limitProfileCode', label: 'Set of limits', render: words },
   { key: 'subjectType', label: 'Applies to', render: words },
   { key: 'segmentCode', label: 'Class', render: words },
   { key: 'isActive', label: 'Active', render: yesNo },
@@ -512,18 +513,18 @@ const RegistrySection: React.FC<{
       setLastSubpageProposal({
         ...proposal,
         verifying: false,
-        verifyError: 'Pending proposal status could not be re-verified from change history.',
+        verifyError: 'We could not check the status of your request.',
       });
     }
   };
   const subpageProposalTitle = (domain: AuthoringDomain | undefined, mode: 'create' | 'modify') =>
     domain === 'products'
       ? mode === 'create'
-        ? 'New product proposal'
-        : 'Product change proposal'
+        ? 'New service'
+        : 'Change to a service'
       : mode === 'create'
-        ? 'New commission rule proposal'
-        : 'Commission rule change proposal';
+        ? 'New commission'
+        : 'Change to a commission';
   const subpageNextStep = (status: string) => {
     if (status === 'REQUESTED')
       return 'Next: a finance controller decides. Nothing has changed yet.';
@@ -609,7 +610,7 @@ const RegistrySection: React.FC<{
       if (id === requestId.current) {
         setError(
           err && typeof err === 'object' && 'status' in err && err.status === 403
-            ? `Access denied by the API for ${title.toLowerCase()}.`
+            ? `Your role cannot see ${title.toLowerCase()}.`
             : err instanceof Error
               ? err.message
               : `Could not load ${title.toLowerCase()}.`,
@@ -801,7 +802,7 @@ const RegistrySection: React.FC<{
           <>
             <h3>Commission · version{String(selected.version)}</h3>
             <p data-testid="commission-rule-identity">
-              Rule ID <code>{String(selected.id)}</code>
+              Number <code>{String(selected.id)}</code>
             </p>
             <CommissionTerms terms={selected} />
             <CommissionBoundary />
@@ -812,7 +813,7 @@ const RegistrySection: React.FC<{
               Open saved commission rule
             </a>
             <details>
-              <summary>Stored rule fields</summary>
+              <summary>Saved details</summary>
               <StructuredKeyValueList data={selected} />
             </details>
           </>
@@ -825,7 +826,7 @@ const RegistrySection: React.FC<{
               )}
             </p>
             <p data-testid="reward-rule-identity">
-              Rule ID <code>{String(selected.id)}</code>
+              Number <code>{String(selected.id)}</code>
             </p>
             <RewardTerms terms={selected} productName={selected.productName as string | null} />
             <RewardWindowTerms terms={selected} />
@@ -834,7 +835,7 @@ const RegistrySection: React.FC<{
               <strong>No estimated policy.</strong> These are the saved amounts.
             </aside>
             <details>
-              <summary>Stored rule fields</summary>
+              <summary>Saved details</summary>
               <StructuredKeyValueList data={selected} />
             </details>
           </>
@@ -883,9 +884,9 @@ const RegistrySection: React.FC<{
         <>
           <CommissionTerms terms={selected} />
           <details className="fee-rule-detail__diagnostics">
-            <summary>Technical identifiers &amp; request context</summary>
+            <summary>More details</summary>
             <p data-testid="commission-rule-identity">
-              Rule ID <code>{String(selected.id)}</code> · Version {String(selected.version ?? '?')}
+              Number <code>{String(selected.id)}</code> · Version {String(selected.version ?? '?')}
             </p>
             <CommissionBoundary />
             <p>
@@ -906,9 +907,9 @@ const RegistrySection: React.FC<{
           <RewardTerms terms={selected} productName={selected.productName as string | null} />
           <RewardWindowTerms terms={selected} />
           <details className="fee-rule-detail__diagnostics">
-            <summary>Technical identifiers &amp; request context</summary>
+            <summary>More details</summary>
             <p data-testid="reward-rule-identity">
-              Rule ID <code>{String(selected.id)}</code> · Version {String(selected.version ?? '?')}
+              Number <code>{String(selected.id)}</code> · Version {String(selected.version ?? '?')}
             </p>
             <RewardBoundary />
             <StructuredKeyValueList data={selected} />
@@ -984,7 +985,7 @@ const RegistrySection: React.FC<{
                     aria-label={
                       authoringDomain === 'fees'
                         ? 'Create fee rule'
-                        : `Propose a new ${contract.resource.toLowerCase()}`
+                        : `Ask for a new ${contract.resource.toLowerCase()}`
                     }
                     onClick={() => setAuthoring({ mode: 'create', record: null })}
                   >
@@ -1006,7 +1007,7 @@ const RegistrySection: React.FC<{
                   readOnlyPrincipal: principal?.readOnlyPrincipal === true,
                 })[0]?.entitled
               }
-              aria-label="Propose a limit rule for an existing profile"
+              aria-label="Set an amount"
               title={
                 authoringActions({
                   domain: 'limits',
@@ -1023,10 +1024,10 @@ const RegistrySection: React.FC<{
           {canModifyLimitProfiles && (
             <Button
               size="sm"
-              aria-label="Create limit profile"
+              aria-label="Make a set of limits"
               onClick={() => setProfileEditor({ mode: 'create', record: null })}
             >
-              New limit profile
+              New set of limits
             </Button>
           )}
           <Button
@@ -1043,12 +1044,11 @@ const RegistrySection: React.FC<{
         </div>
       </div>
       {profileResult && (
-        <div className="commercial-state" role="status" aria-label="Limit profile saved">
+        <div className="commercial-state" role="status" aria-label="Limits saved">
           <p>
-            {profileResult.mode === 'create' ? 'Created' : 'Saved'} limit profile{' '}
-            {plainWords(profileResult.code)} (version {profileResult.version}). Set up:{' '}
-            {plainWords(profileResult.configurationStatus)}. Threshold rules are unchanged by this
-            save.
+            {profileResult.mode === 'create' ? 'Created' : 'Saved'} {plainWords(profileResult.code)}{' '}
+            (version {profileResult.version}). Set up:{' '}
+            {plainWords(profileResult.configurationStatus)}. The amounts have not changed.
           </p>
           <Button
             size="sm"
@@ -1061,13 +1061,11 @@ const RegistrySection: React.FC<{
                   !validLimitProfileRecord(fresh, profileResult.code) ||
                   (fresh.version as number) < profileResult.version
                 )
-                  throw new Error('The saved limit profile could not be verified on reopen.');
+                  throw new Error('We could not open the saved limits to check them.');
                 setSelected(fresh as DataRecord);
               } catch (error) {
                 setError(
-                  error instanceof Error
-                    ? error.message
-                    : 'Could not reopen the saved limit profile.',
+                  error instanceof Error ? error.message : 'The saved limits could not be opened.',
                 );
               }
             }}
@@ -1081,7 +1079,7 @@ const RegistrySection: React.FC<{
       )}
       {lastFeeProposal && (
         <p>
-          Last submitted fee proposal:{' '}
+          Your last request:{' '}
           <a href={feeRef('proposal', lastFeeProposal)} target="_blank" rel="noreferrer">
             Open the request
           </a>
@@ -1091,7 +1089,7 @@ const RegistrySection: React.FC<{
         <div
           className="commercial-state"
           role="status"
-          aria-label="Pending proposal status"
+          aria-label="Your request"
           data-testid="last-subpage-proposal"
         >
           <p>
@@ -1134,7 +1132,7 @@ const RegistrySection: React.FC<{
             )}
             <Button
               size="sm"
-              aria-label="Copy proposal reference"
+              aria-label="Copy the request number"
               onClick={() => void copySubpageReference(lastSubpageProposal.approvalId)}
             >
               {subpageCopyState === 'copied'
@@ -1155,7 +1153,7 @@ const RegistrySection: React.FC<{
             </Button>
           </p>
           <details>
-            <summary>Diagnostics</summary>
+            <summary>More details</summary>
             <dl>
               <div>
                 <dt>Approval reference</dt>
@@ -1174,7 +1172,7 @@ const RegistrySection: React.FC<{
                 <dd>{plainWords(lastSubpageProposal.resourceType)}</dd>
               </div>
               <div>
-                <dt>Resource ID</dt>
+                <dt>Number</dt>
                 <dd>
                   <code>
                     {shortReference(lastSubpageProposal.resourceId) || 'Not assigned yet'}
@@ -1223,8 +1221,8 @@ const RegistrySection: React.FC<{
                       pattern={pattern}
                       placeholder="Exact code"
                       title={
-                        label === 'Internal ID'
-                          ? 'Internal ID from the record'
+                        label === 'Number'
+                          ? 'The number on the record'
                           : label === 'Currency'
                             ? 'Enter a three-letter currency code'
                             : 'Enter a 3–80 character code (letters, numbers or underscores)'
@@ -1281,14 +1279,14 @@ const RegistrySection: React.FC<{
                 ? 'Search this page (profile code and name)'
                 : `Search ${title} on this page`
             }
-            placeholder={isProfiles ? 'Code or name' : 'Search visible columns'}
+            placeholder={isProfiles ? 'Code or name' : 'Service or class'}
           />
         </label>
         {hasWindow && (
           <label className="commercial-filter-field">
             When
             <select
-              aria-label={`${title} effective window on this page`}
+              aria-label={`When ${title} apply`}
               value={windowFilter}
               onChange={(event) => {
                 setWindowFilter(event.target.value);
@@ -1308,7 +1306,6 @@ const RegistrySection: React.FC<{
           {error} Press Refresh to try again.
         </div>
       )}
-      {endpoint === '/internal/fee-rules' && <FeeResolutionPreview />}
       {loading ? (
         <div className="commercial-state" role="status">
           Loading {title.toLowerCase()}…
@@ -1370,6 +1367,12 @@ const RegistrySection: React.FC<{
           </>
         )
       )}
+      {endpoint === '/internal/fee-rules' && (
+        <details className="commercial-more">
+          <summary>Check which fee applies</summary>
+          <FeeResolutionPreview />
+        </details>
+      )}
       {selected && (
         <WorkspaceDrawer
           label={`${title} record details`}
@@ -1409,7 +1412,7 @@ const RegistrySection: React.FC<{
                 size="sm"
                 onClick={() => setProfileEditor({ mode: 'modify', record: selected })}
               >
-                Edit limit profile
+                Change this set of limits
               </Button>
             </footer>
           )}
@@ -1461,18 +1464,16 @@ const FeeConversionNote: React.FC<{ terms: Record<string, unknown> }> = ({ terms
       parts.push(
         `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })} = ${kobo.toLocaleString('en-NG')} kobo.`,
       );
-    else parts.push(`${kobo} minor units.`);
+    else parts.push(`${kobo} kobo.`);
   }
   if (bps != null && String(bps) !== '' && /^\d+$/.test(String(bps))) {
     const b = Number(bps);
-    parts.push(
-      `${(b / 100).toFixed(2)}% = ${b} basis points. Do not treat basis points as percent.`,
-    );
+    parts.push(`${(b / 100).toFixed(2)}%`);
   }
   if (parts.length === 0) return null;
   return (
-    <section aria-label="Exact API conversion" className="fee-rule-detail__side-card">
-      <h3>Exact API conversion</h3>
+    <section aria-label="Exact amounts" className="fee-rule-detail__side-card">
+      <h3>Exact amounts</h3>
       <div className="mn-cfg__note">
         <strong>Boundary conversion only</strong>
         <span>{parts.join(' ')}</span>
@@ -1504,23 +1505,23 @@ const FeeRuleDetailPage: React.FC<{
       ? names.product
       : typeof record.productCode === 'string' && record.productCode
         ? 'Name unavailable with your current access'
-        : 'Not supplied';
+        : 'Not set';
   const money = (v: unknown) =>
     v == null || v === ''
       ? 'Not set up'
-      : (minorToNaira(v as string | number, currency) ?? 'Invalid amount');
+      : (minorToNaira(v as string | number, currency) ?? 'Amount is not correct');
   const rate = (v: unknown) =>
     v == null || v === ''
       ? 'Not set up'
-      : (basisPointsToPercent(v as string | number) ?? 'Invalid rate');
+      : (basisPointsToPercent(v as string | number) ?? 'Percentage is not correct');
   const windowLabel = windowState(record, loadedAt);
   const version = record.version == null ? '?' : String(record.version);
   return (
-    <section className="fee-rule-detail" aria-label="Commercial rule details">
-      <p className="fee-rule-detail__crumb">Pricing / Commercial rule details</p>
+    <section className="fee-rule-detail" aria-label="Details">
+      <p className="fee-rule-detail__crumb">Pricing / Details</p>
       <div className="commercial-registry__heading">
         <div>
-          <h1 className="mn-cfg__title">Commercial rule details</h1>
+          <h1 className="mn-cfg__title">Details</h1>
           <p className="fee-rule-detail__lede">Amounts are in naira.</p>
         </div>
         <Button size="sm" onClick={onBack}>
@@ -1529,7 +1530,7 @@ const FeeRuleDetailPage: React.FC<{
       </div>
       {lastProposalId && (
         <p>
-          Last submitted fee proposal:{' '}
+          Your last request:{' '}
           <a href={feeRef('proposal', lastProposalId)} target="_blank" rel="noreferrer">
             Open the request
           </a>
@@ -1537,7 +1538,7 @@ const FeeRuleDetailPage: React.FC<{
       )}
       <div className="fee-rule-detail__columns">
         <article className="fee-rule-detail__card" aria-label="Fee rule summary">
-          <h2>Fee rule · version {version}</h2>
+          <h2>Fee · version {version}</h2>
           <dl className="fee-rule-detail__facts">
             <div>
               <dt>Product</dt>
@@ -1560,12 +1561,12 @@ const FeeRuleDetailPage: React.FC<{
               <dd>{vat == null || vat === '' ? 'Not set up' : rate(vat)}</dd>
             </div>
             <div>
-              <dt>Effective from</dt>
+              <dt>Starts</dt>
               <dd>
                 {typeof record.effectiveFrom === 'string' ? (
                   <FeeClocks instant={record.effectiveFrom} />
                 ) : (
-                  'Not supplied'
+                  'Not set'
                 )}
               </dd>
             </div>
@@ -1576,18 +1577,18 @@ const FeeRuleDetailPage: React.FC<{
                   ? record.isActive
                     ? 'Active'
                     : 'Not active'
-                  : 'Not supplied'}
+                  : 'Not set'}
               </dd>
             </div>
             <div>
-              <dt>Effective window</dt>
+              <dt>When it applies</dt>
               <dd>{windowLabel}</dd>
             </div>
           </dl>
           <details className="fee-rule-detail__diagnostics">
-            <summary>Technical identifiers &amp; request context</summary>
+            <summary>More details</summary>
             <p>
-              Rule ID <code>{String(record.id)}</code> · Version {version}
+              Number <code>{String(record.id)}</code> · Version {version}
             </p>
             <p>
               <a href={feeRef('rule', String(record.id))} target="_blank" rel="noreferrer">
@@ -1597,9 +1598,7 @@ const FeeRuleDetailPage: React.FC<{
             <StructuredKeyValueList data={record} />
           </details>
           <div className="fee-rule-detail__footer">
-            <span>
-              Read from the saved record · no request is sent until a proposal is submitted
-            </span>
+            <span>This is what is saved now</span>
             <Button size="sm" disabled={!canPropose} onClick={onPropose}>
               Ask for a change
             </Button>
@@ -1653,7 +1652,7 @@ const CommercialRuleDetailPage: React.FC<{
         <h2>{cardTitle}</h2>
         <div className="fee-rule-detail__terms">{body}</div>
         <div className="fee-rule-detail__footer">
-          <span>Read from the saved record · no request is sent until a proposal is submitted</span>
+          <span>This is what is saved now</span>
           <Button size="sm" disabled={!canPropose} onClick={onPropose}>
             Ask for a change
           </Button>
@@ -1701,14 +1700,14 @@ const ProfileRuleSummary: React.FC<{ code: string }> = ({ code }) => {
     };
   }, [code]);
   return (
-    <section aria-label="Threshold rules on this profile" className="commercial-state">
-      {state.kind === 'loading' && <p>Threshold rules: loading…</p>}
+    <section aria-label="Amounts in this set" className="commercial-state">
+      {state.kind === 'loading' && <p>Amounts: loading…</p>}
       {state.kind === 'ok' && (
-        <p>Threshold rules on this profile: {state.total} . Changing one needs approval.</p>
+        <p>Amounts in this set: {state.total} . Changing one needs approval.</p>
       )}
       {state.kind === 'error' && (
         <p role="alert">
-          Threshold rules unavailable: {state.message} The count is not shown as zero.
+          Amounts could not be loaded: {state.message} The count is not shown as zero.
         </p>
       )}
     </section>
@@ -1943,30 +1942,30 @@ const LimitProfileEditorDrawer: React.FC<{
             !validLimitProfileRecord(fresh, targetCode) ||
             (fresh.version as number) <= baselineVersion
           )
-            throw new Error('Unverified limit profile reload');
+            throw new Error('We could not load the latest limits');
           const freshDraft = profileDraftOf(fresh as DataRecord);
           setBaseline(freshDraft);
           setBaselineVersion(fresh.version as number);
           setErr(
-            `This profile changed after you opened it (now version ${String(
+            `Someone changed this after you opened it (now version ${String(
               fresh.version,
-            )}). Your edits are kept below. Review the changes and save again.`,
+            )}). What you typed is kept below. Check it and save again.`,
           );
         } catch {
           setErr(
-            'This profile changed after you opened it, and the current version could not be loaded. Your edits are kept. Close and reopen the profile before saving.',
+            'Someone changed this after you opened it. What you typed is kept. Close it and open it again before you save.',
           );
         }
       } else {
-        setErr(error instanceof Error ? error.message : 'Could not save limit profile.');
+        setErr(error instanceof Error ? error.message : 'It could not be saved.');
       }
     } finally {
       setBusy(false);
     }
   };
 
-  const title = mode === 'create' ? 'New limit profile' : `Edit ${baseline.code}`;
-  const label = mode === 'create' ? 'Create limit profile' : 'Edit limit profile';
+  const title = mode === 'create' ? 'New set of limits' : `Edit ${baseline.code}`;
+  const label = mode === 'create' ? 'Make a set of limits' : 'Change this set of limits';
 
   const alertsAndNotices = (
     <>
@@ -2000,7 +1999,9 @@ const LimitProfileEditorDrawer: React.FC<{
         </div>
         <div>
           <dt>Version</dt>
-          <dd>Save sends the version you opened. A stale version is refused and reloaded.</dd>
+          <dd>
+            If someone else changes it first, your save is refused and you see the latest one.
+          </dd>
         </div>
         <div>
           <dt>Verification</dt>
@@ -2028,7 +2029,7 @@ const LimitProfileEditorDrawer: React.FC<{
       <label className="commercial-filter-field">
         Profile code
         <input
-          aria-label="Limit profile code"
+          aria-label="Set of limits"
           value={draft.code}
           onChange={(e) => set('code', e.target.value)}
           disabled={mode === 'modify' || busy}
@@ -2044,7 +2045,7 @@ const LimitProfileEditorDrawer: React.FC<{
       <label className="commercial-filter-field">
         Profile name
         <input
-          aria-label="Limit profile name"
+          aria-label="Name of the limits"
           value={draft.name}
           onChange={(e) => set('name', e.target.value)}
           disabled={busy}
@@ -2056,7 +2057,7 @@ const LimitProfileEditorDrawer: React.FC<{
       <label className="commercial-filter-field">
         Description
         <input
-          aria-label="Limit profile description"
+          aria-label="What it is for"
           value={draft.description}
           onChange={(e) => set('description', e.target.value)}
           disabled={busy}
@@ -2065,7 +2066,7 @@ const LimitProfileEditorDrawer: React.FC<{
       <label className="commercial-filter-field">
         Profile kind
         <select
-          aria-label="Limit profile kind"
+          aria-label="Who the limits are for"
           value={draft.kind}
           onChange={(e) => set('kind', e.target.value)}
           disabled={busy}
@@ -2079,7 +2080,7 @@ const LimitProfileEditorDrawer: React.FC<{
       <label className="commercial-filter-field">
         Profile status
         <select
-          aria-label="Limit profile status"
+          aria-label="Status of the limits"
           value={draft.status}
           onChange={(e) => set('status', e.target.value)}
           disabled={busy}
@@ -2106,7 +2107,7 @@ const LimitProfileEditorDrawer: React.FC<{
       <label className="commercial-filter-field">
         Enabled
         <select
-          aria-label="Limit profile enabled"
+          aria-label="Switched on"
           value={draft.enabled ? 'true' : 'false'}
           onChange={(e) => set('enabled', e.target.value === 'true')}
           disabled={busy}
@@ -2124,7 +2125,7 @@ const LimitProfileEditorDrawer: React.FC<{
       {mode === 'create' && !draft.code && !draft.name ? (
         <p>Enter a code and name to review the new profile.</p>
       ) : mode === 'modify' && !dirty ? (
-        <p>No unsaved changes. Version {baselineVersion}.</p>
+        <p>Nothing to save. Version {baselineVersion}.</p>
       ) : (
         <ul>
           {(mode === 'create'
@@ -2150,8 +2151,7 @@ const LimitProfileEditorDrawer: React.FC<{
       )}
       {mode === 'modify' && dirty && (
         <p>
-          Saving changes the profile from version {baselineVersion} to version {baselineVersion + 1}
-          .
+          This changes version {baselineVersion} to version {baselineVersion + 1}.
         </p>
       )}
       {confirmDiscard && (
@@ -2282,45 +2282,18 @@ const FeeResolutionPreview: React.FC = () => {
       : null;
   return (
     <form className="commercial-fee-preview" onSubmit={resolve} aria-label="Which fee applies">
-      <h3>Try a fee</h3>
-      <p>See which fee a payment would get. Nothing is charged.</p>
       <div className="commercial-fee-preview__fields">
-        <label>
-          Service code
-          <input value={productCode} onChange={(e) => setProductCode(e.target.value)} required />
-        </label>
-        <label>
-          Customer class code
-          <input
-            value={customerClassCode}
-            onChange={(e) => setCustomerClassCode(e.target.value)}
-            placeholder="Optional"
-          />
-        </label>
-        <RecordPicker
-          kind="agentClass"
-          label="Agent class (optional)"
-          value={agentClassId}
-          onChange={(id) => setAgentClassId(id)}
+        <CodeSelect kind="service" label="Service" value={productCode} onChange={setProductCode} />
+        <CodeSelect
+          kind="customerClass"
+          label="Customer class"
+          value={customerClassCode}
+          onChange={setCustomerClassCode}
+          emptyLabel="Any customer"
         />
-        <RecordPicker
-          kind="institution"
-          label="Institution (optional)"
-          value={institutionId}
-          onChange={(id) => setInstitutionId(id)}
-        />
-        <label>
-          On this date
-          <input
-            step="0.001"
-            type="datetime-local"
-            value={at}
-            onChange={(e) => setAt(e.target.value)}
-          />
-        </label>
       </div>
       <Button size="sm" type="submit" disabled={busy || !productCode.trim()}>
-        {busy ? 'Resolving…' : 'Show the fee'}
+        {busy ? 'Checking…' : 'Show the fee'}
       </Button>
       {error && (
         <p role="alert" className="commercial-state--error">
@@ -2329,24 +2302,28 @@ const FeeResolutionPreview: React.FC = () => {
       )}
       {result && (
         <div role="status" className="commercial-fee-preview__result">
-          <strong>{String(result.status)}</strong>
-          {typeof result.evaluatedAt === 'string' && (
+          {matched ? (
+            <dl className="commercial-preview__kv">
+              <div>
+                <dt>Fixed fee</dt>
+                <dd>{commissionAmount(matched.flatFeeMinor ?? '0', 'NGN')}</dd>
+              </div>
+              <div>
+                <dt>Percentage</dt>
+                <dd>{basisPointsToPercent((matched.percentageBps as number) ?? 0) ?? '0%'}</dd>
+              </div>
+              <div>
+                <dt>VAT on the fee</dt>
+                <dd>{basisPointsToPercent((matched.vatBps as number) ?? 0) ?? '0%'}</dd>
+              </div>
+            </dl>
+          ) : (
             <p>
-              Evaluated at <FeeClocks instant={result.evaluatedAt} />
+              {result.status === 'AMBIGUOUS'
+                ? 'Two fees clash, so neither is used. Give one of them a higher priority.'
+                : 'No fee is set for this service and class.'}
             </p>
           )}
-          {matched &&
-            typeof matched.ruleId === 'string' &&
-            RULE_ID.test(matched.ruleId) &&
-            Number.isSafeInteger(matched.ruleVersion) && (
-              <a href={feeRef('rule', matched.ruleId)} target="_blank" rel="noreferrer">
-                Open matched rule · v{String(matched.ruleVersion)}
-              </a>
-            )}
-          <details>
-            <summary>How it was worked out</summary>
-            <StructuredKeyValueList data={result as DataRecord} />
-          </details>
         </div>
       )}
     </form>
@@ -2448,7 +2425,7 @@ const CommercialRulesWorkspace: React.FC<{
           />
         )}
       {!editorPageOpen && (
-        <div className="commercial-tabs" role="tablist" aria-label="Commercial registries">
+        <div className="commercial-tabs" role="tablist" aria-label="Pricing pages">
           {availableTabs.map((candidate) => (
             <button
               key={candidate}
@@ -2494,7 +2471,7 @@ const CommercialRulesWorkspace: React.FC<{
             ) : tab === 'limits' ? (
               <div key="limits" className="commercial-sections">
                 <RegistrySection
-                  title="Limit profiles"
+                  title="Sets of limits"
                   endpoint="/internal/limit-profiles"
                   columns={PROFILE_COLUMNS}
                   profileProposal
@@ -2519,7 +2496,7 @@ const CommercialRulesWorkspace: React.FC<{
                 title="Limit assignments"
                 endpoint="/internal/limit-assignments"
                 columns={ASSIGNMENT_COLUMNS}
-                description="Who each limit profile has been given to."
+                description="Who has which limits."
                 precedence="If more than one applies, the one with the higher priority is used."
               />
             ) : (

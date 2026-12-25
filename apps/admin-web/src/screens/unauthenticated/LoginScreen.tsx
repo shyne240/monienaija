@@ -73,7 +73,7 @@ export const LoginScreen: React.FC = () => {
     e.preventDefault();
     if (busyRef.current || isLoading) return;
     if (!tokenInput.trim()) {
-      failValidation('oidc', 'OIDC ID Token is required');
+      failValidation('oidc', 'The sign-in token is needed');
       return;
     }
     resetFeedback();
@@ -104,7 +104,7 @@ export const LoginScreen: React.FC = () => {
 
     try {
       await bootstrap(bootstrapInput);
-      setSuccessMsg('Bootstrap statement consumed successfully! You can now log in.');
+      setSuccessMsg('Done. You can sign in now.');
       setBootstrapInput('');
     } catch {
       // Handled by store
@@ -166,8 +166,7 @@ export const LoginScreen: React.FC = () => {
               <span className="mn-login__dev-banner-title">Local development build</span>
               <p className="mn-login__dev-banner-text">
                 For a disposable local database, follow the 11-role setup in{' '}
-                <code>docs/admin-m2/windows-local-run.md</code>. These accounts are not production
-                credentials.
+                <code>docs/admin-m2/windows-local-run.md</code>. These logins are only for testing.
               </p>
             </div>
           )}
@@ -189,7 +188,7 @@ export const LoginScreen: React.FC = () => {
                   field: {
                     email: 'Email or username',
                     password: 'Password',
-                    oidc: 'OIDC ID Token',
+                    oidc: 'Sign-in token',
                     bootstrap: 'Bootstrap Statement JWS',
                   }[invalidField],
                   message: valError,
@@ -380,7 +379,7 @@ export const LoginScreen: React.FC = () => {
                     <form onSubmit={handleOidcLogin} className="mn-login__form">
                       <div className="mn-login__input-group">
                         <label className="mn-login__label" htmlFor="admin-oidc-token">
-                          Signed OIDC ID Assertion Token (Compact JWS)
+                          Signed sign-in token
                         </label>
                         <textarea
                           ref={oidcRef}

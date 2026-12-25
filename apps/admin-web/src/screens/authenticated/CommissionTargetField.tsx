@@ -107,7 +107,7 @@ export function CommissionTargetField({
         <option value="">No specific target</option>
         <option value="agentId">One agent</option>
         <option value="agentClassId">One agent class</option>
-        <option value="aggregatorId">One aggregator</option>
+        <option value="aggregatorId">One group head</option>
       </select>
       {multipleTargets ? (
         <small role="alert">More than one target is recorded; choose one target again.</small>
@@ -173,7 +173,7 @@ export function CommissionTargetField({
       ) : key ? (
         <>
           <label htmlFor={'authoring-' + key}>
-            {key === 'agentClassId' ? 'Known agent class ID' : 'Known aggregator ID'} *
+            {key === 'agentClassId' ? 'Agent class' : 'Group head'} *
           </label>
           <input
             id={'authoring-' + key}
@@ -192,7 +192,7 @@ export function CommissionTargetField({
           safeValues[key] !== '' &&
           !RULE_ID.test(safeValues[key] as string) ? (
             <small role="alert">
-              Enter a valid {key === 'agentClassId' ? 'agent class' : 'aggregator'} ID.
+              Enter a valid {key === 'agentClassId' ? 'agent class' : 'aggregator'} number.
             </small>
           ) : null}
         </>

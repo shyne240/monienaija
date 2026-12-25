@@ -26,7 +26,7 @@ export interface ReconciliationBreaksPanelProps {
 const STATE_OPTIONS = ['', 'OPEN', 'INVESTIGATING', 'RESOLVED', 'WARNING', 'ERROR', 'UNAVAILABLE'];
 const SOURCE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: '', label: 'All sources' },
-  { value: 'INTERNAL_LEDGER', label: 'Internal ledger' },
+  { value: 'INTERNAL_LEDGER', label: 'Our records' },
   { value: 'EXTERNAL_PROVIDER', label: 'External provider evidence' },
   { value: 'EXTERNAL_STATEMENT', label: 'External statement evidence' },
 ];
@@ -277,14 +277,14 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
       const verified = verifiedBreaks(response, institutionId);
       if (!verified) {
         setResult(null);
-        setError('Reconciliation breaks could not be verified. Try again.');
+        setError('The problems could not be read. Try again.');
         return;
       }
       setResult(verified);
     } catch (err: any) {
       if (request !== generation.current) return;
       setResult(null);
-      setError(err?.message || 'Reconciliation breaks could not be loaded.');
+      setError(err?.message || 'The problems could not be loaded.');
     } finally {
       if (request === generation.current) setLoading(false);
     }
@@ -338,7 +338,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
   return (
     <section
       className="mn-reconciliation__workspace"
-      aria-label="Reconciliation evidence and breaks"
+      aria-label="Money checks and problems"
       data-testid="reconciliation-breaks-panel"
     >
       <p className="mn-reconciliation__eyebrow">EVIDENCE &amp; BREAKS</p>
@@ -353,7 +353,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
         <div data-testid="reconciliation-scope-error">
           {institutionsDenied ? (
             <DeniedState
-              title="Reconciliation is not available"
+              title="Money checks are not available"
               description={institutionsError}
               requiredFunction="reconciliation.view"
             />
@@ -472,14 +472,14 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
         </div>
       )}
 
-      {loading && !result && <LoadingState label="Loading reconciliation breaks…" rows={4} />}
+      {loading && !result && <LoadingState label="Loading problems…" rows={4} />}
       {error && (
         <div data-testid="reconciliation-breaks-error">
           <ErrorState
-            title="Reconciliation breaks could not be loaded"
+            title="The problems could not be loaded"
             description={error}
             onRetry={() => void load()}
-            retryLabel="Reload reconciliation breaks"
+            retryLabel="Try again"
           />
         </div>
       )}
@@ -504,8 +504,8 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
           >
             <strong>
               {result.reconciliationEstablished
-                ? 'Reconciliation established for the checked period'
-                : 'Reconciliation not established'}
+                ? 'Everything matches for this period'
+                : 'Not everything matches'}
             </strong>{' '}
             — {result.summary.checksPassed}/{result.summary.checksRun} internal checks passed,{' '}
             {result.summary.errors} error break(s), {result.summary.warnings} warning(s),{' '}
@@ -549,9 +549,9 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                 <thead>
                   <tr>
                     <th style={styles.th}>Provider</th>
-                    <th style={styles.th}>Environment</th>
+                    <th style={styles.th}>Running as</th>
                     <th style={styles.th}>Readiness</th>
-                    <th style={styles.th}>Reconciliation capability</th>
+                    <th style={styles.th}>What we can check</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -578,7 +578,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
           )}
 
           <div style={styles.block}>
-            <h3 style={styles.subheading}>Internal ledger checks</h3>
+            <h3 style={styles.subheading}>Checks on our own records</h3>
             <table style={styles.table}>
               <thead>
                 <tr>
@@ -609,7 +609,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
               <div data-testid="reconciliation-breaks-empty">
                 <EmptyState
                   title="No break matches these filters"
-                  description="The reconciliation read completed successfully. An empty list with an unavailable source above is still not evidence of agreement."
+                  description="Checked. If something above could not be read, an empty list does not mean everything matches."
                   appliedFilters={appliedFilters}
                 />
               </div>

@@ -177,11 +177,11 @@ function messageFor(error: unknown): string {
       : undefined;
   if (status === 401) return 'You have been signed out. Sign in again.';
   if (status === 403) return 'Your role cannot do this.';
-  if (status === 400) return 'The API rejected one or more fields. Review the form and retry.';
+  if (status === 400) return 'Something you typed is not correct. Check it and try again.';
   if (status === 404) return 'The requested customer data is no longer available.';
   if (status === 409)
     return 'A conflicting record already exists. Refresh the customer data and review it.';
-  return 'The request outcome could not be confirmed. Refresh customer data and check before retrying.';
+  return 'We could not confirm it. Refresh and check before you try again.';
 }
 
 async function safeGet<T>(path: string): Promise<ReadResult<T>> {
@@ -940,9 +940,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       setProfileEditing(false);
       setFieldErrors({});
       onProfileUpdated({ displayName: saved.displayName, legalName: saved.legalName });
-      setNotice(
-        'Personal information saved. Changes are audited without storing the submitted values in audit metadata.',
-      );
+      setNotice('Saved.');
       setSavedSection('profile');
       refresh();
     } catch (saveError) {
@@ -1185,9 +1183,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       return;
     }
     if (!contact.value) {
-      setError(
-        'The contact value is masked by the API, so it cannot be submitted to the existing OTP flow.',
-      );
+      setError('The number is hidden, so a code cannot be sent to it from here.');
       return;
     }
     const normalized = normalizePhoneNumber(contact.value, getPhoneCountry(contact.value));
@@ -1289,7 +1285,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       if (requiresOutcomeReview(verifyError) || verificationSaveStarted) markUncertain('otp');
       setError(
         verificationSaveStarted
-          ? 'Phone verification outcome could not be confirmed. Refresh and review the contact before another action.'
+          ? 'We could not confirm the phone check. Refresh and look before you try again.'
           : messageFor(verifyError),
       );
     } finally {
@@ -1401,9 +1397,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         throw new Error('We could not confirm the ID was saved');
       setIdentityForm(null);
       setFieldErrors({});
-      setNotice(
-        'Identity metadata saved. The document number remains masked and is not included in audit metadata.',
-      );
+      setNotice('Saved. The number stays hidden.');
       setSavedSection('identity');
       refresh();
     } catch (saveError) {
@@ -1639,9 +1633,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           >
             <h2 id="c360-review-title">Review an unconfirmed or conflicting action</h2>
             <p>
-              The {uncertain} action may already have taken effect. Further writes are blocked.
-              Refresh and inspect the current records before deciding what to do. A refreshed list
-              cannot prove whether an OTP was delivered or an earlier operation occurred.
+              The {uncertain} may have gone through, so nothing more can be done here. Refresh and
+              check first. We cannot tell whether a code was delivered.
             </p>
             <p>
               What you typed is kept here only so you can compare. It is cleared when you leave.
@@ -1657,9 +1650,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
             {reviewLoaded && (
               <div>
                 <p>
-                  Current {uncertain === 'otp' ? 'contact' : uncertain} records loaded. Inspect the
-                  relevant section and any available audit history. Masked values may not establish
-                  an exact match.
+                  Current {uncertain === 'otp' ? 'contact' : uncertain} records loaded. Look at the
+                  one you need.
                 </p>
                 {uncertain === 'profile' && profile && (
                   <p>
@@ -1680,9 +1672,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                     setUncertain(null);
                     setReviewLoaded(false);
                     setError(null);
-                    setNotice(
-                      'Review acknowledged. The earlier action may still have occurred; start a new action only after checking the current record and audit history.',
-                    );
+                    setNotice('Thank you. Check what is saved now before you start again.');
                   }}
                 >
                   I reviewed the records; discard draft and unlock
@@ -1778,20 +1768,18 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   Nothing is saved until you choose Save profile. Your draft is kept if you go back.
                 </p>
               </div>
-              <section className="cm-before-after" aria-label="Proposed profile changes">
+              <section className="cm-before-after" aria-label="What will change">
                 <p className="cm-eyebrow">BEFORE AND AFTER</p>
                 {profileChanges.length === 0 ? (
                   <p className="cm-muted">No changes to save. Go back and edit the draft.</p>
                 ) : (
                   <table className="cm-table">
-                    <caption className="cm-sr-only">
-                      Changed fields: saved and proposed values
-                    </caption>
+                    <caption className="cm-sr-only">Saved now, and new</caption>
                     <thead>
                       <tr>
                         <th scope="col">Field</th>
                         <th scope="col">Saved</th>
-                        <th scope="col">Proposed</th>
+                        <th scope="col">New</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2010,7 +1998,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                         <tr>
                           <th>Field</th>
                           <th>Saved</th>
-                          <th>Proposed</th>
+                          <th>New</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2042,7 +2030,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                       </dd>
                     </div>
                     <div>
-                      <dt>Current version</dt>
+                      <dt>Version now</dt>
                       <dd>Re-read before save</dd>
                     </div>
                   </dl>
@@ -2058,7 +2046,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   <dd>{profile?.displayName || profile?.legalName || 'Not recorded'}</dd>
                 </div>
                 <div>
-                  <dt>Proposed</dt>
+                  <dt>New</dt>
                   <dd>
                     {[profileForm.firstName, profileForm.middleName, profileForm.lastName]
                       .map((part) => part.trim())
@@ -2315,7 +2303,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                     required
                     helpText={
                       contactForm.id
-                        ? 'The API masks saved values. Leave this blank to retain the current number; enter a replacement only when changing it. A replacement clears old verification proof. The existing OTP flow is Nigerian-phone only.'
+                        ? 'The saved number is hidden. Leave this empty to keep it. If you type a new number it has to be confirmed again. Nigerian numbers only.'
                         : 'The existing OTP flow is Nigerian-phone only; an international phone can be recorded but not verified through this flow.'
                     }
                   />

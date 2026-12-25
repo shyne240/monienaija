@@ -90,7 +90,7 @@ const ProposalCard: React.FC<{
   return (
     <article
       className="reward-proposal__card"
-      aria-label={`Reward proposal ${shortReference(proposal.approvalId)}`}
+      aria-label={`Reward request ${shortReference(proposal.approvalId)}`}
       data-lifecycle={proposal.lifecycle}
       data-proposal-id={proposal.approvalId}
     >
@@ -124,16 +124,16 @@ const ProposalCard: React.FC<{
           <dd>{describeWindow(proposal.terms)}</dd>
         </div>
         <div>
-          <dt>Proposal reference</dt>
+          <dt>Request number</dt>
           <dd>
-            <CopyReference value={proposal.approvalId} label="proposal reference" />
+            <CopyReference value={proposal.approvalId} label="request number" />
           </dd>
         </div>
         {proposal.savedRule && (
           <div>
             <dt>Saved rule</dt>
             <dd>
-              <CopyReference value={proposal.savedRule.id} label="saved rule id" /> · v
+              <CopyReference value={proposal.savedRule.id} label="number" /> · v
               {proposal.savedRule.version}
             </dd>
           </div>
@@ -158,8 +158,8 @@ const ProposalCard: React.FC<{
             </Button>
           ) : (
             <p className="reward-proposal__hint">
-              The Finance Controller who approved this proposal applies it. Approval alone has not
-              saved any rule.
+              The finance controller who approved it must also put it into use. Approving alone
+              saves nothing.
             </p>
           )}
         </div>
@@ -229,7 +229,7 @@ export const RewardProposalPanel: React.FC<{
       if (!parsed) {
         throw new Error(
           scope === 'own'
-            ? 'The proposal list was not in the expected shape.'
+            ? 'The requests could not be read.'
             : 'The approval queue was not in the expected shape.',
         );
       }
@@ -240,7 +240,7 @@ export const RewardProposalPanel: React.FC<{
       message:
         err && typeof err === 'object' && 'status' in err && err.status === 403
           ? 'Your role cannot see reward requests.'
-          : `Reward proposals could not be loaded: ${messageOf(err)}`,
+          : `Reward requests could not be loaded: ${messageOf(err)}`,
     });
     const [ownResult, queueResult] = await Promise.allSettled([
       readList('own'),
@@ -332,20 +332,20 @@ export const RewardProposalPanel: React.FC<{
 
       {receipt && (
         <div className="reward-proposal__receipt" role="status" aria-live="polite">
-          <p className="commercial-kicker">PROPOSAL RECORDED</p>
-          <h3>Your proposal is with an independent Finance Controller</h3>
+          <p className="commercial-kicker">REQUEST SENT</p>
+          <h3>A finance controller has your request</h3>
           <p>
             Nothing has changed yet. Keep this number so you and the approver can find the request.
           </p>
-          <CopyReference value={receipt.approvalId} label="proposal reference" />
+          <CopyReference value={receipt.approvalId} label="request number" />
           <p className="reward-proposal__receipt-status">
             {receiptProposal
               ? proposalStatusCopy(receiptProposal).label
               : ownError
-                ? 'Status could not be loaded from the approval ledger. Reload your proposals to verify it.'
+                ? 'The status could not be loaded. Press Refresh.'
                 : own
-                  ? 'Status is not in your latest proposal list. Reload your proposals to verify it.'
-                  : 'Status is loading from the approval ledger…'}
+                  ? 'This is not in your latest list. Press Refresh.'
+                  : 'Loading the status…'}
           </p>
           {onReceiptDismissed && (
             <Button size="sm" onClick={onReceiptDismissed}>
@@ -367,19 +367,19 @@ export const RewardProposalPanel: React.FC<{
       )}
 
       <div className="reward-proposal__section">
-        <h3>Your reward proposals</h3>
+        <h3>Your reward requests</h3>
         <p className="reward-proposal__section-note">Only your own requests show here.</p>
         {loading && own === null && !ownError ? (
-          <LoadingState label="Loading your proposals…" rows={3} />
+          <LoadingState label="Loading your requests…" rows={3} />
         ) : ownError ? (
           ownDenied ? (
             <DeniedState title={ownError} description="" />
           ) : (
             <ErrorState
-              title="Your reward proposals could not be loaded"
+              title="Your reward requests could not be loaded"
               description={ownError}
               onRetry={() => void load()}
-              retryLabel="Reload reward proposals"
+              retryLabel="Refresh"
             />
           )
         ) : own && own.length === 0 ? (
@@ -397,9 +397,8 @@ export const RewardProposalPanel: React.FC<{
         <div className="reward-proposal__section">
           <h3>Reward approval queue</h3>
           <p className="reward-proposal__section-note">
-            One queue for both jobs: proposals awaiting a decision, and approved proposals that
-            still need to be applied. Approving records the decision only; applying saves the rule.
-            Neither action earns, credits or pays a reward.
+            Requests waiting for a decision, and approved ones waiting to be put into use. Neither
+            step pays anyone.
           </p>
           {loading && queue === null && !queueError ? (
             <LoadingState label="Loading the reward approval queue…" rows={3} />
@@ -415,10 +414,7 @@ export const RewardProposalPanel: React.FC<{
               />
             )
           ) : queue && openQueue.length === 0 && doneQueue.length === 0 ? (
-            <EmptyState
-              title="No reward proposals are awaiting a decision or an application"
-              description="Nothing is waiting."
-            />
+            <EmptyState title="No reward requests are waiting" description="Nothing is waiting." />
           ) : (
             <>
               {openQueue.length > 0 ? (
@@ -428,8 +424,7 @@ export const RewardProposalPanel: React.FC<{
                       <div key={proposal.approvalId}>
                         <ProposalCard proposal={proposal} />
                         <p className="commercial-state" role="status">
-                          Applied — reload the queue to verify the saved rule before taking any
-                          further action on this proposal.
+                          Saved. Refresh the list before you do anything else with this one.
                         </p>
                       </div>
                     ) : (

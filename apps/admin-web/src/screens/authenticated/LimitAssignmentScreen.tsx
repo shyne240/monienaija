@@ -54,8 +54,8 @@ const USAGE_COLUMNS: StructuredColumn[] = [
   { key: 'product', label: 'Product' },
   { key: 'dimension', label: 'Dimension' },
   { key: 'currency', label: 'Currency' },
-  { key: 'usedAmountMinor', label: 'Used (minor units)' },
-  { key: 'reservedAmountMinor', label: 'Reserved (minor units)' },
+  { key: 'usedAmountMinor', label: 'Used' },
+  { key: 'reservedAmountMinor', label: 'On hold' },
   { key: 'usedCount', label: 'Used count' },
   { key: 'reservedCount', label: 'Reserved count' },
 ];
@@ -65,11 +65,11 @@ const RESERVATION_COLUMNS: StructuredColumn[] = [
   { key: 'principalId', label: 'Staff number' },
   { key: 'limitProfileCode', label: 'Profile' },
   { key: 'product', label: 'Product' },
-  { key: 'amountMinor', label: 'Amount (minor units)' },
+  { key: 'amountMinor', label: 'Amount' },
   { key: 'currency', label: 'Currency' },
   { key: 'reservedAt', label: 'Reserved at' },
   { key: 'ageSeconds', label: 'Age (seconds)' },
-  { key: 'stale', label: 'Stale flag' },
+  { key: 'stale', label: 'Old' },
 ];
 const INITIAL_USAGE_FILTERS: UsageFilters = {
   limitProfileCode: '',
@@ -494,7 +494,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       setUsageResult(parsed);
     } catch (err: any) {
       if (generation === generations.current.usage)
-        setUsageError(err?.message || 'Failed to load usage diagnostics');
+        setUsageError(err?.message || 'The figures could not be loaded');
     } finally {
       if (generation === generations.current.usage) setUsageLoading(false);
     }
@@ -517,7 +517,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       setReservationResult(parsed);
     } catch (err: any) {
       if (generation === generations.current.reservations)
-        setReservationError(err?.message || 'Failed to load reservation diagnostics');
+        setReservationError(err?.message || 'The money on hold could not be loaded');
     } finally {
       if (generation === generations.current.reservations) setReservationLoading(false);
     }
@@ -566,7 +566,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
     setResult('');
     setResultErr('');
     if (!agentId.trim() || !profileCode.trim()) {
-      setResultErr('Agent ID and profile code required');
+      setResultErr('Choose an agent and a set of limits');
       return;
     }
     const normalizedCode = profileCode.trim().toUpperCase();
@@ -602,7 +602,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       if (generation === generations.current.assign) {
         lockOutcome({ subjectType: 'AGENT', subjectId, code: normalizedCode });
         setResultErr(
-          `Assignment outcome not confirmed; check assignments before retrying. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm it. Refresh and check before you try again. ${err?.message || 'Service unavailable.'}`,
         );
       }
     } finally {
@@ -624,7 +624,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
     setClassResult('');
     setClassResultErr('');
     if (!agentClassId.trim() || !classProfileCode.trim()) {
-      setClassResultErr('Choose a class and a limit profile.');
+      setClassResultErr('Choose a class and a set of limits.');
       return;
     }
     const normalizedCode = classProfileCode.trim().toUpperCase();
@@ -664,7 +664,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       if (generation === generations.current.classAssign) {
         lockOutcome({ subjectType: 'AGENT_CLASS', subjectId, code: normalizedCode });
         setClassResultErr(
-          `Assignment outcome not confirmed; check assignments before retrying. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm it. Refresh and check before you try again. ${err?.message || 'Service unavailable.'}`,
         );
       }
     } finally {
@@ -708,7 +708,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       ? Number.parseInt(policyPrecedence.trim(), 10)
       : undefined;
     if (parsedPrecedence !== undefined && !Number.isSafeInteger(parsedPrecedence)) {
-      setPolicyResultErr('Precedence must be an integer.');
+      setPolicyResultErr('Priority must be a whole number.');
       return;
     }
     const assignmentReadGeneration = generations.current.assignments;
@@ -758,7 +758,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
           code: normalizedCode,
         });
         setPolicyResultErr(
-          `Assignment outcome not confirmed; check assignments before retrying. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm it. Refresh and check before you try again. ${err?.message || 'Service unavailable.'}`,
         );
       }
     } finally {
@@ -860,7 +860,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       <PageHeader
         breadcrumb={['Pricing', 'Who has which limit']}
         title="Who has which limit"
-        description="Give a limit profile to an agent, a class or a customer, and see who has what."
+        description="Give limits to an agent, a class or a customer, and see who has what."
       />
       {!canWrite && <p role="note">You can only look here.</p>}
       {uncertainAssignment && (
@@ -894,7 +894,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                 setToggleError('');
               }}
             >
-              I reviewed assignments and audit history
+              I have checked
             </button>
           )}
         </div>
@@ -924,9 +924,9 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
 
       {!canReadAssignments ? (
         <div style={diagnosticNotice} role="note" data-testid="limit-view-required-notice">
-          Listing existing limit assignments and usage/reservation diagnostics requires{' '}
-          <code>see limits</code> (for <code>GET /internal/limit-assignments</code>). Your role does
-          not have <code>see limits</code>, so read queries are not issued.
+          To see limits already given, your role needs <code>see limits</code> (for{' '}
+          <code>GET /internal/limit-assignments</code>). Your role does not have{' '}
+          <code>see limits</code>, so read queries are not issued.
           {!initialCustomerId && ' Authorized assignment actions remain available below.'}
         </div>
       ) : (
@@ -975,7 +975,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
               <label style={fieldLabel}>
                 Applies to
                 <select
-                  aria-label="Assignment subject type"
+                  aria-label="Given to"
                   value={assignmentFilters.subjectType}
                   onChange={(event) =>
                     setAssignmentFilters((cur) => ({ ...cur, subjectType: event.target.value }))
@@ -1072,7 +1072,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     <th>Profile</th>
                     <th>Active</th>
                     <th>Version</th>
-                    <th>Effective</th>
+                    <th>In use</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -1140,7 +1140,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                                 title={
                                   !Number.isSafeInteger(assignment.version) ||
                                   assignment.version < 1
-                                    ? 'Refresh to obtain a verified version before updating.'
+                                    ? 'Refresh before you change it.'
                                     : undefined
                                 }
                                 onClick={() => void handleToggleSubjectAssignment(assignment)}
@@ -1209,14 +1209,14 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
           <div className="limit-redesign__heading">
             <div>
               <h2 id={`${instanceId}-manage-title`}>Give someone a limit</h2>
-              <p>Choose who, then choose the limit profile.</p>
+              <p>Choose who, then choose the limits.</p>
             </div>
           </div>
           <div className="limit-redesign__manage-grid">
             {canAssignAgent && (
               <section
                 className="limit-redesign__action-card"
-                aria-label="Assign Limit Profile to Agent"
+                aria-label="Give limits to one agent"
               >
                 <h3>One agent</h3>
                 <form onSubmit={handleAssign} className="limit-redesign__action-form">
@@ -1255,7 +1255,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
             {canModifyLimits && (
               <section
                 className="limit-redesign__action-card"
-                aria-label="Assign Limit Profile to Agent Class"
+                aria-label="Give limits to an agent class"
               >
                 <div className="limit-redesign__action-heading">
                   <div>
@@ -1298,14 +1298,14 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
             {canModifyLimits && (
               <section
                 className="limit-redesign__action-card"
-                aria-label="Assign Limit Profile to Customer, Segment, or Global"
+                aria-label="Give limits to a customer, a customer class or everyone"
               >
                 <h3>Customers</h3>
                 <form onSubmit={handleAssignPolicySubject} className="limit-redesign__action-form">
                   <label>
                     Who
                     <select
-                      aria-label="Policy subject type"
+                      aria-label="Give to"
                       disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
                       value={policySubjectType}
                       onChange={(event) =>
@@ -1348,7 +1348,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   <label>
                     Priority (optional)
                     <input
-                      aria-label="Assignment precedence"
+                      aria-label="Priority"
                       type="number"
                       disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
                       value={policyPrecedence}
@@ -1357,9 +1357,9 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     />
                   </label>
                   <label>
-                    Assignment effective from (ISO-8601, optional)
+                    Starts (optional)
                     <input
-                      aria-label="Assignment effective from"
+                      aria-label="Starts"
                       disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
                       value={policyEffectiveFrom}
                       onChange={(event) => setPolicyEffectiveFrom(event.target.value)}
@@ -1367,9 +1367,9 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     />
                   </label>
                   <label>
-                    Assignment effective to (ISO-8601, optional)
+                    Ends (optional)
                     <input
-                      aria-label="Assignment effective to"
+                      aria-label="Ends"
                       disabled={!canWrite || mutationBusy || Boolean(uncertainAssignment)}
                       value={policyEffectiveTo}
                       onChange={(event) => setPolicyEffectiveTo(event.target.value)}
@@ -1408,7 +1408,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
               className="limit-redesign__panel limit-redesign__diagnostic"
               id={`${instanceId}-usage`}
               tabIndex={-1}
-              aria-label="Limit usage diagnostics"
+              aria-label="Limits used"
             >
               <h2>Limits used so far</h2>
               <p style={sectionHelp}>How much of a limit has been used.</p>
@@ -1472,12 +1472,10 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
               )}
               {usageLoading ? (
                 <div style={loadingBox} role="status">
-                  Loading usage diagnostics…
+                  Loading…
                 </div>
               ) : !usageResult && !usageError ? (
-                <div className="limit-redesign__initial">
-                  Choose filters and search to load usage diagnostics.
-                </div>
+                <div className="limit-redesign__initial">Choose who, then press Search.</div>
               ) : (
                 usageResult && (
                   <>
@@ -1521,7 +1519,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
               className="limit-redesign__panel limit-redesign__diagnostic"
               id={`${instanceId}-reservations`}
               tabIndex={-1}
-              aria-label="Limit reservation diagnostics"
+              aria-label="Money on hold"
             >
               <h2>Money on hold</h2>
               <p style={sectionHelp}>Payments that have started but not finished.</p>
@@ -1557,7 +1555,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   </select>
                 </label>
                 <label style={fieldLabel}>
-                  Stale only
+                  Only old ones
                   <select
                     value={reservationFilters.stale}
                     onChange={(event) =>
@@ -1569,7 +1567,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     style={input}
                   >
                     <option value="">All reservations</option>
-                    <option value="true">Stale only</option>
+                    <option value="true">Only old ones</option>
                   </select>
                 </label>
                 {textFilter('Profile code', reservationFilters.limitProfileCode, (value) =>
@@ -1604,7 +1602,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                 {textFilter('Request key', reservationFilters.idempotencyKey, (value) =>
                   setReservationFilters((current) => ({ ...current, idempotencyKey: value })),
                 )}
-                {textFilter('Correlation ID', reservationFilters.correlationId, (value) =>
+                {textFilter('Reference', reservationFilters.correlationId, (value) =>
                   setReservationFilters((current) => ({ ...current, correlationId: value })),
                 )}
                 {textFilter('Reserved from (ISO-8601)', reservationFilters.reservedFrom, (value) =>
@@ -1624,12 +1622,10 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
               )}
               {reservationLoading ? (
                 <div style={loadingBox} role="status">
-                  Loading reservation diagnostics…
+                  Loading…
                 </div>
               ) : !reservationResult && !reservationError ? (
-                <div className="limit-redesign__initial">
-                  Choose filters and search to load reservation diagnostics.
-                </div>
+                <div className="limit-redesign__initial">Choose who, then press Search.</div>
               ) : (
                 reservationResult && (
                   <>
@@ -1639,7 +1635,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                         ? ` of ${reservationResult.totalPages}`
                         : ' (no results)'}
                       {reservationResult.staleThresholdMinutes !== undefined && (
-                        <> · Stale threshold {reservationResult.staleThresholdMinutes} min</>
+                        <> · Counted as old after {reservationResult.staleThresholdMinutes} min</>
                       )}
                     </div>
                     <StructuredRecordTable
@@ -1698,9 +1694,9 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
           <div className="limit-redesign__drawer-body">
             <p>Who this limit was given to, and when.</p>
             <dl>
-              <dt>Assignment ID</dt>
+              <dt>Number</dt>
               <dd>{selectedAssignment.id}</dd>
-              <dt>Subject type</dt>
+              <dt>Given to</dt>
               <dd>{selectedAssignment.subjectType}</dd>
               <dt>Subject</dt>
               <dd>
@@ -1718,7 +1714,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   ? selectedAssignment.version
                   : 'Unavailable'}
               </dd>
-              <dt>Effective from</dt>
+              <dt>Starts</dt>
               <dd>
                 {typeof selectedAssignment.effectiveFrom === 'string' &&
                 Number.isFinite(Date.parse(selectedAssignment.effectiveFrom))

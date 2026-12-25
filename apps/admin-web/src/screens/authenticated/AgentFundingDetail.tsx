@@ -89,7 +89,9 @@ export function fundingRecordConflicts(request: FundingDetailRequest): string[] 
     isText(request.approvalApprovedBy) &&
     !['APPROVED', 'CONSUMED'].includes(request.approvalStatus)
   ) {
-    conflicts.push('An approver is recorded but the approval state is not approved or consumed.');
+    conflicts.push(
+      'Someone is shown as the approver, but the request is not approved. Please check it.',
+    );
   }
   return conflicts;
 }
@@ -178,12 +180,12 @@ export function deriveVerification(
       state: 'verified',
     },
     {
-      label: 'Posted to ledger',
+      label: 'Money moved',
       value: executed
         ? `Journal ${shortPrincipal(request.journalId ?? '')}`
         : executedClaim || isText(request.journalId)
           ? 'The request and the payment record do not agree. Please check.'
-          : 'Not posted',
+          : 'Not moved',
       state: executed ? 'verified' : 'pending',
     },
   ];
@@ -299,7 +301,7 @@ export function AgentFundingDetail({
               />
               <Row label="Amount" value={formatMinor(request.amountMinor, request.currency)} />
               <Row
-                label="Minor units"
+                label="Kobo"
                 value={
                   /^\d+$/.test(request.amountMinor ?? '') && isText(request.currency)
                     ? `${request.amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} · ${request.currency}`

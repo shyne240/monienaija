@@ -381,9 +381,7 @@ const TransactionWorkspace: React.FC<
       setJournalLink(link);
     } catch (err: any) {
       if (linkRequest === journalLinkGeneration.current && request === traceGeneration.current)
-        setJournalLinkError(
-          err?.message || 'Ledger posting link is unavailable for this transaction.',
-        );
+        setJournalLinkError(err?.message || 'The payment record could not be found.');
     } finally {
       if (linkRequest === journalLinkGeneration.current) setJournalLinkLoading(false);
     }
@@ -474,7 +472,7 @@ const TransactionWorkspace: React.FC<
       if (BigInt(amountMinor) <= 0n)
         throw new Error('Transaction amount must be greater than zero.');
       if (!/^\d+$/.test(percentBpsStr.trim()) || !/^\d+$/.test(vatBpsStr.trim()))
-        throw new Error('Fee and VAT basis points must be non-negative whole numbers.');
+        throw new Error('The percentages must be whole numbers.');
 
       const max = 9223372036854775807n;
       if (
@@ -585,7 +583,7 @@ const TransactionWorkspace: React.FC<
             <div>
               <h2 style={styles.sectionTitle}>Transactions for Customer</h2>
               <p style={styles.historyCustomer}>
-                Customer ID: <code>{<RecordNumber value={initialCustomerId} />}</code>
+                Customer: <code>{<RecordNumber value={initialCustomerId} />}</code>
               </p>
             </div>
             <label style={styles.historyFilterLabel}>
@@ -816,7 +814,7 @@ const TransactionWorkspace: React.FC<
                         id="transaction-id"
                         type="text"
                         style={styles.input}
-                        placeholder="Selected record identifier · carried from activity"
+                        placeholder="Chosen from activity"
                         value={searchTxId}
                         onChange={(e) => {
                           setSearchTxId(e.target.value);
@@ -828,7 +826,7 @@ const TransactionWorkspace: React.FC<
                         disabled={txLoading}
                       />
                       <button type="submit" disabled={txLoading} style={styles.searchBtn}>
-                        {txLoading ? 'Inspecting...' : 'Inspect known transaction'}
+                        {txLoading ? 'Inspecting...' : 'Open a transaction by its number'}
                       </button>
                     </div>
                   </div>
@@ -836,7 +834,7 @@ const TransactionWorkspace: React.FC<
               </form>
               {!txDetail && (
                 <details className="mn-transactions__technical">
-                  <summary>Technical identifiers &amp; request context</summary>
+                  <summary>More details</summary>
                   <p>Nothing opened yet.</p>
                 </details>
               )}
@@ -866,7 +864,7 @@ const TransactionWorkspace: React.FC<
                       ? () => void traceTransaction(lastTrace.id, lastTrace.type)
                       : undefined
                   }
-                  retryLabel="Inspect transaction again"
+                  retryLabel="Open it again"
                 />
               ) : null}
 
@@ -930,7 +928,7 @@ const TransactionWorkspace: React.FC<
                     </div>
                     {(txType === 'DEPOSIT' || txType === 'WITHDRAWAL') && (
                       <div style={styles.traceRow}>
-                        <dt style={styles.traceLabel}>Provider outcome</dt>
+                        <dt style={styles.traceLabel}>What the bank said</dt>
                         <dd style={styles.traceValue}>
                           {txDetail.status === 'PENDING' || txDetail.status === 'PROCESSING'
                             ? 'Not yet confirmed'
@@ -984,12 +982,10 @@ const TransactionWorkspace: React.FC<
                   </dl>
 
                   <details style={styles.techDetails}>
-                    <summary style={styles.techSummary}>
-                      Technical identifiers &amp; request context
-                    </summary>
+                    <summary style={styles.techSummary}>More details</summary>
                     <div style={styles.txMetaGrid}>
                       <p style={styles.metaItem}>
-                        <strong>ID:</strong> {<RecordNumber value={txDetail.id} />}
+                        <strong>Number:</strong> {<RecordNumber value={txDetail.id} />}
                       </p>
                       <p style={styles.metaItem}>
                         <strong>Reference:</strong> {txDetail.reference || 'N/A'}
@@ -1023,7 +1019,7 @@ const TransactionWorkspace: React.FC<
                   </details>
 
                   <div style={styles.journalLinkBox} data-testid="transaction-journal-link">
-                    <p style={styles.journalLinkHead}>Ledger posting</p>
+                    <p style={styles.journalLinkHead}>Payment record</p>
                     {journalLinkLoading && (
                       <LoadingState label="Finding the payment record…" rows={1} />
                     )}
@@ -1041,7 +1037,7 @@ const TransactionWorkspace: React.FC<
                                   )
                               : undefined
                           }
-                          retryLabel="Reload ledger posting"
+                          retryLabel="Try again"
                         />
                       </div>
                     )}
@@ -1122,7 +1118,7 @@ const TransactionWorkspace: React.FC<
                         </li>
                         {journalLink?.journal && (
                           <li style={styles.traceEvent}>
-                            <strong>Posted</strong>
+                            <strong>Recorded</strong>
                             <span>
                               Payment record ·{' '}
                               <code>
@@ -1136,7 +1132,7 @@ const TransactionWorkspace: React.FC<
                         {txDetail.completedAt && (
                           <li style={styles.traceEvent}>
                             <strong>
-                              {txDetail.status === 'COMPLETED' ? 'Completed' : 'Recorded outcome'}
+                              {txDetail.status === 'COMPLETED' ? 'Completed' : 'What we recorded'}
                             </strong>
                             <span>{lagosDateTime(txDetail.completedAt)}</span>
                           </li>
@@ -1184,8 +1180,8 @@ const TransactionWorkspace: React.FC<
                     <div style={styles.failCallout} role="note" aria-label="Failure investigation">
                       <strong>Failure is not a refund instruction</strong>
                       <p>
-                        Do not submit a replacement or reverse an unrelated completed transfer.
-                        Investigate the recorded failure against the reconciliation record.
+                        Do not send it again, and do not reverse another payment. Look into why this
+                        one failed.
                       </p>
                     </div>
                   )}
@@ -1200,7 +1196,7 @@ const TransactionWorkspace: React.FC<
                           style={styles.secondaryBtn}
                           onClick={onBackToReconciliation}
                         >
-                          Back to reconciliation
+                          Back to money checks
                         </button>
                       )}
                       {onOpenCustomerActivity && initialCustomerId && (
@@ -1246,8 +1242,8 @@ const TransactionWorkspace: React.FC<
                   default)
                 </summary>
                 <p style={styles.infoText}>
-                  Calculates an NGN virtual-account scenario using the values entered below. These
-                  example inputs are not active pricing, a quote, or evidence of a charged fee.
+                  Try out amounts for a virtual account. These are only examples, not our real
+                  prices.
                 </p>
                 {!canSimulate && (
                   <div role="note" style={styles.readOnlyNotice}>
@@ -1312,7 +1308,7 @@ const TransactionWorkspace: React.FC<
 
                     <div style={styles.inputGroup}>
                       <label htmlFor="fee-percent" style={styles.label}>
-                        Variable Fee (BPS)
+                        Fee (100 = 1%)
                       </label>
                       <input
                         id="fee-percent"
@@ -1332,7 +1328,7 @@ const TransactionWorkspace: React.FC<
 
                   <div style={styles.inputGroup}>
                     <label htmlFor="fee-vat" style={styles.label}>
-                      VAT Tax Rate (BPS)
+                      VAT (100 = 1%)
                     </label>
                     <input
                       id="fee-vat"
@@ -1410,7 +1406,7 @@ const TransactionWorkspace: React.FC<
           <div className="mn-transactions__drawer-body">
             <p>From the customer’s transactions.</p>
             <dl>
-              <dt>Transaction ID</dt>
+              <dt>Transaction number</dt>
               <dd>{<RecordNumber value={selectedHistory.id} />}</dd>
               <dt>Type</dt>
               <dd>{plainWords(selectedHistory.type)}</dd>

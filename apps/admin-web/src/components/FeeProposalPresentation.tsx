@@ -52,7 +52,7 @@ export function FeeProposalPresentation({
   return children(
     match?.data,
     match?.failed
-      ? `These ${plainWords(kind)} details are unavailable with your current access, or the proposal changed. Refresh to check again.`
+      ? `These ${plainWords(kind)} details cannot be shown. Your role may not see them, or the request changed. Press Refresh.`
       : !match
         ? `Reading ${plainWords(kind)} details…`
         : undefined,

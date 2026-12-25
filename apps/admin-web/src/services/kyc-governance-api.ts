@@ -322,14 +322,12 @@ export function validKycTierPolicyProposals(value: unknown): value is KycTierPol
 export const KycTierPolicyApi = {
   versions: async (): Promise<KycTierPolicyVersion[]> => {
     const value: unknown = await ApiClient.get('/internal/kyc/tier-policies');
-    if (!validKycTierPolicyVersions(value))
-      throw new Error('Published tier-policy versions could not be verified.');
+    if (!validKycTierPolicyVersions(value)) throw new Error('The rules could not be read.');
     return value;
   },
   proposals: async (): Promise<KycTierPolicyProposal[]> => {
     const value: unknown = await ApiClient.get('/internal/kyc/tier-policies/proposals');
-    if (!validKycTierPolicyProposals(value))
-      throw new Error('Tier-policy proposals could not be verified.');
+    if (!validKycTierPolicyProposals(value)) throw new Error('The requests could not be read.');
     return value;
   },
   propose: (input: {

@@ -338,7 +338,7 @@ const RecoveryWorkspace: React.FC<{
                   setError('');
                 }}
               >
-                I reviewed recovery and audit records
+                I have checked
               </button>
             }
           />
@@ -411,14 +411,13 @@ const RecoveryWorkspace: React.FC<{
               </div>
               {loading && (
                 <p role="status" className="mn-recovery__pending">
-                  Submitting the recovery request. Do not submit the statement again while its
-                  outcome is pending.
+                  Sending. Do not press the button again.
                 </p>
               )}
             </form>
           </section>
           {error && uncertain ? (
-            <Alert tone="danger" title="Recovery outcome not confirmed">
+            <Alert tone="danger" title="We could not confirm it">
               {error}
             </Alert>
           ) : null}
@@ -442,7 +441,7 @@ const RecoveryWorkspace: React.FC<{
               aria-labelledby="recovery-result-title"
             >
               <h2 id="recovery-result-title">Access recovered</h2>
-              <p>Retain the recovery and audit references for verification.</p>
+              <p>Keep these numbers.</p>
               <StructuredKeyValueList data={result} />
               <Button
                 type="button"

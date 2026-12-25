@@ -155,7 +155,7 @@ export const AuditInspectionScreen: React.FC = () => {
     <AuditInspectionWorkspace />
   ) : (
     <DeniedState
-      title="Audit inspection unavailable"
+      title="The activity log is not available"
       description="Your role cannot see the activity log."
       requiredFunction="audit.view"
     />
@@ -220,14 +220,14 @@ const AuditInspectionWorkspace: React.FC = () => {
         // Stated separately from a transport failure on purpose: "the request worked and the answer is
         // unreadable" and "the request did not work" send the operator to different places.
         setError(
-          'The audit response could not be verified against this request, so no records are shown. This is a read failure, not a search that found nothing.',
+          'The answer could not be read, so nothing is shown. This does not mean nothing was found.',
         );
         return;
       }
       setPage(next);
     } catch (loadError) {
       if (listSequence.current !== sequence) return;
-      setError(describeHttpError(loadError, 'Audit records could not be loaded.'));
+      setError(describeHttpError(loadError, 'The activity log could not be loaded.'));
     } finally {
       if (listSequence.current === sequence) setLoading(false);
     }
@@ -255,7 +255,7 @@ const AuditInspectionWorkspace: React.FC = () => {
         !Array.isArray(next.relatedEvents)
       ) {
         setDetailError(
-          'The audit detail did not match the selected record, so it was not displayed. Open the record again to retry.',
+          'These details do not match what you opened, so they are not shown. Open it again.',
         );
         return;
       }
@@ -263,7 +263,7 @@ const AuditInspectionWorkspace: React.FC = () => {
     } catch (detailFailure) {
       if (detailSequence.current !== sequence) return;
       setDetail(null);
-      setDetailError(describeHttpError(detailFailure, 'This audit record could not be inspected.'));
+      setDetailError(describeHttpError(detailFailure, 'This could not be opened.'));
     } finally {
       if (detailSequence.current === sequence) setDetailLoading(false);
     }
@@ -272,7 +272,7 @@ const AuditInspectionWorkspace: React.FC = () => {
   const nameOf = (id: string) => page?.data.find((row) => row.actor === id)?.actorName;
 
   return (
-    <section className="a4-ops" aria-label="Operational audit inspection">
+    <section className="a4-ops" aria-label="Activity log">
       <PageHeader
         breadcrumb={['Settings', 'Activity log']}
         title="Activity log"
@@ -372,7 +372,7 @@ const AuditInspectionWorkspace: React.FC = () => {
         <details className="mn-more a4-ops__more">
           <summary>More filters</summary>
           <div className="a4-ops__filters">
-            <Field label="Who (system ID)" htmlFor="a4-audit-actor">
+            <Field label="Who" htmlFor="a4-audit-actor">
               <input
                 id="a4-audit-actor"
                 value={filters.actor}
@@ -396,7 +396,7 @@ const AuditInspectionWorkspace: React.FC = () => {
                 }
               />
             </Field>
-            <Field label="Record ID" htmlFor="a4-audit-entity-id">
+            <Field label="Record number" htmlFor="a4-audit-entity-id">
               <input
                 id="a4-audit-entity-id"
                 value={filters.entityId}
@@ -404,7 +404,7 @@ const AuditInspectionWorkspace: React.FC = () => {
                 onChange={(event) => setFilters({ ...filters, entityId: event.target.value })}
               />
             </Field>
-            <Field label="Request ID" htmlFor="a4-audit-correlation-id">
+            <Field label="Request number" htmlFor="a4-audit-correlation-id">
               <input
                 id="a4-audit-correlation-id"
                 value={filters.correlationId}
@@ -425,7 +425,7 @@ const AuditInspectionWorkspace: React.FC = () => {
                 ))}
               </select>
             </Field>
-            <Field label="Institution (system ID)" htmlFor="a4-audit-institution">
+            <Field label="Institution" htmlFor="a4-audit-institution">
               <input
                 id="a4-audit-institution"
                 value={filters.institutionId}
@@ -441,7 +441,7 @@ const AuditInspectionWorkspace: React.FC = () => {
 
       {loading ? (
         <div data-testid="a4-audit-loading">
-          <LoadingState label="Loading audit records…" rows={3} />
+          <LoadingState label="Loading…" rows={3} />
         </div>
       ) : page ? (
         <section
@@ -494,15 +494,15 @@ const AuditInspectionWorkspace: React.FC = () => {
         </p>
       )}
 
-      {detailLoading ? <LoadingState label="Loading audit record detail…" rows={2} /> : null}
+      {detailLoading ? <LoadingState label="Loading details…" rows={2} /> : null}
       {detailError ? (
-        <ErrorState title="Audit detail unavailable" description={detailError} />
+        <ErrorState title="Details could not be loaded" description={detailError} />
       ) : null}
 
       {detail ? (
         <section
           className="a4-ops__detail"
-          aria-label="Audit record detail"
+          aria-label="Details"
           data-testid="a4-audit-detail"
           data-event-id={detail.event.id}
         >

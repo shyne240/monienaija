@@ -74,7 +74,7 @@ const ScopeChip: React.FC<{ scope: PlatformFundsScope }> = ({ scope }) => (
 
 const BlockerList: React.FC<{ blockers: PlatformFundsBlocker[] }> = ({ blockers }) => (
   <div className="mn-platform-funds__blockers" role="alert">
-    <strong>Sign-off is blocked — the mapping must be resolved first.</strong>
+    <strong>You cannot sign this off until every account is set up.</strong>
     {blockers.map((blocker, index) => (
       <div className="mn-platform-funds__blocker-item" key={`${blocker.code}-${index}`}>
         <div>
@@ -130,7 +130,7 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
               <thead>
                 <tr>
                   <th>Account</th>
-                  <th>Ledger balance</th>
+                  <th>Balance in our records</th>
                   <th className="num">Contribution</th>
                   <th className="num">Lines</th>
                 </tr>
@@ -168,7 +168,7 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
       <table className="mn-platform-funds__table">
         <thead>
           <tr>
-            <th>Ledger bucket</th>
+            <th>Account</th>
             <th className="num">Accounts</th>
             <th className="num">Contribution to expected bank</th>
           </tr>
@@ -232,7 +232,7 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
           </tr>
           <tr>
             <td>
-              <strong>Ledger expected balance (settlement account)</strong>
+              <strong>What our records say (settlement account)</strong>
               <div style={{ fontSize: 11, opacity: 0.75 }}>
                 {plainWords(breakdown.settlementAccount.code)} · debits{' '}
                 {breakdown.settlementAccount.debitMinor} − credits{' '}
@@ -260,13 +260,13 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
       <div style={{ fontSize: 11, marginTop: 10, opacity: 0.85, lineHeight: 1.5 }}>
         <div>
           Payment records counted, up to the date: {breakdown.journalEvidence.journalsConsidered} ·
-          lines: {breakdown.journalEvidence.linesConsidered} · latest posted:{' '}
+          lines: {breakdown.journalEvidence.linesConsidered} · last payment:{' '}
           {breakdown.journalEvidence.maxPostedAt
             ? fmtUtc(breakdown.journalEvidence.maxPostedAt)
             : '—'}
         </div>
         <div>
-          Ledger conservation (Σ debits = Σ credits):{' '}
+          Money in = money out:{' '}
           <strong>
             {breakdown.journalEvidence.conserved
               ? `YES (${breakdown.journalEvidence.totalDebitsMinor} in)`
@@ -503,8 +503,7 @@ export const PlatformFundsScreen: React.FC<{
     setPreview(null);
     try {
       const ledgerCutoff = new Date(createForm.ledgerCutoff);
-      if (Number.isNaN(ledgerCutoff.getTime()))
-        throw new Error('Ledger cutoff is not a valid date');
+      if (Number.isNaN(ledgerCutoff.getTime())) throw new Error('That date is not correct');
       const response = await PlatformFundsApi.preview({
         settlementAccountId: createForm.settlementAccountId,
         ledgerCutoff: ledgerCutoff.toISOString(),
@@ -523,8 +522,7 @@ export const PlatformFundsScreen: React.FC<{
     try {
       const ledgerCutoff = new Date(createForm.ledgerCutoff);
       const bankCutoff = new Date(createForm.bankCutoff);
-      if (Number.isNaN(ledgerCutoff.getTime()))
-        throw new Error('Ledger cutoff is not a valid date');
+      if (Number.isNaN(ledgerCutoff.getTime())) throw new Error('That date is not correct');
       if (Number.isNaN(bankCutoff.getTime())) throw new Error('Bank cutoff is not a valid date');
       const response = await PlatformFundsApi.create({
         settlementAccountId: createForm.settlementAccountId,
@@ -625,8 +623,7 @@ export const PlatformFundsScreen: React.FC<{
       () => {
         const ledgerCutoff = new Date(editLedgerCutoff);
         const bankCutoff = new Date(editBankCutoff);
-        if (Number.isNaN(ledgerCutoff.getTime()))
-          throw new Error('Ledger cutoff is not a valid date');
+        if (Number.isNaN(ledgerCutoff.getTime())) throw new Error('That date is not correct');
         if (Number.isNaN(bankCutoff.getTime())) throw new Error('Bank cutoff is not a valid date');
         return PlatformFundsApi.update(detail.id, {
           ledgerCutoff: ledgerCutoff.toISOString(),
@@ -859,7 +856,7 @@ export const PlatformFundsScreen: React.FC<{
       </div>
 
       <div className="mn-platform-funds__form-row">
-        <label htmlFor="pf-ledger-cutoff">Ledger reporting cutoff</label>
+        <label htmlFor="pf-ledger-cutoff">Up to this date and time</label>
         <input
           id="pf-ledger-cutoff"
           type="datetime-local"
@@ -901,7 +898,7 @@ export const PlatformFundsScreen: React.FC<{
       </div>
 
       <div className="mn-platform-funds__form-row">
-        <label htmlFor="pf-bank-balance">Verified bank balance (minor units)</label>
+        <label htmlFor="pf-bank-balance">Bank balance (kobo)</label>
         <input
           id="pf-bank-balance"
           className="mn-platform-funds__input"
@@ -917,7 +914,7 @@ export const PlatformFundsScreen: React.FC<{
             ? `${bankBalancePreview} · `
             : MINOR_UNITS.test(createForm.bankBalanceMinor.trim())
               ? ''
-              : 'Enter a signed integer in minor units. '}
+              : 'Type a whole number in kobo.'}
           {bankBalanceValid
             ? 'Integer accepted.'
             : 'Signed integer string, e.g. 245000000 or -5000.'}
@@ -931,7 +928,7 @@ export const PlatformFundsScreen: React.FC<{
           disabled={!createForm.settlementAccountId || previewBusy}
           onClick={() => void runPreview()}
         >
-          {previewBusy ? 'Computing ledger evidence…' : 'Preview ledger evidence'}
+          {previewBusy ? 'Working it out…' : 'Show what our records say'}
         </button>
         <button
           type="button"
@@ -961,7 +958,7 @@ export const PlatformFundsScreen: React.FC<{
           <div className="mn-platform-funds__tile-label">Preview — nothing has been saved</div>
           <div className="mn-platform-funds__tiles" style={{ marginTop: 8 }}>
             <MoneyTile
-              label="Expected (ledger)"
+              label="Should be"
               value={preview.settlementAccount.expectedMinor}
               currency={preview.currency}
               sub={`As of ${fmtUtc(preview.ledgerCutoff)} · ${preview.accountingUnit}`}
@@ -1039,7 +1036,7 @@ export const PlatformFundsScreen: React.FC<{
 
       <div className="mn-platform-funds__tiles">
         <MoneyTile
-          label="Expected (ledger)"
+          label="Should be"
           value={detail.expectedMinor}
           currency={detail.currency}
           sub={
@@ -1055,8 +1052,8 @@ export const PlatformFundsScreen: React.FC<{
           currency={detail.currency}
           sub={
             <>
-              Statement {detail.statementReference} · cutoff {fmtUtc(detail.bankCutoff)} · verified
-              independently (no bank API)
+              Statement {detail.statementReference} · cutoff {fmtUtc(detail.bankCutoff)} · typed by
+              staff, not read from the bank
             </>
           }
         />
@@ -1084,9 +1081,9 @@ export const PlatformFundsScreen: React.FC<{
 
       <h3 style={{ fontSize: 14, margin: '16px 0 4px' }}>Timing items (recorded by Finance)</h3>
       <p style={{ fontSize: 12, marginTop: 0, opacity: 0.85 }}>
-        Positive amounts explain why the bank holds MORE than the ledger expects (deposits in
-        transit). Negative amounts explain why it holds LESS (charges not yet posted). The remaining
-        unexplained difference stays visible above and is never netted away silently.
+        Use a plus amount when the bank has MORE than our records (money on its way in). Use a minus
+        amount when it has LESS (charges we have not recorded). Whatever is left unexplained stays
+        on show.
       </p>
       {detail.timingItems.length === 0 ? (
         <p style={{ fontSize: 13, opacity: 0.8 }}>No timing items recorded.</p>
@@ -1157,9 +1154,9 @@ export const PlatformFundsScreen: React.FC<{
             />
             <input
               className="mn-platform-funds__input"
-              placeholder="Amount (minor units, signed)"
+              placeholder="Amount (kobo, plus or minus)"
               value={timingAmount}
-              aria-label="Timing item amount in minor units"
+              aria-label="Amount in kobo"
               inputMode="numeric"
               onChange={(event) => setTimingAmount(event.target.value)}
             />
@@ -1201,7 +1198,7 @@ export const PlatformFundsScreen: React.FC<{
             }}
           >
             <div className="mn-platform-funds__form-row" style={{ marginBottom: 0 }}>
-              <label htmlFor="pf-edit-ledger">Ledger reporting cutoff</label>
+              <label htmlFor="pf-edit-ledger">Up to this date and time</label>
               <input
                 id="pf-edit-ledger"
                 type="datetime-local"
@@ -1230,7 +1227,7 @@ export const PlatformFundsScreen: React.FC<{
               />
             </div>
             <div className="mn-platform-funds__form-row" style={{ marginBottom: 0 }}>
-              <label htmlFor="pf-edit-balance">Verified bank balance (minor units)</label>
+              <label htmlFor="pf-edit-balance">Bank balance (kobo)</label>
               <input
                 id="pf-edit-balance"
                 className="mn-platform-funds__input"
@@ -1272,7 +1269,7 @@ export const PlatformFundsScreen: React.FC<{
             <dd style={{ margin: 0 }}>{fmtUtc(detail.bankCutoff)}</dd>
           </div>
           <div>
-            <dt className="mn-platform-funds__tile-label">Ledger cutoff</dt>
+            <dt className="mn-platform-funds__tile-label">Up to</dt>
             <dd style={{ margin: 0 }}>{fmtUtc(detail.ledgerCutoff)}</dd>
           </div>
           <div>
@@ -1397,7 +1394,7 @@ export const PlatformFundsScreen: React.FC<{
             <div style={{ marginTop: 6 }}>Decision note: {detail.decisionReason}</div>
           ) : null}
           <div style={{ fontSize: 11, opacity: 0.8, marginTop: 6 }}>
-            The decided comparison and its evidence snapshots are immutable.
+            This has been decided and cannot be changed.
           </div>
         </div>
       ) : null}
@@ -1485,7 +1482,7 @@ export const PlatformFundsScreen: React.FC<{
         description="Compare the money our books say we hold with the money that is really in the bank."
       />
       <WorkspaceFilterTabs
-        label="Platform funds & settlement reconciliation"
+        label="Bank balance check"
         value={workspaceTab}
         options={[
           { value: 'cutoff', label: 'Compare balances' },

@@ -163,12 +163,12 @@ export function hasHumanReadableReference(reference: string): boolean {
 
 const INVESTIGATION_LABELS: Record<string, string> = {
   principalType: 'For',
-  partyId: 'Party ID',
-  walletId: 'Wallet ID',
+  partyId: 'Person or business',
+  walletId: 'Wallet',
   providerReference: 'Provider reference',
   providerState: 'Provider state',
-  externalOperationId: 'External operation ID',
-  totalDebitMinor: 'Customer debit (minor units)',
+  externalOperationId: 'Bank transfer number',
+  totalDebitMinor: 'Taken from the customer (kobo)',
 };
 
 /**
@@ -186,17 +186,17 @@ export function walletToBankTechnicalRows(row: {
   investigation?: Record<string, string | null> | null;
 }): Array<{ label: string; value: string }> {
   const rows: Array<{ label: string; value: string }> = [
-    { label: 'Business transaction ID', value: row.id },
+    { label: 'Transaction number', value: row.id },
     { label: 'Status', value: row.status },
   ];
   if (row.reference) rows.push({ label: 'Reference as published', value: row.reference });
   if (row.amountMinor != null) {
-    rows.push({ label: 'Transfer amount (minor units)', value: row.amountMinor });
+    rows.push({ label: 'Transfer amount (kobo)', value: row.amountMinor });
   }
   // An absent fee and a zero fee read differently on purpose: `0` is a recorded price, `Not
   // recorded` is the absence of one.
-  rows.push({ label: 'Service fee (minor units)', value: row.feeMinor ?? 'Not recorded' });
-  rows.push({ label: 'Tax (minor units)', value: row.vatMinor ?? 'Not recorded' });
+  rows.push({ label: 'Fee (kobo)', value: row.feeMinor ?? 'Not recorded' });
+  rows.push({ label: 'VAT (kobo)', value: row.vatMinor ?? 'Not recorded' });
   rows.push({ label: 'Institution', value: row.institutionId || 'Platform' });
   for (const [key, value] of Object.entries(row.investigation ?? {})) {
     if (value == null || value === '') continue;

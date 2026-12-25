@@ -198,7 +198,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
         }
         if (loadQueue) {
           const rows = await loadQueue();
-          if (!Array.isArray(rows)) throw new Error('Invalid funding inbox response.');
+          if (!Array.isArray(rows)) throw new Error('The requests could not be read.');
           const safeRows = rows;
           const filtered = safeRows.filter((row) => {
             if (query.status && row.status !== query.status) return false;
@@ -250,7 +250,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
           !Number.isFinite(res.total) ||
           res.total < 0
         )
-          throw new Error('Invalid funding inbox response.');
+          throw new Error('The requests could not be read.');
         const rows = res.items;
         setItems(rows);
         setTotal(res.total);

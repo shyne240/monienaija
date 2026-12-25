@@ -118,7 +118,7 @@ function statusOf(error: unknown): number | undefined {
 
 function errorMessage(error: unknown, action: string): string {
   if (error instanceof Error && error.name === 'NetworkError') {
-    return 'The Proof of Address API could not be reached. Check connectivity and retry.';
+    return 'We could not connect. Check the internet and try again.';
   }
   const status = statusOf(error);
   if (status === 401) return 'You have been signed out. Sign in again.';
@@ -139,8 +139,7 @@ function errorMessage(error: unknown, action: string): string {
   if (status === 400) {
     return 'The request was rejected. Check the selected address, metadata, and that the file is a valid PDF, JPEG, or PNG.';
   }
-  if (status === 0)
-    return 'The Proof of Address API could not be reached. Check connectivity and retry.';
+  if (status === 0) return 'We could not connect. Check the internet and try again.';
   return `${plainWords(action)} could not be completed. Retry after refreshing the customer records.`;
 }
 
@@ -148,7 +147,7 @@ function mutationErrorMessage(error: unknown, action: string): string {
   const status = statusOf(error);
   if (status !== undefined && [400, 401, 403, 404, 409, 413].includes(status))
     return errorMessage(error, action);
-  return `${plainWords(action)} outcome could not be confirmed. Refresh the document records and check before retrying.`;
+  return `We could not confirm ${plainWords(action)}. Refresh and check before you try again.`;
 }
 
 function formatBytes(value: number | string | null | undefined): string {
@@ -620,7 +619,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
         );
         if (!active) return;
         if (!validProofOfAddressCapabilities(nextCapabilities))
-          throw new Error('Invalid Proof of Address capability response.');
+          throw new Error('Proof of address could not be read.');
         setCapabilities(nextCapabilities);
 
         const addressRequest = canViewAddress
@@ -660,7 +659,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
             setAddressError(
               'error' in addressResult
                 ? errorMessage(addressResult.error, 'Loading residential addresses')
-                : 'Residential addresses are unavailable: invalid response.',
+                : 'The addresses could not be read.',
             );
           }
         };
@@ -706,7 +705,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
           setDocumentError(
             'error' in documentResult
               ? errorMessage(documentResult.error, 'Loading document records')
-              : 'Document records are unavailable: invalid response.',
+              : 'The papers could not be read.',
           );
         }
 
@@ -798,7 +797,8 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
         `${apiPath(customerId)}?page=${page}&limit=${PAGE_SIZE}`,
       );
       if (currentCustomerId.current !== customerId || generation !== listGeneration.current) return;
-      if (!isDocumentPage(result, customerId, page)) throw new Error('Invalid document page');
+      if (!isDocumentPage(result, customerId, page))
+        throw new Error('The papers could not be read');
       setLifecycleReviews((current) => ({
         ...current,
         ...Object.fromEntries(
@@ -921,7 +921,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
           setUploadReviewRead(false);
           setUploadReviewed(false);
           setActionError(
-            'Upload outcome could not be confirmed. Refresh and inspect document records and history before retrying the same request.',
+            'We could not confirm the upload. Refresh and check before you try again.',
           );
         } else setActionError(mutationErrorMessage(error, 'Upload'));
       }
@@ -1009,7 +1009,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
       )
         return;
       if (!isHistoryPage(result, documentId, page))
-        throw new Error('Invalid document history page');
+        throw new Error('The history could not be read');
       setHistoryByDocument((current) => {
         const previous = current[documentId];
         const items = append ? [...(previous?.items ?? []), ...result.items] : result.items;
@@ -1170,7 +1170,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
       setNotice(
         action === 'withdraw'
           ? 'The document was withdrawn. Content access is disabled and the reason is recorded in history.'
-          : 'The withdrawn document was archived. Archival retains the audit record and does not delete the customer record.',
+          : 'Put away. It is kept for the record. Nothing was deleted.',
       );
       refresh();
     } catch (error) {
@@ -1180,7 +1180,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
           setLifecycleReviews((current) => ({ ...current, [document.id]: false }));
         setLifecycleError(
           status === 409
-            ? 'The document action conflicted. Refresh and inspect its status and history before another action.'
+            ? 'Someone changed this first. Refresh and check.'
             : mutationErrorMessage(error, action === 'withdraw' ? 'Withdrawal' : 'Archive'),
         );
       }
@@ -1524,9 +1524,8 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                           {pendingUpload.documentDate || 'not provided'}.
                         </p>
                         <p>
-                          The earlier upload may exist. Refresh and inspect the records and history,
-                          including other pages. A page refresh does not prove that no upload
-                          exists. Retry uses the same file, metadata and request key.
+                          The first upload may have worked. Refresh and check every page before you
+                          try again.
                         </p>
                         <button
                           type="button"
@@ -1586,7 +1585,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                                 setConfirmAbandonUpload(false);
                                 setActionError(null);
                                 setNotice(
-                                  'The earlier upload may already exist. Inspect records and history before submitting a new upload.',
+                                  'The first upload may have worked. Check before you upload again.',
                                 );
                               }}
                             >
@@ -1625,10 +1624,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                   <p className="cm-empty-state">Loading document records…</p>
                 )}
                 {listLoaded && documents.length === 0 && (
-                  <p className="cm-empty-state">
-                    No Proof of Address records are stored for this customer. This is a records
-                    query, not a verification or eligibility result.
-                  </p>
+                  <p className="cm-empty-state">This customer has no proof of address yet.</p>
                 )}
                 {listLoaded && documents.length > 0 && (
                   <div className="cm-poa-filter-panel">
@@ -1832,8 +1828,8 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                         </div>
                         {Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id) && (
                           <div role="status" className="cm-policy-notice cm-policy-notice-warning">
-                            The previous document action was not confirmed or conflicted. Refresh
-                            and inspect this record and its history before another action.{' '}
+                            We could not confirm the last step. Refresh and check before you try
+                            again.{' '}
                             <button
                               type="button"
                               disabled={
@@ -1992,9 +1988,8 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
               <span className="cm-status">Not set up</span>
             </div>
             <p className="cm-supporting-text">
-              Physical verification is independent from documentary Proof of Address review.
-              Assignment, visit method/date, findings, report reference, outcome, independent
-              reviewer, and history will be recorded separately when the role matrix is approved.
+              Visiting the address is separate from checking papers. It will be added when the roles
+              for it are approved.
             </p>
             <dl className="cm-detail-grid cm-physical-address-preview">
               <div>
@@ -2006,15 +2001,14 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                 <dd>Not recorded</dd>
               </div>
               <div>
-                <dt>Independent outcome</dt>
+                <dt>Separate result</dt>
                 <dd>No decision</dd>
               </div>
             </dl>
             <div className="cm-poa-no-approval" role="note">
-              <strong>No inferred approval</strong>A clean malware scan or uploaded file is not
-              documentary approval or a completed visit. No visit assignment, findings submission,
-              verification, rejection, or approval action is enabled. The proposed workflow requires
-              an authenticated officer and a separate reviewer.
+              <strong>No inferred approval</strong>A paper that has been uploaded is not yet
+              approved. Visiting an address needs an officer and a second person, and is not
+              available yet.
             </div>
           </section>
         </aside>
@@ -2135,7 +2129,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
             <p>
               {pendingLifecycle.action === 'withdraw'
                 ? 'Withdrawal disables preview and download and records your reason. It does not change documentary approval, physical verification, Tier 3, or wallet status.'
-                : 'Archival is available only after withdrawal. It preserves the audit record and does not delete the customer or document history.'}
+                : 'You can put a paper away only after it is withdrawn. Nothing is deleted.'}
             </p>
             <label className="cm-poa-reason-label" htmlFor="cm-poa-lifecycle-reason">
               Reason (required)

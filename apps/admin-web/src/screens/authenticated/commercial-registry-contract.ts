@@ -75,7 +75,7 @@ export const FILTERS: Readonly<Record<string, readonly Filter[]>> = {
   ],
   '/internal/limit-assignments': [
     profile,
-    { key: 'subjectType', label: 'Subject type', options: SUBJECTS },
+    { key: 'subjectType', label: 'Given to', options: SUBJECTS },
     {
       key: 'subjectId',
       label: 'Who it is for',

@@ -55,7 +55,7 @@ export const PeriodControls: React.FC<PeriodControlsProps> = ({
           onChange={(e) => onToChange(e.target.value)}
           aria-label="To date"
         />
-        <span style={styles.toLabel}>Inclusive UTC days</span>
+        <span style={styles.toLabel}>Whole days, UTC</span>
       </>
     )}
     {showCompare && (

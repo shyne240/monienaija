@@ -13,7 +13,7 @@ const words = (value: unknown) => (typeof value === 'string' ? value : '');
 const money = plainNaira;
 const has = (value: unknown) => value !== undefined && value !== null && value !== '';
 
-const LIMITS: Record<string, string> = {
+export const LIMIT_WORDS: Record<string, string> = {
   MAX_AMOUNT_PER_TX: 'Most in one transfer',
   MIN_AMOUNT_PER_TX: 'Smallest transfer',
   DAILY_AMOUNT: 'Most in one day',
@@ -25,6 +25,7 @@ const LIMITS: Record<string, string> = {
   MONTHLY_COUNT: 'Transfers in one month',
   YEARLY_COUNT: 'Transfers in one year',
   MAX_BALANCE: 'Most a wallet can hold',
+  WALLET_BALANCE_MAX: 'Most a wallet can hold',
 };
 const TITLES: Record<string, string> = {
   ROLE_DEFINITION_CREATE: 'New staff role',
@@ -108,7 +109,7 @@ export function approvalWords(
     };
   }
   if (/^LIMIT_RULE_(CREATE|UPDATE)$/.test(item.actionType)) {
-    const name = LIMITS[words(details.dimension)] ?? 'Limit';
+    const name = LIMIT_WORDS[words(details.dimension)] ?? 'Limit';
     const value = has(details.limitValueMinor)
       ? money(details.limitValueMinor)
       : has(details.limitValueCount)

@@ -84,9 +84,7 @@ export function AgentFundingReviewStep({
     ...(direction !== 'FUND' && direction !== 'DEFUND'
       ? ['The direction is neither FUND nor DEFUND, so no defund instruction is assumed.']
       : []),
-    ...(!amountPairConsistent
-      ? ['The naira amount and minor units do not agree, so the amount cannot be attested.']
-      : []),
+    ...(!amountPairConsistent ? ['The amounts do not agree. Please check.'] : []),
     ...(reason.trim().length === 0 ? ['No business reason is recorded for this instruction.'] : []),
     ...(!Number.isSafeInteger(approvalTtlSeconds) || approvalTtlSeconds <= 0
       ? ['The approval window could not be verified.']
@@ -109,9 +107,9 @@ export function AgentFundingReviewStep({
     ],
     ['Amount', amountPairConsistent ? `₦${amountNaira}` : 'Not verified'],
     [
-      'Amount sent to the API',
+      'Exact amount',
       amountMinorValid
-        ? `${amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} minor units (kobo) · NGN`
+        ? `${amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} kobo · NGN`
         : 'Not verified',
     ],
     ['Agent float after posting', 'Not shown — see note'],
@@ -252,7 +250,7 @@ export function AgentFundingReviewStep({
       <div className="mn-frev__timeline" aria-label="Objects created by this submission">
         <div>
           <strong>1 Funding request</strong>
-          <span>Reference allocated on submit · immutable afterwards</span>
+          <span>You get a number when you send it</span>
         </div>
         <div>
           <strong>2 Approval</strong>

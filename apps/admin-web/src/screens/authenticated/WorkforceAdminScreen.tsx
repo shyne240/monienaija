@@ -277,7 +277,7 @@ const WorkforceWorkspace: React.FC<{
         return;
       }
       setCreateRes(
-        `Support user ${result.username} created (ID ${result.supportUserId}). One-time temporary password: ${result.temporaryPassword}. Expires: ${result.passwordExpiresAt}. Deliver this credential out-of-band.`,
+        `Support staff ${result.username} added (number ${result.supportUserId}). Temporary password, shown once: ${result.temporaryPassword}. It stops working on ${result.passwordExpiresAt}. Give it to them privately.`,
       );
       if (canSuspendSupportUser) setDisableUserId(result.supportUserId);
       setCreateUsername('');
@@ -314,7 +314,7 @@ const WorkforceWorkspace: React.FC<{
       return;
     }
     if (!isSingleTokenInput(disableUserId)) {
-      setDisableErr('Support user ID must be a single value without spaces.');
+      setDisableErr('The staff name cannot have spaces.');
       return;
     }
     if (/[\u0000-\u001f\u007f]/.test(disableReason)) {
@@ -522,7 +522,7 @@ const WorkforceWorkspace: React.FC<{
               </div>
             </div>
             {createUsername.trim() && !createRes ? (
-              <UnsavedState description="SUPPORT provisioning details entered but not yet submitted." />
+              <UnsavedState description="You typed a new support staff member but have not saved it." />
             ) : null}
             <form onSubmit={handleCreate} className="workforce-redesign__form">
               <label>

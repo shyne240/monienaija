@@ -404,7 +404,7 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
         <p>Missing items: {status.issues.map((issue) => issue.code).join(', ') || 'none'}</p>
         <p>Blocked: {status.restrictionActive ? 'yes' : 'no'}</p>
         <p>Other active restrictions: {status.otherActiveRestrictions.join(', ') || 'none'}</p>
-        <p>Evaluated at: {status.evaluatedAt}</p>
+        <p>Checked at: {status.evaluatedAt}</p>
       </details>
     </article>
   );

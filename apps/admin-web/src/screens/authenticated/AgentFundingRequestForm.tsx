@@ -162,7 +162,7 @@ export function AgentFundingRequestForm({
     ['Reference', agentReference ?? '—'],
     ['Direction', direction === 'FUND' || direction === 'DEFUND' ? direction : 'Not verified'],
     ['Amount', amountMinor && !amountZero ? minorToNaira(amountMinor) : '—'],
-    ['Minor units', amountMinor && !amountZero ? amountMinor : '—'],
+    ['Kobo', amountMinor && !amountZero ? amountMinor : '—'],
     ['Currency', 'NGN'],
     ['Fee', 'Not estimated here'],
     ['Commission', 'Not estimated here'],
@@ -253,8 +253,8 @@ export function AgentFundingRequestForm({
                   : amountZero
                     ? 'Enter an amount greater than zero. Nothing is submitted for a zero amount.'
                     : amountMinor
-                      ? `Sent as ${amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} minor units. The request never carries a float.`
-                      : 'Entered in naira; sent as minor units. The request never carries a float.'}
+                      ? `${amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} kobo.`
+                      : 'Type the amount in naira.'}
               </span>
             </label>
 
@@ -325,7 +325,7 @@ export function AgentFundingRequestForm({
                   disabled={disabled}
                 />
                 <span className="mn-freq__amount-note">
-                  Stored on the request and searchable later. Nothing is inferred from it.
+                  Kept with the request so you can find it later.
                 </span>
               </label>
               <div className="mn-freq__field">

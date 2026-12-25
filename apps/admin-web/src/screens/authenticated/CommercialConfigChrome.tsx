@@ -38,7 +38,7 @@ export function CommercialStageStrip({
   return (
     <>
       {currentIndex < 0 ? <p role="note">Workflow stage could not be verified.</p> : null}
-      <ol className="mn-cfg__stages" aria-label="Commercial change workflow stage">
+      <ol className="mn-cfg__stages" aria-label="Steps">
         {STAGE_ORDER.map((stage, index) => {
           const done = index < currentIndex;
           const active = index === currentIndex;
@@ -149,7 +149,7 @@ export function CommercialRuleFacts({
       {conversionNote ? (
         <aside className="mn-cfg__aside">
           <section className="mn-cfg__aside-card">
-            <h3 className="mn-cfg__aside-title">Exact API conversion</h3>
+            <h3 className="mn-cfg__aside-title">Exact amounts</h3>
             {conversionNote}
           </section>
         </aside>

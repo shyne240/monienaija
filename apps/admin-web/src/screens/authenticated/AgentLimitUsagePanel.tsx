@@ -53,7 +53,7 @@ const toPage = (value: any, page: number): Page<any> => {
 const minor = (value: unknown): string => {
   if (value === null || value === undefined || value === '') return 'Not reported';
   const n = Number(value);
-  return Number.isFinite(n) ? `${n.toLocaleString('en-NG')} minor units` : 'Not reported';
+  return Number.isFinite(n) ? `${n.toLocaleString('en-NG')} kobo` : 'Not reported';
 };
 
 const text = (value: unknown): string =>
@@ -135,8 +135,7 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
       <p style={eyebrow}>LIMITS USED</p>
       <h3 style={heading}>Usage and reservations</h3>
       <p style={muted}>
-        Recorded usage and reserved amounts for this Agent. These are diagnostics, not a remaining
-        balance. No release action is offered here.
+        What this agent has used, and what is on hold. It is not what they have left.
       </p>
 
       <h4 style={subheading}>Recorded usage</h4>
@@ -169,7 +168,7 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
                 <tr>
                   <th>Profile</th>
                   <th>Product</th>
-                  <th>Dimension</th>
+                  <th>Limit</th>
                   <th>Window</th>
                   <th>Used</th>
                   <th>Reserved</th>
@@ -234,7 +233,7 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
                   <th>Window</th>
                   <th>Amount</th>
                   <th>Reserved at</th>
-                  <th>Diagnostic</th>
+                  <th>Check</th>
                 </tr>
               </thead>
               <tbody>
@@ -250,9 +249,8 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
                     <td>
                       {row.stale === true ? (
                         <span role="note" data-testid="agent-reservation-stale">
-                          Stale candidate: RESERVED for longer than {staleThreshold ?? 'the'}{' '}
-                          minutes. Diagnostic only; age alone is not proof that the reservation is
-                          orphaned. No action is taken here.
+                          This may be stuck: on hold for longer than {staleThreshold ?? 'the'}{' '}
+                          minutes. That alone does not prove a problem.
                         </span>
                       ) : (
                         'Not flagged'
@@ -282,7 +280,7 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
             void loadReservations(reservationPage);
           }}
         >
-          Refresh diagnostics
+          Refresh
         </button>
       </div>
     </section>

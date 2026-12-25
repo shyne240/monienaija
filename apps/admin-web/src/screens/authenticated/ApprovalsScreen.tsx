@@ -227,7 +227,7 @@ const ApprovalsWorkspace: React.FC<{
     setSuccess(null);
     setReceiptId('');
     if (!approvalId.trim()) {
-      setError('Approval ID is required');
+      setError('Choose a request');
       return;
     }
     setPendingDecision({ action, id: approvalId.trim(), comment: comment.trim() });
@@ -291,8 +291,8 @@ const ApprovalsWorkspace: React.FC<{
         setUnconfirmedActions((current) => ({ ...current, [id]: action }));
         setError(
           response?.reason
-            ? `Decision not confirmed: ${response.reason}. Check the approval and audit trail before retrying.`
-            : 'Decision outcome not confirmed. Check the approval and audit trail before retrying.',
+            ? `We could not confirm your decision: ${response.reason}. Check before you try again.`
+            : 'We could not confirm your decision. Check before you try again.',
         );
         return;
       }
@@ -309,7 +309,7 @@ const ApprovalsWorkspace: React.FC<{
         setUnconfirmedIds((current) => ({ ...current, [id]: true }));
         setUnconfirmedActions((current) => ({ ...current, [id]: action }));
         setError(
-          `Decision outcome not confirmed. Check the approval and audit trail before retrying. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm your decision. Check before you try again. ${err?.message || 'Service unavailable.'}`,
         );
       }
     } finally {
@@ -508,9 +508,9 @@ const ApprovalsWorkspace: React.FC<{
             tabIndex={-1}
             aria-label="Decide on a request"
           >
-            <h2>Decide by request ID</h2>
+            <h2>Find a request by its number</h2>
             <p className="approvals-redesign__intro">
-              Only needed when support gives you an ID. Everything else is in the list above.
+              Only needed when support gives you a number. Everything else is in the list above.
             </p>
             {!canWrite && <p role="note">You can only look here. You cannot decide.</p>}
             {fundingReview && <p role="alert">An agent money request needs checking first.</p>}
@@ -522,7 +522,7 @@ const ApprovalsWorkspace: React.FC<{
             {Object.keys(unconfirmedIds).length > 0 && !unconfirmedIds[approvalId.trim()] && (
               <div className="approvals-redesign__boundary" role="note">
                 <strong>Unconfirmed decisions remain in this workspace.</strong>
-                <span>Return to an ID to review its outcome:</span>
+                <span>Check what happened to request:</span>
                 {Object.keys(unconfirmedIds).map((id) => (
                   <button type="button" key={id} onClick={() => setApprovalId(id)}>
                     {<RecordNumber value={id} />}
@@ -532,7 +532,7 @@ const ApprovalsWorkspace: React.FC<{
             )}
             {unconfirmedIds[approvalId.trim()] && (
               <div className="approvals-redesign__boundary" role="status">
-                <strong>Decision outcome unconfirmed — re-check the record</strong>
+                <strong>We could not confirm your decision. Check it again</strong>
                 <span>
                   Your decision may have been saved. Open the request again to check before you
                   decide again.
@@ -585,7 +585,7 @@ const ApprovalsWorkspace: React.FC<{
                     setError('');
                   }}
                 >
-                  I reviewed the approval and audit trail
+                  I have checked
                 </button>
               </div>
             )}
@@ -604,13 +604,13 @@ const ApprovalsWorkspace: React.FC<{
                 <form onSubmit={handleApproveSubmit} style={styles.form}>
                   <div style={styles.inputGroup}>
                     <label htmlFor="checker-approval-id" style={styles.label}>
-                      Request ID
+                      Request number
                     </label>
                     <input
                       id="checker-approval-id"
                       type="text"
                       style={styles.input}
-                      placeholder="Paste the ID"
+                      placeholder="Paste the number"
                       value={approvalId}
                       onChange={(e) => setApprovalId(e.target.value)}
                       disabled={isLoading || Boolean(pendingDecision)}
@@ -689,7 +689,7 @@ const ApprovalsWorkspace: React.FC<{
             <p id="checker-review-description">Check that this is the request you mean.</p>
             <dl>
               <div>
-                <dt>Request ID</dt>
+                <dt>Request number</dt>
                 <dd>
                   <code>{<RecordNumber value={pendingDecision.id} />}</code>
                 </dd>

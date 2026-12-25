@@ -36,7 +36,7 @@ function AgentCard() {
       !value.byStatus ||
       new Set(value.byStatus.map((row) => row.status)).size !== value.byStatus.length
     )
-      throw new Error('Invalid agent summary');
+      throw new Error('The agent numbers could not be read');
     return value.byStatus.find((row) => row.status === 'ACTIVE')?.count ?? 0;
   }, []);
   return (
@@ -71,7 +71,7 @@ function CustomerCard() {
       value.hasPreviousPage !== false ||
       value.hasNextPage !== value.total > 1
     )
-      throw new Error('Invalid customer count');
+      throw new Error('The customer numbers could not be read');
     return value.total;
   }, []);
   return (

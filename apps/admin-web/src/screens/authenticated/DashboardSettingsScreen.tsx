@@ -249,7 +249,7 @@ const DashboardSettingsWorkspace: React.FC<{
     ) {
       setFeedbackByRole((prev) => ({
         ...prev,
-        [roleKey]: { kind: 'error', message: 'Choose a template first.' },
+        [roleKey]: { kind: 'error', message: 'Choose a dashboard first.' },
       }));
       return;
     }
@@ -388,7 +388,7 @@ const DashboardSettingsWorkspace: React.FC<{
         id="dashboard-template-catalogue"
         tabIndex={-1}
         className="mn-dashboard-settings__panel"
-        aria-label="Dashboard templates"
+        aria-label="Dashboards"
       >
         <h2 style={styles.sectionHeader}>Dashboards you can choose from ({templates.length})</h2>
         <div className="mn-dashboard-settings__filter">
@@ -480,7 +480,7 @@ const DashboardSettingsWorkspace: React.FC<{
                   if (
                     uncertainRoles[role] &&
                     !window.confirm(
-                      `Acknowledge independent ${plainWords(role)} assignment and audit review and discard this local draft? The action may have occurred.`,
+                      `Have you checked ${plainWords(role)}? This clears what you typed. It may already have been saved.`,
                     )
                   )
                     return;
@@ -547,7 +547,7 @@ const DashboardSettingsWorkspace: React.FC<{
                           <td style={styles.td}>
                             <select
                               style={styles.select}
-                              aria-label={`Dashboard template for ${plainWords(a.roleKey)}`}
+                              aria-label={`Dashboard for ${plainWords(a.roleKey)}`}
                               disabled={
                                 savingRole !== null ||
                                 confirmRole !== null ||

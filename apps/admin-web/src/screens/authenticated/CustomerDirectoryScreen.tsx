@@ -259,7 +259,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               (kycStatus && customer.kycStatus !== kycStatus),
           )
         )
-          throw new Error('Invalid or mismatched customer directory response');
+          throw new Error('The customers could not be read');
         if (active) {
           setDirectory(response);
           setAppliedQuery(queryString);
@@ -328,7 +328,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
       );
       if (version !== requestVersion.current) return;
       if (!isDirectoryCustomer(customer) || customer.id !== customerId)
-        throw new Error('Mismatched customer');
+        throw new Error('This is not the same customer');
       setSelectedCustomer(customer);
     } catch (loadError) {
       if (version !== requestVersion.current) return;
@@ -642,7 +642,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
           <ScrollRegion
             className="mn-dir-scroll-hint"
             label="Customer records table"
-            hint="Scroll horizontally to view every column and the row actions."
+            hint="Scroll sideways to see everything."
           >
             <table className="mn-dir-table" aria-busy={isLoading}>
               <caption className="mn-visually-hidden">

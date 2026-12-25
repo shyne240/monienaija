@@ -592,7 +592,7 @@ const LedgerWorkspace: React.FC<{
       setAccounts(list);
     } catch (err: any) {
       if (request === generations.current.accounts)
-        setError(err?.message || 'Failed to fetch ledger accounts.');
+        setError(err?.message || 'The accounts could not be loaded.');
     } finally {
       if (request === generations.current.accounts) setIsLoading(false);
     }
@@ -721,19 +721,19 @@ const LedgerWorkspace: React.FC<{
       Boolean(reversalApprovalId.trim())
     ) {
       if (Boolean(reversalReason.trim()) || Boolean(reversalApprovalId.trim()))
-        setRecordSearchError('Clear the local reversal details before searching ledger records.');
+        setRecordSearchError('Clear what you typed about the reversal first.');
       return;
     }
     if (recordFrom && recordTo && recordFrom > recordTo) {
-      setRecordSearchValidation(['Posted from must be on or before posted to.']);
+      setRecordSearchValidation(['The start date must not be after the end date.']);
       return;
     }
     setRecordSearchValidation([]);
     const request = ++generations.current.recordSearch;
     setAppliedRecordSearch([
       recordReference.trim() ? `Reference: ${recordReference.trim()}` : 'Reference: any',
-      recordFrom ? `Posted from: ${recordFrom}` : 'Posted from: any',
-      recordTo ? `Posted to: ${recordTo}` : 'Posted to: any',
+      recordFrom ? `From: ${recordFrom}` : 'From: any',
+      recordTo ? `To: ${recordTo}` : 'To: any',
     ]);
     setRecordSearchLoading(true);
     setRecordSearchError('');
@@ -750,7 +750,7 @@ const LedgerWorkspace: React.FC<{
       setRecordResults(response);
     } catch (err: any) {
       if (request === generations.current.recordSearch)
-        setRecordSearchError(err?.message || 'Ledger record search failed.');
+        setRecordSearchError(err?.message || 'The search did not work.');
     } finally {
       if (request === generations.current.recordSearch) setRecordSearchLoading(false);
     }
@@ -949,7 +949,7 @@ const LedgerWorkspace: React.FC<{
         setReversalReason('');
         void refreshContext(journalId);
       } else {
-        throw new Error('Unauthorized operational action.');
+        throw new Error('Your role cannot do this.');
       }
     } catch (err: any) {
       if (generation === generations.current.reversal) {
@@ -1050,11 +1050,11 @@ const LedgerWorkspace: React.FC<{
 
       <section
         className="mn-ledger__panel"
-        aria-label="Ledger record search"
+        aria-label="Search accounting records"
         data-testid="ledger-record-search"
         style={styles.recordSearchPanel}
       >
-        <p className="mn-ledger__eyebrow">LEDGER RECORD SEARCH</p>
+        <p className="mn-ledger__eyebrow">SEARCH</p>
         <h2 style={styles.sectionTitle}>Find an entry</h2>
         <p className="mn-ledger__hint">
           Type the MN reference from the transaction, or leave it empty to see the latest entries.
@@ -1136,13 +1136,13 @@ const LedgerWorkspace: React.FC<{
         {recordSearchValidation.length > 0 && (
           <ValidationState
             issues={recordSearchValidation.map((message) => ({
-              field: 'Posted date range',
+              field: 'Dates',
               message,
               fieldId: 'ledger-record-from',
             }))}
           />
         )}
-        {recordSearchLoading && <LoadingState label="Searching ledger records…" rows={3} />}
+        {recordSearchLoading && <LoadingState label="Searching…" rows={3} />}
         {recordSearchError && (
           <div data-testid="ledger-record-error">
             <ErrorState
@@ -1172,12 +1172,7 @@ const LedgerWorkspace: React.FC<{
                 />
               </div>
             ) : (
-              <div
-                style={styles.linesTableWrapper}
-                role="region"
-                aria-label="Ledger record search results"
-                tabIndex={0}
-              >
+              <div style={styles.linesTableWrapper} role="region" aria-label="Results" tabIndex={0}>
                 <table style={styles.table}>
                   <thead>
                     <tr style={styles.thRow}>
@@ -1325,7 +1320,7 @@ const LedgerWorkspace: React.FC<{
                       {reversalRecord.kind === 'executed' &&
                       reversalRecord.compensatingJournalId ? (
                         <>
-                          <span className="mn-ledger__recorded-pill">Posted</span>
+                          <span className="mn-ledger__recorded-pill">Recorded</span>
                         </>
                       ) : (
                         <span className="mn-ledger__recorded-note">After approval</span>
@@ -1702,7 +1697,7 @@ const LedgerWorkspace: React.FC<{
           </label>
 
           {isLoading ? (
-            <LoadingState label="Fetching ledger accounts..." rows={3} />
+            <LoadingState label="Loading accounts..." rows={3} />
           ) : error ? null : accounts.length === 0 ? (
             <EmptyState title="No accounts yet" description="Accounts are created automatically." />
           ) : matchingAccounts.length === 0 ? (
@@ -1712,7 +1707,7 @@ const LedgerWorkspace: React.FC<{
               <p className="mn-ledger__count">
                 {matchingAccounts.length} of {accounts.length} accounts
               </p>
-              <ScrollRegion label="Ledger accounts">
+              <ScrollRegion label="Accounts">
                 <table className="mn-ledger__accounts">
                   <thead>
                     <tr>
@@ -1755,7 +1750,7 @@ const LedgerWorkspace: React.FC<{
       </div>
       {selectedAccount && (
         <WorkspaceDrawer
-          label="Ledger account details"
+          label="Account details"
           className="mn-ledger__drawer"
           onDismiss={() => setSelectedAccount(null)}
         >

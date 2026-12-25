@@ -145,6 +145,6 @@ export function capabilitiesFromScopes(scopes: readonly string[]): RoleCapabilit
       label: 'Agent funding — approve',
       held: hasAny('privileged:approve') && hasAny('agent.fund', 'agent.defund'),
     },
-    { label: 'Approve your own proposals', held: false },
+    { label: 'Approve your own requests', held: false },
   ];
 }

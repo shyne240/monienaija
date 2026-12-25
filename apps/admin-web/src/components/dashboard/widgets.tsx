@@ -56,7 +56,7 @@ function periodParams(
   maxDays?: number,
 ): Record<string, string | undefined> {
   if (period !== 'custom') return { period };
-  if (!from || !to) throw new Error('Choose both dates for the custom UTC range.');
+  if (!from || !to) throw new Error('Choose both dates.');
   const start = new Date(`${from}T00:00:00.000Z`),
     end = new Date(`${to}T23:59:59.999Z`);
   if (
@@ -64,9 +64,9 @@ function periodParams(
     !Number.isFinite(end.getTime()) ||
     start.getTime() > end.getTime()
   )
-    throw new Error('Choose a valid custom UTC range with the start on or before the end.');
+    throw new Error('Choose correct dates. The start must not be after the end.');
   if (maxDays && end.getTime() - start.getTime() >= maxDays * 86400000)
-    throw new Error(`Choose a range of at most ${maxDays} UTC days.`);
+    throw new Error(`Choose at most ${maxDays} days.`);
   return { period, from: start.toISOString(), to: end.toISOString() };
 }
 
@@ -115,7 +115,7 @@ export const TransactionSummaryWidget: React.FC<{ actions?: React.ReactNode }> =
       `${DASH}/widgets/transaction-summary${buildQuery({ ...params, compare: compare ? 'true' : undefined })}`,
     );
     if (!isTransactionSummary(result, period, compare))
-      throw new Error('Invalid transaction summary response.');
+      throw new Error('The transaction numbers could not be read.');
     return result as TransactionSummaryResponse;
   }, [period, from, to, compare]);
 
@@ -236,7 +236,8 @@ export const TransactionTrendWidget: React.FC<{ actions?: React.ReactNode }> = (
     const result: unknown = await ApiClient.get(
       `${DASH}/widgets/transaction-trend${buildQuery(params)}`,
     );
-    if (!isTransactionTrend(result, period)) throw new Error('Invalid transaction trend response.');
+    if (!isTransactionTrend(result, period))
+      throw new Error('The daily numbers could not be read.');
     return result as TransactionTrendResponse;
   }, [period, from, to]);
 
@@ -368,7 +369,7 @@ const TRANSACTION_NAMES: Record<string, string> = {
 export const RecentTransactionsWidget: React.FC<{ actions?: React.ReactNode }> = ({ actions }) => {
   const { data, loading, error } = useWidgetData<RecentTransactionRow[]>(async () => {
     const value: unknown = await ApiClient.get(`${DASH}/widgets/recent-transactions`);
-    if (!isRecentTransactions(value)) throw new Error('Invalid recent transactions response.');
+    if (!isRecentTransactions(value)) throw new Error('The latest transactions could not be read.');
     return value as RecentTransactionRow[];
   }, []);
   const rows = (data ?? []).slice(0, 5);
@@ -426,7 +427,7 @@ interface LedgerSummaryRow {
 export const LedgerSummaryWidget: React.FC<{ actions?: React.ReactNode }> = ({ actions }) => {
   const { data, loading, error } = useWidgetData<LedgerSummaryRow[]>(async () => {
     const value: unknown = await ApiClient.get(`${DASH}/widgets/ledger-summary`);
-    if (!isLedgerSummary(value)) throw new Error('Invalid ledger summary response.');
+    if (!isLedgerSummary(value)) throw new Error('The account totals could not be read.');
     return value as LedgerSummaryRow[];
   }, []);
   const rows = data ?? [];
@@ -474,12 +475,12 @@ export const ReconciliationStatusWidget: React.FC<{ actions?: React.ReactNode }>
   const { data, loading, error } = useWidgetData<ReconciliationWidgetData>(async () => {
     const response: unknown = await ApiClient.get(`${DASH}/widgets/reconciliation-status`);
     if (!isReconciliationWidgetData(response))
-      throw new Error('Invalid reconciliation widget response.');
+      throw new Error('The money checks could not be read.');
     return response;
   }, []);
   return (
     <WidgetCard
-      title="Reconciliation Status"
+      title="Money checks"
       description="Whether the books add up."
       loading={loading}
       error={error}
@@ -569,7 +570,7 @@ export const StatusCountWidget: React.FC<{
   const { data, loading, error } = useWidgetData<StatusCountData>(async () => {
     const response: unknown = await ApiClient.get(`${DASH}/widgets/${widgetKey}`);
     if (!isStatusCountData(response, widgetKey))
-      throw new Error('Invalid status summary response.');
+      throw new Error('The status numbers could not be read.');
     return response;
   }, [widgetKey]);
 
@@ -642,7 +643,7 @@ export const AuditTrailWidget: React.FC<{
 }> = ({ onOpenSearch, onOpenRecord, actions }) => {
   const { data, loading, error } = useWidgetData<AuditWidgetRow[]>(async () => {
     const value: unknown = await ApiClient.get(`${DASH}/widgets/audit-trail`);
-    if (!isAuditEntries(value)) throw new Error('Invalid audit activity response.');
+    if (!isAuditEntries(value)) throw new Error('The recent activity could not be read.');
     return value as AuditWidgetRow[];
   }, []);
   return (
@@ -657,7 +658,7 @@ export const AuditTrailWidget: React.FC<{
         <>
           {actions}
           <WidgetDrilldownButton
-            label="Search audit events →"
+            label="See all activity →"
             onOpen={onOpenSearch}
             testId="audit-widget-search"
           />
@@ -665,7 +666,7 @@ export const AuditTrailWidget: React.FC<{
       }
     >
       {data && data.length > 0 && (
-        <ScrollRegion label="Recent audit activity" hint="Scroll horizontally to view all columns.">
+        <ScrollRegion label="Recent activity" hint="Scroll horizontally to view all columns.">
           <table style={{ ...styles.table, minWidth: 720 }}>
             <thead>
               <tr>
@@ -731,7 +732,7 @@ export const GenericDirectWidget: React.FC<{
   const { data, loading, error } = useWidgetData<DirectWidgetData>(async () => {
     const value: unknown = await ApiClient.get(DIRECT_ENDPOINTS[widgetKey]);
     const parsed = parseDirectWidget(value, widgetKey);
-    if (!parsed) throw new Error('Invalid dashboard source response.');
+    if (!parsed) throw new Error('This could not be read.');
     return parsed;
   }, [widgetKey]);
   const metrics = data?.metrics ? Object.entries(data.metrics) : [];
@@ -857,7 +858,7 @@ export const IdentitySessionWidget: React.FC = () => {
             Audience: <strong>{principal.audience}</strong>
           </li>
           <li style={styles.listItem}>
-            Assurance level: <strong>{plainWords(principal.assuranceLevel)}</strong>
+            Signed in with: <strong>{plainWords(principal.assuranceLevel)}</strong>
           </li>
           {principal.readOnlyPrincipal ? (
             <li style={styles.listItem}>

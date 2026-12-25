@@ -222,8 +222,7 @@ export function AgentFundingEligibilitySelector({
       <div className="mn-fund__intro">
         <h2 className="mn-fund__title">Who are you funding?</h2>
         <p className="mn-fund__lede">
-          Search by business name or Agent reference. The identifier stays behind the screen — you
-          choose the business, and the platform carries the identifier into the request.
+          Search by business name or agent code, then choose the business.
         </p>
       </div>
 

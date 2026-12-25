@@ -210,8 +210,7 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
                     <span className="cm-secondary-line">Reason: {item.statusReason}</span>
                   )}
                   <span className="cm-secondary-line">
-                    Effective from{' '}
-                    {item.effectiveFrom ? lagosDateTime(item.effectiveFrom) : 'not recorded'}
+                    Starts {item.effectiveFrom ? lagosDateTime(item.effectiveFrom) : 'not recorded'}
                   </span>
                 </td>
                 <td>

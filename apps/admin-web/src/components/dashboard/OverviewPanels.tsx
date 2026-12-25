@@ -15,7 +15,8 @@ const DASH = '/internal/a2/workforce/dashboard/widgets';
 export function TransactionStatus() {
   const { data, loading, error } = useWidgetData<TransactionSummaryResponse>(async () => {
     const value: unknown = await ApiClient.get(`${DASH}/transaction-summary?period=7d`);
-    if (!isTransactionSummary(value, '7d', false)) throw new Error('Invalid transaction summary');
+    if (!isTransactionSummary(value, '7d', false))
+      throw new Error('The transaction numbers could not be read');
     return value as TransactionSummaryResponse;
   }, []);
   const rows = data
@@ -70,7 +71,7 @@ export function TransactionStatus() {
 export function ReconciliationNotice({ onOpen }: { onOpen?: () => void }) {
   const { data, loading, error } = useWidgetData<ReconciliationWidgetData>(async () => {
     const value: unknown = await ApiClient.get(`${DASH}/reconciliation-status`);
-    if (!isReconciliationWidgetData(value)) throw new Error('Invalid reconciliation response');
+    if (!isReconciliationWidgetData(value)) throw new Error('The money checks could not be read');
     return value;
   }, []);
   const warning =
@@ -81,7 +82,7 @@ export function ReconciliationNotice({ onOpen }: { onOpen?: () => void }) {
   return (
     <section
       className={`one-reconciliation-notice${warning || error ? ' one-reconciliation-notice--warning' : ''}`}
-      aria-label="Reconciliation overview"
+      aria-label="Money checks"
     >
       <div>
         <strong>
@@ -128,7 +129,7 @@ export function RecentActivity({ onOpen }: { onOpen?: () => void }) {
       // Falls through to the dashboard's own source.
     }
     const value: unknown = await ApiClient.get(`${DASH}/audit-trail`);
-    if (!isAuditEntries(value)) throw new Error('Invalid activity response');
+    if (!isAuditEntries(value)) throw new Error('The recent activity could not be read');
     return value as Activity[];
   }, []);
   return (

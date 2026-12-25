@@ -10,12 +10,12 @@ const lagosOffset = new Intl.DateTimeFormat('en-GB', {
 
 function offsetAt(ms: number, zone: FeeTimeZone): number {
   if (zone === 'UTC') return 0;
-  if (zone !== 'Africa/Lagos') throw new RangeError('Choose Africa/Lagos or UTC.');
+  if (zone !== 'Africa/Lagos') throw new RangeError('Choose Lagos time or UTC.');
   const label = lagosOffset.formatToParts(ms).find((part) => part.type === 'timeZoneName')?.value;
   if (label === 'GMT') return 0;
   // ICU's English longOffset, including seconds for historical offsets.
   const parts = /^GMT([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(label ?? '');
-  if (!parts) throw new Error('Cannot determine the Africa/Lagos offset; use UTC.');
+  if (!parts) throw new Error('The Lagos time could not be worked out. Use UTC.');
   const seconds = Number(parts[2]) * 3600 + Number(parts[3]) * 60 + Number(parts[4] ?? 0);
   return seconds * (parts[1] === '-' ? -1000 : 1000);
 }
@@ -56,8 +56,7 @@ export function feeWallTimeToInstant(input: string, entryZone: FeeTimeZone): str
   const matches = [...offsets]
     .map((offset) => asUtc - offset)
     .filter((ms) => ms + offsetAt(ms, entryZone) === asUtc);
-  if (matches.length !== 1)
-    throw new Error('This Lagos time is missing or ambiguous; enter it in UTC.');
+  if (matches.length !== 1) throw new Error('This time is not clear. Type it in UTC.');
   return fourDigitYearIso(matches[0]);
 }
 
@@ -69,7 +68,7 @@ export function instantToFeeWallTime(
   const text = instant?.trim();
   if (!text) return '';
   const parts = /^(.+?)(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(text);
-  if (!parts) throw new Error('A stored schedule must include Z or an explicit UTC offset.');
+  if (!parts) throw new Error('The saved date could not be read.');
   const ms = Date.parse(fullClock(parts[1]) + parts[2]);
   const wall = fourDigitYearIso(ms + offsetAt(ms, displayZone)).slice(0, -1);
   // Shorten whole minutes for the input, but never discard non-zero seconds or milliseconds.

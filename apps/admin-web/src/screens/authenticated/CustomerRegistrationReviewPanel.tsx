@@ -418,7 +418,7 @@ export function blockNextAction(
     // card must not suggest that reloading is what lifts the block.
     return 'Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself.';
   }
-  return 'Next action: none available on this screen. Resolve the unmet requirement named below with the team that owns it; reloading this page only re-reads the result.';
+  return 'Nothing to do here. The team that looks after what is missing below has to fix it.';
 }
 
 function nextActionFor(
@@ -530,7 +530,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
               : activation.state === 'READY_TO_ACTIVATE'
                 ? 'What to do: open the Overview tab above and choose Activate.'
                 : activation.state === 'BLOCKED'
-                  ? `Next action: resolve ${activation.outstanding.length === 1 ? 'the outstanding requirement' : `${activation.outstanding.length} outstanding requirements`} below.`
+                  ? `What to do: fix ${activation.outstanding.length === 1 ? 'the outstanding requirement' : `${activation.outstanding.length} outstanding requirements`} below.`
                   : 'Next action: restore the unavailable evidence reads, then reload this page to re-read the result.'}
           </p>
         </div>
@@ -593,7 +593,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                 </dd>
               </div>
               <div>
-                <dt>Evaluated at</dt>
+                <dt>Checked at</dt>
                 <dd>{review.evaluatedAt}</dd>
               </div>
             </dl>
@@ -741,8 +741,8 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           two can never disagree. &quot;Cannot be determined&quot; means the platform could not read
           the evidence — it is neither a pass nor a rejection. Two items are deliberately not
           counted here and are listed where they belong instead:{' '}
-          <em>Account activated by MonieNaija</em> is about the account, and{' '}
-          <em>Wallet provisioned</em> is the customer&apos;s own step, reported below.
+          <em>Account activated by MonieNaija</em> is about the account, and <em>Wallet made</em> is
+          the customer&apos;s own step, reported below.
         </p>
         <ul className="cm-regreview__requirements" data-testid="b02-staff-requirements">
           {staffItems.map((requirement) => (
@@ -819,7 +819,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
         <section aria-labelledby="cm-regreview-blockers-title" className="cm-regreview__section">
           <div className="cm-regreview__section-heading">
             <div>
-              <p className="cm-regreview__eyebrow">MUST BE RESOLVED</p>
+              <p className="cm-regreview__eyebrow">MUST BE FIXED</p>
               <h3 id="cm-regreview-blockers-title">Blockers</h3>
             </div>
           </div>
@@ -849,7 +849,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
         <div className="cm-regreview__section-heading">
           <div>
             <p className="cm-regreview__eyebrow">FEES AND LIMITS</p>
-            <h3 id="cm-regreview-effective-title">Effective fees and limits</h3>
+            <h3 id="cm-regreview-effective-title">Fees and limits in use</h3>
           </div>
         </div>
         {!review.effectiveConfiguration ? (
@@ -871,14 +871,14 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                       ? `Ambiguous (${(product.fee.ambiguousRuleIds ?? []).join(', ')})`
                       : product.fee.status === 'ZERO'
                         ? `Explicit zero fee (rule ${shortReference(product.fee.ruleId) || '—'})`
-                        : `Resolved (rule ${shortReference(product.fee.ruleId) || '—'}, v${product.fee.ruleVersion ?? '—'}, priority ${product.fee.priority ?? '—'})`}
+                        : `Set (version ${product.fee.ruleVersion ?? '—'})`}
                   {product.fee.quote
-                    ? ` · Quote on ${formatMinor(product.fee.quote.amountMinor, product.currency)}: fee ${formatMinor(product.fee.quote.feeMinor, product.currency)}, VAT ${formatMinor(product.fee.quote.vatMinor, product.currency)}, total ${formatMinor(product.fee.quote.totalMinor, product.currency)}`
+                    ? `· On ${formatMinor(product.fee.quote.amountMinor, product.currency)}: fee ${formatMinor(product.fee.quote.feeMinor, product.currency)}, VAT ${formatMinor(product.fee.quote.vatMinor, product.currency)}, total ${formatMinor(product.fee.quote.totalMinor, product.currency)}`
                     : ''}
                 </p>
                 <table
                   className="cm-table"
-                  aria-label={`Effective limits for ${plainWords(product.productCode)}`}
+                  aria-label={`Limits for ${plainWords(product.productCode)}`}
                 >
                   <thead>
                     <tr>
@@ -919,7 +919,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
 
       <p className="cm-regreview__footer">
         {activation.state === 'ACTIVE'
-          ? 'Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface.'
+          ? 'Our part is done. The customer makes their own password and wallet in the app.'
           : mustFix.length > 0
             ? `${mustFix.length} thing(s) could not be checked. Do not open the account until they are clear.`
             : activation.state === 'READY_TO_ACTIVATE'
@@ -927,7 +927,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
               : activation.state === 'UNCONFIRMED'
                 ? 'We could not check everything. That is not a yes or a no.'
                 : 'Requirements remain outstanding; the account cannot be activated yet.'}{' '}
-        Evaluated {review.evaluatedAt}.
+        Checked {review.evaluatedAt}.
       </p>
     </article>
   );

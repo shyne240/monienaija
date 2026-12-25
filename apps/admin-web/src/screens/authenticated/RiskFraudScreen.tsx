@@ -280,7 +280,7 @@ const FraudWorkspace: React.FC<
         created.caseNumber !== normalizedNum ||
         created.category !== 'FRAUD'
       ) {
-        throw new Error('Fraud case creation response was invalid.');
+        throw new Error('We could not confirm the new fraud case.');
       }
       setCreateMsg(`Opened fraud case ${created.caseNumber}.`);
       setNewFraudCaseNumber('');
@@ -620,12 +620,12 @@ const FraudWorkspace: React.FC<
                 }}
               >
                 <option value="ALL">All statuses</option>
-                <option value="ACTIVE">Active (Unresolved)</option>
+                <option value="ACTIVE">Active (not finished)</option>
                 <option value="ESCALATED">Escalated</option>
                 <option value="OPEN">Open</option>
                 <option value="UNDER_REVIEW">Under review</option>
                 <option value="PENDING_CUSTOMER">Pending customer</option>
-                <option value="RESOLVED">Resolved</option>
+                <option value="RESOLVED">Finished</option>
                 <option value="CLOSED">Closed</option>
               </select>
             </label>

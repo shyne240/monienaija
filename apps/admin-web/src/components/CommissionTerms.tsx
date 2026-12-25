@@ -9,28 +9,27 @@ import { minorToNairaInput, integerInput, bpsToPercentInput } from '../utils/fee
 
 export const CommissionBoundary = () => (
   <p role="note">
-    <strong>This changes a setting. It does not move money.</strong> A saved rule sets calculation
-    terms. A preview estimates an allocation for example inputs. An earned commission needs
-    transaction evidence; settlement needs a separate payment record. This workflow proves neither.
+    <strong>This changes a setting. It does not move money.</strong> This only sets the rule. An
+    agent earns commission when a payment is made, and it is paid separately.
   </p>
 );
 export function commissionAmount(value: unknown, currency: unknown) {
-  if (value == null || value === '') return 'Not supplied';
+  if (value == null || value === '') return 'Not set';
   try {
     const raw = integerInput(typeof value === 'number' ? value : String(value));
     return currency === 'NGN'
       ? `₦${minorToNairaInput(raw)}`
-      : `${raw} minor units${currency ? ' · ' + String(currency) : ''}`;
+      : `${raw} kobo${currency ? ' · ' + String(currency) : ''}`;
   } catch {
-    return 'Invalid amount';
+    return 'Amount is not correct';
   }
 }
 export function commissionRate(v: unknown) {
-  if (v == null || v === '') return 'Not supplied';
+  if (v == null || v === '') return 'Not set';
   try {
     return `${bpsToPercentInput(typeof v === 'number' ? v : String(v))}%`;
   } catch {
-    return 'Invalid rate';
+    return 'Percentage is not correct';
   }
 }
 export function CommissionTerms({
@@ -46,7 +45,7 @@ export function CommissionTerms({
   const n: CommissionNames =
     rawNames && typeof rawNames === 'object' && !Array.isArray(rawNames) ? rawNames : {};
   const textValue = (value: unknown) =>
-    typeof value === 'string' && value.trim() ? value : 'Invalid value';
+    typeof value === 'string' && value.trim() ? value : 'Not correct';
   const rows: [string, React.ReactNode][] = [];
   const add = (k: string, label: string, display: React.ReactNode) => {
     if (terms[k] != null) rows.push([label, display]);
@@ -75,9 +74,9 @@ export function CommissionTerms({
       'Tier bands',
       <ol>
         {terms.tiers.map((tier: unknown, i) => {
-          if (!tier || typeof tier !== 'object') return <li key={i}>Invalid tier</li>;
+          if (!tier || typeof tier !== 'object') return <li key={i}>Not correct</li>;
           const t = tier as Record<string, unknown>;
-          if (t.bps == null && t.flatMinor == null) return <li key={i}>Invalid tier</li>;
+          if (t.bps == null && t.flatMinor == null) return <li key={i}>Not correct</li>;
           return (
             <li key={i}>
               Up to{' '}
@@ -96,12 +95,12 @@ export function CommissionTerms({
       ? String(terms.priority)
       : typeof terms.priority === 'string' && /^\d+$/.test(terms.priority)
         ? terms.priority
-        : 'Invalid priority',
+        : 'Not correct',
   );
   add(
     'isActive',
     'Active',
-    typeof terms.isActive === 'boolean' ? (terms.isActive ? 'Yes' : 'No') : 'Not supplied',
+    typeof terms.isActive === 'boolean' ? (terms.isActive ? 'Yes' : 'No') : 'Not set',
   );
   return (
     <section className="fee-terms" aria-label="Commission terms">
@@ -117,28 +116,28 @@ export function CommissionTerms({
         <dl className="fee-window">
           {(!partial || !!terms.effectiveFrom) && (
             <div>
-              <dt>Effective from · inclusive</dt>
+              <dt>Starts</dt>
               <dd>
                 {typeof terms.effectiveFrom === 'string' && terms.effectiveFrom ? (
                   <FeeClocks instant={terms.effectiveFrom} />
                 ) : terms.effectiveFrom == null ? (
-                  'Not supplied'
+                  'Not set'
                 ) : (
-                  'Invalid schedule — check the stored value'
+                  'The dates are not correct'
                 )}
               </dd>
             </div>
           )}
           {(!partial || !!terms.effectiveTo) && (
             <div>
-              <dt>Effective until · exclusive</dt>
+              <dt>Ends</dt>
               <dd>
                 {typeof terms.effectiveTo === 'string' && terms.effectiveTo ? (
                   <FeeClocks instant={terms.effectiveTo} />
                 ) : terms.effectiveTo == null ? (
                   'Open-ended'
                 ) : (
-                  'Invalid schedule — check the stored value'
+                  'The dates are not correct'
                 )}
               </dd>
             </div>
@@ -165,7 +164,7 @@ export function CommissionTerms({
       Number.isFinite(Date.parse(terms.effectiveFrom)) &&
       Number.isFinite(Date.parse(terms.effectiveTo)) &&
       Date.parse(terms.effectiveTo) <= Date.parse(terms.effectiveFrom) ? (
-        <p role="note">Effective window is invalid: effective until is not after effective from.</p>
+        <p role="note">The end date is not after the start date.</p>
       ) : null}
     </section>
   );

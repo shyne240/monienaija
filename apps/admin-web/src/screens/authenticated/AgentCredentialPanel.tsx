@@ -156,9 +156,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
         !result.deliveryNotice.trim()
       ) {
         setReviewRequired(true);
-        setError(
-          'Credential response could not be confirmed. The result may be uncertain; check the Agent access state before retrying.',
-        );
+        setError('We could not confirm it. Check the agent before you try again.');
         return;
       }
       setCredential(result);
@@ -166,21 +164,17 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
       setMessage(
         reissue
           ? 'Done. The old password no longer works and the agent has been signed out.'
-          : 'Initial temporary credential issued.',
+          : 'Temporary password made.',
       );
     } catch (requestError) {
       if (!valid()) return;
       const status = statusOf(requestError);
       if (status === 400 || status === 403 || status === 404 || status === 409) {
         if (status === 409) setReviewRequired(true);
-        setError(
-          `Credential request was rejected (HTTP ${status}). Check the Agent status and existing credential before choosing an action.`,
-        );
+        setError(`This was refused (code ${status}). Check the agent’s status first.`);
       } else {
         setReviewRequired(true);
-        setError(
-          'Credential request outcome may be uncertain. Check the Agent access state before retrying.',
-        );
+        setError('We could not confirm it. Check the agent before you try again.');
       }
     } finally {
       if (valid()) {
@@ -265,8 +259,8 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
       </p>
       {agentStatus !== 'ACTIVE' ? (
         <UnavailableState
-          title="Credential issuance is unavailable for this Agent"
-          description="Credential issuance is available only for an ACTIVE Agent."
+          title="This agent cannot have a password yet"
+          description="Only an active agent can have a password."
         />
       ) : (
         <div className="mn-agent-workspace__actions">
@@ -276,11 +270,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
             disabled={anyBusy || reviewRequired || initialIssued}
             onClick={() => void issue(false)}
           >
-            {busy
-              ? 'Working…'
-              : initialIssued
-                ? 'Initial credential issued'
-                : 'Issue initial credential'}
+            {busy ? 'Working…' : initialIssued ? 'Password made' : 'Make a password'}
           </button>
           <button
             type="button"
@@ -320,7 +310,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
                 setError('');
               }}
             >
-              I reviewed Agent access and audit history
+              I have checked
             </button>
           }
         />
@@ -331,7 +321,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
         </div>
       )}
       {error && !reviewRequired && (
-        <ErrorState title="Credential action could not be completed" description={error} />
+        <ErrorState title="That could not be done" description={error} />
       )}
       {message && (
         <div style={styles.success} role="status">
@@ -339,7 +329,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
         </div>
       )}
       {credential && credential.agentId === agentId && (
-        <div style={styles.secretCard} aria-label="One-time temporary credential">
+        <div style={styles.secretCard} aria-label="Temporary password (shown once)">
           <div>
             <strong>One-time temporary password</strong> (Agent{' '}
             <code>{<RecordNumber value={credential.agentId} />}</code>)
@@ -348,9 +338,8 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
             {credential.temporaryPassword}
           </code>
           <div>
-            <strong>Credential ID:</strong>{' '}
-            <code>{<RecordNumber value={credential.credentialId} />}</code> ·{' '}
-            <strong>Rotation required:</strong>{' '}
+            <strong>Number:</strong> <code>{<RecordNumber value={credential.credentialId} />}</code>{' '}
+            · <strong>Rotation required:</strong>{' '}
             {credential.rotationRequired ? 'Yes (first login)' : 'No'}
           </div>
           <div>

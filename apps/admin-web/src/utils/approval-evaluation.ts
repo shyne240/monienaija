@@ -80,14 +80,14 @@ export interface ApprovalEvaluation {
 
 const stateLabel: Record<ApprovalEvaluationState, string> = {
   PENDING_DECISION: 'Awaiting decision',
-  STALE: 'Stale — expired',
+  STALE: 'Expired',
   APPROVED_NOT_APPLIED: 'Approved — not yet applied',
   APPLIED: 'Approved — applied',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
   SELF_APPROVAL_BLOCKED: 'Your own request',
   EMERGENCY_ACTIVE: 'Emergency access active',
-  EMERGENCY_REVOKED: 'Emergency access revoked',
+  EMERGENCY_REVOKED: 'Emergency access ended',
   UNKNOWN: 'Unrecognised status',
 };
 
@@ -180,19 +180,16 @@ export function evaluateApproval(
     );
   }
   if (status === 'EXPIRED') {
-    return evaluation(
-      'STALE',
-      'Expired before a decision. The service refuses a decision on an expired request; the change must be re-proposed.',
-    );
+    return evaluation('STALE', 'It expired before anyone decided. Send a new request.');
   }
   if (status === 'EMERGENCY_ACTIVE') {
     return evaluation(
       'EMERGENCY_ACTIVE',
-      'Emergency access window is active. It is revoked through the recovery controls, not decided here.',
+      'Emergency access is on. It is ended under Recovery, not here.',
     );
   }
   if (status === 'EMERGENCY_REVOKED') {
-    return evaluation('EMERGENCY_REVOKED', 'Emergency access window was revoked.');
+    return evaluation('EMERGENCY_REVOKED', 'Emergency access was ended.');
   }
   if (status === 'REQUESTED' || status === 'APPROVED') {
     if (isPast(record.expiresAt, now)) {
@@ -306,9 +303,9 @@ export function describeAffectedRecords(
 ): Array<{ label: string; value: string }> {
   const rows = [
     { label: 'Resource type', value: record.resourceType || '—' },
-    { label: 'Resource id', value: record.resourceId || '—' },
+    { label: 'Record number', value: record.resourceId || '—' },
   ];
-  if (record.customerId) rows.push({ label: 'Customer id', value: record.customerId });
+  if (record.customerId) rows.push({ label: 'Customer', value: record.customerId });
   return rows;
 }
 
@@ -353,7 +350,7 @@ export function describeDecisionHistory(
       label: 'Applied',
       at: record.consumedAt,
       actor: record.approvedBy ?? null,
-      detail: 'The approved change was consumed by its owning workflow.',
+      detail: 'The approved change is now in use.',
     });
   }
   return entries

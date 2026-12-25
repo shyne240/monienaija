@@ -1445,7 +1445,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       );
       if (!mounted.current) return;
       const fresh = validDirectoryCustomer(reopened, customer.id);
-      if (!fresh) throw new Error('Invalid customer record');
+      if (!fresh) throw new Error('The customer could not be read');
       onCustomerUpdated({ ...customer, ...fresh, primaryContact: null });
       setStatusReviewStatus(fresh.status);
       setStatusReviewLoaded(true);
@@ -1734,12 +1734,10 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 onClick={() => {
                   setStatusUnconfirmed(false);
                   setStatusReviewLoaded(false);
-                  setActionMessage(
-                    'Review acknowledged. Check the current status and audit history before a new action.',
-                  );
+                  setActionMessage('Thank you. Check the status now before you do anything new.');
                 }}
               >
-                I reviewed customer status and audit history
+                I have checked
               </button>
             </p>
           )}
@@ -1982,7 +1980,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   <summary>For the technical team</summary>
                   <dl>
                     <div>
-                      <dt>Customer ID</dt>
+                      <dt>Customer</dt>
                       <dd>
                         <code>{<RecordNumber value={customer.id} />}</code>
                       </dd>
@@ -2370,7 +2368,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                       Wallet balances are restricted to authorized wallet viewers.
                     </p>
                   ) : awaitingOverview ? (
-                    <p className="cm-muted">Loading ledger balances…</p>
+                    <p className="cm-muted">Loading balances…</p>
                   ) : !walletsAvailable ? (
                     <p className="cm-muted" role="status">
                       Wallet balance is unavailable.
@@ -2600,7 +2598,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   Wallet information is restricted to authorized wallet viewers.
                 </p>
               ) : awaitingOverview ? (
-                <p className="cm-muted">Loading ledger balances…</p>
+                <p className="cm-muted">Loading balances…</p>
               ) : !walletsAvailable ? (
                 <p className="cm-muted" role="status">
                   Wallet information is unavailable.
@@ -2785,7 +2783,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                                   disabled={!onNavigate}
                                   onClick={() => onNavigate?.('transfers', customer.id)}
                                 >
-                                  Inspect
+                                  Open
                                 </button>
                               </td>
                             </tr>
@@ -2853,7 +2851,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 <summary>For the technical team</summary>
                 <dl>
                   <div>
-                    <dt>Customer ID</dt>
+                    <dt>Customer</dt>
                     <dd>
                       <code>{<RecordNumber value={customer.id} />}</code>
                     </dd>
@@ -2933,13 +2931,13 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             <div className="cm-wallet-drawer__body">
               <p>This customer’s wallets.</p>
               <dl>
-                <dt>Wallet ID</dt>
+                <dt>Wallet</dt>
                 <dd>{maskWalletIdentifier(selectedWallet.id)}</dd>
                 <dt>Currency</dt>
                 <dd>{selectedWallet.currency}</dd>
                 <dt>Status</dt>
                 <dd>{plainWords(selectedWallet.status)}</dd>
-                <dt>Ledger-derived balance</dt>
+                <dt>Balance from our records</dt>
                 <dd>
                   {visibleOverview?.balances[selectedWallet.id]?.value
                     ? formatMinorAmount(
@@ -2978,9 +2976,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               ?
             </h2>
             <p>
-              Leaving discards the local draft, any one-time proof or upload retry key, and local
-              uncertain-outcome locks. An earlier action may already have occurred. Inspect current
-              records and audit history before acting again.
+              What you typed will be cleared, including any code. Something may already have been
+              saved, so check before you try again.
             </p>
             <div className="cm-actions-row">
               <button
@@ -3077,8 +3074,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   <>
                     {' '}
                     <strong>
-                      The registration review below reports outstanding requirements; activation
-                      will be refused until they are resolved.
+                      Some things are still missing (see below), so the account cannot be opened
+                      yet.
                     </strong>
                   </>
                 )}
@@ -3196,7 +3193,7 @@ const notificationOutcomeLabel = (outcome: string): string => {
     PROVIDER_ACCEPTED: 'Provider accepted',
     FAILED: 'Failed',
     SKIPPED: 'Not sent',
-    UNKNOWN: 'Outcome unknown',
+    UNKNOWN: 'Not known',
     DEAD: 'Stopped after retries',
   };
   return labels[outcome] ?? outcome.replace(/_/g, ' ');
@@ -3435,8 +3432,8 @@ const CustomerNotificationPanel: React.FC<{
         : result.outcome === 'FAILED'
           ? 'The provider reported a failed delivery. Check this history before taking another action.'
           : result.outcome === 'UNKNOWN'
-            ? 'The delivery outcome is unknown. Do not create another message until this attempt is reconciled.'
-            : `Delivery outcome: ${notificationOutcomeLabel(result.outcome)}.`
+            ? 'We do not know if it was delivered. Do not send another until you have checked.'
+            : `Delivery: ${notificationOutcomeLabel(result.outcome)}.`
     : null;
 
   return (
@@ -3530,7 +3527,7 @@ const CustomerNotificationPanel: React.FC<{
             >
               <h3>Saved send record</h3>
               <dl className="cm-notification-saved-send-list">
-                <dt>Outcome</dt>
+                <dt>Result</dt>
                 <dd data-testid="customer-saved-send-outcome">
                   {notificationOutcomeLabel(result.outcome)}
                 </dd>
@@ -3556,7 +3553,7 @@ const CustomerNotificationPanel: React.FC<{
                 Reopen from history
               </button>
               <details>
-                <summary>Diagnostics</summary>
+                <summary>More details</summary>
                 <code>{<RecordNumber value={result.deliveryId} />}</code>
               </details>
             </section>
@@ -3692,7 +3689,7 @@ const CustomerNotificationPanel: React.FC<{
           <div className="cm-notification-history" data-testid="customer-notification-history">
             <div className="cm-notification-history-heading">
               <div>
-                <p className="cm-eyebrow">AUDITABLE ACTIVITY</p>
+                <p className="cm-eyebrow">RECORDED ACTIVITY</p>
                 <h3>Notification history</h3>
               </div>
               <button

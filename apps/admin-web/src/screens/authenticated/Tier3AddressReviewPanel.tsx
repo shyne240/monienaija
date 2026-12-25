@@ -119,8 +119,7 @@ export function describeEvidence(
       code: 'UNAVAILABLE',
       tone: 'blocked',
       headline: 'Address evidence could not be loaded.',
-      nextStep:
-        'Reload the customer dossier before recording verification or requesting an upgrade.',
+      nextStep: 'Refresh this customer before you go on.',
       auditRef: null,
     };
   }
@@ -310,8 +309,7 @@ export function formatTier3Refusal(err: {
       ? missing.requiredFunctions.join(', ')
       : '';
     return {
-      summary:
-        'This action is blocked until a Compliance approver (different from the proposer) approves how long address evidence stays valid.',
+      summary: 'A compliance approver must first agree how long proof of address stays valid.',
       auditDetails:
         [
           missing.requiresApprovalAction ? `Action: ${missing.requiresApprovalAction}` : '',
@@ -387,7 +385,7 @@ export function Tier3AddressReviewPanel({
   const [busy, setBusy] = useState(false);
   const [loadedCustomerId, setLoadedCustomerId] = useState<string | null>(null);
   const [evidenceLoadError, setEvidenceLoadError] = useState(false);
-  const [note, setNote] = useState('Customer supplied a provider-verified residential address');
+  const [note, setNote] = useState('The customer’s address was confirmed by a company');
   const [commentsByRequestId, setCommentsByRequestId] = useState<Record<string, string>>({});
   const [evidence, setEvidence] = useState<EvidenceView>(null);
   const [settledTier, setSettledTier] = useState<string | null>(null);
@@ -589,7 +587,7 @@ export function Tier3AddressReviewPanel({
           <div>{errorState.summary}</div>
           {errorState.auditDetails && (
             <details style={auditDetailsStyle} data-testid="tier3-address-error-audit">
-              <summary style={auditSummaryStyle}>Audit details</summary>
+              <summary style={auditSummaryStyle}>More details</summary>
               <code style={auditCodeStyle}>{errorState.auditDetails}</code>
             </details>
           )}
@@ -631,7 +629,7 @@ export function Tier3AddressReviewPanel({
         <span style={{ display: 'block', marginTop: 2 }}>{evidenceState.nextStep}</span>
         {evidenceState.auditRef && (
           <details style={auditDetailsStyle} data-testid="tier3-address-audit-details">
-            <summary style={auditSummaryStyle}>Audit details</summary>
+            <summary style={auditSummaryStyle}>More details</summary>
             <code style={auditCodeStyle}>{evidenceState.auditRef}</code>
           </details>
         )}
@@ -748,7 +746,7 @@ export function Tier3AddressReviewPanel({
                   <td style={{ padding: '4px 6px', verticalAlign: 'top' }}>
                     <div>{formatUpgradeReason(row.decision_reason)}</div>
                     <details style={auditDetailsStyle} data-testid={`tier3-row-audit-${row.id}`}>
-                      <summary style={auditSummaryStyle}>Audit details</summary>
+                      <summary style={auditSummaryStyle}>More details</summary>
                       <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
                         <div>Request: {<RecordNumber value={row.id} />}</div>
                         <div>Approval: {row.approval_id}</div>

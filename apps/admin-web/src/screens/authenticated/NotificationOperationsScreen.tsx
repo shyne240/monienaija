@@ -548,7 +548,7 @@ const NotificationOperationsWorkspace: React.FC<{
                       <span data-testid="a4-trace-event-not-read">
                         {relatedEvent.availability === 'NOT_FOUND'
                           ? 'No upstream outbox event is addressable from this delivery.'
-                          : 'The upstream outbox event could not be read by this surface.'}{' '}
+                          : 'We could not find what caused this message.'}{' '}
                         {relatedEvent.reason} — this is not evidence about the event&rsquo;s health.
                       </span>
                     )}
@@ -557,7 +557,7 @@ const NotificationOperationsWorkspace: React.FC<{
                     </span>
                   </li>
                   <li>
-                    <strong>Event consumed by the notification worker</strong>
+                    <strong>Picked up to be sent</strong>
                     {relatedEvent.receipt ? (
                       <span>
                         Picked up {plainWords(relatedEvent.receipt.status)}
@@ -565,7 +565,7 @@ const NotificationOperationsWorkspace: React.FC<{
                           ? ` · reason ${relatedEvent.receipt.reason}`
                           : ''}
                         {relatedEvent.receipt.status !== 'MATERIALIZED'
-                          ? ' · no delivery row was created by this event for this consumer, so a "missing delivery" finding here is explained by suppression or quarantine, not by a lost message'
+                          ? '· no message was made, because it was held back on purpose'
                           : ''}
                         {` · ${relatedEvent.receipt.attempts} processing attempt(s) · next attempt ${formatStamp(relatedEvent.receipt.nextAttemptAt)} · updated ${formatStamp(relatedEvent.receipt.updatedAt)}`}
                       </span>
@@ -578,7 +578,7 @@ const NotificationOperationsWorkspace: React.FC<{
                     )}
                   </li>
                   <li>
-                    <strong>Delivery outcome</strong>
+                    <strong>What happened</strong>
                     <span>
                       {plainWords(detail.delivery.status)} · {plainWords(detail.delivery.channel)} ·{' '}
                       {plainWords(detail.delivery.recipientType)}{' '}
@@ -590,7 +590,7 @@ const NotificationOperationsWorkspace: React.FC<{
                     </span>
                   </li>
                   <li>
-                    <strong>Provider-reported outcome</strong>
+                    <strong>What the company told us</strong>
                     {providerReceipts.availability === 'AVAILABLE' ? (
                       <ul>
                         {providerReceipts.items.map((receipt) => (
@@ -643,7 +643,7 @@ const NotificationOperationsWorkspace: React.FC<{
                   data-testid="open-audit-from-delivery"
                   onClick={() => onOpenAuditSearch(String(detail.delivery.correlationId))}
                 >
-                  Trace this request in audit events →
+                  See this in the activity log →
                 </Button>
               ) : null}
               {detail.delivery.correlationId ? (

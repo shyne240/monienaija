@@ -297,7 +297,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       // The outcome of a failed or ambiguous write is not known. Lock further saves until the
       // register confirms the state, and never retry automatically.
       setUncertain(true);
-      setSaveError(`Assignment outcome not confirmed. ${errorText(err)}`);
+      setSaveError(`We could not confirm it. ${errorText(err)}`);
       await loadRegister(subjectId);
     } finally {
       setBusy(false);
@@ -315,7 +315,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       <h2 id="agent-limit-flow-title" style={title}>
         Give an agent a limit
       </h2>
-      <p style={muted}>Choose the agent, then the limit profile, then check and save.</p>
+      <p style={muted}>Choose the agent, then the limits, then check and save.</p>
 
       {!canAssign && (
         <div data-testid="agent-limit-denied">
@@ -393,7 +393,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
               aria-controls="agent-usage-panel-region"
               onClick={() => setShowUsage((open) => !open)}
             >
-              {showUsage ? 'Hide usage & reservations' : 'Inspect usage & reservations'}
+              {showUsage ? 'Hide usage & reservations' : 'See what is used and on hold'}
             </button>
           </div>
         </div>
@@ -425,9 +425,9 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       {agentId && step === 'select' && (
         <form onSubmit={review} aria-label="Choose Agent profile" style={row}>
           <label style={field}>
-            Named limit profile
+            Set of limits
             <select
-              aria-label="Named limit profile"
+              aria-label="Set of limits"
               value={selectedCode}
               onChange={(e) => {
                 setSelectedCode(e.target.value);
@@ -451,7 +451,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
           </button>
         </form>
       )}
-      {agentId && profilesLoading && <LoadingState label="Loading Agent limit profiles" rows={2} />}
+      {agentId && profilesLoading && <LoadingState label="Loading limits" rows={2} />}
       {profilesError &&
         (profilesDenied ? (
           <DeniedState
@@ -511,7 +511,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       )}
       {saved && (
         <div role="status" style={successBox} data-testid="agent-limit-saved">
-          Recorded: {plainWords(saved.limitProfileCode)} for this Agent (version{' '}
+          Recorded: {plainWords(saved.limitProfileCode)} for this agent (version{' '}
           {saved.version ?? '—'}). The list below is up to date.
         </div>
       )}

@@ -48,7 +48,7 @@ export function agentStepProblem(
   }
   if (step === 2 && !filled(form.businessAddress)) return 'Enter the shop address.';
   if (step === 3) {
-    if (!filled(form.kycDocumentReference)) return 'Enter the ID document number.';
+    if (!filled(form.kycDocumentReference)) return 'Type the ID number.';
     const info = requiredInfo.find((key) => !filled(form.classInformation[key]));
     if (info) return `Enter ${words(info).toLowerCase()}.`;
     const doc = requiredDocs.find((key) => !filled(form.documentEvidence[key]));
@@ -182,7 +182,7 @@ export const AgentApplicationWizard: React.FC<Props> = ({
       2,
       [form.businessAddress, form.city, form.state].filter((part) => part.trim()).join(', '),
     ],
-    ['ID document number', 3, form.kycDocumentReference],
+    ['ID number', 3, form.kycDocumentReference],
     ...requiredInfo.map((key): [string, number, string] => [
       words(key),
       3,
@@ -324,7 +324,7 @@ export const AgentApplicationWizard: React.FC<Props> = ({
               </datalist>
             </div>
             <div className="cm-wizard-field-grid" hidden={step !== 3}>
-              {field('ID document number', 'kycDocumentReference', {
+              {field('ID number', 'kycDocumentReference', {
                 wide: true,
                 hint: 'The number on the owner’s ID card, passport or licence that you checked.',
               })}

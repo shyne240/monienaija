@@ -62,7 +62,7 @@ export function describeRowWindow(
 ): string {
   if (page.total === 0) return 'No rows.';
   if (page.firstVisible === 1 && page.lastVisible === page.total) {
-    return `Showing all ${page.total} row${page.total === 1 ? '' : 's'}.`;
+    return `Showing all ${page.total}.`;
   }
   return `Showing rows ${page.firstVisible}–${page.lastVisible} of ${page.total}.`;
 }
@@ -75,7 +75,7 @@ export function describeRowWindow(
 export function describeServerCap(total: number, returned: number): string | null {
   if (returned >= total) return null;
   return (
-    `The data contract caps this read at ${returned} row${returned === 1 ? '' : 's'}, so ` +
+    `Only the first ${returned} can be shown, so` +
     `${total - returned} of ${total} cannot be shown here. Narrow the search or use the exported report.`
   );
 }

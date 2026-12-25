@@ -85,13 +85,13 @@ const KINDS: Record<RecordKind, KindDefinition> = {
     option: (row) => ({
       id: text(row.id),
       title: text(row.displayName) || text(row.name) || text(row.code),
-      detail: join(text(row.code), plainWords(text(row.status))),
+      detail: plainWords(text(row.status)),
     }),
   },
   aggregator: {
-    noun: 'aggregator',
-    label: 'Aggregator',
-    placeholder: 'Aggregator name',
+    noun: 'group head',
+    label: 'Group head',
+    placeholder: 'Group head’s name',
     search: () => '/internal/aggregators',
     local: true,
     one: (id) => `/internal/aggregators/${encodeURIComponent(id)}`,
@@ -110,7 +110,7 @@ const KINDS: Record<RecordKind, KindDefinition> = {
     option: (row) => ({
       id: text(row.id),
       title: text(row.displayName) || text(row.legalName) || text(row.name) || text(row.code),
-      detail: join(text(row.code), plainWords(text(row.status))),
+      detail: plainWords(text(row.status)),
     }),
   },
   staff: {
@@ -129,9 +129,9 @@ const KINDS: Record<RecordKind, KindDefinition> = {
     }),
   },
   limitProfile: {
-    noun: 'limit profile',
-    label: 'Limit profile',
-    placeholder: 'Limit profile name',
+    noun: 'set of limits',
+    label: 'Set of limits',
+    placeholder: 'Name of the limits',
     search: () => '/internal/limit-profiles?page=1&limit=100',
     local: true,
     option: (row) => ({
@@ -141,8 +141,8 @@ const KINDS: Record<RecordKind, KindDefinition> = {
     }),
   },
   ledgerAccount: {
-    noun: 'ledger account',
-    label: 'Ledger account',
+    noun: 'account',
+    label: 'Account',
     placeholder: 'Account name or code',
     search: () => '/ledger/accounts',
     local: true,
@@ -183,6 +183,7 @@ export const RecordPicker: React.FC<RecordPickerProps> = ({
   const generated = useId();
   const inputId = id ?? `record-picker-${generated}`;
   const [term, setTerm] = useState('');
+  const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<RecordOption | null>(null);
   const [state, setState] = useState<{ status: 'idle' | 'busy' | 'error'; items: RecordOption[] }>({
     status: 'idle',
@@ -190,6 +191,8 @@ export const RecordPicker: React.FC<RecordPickerProps> = ({
   });
   const list = useRef<HTMLUListElement>(null);
   const query = term.trim();
+  // Short lists open as soon as the box is pressed; long directories wait for two letters.
+  const ready = query.length >= 2 || (definition.local === true && open);
 
   // A record handed over by another page arrives as an ID; read its name so staff see who it is.
   useEffect(() => {
@@ -206,7 +209,7 @@ export const RecordPicker: React.FC<RecordPickerProps> = ({
   }, [value, selectedLabel, chosen, definition]);
 
   useEffect(() => {
-    if (value || query.length < 2) {
+    if (value || !ready) {
       setState({ status: 'idle', items: [] });
       return;
     }
@@ -235,9 +238,10 @@ export const RecordPicker: React.FC<RecordPickerProps> = ({
       live = false;
       window.clearTimeout(timer);
     };
-  }, [query, value, definition]);
+  }, [query, ready, value, definition]);
 
   const choose = (option: RecordOption) => {
+    setOpen(false);
     setChosen(option);
     setTerm('');
     onChange(option.id, option);
@@ -271,7 +275,12 @@ export const RecordPicker: React.FC<RecordPickerProps> = ({
   }
 
   return (
-    <div className="record-picker">
+    <div
+      className="record-picker"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+      }}
+    >
       <label className="record-picker__label" htmlFor={inputId}>
         {heading}
       </label>
@@ -284,6 +293,7 @@ export const RecordPicker: React.FC<RecordPickerProps> = ({
         disabled={disabled}
         required={required}
         value={term}
+        onFocus={() => setOpen(true)}
         onChange={(event) => {
           const next = event.target.value;
           // Links and older notes may still carry an ID; accept it quietly.
@@ -295,16 +305,17 @@ export const RecordPicker: React.FC<RecordPickerProps> = ({
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             const [only, another] = state.items;
-            if (query.length >= 2) event.preventDefault();
+            if (ready) event.preventDefault();
             if (only && !another) choose(only);
           }
+          if (event.key === 'Escape') setOpen(false);
           if (event.key === 'ArrowDown' && state.items.length > 0) {
             event.preventDefault();
             list.current?.querySelector('button')?.focus();
           }
         }}
       />
-      {query.length >= 2 ? (
+      {ready ? (
         <div className="record-picker__results">
           {state.status === 'busy' ? (
             <p role="status">Searching…</p>

@@ -200,7 +200,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
       issues.push('Select a different active Agent class before submitting.');
     else if (!activeChoices.some((cls) => cls.id === targetClassId))
       issues.push('Select a different active Agent class before submitting.');
-    if (!reason.trim()) issues.push('Audit reason is required before reclassifying an Agent.');
+    if (!reason.trim()) issues.push('Give a reason before you change the class.');
     if (impactPreviewLoading)
       issues.push('Wait for the impact preview for the selected class before submitting.');
     else if (impactPreviewError || !previewValid)
@@ -304,7 +304,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               ))}
             </ul>
             <p className="mn-agent-workspace__description">
-              Evaluated {lagosDateTime(readiness.evaluatedAt)} against the same gate that authorizes
+              Checked {lagosDateTime(readiness.evaluatedAt)} against the same gate that authorizes
               live Agent operations. Reading this did not attempt any operation.
             </p>
             {/*
@@ -339,7 +339,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             data-testid="agent-reclassify-dependency"
           >
             <strong>Policy-Blocked Capability:</strong> Changing the class (
-            <code>POST /internal/agents/:id/class</code>) is not available here. Your role needs{' '}
+            <code>Change the class</code>) is not available here. Your role needs{' '}
             <code>“Change agent classes”</code> to do it.
           </div>
           <button
@@ -436,7 +436,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
                 </p>
               ))}
               <p className="mn-agent-workspace__description">
-                Nothing was written and no financial mutation occurred while producing this preview.
+                This only shows what would change. Nothing is saved yet.
               </p>
             </div>
           ) : null}
@@ -484,8 +484,8 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
           </button>
           {agentVersion !== undefined ? (
             <p className="mn-agent-workspace__description">
-              Submitted against Agent version {agentVersion}. If someone else changes it first,
-              yours is refused.
+              Changes agent version {agentVersion}. If someone else changes it first, yours is
+              refused.
             </p>
           ) : null}
           {error ? <ErrorState description={error} /> : null}

@@ -21,9 +21,8 @@ import {
  */
 export const RewardBoundary = () => (
   <p role="note">
-    <strong>This changes a setting. It does not move money.</strong> A saved rule defines how a
-    reward would be calculated. Applying it does not earn, accrue, credit or pay anything, and no
-    campaign funding or budget exists yet.
+    <strong>This changes a setting. It does not move money.</strong> This only sets the rule.
+    Rewards are not being paid yet.
   </p>
 );
 
@@ -97,7 +96,7 @@ export function RewardTerms({
       : null;
   if (currency) rows.push(['Currency', currency]);
   else if (terms.currency != null && terms.currency !== '')
-    rows.push(['Currency', 'Invalid currency']);
+    rows.push(['Currency', 'Currency is not correct']);
   for (const [key, label] of [
     ['beneficiaryType', 'Beneficiary'],
     ['rewardType', 'Reward type'],
@@ -112,14 +111,14 @@ export function RewardTerms({
   const percent = percentText(terms.percentageBps);
   if (percent) rows.push(['Percentage', percent]);
   else if (terms.percentageBps != null && terms.percentageBps !== '')
-    rows.push(['Percentage', 'Invalid percentage']);
+    rows.push(['Percentage', 'Percentage is not correct']);
   for (const key of REWARD_AMOUNT_KEYS) {
     const amount = currency ? amountText(terms[key], currency) : null;
     if (amount) rows.push([LABELS[key]!, amount]);
     else if (terms[key] != null && terms[key] !== '')
       rows.push([
         LABELS[key]!,
-        currency ? 'Invalid amount' : 'Amount currency could not be verified',
+        currency ? 'Amount is not correct' : 'Amount currency could not be verified',
       ]);
   }
   const minorValue = (value: unknown): bigint | null =>
@@ -129,7 +128,7 @@ export function RewardTerms({
   if (minimum !== null && maximum !== null && minimum > maximum)
     rows.push([
       'Amount check',
-      'Minimum per reward is above maximum per reward — check the stored values',
+      'The smallest reward is bigger than the biggest reward. Check the amounts.',
     ]);
   if (partial !== true) {
     const targeting = [
@@ -192,7 +191,7 @@ export function RewardWindowTerms({ terms: rawTerms }: { terms: Record<string, u
                 ? String(terms.priority)
                 : typeof terms.priority === 'string' && /^\d+$/.test(terms.priority)
                   ? plainWords(terms.priority)
-                  : 'Invalid priority'}
+                  : 'Not correct'}
             </dd>
           </div>
         )}
@@ -200,37 +199,33 @@ export function RewardWindowTerms({ terms: rawTerms }: { terms: Record<string, u
           <div>
             <dt>Active</dt>
             <dd>
-              {typeof terms.isActive === 'boolean'
-                ? terms.isActive
-                  ? 'Yes'
-                  : 'No'
-                : 'Not supplied'}
+              {typeof terms.isActive === 'boolean' ? (terms.isActive ? 'Yes' : 'No') : 'Not set'}
             </dd>
           </div>
         )}
       </dl>
       <dl className="fee-window">
         <div>
-          <dt>Effective from · inclusive</dt>
+          <dt>Starts</dt>
           <dd>
             {typeof terms.effectiveFrom === 'string' && terms.effectiveFrom ? (
               <FeeClocks instant={terms.effectiveFrom} />
             ) : terms.effectiveFrom == null ? (
-              'Not supplied'
+              'Not set'
             ) : (
-              'Invalid schedule — check the stored value'
+              'The dates are not correct'
             )}
           </dd>
         </div>
         <div>
-          <dt>Effective until · exclusive</dt>
+          <dt>Ends</dt>
           <dd>
             {typeof terms.effectiveTo === 'string' && terms.effectiveTo ? (
               <FeeClocks instant={terms.effectiveTo} />
             ) : terms.effectiveTo == null ? (
               'Open-ended'
             ) : (
-              'Invalid schedule — check the stored value'
+              'The dates are not correct'
             )}
           </dd>
         </div>
@@ -240,7 +235,7 @@ export function RewardWindowTerms({ terms: rawTerms }: { terms: Record<string, u
       Number.isFinite(Date.parse(terms.effectiveFrom)) &&
       Number.isFinite(Date.parse(terms.effectiveTo)) &&
       Date.parse(terms.effectiveTo) <= Date.parse(terms.effectiveFrom) ? (
-        <p role="note">Effective window is invalid: effective until is not after effective from.</p>
+        <p role="note">The end date is not after the start date.</p>
       ) : null}
     </section>
   );

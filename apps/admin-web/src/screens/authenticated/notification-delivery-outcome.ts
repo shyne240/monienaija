@@ -42,7 +42,7 @@ const KNOWN: Record<string, Omit<DeliveryOutcomeView, 'status'>> = {
   UNKNOWN: {
     classification: 'UNKNOWN',
     label: 'Unknown',
-    meaning: 'The submission outcome could not be confirmed.',
+    meaning: 'We could not confirm it.',
     recoveryNote:
       'Do not send another. Worker policy owns recovery. Unknown is not a confirmed failure.',
     providerCallRecordedAsNotMade: false,
@@ -57,7 +57,7 @@ const KNOWN: Record<string, Omit<DeliveryOutcomeView, 'status'>> = {
   LOST: {
     classification: 'TERMINAL_UNCONFIRMED',
     label: 'Lost',
-    meaning: 'The outcome was lost before it was confirmed. Delivery is not confirmed.',
+    meaning: 'We could not confirm it. Do not assume it was delivered.',
     recoveryNote: 'Do not send another from this view. Review through the worker status.',
     providerCallRecordedAsNotMade: false,
   },
@@ -85,7 +85,7 @@ export function describeDeliveryOutcome(status: string | null | undefined): Deli
     status: key || 'UNRECOGNISED',
     classification: 'UNKNOWN',
     label: 'Unrecognised status',
-    meaning: 'This status is not classified. It is treated as an unconfirmed outcome.',
+    meaning: 'We do not know this status, so do not assume it was delivered.',
     recoveryNote: 'Do not send another. Worker policy owns recovery.',
     providerCallRecordedAsNotMade: false,
   };

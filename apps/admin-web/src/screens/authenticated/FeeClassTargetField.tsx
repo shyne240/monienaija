@@ -66,7 +66,7 @@ export function FeeClassTargetField({
               ) ||
               new Set(data.items.map((o) => o.code)).size !== data.items.length
             )
-              throw new Error('Invalid fee choices');
+              throw new Error('Some choices are not correct');
             if (current) setResult({ key, data });
           })
           .catch(() => {
@@ -131,7 +131,7 @@ export function FeeClassTargetField({
         </label>
       )}
       {!allowed ? (
-        <small>Fee proposal access is required to look up class targets.</small>
+        <small>Your role cannot choose classes for fees.</small>
       ) : result?.key === key && result.error ? (
         <small role="alert">
           Class choices could not be loaded for this fee context.{' '}

@@ -120,7 +120,7 @@ export const CustomerMobileOverview: React.FC<CustomerMobileOverviewProps> = ({
         </div>
         <dl className="cm-detail-grid cm-profile-rows">
           <div>
-            <dt>Ledger balance</dt>
+            <dt>Balance in our records</dt>
             <dd>{text(walletBalance) || 'Unavailable'}</dd>
           </div>
         </dl>

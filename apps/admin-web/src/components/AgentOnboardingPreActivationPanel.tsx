@@ -232,12 +232,12 @@ export const AgentOnboardingPreActivationPanel: React.FC<
         );
         if (!valid()) return;
         const rows = verifiedLimits(res);
-        if (!rows) throw new Error('Effective limits response could not be verified.');
+        if (!rows) throw new Error('The limits could not be read.');
         setLimits(rows);
       } catch (e: any) {
         if (!valid()) return;
         setLimits(null);
-        setLimitsError(e?.message || 'Effective limits could not be read.');
+        setLimitsError(e?.message || 'The limits could not be read.');
       }
 
       /*
@@ -369,7 +369,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
             </p>
           )}
 
-          <p style={heading}>Effective limits</p>
+          <p style={heading}>Limits in use</p>
           {loading && limits === null && !limitsError ? (
             <LoadingState label="Reading limit assignments…" rows={2} />
           ) : limitsError ? (
@@ -377,7 +377,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
               <ErrorState
                 description={`Limits could not be read: ${limitsError} Treat them as unknown, not as unlimited.`}
                 onRetry={() => void load(agentClassId)}
-                retryLabel="Reload effective limits"
+                retryLabel="Refresh limits"
               />
             </div>
           ) : limits && limits.length > 0 ? (
@@ -407,11 +407,10 @@ export const AgentOnboardingPreActivationPanel: React.FC<
             </div>
           )}
 
-          <p style={heading}>Effective fees and commissions (per {CURRENCY})</p>
+          <p style={heading}>Fees and commissions in use (per {CURRENCY})</p>
           {productCodes.length === 0 ? (
             <p style={muted} data-testid="pre-activation-pricing">
-              This class permits no customer-facing product, so there is no fee or commission to
-              resolve.
+              This class has no service for customers, so there is no fee or commission.
             </p>
           ) : (
             <table style={table} data-testid="pre-activation-pricing">
@@ -476,7 +475,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
                         ) : (
                           <span style={warn}>
                             {commission.status === 'MISSING'
-                              ? 'no commission rule — nothing would accrue'
+                              ? 'no commission set, so they earn nothing'
                               : `${commission.status ?? 'unresolved'}${commission.note ? `: ${commission.note}` : ''}`}
                           </span>
                         )}

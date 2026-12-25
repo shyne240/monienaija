@@ -135,8 +135,8 @@ function safeSaveError(error: unknown): string {
   if (status === 403) return 'Your role cannot save this.';
   if (status === 409)
     return 'A conflicting record already exists. Review the saved customer details before retrying.';
-  if (status === 400) return 'Some details are invalid. Check the required fields and try again.';
-  return 'The request outcome could not be confirmed. Check the customer records before retrying.';
+  if (status === 400) return 'Something is not correct. Check the boxes and try again.';
+  return 'We could not confirm it. Look for the customer before you try again.';
 }
 
 function matchesCustomerReceipt(
@@ -948,7 +948,7 @@ const CustomerRegistrationWorkspace = forwardRef<
       markUncertain('phone verification', verifyError, verificationSaveStarted);
       setError(
         verificationSaveStarted
-          ? 'The phone verification save outcome could not be confirmed. Review the contact before another action.'
+          ? 'We could not confirm the phone was saved. Check it before you try again.'
           : safeSaveError(verifyError),
       );
     } finally {
@@ -2018,9 +2018,8 @@ const CustomerRegistrationWorkspace = forwardRef<
                       )}
                     </div>
                     <p id={`cm-document-number-note-${document.localId}`} className="cm-form-help">
-                      Document numbers are sent only to the authorized API, are never placed in
-                      audit metadata, and are masked in all read and save responses. Metadata entry
-                      does not verify an identity against an official source.
+                      ID numbers are always hidden after you save them. Saving a number does not
+                      prove it is correct.
                     </p>
                     {document.outcome && (
                       <p
@@ -2105,8 +2104,8 @@ const CustomerRegistrationWorkspace = forwardRef<
             <p className="cm-eyebrow">REGISTRATION SAVED</p>
             <h3>{displayName || derivedDisplayName || 'Customer profile saved'}</h3>
             <p className="cm-muted">
-              The customer remains <strong>DRAFT</strong>. No activation or ledger wallet creation
-              was requested.
+              The customer remains <strong>DRAFT</strong>. The account is not open yet and there is
+              no wallet.
             </p>
           </div>
         </div>
@@ -2374,7 +2373,7 @@ const CustomerRegistrationWorkspace = forwardRef<
       )}
       {uncertainAction && (
         <div className="cm-policy-notice cm-policy-notice-warning" role="status">
-          <strong>The {plainWords(uncertainAction)} outcome is unconfirmed or conflicted.</strong>
+          <strong>The {plainWords(uncertainAction)} could not be confirmed.</strong>
           <p>
             The last step may have gone through, so nothing more can be done here. Leave this page
             and look for the customer before you start again.
@@ -2382,8 +2381,8 @@ const CustomerRegistrationWorkspace = forwardRef<
           <p>
             What you typed is lost if you leave this page.{' '}
             {customer
-              ? 'The confirmed customer identifier can be opened for review.'
-              : 'The customer identifier was not confirmed; search the directory and audit history rather than creating another record blindly.'}
+              ? 'You can open the customer to check.'
+              : 'We could not confirm the customer. Search for them before you register them again.'}
           </p>
           <div className="cm-actions-row">
             <button
@@ -2423,9 +2422,8 @@ const CustomerRegistrationWorkspace = forwardRef<
         >
           <strong>Leave with unsaved changes or an unconfirmed action?</strong>
           <p>
-            Unsaved fields, verification input and the local outcome lock will be discarded. An
-            unconfirmed action may already have occurred; inspect records and audit history before a
-            new action. This exit does not save your draft.
+            What you typed will be cleared. The last step may have gone through, so look for the
+            customer before you start again.
           </p>
           {customer && <p>The customer record already created remains a DRAFT.</p>}
           <div className="cm-actions-row">

@@ -150,7 +150,7 @@ export function rewardField(
         type: 'text',
         label: 'Percentage (%)',
         pattern: PERCENT_PATTERN,
-        hint: 'Enter a percentage (for example 0.5). Stored exactly as basis points.',
+        hint: 'For example 0.5.',
       };
     case 'flatRewardMinor':
       return { ...spec, label: `Flat reward (${currency})`, pattern: DECIMAL_PATTERN };
@@ -181,7 +181,7 @@ export function reviewReward(
 ): Record<string, unknown> {
   const wire = rewardWire(draft);
   if (!wire.productCode || !wire.currency || !wire.effectiveFrom)
-    throw new Error('Choose a product, currency and effective start.');
+    throw new Error('Choose a service and a start date.');
   const body = record
     ? buildModifyPayload('rewards', wire, (version ?? record.version) as number)
     : buildAuthoringPayload('rewards', wire);

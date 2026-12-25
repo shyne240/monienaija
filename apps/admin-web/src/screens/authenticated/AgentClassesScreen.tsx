@@ -509,7 +509,7 @@ const AgentClassesWorkspace: React.FC<{
             typeof row.isActive !== 'boolean',
         )
       ) {
-        throw new Error('Invalid Agent class limit assignments response.');
+        throw new Error('The limits for this class could not be read.');
       }
       if (request !== limitGeneration.current) return;
       setClassLimits(res.data);
@@ -583,7 +583,7 @@ const AgentClassesWorkspace: React.FC<{
       setClassLimitProfileCode('');
       setClassLimitsMsg(
         canViewLimits
-          ? `Assigned limit profile ${plainWords(code)} to class ${selected.reference}.`
+          ? `${plainWords(code)} now applies to class ${selected.reference}.`
           : `${plainWords(code)} now applies to class ${selected.reference}. Your role cannot see limits already given.`,
       );
       if (canViewLimits) {
@@ -596,7 +596,7 @@ const AgentClassesWorkspace: React.FC<{
         setClassLimitsPage(null);
         setLimitUnconfirmedClassId(selected.id);
         setClassLimitsError(
-          'The assignment outcome could not be confirmed. Review the class limits before retrying.',
+          'We could not confirm it. Check the class limits before you try again.',
         );
       }
     } finally {
@@ -658,9 +658,7 @@ const AgentClassesWorkspace: React.FC<{
         setClassLimits([]);
         setClassLimitsPage(null);
         setLimitUnconfirmedClassId(selected.id);
-        setClassLimitsError(
-          'The update outcome could not be confirmed. Reload class limits and inspect the assignment before retrying.',
-        );
+        setClassLimitsError('We could not confirm it. Refresh and check before you try again.');
       }
     } finally {
       mutationLock.current = false;
@@ -1325,7 +1323,7 @@ const AgentClassesWorkspace: React.FC<{
                               title={
                                 !Number.isSafeInteger(assignment.version) ||
                                 (assignment.version ?? 0) < 1
-                                  ? 'Version unavailable; refresh before changing this assignment.'
+                                  ? 'Refresh before you change this.'
                                   : undefined
                               }
                               onClick={() => void toggleClassLimitAssignment(assignment)}
@@ -1373,11 +1371,11 @@ const AgentClassesWorkspace: React.FC<{
                 <form
                   onSubmit={assignClassLimitProfile}
                   style={styles.inlineLimitForm}
-                  aria-label="Assign limit profile to Agent class"
+                  aria-label="Give limits to an agent class"
                 >
                   <RecordPicker
                     kind="limitProfile"
-                    label="Add a limit profile"
+                    label="Give limits"
                     value={classLimitProfileCode}
                     onChange={(code) => setClassLimitProfileCode(code)}
                     disabled={classLimitsBusy || classLimitsLoading || saving}

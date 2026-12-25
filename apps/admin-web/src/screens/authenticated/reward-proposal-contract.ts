@@ -91,8 +91,7 @@ export function proposalStatusCopy(proposal: RewardProposal): ProposalStatusCopy
     case 'AWAITING_APPROVAL':
       return {
         label: 'Awaiting independent approval',
-        detail:
-          'No reward rule exists yet. A Finance Controller who did not write this proposal must approve it.',
+        detail: 'Nothing is saved yet. A finance controller must approve it.',
         tone: 'warning',
       };
     case 'APPROVED_NOT_APPLIED':
@@ -111,14 +110,13 @@ export function proposalStatusCopy(proposal: RewardProposal): ProposalStatusCopy
       return {
         label: 'Rejected',
         detail:
-          'A Finance Controller rejected this proposal. No rule was saved; a new proposal is required to change the terms.',
+          'A finance controller refused it. Nothing was saved. Send a new request if you still need it.',
         tone: 'danger',
       };
     case 'EXPIRED':
       return {
         label: 'Expired before application',
-        detail:
-          'The approval window closed. Nothing was saved and this proposal can no longer be applied; submit a new one.',
+        detail: 'It expired. Nothing was saved. Send a new request.',
         tone: 'neutral',
       };
   }
@@ -226,9 +224,9 @@ export function describeWindow(terms: RewardProposalTerms): string {
   const from = terms.effectiveFrom ? new Date(terms.effectiveFrom) : null;
   const to = terms.effectiveTo ? new Date(terms.effectiveTo) : null;
   const fmt = (date: Date) => `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-  if (from && to) return `Effective ${fmt(from)} until ${fmt(to)}.`;
-  if (from) return `Effective from ${fmt(from)}, with no end date.`;
-  return 'No effective window was recorded on this proposal.';
+  if (from && to) return `From ${fmt(from)} until ${fmt(to)}.`;
+  if (from) return `From ${fmt(from)}, with no end date.`;
+  return 'No dates were given.';
 }
 
 function parseTerms(value: unknown): RewardProposalTerms | null {

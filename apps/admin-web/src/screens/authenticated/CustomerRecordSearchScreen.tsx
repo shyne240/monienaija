@@ -92,7 +92,7 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
       ApiClient.get<unknown>(`/internal/customers?${params}`)
         .then((value) => {
           if (requestSequence.current !== sequence) return;
-          if (!matchesValid(value, normalized)) throw new Error('Invalid search response');
+          if (!matchesValid(value, normalized)) throw new Error('The search could not be read');
           setState({ query: normalized, status: 'ready', results: value.data });
         })
         .catch(() => {
@@ -127,7 +127,7 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
         ) : (
           <>
             <label htmlFor="cm-record-search-input" className="cm-record-search__label">
-              Name, business reference or permitted exact identifier
+              Name or reference
               <input
                 id="cm-record-search-input"
                 className="cm-input cm-input--search"

@@ -159,7 +159,7 @@ export function describeCapabilityReason(reason: AgentServiceCapabilityReason | 
     case 'EMPTY_APPLICABLE_SERVICES':
       return 'The assigned class declares no services (fails closed).';
     case 'MALFORMED_APPLICABLE_SERVICES':
-      return 'The assigned class declares a malformed or unknown service (fails closed).';
+      return 'This class has a service we do not know, so it is switched off.';
     case 'AGENT_PENDING':
       return 'The Agent has not been activated yet.';
     case 'AGENT_SUSPENDED':

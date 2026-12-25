@@ -25,7 +25,7 @@ const isNGN = (row: FeeValues) => row.currency === 'NGN';
 const asInteger = (value: unknown) => {
   if (value == null || typeof value === 'number' || typeof value === 'string')
     return integerInput(value);
-  throw new Error('Expected a stored whole number.');
+  throw new Error('A number was expected.');
 };
 export function feeDraft(row?: FeeValues | null): FeeValues {
   if (!row) return { isActive: true, currency: 'NGN' };
@@ -45,7 +45,7 @@ export function feeField(field: AuthoringFieldSpec, values: FeeValues): Authorin
       pattern: undefined,
       hint: isNGN(values)
         ? 'Naira, up to two decimal places. Blank is not zero.'
-        : 'Whole minor units in the selected currency.',
+        : 'Type the amount in naira.',
     };
   if (rateLabels[field.key])
     return {
@@ -81,7 +81,7 @@ export function reviewFee(draft: FeeValues, record?: FeeValues | null): FeeValue
       }
     }
   } else if (!draft.productCode || !draft.currency || !draft.effectiveFrom)
-    throw new Error('Choose a product, currency and effective start.');
+    throw new Error('Choose a service and a start date.');
   for (const key of Object.keys(amountLabels)) {
     if (key in terms)
       terms[key] = isNGN(draft)
@@ -100,12 +100,12 @@ export function reviewFee(draft: FeeValues, record?: FeeValues | null): FeeValue
       !Number.isSafeInteger(record.version) ||
       record.version < 1)
   )
-    throw new Error('Reload the saved version before proposing a change.');
+    throw new Error('Refresh before you ask for a change.');
   const body = record
     ? buildModifyPayload('fees', terms, record.version as number)
     : buildAuthoringPayload('fees', terms);
   if (record && Object.keys(body).every((k) => k === 'version' || k === 'reason'))
-    throw new Error('Change at least one fee term before submitting a proposal.');
+    throw new Error('Change something before you send it.');
   const effective = { ...record, ...body };
   if (effective.flatFeeMinor == null && effective.percentageBps == null)
     throw new Error('Enter a flat fee or fee rate. Enter 0 if the fee is explicitly zero.');
@@ -119,6 +119,6 @@ export function reviewFee(draft: FeeValues, record?: FeeValues | null): FeeValue
     typeof effective.effectiveTo === 'string' &&
     Date.parse(effective.effectiveTo) <= Date.parse(String(effective.effectiveFrom))
   )
-    throw new Error('Effective until must be after effective from.');
+    throw new Error('The end must be after the start.');
   return body;
 }

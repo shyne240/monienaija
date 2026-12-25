@@ -250,7 +250,7 @@ function History({
           !Array.isArray(r?.items) ||
           !r.items.every((x) => x.id && x.reference && /^\d+$/.test(x.amountMinor))
         )
-          throw new Error('Invalid transaction history response');
+          throw new Error('The transactions could not be read');
         if (active) setResult(r);
       })
       .catch((e) => {
@@ -280,7 +280,7 @@ function History({
     let active = true;
     ApiClient.get<Row>(`${endpoint}/${key}`)
       .then((r) => {
-        if (`${r.type}/${r.id}` !== key) throw new Error('Mismatched transaction');
+        if (`${r.type}/${r.id}` !== key) throw new Error('This is not the same transaction');
         if (active) setDetail(r);
       })
       .catch((e) => {

@@ -139,7 +139,7 @@ export function CommercialProposalDiff({
           <tr>
             <th scope="col">Field</th>
             <th scope="col">Current</th>
-            <th scope="col">Proposed</th>
+            <th scope="col">New</th>
           </tr>
         </thead>
         <tbody>

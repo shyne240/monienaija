@@ -391,7 +391,7 @@ const CashToCashWorkspace: React.FC = () => {
       <PageHeader
         breadcrumb={['Finance', 'Cash-to-Cash operations']}
         title="Cash-to-Cash Operations"
-        description="Inspect transfers and expiry-worker status; never reveal or reconstruct a transfer code."
+        description="See transfers and the ones that have expired. The secret code is never shown."
         actions={
           <div className="mn-c2c__actions">
             <button
@@ -670,8 +670,7 @@ const CashToCashWorkspace: React.FC = () => {
           <div className="mn-c2c__investigation-note" role="note">
             <strong>Investigation only</strong>
             <p>
-              This surface cannot claim, refund, release or manually expire cash. It never reveals
-              or reconstructs a transfer code.
+              You cannot pay out, return or cancel a transfer here. The secret code is never shown.
             </p>
           </div>
         </section>
@@ -875,8 +874,8 @@ const CashToCashWorkspace: React.FC = () => {
               <aside className="mn-c2c__receipt-aside" aria-label="Cash handover">
                 <strong>A screen is not proof of cash handover</strong>
                 <p>
-                  A recorded state is not proof that cash moved. No claim or refund button is
-                  invented here — follow the supported Agent journey and record actual outcomes.
+                  What you see here does not prove that cash was handed over. Collecting and
+                  returning are done by the agent.
                 </p>
               </aside>
             </div>
@@ -968,7 +967,7 @@ const CashToCashWorkspace: React.FC = () => {
                             <thead>
                               <tr>
                                 <th style={{ textAlign: 'left' }}>Direction</th>
-                                <th style={{ textAlign: 'left' }}>Ledger Account</th>
+                                <th style={{ textAlign: 'left' }}>Account</th>
                                 <th style={{ textAlign: 'right' }}>Amount</th>
                               </tr>
                             </thead>

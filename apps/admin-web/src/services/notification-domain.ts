@@ -336,10 +336,10 @@ const C2C_CREATED_FORBIDDEN_VARIABLE_NAMES = new Set<string>([
 ]);
 
 const FORBIDDEN_LITERAL_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
-  { pattern: /\brobe_[0-9a-f]{8,}\b/i, label: 'Robase live API key literal (robe_...)' },
+  { pattern: /\brobe_[0-9a-f]{8,}\b/i, label: 'A Robase key' },
   { pattern: /\bjournal:[a-z0-9_-]+/i, label: 'Internal number' },
-  { pattern: /\bledger[_-]?account[_-]?id\b/i, label: 'Internal ledger account identifier' },
-  { pattern: /\b(?:transaction\s+)?pin\s*[:=]/i, label: 'Credential/PIN disclosure assignment' },
+  { pattern: /\bledger[_-]?account[_-]?id\b/i, label: 'An internal account number' },
+  { pattern: /\b(?:transaction\s+)?pin\s*[:=]/i, label: 'A password or PIN' },
   { pattern: /\botp\s*[:=]/i, label: 'OTP secret disclosure assignment' },
   { pattern: /\bpassword\s*[:=]/i, label: 'Password secret disclosure assignment' },
   { pattern: /\btransfer\s*code\s*[:=]/i, label: 'Cash-to-Cash secret transfer code assignment' },
@@ -421,7 +421,7 @@ export function validateTemplateDraft(input: TemplateDraftValidationInput): stri
     typeof body !== 'string' ||
     typeof changeSummary !== 'string'
   ) {
-    errors.push('Template subject, body and change summary must be text.');
+    errors.push('The subject, message and reason must be text.');
     return errors;
   }
   if (typeof event.eventType !== 'string' || event.eventType.trim() === '') {
@@ -465,28 +465,28 @@ export function validateTemplateDraft(input: TemplateDraftValidationInput): stri
 
   if (channel === 'SMS') {
     if (trimmedSubject.length > 0) {
-      errors.push('SMS templates cannot define an email subject line.');
+      errors.push('An SMS cannot have a subject.');
     }
     if (!trimmedBody) {
-      errors.push('SMS template body is required.');
+      errors.push('Write the message.');
     } else if (body.length > SMS_BODY_MAX_LENGTH) {
       errors.push(
-        `SMS template body must not exceed ${SMS_BODY_MAX_LENGTH} characters (currently ${body.length}).`,
+        `The SMS can have at most ${SMS_BODY_MAX_LENGTH} letters. It has ${body.length}.`,
       );
     }
   } else {
     if (!trimmedSubject) {
-      errors.push('Email subject is required for EMAIL templates.');
+      errors.push('Write a subject.');
     } else if (subject.length > EMAIL_SUBJECT_MAX_LENGTH) {
       errors.push(
-        `Email subject must not exceed ${EMAIL_SUBJECT_MAX_LENGTH} characters (currently ${subject.length}).`,
+        `The subject can have at most ${EMAIL_SUBJECT_MAX_LENGTH} letters. It has ${subject.length}.`,
       );
     }
     if (!trimmedBody) {
-      errors.push('Email template body is required.');
+      errors.push('Write the message.');
     } else if (body.length > EMAIL_BODY_MAX_LENGTH) {
       errors.push(
-        `Email template body must not exceed ${EMAIL_BODY_MAX_LENGTH} characters (currently ${body.length}).`,
+        `The email can have at most ${EMAIL_BODY_MAX_LENGTH} letters. It has ${body.length}.`,
       );
     }
   }
@@ -494,7 +494,7 @@ export function validateTemplateDraft(input: TemplateDraftValidationInput): stri
   // Unbalanced mustache braces check
   const combined = channel === 'EMAIL' ? `${subject}\n${body}` : body;
   if (hasUnbalancedTemplateDelimiters(combined)) {
-    errors.push('Template contains unbalanced "{{" or "}}" variable delimiters.');
+    errors.push('One of the {{ }} marks is not closed.');
   }
 
   const allowedNames = new Set(event.approvedVariables.map((item) => item.name));
@@ -508,7 +508,7 @@ export function validateTemplateDraft(input: TemplateDraftValidationInput): stri
     const normalized = token.toLowerCase().replace(/[\s-]+/g, '_');
     if (FORBIDDEN_VARIABLE_NAMES.has(normalized)) {
       errors.push(
-        `Variable "{{${token}}}" is forbidden: secret codes, OTPs, PINs, passwords, credentials, and internal ledger IDs can never be template variables.`,
+        `“{{${token}}}” cannot be used. Codes, PINs, passwords and account numbers can never be part of a message.`,
       );
       continue;
     }
@@ -540,14 +540,14 @@ export function validateTemplateDraft(input: TemplateDraftValidationInput): stri
 
   for (const rule of FORBIDDEN_LITERAL_PATTERNS) {
     if (rule.pattern.test(combined)) {
-      errors.push(`Template content contains prohibited sensitive pattern: ${rule.label}.`);
+      errors.push(`This cannot be in a message: ${rule.label}.`);
     }
   }
 
   if (trimmedSummary.length < 10) {
-    errors.push('Change summary / audit reason must be at least 10 characters.');
+    errors.push('Give a reason of at least 10 letters.');
   } else if (trimmedSummary.length > 500) {
-    errors.push('Change summary / audit reason must not exceed 500 characters.');
+    errors.push('The reason can have at most 500 letters.');
   }
 
   return errors;
@@ -626,11 +626,11 @@ export function renderSafeTemplatePreview(
 
   const subjectText = typeof subject === 'string' ? subject : '';
   const bodyText = typeof body === 'string' ? body : '';
-  if (typeof body !== 'string') warn('The template body could not be verified.');
+  if (typeof body !== 'string') warn('The message could not be checked.');
   if (
     hasUnbalancedTemplateDelimiters(channel === 'EMAIL' ? `${subjectText}\n${bodyText}` : bodyText)
   ) {
-    warn('Template contains unbalanced "{{" or "}}" variable delimiters.');
+    warn('One of the {{ }} marks is not closed.');
   }
   const renderedSubject = channel === 'EMAIL' ? substitute(subjectText) : null;
   const renderedBody = substitute(bodyText);
@@ -799,9 +799,9 @@ export function validateTriggerConfigurationChange(input: TriggerConfigValidatio
 
   const trimmedReason = typeof reason === 'string' ? reason.trim() : '';
   if (trimmedReason.length < 10) {
-    errors.push('Operational audit reason must be at least 10 characters.');
+    errors.push('Give a reason of at least 10 letters.');
   } else if (trimmedReason.length > 500) {
-    errors.push('Operational audit reason must not exceed 500 characters.');
+    errors.push('The reason can have at most 500 letters.');
   }
 
   return errors;
@@ -1115,7 +1115,7 @@ export function validateProviderConfigProposalDraft(
     draft.credentialAction !== 'USE_ENV_SECRET' &&
     draft.credentialAction !== 'CLEAR'
   ) {
-    errors.push('Credential action could not be verified.');
+    errors.push('Choose what to do with the key.');
   }
   const provider = typeof draft.provider === 'string' ? draft.provider.trim() : '';
   if (!provider) {
@@ -1164,7 +1164,7 @@ export function validateProviderConfigProposalDraft(
     draft.senderId.trim().length > 0
   ) {
     if (!/^[A-Za-z0-9][A-Za-z0-9 -]{1,9}[A-Za-z0-9]$/.test(draft.senderId.trim())) {
-      errors.push('SMS Sender ID must be 3 to 11 alphanumeric characters.');
+      errors.push('The sender name must have 3 to 11 letters or numbers.');
     }
   }
 
@@ -1203,25 +1203,19 @@ export function validateProviderConfigProposalDraft(
     } else {
       const key = (typeof draft.apiKey === 'string' ? draft.apiKey : '').trim();
       if (!key) {
-        errors.push('Enter the provider API key to encrypt at rest.');
+        errors.push('Paste the key.');
       } else if (/\s/.test(key)) {
-        errors.push('API key must not contain spaces or line breaks.');
+        errors.push('The key cannot have spaces.');
       } else if (provider === 'robase' && !/^robe_[A-Za-z0-9_-]{15,500}$/.test(key)) {
-        errors.push(
-          'Robase API key must use the verified live key format (robe_ prefix, 20+ characters).',
-        );
+        errors.push('This does not look like a Robase key. It starts with robe_.');
       } else if (provider === 'brevo') {
         if (key.startsWith('xsmtpsib-')) {
-          errors.push(
-            'SMTP relay keys (xsmtpsib- prefix) are not valid for the Brevo v3 HTTP API. Enter a Brevo v3 REST API key (xkeysib- prefix).',
-          );
+          errors.push('This is the wrong Brevo key. Use the one that starts with xkeysib-.');
         } else if (!/^xkeysib-[A-Za-z0-9_-]{15,500}$/.test(key)) {
-          errors.push(
-            'Brevo API key must use the v3 REST API key format (xkeysib- prefix, 23+ characters).',
-          );
+          errors.push('This does not look like a Brevo key. It starts with xkeysib-.');
         }
       } else if (provider === 'resend' && !/^re_[A-Za-z0-9_-]{12,500}$/.test(key)) {
-        errors.push('Resend API key must use the live key format (re_ prefix).');
+        errors.push('This does not look like a Resend key. It starts with re_.');
       }
     }
   } else if (
@@ -1231,7 +1225,7 @@ export function validateProviderConfigProposalDraft(
   ) {
     errors.push('There is no key saved yet. Choose to set one.');
   } else if (draft.credentialAction === 'CLEAR' && isExternal && draft.enabled) {
-    errors.push('Cannot clear credentials while the external provider is enabled.');
+    errors.push('Switch it off before you remove the key.');
   }
 
   if (
@@ -1251,9 +1245,9 @@ export function validateProviderConfigProposalDraft(
 
   const trimmedReason = typeof draft.reason === 'string' ? draft.reason.trim() : '';
   if (trimmedReason.length < 10) {
-    errors.push('Governance audit reason must be at least 10 characters.');
+    errors.push('Give a reason of at least 10 letters.');
   } else if (trimmedReason.length > 500) {
-    errors.push('Governance audit reason must not exceed 500 characters.');
+    errors.push('The reason can have at most 500 letters.');
   }
 
   return errors;
@@ -1261,14 +1255,14 @@ export function validateProviderConfigProposalDraft(
 
 const AMOUNT_CLAUSE_VAR: ApprovedTemplateVariable = {
   name: 'amount_clause',
-  description: 'Formatted NGN amount clause derived safely from committed minor units',
+  description: 'The amount, in naira',
   sampleValue: ' of NGN 1250.00',
   sourceSummary: 'formatNgn(redactedPayload.amountMinor)',
 };
 
 const AMOUNT_VAR: ApprovedTemplateVariable = {
   name: 'amount',
-  description: 'Formatted NGN major-unit amount derived safely from committed minor units',
+  description: 'The amount, in naira',
   sampleValue: 'NGN 25,000.00',
   sourceSummary: 'formatNgn(redactedPayload.amountMinor)',
 };
@@ -1501,7 +1495,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'support.ticket.resolved',
     category: 'SUPPORT',
-    description: 'Support ticket resolved notification.',
+    description: 'Tells the person that their support case was resolved.',
     deliveryClass: 'TRANSACTIONAL',
     recipientTarget: 'CUSTOMER_AND_AGENT',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1708,103 +1702,102 @@ const BASELINE_SEED_BODIES: Record<string, { body: string; variables: string[]; 
     'customer.funding.approved': {
       body: 'Your funding{{amount_clause}} has been approved. Ref {{reference}}.',
       variables: ['reference', 'amount_clause'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'customer.funding.rejected': {
       body: 'Your funding{{amount_clause}} was not approved. Ref {{reference}}. Contact support.',
       variables: ['reference', 'amount_clause'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'customer.funding.requested': {
       body: 'Funding request{{amount_clause}} received. Ref {{reference}}. Awaiting review.',
       variables: ['reference', 'amount_clause'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'transfer.completed': {
       body: 'Transfer{{amount_clause}} completed. Ref {{reference}}.',
       variables: ['reference', 'amount_clause'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'transfer.failed': {
       body: 'Transfer{{amount_clause}} failed. Ref {{reference}}. Contact support.',
       variables: ['reference', 'amount_clause'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'support.ticket.created': {
       body: "Support ticket {{reference}} created. We'll update you soon.",
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'support.ticket.assigned': {
       body: 'Your support ticket {{reference}} has been assigned.',
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'support.ticket.status_changed': {
       body: 'Your support ticket {{reference}} status changed to {{status}}.',
       variables: ['reference', 'status'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'support.ticket.resolved': {
       body: 'Your support ticket {{reference}} has been resolved.',
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'support.ticket.closed': {
       body: 'Your support ticket {{reference}} has been closed.',
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'support.ticket.message_added': {
       body: 'New update on support ticket {{reference}}. Check your dashboard.',
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'cash_to_cash.created': {
       body: 'Cash-to-Cash: {{sender_name}} sent you {{amount}}. Visit an active agent outlet to collect.{{locator_clause}}',
       variables: ['sender_name', 'amount', 'locator_clause'],
-      summary:
-        'NOTIFICATION_DEFAULTS_V1 migration-0098 non-disclosure C2C beneficiary seed baseline',
+      summary: 'The first wording',
     },
     'cash_to_cash.claimed': {
       body: 'Cash-to-cash transfer {{reference}} claimed{{amount_clause}}.',
       variables: ['reference', 'amount_clause'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'cash_to_cash.expired': {
       body: 'Cash-to-cash transfer {{reference}} expired{{amount_clause}}. Contact support.',
       variables: ['reference', 'amount_clause'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'agent.application.approved': {
       body: 'Agent application {{reference}} approved.',
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'agent.application.rejected': {
       body: 'Agent application {{reference}} not approved.',
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'agent.activated': {
       body: 'Agent {{reference}} activated.',
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'agent.suspended': {
       body: 'Agent {{reference}} suspended. Contact support.',
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'agent.terminated': {
       body: 'Agent {{reference}} terminated.',
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
     'agent.reactivated': {
       body: 'Agent {{reference}} reactivated.',
       variables: ['reference'],
-      summary: 'NOTIFICATION_DEFAULTS_V1 migration-0098 seed baseline',
+      summary: 'The first wording',
     },
   };
 

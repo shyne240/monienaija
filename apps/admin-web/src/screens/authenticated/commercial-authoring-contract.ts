@@ -86,7 +86,7 @@ export const AUTHORING_CONTRACTS: Readonly<Record<AuthoringDomain, AuthoringCont
      * superseded by a new targeted rule rather than retargeted in place.
      */
     targetingKeys: ['customerClassCode', 'agentClassId', 'institutionId'],
-    note: 'Authoring stores a fee rule DEFINITION. No fee is charged, collected or posted by authoring or by preview.',
+    note: 'This only sets the fee. Nothing is charged now.',
   },
   commissions: {
     domain: 'commissions',
@@ -100,7 +100,7 @@ export const AUTHORING_CONTRACTS: Readonly<Record<AuthoringDomain, AuthoringCont
     createPathTemplate: '/internal/commission-rules',
     modifyPathTemplate: '/internal/commission-rules/{id}',
     reasonRequired: true,
-    note: 'Definition only. Calculation, accrual, settlement and posting remain separate, unwired concerns.',
+    note: 'This only sets the rule. Nothing is paid now.',
   },
   rewards: {
     domain: 'rewards',
@@ -276,14 +276,14 @@ const reasonField: AuthoringFieldSpec = {
 const effectiveFields: AuthoringFieldSpec[] = [
   {
     key: 'effectiveFrom',
-    label: 'Effective from (UTC, inclusive)',
+    label: 'Starts (Lagos time)',
     type: 'date-time',
     required: true,
     hint: 'The rule governs nothing before this instant.',
   },
   {
     key: 'effectiveTo',
-    label: 'Effective until (UTC, exclusive)',
+    label: 'Ends (Lagos time)',
     type: 'date-time',
     hint: 'Leave empty for open-ended. At exactly this instant the rule stops applying.',
   },
@@ -316,32 +316,32 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'flatFeeMinor',
-      label: 'Flat fee (minor units)',
+      label: 'Fixed fee (₦)',
       type: 'text',
       pattern: '\\d{1,18}',
-      hint: 'Integer minor units. Use 0 for an explicit zero-fee rule.',
+      hint: 'Type 0 for no fee.',
     },
     {
       key: 'percentageBps',
-      label: 'Rate (basis points)',
+      label: 'Percentage (%)',
       type: 'number',
-      hint: '10000 bps = 100%.',
+      hint: 'For example 0.5.',
     },
     {
       key: 'minimumFeeMinor',
-      label: 'Minimum fee (minor units)',
+      label: 'Smallest fee (₦)',
       type: 'text',
       pattern: '\\d{1,18}',
     },
     {
       key: 'maximumFeeMinor',
-      label: 'Maximum fee (minor units)',
+      label: 'Biggest fee (₦)',
       type: 'text',
       pattern: '\\d{1,18}',
     },
     {
       key: 'vatBps',
-      label: 'VAT (basis points)',
+      label: 'VAT (%)',
       type: 'number',
       hint: 'Saved only. VAT is not being recorded at the moment.',
     },
@@ -410,20 +410,20 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'flatCommissionMinor',
-      label: 'Flat commission (minor units)',
+      label: 'Fixed commission (₦)',
       type: 'text',
       pattern: '\\d{1,18}',
     },
-    { key: 'percentageBps', label: 'Rate (basis points)', type: 'number' },
+    { key: 'percentageBps', label: 'Percentage (%)', type: 'number' },
     {
       key: 'minimumCommissionMinor',
-      label: 'Minimum commission (minor units)',
+      label: 'Smallest commission (₦)',
       type: 'text',
       pattern: '\\d{1,18}',
     },
     {
       key: 'maximumCommissionMinor',
-      label: 'Maximum commission (minor units)',
+      label: 'Biggest commission (₦)',
       type: 'text',
       pattern: '\\d{1,18}',
     },
@@ -500,7 +500,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       label: 'Percentage (%)',
       type: 'text',
       pattern: '\\d{1,3}(\\.\\d{1,2})?',
-      hint: 'Enter a percentage (for example 0.5). Stored exactly as basis points.',
+      hint: 'For example 0.5.',
     },
     {
       key: 'minimumRewardMinor',
@@ -532,7 +532,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     {
       key: 'limitProfileCode',
       uppercase: true,
-      label: 'Limit profile code',
+      label: 'Set of limits',
       type: 'text',
       required: true,
       pattern: '[A-Z0-9_]{3,80}',
@@ -560,7 +560,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       type: 'select',
       required: true,
       options: LIMIT_DIMENSIONS,
-      hint: 'Amount dimensions use the minor-unit field; count dimensions use the count field.',
+      hint: 'Type an amount for money limits, or a number for how many times.',
     },
     {
       key: 'direction',
@@ -577,7 +577,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'limitValueMinor',
-      label: 'Amount limit (minor units)',
+      label: 'Amount (₦)',
       type: 'text',
       pattern: '\\d{1,18}',
     },
@@ -594,7 +594,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       type: 'text',
       required: true,
       pattern: '[A-Za-z0-9_]{3,80}',
-      hint: 'Immutable identity. Use A-Z, 0-9, underscore.',
+      hint: 'This cannot be changed later. Use capital letters, numbers and underscores.',
     },
     { key: 'name', label: 'Product name', type: 'text', required: true },
     { key: 'description', label: 'Description', type: 'textarea' },
@@ -757,8 +757,7 @@ const trimmed = (value: unknown): string | undefined => {
 const minor = (value: unknown): string | undefined => {
   const text = trimmed(value) ?? (typeof value === 'number' ? String(value) : undefined);
   if (text === undefined) return undefined;
-  if (!/^\d{1,18}$/.test(text))
-    throw new Error('Minor-unit amounts must be whole non-negative integers.');
+  if (!/^\d{1,18}$/.test(text)) throw new Error('Type a correct amount.');
   return text.replace(/^0+(?=\d)/, '');
 };
 const integer = (value: unknown, label: string, max = 10000): number | undefined => {
@@ -816,11 +815,9 @@ export function validateLimitAuthoringValues(
   if (mode === 'create') {
     const profileCode = trimmed(values.limitProfileCode)?.toUpperCase();
     if (!profileCode) {
-      errors.limitProfileCode =
-        'Limit profile code is required (3–80 characters: A–Z, 0–9, underscore).';
+      errors.limitProfileCode = 'Choose a set of limits.';
     } else if (!LIMIT_PROFILE_CODE_PATTERN.test(profileCode)) {
-      errors.limitProfileCode =
-        'Limit profile code must be 3–80 characters using A–Z, 0–9, or underscore.';
+      errors.limitProfileCode = 'Choose a set of limits from the list.';
     }
   }
 
@@ -849,9 +846,9 @@ export function validateLimitAuthoringValues(
   let validDimension: string | null = null;
   if (mode === 'create' || values.dimension !== undefined) {
     if (!rawDimension) {
-      errors.dimension = 'Dimension is required.';
+      errors.dimension = 'Choose what to limit.';
     } else if (!(LIMIT_DIMENSIONS as readonly string[]).includes(rawDimension)) {
-      errors.dimension = `Dimension must be one of: ${LIMIT_DIMENSIONS.join(', ')}.`;
+      errors.dimension = `Choose what to limit from the list.`;
     } else if (isUnlimited && rawDimension === 'MIN_AMOUNT_PER_TX') {
       errors.dimension = 'The smallest transfer cannot be “no limit”.';
     } else {
@@ -880,7 +877,7 @@ export function validateLimitAuthoringValues(
           ? String(values.limitValueMinor)
           : '';
     if (!MINOR_AMOUNT_PATTERN.test(minorText)) {
-      errors.limitValueMinor = 'Minor-unit amounts must be whole non-negative integers.';
+      errors.limitValueMinor = 'Type a correct amount.';
     }
   }
 
@@ -908,14 +905,14 @@ export function validateLimitAuthoringValues(
     const isCount = (LIMIT_COUNT_DIMENSIONS as readonly string[]).includes(validDimension);
     if (isCount) {
       if (hasMinor && !errors.limitValueMinor) {
-        errors.limitValueMinor = `${validDimension} is a count dimension and must not carry an amount limit.`;
+        errors.limitValueMinor = `${validDimension} is a number of times, not an amount.`;
       }
       if (!hasCount && !errors.limitValueCount) {
         errors.limitValueCount = `${validDimension} requires a value (a count limit).`;
       }
     } else {
       if (hasCount && !errors.limitValueCount) {
-        errors.limitValueCount = `${validDimension} is an amount dimension and must not carry a count limit.`;
+        errors.limitValueCount = `${validDimension} is an amount, not a number of times.`;
       }
       if (!hasMinor && !errors.limitValueMinor) {
         errors.limitValueMinor = `${validDimension} requires a value (an amount limit).`;
@@ -926,17 +923,17 @@ export function validateLimitAuthoringValues(
   const fromMs = parseStrictDate(values.effectiveFrom);
   if (mode === 'create') {
     if (fromMs === null) {
-      errors.effectiveFrom = 'Effective from is required (valid date/time).';
+      errors.effectiveFrom = 'Choose when it starts.';
     } else if (Number.isNaN(fromMs)) {
-      errors.effectiveFrom = 'Effective from must be a valid date/time.';
+      errors.effectiveFrom = 'Choose a correct start date.';
     }
   } else if (fromMs !== null && Number.isNaN(fromMs)) {
-    errors.effectiveFrom = 'Effective from must be a valid date/time.';
+    errors.effectiveFrom = 'Choose a correct start date.';
   }
 
   const toMs = parseStrictDate(values.effectiveTo);
   if (toMs !== null && Number.isNaN(toMs)) {
-    errors.effectiveTo = 'Effective until must be a valid date/time.';
+    errors.effectiveTo = 'Choose a correct end date.';
   } else if (
     fromMs !== null &&
     !Number.isNaN(fromMs) &&
@@ -944,7 +941,7 @@ export function validateLimitAuthoringValues(
     !Number.isNaN(toMs) &&
     toMs <= fromMs
   ) {
-    errors.effectiveTo = 'Effective until must be after Effective from.';
+    errors.effectiveTo = 'The end must be after the start.';
   }
 
   if (hasRawValue(values.priority)) {
@@ -1083,8 +1080,8 @@ function buildAuthoringPayloadForMode(
     put('dimension', trimmed(values.dimension)?.toUpperCase());
     put('limitValueMinor', minor(values.limitValueMinor));
     put('limitValueCount', integer(values.limitValueCount, 'Count limit', 1_000_000_000));
-    put('effectiveFrom', isoInstant(values.effectiveFrom, 'Effective from'));
-    put('effectiveTo', isoInstant(values.effectiveTo, 'Effective until'));
+    put('effectiveFrom', isoInstant(values.effectiveFrom, 'Starts'));
+    put('effectiveTo', isoInstant(values.effectiveTo, 'Ends'));
     put('priority', integer(values.priority, 'Priority', 100000));
     put('isActive', booleanValue(values.isActive));
     if (values.isUnlimited !== true) validateLimitDimensionBalance(base);
@@ -1111,17 +1108,17 @@ function buildAuthoringPayloadForMode(
   const productCode = trimmed(values.productCode) ?? trimmed(values.product);
   put('productCode', productCode?.toUpperCase());
   put('currency', trimmed(values.currency)?.toUpperCase());
-  put('effectiveFrom', isoInstant(values.effectiveFrom, 'Effective from'));
-  put('effectiveTo', isoInstant(values.effectiveTo, 'Effective until'));
+  put('effectiveFrom', isoInstant(values.effectiveFrom, 'Starts'));
+  put('effectiveTo', isoInstant(values.effectiveTo, 'Ends'));
   put('priority', integer(values.priority, 'Priority', 100000));
   put('isActive', booleanValue(values.isActive));
 
   if (domain === 'fees') {
     put('flatFeeMinor', minor(values.flatFeeMinor));
-    put('percentageBps', integer(values.percentageBps, 'Rate (bps)'));
+    put('percentageBps', integer(values.percentageBps, 'Percentage'));
     put('minimumFeeMinor', minor(values.minimumFeeMinor));
     put('maximumFeeMinor', minor(values.maximumFeeMinor));
-    put('vatBps', integer(values.vatBps, 'VAT (bps)'));
+    put('vatBps', integer(values.vatBps, 'VAT'));
     // Targeting: exactly the three dimensions the create contract accepts. Omitted when blank so
     // an untargeted rule stays untargeted rather than carrying empty-string targets.
     put('customerClassCode', trimmed(values.customerClassCode)?.toUpperCase());
@@ -1134,7 +1131,7 @@ function buildAuthoringPayloadForMode(
     put('calculationModel', trimmed(values.calculationModel)?.toUpperCase());
     put('calculationBasis', trimmed(values.calculationBasis)?.toUpperCase());
     put('flatCommissionMinor', minor(values.flatCommissionMinor));
-    put('percentageBps', integer(values.percentageBps, 'Rate (bps)'));
+    put('percentageBps', integer(values.percentageBps, 'Percentage'));
     put('minimumCommissionMinor', minor(values.minimumCommissionMinor));
     put('maximumCommissionMinor', minor(values.maximumCommissionMinor));
     put('agentClassId', trimmed(values.agentClassId));
@@ -1148,7 +1145,7 @@ function buildAuthoringPayloadForMode(
     put('calculationModel', trimmed(values.calculationModel)?.toUpperCase());
     put('calculationBasis', trimmed(values.calculationBasis)?.toUpperCase());
     put('flatRewardMinor', minor(values.flatRewardMinor));
-    put('percentageBps', integer(values.percentageBps, 'Rate (bps)'));
+    put('percentageBps', integer(values.percentageBps, 'Percentage'));
     put('minimumRewardMinor', minor(values.minimumRewardMinor));
     put('maximumRewardMinor', minor(values.maximumRewardMinor));
     put('customerKycLevel', trimmed(values.customerKycLevel)?.toUpperCase());
@@ -1172,10 +1169,8 @@ function validateLimitDimensionBalance(payload: Record<string, unknown>): void {
   const isCount = (LIMIT_COUNT_DIMENSIONS as readonly string[]).includes(dimension);
   const hasAmount = payload.limitValueMinor !== undefined;
   const hasCount = payload.limitValueCount !== undefined;
-  if (isCount && hasAmount)
-    throw new Error(`${dimension} is a count dimension and must not carry an amount limit.`);
-  if (!isCount && hasCount)
-    throw new Error(`${dimension} is an amount dimension and must not carry a count limit.`);
+  if (isCount && hasAmount) throw new Error(`${dimension} is a number of times, not an amount.`);
+  if (!isCount && hasCount) throw new Error(`${dimension} is an amount, not a number of times.`);
   if (!hasAmount && !hasCount)
     throw new Error(`${dimension} requires a value (an amount limit or a count limit).`);
 }
@@ -1214,7 +1209,7 @@ export function authoringPath(
     const template = contract.createPathTemplate;
     if (!template) throw new Error(`No creation contract exists for ${domain}.`);
     const code = trimmed(values?.limitProfileCode);
-    if (!code) throw new Error('A limit profile code is required to create a limit rule.');
+    if (!code) throw new Error('Choose a set of limits first.');
     return template.replace('{limitProfileCode}', encodeURIComponent(code.toUpperCase()));
   }
   const template = contract.modifyPathTemplate;
@@ -1293,15 +1288,13 @@ export function explainChangeState(input: {
     return {
       state: 'APPLIED_PENDING_WINDOW',
       headline: 'Applied, scheduled',
-      detail:
-        'Written and approved, but its effective window has not started. It governs nothing yet.',
+      detail: 'Approved, but it has not started yet.',
     };
   if (to !== null && to <= now)
     return {
       state: 'ENDED',
       headline: 'Ended',
-      detail:
-        'Its effective window has passed. It no longer applies, and existing records are unaffected.',
+      detail: 'It has ended and no longer applies.',
     };
   if (input.isActive === false)
     return {
@@ -1316,7 +1309,7 @@ export function explainChangeState(input: {
   };
 }
 
-const WINDOW_STATES = ['EFFECTIVE NOW', 'SCHEDULED', 'ENDED', 'INACTIVE'] as const;
+const WINDOW_STATES = ['IN USE NOW', 'SCHEDULED', 'ENDED', 'INACTIVE'] as const;
 
 /** Effective-window state at load time. Presentation of the returned dates only. */
 export function windowState(row: Record<string, unknown>, loadedAt: number): string {
@@ -1326,7 +1319,7 @@ export function windowState(row: Record<string, unknown>, loadedAt: number): str
   if (!Number.isFinite(from)) return 'INACTIVE';
   if (from > loadedAt) return 'SCHEDULED';
   if (to !== null && Number.isFinite(to) && to <= loadedAt) return 'ENDED';
-  return 'EFFECTIVE NOW';
+  return 'IN USE NOW';
 }
 
 export { WINDOW_STATES };

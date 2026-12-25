@@ -43,16 +43,12 @@ export function AppliedFeeCard({ item }: { item: AppliedFeeItem }) {
   return (
     <article
       className="fee-applied-card"
-      aria-label="Applied fee proposal"
+      aria-label="Fee now in use"
       {...(id ? { 'data-approval-id': id } : {})}
     >
       <header>
         <strong>Create fee rule</strong>
-        <span>
-          {version === null
-            ? 'Applied · proposal version unavailable'
-            : `Applied · proposal v${version}`}
-        </span>
+        <span>{version === null ? 'In use' : `In use · version ${version}`}</span>
       </header>
       {t ? (
         <dl aria-label="Applied fee terms">
@@ -69,14 +65,14 @@ export function AppliedFeeCard({ item }: { item: AppliedFeeItem }) {
             <dd>{target(t.allInstitutions, t.institution, 'All institutions')}</dd>
           </div>
           <div>
-            <dt>Effective from · inclusive</dt>
+            <dt>Starts</dt>
             <dd>
               {effectiveFrom ? (
                 <FeeClocks instant={effectiveFrom} />
               ) : t.effectiveFrom == null || t.effectiveFrom === '' ? (
                 'Start date unavailable'
               ) : (
-                'Invalid schedule — check the stored value'
+                'The dates are not correct'
               )}
             </dd>
           </div>
@@ -88,10 +84,10 @@ export function AppliedFeeCard({ item }: { item: AppliedFeeItem }) {
       <footer>
         {id ? (
           <a href={feeRef('proposal', id)} target="_blank" rel="noreferrer">
-            Open fee proposal
+            Open the request
           </a>
         ) : (
-          <span>Fee proposal link unavailable</span>
+          <span>The request cannot be opened</span>
         )}
         {consumedValid ? (
           <small>Applied {lagosDateTime(consumedAt)}</small>

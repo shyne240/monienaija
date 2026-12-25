@@ -39,7 +39,7 @@ export interface CoveragePeriodRow {
 }
 
 const NO_TIMESTAMP_REASON =
-  'This report carries no per-row timestamp, so its coverage period cannot be established. Check the provider portal for the file’s stated period before relying on this reconciliation.';
+  'This report has no dates on its lines, so we cannot tell which period it covers. Check with the bank first.';
 
 function parseInstant(value: string | null | undefined): number | null {
   if (!value) return null;

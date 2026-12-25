@@ -164,15 +164,11 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
         );
       } else {
         setUnconfirmed(true);
-        setRefusal(
-          'Application outcome not confirmed. Reload approved changes before any further action.',
-        );
+        setRefusal('We could not confirm it. Refresh before you try again.');
       }
     } catch {
       setUnconfirmed(true);
-      setRefusal(
-        'Application outcome could not be confirmed. Reload approved changes before any further action.',
-      );
+      setRefusal('We could not confirm it. Refresh before you try again.');
     } finally {
       setBusy(false);
     }
@@ -182,7 +178,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
   // Approving now puts a change into use, so this panel shows only what is left over.
   if (!loadError && items.length === 0 && !applied) return null;
   return (
-    <section className="commercial-apply" aria-label="Apply approved commercial change">
+    <section className="commercial-apply" aria-label="Put an approved change into use">
       <div className="commercial-apply__head">
         <strong>Approved, but not in use yet</strong>
         <button
@@ -203,18 +199,18 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
         />
       )}
       {loading && !loaded && !loadError && !applied && (
-        <LoadingState label="Loading approved commercial changes…" rows={3} />
+        <LoadingState label="Loading approved changes…" rows={3} />
       )}
       {!loadError && loaded && !loading && items.length === 0 && !applied && (
         <EmptyState
-          title="No approved commercial change is waiting to be applied."
+          title="Nothing approved is waiting to be put into use."
           description="Nothing approved is waiting to be put into use."
         />
       )}
       {(items.length > 0 || applied) && (
         <div className="commercial-apply__body">
           <div className="commercial-apply__main">
-            <ul className="commercial-apply__list" aria-label="Approved commercial changes">
+            <ul className="commercial-apply__list" aria-label="Approved changes">
               {items.map((item) => (
                 <li key={item.id}>
                   <button
@@ -235,7 +231,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
             </ul>
             {shown && (
               <div className="commercial-apply__card" data-testid="commercial-apply-card">
-                <h3>{applied ? 'Commercial change applied' : 'Approved change'}</h3>
+                <h3>{applied ? 'Now in use' : 'Approved change'}</h3>
                 <dl className="commercial-apply__facts">
                   <div>
                     <dt>Reference</dt>
@@ -255,7 +251,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                     <dd>{approvedEffectOf(shown)}</dd>
                   </div>
                   <div>
-                    <dt>Effective from</dt>
+                    <dt>Starts</dt>
                     <dd>{WAT(effectiveFrom)}</dd>
                   </div>
                   <div>
@@ -273,7 +269,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                 </dl>
                 {!applied && (
                   <div className="commercial-apply__callout" role="note">
-                    <strong>Version conflict stops application</strong>
+                    <strong>If someone changed it first, this is refused</strong>
                     <p>Refresh it and ask for approval again.</p>
                   </div>
                 )}
@@ -328,11 +324,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                     <dt>Current clock</dt>
                     <dd>
                       {WAT(new Date().toISOString())}
-                      {effectiveFrom
-                        ? scheduled
-                          ? ' · scheduled, not yet effective'
-                          : ' · effective'
-                        : ''}
+                      {effectiveFrom ? (scheduled ? '· has not started yet' : ' · effective') : ''}
                     </dd>
                   </div>
                 </dl>

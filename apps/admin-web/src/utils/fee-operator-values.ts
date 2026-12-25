@@ -37,8 +37,7 @@ function bounded(digits: string, max: string, message: string): string {
   return digits;
 }
 
-const kobo = (digits: string) =>
-  bounded(digits, '9223372036854775807', 'Fee amount exceeds the supported minor-unit range.');
+const kobo = (digits: string) => bounded(digits, '9223372036854775807', 'This fee is too large.');
 const bps = (digits: string) => bounded(digits, '10000', 'Rate cannot exceed 100%.');
 
 /** Optional body values: blank is omitted; explicit zero is the string '0' (money) or number 0 (rate). */

@@ -366,7 +366,7 @@ function AgentFundingWorkspace({
     instructionKey?: string,
     preferredRequestId?: string,
   ) {
-    if (!targetAgentId) throw new Error('Agent ID is required');
+    if (!targetAgentId) throw new Error('Choose an agent');
     const query = instructionKey ? `?idempotencyKey=${encodeURIComponent(instructionKey)}` : '';
     setItems([]);
     setSelected(null);
@@ -383,7 +383,7 @@ function AgentFundingWorkspace({
           (instructionKey && row.idempotencyKey !== instructionKey),
       )
     )
-      throw new Error('Invalid funding instruction response');
+      throw new Error('The request could not be read');
     setItems(rows);
     const lock = reviewLockRef.current;
     if (lock && lock.agentId === targetAgentId)
@@ -408,9 +408,7 @@ function AgentFundingWorkspace({
     if (preferredRequestId && !selectedRow)
       setMessage('That request could not be found. Refresh the list.');
     else if (!rows.length)
-      setMessage(
-        'No visible instruction found. Keep any recovery key until its outcome is resolved.',
-      );
+      setMessage('That request was not found. Keep its number until you know what happened.');
   }
 
   async function guarded(task: () => Promise<void>) {
@@ -432,7 +430,7 @@ function AgentFundingWorkspace({
       }
       setMessage(
         attemptedWrite.current
-          ? `${error instanceof Error ? error.message : 'Request failed'}. Outcome may be uncertain. Refresh and recover the same instruction; do not submit a replacement.`
+          ? `${error instanceof Error ? error.message : 'Request failed'}. It may have gone through. Refresh and open the same request. Do not send a new one.`
           : `${error instanceof Error ? error.message : 'Request failed'}. No funding write was attempted by this action.`,
       );
     } finally {
@@ -451,7 +449,7 @@ function AgentFundingWorkspace({
       const stored = localStorage.getItem(key);
       const candidate: unknown = stored ? JSON.parse(stored) : null;
       if (candidate !== null && !validInstruction(candidate, trimmedAgentId))
-        throw new Error('Invalid retained instruction');
+        throw new Error('The saved request could not be read');
       setStorageError(false);
       setDraft(candidate as Instruction | null);
       if (candidate) {
@@ -496,7 +494,7 @@ function AgentFundingWorkspace({
         draft ||
         reviewLock) &&
       !window.confirm(
-        'Change Agent and replace the current funding entries? Any earlier action may have occurred; inspect funding, approval, ledger and audit records.',
+        'Choose another agent and clear what you typed? A request may already have gone through, so check first.',
       )
     )
       return;
@@ -826,7 +824,7 @@ function AgentFundingWorkspace({
       {!mfa && <p role="alert">Sign in again before you handle agent money.</p>}
       {storageError && (
         <p role="alert">
-          Recovery storage is unreadable. Resolve previous instructions before creating another.
+          Your last request could not be read. Check what happened to it before you make another.
         </p>
       )}
       {isChecker && !suppliedAgentId && (
@@ -865,7 +863,7 @@ function AgentFundingWorkspace({
             if (
               (amount.trim() || reason.trim() || rejectionReason.trim() || reviewLock) &&
               !window.confirm(
-                'Change Agent? Unsaved fields will be replaced. Any earlier funding action may have occurred; retain its key and review funding, approval, ledger and audit records.',
+                'Choose another agent? What you typed will be replaced. A request may already have gone through, so check first.',
               )
             )
               return;
@@ -885,17 +883,17 @@ function AgentFundingWorkspace({
       */}
       {!suppliedAgentId && (
         <details className="mn-funding__direct">
-          <summary>Enter an Agent reference or ID directly</summary>
+          <summary>Type an agent code</summary>
           <label>
-            Agent ID
+            Agent
             <input
-              aria-label="Funding Agent ID"
+              aria-label="Agent"
               value={agentId}
               onChange={(event) => {
                 if (
                   (amount.trim() || reason.trim() || rejectionReason.trim() || reviewLock) &&
                   !window.confirm(
-                    'Change Agent? Unsaved fields will be replaced. Any earlier funding action may have occurred; retain its key and review funding, approval, ledger and audit records.',
+                    'Choose another agent? What you typed will be replaced. A request may already have gone through, so check first.',
                   )
                 )
                   return;
@@ -914,10 +912,8 @@ function AgentFundingWorkspace({
 
       {reviewLock && (
         <div role="alert" data-testid="funding-review-lock">
-          <strong>
-            Funding {plainWords(reviewLock.action)} outcome requires independent review.
-          </strong>{' '}
-          Agent <code>{<RecordNumber value={reviewLock.agentId} />}</code>, instruction key{' '}
+          <strong>Funding {plainWords(reviewLock.action)} needs checking first.</strong> Agent{' '}
+          <code>{<RecordNumber value={reviewLock.agentId} />}</code>, instruction key{' '}
           <code>{reviewLock.idempotencyKey}</code>
           {reviewLock.requestId && (
             <>
@@ -1107,7 +1103,7 @@ function AgentFundingWorkspace({
               onClick={() => {
                 if (
                   !window.confirm(
-                    'Clear this retained instruction key and start another? Verify its final funding and audit state first.',
+                    'Forget this request and start another? Check what happened to it first.',
                   )
                 )
                   return;
@@ -1169,8 +1165,8 @@ function AgentFundingWorkspace({
             {lagosDateTime(selected.approvalExpiresAt)}
           </p>
           <p>
-            {plainWords(selected.direction)} {selected.amountMinor} minor units {selected.currency}{' '}
-            for Agent {<RecordNumber value={selected.agentId} />}. Asked by:{' '}
+            {plainWords(selected.direction)} {selected.amountMinor} kobo {selected.currency} for
+            Agent {<RecordNumber value={selected.agentId} />}. Asked by:{' '}
             {<RecordNumber value={selected.requesterPrincipalId} />}
           </p>
           <p>Business reason: {selected.reason}</p>
@@ -1250,7 +1246,7 @@ function AgentFundingWorkspace({
           )}
           {canRecover && (
             <button disabled={busy || !mfa || !reviewed} onClick={() => void guarded(execute)}>
-              Recover posted result
+              Find the result
             </button>
           )}
           {selected.journalId ? (
@@ -1276,7 +1272,7 @@ function AgentFundingWorkspace({
                 /* No journal details beyond the reference already shown, and no claim about what
                    the ledger contains: only the capability that is missing and the safe next step. */
                 <p role="note">
-                  Opening the ledger record needs the <code>see accounting records</code> , so ask
+                  To open the record, your role needs <code>see accounting records</code> , so ask
                   someone in finance to open this record for you.
                 </p>
               )}

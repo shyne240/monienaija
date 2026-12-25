@@ -221,7 +221,7 @@ export const CustomerAllowancePanel: React.FC<CustomerAllowancePanelProps> = ({ 
             )}
           </section>
           <p className="mn-customer-allowance__asof">
-            Resolved {resetLabel(allowance.asOf)} (Lagos time). For information only.
+            Finished {resetLabel(allowance.asOf)} (Lagos time). For information only.
           </p>
         </>
       )}
@@ -237,7 +237,7 @@ const ProductCard: React.FC<{ product: StaffCustomerLimitProduct }> = ({ product
   );
   const dimensionLabel = (dimension: string, numeric: string | null, suffix?: string) => {
     if (unlimited.has(dimension)) return 'Unlimited';
-    if (numeric === null) return product.configured ? 'No rule for this dimension' : 'Not set up';
+    if (numeric === null) return product.configured ? 'Not limited' : 'Not set up';
     return `${formatFinancialAmount(numeric, currency)}${suffix ?? ''}`;
   };
 

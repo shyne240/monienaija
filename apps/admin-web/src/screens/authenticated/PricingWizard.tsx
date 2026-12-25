@@ -279,7 +279,7 @@ export const PricingWizard: React.FC<{
                     }
                   >
                     <option value="AGENT">The agent</option>
-                    <option value="AGGREGATOR">The agent’s aggregator</option>
+                    <option value="AGGREGATOR">The agent’s group head</option>
                     <option value="PLATFORM">MonieNaija</option>
                   </select>
                 </label>
@@ -568,7 +568,7 @@ export const PricingWizard: React.FC<{
                             1,
                             {
                               AGENT: 'The agent',
-                              AGGREGATOR: 'The aggregator',
+                              AGGREGATOR: 'The group head',
                               PLATFORM: 'MonieNaija',
                             }[form.recipientType],
                           ] as const,

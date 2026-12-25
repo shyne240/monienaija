@@ -495,7 +495,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
               </ul>
               {detail.institutionScope.revokedCount > 0 ? (
                 <p className="a4-ops__muted">
-                  {detail.institutionScope.revokedCount} revoked assignment
+                  {detail.institutionScope.revokedCount} role taken away
                   {detail.institutionScope.revokedCount === 1 ? '' : 's'} in history.
                 </p>
               ) : null}

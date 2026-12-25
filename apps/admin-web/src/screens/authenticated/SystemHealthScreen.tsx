@@ -43,7 +43,7 @@ const DELIVERY_COLUMNS: StructuredColumn[] = [
   { key: 'eventType', label: 'Event' },
   { key: 'channel', label: 'Channel' },
   { key: 'recipientType', label: 'Recipient type' },
-  { key: 'recipientId', label: 'Recipient ID' },
+  { key: 'recipientId', label: 'Sent to' },
   { key: 'status', label: 'Status' },
   { key: 'attempts', label: 'Attempts' },
   { key: 'providerRef', label: 'Provider reference' },
@@ -53,7 +53,7 @@ const DELIVERY_COLUMNS: StructuredColumn[] = [
 ];
 
 const OUTBOX_RECEIPT_COLUMNS: StructuredColumn[] = [
-  { key: 'outboxEventId', label: 'Outbox Event ID' },
+  { key: 'outboxEventId', label: 'Event number' },
   { key: 'status', label: 'Status' },
   { key: 'reason', label: 'Reason' },
   { key: 'attempts', label: 'Attempts' },
@@ -64,7 +64,7 @@ const OUTBOX_RECEIPT_COLUMNS: StructuredColumn[] = [
 const OUTBOX_COLUMNS: StructuredColumn[] = [
   { key: 'eventType', label: 'Event' },
   { key: 'aggregateType', label: 'Aggregate' },
-  { key: 'aggregateId', label: 'Aggregate ID' },
+  { key: 'aggregateId', label: 'Record number' },
   { key: 'status', label: 'Status' },
   { key: 'attempts', label: 'Attempts' },
   { key: 'occurredAt', label: 'Occurred' },
@@ -545,7 +545,7 @@ const SystemHealthWorkspace: React.FC<{
             {canViewDiagnostics && <a href="#health-components">Components</a>}
             {canViewDiagnostics && <a href="#health-sources">Sources &amp; attention</a>}
             {canViewMetrics && <a href="#health-metrics">Metrics</a>}
-            {canViewDiagnostics && <a href="#health-diagnostics">Diagnostics</a>}
+            {canViewDiagnostics && <a href="#health-diagnostics">More details</a>}
             {canViewOutbox && <a href="#health-outbox">Outbox events</a>}
             {canViewDeliveries && <a href="#health-deliveries">Deliveries &amp; waiting</a>}
           </nav>
@@ -617,21 +617,21 @@ const SystemHealthWorkspace: React.FC<{
               id="health-diagnostics"
               tabIndex={-1}
               className="health-redesign__panel"
-              aria-label="Diagnostics"
+              aria-label="More details"
             >
-              <h2>Diagnostics</h2>
+              <h2>More details</h2>
               {panelLoading.diagnostics ? (
-                <LoadingState label="Loading diagnostics…" rows={2} />
+                <LoadingState label="Loading checks…" rows={2} />
               ) : loadErrors.diagnostics ? (
                 <ErrorState
-                  title="Diagnostics could not be loaded"
+                  title="The checks could not be loaded"
                   description={loadErrors.diagnostics}
                   onRetry={refresh}
-                  retryLabel="Reload diagnostics"
+                  retryLabel="Try again"
                 />
               ) : (
                 <>
-                  <p className="health-redesign__sub">Version and overall state.</p>
+                  <p className="health-redesign__sub">Is everything working.</p>
                   <StructuredKeyValueList
                     data={
                       isHealthComponentArray(diagnostics?.components) &&

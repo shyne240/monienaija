@@ -63,7 +63,7 @@ export function institutionLifecycleGuidance(status: InstitutionStatus): {
     case 'REGISTERED':
       return {
         authority: 'NONE',
-        summary: 'Registered only. No financial authority and no operational surface.',
+        summary: 'Registered only. It cannot handle money yet.',
         nextAction: 'Add the licence or document, then ask for approval.',
       };
     case 'EVIDENCE_SUBMITTED':

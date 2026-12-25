@@ -54,8 +54,8 @@ const READINESS_TONE: Record<ProviderReadinessState, 'success' | 'warning' | 'da
 
 const READINESS_LABEL: Record<ProviderReadinessState, string> = {
   OPERATIONAL_BUT_ENTITLEMENT_UNCONFIRMED: 'Working, not yet confirmed for you',
-  APPROVED_NOT_CREDENTIALED: 'Approved, not credentialed',
-  CREDENTIALED_NOT_OPERATIONAL: 'Credentialed, not operational',
+  APPROVED_NOT_CREDENTIALED: 'Approved, but no keys yet',
+  CREDENTIALED_NOT_OPERATIONAL: 'Has keys, but not working yet',
   IMPLEMENTED_NOT_APPROVED: 'Implemented, not approved',
   DISABLED: 'Disabled',
   UNSUPPORTED: 'Not supported',
@@ -178,9 +178,7 @@ export const BankingOperationsScreen: React.FC<{
         providerKey,
         `recon-${institutionId}-${providerKey}-${Date.now()}`,
       );
-      setNotice(
-        'Reconciliation run started. It only reads provider records and produces exceptions; it cannot move money.',
-      );
+      setNotice('The check has started. It only reads the bank’s records. It cannot move money.');
       await loadInstitution(institutionId, { keepNotice: true });
     } catch (caught) {
       setError(describeError(caught));
@@ -312,7 +310,7 @@ export const BankingOperationsScreen: React.FC<{
                     <th scope="col">Provider</th>
                     <th scope="col">State</th>
                     <th scope="col">Approved</th>
-                    <th scope="col">Credentialed</th>
+                    <th scope="col">Has keys</th>
                     <th scope="col">Can we use it</th>
                   </tr>
                 </thead>
@@ -343,21 +341,21 @@ export const BankingOperationsScreen: React.FC<{
         </ScrollRegion>
       )}
 
-      <ScrollRegion label="Reconciliation runs">
+      <ScrollRegion label="Checks done">
         {runs === null ? (
           busy ? (
-            <LoadingState label="Loading reconciliation runs…" />
+            <LoadingState label="Loading checks…" />
           ) : (
             <p className="mn-muted"></p>
           )
         ) : runs.length === 0 ? (
           <EmptyState
-            title="No reconciliation runs recorded for this institution."
+            title="No checks have been done for this institution."
             description="No checks have been run for this institution yet."
           />
         ) : (
           <table className="mn-table">
-            <caption className="mn-visually-hidden">Reconciliation runs</caption>
+            <caption className="mn-visually-hidden">Checks done</caption>
             <thead>
               <tr>
                 <th scope="col">Started</th>
@@ -404,14 +402,14 @@ export const BankingOperationsScreen: React.FC<{
                   disabled={busy}
                   onClick={() => void startRun(entry.providerKey)}
                 >
-                  Run reconciliation ({entry.providerKey})
+                  Check now ({entry.providerKey})
                 </Button>
               ))}
           </div>
         ) : null}
       </ScrollRegion>
 
-      <ScrollRegion label="Open reconciliation exceptions">
+      <ScrollRegion label="Problems still open">
         <div className="mn-toolbar" data-testid="banking-exception-filters">
           <label>
             <span className="mn-label">Find a problem</span>
@@ -440,7 +438,7 @@ export const BankingOperationsScreen: React.FC<{
         </div>
         {exceptions === null ? (
           busy ? (
-            <LoadingState label="Loading open reconciliation exceptions…" />
+            <LoadingState label="Loading problems…" />
           ) : (
             <p className="mn-muted">Problems will show here after you choose an institution.</p>
           )
@@ -456,7 +454,7 @@ export const BankingOperationsScreen: React.FC<{
           </p>
         ) : (
           <table className="mn-table">
-            <caption className="mn-visually-hidden">Open reconciliation exceptions</caption>
+            <caption className="mn-visually-hidden">Problems still open</caption>
             <thead>
               <tr>
                 <th scope="col">Kind</th>

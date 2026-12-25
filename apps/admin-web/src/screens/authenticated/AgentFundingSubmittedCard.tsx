@@ -91,7 +91,7 @@ export function deriveLadder(request: SubmittedFundingRequest): LadderStep[] {
       key: 'execution',
       title: 'Waiting for the money to be moved',
       detail: executed
-        ? 'Posted by the approving Controller'
+        ? 'Moved by the finance controller who approved it'
         : journalConflict
           ? 'The request and the payment record do not agree'
           : executionWindowClosed
@@ -110,7 +110,7 @@ export function deriveLadder(request: SubmittedFundingRequest): LadderStep[] {
     },
     {
       key: 'ledger',
-      title: 'Posted to ledger',
+      title: 'Money moved',
       detail: executed
         ? 'Payment recorded'
         : journalConflict
@@ -211,7 +211,7 @@ export function AgentFundingSubmittedCard({
                 ? 'The independent Finance Controller rejected this request. Nothing has moved.'
                 : approved
                   ? 'Approved. Nothing moves until the same finance controller completes it.'
-                  : 'Nothing has moved. The request is stored and is visible only to an independent Finance Controller, in their approval queue.'}
+                  : 'No money has moved. A finance controller will see your request under Approvals.'}
           </p>
         </div>
       </div>
@@ -341,7 +341,7 @@ export function AgentFundingSubmittedCard({
               <li>
                 <span>
                   <strong>Read the request</strong>
-                  <span className="mn-fsub__muted">Immutable once submitted.</span>
+                  <span className="mn-fsub__muted">It cannot be changed after you send it.</span>
                 </span>
                 <button
                   type="button"

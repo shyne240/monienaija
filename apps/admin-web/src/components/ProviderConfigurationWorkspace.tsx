@@ -60,8 +60,7 @@ function lifecycleBadgeVisual(state: ProviderLifecycleState): {
         bg: '#dbeafe',
         fg: '#1e40af',
         border: '#93c5fd',
-        summary:
-          'Provider is enabled for live dispatch, but controlled live delivery has not yet been confirmed for the active credential.',
+        summary: 'It is switched on, but no real test message has been confirmed yet.',
       };
     case 'VERIFIED':
       return {
@@ -103,7 +102,7 @@ function lifecycleBadgeVisual(state: ProviderLifecycleState): {
         bg: '#f1f5f9',
         fg: 'var(--mn-text-secondary, #52655f)',
         border: '#cbd5e1',
-        summary: 'No external provider credentials active on this channel.',
+        summary: 'Nothing is connected for this one.',
       };
   }
 }
@@ -186,7 +185,7 @@ const RecordedActor: React.FC<{
         {plainWords(role)} by: {isCurrent ? 'this was done by you' : 'recorded actor (other)'}
       </span>
       <details data-testid="recorded-actor-diagnostics" style={{ marginTop: 2 }}>
-        <summary style={{ cursor: 'pointer' }}>Diagnostics</summary>
+        <summary style={{ cursor: 'pointer' }}>More details</summary>
         <div style={{ fontSize: 11 }}>
           Done by: <code>{<RecordNumber value={principalId} />}</code>
         </div>
@@ -238,7 +237,7 @@ const ProviderProposalReviewCard: React.FC<{
   return (
     <section
       data-testid="provider-proposal-review-card"
-      aria-label="Provider proposal review"
+      aria-label="Change to a sender"
       style={{
         background: '#ffffff',
         border: '1px solid #e2e8f0',
@@ -251,7 +250,7 @@ const ProviderProposalReviewCard: React.FC<{
         WAITING FOR APPROVAL
       </p>
       <h3 style={{ margin: '4px 0 8px', fontSize: 16 }}>
-        {plainWords(selected.channel)} proposal ·{' '}
+        {plainWords(selected.channel)} request ·{' '}
         <span data-testid="provider-review-status">{statusLabel}</span>
       </h3>
       <label htmlFor="provider-review-select" style={{ fontSize: 12, color: '#475569' }}>
@@ -272,9 +271,9 @@ const ProviderProposalReviewCard: React.FC<{
       </select>
       <div style={{ marginTop: 8 }}>
         <div style={rowStyle}>
-          <span style={labelStyle}>Proposed change</span>
-          {selected.proposedProvider} · {selected.proposedEnabled ? 'ENABLED' : 'DISABLED'} · base
-          version {selected.expectedVersion}
+          <span style={labelStyle}>What will change</span>
+          {selected.proposedProvider} · {selected.proposedEnabled ? 'ENABLED' : 'DISABLED'} ·
+          changes version {selected.expectedVersion}
         </div>
         <div style={rowStyle}>
           <span style={labelStyle}>Sender / from</span>
@@ -283,7 +282,7 @@ const ProviderProposalReviewCard: React.FC<{
             : selected.proposedFromEmail || '—'}
         </div>
         <div style={rowStyle}>
-          <span style={labelStyle}>Credential</span>
+          <span style={labelStyle}>Key</span>
           {plainWords(selected.credentialAction)}
           {selected.proposedKeyFingerprint ? (
             <span>
@@ -354,13 +353,13 @@ const ProviderProposalReviewCard: React.FC<{
       </div>
       <p style={{ fontSize: 12, marginTop: 8 }}>
         <a href="#provider-proposals" data-testid="provider-review-reopen">
-          Open in proposal queue
+          Open in the list
         </a>
       </p>
       <details data-testid="provider-review-diagnostics" style={{ fontSize: 11, color: '#475569' }}>
-        <summary style={{ cursor: 'pointer' }}>Diagnostics</summary>
+        <summary style={{ cursor: 'pointer' }}>More details</summary>
         <div>
-          Proposal reference: <code>{<RecordNumber value={selected.id} />}</code>
+          Request number: <code>{<RecordNumber value={selected.id} />}</code>
         </div>
         <div>
           Approval reference: <code>{<RecordNumber value={selected.approvalId} />}</code>
@@ -588,7 +587,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           setProposalsError(
             propResult.value.status === 'BLOCKED'
               ? propResult.value.message
-              : 'Invalid provider proposals response.',
+              : 'The requests could not be read.',
           );
         }
         if (cfgResult.status === 'rejected') throw cfgResult.reason;
@@ -686,7 +685,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
 
     if (
       !window.confirm(
-        `Submit the SMS provider proposal for ${payload.provider} (${payload.enabled ? 'enabled' : 'disabled'}), based on version ${payload.expectedVersion}? The proposal requires independent approval before activation.`,
+        `Ask to change SMS to ${payload.provider} (${payload.enabled ? 'enabled' : 'disabled'})? This changes version ${payload.expectedVersion}. Someone else has to approve it.`,
       )
     )
       return;
@@ -706,10 +705,10 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
       await loadWorkspace(false);
     } catch (err) {
       if (mounted.current) {
-        setProviderReview('SMS proposal');
+        setProviderReview('SMS request');
         setSmsFeedback({
           kind: 'err',
-          text: 'Proposal outcome not confirmed. Check the proposal queue and audit record before retrying.',
+          text: 'We could not confirm it. Check the list before you try again.',
         });
       }
     } finally {
@@ -769,7 +768,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
 
     if (
       !window.confirm(
-        `Submit the EMAIL provider proposal for ${payload.provider} (${payload.enabled ? 'enabled' : 'disabled'}), based on version ${payload.expectedVersion}? The proposal requires independent approval before activation.`,
+        `Ask to change email to ${payload.provider} (${payload.enabled ? 'enabled' : 'disabled'})? This changes version ${payload.expectedVersion}. Someone else has to approve it.`,
       )
     )
       return;
@@ -789,10 +788,10 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
       await loadWorkspace(false);
     } catch (err) {
       if (mounted.current) {
-        setProviderReview('Email proposal');
+        setProviderReview('Email request');
         setEmailFeedback({
           kind: 'err',
-          text: 'Proposal outcome not confirmed. Check the proposal queue and audit record before retrying.',
+          text: 'We could not confirm it. Check the list before you try again.',
         });
       }
     } finally {
@@ -856,7 +855,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
         setProviderReview(`${channel} verification`);
         setFeedback({
           kind: 'err',
-          text: `Verification outcome not confirmed. ${describeError(err)}`,
+          text: `We could not confirm the check. ${describeError(err)}`,
         });
       }
     } finally {
@@ -951,7 +950,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
       if (mounted.current)
         setMsg({
           kind: 'err',
-          text: `Test-send outcome not confirmed. Check authorized audit and provider records before retrying. ${describeError(err)}`,
+          text: `We could not confirm the test message. Check before you send another. ${describeError(err)}`,
         });
     } finally {
       finishProbe?.(channel, uncertain);
@@ -981,7 +980,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
       return;
     if (
       !window.confirm(
-        `${action.toUpperCase()} ${plainWords(proposal.channel)} provider proposal ${shortReference(proposal.id)} for ${proposal.proposedProvider} (base version ${proposal.expectedVersion})?`,
+        `${action.toUpperCase()} ${plainWords(proposal.channel)} request ${shortReference(proposal.id)} for ${proposal.proposedProvider} (changes version ${proposal.expectedVersion})?`,
       ) ||
       !beginProviderAction()
     )
@@ -1027,7 +1026,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           throw new Error('We could not confirm that refusal');
         setQueueBanner({
           kind: 'ok',
-          text: `Proposal ${proposal.id.slice(0, 8)} (${plainWords(proposal.channel)}) rejected.`,
+          text: `Request ${proposal.id.slice(0, 8)} (${plainWords(proposal.channel)}) refused.`,
         });
       } else {
         const res = await NotificationManagementApi.activateProviderConfigProposal(proposal.id);
@@ -1199,13 +1198,13 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
         <nav aria-label="Sections">
           <a href="#provider-sms">SMS</a>
           <a href="#provider-email">Email</a>
-          <a href="#provider-proposals">Proposal queue</a>
+          <a href="#provider-proposals">Requests</a>
         </nav>
       </header>
       {reviewNotice}
       {providerDirty && (
         <p>
-          Provider drafts and credentials are retained across sections.{' '}
+          What you typed is kept when you change sections.{' '}
           <button
             type="button"
             disabled={providerActionBusy || probeBusy || Boolean(providerReview)}
@@ -1242,7 +1241,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
             }}
           >
             {overview.encryption.available
-              ? `AES-256-GCM Secret Encryption Active (${plainWords(overview.encryption.mode)}, key version "${overview.encryption.activeKeyVersion}")`
+              ? `Keys are locked safely (${plainWords(overview.encryption.mode)}, key version “${overview.encryption.activeKeyVersion}”)`
               : 'Keys cannot be saved safely yet'}
           </div>
           <div style={{ fontSize: 12, color: 'var(--mn-text-primary, #132b25)', marginTop: 4 }}>
@@ -1392,7 +1391,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               </code>
             </div>
             <div>
-              <strong>Workspace Sender ID:</strong>{' '}
+              <strong>Sender name:</strong>{' '}
               <code>{shortReference(overview.sms.senderId) || 'Default (Robase workspace)'}</code>
             </div>
             <div>
@@ -1594,7 +1593,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           {/* Governed SMS Proposal Form */}
           <form
             className="mn-provider-proposal-form"
-            aria-label="SMS provider proposal"
+            aria-label="SMS change"
             onSubmit={(e) => void handleSubmitSmsProposal(e)}
             style={{
               display: 'flex',
@@ -1652,13 +1651,13 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                       fontSize: 12,
                     }}
                   >
-                    <option value="robase">robase (Robase Live SMS API)</option>
+                    <option value="robase">Robase (SMS)</option>
                     <option value="console">console (Dev/Test Simulation Only)</option>
                   </select>
                 </label>
 
                 <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span>Workspace Sender ID</span>
+                  <span>Sender name</span>
                   <input
                     type="text"
                     data-testid="sms-sender-id-input"
@@ -1721,7 +1720,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   </div>
 
                   <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span>Credential Action</span>
+                    <span>The key</span>
                     <select
                       data-testid="sms-credential-action-select"
                       value={smsCredAction}
@@ -1737,12 +1736,10 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         fontSize: 12,
                       }}
                     >
-                      <option value="SET_ENCRYPTED">
-                        Set / Rotate Encrypted API Key (AES-256-GCM)
-                      </option>
-                      <option value="KEEP_EXISTING">Keep Existing Stored Credential</option>
+                      <option value="SET_ENCRYPTED">Add a new key</option>
+                      <option value="KEEP_EXISTING">Keep the key we have</option>
                       <option value="USE_ENV_SECRET">Use the key already on the server</option>
-                      <option value="CLEAR">Clear Stored Credential (Requires Disabled)</option>
+                      <option value="CLEAR">Remove the key (switch it off first)</option>
                     </select>
                   </label>
 
@@ -1750,7 +1747,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     <label
                       style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}
                     >
-                      <span>Robase Live API Key (write-only; never echoed after save)</span>
+                      <span>Robase key (never shown again after you save)</span>
                       <input
                         type="password"
                         autoComplete="new-password"
@@ -1758,7 +1755,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         value={smsApiKey}
                         disabled={!permissions.canProposeProviderConfig}
                         onChange={(e) => setSmsApiKey(e.target.value)}
-                        placeholder="Enter Robase live API key (robe_...)"
+                        placeholder="Paste the Robase key (starts with robe_)"
                         style={{
                           padding: '6px 8px',
                           borderRadius: 6,
@@ -1783,7 +1780,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               </label>
 
               <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span>Governance Audit Reason (10–500 chars)</span>
+                <span>Reason (10 to 500 letters)</span>
                 <input
                   type="text"
                   data-testid="sms-reason-input"
@@ -1841,7 +1838,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   <button
                     type="button"
                     onClick={() => {
-                      if (window.confirm('Discard the SMS provider draft and entered credential?'))
+                      if (window.confirm('Clear the SMS change, including any key you typed?'))
                         hydrateSms(overview.sms);
                     }}
                   >
@@ -1880,7 +1877,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 }}
               >
                 {smsBusy
-                  ? 'Submitting SMS Proposal…'
+                  ? 'Sending…'
                   : !permissions.hasMfaAssurance && permissions.canProposeProviderConfig
                     ? 'Your login cannot do this'
                     : 'Send for approval'}
@@ -2224,7 +2221,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           {/* Governed Email Proposal Form */}
           <form
             className="mn-provider-proposal-form"
-            aria-label="Email provider proposal"
+            aria-label="Email change"
             onSubmit={(e) => void handleSubmitEmailProposal(e)}
             style={{
               display: 'flex',
@@ -2287,8 +2284,8 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                       fontSize: 12,
                     }}
                   >
-                    <option value="brevo">brevo (Brevo v3 Transactional Email API)</option>
-                    <option value="resend">resend (Resend HTTP Email API)</option>
+                    <option value="brevo">Brevo (email)</option>
+                    <option value="resend">Resend (email)</option>
                     <option value="none">none (Email Channel Dark / Disabled)</option>
                     <option value="console">console (Dev/Test Simulation Only)</option>
                   </select>
@@ -2316,7 +2313,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               {(emailProvider === 'brevo' || emailProvider === 'resend') && (
                 <>
                   <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span>API Base URL (Pinned HTTPS Origin)</span>
+                    <span>Address</span>
                     <input
                       type="url"
                       data-testid="email-base-url-input"
@@ -2393,7 +2390,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   </label>
 
                   <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span>Credential Action</span>
+                    <span>The key</span>
                     <select
                       data-testid="email-credential-action-select"
                       value={emailCredAction}
@@ -2409,12 +2406,10 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         fontSize: 12,
                       }}
                     >
-                      <option value="SET_ENCRYPTED">
-                        Set / Rotate Encrypted API Key (AES-256-GCM)
-                      </option>
-                      <option value="KEEP_EXISTING">Keep Existing Stored Credential</option>
+                      <option value="SET_ENCRYPTED">Add a new key</option>
+                      <option value="KEEP_EXISTING">Keep the key we have</option>
                       <option value="USE_ENV_SECRET">Use the key already on the server</option>
-                      <option value="CLEAR">Clear Stored Credential (Requires Disabled)</option>
+                      <option value="CLEAR">Remove the key (switch it off first)</option>
                     </select>
                   </label>
 
@@ -2424,8 +2419,8 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     >
                       <span>
                         {emailProvider === 'brevo'
-                          ? 'Brevo v3 REST API Key (xkeysib-... — NOT xsmtpsib- SMTP password)'
-                          : 'Resend API Key (re_...)'}
+                          ? 'Brevo key (starts with xkeysib-, not the xsmtpsib- password)'
+                          : 'Resend key (starts with re_)'}
                       </span>
                       <input
                         type="password"
@@ -2436,8 +2431,8 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         onChange={(e) => setEmailApiKey(e.target.value)}
                         placeholder={
                           emailProvider === 'brevo'
-                            ? 'Enter Brevo v3 REST API key (xkeysib-...)'
-                            : 'Enter Resend API key (re_...)'
+                            ? 'Paste the Brevo key (starts with xkeysib-)'
+                            : 'Paste the Resend key (starts with re_)'
                         }
                         style={{
                           padding: '6px 8px',
@@ -2498,7 +2493,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               )}
 
               <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span>Governance Audit Reason (10–500 chars)</span>
+                <span>Reason (10 to 500 letters)</span>
                 <input
                   type="text"
                   data-testid="email-reason-input"
@@ -2556,9 +2551,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   <button
                     type="button"
                     onClick={() => {
-                      if (
-                        window.confirm('Discard the email provider draft and entered credential?')
-                      )
+                      if (window.confirm('Clear the email change, including any key you typed?'))
                         hydrateEmail(overview.email);
                     }}
                   >
@@ -2597,7 +2590,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 }}
               >
                 {emailBusy
-                  ? 'Submitting Email Proposal…'
+                  ? 'Sending…'
                   : !permissions.hasMfaAssurance && permissions.canProposeProviderConfig
                     ? 'Your login cannot do this'
                     : 'Send for approval'}
@@ -2616,7 +2609,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
         id="provider-proposals"
         tabIndex={-1}
         className="mn-provider-panel"
-        aria-label="Provider proposal queue"
+        aria-label="Requests"
         data-testid="provider-proposals-section"
         style={{
           background: '#ffffff',
@@ -2665,7 +2658,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
         {!proposalsError && proposals.length > 0 && (
           <div className="mn-provider-queue-filters">
             <WorkspaceFilterTabs
-              label="Filter loaded provider proposals by channel"
+              label="Show SMS or email"
               value={queueFilteringLocked ? 'ALL' : queueChannel}
               onChange={setQueueChannel}
               disabled={queueFilteringLocked}
@@ -2679,12 +2672,12 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               Showing {visibleProposals.length} of {proposals.length} requests.{' '}
               {queueFilteringLocked
                 ? 'Filtering is unavailable while a decision comment, action or independent review is held.'
-                : 'This filters only the loaded query.'}
+                : 'This only filters what is already on the page.'}
             </p>
           </div>
         )}
         {proposalsError ? (
-          <div role="alert">Provider proposals unavailable: {proposalsError}</div>
+          <div role="alert">The requests could not be loaded: {proposalsError}</div>
         ) : proposals.length === 0 ? (
           <div style={{ fontSize: 12, color: '#64748b', padding: 12 }}>
             Nothing has been requested yet.
@@ -2706,10 +2699,10 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   }}
                 >
                   <th style={{ padding: 8 }}>Channel</th>
-                  <th style={{ padding: 8 }}>Proposed Change</th>
-                  <th style={{ padding: 8 }}>Credential</th>
+                  <th style={{ padding: 8 }}>Change</th>
+                  <th style={{ padding: 8 }}>Key</th>
                   <th style={{ padding: 8 }}>Sender / DNS</th>
-                  <th style={{ padding: 8 }}>Proposer & Reason</th>
+                  <th style={{ padding: 8 }}>Who asked, and why</th>
                   <th style={{ padding: 8 }}>Status</th>
                   <th style={{ padding: 8 }}>Governance Action</th>
                 </tr>
@@ -2834,7 +2827,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                                 <button
                                   type="button"
                                   data-testid={`approve-provider-proposal-${prop.id}`}
-                                  aria-label={`Approve provider proposal ${shortReference(prop.id)}`}
+                                  aria-label={`Approve request ${shortReference(prop.id)}`}
                                   disabled={!canApproveThis || busy}
                                   onClick={() => void handleProposalAction(prop, 'approve')}
                                   style={{
@@ -2853,7 +2846,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                                 <button
                                   type="button"
                                   data-testid={`reject-provider-proposal-${prop.id}`}
-                                  aria-label={`Reject provider proposal ${shortReference(prop.id)}`}
+                                  aria-label={`Refuse request ${shortReference(prop.id)}`}
                                   disabled={!canApproveThis || busy}
                                   onClick={() => void handleProposalAction(prop, 'reject')}
                                   style={{
@@ -2876,7 +2869,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                           <button
                             type="button"
                             data-testid={`activate-provider-proposal-${prop.id}`}
-                            aria-label={`Activate provider proposal ${shortReference(prop.id)}`}
+                            aria-label={`Put request ${shortReference(prop.id)} into use`}
                             disabled={!canActivateThis || busy}
                             onClick={() => void handleProposalAction(prop, 'activate')}
                             style={{
@@ -2901,9 +2894,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 })}
               </tbody>
             </table>
-            <p className="mn-provider-form-hint">
-              Scroll horizontally to inspect all proposal and governance columns.
-            </p>
+            <p className="mn-provider-form-hint">Scroll sideways to see everything.</p>
           </div>
         )}
       </section>

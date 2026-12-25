@@ -290,8 +290,8 @@ export function describeHttpError(error: unknown, fallback: string): string {
   if (status === 401) return 'Your role cannot do this.';
   if (status === 403)
     return 'Forbidden: your role does not hold the required authorization function.';
-  if (status === 404) return 'Record not found or excluded from this read surface.';
-  if (status === 400) return 'The request filters were rejected as invalid.';
+  if (status === 404) return 'Not found, or your role cannot see it.';
+  if (status === 400) return 'Something in the search is not correct.';
   return fallback;
 }
 

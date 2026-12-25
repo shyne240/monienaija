@@ -704,7 +704,7 @@ function EstateAggregatorField({
 }) {
   return (
     <label className="agent-sites__field">
-      <span>{plainWords(kind)} aggregator ID (optional)</span>
+      <span>{plainWords(kind)} group head (optional)</span>
       <input
         value={value}
         maxLength={36}
@@ -778,7 +778,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     !fundingBusy &&
     (!fundingGuard ||
       window.confirm(
-        'Change funding target? Unsaved entries and local review locks will be lost. An earlier request or posting may have occurred; inspect funding, approval, ledger and audit records.',
+        'Choose another agent? What you typed will be cleared. A request may already have gone through, so check first.',
       ));
   const [credentialGuard, setCredentialGuard] = useState(false);
   const [credentialBusy, setCredentialBusy] = useState(false);
@@ -1031,7 +1031,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     return (
       !detailGuard ||
       window.confirm(
-        'Leave this Agent? Unsaved outlet, terminal or limit entries, a visible one-time credential, and local review locks will be lost. An action may have occurred; inspect Agent records and audit history before acting again.',
+        'Leave this agent? What you typed will be cleared, and a password shown once cannot be shown again.',
       )
     );
   };
@@ -1804,7 +1804,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         setApplicationsReviewReady(false);
         setOnboardingUnconfirmed(true);
         setOnboardingError(
-          `Draft outcome not confirmed. Review the application queue before retrying. ${e?.message || ''}`,
+          `We could not confirm it was saved. Check the applications before you try again. ${e?.message || ''}`,
         );
       }
     } finally {
@@ -1855,7 +1855,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         setApplicationsReviewReady(false);
         setOnboardingUnconfirmed(true);
         setOnboardingError(
-          `Application outcome not confirmed. Review the application queue before retrying. ${e?.message || ''}`,
+          `We could not confirm it. Check the applications before you try again. ${e?.message || ''}`,
         );
       }
     } finally {
@@ -1890,7 +1890,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         setApplicationsReviewPending(true);
         setApplicationsReviewReady(false);
         setApplicationsError(
-          `Submission outcome not confirmed. Refresh and inspect the application before retrying. ${e?.message || ''}`,
+          `We could not confirm it was sent. Refresh and check before you try again. ${e?.message || ''}`,
         );
       }
     } finally {
@@ -1948,7 +1948,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     } catch (e: any) {
       if (valid()) {
         setLimitCatalog([]);
-        setLimitCatalogError(e?.message || 'Failed to load limit profile catalog');
+        setLimitCatalogError(e?.message || 'The limits could not be loaded');
       }
     } finally {
       if (valid()) setLimitCatalogLoading(false);
@@ -2084,9 +2084,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           : cur,
       );
       resetReceivingLookup();
-      setActionMsg(
-        `Agent ${plainWords(action)} confirmed (status: ${expected}). Review the Agent record and audit history for details.`,
-      );
+      setActionMsg(`Agent ${plainWords(action)} is now ${expected}.`);
       setLifecycleReason('');
       await Promise.all([
         refreshDirectory.current(),
@@ -2203,9 +2201,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       ]);
       if (!valid()) return;
       if (!validEstateLists(outletRows, terminalRows, agentId))
-        throw new Error(
-          'Invalid or cross-Agent outlet/terminal response, or a terminal outside the selected Agent’s estate. Refresh both lists.',
-        );
+        throw new Error('The outlets or POS could not be read. Refresh both lists.');
       setOutlets(outletRows);
       setTerminals(terminalRows);
       setOutletsLoaded(true);
@@ -2288,7 +2284,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setOutletUnconfirmed(true);
       setOutletReviewReady(false);
       setOutletsError(
-        `${plainWords(operation)} outcome is unconfirmed or conflicted. Refresh and independently review records and audit history before another action.${error?.message ? ` ${error.message}` : ''}`,
+        `We could not confirm ${plainWords(operation)}. Refresh and check before you try again.${error?.message ? ` ${error.message}` : ''}`,
       );
     } else setOutletsError(error?.message || `${plainWords(operation)} was rejected.`);
   };
@@ -2806,7 +2802,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         res.data.length > 20 ||
         res.data.length > res.total
       )
-        throw new Error('Invalid or cross-Agent limit assignment page.');
+        throw new Error('This agent’s limits could not be read.');
       setAgentLimits(res.data);
       setLimitPage(page);
       setLimitHasNext(res.hasNextPage);
@@ -2828,7 +2824,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setLimitUnconfirmed(true);
       setLimitReviewReady(false);
       setLimitsError(
-        `${plainWords(operation)} outcome is unconfirmed or conflicted. Review Agent assignments and audit history independently before another action.${error?.message ? ` ${error.message}` : ''}`,
+        `We could not confirm ${plainWords(operation)}. Check the limits before you try again.${error?.message ? ` ${error.message}` : ''}`,
       );
     } else setLimitsError(error?.message || `${plainWords(operation)} was rejected.`);
   };
@@ -2850,7 +2846,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       return;
     const code = newLimitProfileCode.trim().toUpperCase();
     if (!/^[A-Z0-9_]{3,80}$/.test(code)) {
-      setLimitsError('Limit profile code must contain 3–80 letters, numbers or underscores.');
+      setLimitsError('Choose a set of limits from the list.');
       return;
     }
     limitWriteInFlight.current = true;
@@ -2873,7 +2869,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setNewLimitProfileCode('');
       setLimitsMsg(
         canViewLimitCatalog
-          ? `Assigned limit profile ${plainWords(code)} to ${selected.reference}.`
+          ? `${plainWords(code)} now applies to ${selected.reference}.`
           : `${plainWords(code)} now applies to ${selected.reference}. Your role cannot see limits already given.`,
       );
       if (canViewLimitCatalog) await loadAgentLimits(selected.id, 1);
@@ -2923,7 +2919,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       )
         throw new Error('We could not confirm the limit. Refresh and check.');
       setLimitsMsg(
-        `Limit profile ${plainWords(item.limitProfileCode)} ${item.isActive ? 'deactivated' : 'activated'}.`,
+        `${plainWords(item.limitProfileCode)}: ${item.isActive ? 'deactivated' : 'activated'}.`,
       );
       await loadAgentLimits(selected.id, limitPage);
     } catch (e: any) {
@@ -3066,7 +3062,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         setApplicationsReviewPending(true);
         setApplicationsReviewReady(false);
         setApplicationsError(
-          `Application ${plainWords(action)} outcome not confirmed. Refresh and inspect before retrying. ${e?.message || ''}`,
+          `We could not confirm ${plainWords(action)} for this application. Refresh and check before you try again. ${e?.message || ''}`,
         );
       }
     } finally {
@@ -3463,8 +3459,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     )}
                     <span className="agent-record-summary__hint">
                       {position
-                        ? `Ledger-derived · ${position.currency || 'currency unavailable'}`
-                        : 'Not read from the ledger yet'}
+                        ? `From our records · ${position.currency || 'currency unavailable'}`
+                        : 'Not loaded yet'}
                     </span>
                   </div>
                   <div className="agent-record-summary__card">
@@ -3523,7 +3519,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       ? 'Loading classes…'
                       : classCatalog.length > 0
                         ? 'Refresh class catalog'
-                        : 'Resolve class name'}
+                        : 'Find the class name'}
                   </button>
                 </div>
                 <details
@@ -3531,15 +3527,15 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   style={muted}
                   data-testid="agent-record-diagnostics"
                 >
-                  <summary>Diagnostics</summary>
+                  <summary>More details</summary>
                   <div>
-                    Agent ID:{' '}
+                    Agent number:{' '}
                     <code data-testid="agent-record-id">
                       {<RecordNumber value={selected.id} />}
                     </code>
                   </div>
                   <div>
-                    Class ID:{' '}
+                    Class number:{' '}
                     {selected.agentClassId ? (
                       <code data-testid="agent-record-class-id">
                         {<RecordNumber value={selected.agentClassId} />}
@@ -3557,7 +3553,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           {plainWords(matched.code)}
                         </code>
                       ) : (
-                        'Not resolved'
+                        'Not found'
                       );
                     })()}
                   </div>
@@ -3617,8 +3613,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     </div>
                   ) : classHistory === null ? (
                     <p style={smallMuted}>
-                      Not read yet. History is projected from the Agent audit trail, so it can only
-                      show reclassifications that were actually recorded.
+                      Not loaded yet. It shows only class changes that were made.
                     </p>
                   ) : classHistory.length === 0 ? (
                     <p style={smallMuted}>This agent’s class has never been changed.</p>
@@ -3662,8 +3657,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 {position ? (
                   <div style={card}>
                     <strong>
-                      Financial Position ({position.currency || 'currency unavailable'}{' '}
-                      ledger-derived)
+                      Financial Position ({position.currency || 'currency unavailable'} from our
+                      records)
                     </strong>
                     <div>
                       Wallet:{' '}
@@ -3774,7 +3769,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       {(canSuspend || canTerminate) && (
                         <input
                           aria-label="Reason"
-                          placeholder="Audit reason (for suspend / terminate)"
+                          placeholder="Reason (to block or stop)"
                           value={lifecycleReason}
                           onChange={(e) => setLifecycleReason(e.target.value)}
                           style={inlineInput}
@@ -3913,7 +3908,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               setActionErr('');
                             }}
                           >
-                            I reviewed the status and audit history
+                            I have checked
                           </button>
                         </>
                       )}
@@ -4022,7 +4017,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             setOutletsError('');
                           }}
                         >
-                          I reviewed the records and audit history
+                          I have checked
                         </button>
                       )}
                     </div>
@@ -4083,7 +4078,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 {plainWords(estateInspection.data.outlet.status)}
                               </p>
                               <p>
-                                Record ID:{' '}
+                                Number:{' '}
                                 <code>
                                   {<RecordNumber value={estateInspection.data.outlet.id} />}
                                 </code>{' '}
@@ -4109,14 +4104,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 {plainWords(estateInspection.data.terminal.status)}
                               </p>
                               <p>
-                                Record ID:{' '}
+                                Number:{' '}
                                 <code>
                                   {<RecordNumber value={estateInspection.data.terminal.id} />}
                                 </code>{' '}
                                 · Version {estateInspection.data.terminal.version}
                               </p>
                               <p>
-                                Assigned outlet ID:{' '}
+                                Outlet number:{' '}
                                 <code>
                                   {<RecordNumber value={estateInspection.data.terminal.outletId} />}
                                 </code>
@@ -4184,9 +4179,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     style={smallBtn}
                                     disabled={outletBusy || outletsLoading}
                                     onClick={() => void inspectEstateRecord('outlet', outlet)}
-                                    aria-label={`Inspect outlet ${outlet.reference}`}
+                                    aria-label={`Open outlet ${outlet.reference}`}
                                   >
-                                    Inspect record
+                                    Open
                                   </button>
                                   {canManageOutletsTerminals && (
                                     <span style={actionRow}>
@@ -4503,9 +4498,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     style={smallBtn}
                                     disabled={outletBusy || outletsLoading}
                                     onClick={() => void inspectEstateRecord('terminal', terminal)}
-                                    aria-label={`Inspect terminal ${terminal.reference}`}
+                                    aria-label={`Open POS ${terminal.reference}`}
                                   >
-                                    Inspect record
+                                    Open
                                   </button>
                                   {canManageOutletsTerminals && (
                                     <span style={actionRow}>
@@ -5236,7 +5231,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       <div style={boundaryBox} role="note" data-testid="agent-limits-view-required">
                         Your role can <code>give limits</code> without <code>see limits</code>.
                         Reading existing per-Agent limit assignments requires{' '}
-                        <code>see limits</code>; you can still assign a limit profile below.
+                        <code>see limits</code>; you can still give limits below.
                       </div>
                     )}
                     {limitUnconfirmed && (
@@ -5257,7 +5252,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               setLimitsError('');
                             }}
                           >
-                            I reviewed assignments and audit history
+                            I have checked
                           </button>
                         )}
                       </div>
@@ -5369,7 +5364,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             <label className="agent-sites__field">
                               <span>Choose a loaded profile (optional)</span>
                               <select
-                                aria-label="Select catalog limit profile"
+                                aria-label="Choose a set of limits"
                                 value={
                                   limitCatalog.some(
                                     (profile) => profile.code === newLimitProfileCode,
@@ -5400,7 +5395,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           <label className="agent-sites__field">
                             <span>Profile code (required)</span>
                             <input
-                              aria-label="Agent limit profile code"
+                              aria-label="Set of limits"
                               placeholder="Set of limits"
                               value={newLimitProfileCode}
                               onChange={(e) => setNewLimitProfileCode(e.target.value)}
@@ -5444,7 +5439,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               lifecycleUnconfirmed
                             }
                           >
-                            Assign limit profile
+                            Give limits
                           </button>
                           <button
                             type="button"
@@ -5456,7 +5451,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               !newLimitProfileCode.trim()
                             }
                             onClick={() => {
-                              if (window.confirm('Discard the unsaved limit profile entry?'))
+                              if (window.confirm('Clear what you typed?'))
                                 setNewLimitProfileCode('');
                             }}
                           >
@@ -5786,7 +5781,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 <span data-testid={`agent-class-name-${a.id}`}>{matched.name}</span>
                                 {/* Technical class code: operator-facing diagnostics only, never the class column. */}
                                 <details style={muted}>
-                                  <summary>Diagnostics</summary>
+                                  <summary>More details</summary>
                                   <span>Class code: </span>
                                   <code data-testid={`agent-class-code-${a.id}`}>
                                     {plainWords(matched.code)}
@@ -5800,7 +5795,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             <span>
                               <span style={muted}>Class details unavailable</span>
                               <details style={muted}>
-                                <summary>Diagnostics</summary>
+                                <summary>More details</summary>
                                 <code data-testid={`agent-class-id-${a.id}`}>
                                   {<RecordNumber value={a.agentClassId} />}
                                 </code>
@@ -6447,10 +6442,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             </div>
                             <div>
                               <dt>Wallet / receiving number</dt>
-                              <dd>Only if supplied by the service</dd>
+                              <dd>Only if there is one</dd>
                             </div>
                             <div>
-                              <dt>Credentials</dt>
+                              <dt>Password</dt>
                               <dd>Given separately</dd>
                             </div>
                           </dl>
