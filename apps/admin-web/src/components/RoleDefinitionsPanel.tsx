@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../design-system/primitives';
 import { FunctionPicker } from './FunctionPicker';
@@ -276,7 +277,7 @@ export const RoleDefinitionResultReceipt: React.FC<{
       data-stage={receipt.stage}
     >
       <strong>
-        {copy.heading}: {receipt.targetRoleKey}
+        {copy.heading}: {plainWords(receipt.targetRoleKey)}
       </strong>
       <span>{receipt.detail}</span>
       <span>{copy.meaning}</span>
@@ -365,9 +366,7 @@ export const RoleDefinitionsPanel: React.FC<{
       setFunctions(null);
       setRoles(null);
       setProposals(null);
-      setLoadError(
-        describeHttpError(error, 'The roles could not be loaded from the catalogue service.'),
-      );
+      setLoadError(describeHttpError(error, 'The roles could not be loaded.'));
     }
   }, []);
 

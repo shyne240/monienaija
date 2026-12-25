@@ -1,3 +1,5 @@
+import { plainWords } from '../../utils/plain-words';
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import { Button, PageHeader } from '../../design-system/primitives';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -364,10 +366,10 @@ const ApprovalsWorkspace: React.FC<{
         loading: false,
         record: null,
         error: notVisible
-          ? 'The service does not expose this approval to your session (unknown id, or outside your approval scope). The outcome of your decision remains unconfirmed.'
+          ? 'You cannot see this request. We could not confirm your decision.'
           : describeHttpError(
               err,
-              'The authoritative approval record could not be read. The outcome remains unconfirmed.',
+              'The request could not be read. We could not confirm your decision.',
             ),
       });
     }
@@ -409,7 +411,7 @@ const ApprovalsWorkspace: React.FC<{
           id="funding-checker-workspace"
           className="approvals-redesign__panel"
           tabIndex={-1}
-          aria-label="Funding checker workspace"
+          aria-label="Agent money requests"
         >
           <h2>Agent money</h2>
           <p className="approvals-redesign__intro">
@@ -504,21 +506,14 @@ const ApprovalsWorkspace: React.FC<{
             id="generic-checker-workspace"
             className="approvals-redesign__panel approvals-redesign__generic"
             tabIndex={-1}
-            aria-label="Generic checker decision"
+            aria-label="Decide on a request"
           >
             <h2>Decide by request ID</h2>
             <p className="approvals-redesign__intro">
               Only needed when support gives you an ID. Everything else is in the list above.
             </p>
-            {!canWrite && (
-              <p role="note">This session is read-only. Checker decisions cannot be submitted.</p>
-            )}
-            {fundingReview && (
-              <p role="alert">
-                A funding outcome is unconfirmed. Complete independent funding review before using
-                generic checker actions.
-              </p>
-            )}
+            {!canWrite && <p role="note">You can only look here. You cannot decide.</p>}
+            {fundingReview && <p role="alert">An agent money request needs checking first.</p>}
             {error && (
               <div style={styles.errorBox} role="alert">
                 {error}
@@ -530,7 +525,7 @@ const ApprovalsWorkspace: React.FC<{
                 <span>Return to an ID to review its outcome:</span>
                 {Object.keys(unconfirmedIds).map((id) => (
                   <button type="button" key={id} onClick={() => setApprovalId(id)}>
-                    {id}
+                    {<RecordNumber value={id} />}
                   </button>
                 ))}
               </div>
@@ -539,10 +534,8 @@ const ApprovalsWorkspace: React.FC<{
               <div className="approvals-redesign__boundary" role="status">
                 <strong>Decision outcome unconfirmed — re-check the record</strong>
                 <span>
-                  The decision may or may not have been recorded. Re-read the authoritative approval
-                  record for this ID; the local lock is released only when the server shows your
-                  decision in the direction you submitted. A read cannot exclude a late commit, so
-                  confirm the audit trail before acting again.
+                  Your decision may have been saved. Open the request again to check before you
+                  decide again.
                 </span>
                 <button
                   type="button"
@@ -552,14 +545,14 @@ const ApprovalsWorkspace: React.FC<{
                   {recheck?.loading ? 'Re-checking…' : 'Re-check approval state'}
                 </button>
                 {recheck?.id === approvalId.trim() && recheck.loading ? (
-                  <span role="note">Reading the authoritative approval record…</span>
+                  <span role="note">Opening the request…</span>
                 ) : null}
                 {recheck?.id === approvalId.trim() && recheck.error ? (
                   <span role="alert">{recheck.error}</span>
                 ) : null}
                 {recheck?.id === approvalId.trim() && recheck.record ? (
                   <span data-testid="approval-recheck-result">
-                    Server state: <strong>{recheck.record.status}</strong>
+                    Status now: <strong>{plainWords(recheck.record.status)}</strong>
                     {recheck.record.approvedBy ? (
                       <>
                         {' '}
@@ -698,7 +691,7 @@ const ApprovalsWorkspace: React.FC<{
               <div>
                 <dt>Request ID</dt>
                 <dd>
-                  <code>{pendingDecision.id}</code>
+                  <code>{<RecordNumber value={pendingDecision.id} />}</code>
                 </dd>
               </div>
               <div>

@@ -1,3 +1,4 @@
+import { plainWords } from '../../utils/plain-words';
 import React, { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import {
@@ -174,8 +175,8 @@ function messageFor(error: unknown): string {
     error && typeof error === 'object' && 'status' in error
       ? Number((error as { status?: unknown }).status)
       : undefined;
-  if (status === 401) return 'Your workforce session has expired. Sign in again.';
-  if (status === 403) return 'This action is not allowed for your current workforce role.';
+  if (status === 401) return 'You have been signed out. Sign in again.';
+  if (status === 403) return 'Your role cannot do this.';
   if (status === 400) return 'The API rejected one or more fields. Review the form and retry.';
   if (status === 404) return 'The requested customer data is no longer available.';
   if (status === 409)
@@ -933,7 +934,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           );
       if (!mounted.current) return;
       if (!validCustomerProfileReceipt(saved, customerId, profile?.id, body))
-        throw new Error('Unconfirmed profile receipt');
+        throw new Error('We could not confirm the name was saved');
       setProfile(saved);
       setProfileForm(profileFormFrom(saved));
       setProfileEditing(false);
@@ -1079,7 +1080,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           ...body,
         })
       )
-        throw new Error('Unconfirmed address receipt');
+        throw new Error('We could not confirm the address was saved');
       setAddressForm(null);
       setAddressId(null);
       setFieldErrors({});
@@ -1158,7 +1159,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           value: typeof body.value === 'string' ? body.value : undefined,
         })
       )
-        throw new Error('Unconfirmed contact receipt');
+        throw new Error('We could not confirm the phone or email was saved');
       setContactForm(null);
       setFieldErrors({});
       setNotice(
@@ -1274,12 +1275,12 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           value: normalized.e164,
         })
       )
-        throw new Error('Unconfirmed phone verification receipt');
+        throw new Error('We could not confirm the phone check');
       setOtpRequested(false);
       setOtpCode('');
       setVerificationToken('');
       setVerifyContactId(null);
-      setNotice('Phone verified. The customer remains in its current lifecycle status.');
+      setNotice('Phone confirmed. The account status has not changed.');
       onVerificationUpdated?.();
       refresh();
     } catch (verifyError) {
@@ -1397,7 +1398,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           typeof body.issuingCountry === 'string' ? body.issuingCountry : original?.issuingCountry,
         )
       )
-        throw new Error('Unconfirmed identity receipt');
+        throw new Error('We could not confirm the ID was saved');
       setIdentityForm(null);
       setFieldErrors({});
       setNotice(
@@ -1561,12 +1562,12 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               </div>
               <div>
                 <dt>Verification status</dt>
-                <dd>Only the result actually returned</dd>
+                <dd>What was saved</dd>
               </div>
             </dl>
             <p className="cm-policy-note cm-policy-note--saved" role="note">
-              <strong>Reopen the saved section.</strong> No KYC, lifecycle, tier or financial
-              eligibility is inferred from saving this section.
+              <strong>Reopen the saved section.</strong> Saving this does not change their KYC level
+              or account status.
             </p>
             <div className="cm-actions-row">
               <button
@@ -1605,10 +1606,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           <aside className="cm-card cm-saved-aside" aria-label="Partial and uncertain writes">
             <p className="cm-eyebrow">PARTIAL AND UNCERTAIN WRITES</p>
             <h3>Partial and uncertain writes</h3>
-            <p>
-              If a multi-call operation saves one record before another fails, report which part
-              persisted. Keep unconfirmed context and reconcile before another submission.
-            </p>
+            <p>If only part of it was saved, check what is there before you try again.</p>
           </aside>
         </section>
       )}
@@ -1629,10 +1627,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           <div className="cm-personal-draft-banner cm-card-wide" role="status">
             <div>
               <strong>Draft in progress</strong>
-              <p>
-                Finish or discard the current draft before starting another action. Leaving the
-                customer workspace or changing session discards local drafts and one-time proofs.
-              </p>
+              <p>Finish or clear what you are doing first. Leaving this customer clears it.</p>
             </div>
             {draftTarget && <a href={`#${draftTarget}`}>Return to draft</a>}
           </div>
@@ -1649,9 +1644,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               cannot prove whether an OTP was delivered or an earlier operation occurred.
             </p>
             <p>
-              The draft is retained here for comparison only; unlocking discards it and does not
-              retry the action. Drafts and this lock are lost when leaving the customer workspace,
-              changing session, or reloading the browser.
+              What you typed is kept here only so you can compare. It is cleared when you leave.
             </p>
             <button
               type="button"
@@ -1815,8 +1808,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               </section>
               <aside className="cm-card cm-effect-aside" aria-label="Effect of this profile save">
                 <p className="cm-policy-note" role="note">
-                  <strong>Profile update only.</strong> This does not change KYC, account lifecycle,
-                  class or institution eligibility. The saved record is re-read after the save.
+                  <strong>Profile update only.</strong> This does not change their KYC level,
+                  account status or class.
                 </p>
               </aside>
               <p
@@ -2036,8 +2029,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   <p className="cm-eyebrow">EFFECT OF THIS ACTION</p>
                   <h3>Effect of this action</h3>
                   <p className="cm-policy-note" role="note">
-                    <strong>Profile update only.</strong> This does not change KYC, account
-                    lifecycle, class or institution eligibility.
+                    <strong>Profile update only.</strong> This does not change their KYC level,
+                    account status or class.
                   </p>
                   <dl className="cm-detail-grid">
                     <div>
@@ -2140,7 +2133,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           )}
           {!canWriteProfile && canViewProfile && (
             <p className="cm-muted">
-              Profile corrections require <code>customer.create</code>.
+              Profile corrections require <code>“Register a customer”</code>.
             </p>
           )}
         </article>
@@ -2173,7 +2166,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               {contacts.map((contact) => (
                 <li className="cm-managed-record" key={contact.id}>
                   <div>
-                    <strong>{contact.type}</strong>
+                    <strong>{plainWords(contact.type)}</strong>
                     <span className="cm-secondary-line">
                       {contact.isPrimary ? 'Primary' : 'Additional'} ·{' '}
                       {contact.verifiedAt ? 'Verified' : 'Not verified'}
@@ -2226,9 +2219,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                       {/* C27 — the challenge flow never fabricates proof; the final state is the
                         server's verification result, not a UI inference. */}
                       <p className="cm-policy-note" role="note">
-                        <strong>No fabricated proof.</strong> An expired or incorrect challenge
-                        retains the contact as unverified. Resend follows server policy, not an
-                        invented timer; the code is never logged, exported or prefilled.
+                        <strong>No fabricated proof.</strong> If the code is wrong or has expired,
+                        the phone stays unconfirmed. You can send another.
                       </p>
                       <label htmlFor="c360-otp-code">
                         One-time code
@@ -2280,7 +2272,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           </p>
           {canViewContacts && !canWriteContacts && (
             <p className="cm-muted">
-              Contact corrections require <code>customer.create</code>.
+              Contact corrections require <code>“Register a customer”</code>.
             </p>
           )}
           {contactForm && canWriteContacts && (
@@ -2367,8 +2359,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               </div>
               {/* C24 — storing a contact method is not claiming ownership verification. */}
               <p className="cm-policy-note" role="note">
-                <strong>Ownership is separate.</strong> A phone is unverified until the configured
-                challenge and binding write succeed; saving a contact record does not verify it.
+                <strong>Ownership is separate.</strong> A phone is confirmed only after the customer
+                gives the right code.
               </p>
               <div className="cm-actions-row">
                 <button
@@ -2408,7 +2400,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               {addresses.map((address) => (
                 <div className="cm-address-item" key={address.id}>
                   <div className="cm-address-title">
-                    <strong>{address.type}</strong>
+                    <strong>{plainWords(address.type)}</strong>
                     {address.isPrimary && <span className="cm-chip">Primary</span>}
                     {canWriteAddress && (
                       <button
@@ -2426,7 +2418,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                     {address.lineTwo ? `, ${address.lineTwo}` : ''}
                   </p>
                   <p>
-                    {address.city}, {address.state} {address.postalCode || ''}
+                    {address.city}, {plainWords(address.state)}{' '}
+                    {plainWords(address.postalCode) || ''}
                   </p>
                   <p>{countryNameForCode(address.country)}</p>
                 </div>
@@ -2439,7 +2432,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           )}
           {canViewAddress && !canWriteAddress && (
             <p className="cm-muted">
-              Address corrections require <code>customer.create</code>.
+              Address corrections require <code>“Register a customer”</code>.
             </p>
           )}
           {addressForm && canWriteAddress && (
@@ -2617,8 +2610,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           </div>
           {!canViewIdentity ? (
             <p className="cm-muted">
-              Identity data is restricted to roles with{' '}
-              <code>customer.view_identity_documents</code>.
+              Identity data is restricted to roles with <code>“See ID documents”</code>.
             </p>
           ) : identityDocuments?.length ? (
             <ul className="cm-record-list">
@@ -2665,7 +2657,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           )}
           {canViewIdentity && !canWriteIdentity && (
             <p className="cm-muted">
-              Identity corrections require <code>kyc.review</code>.
+              Identity corrections require <code>“Review KYC”</code>.
             </p>
           )}
           {identityForm && canWriteIdentity && (
@@ -2793,16 +2785,13 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 )}
               </div>
               <p className="cm-form-help">
-                Existing identity values are never returned to this form. A new value is optional
-                during correction and will be masked in responses and audit records. Metadata entry
-                does not verify an identity against an official source. BVN/NIN require exactly 11
-                digits, Nigeria as issuing country, and no issue/expiry dates.
+                For safety, saved ID numbers are never shown here. BVN and NIN must be 11 digits.
+                Saving a number does not prove it is correct.
               </p>
               {/* C26 — identity metadata is not verification and is handled at field level. */}
               <p className="cm-policy-note" role="note">
-                <strong>Metadata is not verification.</strong> Do not present this operation as
-                BVN/NIN validation, KYC approval or document authenticity; verification is a
-                separate governed process and the identifier is always redacted on export.
+                <strong>Metadata is not verification.</strong> Saving this is not a BVN or NIN
+                check. That is done separately.
               </p>
               <dl
                 className="cm-detail-grid cm-sensitive-handling"
@@ -2818,7 +2807,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 </div>
                 <div>
                   <dt>Verification</dt>
-                  <dd>Separate governed process</dd>
+                  <dd>Done separately</dd>
                 </div>
               </dl>
               <div className="cm-actions-row">
@@ -2842,8 +2831,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           )}
           {/* C03 — the frame's identity card carries the private-preferences note. */}
           <p className="cm-policy-note" role="note" aria-label="Customer preferences are private">
-            <strong>Customer preferences are private.</strong> Workforce access does not grant
-            editing of customer-controlled preferences.
+            <strong>Customer preferences are private.</strong> Staff cannot change what the customer
+            chooses for themselves.
           </p>
         </article>
       </div>
@@ -2927,8 +2916,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         </div>
 
         <p className="cm-muted-copy" data-testid="customer-preferences-restricted">
-          Customer preferences are restricted to authenticated customers accessing their own
-          records. Workforce preference access is not authorized.
+          Only the customer can see and change these.
         </p>
       </article>
     </div>

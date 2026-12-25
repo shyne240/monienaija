@@ -191,7 +191,7 @@ const SystemHealthWorkspace: React.FC<{
         setOutboxReceipts(res.data);
       } catch (err: any) {
         if (generation === generations.current.receipts)
-          setOutboxReceiptsError(err?.message || 'Notification outbox receipts unavailable');
+          setOutboxReceiptsError(err?.message || 'Waiting messages are not available');
       } finally {
         if (generation === generations.current.receipts) setOutboxReceiptsLoading(false);
       }
@@ -217,7 +217,7 @@ const SystemHealthWorkspace: React.FC<{
         .then((value) => {
           if (!validate(value))
             throw new Error(
-              `${key === 'metrics' ? 'Metrics' : key === 'diagnostics' ? 'Diagnostics' : 'Outbox'} returned an invalid response.`,
+              `${key === 'metrics' ? 'Metrics' : key === 'diagnostics' ? 'Diagnostics' : 'Outbox'} could not be read.`,
             );
           if (generation === generations.current.health) commit(value);
         })
@@ -265,7 +265,7 @@ const SystemHealthWorkspace: React.FC<{
             !isAttentionItemList(value.items) ||
             !isUnavailableList(value.unavailable)
           )
-            throw new Error('The operations centre returned an unusable response.');
+            throw new Error('The page could not be read.');
           if (centreGeneration !== generations.current.operationsCentre) return;
           setCentre({
             generatedAt: typeof value.generatedAt === 'string' ? value.generatedAt : '',
@@ -413,7 +413,7 @@ const SystemHealthWorkspace: React.FC<{
       <div className="mn-operational" style={wrap}>
         <DeniedState
           title="System health is not available"
-          description="This screen requires at least one of metrics.view, diagnostics.view, outbox.view, or notification.view_deliveries. No health information is shown here."
+          description="Your role cannot see this page."
         />
       </div>
     );
@@ -547,7 +547,7 @@ const SystemHealthWorkspace: React.FC<{
             {canViewMetrics && <a href="#health-metrics">Metrics</a>}
             {canViewDiagnostics && <a href="#health-diagnostics">Diagnostics</a>}
             {canViewOutbox && <a href="#health-outbox">Outbox events</a>}
-            {canViewDeliveries && <a href="#health-deliveries">Deliveries &amp; receipts</a>}
+            {canViewDeliveries && <a href="#health-deliveries">Deliveries &amp; waiting</a>}
           </nav>
           <Button onClick={refresh} disabled={loading}>
             {loading ? 'Refreshing…' : 'Refresh'}
@@ -605,9 +605,7 @@ const SystemHealthWorkspace: React.FC<{
                     ]}
                     showDetails={false}
                     emptyMessage={
-                      metricRows.length
-                        ? 'No loaded metrics match this search.'
-                        : 'No metric values were returned.'
+                      metricRows.length ? 'No loaded metrics match this search.' : 'No figures yet.'
                     }
                   />
                 </>
@@ -712,12 +710,12 @@ const SystemHealthWorkspace: React.FC<{
                   onChange={(event) => setDeliveryStatus(event.target.value)}
                 >
                   <option value="">All</option>
-                  <option value="PENDING">PENDING</option>
-                  <option value="SENT">SENT</option>
-                  <option value="FAILED">FAILED</option>
-                  <option value="DEAD">DEAD</option>
-                  <option value="UNKNOWN">UNKNOWN</option>
-                  <option value="SKIPPED">SKIPPED</option>
+                  <option value="PENDING">Waiting</option>
+                  <option value="SENT">Sent</option>
+                  <option value="FAILED">Failed</option>
+                  <option value="DEAD">Gave up</option>
+                  <option value="UNKNOWN">Not known</option>
+                  <option value="SKIPPED">Skipped</option>
                 </select>
               </label>
               <label>
@@ -728,8 +726,8 @@ const SystemHealthWorkspace: React.FC<{
                 >
                   <option value="">All</option>
                   <option value="SMS">SMS</option>
-                  <option value="EMAIL">EMAIL</option>
-                  <option value="PUSH">PUSH</option>
+                  <option value="EMAIL">Email</option>
+                  <option value="PUSH">App notification</option>
                 </select>
               </label>
               <label>
@@ -739,9 +737,9 @@ const SystemHealthWorkspace: React.FC<{
                   onChange={(event) => setDeliveryRecipientType(event.target.value)}
                 >
                   <option value="">All</option>
-                  <option value="CUSTOMER">CUSTOMER</option>
-                  <option value="AGENT">AGENT</option>
-                  <option value="PHONE">PHONE</option>
+                  <option value="CUSTOMER">Customer</option>
+                  <option value="AGENT">Agent</option>
+                  <option value="PHONE">Phone</option>
                 </select>
               </label>
               <label>
@@ -801,10 +799,7 @@ const SystemHealthWorkspace: React.FC<{
                 </>
               )
             )}
-            <section
-              className="health-redesign__receipts"
-              aria-label="Notification outbox receipts"
-            >
+            <section className="health-redesign__receipts" aria-label="Waiting messages">
               <div className="health-redesign__heading">
                 <div>
                   <h3>Message queue</h3>
@@ -816,18 +811,16 @@ const SystemHealthWorkspace: React.FC<{
                   disabled={outboxReceiptsLoading}
                   onClick={() => void fetchOutboxReceiptsOnDemand()}
                 >
-                  {outboxReceiptsLoading ? 'Loading receipts…' : 'Show'}
+                  {outboxReceiptsLoading ? 'Loading…' : 'Show'}
                 </Button>
               </div>
-              {outboxReceiptsLoading && (
-                <LoadingState label="Loading notification outbox receipts…" rows={2} />
-              )}
+              {outboxReceiptsLoading && <LoadingState label="Loading waiting messages…" rows={2} />}
               {outboxReceiptsError && (
                 <ErrorState
-                  title="Notification outbox receipts could not be loaded"
+                  title="Waiting messages could not be loaded"
                   description={outboxReceiptsError}
                   onRetry={() => void fetchOutboxReceiptsOnDemand()}
-                  retryLabel="Reload outbox receipts"
+                  retryLabel="Try again"
                 />
               )}
               {outboxReceipts && (

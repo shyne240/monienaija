@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../services/api-client';
 import {
@@ -132,10 +133,10 @@ function fromTierDefault(effective: Effective): boolean {
  */
 function actionNote(effective: Effective | null): string {
   if (!effective) {
-    return 'Action needed for class assignment: assign a class before this customer can transact under a configured class.';
+    return 'This customer needs a class before they can send money.';
   }
   if (fromTierDefault(effective)) {
-    return 'No action needed for class assignment: the tier default applies automatically, and it is what activation will commit. Reassign the class only if this customer needs a different one.';
+    return 'Nothing to do. Their KYC level already gives them a class. Change it only if they need a different one.';
   }
   return 'No action needed for class assignment: this class was chosen deliberately and is in force.';
 }
@@ -187,13 +188,13 @@ export const CustomerClassAssignmentPanel: React.FC<{
       ]);
       if (request !== generation.current) return;
       if (!Array.isArray(c) || c.some((row) => !isClassOption(row)))
-        throw new Error('Customer class catalogue returned an invalid response.');
+        throw new Error('The customer classes could not be read.');
       if (!Array.isArray(h) || h.some((row) => !isAssignment(row)))
-        throw new Error('Customer class history returned an invalid response.');
+        throw new Error('The class history could not be read.');
       if (new Set(c.map((row) => row.code)).size !== c.length)
-        throw new Error('Customer class catalogue returned duplicate classes.');
+        throw new Error('The same class appears twice. Please check.');
       if (h.filter((row) => row.isActive).length > 1)
-        throw new Error('Customer class history returned more than one current assignment.');
+        throw new Error('This customer has more than one class now. Please check.');
       setClasses(c);
       // A response that is not a class projection becomes `null`, which the panel already renders
       // as "Unresolved class — no class is in force". `null` over a guessed object, always.
@@ -238,9 +239,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
           row.configurationStatus === 'CONFIGURED',
       )
     )
-      issues.push(
-        'The selected class is no longer an available configured class. Reload class information.',
-      );
+      issues.push('That class is no longer available. Refresh and choose again.');
     if (reason.trim().length < 3)
       issues.push('Enter a reason of at least 3 characters before assigning.');
     if (issues.length > 0) {
@@ -277,10 +276,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
       {state === 'loading' ? (
         <LoadingState label="Loading class…" rows={3} />
       ) : state === 'denied' ? (
-        <DeniedState
-          title="Customer class information is not available to this workforce role"
-          description={error}
-        />
+        <DeniedState title="Your role cannot see customer classes" description={error} />
       ) : state === 'error' ? (
         <ErrorState
           description={error}
@@ -321,8 +317,8 @@ export const CustomerClassAssignmentPanel: React.FC<{
               row.enabled && row.status === 'ACTIVE' && row.configurationStatus === 'CONFIGURED',
           ) ? (
             <EmptyState
-              title="No configured customer class is available for reassignment."
-              description="The class catalogue read succeeded and returned no enabled, active, configured class."
+              title="There is no other class to move this customer to."
+              description="There are no customer classes in use yet."
             />
           ) : null}
           {canManage && (
@@ -346,7 +342,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
                     )
                     .map((c) => (
                       <option key={c.code} value={c.code}>
-                        {c.name} ({c.code})
+                        {c.name} ({plainWords(c.code)})
                       </option>
                     ))}
                 </select>
@@ -387,17 +383,16 @@ export const CustomerClassAssignmentPanel: React.FC<{
                   </div>
                   <div>
                     <dt>Pricing effect</dt>
-                    <dd>Use applicable configured rules</dd>
+                    <dd>Use the rules that apply</dd>
                   </div>
                   <div>
                     <dt>Limit effect</dt>
-                    <dd>Not configured · requires review</dd>
+                    <dd>Not set up · please check</dd>
                   </div>
                 </dl>
                 <p className="cm-policy-note cm-policy-note-warning" role="note">
-                  <strong>No default limits or fees.</strong> Do not supply a policy value to make
-                  the form look complete — class membership does not override KYC, institution
-                  scope, account state or service availability.
+                  <strong>No default limits or fees.</strong> Do not make up a value. A class does
+                  not replace KYC, account status or the services that are switched on.
                 </p>
               </div>
               {validation.length > 0 ? (
@@ -419,7 +414,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
               <ul>
                 {history.map((item, i) => (
                   <li key={`${item.createdAt}-${i}`}>
-                    {item.classCode} — {item.isActive ? 'Current' : 'Closed'} —{' '}
+                    {plainWords(item.classCode)} — {item.isActive ? 'Current' : 'Closed'} —{' '}
                     {item.reason || 'No reason recorded'}
                   </li>
                 ))}
@@ -427,7 +422,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
             ) : (
               <EmptyState
                 title="No assignments recorded."
-                description="The assignment history read succeeded and returned no assignments for this customer."
+                description="This customer’s class has never been changed."
               />
             )}
           </details>

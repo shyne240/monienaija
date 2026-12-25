@@ -1,3 +1,5 @@
+import { plainWords } from '../utils/plain-words';
+import { RecordNumber } from '../components/RecordNumber';
 import React from 'react';
 
 import './workflow-states.css';
@@ -170,7 +172,8 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
     <p className="mn-state__description">{description}</p>
     {correlationId ? (
       <p className="mn-state__meta">
-        Reference for support: <code className="mn-state__code">{correlationId}</code>
+        Reference for support:{' '}
+        <code className="mn-state__code">{<RecordNumber value={correlationId} />}</code>
       </p>
     ) : null}
     {onRetry ? (
@@ -351,9 +354,7 @@ export const UnavailableState: React.FC<UnavailableStateProps> = ({
   >
     <p className="mn-state__title">{title}</p>
     <p className="mn-state__description">{description}</p>
-    <p className="mn-state__meta">
-      This is not a zero value. The amount or decision is unknown until the configuration exists.
-    </p>
+    <p className="mn-state__meta">This is not zero. We do not know it until it is set up.</p>
     {dependency ? (
       <p className="mn-state__meta">
         Blocked by: <code className="mn-state__code">{dependency}</code>
@@ -416,8 +417,8 @@ export const UncertainWriteState: React.FC<UncertainWriteStateProps> = ({
   >
     <p className="mn-state__title">We could not confirm whether this was applied</p>
     <p className="mn-state__description">
-      {attemptedAction} was submitted, but no definitive response arrived. It may have been applied.
-      Do not submit it again until you have checked.
+      {plainWords(attemptedAction)} was submitted, but no definitive response arrived. It may have
+      been applied. Do not submit it again until you have checked.
       {description ? ` ${description}` : ''}
     </p>
     {requestReference ? (
@@ -431,8 +432,7 @@ export const UncertainWriteState: React.FC<UncertainWriteStateProps> = ({
       </dl>
     ) : (
       <p className="mn-state__meta">
-        No request reference was returned, so there is no reference to quote. Reconcile from the
-        authorized record and audit trail instead.
+        There is no request number. Check the record and the activity log.
       </p>
     )}
     {onReconcile || actions ? (

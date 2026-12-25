@@ -1,3 +1,5 @@
+import { shortReference } from '../../utils/short-reference';
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import './super-admin-recovery.css';
 import React, { useEffect, useRef, useState } from 'react';
@@ -252,9 +254,7 @@ const RecoveryWorkspace: React.FC<{
       if (!valid()) return;
       if (!validRecoveryReceipt(res, claims, principalId)) {
         setUncertain(claims);
-        setError(
-          'The server response did not include a matching recovery receipt. The outcome is unconfirmed; check the audit trail before attempting again.',
-        );
+        setError('We could not confirm the recovery. Check the activity log before you try again.');
         return;
       }
       setResult({
@@ -282,7 +282,7 @@ const RecoveryWorkspace: React.FC<{
                 )
             : 'Recovery service unavailable.';
         setError(
-          `The request did not return a confirmed recovery receipt. Check the audit trail before attempting again. ${detail}`,
+          `We could not confirm the recovery. Check the activity log before you try again. ${detail}`,
         );
       }
     } finally {
@@ -299,7 +299,7 @@ const RecoveryWorkspace: React.FC<{
       <div className="mn-operational mn-recovery">
         <DeniedState
           title="Access restricted"
-          description="Super-Admin recovery requires an ADMINISTRATOR session with a valid RS256-signed recovery statement. Nothing has been changed, and no recovery content is shown here."
+          description="Only an administrator with a signed recovery letter can do this. Nothing has changed."
           requiredFunction="workforce.super_admin.recover"
           scopeContext={`Your roles: ${roles.join(', ') || 'None'}`}
         />
@@ -310,25 +310,25 @@ const RecoveryWorkspace: React.FC<{
     <main className="mn-operational mn-recovery">
       <PageHeader
         breadcrumb={['Administration', 'Super-Admin recovery']}
-        eyebrow="Workforce governance"
+        eyebrow="Staff"
         title="Super-Admin recovery"
         description="Use this only if the owner’s account has been taken over. It removes that account’s access."
       />
       <Alert tone="warning" title="Controlled recovery">
         This action requires an ADMINISTRATOR with the recovery function and a valid RS256-signed{' '}
-        <code>A2RecoveryStatementV1</code>. The signed statement—not the operator alone—authorizes
-        the outcome.
+        <code>A2RecoveryStatementV1</code>. The signed letter allows this, not the person pressing
+        the button.
       </Alert>
       {!canExecute && (
         <Alert tone="warning" title="Recovery action unavailable">
-          An ADMINISTRATOR MFA session that is not read-only is required.
+          You must be signed in as an administrator.
         </Alert>
       )}
       {uncertain && (
         <div ref={reviewRef} tabIndex={-1} className="mn-recovery__review">
           <UncertainWriteState
-            attemptedAction={`Independent recovery review required: the recovery request for ${uncertain.targetPrincipalId}`}
-            description="Independently inspect authorized recovery, assignment, session and audit records. A fresh read cannot exclude a late commit; this local lock is lost on confirmed exit or session change."
+            attemptedAction={`Independent recovery review required: the recovery request for ${shortReference(uncertain.targetPrincipalId)}`}
+            description="Check the activity log and the staff list before you try again."
             actions={
               <button
                 type="button"
@@ -390,7 +390,7 @@ const RecoveryWorkspace: React.FC<{
                     !statement.trim()
                   }
                 >
-                  {loading ? 'Executing…' : 'Execute Recovery'}
+                  {loading ? 'Executing…' : 'Recover the owner’s access'}
                 </Button>
                 {statement && (
                   <Button
@@ -441,22 +441,20 @@ const RecoveryWorkspace: React.FC<{
               role="status"
               aria-labelledby="recovery-result-title"
             >
-              <h2 id="recovery-result-title">Recovery executed</h2>
+              <h2 id="recovery-result-title">Access recovered</h2>
               <p>Retain the recovery and audit references for verification.</p>
               <StructuredKeyValueList data={result} />
               <Button
                 type="button"
                 variant="secondary"
                 onClick={() => {
-                  if (
-                    window.confirm('Dismiss this recovery receipt after retaining its references?')
-                  ) {
+                  if (window.confirm('Close this? Copy the numbers first.')) {
                     focusFormAfterDismiss.current = true;
                     setResult(null);
                   }
                 }}
               >
-                Dismiss recovery receipt
+                Close
               </Button>
             </section>
           )}
@@ -474,15 +472,14 @@ const RecoveryWorkspace: React.FC<{
             <li>
               <strong>Review</strong>
               <span>
-                Inspect the unverified target, assignment and reason before requesting recovery.
-                Only the server can verify the signature.
+                Check who it is for and the reason before you go on. The signature is checked when
+                you press the button.
               </span>
             </li>
             <li>
               <strong>Verify</strong>
               <span>
-                Retain any receipt and check authorized recovery and audit records. If the outcome
-                is unconfirmed, review independently before retrying.
+                Keep any number you get. If we could not confirm it, check the activity log first.
               </span>
             </li>
           </ol>
@@ -503,14 +500,13 @@ const RecoveryWorkspace: React.FC<{
             <p className="mn-recovery__eyebrow">REVIEW RECOVERY REQUEST</p>
             <h2 id="recovery-confirm-title">Confirm recovery request?</h2>
             <p id="recovery-confirm-description">
-              Unverified statement claims. The server must verify the signature before any recovery
-              can be authorized.
+              Not checked yet. The signature is checked when you press the button.
             </p>
             <dl>
               <div>
-                <dt>Target principal</dt>
+                <dt>For</dt>
                 <dd>
-                  <code>{pendingClaims.targetPrincipalId}</code>
+                  <code>{<RecordNumber value={pendingClaims.targetPrincipalId} />}</code>
                 </dd>
               </div>
               <div>

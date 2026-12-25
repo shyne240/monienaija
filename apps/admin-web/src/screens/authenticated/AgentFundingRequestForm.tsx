@@ -173,8 +173,8 @@ export function AgentFundingRequestForm({
       <div className="mn-freq__intro">
         <h3 className="mn-freq__title">Prepare a funding request</h3>
         <p className="mn-freq__lede">
-          You are preparing, not moving money. Submitting creates a request that an independent
-          Finance Controller must approve and then execute, as a second step.
+          You are asking, not moving money. A finance controller must approve it and then move the
+          money.
         </p>
       </div>
 
@@ -361,9 +361,7 @@ export function AgentFundingRequestForm({
               ))}
             </dl>
             <p className="mn-freq__aside-note">
-              Fees and commission come from the live commercial rules when the request executes.
-              This screen does not estimate them, because an estimate that disagrees with the
-              posting is worse than none.
+              Any fee or commission is worked out when the money moves.
             </p>
           </section>
 
@@ -374,9 +372,8 @@ export function AgentFundingRequestForm({
               {DEFAULT_APPROVAL_TTL_SECONDS / 60} minutes by default
             </p>
             <p className="mn-freq__aside-note">
-              The approval expires {DEFAULT_APPROVAL_TTL_SECONDS} seconds after you submit. If
-              nobody decides in time, the request cannot be approved or executed and you prepare a
-              new one. The expiry is shown to the approver.
+              The approval expires {DEFAULT_APPROVAL_TTL_SECONDS} seconds after you send it. If
+              nobody decides in time, make a new request.
             </p>
           </section>
 
@@ -403,8 +400,7 @@ export function AgentFundingRequestForm({
       <div className="mn-freq__footer">
         <p className="mn-freq__footer-note">
           <span className="mn-freq__dot mn-freq__dot--gold" aria-hidden="true" />
-          Submitting creates a request only. No money moves until a Controller approves and
-          executes.
+          This only sends the request. No money moves until a finance controller approves it.
         </p>
         <button
           type="button"

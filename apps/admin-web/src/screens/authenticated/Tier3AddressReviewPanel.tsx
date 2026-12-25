@@ -1,3 +1,4 @@
+import { RecordNumber } from '../../components/RecordNumber';
 import React, { useCallback, useEffect, useState } from 'react';
 
 import { Button } from '../../design-system/primitives';
@@ -148,9 +149,8 @@ export function describeEvidence(
     }
 
     const auditParts: string[] = [];
-    if (lifetimeMissing)
-      auditParts.push('KYC_EVIDENCE_LIFETIME_CONFIGURE (requires kyc.policy.approve)');
-    if (routeMissing) auditParts.push('ADDRESS_VERIFICATION route unavailable');
+    if (lifetimeMissing) auditParts.push('“Decide how long papers last”');
+    if (routeMissing) auditParts.push('Address check not available');
 
     return {
       code: 'VERIFIED',
@@ -168,7 +168,7 @@ export function describeEvidence(
       headline: 'Address verification is blocked — no approved validity period.',
       nextStep:
         'A Compliance approver (not the submitter) must approve how long address evidence stays valid. Until that decision exists, no new address check can run, no default period is applied, and Tier 3 cannot be entered.',
-      auditRef: 'KYC_EVIDENCE_LIFETIME_CONFIGURE (requires kyc.policy.approve)',
+      auditRef: '“Decide how long papers last”',
     };
   }
 
@@ -179,7 +179,7 @@ export function describeEvidence(
       headline: 'New address checks cannot run — no approved address provider route.',
       nextStep:
         'Compliance must enable an approved address-verification provider before a new check can be submitted. No current verified address evidence is on file.',
-      auditRef: 'ADDRESS_VERIFICATION (no active governed provider route)',
+      auditRef: 'Address check (no company is set up yet)',
     };
   }
 
@@ -315,7 +315,7 @@ export function formatTier3Refusal(err: {
       auditDetails:
         [
           missing.requiresApprovalAction ? `Action: ${missing.requiresApprovalAction}` : '',
-          requiredFunctions ? `Required scope: ${requiredFunctions}` : '',
+          requiredFunctions ? `Your role needs: ${requiredFunctions}` : '',
         ]
           .filter(Boolean)
           .join(' · ') || null,
@@ -562,7 +562,7 @@ export function Tier3AddressReviewPanel({
     if (!capabilitiesLoaded) {
       requestGuidance = 'Checking Tier 3 upgrade prerequisites…';
     } else if (!canRequestUpgradePermission) {
-      requestGuidance = 'Your current session cannot submit Tier 3 upgrade requests.';
+      requestGuidance = 'Your role cannot send Tier 3 requests.';
     } else if (hasOpenRequest) {
       requestGuidance = 'A Tier 3 upgrade request is already pending independent review below.';
     } else if (!isEligibleLevel2Customer) {
@@ -750,7 +750,7 @@ export function Tier3AddressReviewPanel({
                     <details style={auditDetailsStyle} data-testid={`tier3-row-audit-${row.id}`}>
                       <summary style={auditSummaryStyle}>Audit details</summary>
                       <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
-                        <div>Request: {row.id}</div>
+                        <div>Request: {<RecordNumber value={row.id} />}</div>
                         <div>Approval: {row.approval_id}</div>
                         <div>Submitted by: {row.submitted_by}</div>
                         {row.decided_by && <div>Decided by: {row.decided_by}</div>}
@@ -787,8 +787,8 @@ export function Tier3AddressReviewPanel({
                                   [row.id]: event.target.value,
                                 }))
                               }
-                              placeholder="Checker comment (optional)"
-                              aria-label="Checker comment"
+                              placeholder="Comment (optional)"
+                              aria-label="Comment"
                               disabled={busy}
                               style={commentInputStyle}
                               data-testid="tier3-address-comment"
@@ -803,7 +803,7 @@ export function Tier3AddressReviewPanel({
                           </div>
                         ) : (
                           <span style={{ fontSize: 12, color: '#64748B' }}>
-                            Awaiting an authorized checker
+                            Waiting for approval
                           </span>
                         )
                       ) : (

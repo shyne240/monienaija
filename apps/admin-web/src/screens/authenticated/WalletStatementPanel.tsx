@@ -405,7 +405,7 @@ export const WalletStatementPanel: React.FC<{
           {rows.length === 0 ? (
             <EmptyState
               title="No posted wallet activity in this period."
-              description="The statement preview read succeeded and returned no posted entries for the selected period."
+              description="Nothing happened in this period."
               appliedFilters={[`${from} to ${to} (Africa/Lagos)`]}
             />
           ) : (

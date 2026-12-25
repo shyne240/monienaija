@@ -196,18 +196,13 @@ export function evaluateApproval(
   }
   if (status === 'REQUESTED' || status === 'APPROVED') {
     if (isPast(record.expiresAt, now)) {
-      return evaluation(
-        'STALE',
-        'The expiry time has passed. The service will report this request as expired and refuse both the decision and any execution — re-propose the change instead of deciding it here.',
-      );
+      return evaluation('STALE', 'This request has expired. Make a new one.');
     }
   }
   if (status === 'APPROVED') {
     return evaluation(
       'APPROVED_NOT_APPLIED',
-      `Approved${decidedBy ? ` by ${decidedBy}` : ''}${
-        record.approvedAt ? ` at ${formatInstant(record.approvedAt)}` : ''
-      }, but not applied yet. The owning workflow must execute the approved change; this decision cannot be repeated.`,
+      `Approved${decidedBy ? ` by ${decidedBy}` : ''}${record.approvedAt ? ` at ${formatInstant(record.approvedAt)}` : ''}, but not in use yet. Someone has to put it into use.`,
     );
   }
   if (status === 'REQUESTED') {
@@ -218,26 +213,26 @@ export function evaluateApproval(
     ) {
       return evaluation(
         'SELF_APPROVAL_BLOCKED',
-        'You raised this request. Maker-checker separation forbids you from checking it — an independent checker must decide.',
+        'You sent this request, so someone else has to decide it.',
         false,
-        'Self-approval is prohibited by the server, so this request cannot be decided from your session.',
+        'You cannot decide your own request.',
       );
     }
     if (record.authority?.selfApprovalProhibited && !record.authority.approvingRoles.length) {
       return evaluation(
         'PENDING_DECISION',
-        'Awaiting an independent checker decision. The required approving role could not be resolved, so confirm the policy with the owning team before acting.',
+        'Waiting for someone to decide. We could not tell which role should do it.',
       );
     }
     return evaluation(
       'PENDING_DECISION',
-      'Awaiting an independent checker decision. Approving records the decision only; the owning workflow applies the change.',
+      'Waiting for someone to decide. Approving does not put it into use.',
       true,
     );
   }
   return evaluation(
     'UNKNOWN',
-    `Unrecognised approval status "${record.status}". Do not act until an authorized operator confirms the record.`,
+    `The status “${record.status}” is not known. Do not act on this until it is checked.`,
   );
 }
 
@@ -264,8 +259,8 @@ export function describeRequiredAuthority(record: ApprovalRecord): {
     approvalScope: authority?.approvalScope ?? record.approvalScope,
     separation:
       authority?.selfApprovalProhibited === false
-        ? 'Maker and checker may be the same principal for this action.'
-        : 'Maker and checker must be different principals (self-approval refused by the server).',
+        ? 'The same person may ask and approve.'
+        : 'The person who approves must not be the person who asked.',
     resolved: Boolean(authority),
   };
 }
@@ -326,7 +321,7 @@ export function describeDecisionHistory(
       label: 'Requested',
       at: record.requestedAt,
       actor: record.requesterPrincipalId,
-      detail: 'Frozen request recorded with its fingerprint and expiry.',
+      detail: 'Request saved.',
     },
   ];
   if (record.approvedAt) {
@@ -334,7 +329,7 @@ export function describeDecisionHistory(
       label: 'Approved',
       at: record.approvedAt,
       actor: record.approvedBy ?? null,
-      detail: 'Independent checker decision recorded.',
+      detail: 'Decision saved.',
     });
   }
   if (record.rejectedAt) {
@@ -342,7 +337,7 @@ export function describeDecisionHistory(
       label: 'Rejected',
       at: record.rejectedAt,
       actor: record.approvedBy ?? null,
-      detail: 'Independent checker rejected the proposed change.',
+      detail: 'The change was refused.',
     });
   }
   if (record.cancelledAt) {

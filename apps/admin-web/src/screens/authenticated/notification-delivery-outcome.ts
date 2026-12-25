@@ -27,7 +27,7 @@ const KNOWN: Record<string, Omit<DeliveryOutcomeView, 'status'>> = {
   SENT: {
     classification: 'ACCEPTED',
     label: 'Accepted by provider',
-    meaning: 'The provider accepted the message. Device or handset receipt is not verified.',
+    meaning: 'The company accepted the message. We cannot tell if the phone received it.',
     recoveryNote: 'No recovery is needed for an accepted message.',
     providerCallRecordedAsNotMade: false,
   },

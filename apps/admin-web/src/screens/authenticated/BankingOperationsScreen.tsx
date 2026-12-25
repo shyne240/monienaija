@@ -53,7 +53,7 @@ const READINESS_TONE: Record<ProviderReadinessState, 'success' | 'warning' | 'da
   };
 
 const READINESS_LABEL: Record<ProviderReadinessState, string> = {
-  OPERATIONAL_BUT_ENTITLEMENT_UNCONFIRMED: 'Operational — entitlement unconfirmed',
+  OPERATIONAL_BUT_ENTITLEMENT_UNCONFIRMED: 'Working, not yet confirmed for you',
   APPROVED_NOT_CREDENTIALED: 'Approved, not credentialed',
   CREDENTIALED_NOT_OPERATIONAL: 'Credentialed, not operational',
   IMPLEMENTED_NOT_APPROVED: 'Implemented, not approved',
@@ -67,10 +67,10 @@ function describeError(error: unknown): string {
     // 403 means the signed-in operator lacks the capability; say so rather than "something failed".
     if (error.status === 403)
       return 'You do not have the banking function required for this action.';
-    if (error.status === 401) return 'Your session has expired. Sign in again.';
+    if (error.status === 401) return 'You have been signed out. Sign in again.';
     return error.message;
   }
-  if (error instanceof NetworkError) return 'The server could not be reached. Nothing was changed.';
+  if (error instanceof NetworkError) return 'We could not connect. Nothing changed.';
   return 'An unexpected error occurred. Nothing was changed.';
 }
 
@@ -132,7 +132,7 @@ export const BankingOperationsScreen: React.FC<{
         if (!canViewReconciliation) {
           setRuns(null);
           setExceptions(null);
-          setError('Reconciliation data requires reconciliation.view.');
+          setError('Your role cannot see money checks.');
           return;
         }
         const [runList, exceptionList] = await Promise.all([
@@ -236,7 +236,7 @@ export const BankingOperationsScreen: React.FC<{
       />
 
       <div role="note" className="mn-muted" data-testid="banking-evidence-boundary">
-        <strong></strong> To compare our books with the bank statement, use Bank balance check.
+        To compare our books with the bank statement, use Bank balance check.
         {onOpenReconciliation && (
           <>
             {' '}
@@ -291,11 +291,9 @@ export const BankingOperationsScreen: React.FC<{
           {readiness === null ? (
             <p className="mn-muted">Choose an institution to see its bank connection.</p>
           ) : readiness.length === 0 ? (
-            <Alert tone="warning" title="No banking provider is configured">
+            <Alert tone="warning" title="No bank is connected">
               No bank is connected yet.
-              {registered.length === 0
-                ? ' The registry is empty: banking is disabled unless credentials and approval are both present.'
-                : null}
+              {registered.length === 0 ? 'No bank is switched on yet.' : null}
             </Alert>
           ) : (
             <>
@@ -315,7 +313,7 @@ export const BankingOperationsScreen: React.FC<{
                     <th scope="col">State</th>
                     <th scope="col">Approved</th>
                     <th scope="col">Credentialed</th>
-                    <th scope="col">Entitlement</th>
+                    <th scope="col">Can we use it</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -355,7 +353,7 @@ export const BankingOperationsScreen: React.FC<{
         ) : runs.length === 0 ? (
           <EmptyState
             title="No reconciliation runs recorded for this institution."
-            description="The reconciliation read succeeded and returned no runs for this institution."
+            description="No checks have been run for this institution yet."
           />
         ) : (
           <table className="mn-table">
@@ -384,7 +382,7 @@ export const BankingOperationsScreen: React.FC<{
                             : 'success'
                       }
                     >
-                      {run.state}
+                      {plainWords(run.state)}
                     </StatusBadge>
                   </td>
                   <td>{run.observations}</td>
@@ -435,8 +433,8 @@ export const BankingOperationsScreen: React.FC<{
               onChange={(event) => setExceptionSeverity(event.target.value)}
             >
               <option value="">Any severity</option>
-              <option value="CRITICAL">CRITICAL</option>
-              <option value="REVIEW">REVIEW</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="REVIEW">Review</option>
             </select>
           </label>
         </div>
@@ -449,7 +447,7 @@ export const BankingOperationsScreen: React.FC<{
         ) : exceptions.length === 0 ? (
           <EmptyState
             title="No open exceptions."
-            description="The exception read succeeded and returned no open exceptions for this institution."
+            description="No problems open for this institution."
           />
         ) : visibleExceptions.length === 0 ? (
           <p className="mn-muted" data-testid="banking-exception-empty">
@@ -471,10 +469,10 @@ export const BankingOperationsScreen: React.FC<{
             <tbody>
               {visibleExceptions.map((exception) => (
                 <tr key={exception.id} data-testid={`banking-exception-row-${exception.id}`}>
-                  <td>{exception.kind}</td>
+                  <td>{plainWords(exception.kind)}</td>
                   <td>
                     <StatusBadge tone={exception.severity === 'CRITICAL' ? 'danger' : 'warning'}>
-                      {exception.severity}
+                      {plainWords(exception.severity)}
                     </StatusBadge>
                   </td>
                   <td>{exception.subject_reference || '—'}</td>
@@ -506,20 +504,14 @@ export const BankingOperationsScreen: React.FC<{
       </ScrollRegion>
 
       {canViewProviderConfiguration ? (
-        <ScrollRegion label="Adapter capabilities">
+        <ScrollRegion label="What each connection can do">
           {capabilities === null ? (
-            <p className="mn-muted">
-              Adapter capabilities have not been loaded. Nothing is claimed about registered
-              adapters until the server answers.
-            </p>
+            <p className="mn-muted">Press Load to see what each connection can do.</p>
           ) : capabilities.length === 0 ? (
-            <EmptyState
-              title="No provider adapters are registered in this build."
-              description="The capability read succeeded and returned no registered adapters."
-            />
+            <EmptyState title="No connections yet." description="No connections yet." />
           ) : (
             <table className="mn-table">
-              <caption className="mn-visually-hidden">Registered provider adapters</caption>
+              <caption className="mn-visually-hidden">Connections</caption>
               <thead>
                 <tr>
                   <th scope="col">Provider</th>

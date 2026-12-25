@@ -1,3 +1,5 @@
+import { shortReference } from '../../utils/short-reference';
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import './agent-network-redesign.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -702,7 +704,7 @@ function EstateAggregatorField({
 }) {
   return (
     <label className="agent-sites__field">
-      <span>{kind} aggregator ID (optional)</span>
+      <span>{plainWords(kind)} aggregator ID (optional)</span>
       <input
         value={value}
         maxLength={36}
@@ -1250,7 +1252,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
    * a locally optimistic guess. A failure is surfaced verbatim (409 stale version included).
    */
   const reclassifyAgent = async (agentId: string, targetClassId: string, reason: string) => {
-    if (!canManageClasses) throw new Error('Reclassification requires agent.manage_classes.');
+    if (!canManageClasses) throw new Error('Your role does not include changing agent classes.');
     if (selectedAgentId.current !== agentId) throw new Error('The inspected Agent has changed.');
     const current = agents.find((row) => row.id === agentId) ?? selected;
     const result = await switchAgentClass(agentId, {
@@ -1263,7 +1265,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     if (!mountedRef.current || selectedAgentId.current !== agentId)
       throw new Error('The inspected Agent changed before the switch completed.');
     if (!result || result.agentId !== agentId || result.currentClassId !== targetClassId)
-      throw new Error('Reclassification receipt did not match the requested Agent and class.');
+      throw new Error('We could not confirm the new class. Refresh and check.');
     setSelected((row) =>
       row && row.id === agentId ? { ...row, agentClassId: result.currentClassId } : row,
     );
@@ -1385,7 +1387,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           id,
           error:
             e?.status === 403
-              ? 'You are not entitled to view this Agent.'
+              ? 'Your role cannot see this agent.'
               : e?.status === 404
                 ? 'Agent not found.'
                 : e?.message || 'Failed to open Agent details.',
@@ -1446,7 +1448,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         new Set(res.data.map((row) => row.id)).size !== res.data.length ||
         new Set(res.data.map((row) => row.reference)).size !== res.data.length
       )
-        throw new Error('Agent list returned an invalid response.');
+        throw new Error('The agents could not be read.');
       const lastPage = Math.max(1, Math.ceil(res.total / DIRECTORY_PAGE_SIZE));
       if (page > lastPage) {
         setPage(lastPage);
@@ -1709,7 +1711,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         return 'Contact email is required before submitting an application.';
       }
       if (!applicationForm.contactPersonName.trim()) {
-        return 'Principal contact name is required before submitting an application.';
+        return 'Enter the contact person’s name.';
       }
       if (!applicationForm.contactPhone.trim()) {
         return 'Contact phone is required before submitting an application.';
@@ -1923,7 +1925,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         res.data.length > 20 ||
         res.data.length > res.total
       )
-        throw new Error('Invalid limit catalogue page.');
+        throw new Error('The limits could not be read.');
       const seen = new Set<string>();
       const rows: LimitCatalogOption[] = res.data.map((profile: any) => {
         if (
@@ -1934,7 +1936,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           typeof profile.name !== 'string' ||
           !profile.name.trim()
         )
-          throw new Error('Invalid limit catalogue page.');
+          throw new Error('The limits could not be read.');
         seen.add(profile.code);
         return { code: profile.code, name: profile.name };
       });
@@ -2001,7 +2003,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       errors.push(
         c2cOutcome.status === 'rejected'
           ? (c2cOutcome.reason as Error)?.message || 'Failed to load Cash-to-Cash history'
-          : 'Cash-to-Cash history returned an invalid response.',
+          : 'Cash to Cash history could not be read.',
       );
     }
     if (!walletId) {
@@ -2016,7 +2018,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       errors.push(
         walletOutcome.status === 'rejected'
           ? (walletOutcome.reason as Error)?.message || 'Failed to load wallet transfers'
-          : 'Wallet history returned an invalid response.',
+          : 'Wallet history could not be read.',
       );
     }
     setAgentHistoryLoaded(true);
@@ -2045,13 +2047,13 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     )
       return;
     if (!validLifecycleReason(lifecycleReason)) {
-      setActionErr('Lifecycle reason must not contain control characters.');
+      setActionErr('Type the reason in plain text.');
       return;
     }
     if (
       action === 'terminate' &&
       !window.confirm(
-        `Terminate Agent ${selected.reference}? This is irreversible, revokes its receiving number and invalidates sessions. Residual float is not moved automatically.`,
+        `Stop agent ${selected.reference} for good? This cannot be undone. Their number stops working and they are signed out. Money left in their account is not moved.`,
       )
     )
       return;
@@ -2061,7 +2063,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     setActionErr('');
     setActionMsg('');
     try {
-      const reasonText = lifecycleReason.trim() || `${action} via Admin Web`;
+      const reasonText = lifecycleReason.trim() || `${plainWords(action)} via Admin Web`;
       const payload = action === 'suspend' || action === 'terminate' ? { reason: reasonText } : {};
       const updated: any = await ApiClient.post(
         `/internal/admin/agents/${encodeURIComponent(id)}/${action}`,
@@ -2071,7 +2073,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       const expected =
         action === 'suspend' ? 'SUSPENDED' : action === 'terminate' ? 'TERMINATED' : 'ACTIVE';
       if (!validAgentLifecycleReceipt(updated, selected, expected))
-        throw new Error('Lifecycle receipt did not match the Agent and requested status.');
+        throw new Error('We could not confirm the change. Refresh and check.');
       setSelected((cur) =>
         cur && cur.id === id
           ? {
@@ -2083,7 +2085,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       );
       resetReceivingLookup();
       setActionMsg(
-        `Agent ${action} confirmed (status: ${expected}). Review the Agent record and audit history for details.`,
+        `Agent ${plainWords(action)} confirmed (status: ${expected}). Review the Agent record and audit history for details.`,
       );
       setLifecycleReason('');
       await Promise.all([
@@ -2095,12 +2097,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       if (!mountedRef.current || selectedAgentId.current !== id) return;
       const status = typeof e?.status === 'number' ? e.status : undefined;
       if (status === 400 || status === 401 || status === 403 || status === 404 || status === 422) {
-        setActionErr(e?.message || `${action} was rejected.`);
+        setActionErr(e?.message || `${plainWords(action)} was rejected.`);
       } else {
         setLifecycleUnconfirmed(true);
         setLifecycleReviewStatus(null);
         setActionErr(
-          'Agent lifecycle outcome is unconfirmed or conflicted. Refresh the matching Agent and independently review its audit history before another lifecycle action.',
+          'We could not confirm the last change to this agent. Refresh and check before you try again.',
         );
       }
     } finally {
@@ -2286,9 +2288,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setOutletUnconfirmed(true);
       setOutletReviewReady(false);
       setOutletsError(
-        `${operation} outcome is unconfirmed or conflicted. Refresh and independently review records and audit history before another action.${error?.message ? ` ${error.message}` : ''}`,
+        `${plainWords(operation)} outcome is unconfirmed or conflicted. Refresh and independently review records and audit history before another action.${error?.message ? ` ${error.message}` : ''}`,
       );
-    } else setOutletsError(error?.message || `${operation} was rejected.`);
+    } else setOutletsError(error?.message || `${plainWords(operation)} was rejected.`);
   };
 
   const createOutlet = async (event: React.FormEvent) => {
@@ -2321,7 +2323,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     }
     const aggregatorId = outletForm.aggregatorId.trim();
     if (aggregatorId && !UUID_PATTERN.test(aggregatorId)) {
-      setOutletsError('Aggregator ID must be a UUID.');
+      setOutletsError('Choose the group head from the list.');
       return;
     }
     outletWriteInFlight.current = true;
@@ -2357,7 +2359,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.state !== (body.state ?? null) ||
         receipt.country !== (body.country ?? 'NG')
       )
-        throw new Error('Outlet receipt did not match the request.');
+        throw new Error('We could not confirm the outlet. Refresh and check.');
       setOutletForm(EMPTY_OUTLET_FORM);
       setOutletsMsg(`Outlet ${reference} created.`);
       await loadOutletsAndTerminals(selected.id);
@@ -2454,7 +2456,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.state !== nullableTrim(editingOutletForm.state) ||
         receipt.country !== nullableTrim(editingOutletForm.country)
       )
-        throw new Error('Outlet metadata receipt did not match the request.');
+        throw new Error('We could not confirm the outlet details. Refresh and check.');
       setEditingOutletId(null);
       setOutletsMsg(`Outlet ${outlet.reference} metadata updated.`);
       await loadOutletsAndTerminals(selected.id);
@@ -2522,8 +2524,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.status !== expected ||
         receipt.version !== current.version + 1
       )
-        throw new Error('Outlet lifecycle receipt did not match the request.');
-      setOutletsMsg(`Outlet ${action} succeeded.`);
+        throw new Error('We could not confirm the outlet change. Refresh and check.');
+      setOutletsMsg(`Outlet ${plainWords(action)} succeeded.`);
       await loadOutletsAndTerminals(selected.id);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
@@ -2568,7 +2570,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     }
     const aggregatorId = terminalForm.aggregatorId.trim();
     if (aggregatorId && !UUID_PATTERN.test(aggregatorId)) {
-      setOutletsError('Aggregator ID must be a UUID.');
+      setOutletsError('Choose the group head from the list.');
       return;
     }
     outletWriteInFlight.current = true;
@@ -2598,7 +2600,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.label !== (body.label ?? null) ||
         receipt.serialNumber !== (body.serialNumber ?? null)
       )
-        throw new Error('Terminal receipt did not match the request.');
+        throw new Error('We could not confirm the POS. Refresh and check.');
       setTerminalForm((cur) => ({
         ...cur,
         aggregatorId: '',
@@ -2686,7 +2688,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.label !== nullableTrim(editingTerminalForm.label) ||
         receipt.serialNumber !== nullableTrim(editingTerminalForm.serialNumber)
       )
-        throw new Error('Terminal metadata receipt did not match the request.');
+        throw new Error('We could not confirm the POS details. Refresh and check.');
       setEditingTerminalId(null);
       setOutletsMsg(`Terminal ${terminal.reference} metadata updated.`);
       await loadOutletsAndTerminals(selected.id);
@@ -2759,8 +2761,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.version !== current.version + 1 ||
         receipt.outletId !== current.outletId
       )
-        throw new Error('Terminal lifecycle receipt did not match the request.');
-      setOutletsMsg(`Terminal ${action} succeeded.`);
+        throw new Error('We could not confirm the POS change. Refresh and check.');
+      setOutletsMsg(`Terminal ${plainWords(action)} succeeded.`);
       await loadOutletsAndTerminals(selected.id);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
@@ -2826,9 +2828,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       setLimitUnconfirmed(true);
       setLimitReviewReady(false);
       setLimitsError(
-        `${operation} outcome is unconfirmed or conflicted. Review Agent assignments and audit history independently before another action.${error?.message ? ` ${error.message}` : ''}`,
+        `${plainWords(operation)} outcome is unconfirmed or conflicted. Review Agent assignments and audit history independently before another action.${error?.message ? ` ${error.message}` : ''}`,
       );
-    } else setLimitsError(error?.message || `${operation} was rejected.`);
+    } else setLimitsError(error?.message || `${plainWords(operation)} was rejected.`);
   };
 
   const assignAgentLimit = async (event: React.FormEvent) => {
@@ -2867,12 +2869,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.limitProfileCode !== code ||
         receipt.isActive !== true
       )
-        throw new Error('Assignment receipt did not match the request.');
+        throw new Error('We could not confirm the assignment. Refresh and check.');
       setNewLimitProfileCode('');
       setLimitsMsg(
         canViewLimitCatalog
-          ? `Assigned limit profile ${code} to ${selected.reference}.`
-          : `Assigned limit profile ${code} to ${selected.reference}. Viewing existing assignments requires limit.view.`,
+          ? `Assigned limit profile ${plainWords(code)} to ${selected.reference}.`
+          : `${plainWords(code)} now applies to ${selected.reference}. Your role cannot see limits already given.`,
       );
       if (canViewLimitCatalog) await loadAgentLimits(selected.id, 1);
     } catch (e: any) {
@@ -2919,9 +2921,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.isActive !== !item.isActive ||
         receipt.version !== item.version! + 1
       )
-        throw new Error('Limit update receipt did not match the request.');
+        throw new Error('We could not confirm the limit. Refresh and check.');
       setLimitsMsg(
-        `Limit profile ${item.limitProfileCode} ${item.isActive ? 'deactivated' : 'activated'}.`,
+        `Limit profile ${plainWords(item.limitProfileCode)} ${item.isActive ? 'deactivated' : 'activated'}.`,
       );
       await loadAgentLimits(selected.id, limitPage);
     } catch (e: any) {
@@ -2991,7 +2993,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     if (app.selfSubmitted === true && (action === 'approve' || action === 'reject')) {
       setApplicationsError(
         'Separation of duties: you submitted this application, so you cannot approve or reject it. ' +
-          'A different operator holding review permission must decide it.',
+          'Someone else has to decide it.',
       );
       return;
     }
@@ -3016,7 +3018,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             ? activated.id !== app.agentId
             : activated.reference !== app.applicantReference)
         )
-          throw new Error('Activation receipt did not match the application.');
+          throw new Error('We could not confirm the approval. Refresh and check.');
         setActivationResult({
           applicationId: app.id,
           agentId: activated.id,
@@ -3035,7 +3037,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         );
         if (!mountedRef.current) return;
         if (!rejected || rejected.id !== app.id || rejected.status !== 'REJECTED')
-          throw new Error('Rejection receipt did not match the application.');
+          throw new Error('We could not confirm the refusal. Refresh and check.');
         setRejectReasons((cur) => ({ ...cur, [app.id]: '' }));
         setApplicationsMsg(`Application ${app.reference} rejected.`);
         await loadApplications();
@@ -3049,7 +3051,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           receipt.id !== app.id ||
           receipt.status !== (action === 'review' ? 'UNDER_REVIEW' : 'APPROVED')
         )
-          throw new Error('Decision receipt did not match the application.');
+          throw new Error('We could not confirm the decision. Refresh and check.');
         setApplicationsMsg(
           action === 'review'
             ? `Application ${app.reference} marked under review.`
@@ -3064,7 +3066,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         setApplicationsReviewPending(true);
         setApplicationsReviewReady(false);
         setApplicationsError(
-          `Application ${action} outcome not confirmed. Refresh and inspect before retrying. ${e?.message || ''}`,
+          `Application ${plainWords(action)} outcome not confirmed. Refresh and inspect before retrying. ${e?.message || ''}`,
         );
       }
     } finally {
@@ -3133,8 +3135,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           </header>
         ) : (
           <div style={denied} data-testid="agent-directory-not-entitled">
-            <strong>Not entitled:</strong> Agent directory and Agent receiving-number lookup require{' '}
-            <code>agent.view</code>. Your roles: {principal?.roles.join(', ')}
+            <strong>Your role cannot see:</strong> Agent directory and Agent receiving-number lookup
+            require <code>agents</code>. Your roles: {principal?.roles.join(', ')}
           </div>
         )}
         {canManageFunding && (
@@ -3248,7 +3250,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               <strong ref={workspaceHeadingRef} tabIndex={-1}>
                 {selected.reference}
               </strong>{' '}
-              — <span style={badge(selected.status)}>{selected.status}</span>
+              — <span style={badge(selected.status)}>{plainWords(selected.status)}</span>
             </div>
             <div style={actionRow}>
               {canManageSupport && onNavigateToSupportTickets && (
@@ -3466,14 +3468,16 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     </span>
                   </div>
                   <div className="agent-record-summary__card">
-                    <span className="agent-record-summary__label">Lifecycle</span>
-                    <strong className="agent-record-summary__value">{selected.status}</strong>
+                    <span className="agent-record-summary__label">Status</span>
+                    <strong className="agent-record-summary__value">
+                      {plainWords(selected.status)}
+                    </strong>
                     <span className="agent-record-summary__hint">
                       {selected.status === 'ACTIVE'
                         ? 'May operate within its assigned services'
                         : selected.status === 'SUSPENDED'
                           ? 'Operational services blocked; receiving number retained'
-                          : 'Lifecycle state limits permitted actions'}
+                          : 'What can be done depends on the status'}
                     </span>
                   </div>
                   <div className="agent-record-summary__card">
@@ -3488,15 +3492,15 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     </strong>
                     <span className="agent-record-summary__hint">
                       {selected.agentClassId
-                        ? 'Configured services apply'
+                        ? 'From their class'
                         : 'No class is in force for this Agent'}
                     </span>
                   </div>
                 </div>
                 {classCatalogError ? (
                   <div style={errBox} role="status" data-testid="agent-class-catalog-error">
-                    Agent class catalogue could not be read: {classCatalogError} Class names and
-                    target choices may be incomplete.
+                    Agent classes could not be loaded: {classCatalogError} Class names and target
+                    choices may be incomplete.
                   </div>
                 ) : null}
                 <div>
@@ -3529,12 +3533,17 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 >
                   <summary>Diagnostics</summary>
                   <div>
-                    Agent ID: <code data-testid="agent-record-id">{selected.id}</code>
+                    Agent ID:{' '}
+                    <code data-testid="agent-record-id">
+                      {<RecordNumber value={selected.id} />}
+                    </code>
                   </div>
                   <div>
                     Class ID:{' '}
                     {selected.agentClassId ? (
-                      <code data-testid="agent-record-class-id">{selected.agentClassId}</code>
+                      <code data-testid="agent-record-class-id">
+                        {<RecordNumber value={selected.agentClassId} />}
+                      </code>
                     ) : (
                       'None assigned'
                     )}
@@ -3544,7 +3553,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     {(() => {
                       const matched = classCatalog.find((c) => c.id === selected.agentClassId);
                       return matched ? (
-                        <code data-testid="agent-record-class-code">{matched.code}</code>
+                        <code data-testid="agent-record-class-code">
+                          {plainWords(matched.code)}
+                        </code>
                       ) : (
                         'Not resolved'
                       );
@@ -3610,18 +3621,18 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       show reclassifications that were actually recorded.
                     </p>
                   ) : classHistory.length === 0 ? (
-                    <p style={smallMuted}>
-                      No governed reclassification has been recorded for this Agent. Its class is
-                      still the one assigned when its application was approved.
-                    </p>
+                    <p style={smallMuted}>This agent’s class has never been changed.</p>
                   ) : (
                     <ul style={compactList} data-testid="agent-class-history-rows">
                       {classHistory.map((entry, index) => (
                         <li key={`${entry.occurredAt}-${index}`} style={compactListItem}>
                           <span>
                             <code>
-                              {entry.previousClass?.code ?? entry.previousClassId ?? '—'} →{' '}
-                              {entry.newClass?.code ?? entry.newClassId ?? '—'}
+                              {plainWords(entry.previousClass?.code) ??
+                                (shortReference(entry.previousClassId) || '—')}{' '}
+                              →{' '}
+                              {plainWords(entry.newClass?.code) ??
+                                (shortReference(entry.newClassId) || '—')}
                             </code>{' '}
                             · {lagosDateTime(entry.occurredAt)}
                           </span>
@@ -3655,7 +3666,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       ledger-derived)
                     </strong>
                     <div>
-                      Wallet: {position.walletExists ? <code>{position.walletId}</code> : 'none'}
+                      Wallet:{' '}
+                      {position.walletExists ? (
+                        <code>{<RecordNumber value={position.walletId} />}</code>
+                      ) : (
+                        'none'
+                      )}
                       {position.status ? ` (${position.status})` : ''} — Balance:{' '}
                       <strong>{formatMinor(position.balanceMinor, position.currency)}</strong>
                       {position.availableBalanceMinor !== undefined && (
@@ -3689,7 +3705,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       onClick={() => void loadReceivingNumber(selected.id)}
                     >
                       {!canViewReceivingNumber || receivingNotEntitled
-                        ? 'Not entitled'
+                        ? 'Your role cannot see this'
                         : receivingLoading
                           ? 'Loading…'
                           : 'Load receiving number'}
@@ -3709,10 +3725,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       role="status"
                       data-testid="receiving-number-not-entitled"
                     >
-                      <strong>Not entitled:</strong> Viewing an Agent receiving number requires an
-                      authorized workforce principal (<code>OPERATOR</code>, <code>SERVICE</code>,
-                      or <code>PRIVILEGED</code>) with <code>agent.view</code>. Forbidden requests
-                      are not retried.
+                      <strong>Your role cannot see:</strong> Your role cannot see this agent’s
+                      number (<code>staff</code>, <code>SERVICE</code>, or <code>PRIVILEGED</code>)
+                      with <code>agents</code>. Forbidden requests are not retried.
                     </div>
                   )}
                   {receivingError && (
@@ -3724,7 +3739,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     <div style={{ marginTop: 6 }}>
                       Number: <strong>{receivingInfo.receivingNumber ?? 'Not allocated'}</strong> ·
                       Status:{' '}
-                      <span style={badge(receivingInfo.status)}>{receivingInfo.status}</span>
+                      <span style={badge(receivingInfo.status)}>
+                        {plainWords(receivingInfo.status)}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -3739,13 +3756,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               >
                 {canLifecycle ? (
                   <div style={card}>
-                    <strong>Lifecycle Governance</strong>
+                    <strong>Block, stop or restart</strong>
                     <p style={{ ...smallMuted, marginTop: 4, marginBottom: 8 }}>
-                      <strong>Consequences:</strong> Suspending an Agent blocks operational services
-                      while retaining the receiving number; termination is irreversible and revokes
-                      the receiving number; residual wallet float is never moved automatically.
-                      Verify or revoke active Agent sessions via Credential &amp; session security
-                      when needed.
+                      <strong>Consequences:</strong> Blocking stops the agent from working but keeps
+                      their number. Stopping is for good and their number stops working. Money left
+                      in their account is never moved by itself.
                     </p>
                     <div
                       style={{
@@ -3758,7 +3773,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     >
                       {(canSuspend || canTerminate) && (
                         <input
-                          aria-label="Lifecycle reason"
+                          aria-label="Reason"
                           placeholder="Audit reason (for suspend / terminate)"
                           value={lifecycleReason}
                           onChange={(e) => setLifecycleReason(e.target.value)}
@@ -3766,7 +3781,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           disabled={lifecycleBusy}
                         />
                       )}
-                      <div style={actionRow} aria-label="Granted agent lifecycle actions">
+                      <div style={actionRow} aria-label="What you can do">
                         {canSuspend && (
                           <button
                             type="button"
@@ -3865,21 +3880,18 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 ) : (
                   <div style={denied}>
                     {principal?.readOnlyPrincipal ? (
-                      'Lifecycle actions are unavailable in a read-only session.'
+                      'Your role can only look here.'
                     ) : (
                       <>
-                        Lifecycle actions require{' '}
-                        <code>agent.suspend / terminate / reactivate / activate</code>.
+                        Your role cannot <code>block, stop or restart agents</code>.
                       </>
                     )}
                   </div>
                 )}
                 {lifecycleUnconfirmed && (
                   <div style={errBox} role="status">
-                    <strong>Agent lifecycle review required.</strong> A prior action may have
-                    occurred. Refresh this Agent and inspect the authoritative audit history
-                    independently; a fresh read cannot exclude a late commit. This local lock is
-                    lost on confirmed exit or session change.
+                    <strong>Check this agent first</strong> The last change may have gone through.
+                    Refresh and check before you try again.
                     <div style={actionRow}>
                       <button
                         type="button"
@@ -3891,7 +3903,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       </button>
                       {lifecycleReviewStatus && (
                         <>
-                          <span>Reviewed Agent status: {lifecycleReviewStatus}</span>
+                          <span>Reviewed Agent status: {plainWords(lifecycleReviewStatus)}</span>
                           <button
                             type="button"
                             style={smallBtn}
@@ -3989,11 +4001,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   </div>
                   {outletUnconfirmed && (
                     <div style={boundaryBox} role="status">
-                      <strong>Outlet and terminal review required.</strong> The previous operation
-                      may have completed; there is no client idempotency guarantee. Refresh both
-                      lists and independently inspect the affected record and audit history. A
-                      refresh does not exclude a late commit, and an absent record is not proof of
-                      failure. The local lock is lost on confirmed exit or session change.
+                      <strong>Outlet and terminal review required.</strong> The last change may have
+                      gone through. Refresh both lists and check before you try again.
                       {outletReviewReady && (
                         <button
                           type="button"
@@ -4071,11 +4080,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               <p>
                                 {estateInspection.data.outlet.reference} —{' '}
                                 {estateInspection.data.outlet.name} ·{' '}
-                                {estateInspection.data.outlet.status}
+                                {plainWords(estateInspection.data.outlet.status)}
                               </p>
                               <p>
-                                Record ID: <code>{estateInspection.data.outlet.id}</code> · Version{' '}
-                                {estateInspection.data.outlet.version}
+                                Record ID:{' '}
+                                <code>
+                                  {<RecordNumber value={estateInspection.data.outlet.id} />}
+                                </code>{' '}
+                                · Version {estateInspection.data.outlet.version}
                               </p>
                               <strong>Assigned terminals</strong>
                               {estateInspection.data.terminals.length === 0 ? (
@@ -4084,7 +4096,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 <ul>
                                   {estateInspection.data.terminals.map((terminal) => (
                                     <li key={terminal.id}>
-                                      {terminal.reference} · {terminal.status}
+                                      {terminal.reference} · {plainWords(terminal.status)}
                                     </li>
                                   ))}
                                 </ul>
@@ -4094,15 +4106,20 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             <>
                               <p>
                                 {estateInspection.data.terminal.reference} ·{' '}
-                                {estateInspection.data.terminal.status}
+                                {plainWords(estateInspection.data.terminal.status)}
                               </p>
                               <p>
-                                Record ID: <code>{estateInspection.data.terminal.id}</code> ·
-                                Version {estateInspection.data.terminal.version}
+                                Record ID:{' '}
+                                <code>
+                                  {<RecordNumber value={estateInspection.data.terminal.id} />}
+                                </code>{' '}
+                                · Version {estateInspection.data.terminal.version}
                               </p>
                               <p>
                                 Assigned outlet ID:{' '}
-                                <code>{estateInspection.data.terminal.outletId}</code>
+                                <code>
+                                  {<RecordNumber value={estateInspection.data.terminal.outletId} />}
+                                </code>
                               </p>
                             </>
                           )}
@@ -4149,7 +4166,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     {outlet.code ? (
                                       <>
                                         {' '}
-                                        (<code>{outlet.code}</code>)
+                                        (<code>{plainWords(outlet.code)}</code>)
                                       </>
                                     ) : null}{' '}
                                     — {outlet.name}
@@ -4158,7 +4175,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     {outlet.city || outlet.state || outlet.country
                                       ? ` (${[outlet.city, outlet.state, outlet.country].filter(Boolean).join(', ')})`
                                       : ''}{' '}
-                                    <span style={badge(outlet.status)}>{outlet.status}</span>
+                                    <span style={badge(outlet.status)}>
+                                      {plainWords(outlet.status)}
+                                    </span>
                                   </span>
                                   <button
                                     type="button"
@@ -4463,7 +4482,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     {terminal.code ? (
                                       <>
                                         {' '}
-                                        (<code>{terminal.code}</code>)
+                                        (<code>{plainWords(terminal.code)}</code>)
                                       </>
                                     ) : null}
                                     {terminal.label ? ` — ${terminal.label}` : ''}
@@ -4472,8 +4491,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       : ''}{' '}
                                     · Outlet{' '}
                                     {outlets.find((outlet) => outlet.id === terminal.outletId)
-                                      ?.reference ?? terminal.outletId}{' '}
-                                    <span style={badge(terminal.status)}>{terminal.status}</span>
+                                      ?.reference ?? (
+                                      <RecordNumber value={terminal.outletId} />
+                                    )}{' '}
+                                    <span style={badge(terminal.status)}>
+                                      {plainWords(terminal.status)}
+                                    </span>
                                   </span>
                                   <button
                                     type="button"
@@ -4660,8 +4683,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
 
                       {!canManageOutletsTerminals && (
                         <p className="agent-sites__notice">
-                          Records are read-only in this session. Outlet and terminal changes require
-                          the appropriate management access.
+                          You can only look here. Your role cannot change outlets or POS.
                         </p>
                       )}
                       {canManageOutletsTerminals &&
@@ -4994,7 +5016,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       <option value="">Select an active outlet</option>
                                       {activeOutlets.map((o) => (
                                         <option key={o.id} value={o.id}>
-                                          {o.reference} ({o.status})
+                                          {o.reference} ({plainWords(o.status)})
                                         </option>
                                       ))}
                                     </select>
@@ -5103,23 +5125,19 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 <section
                   style={card}
                   className="agent-services"
-                  aria-label="Agent configured services"
+                  aria-label="Services this agent can offer"
                 >
                   <div className="agent-services__grid">
                     <div>
                       <p className="agent-network-eyebrow">SERVICES</p>
-                      <h3>Configured services</h3>
-                      <p className="agent-services__note">
-                        Services come from the class in force for this Agent. Class capability is
-                        configuration, not current usage.
-                      </p>
+                      <h3>Services</h3>
+                      <p className="agent-services__note">These come from the agent’s class.</p>
                       {(() => {
                         const matched = classCatalog.find((c) => c.id === selected.agentClassId);
                         if (!selected.agentClassId) {
                           return (
                             <p className="agent-services__state" data-testid="agent-services-none">
-                              No class is in force, so no services are configured. Services fail
-                              closed.
+                              This agent has no class, so they cannot offer any service.
                             </p>
                           );
                         }
@@ -5129,8 +5147,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               className="agent-services__state"
                               data-testid="agent-services-unavailable"
                             >
-                              Configured services are unavailable: the assigned class could not be
-                              read.
+                              The services could not be loaded.
                             </p>
                           );
                         }
@@ -5162,7 +5179,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                           : 'agent-services__pill'
                                       }
                                     >
-                                      {enabled.has(service.code) ? 'Enabled' : 'Not configured'}
+                                      {enabled.has(service.code) ? 'Enabled' : 'Not set up'}
                                     </span>
                                   </td>
                                 </tr>
@@ -5217,22 +5234,19 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     </div>
                     {!canViewLimitCatalog && canAssignLimit && (
                       <div style={boundaryBox} role="note" data-testid="agent-limits-view-required">
-                        Your principal holds <code>agent.assign_limit</code> without{' '}
-                        <code>limit.view</code>. Reading existing per-Agent limit assignments
-                        requires <code>limit.view</code>; you can still assign a limit profile
-                        below.
+                        Your role can <code>give limits</code> without <code>see limits</code>.
+                        Reading existing per-Agent limit assignments requires{' '}
+                        <code>see limits</code>; you can still assign a limit profile below.
                       </div>
                     )}
                     {limitUnconfirmed && (
                       <div style={boundaryBox} role="status">
-                        <strong>Limit assignment review required.</strong> The action may have
-                        completed; no idempotency guarantee is available. Independently inspect
-                        assignments and available audit records before another action.{' '}
+                        <strong>Limit assignment review required.</strong> The change may have gone
+                        through. Check the limits before you try again.{' '}
                         {canViewLimitCatalog
                           ? 'Refresh the list; pages not displayed may contain other assignments.'
-                          : 'This session cannot load assignments; use an independently authorized source.'}{' '}
-                        A read cannot exclude a late commit or prove absence. This local lock is
-                        lost on confirmed exit or session change.
+                          : 'Your role cannot see limits already given. Ask someone who can.'}{' '}
+                        Check before you try again.
                         {(!canViewLimitCatalog || limitReviewReady) && (
                           <button
                             type="button"
@@ -5290,7 +5304,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             {agentLimits.map((item) => (
                               <li key={item.id} style={compactListItem}>
                                 <span>
-                                  <code>{item.limitProfileCode}</code> ·{' '}
+                                  <code>{plainWords(item.limitProfileCode)}</code> ·{' '}
                                   <span style={badge(item.isActive ? 'ACTIVE' : 'INACTIVE')}>
                                     {item.isActive ? 'ACTIVE' : 'INACTIVE'}
                                   </span>{' '}
@@ -5348,10 +5362,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         <div className="agent-sites__form-heading">
                           <p className="agent-network-eyebrow">NEW ASSIGNMENT</p>
                           <h4>Assign a profile</h4>
-                          <p>
-                            Enter a profile code or choose one from the loaded catalogue. A
-                            submission creates an assignment for the selected Agent.
-                          </p>
+                          <p>Choose a set of limits for this agent.</p>
                         </div>
                         <div className="agent-sites__fields">
                           {canViewLimitCatalog && limitCatalogLoaded && limitCatalog.length > 0 && (
@@ -5379,7 +5390,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 <option value="">Choose catalog profile…</option>
                                 {limitCatalog.map((profile) => (
                                   <option key={profile.code} value={profile.code}>
-                                    {profile.code}
+                                    {plainWords(profile.code)}
                                     {profile.name ? ` — ${profile.name}` : ''}
                                   </option>
                                 ))}
@@ -5390,7 +5401,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             <span>Profile code (required)</span>
                             <input
                               aria-label="Agent limit profile code"
-                              placeholder="Profile code (e.g. AGENT_STANDARD)"
+                              placeholder="Set of limits"
                               value={newLimitProfileCode}
                               onChange={(e) => setNewLimitProfileCode(e.target.value)}
                               disabled={
@@ -5458,14 +5469,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           </p>
                         )}
                         {limitCatalogLoaded && (
-                          <div
-                            className="agent-limits__catalog-page"
-                            aria-label="Limit catalogue pagination"
-                          >
+                          <div className="agent-limits__catalog-page" aria-label="Pages of limits">
                             <p>
-                              Catalogue page {limitCatalogPage} · {limitCatalogTotal} total
-                              profiles. Selection is limited to this page; entered codes remain in
-                              the field.
+                              Page {limitCatalogPage} · {limitCatalogTotal} total profiles.
+                              Selection is limited to this page; entered codes remain in the field.
                             </p>
                             <div className="agent-sites__actions">
                               <button
@@ -5474,7 +5481,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 disabled={limitCatalogLoading || limitCatalogPage <= 1}
                                 onClick={() => void loadLimitCatalog(limitCatalogPage - 1)}
                               >
-                                Previous catalogue page
+                                Previous page
                               </button>
                               <button
                                 type="button"
@@ -5482,7 +5489,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 disabled={limitCatalogLoading || !limitCatalogHasNext}
                                 onClick={() => void loadLimitCatalog(limitCatalogPage + 1)}
                               >
-                                Next catalogue page
+                                Next page
                               </button>
                             </div>
                           </div>
@@ -5533,25 +5540,21 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               Wallet position is unavailable; wallet transfers could not be queried.
                             </div>
                           ) : walletHistoryState === 'no-wallet' ? (
-                            <div style={smallMuted}>
-                              No NGN wallet was returned by the financial position read.
-                            </div>
+                            <div style={smallMuted}>This agent has no naira wallet.</div>
                           ) : walletHistoryState === 'failed' ? (
                             <div style={smallMuted}>Wallet transfers are unavailable.</div>
                           ) : walletTransfers.length === 0 ? (
-                            <div style={smallMuted}>
-                              No wallet transfers were returned on this page.
-                            </div>
+                            <div style={smallMuted}>No wallet transfers here.</div>
                           ) : (
                             <ul style={compactList}>
                               {walletTransfers.map((tx) => (
                                 <li key={tx.id} style={compactListItem}>
                                   <span>
                                     <code>{tx.reference || tx.id.slice(0, 8)}</code> ·{' '}
-                                    {tx.direction || 'TRANSFER'} ·{' '}
+                                    {plainWords(tx.direction) || 'TRANSFER'} ·{' '}
                                     <strong>{formatMinor(tx.amountMinor, tx.currency)}</strong>
                                   </span>
-                                  <span style={badge(tx.status)}>{tx.status}</span>
+                                  <span style={badge(tx.status)}>{plainWords(tx.status)}</span>
                                 </li>
                               ))}
                             </ul>
@@ -5563,9 +5566,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           {c2cHistoryState === 'failed' ? (
                             <div style={smallMuted}>Cash-to-Cash transfers are unavailable.</div>
                           ) : agentC2CRows.length === 0 ? (
-                            <div style={smallMuted}>
-                              No Cash-to-Cash transfers were returned on this page.
-                            </div>
+                            <div style={smallMuted}>No Cash to Cash transfers here.</div>
                           ) : (
                             <ul style={compactList}>
                               {agentC2CRows.map((row) => (
@@ -5576,7 +5577,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     <strong>{formatMinor(row.principalMinor, row.currency)}</strong>
                                     {row.redemptionMethod ? ` (${row.redemptionMethod})` : ''}
                                   </span>
-                                  <span style={badge(row.status)}>{row.status}</span>
+                                  <span style={badge(row.status)}>{plainWords(row.status)}</span>
                                 </li>
                               ))}
                             </ul>
@@ -5788,7 +5789,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   <summary>Diagnostics</summary>
                                   <span>Class code: </span>
                                   <code data-testid={`agent-class-code-${a.id}`}>
-                                    {matched.code}
+                                    {plainWords(matched.code)}
                                   </code>
                                 </details>
                               </span>
@@ -5800,14 +5801,16 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               <span style={muted}>Class details unavailable</span>
                               <details style={muted}>
                                 <summary>Diagnostics</summary>
-                                <code data-testid={`agent-class-id-${a.id}`}>{a.agentClassId}</code>
+                                <code data-testid={`agent-class-id-${a.id}`}>
+                                  {<RecordNumber value={a.agentClassId} />}
+                                </code>
                               </details>
                             </span>
                           );
                         })()}
                       </td>
                       <td style={cell}>
-                        <span style={badge(a.status)}>{a.status}</span>
+                        <span style={badge(a.status)}>{plainWords(a.status)}</span>
                       </td>
                       <td style={cell}>
                         <button
@@ -6190,8 +6193,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               const detailClass = classCatalog.find((c) => c.id === app.agentClassId);
               const authorityText: Record<string, string> = {
                 DRAFT: 'Not yet submitted. Submit the saved draft for review.',
-                SUBMITTED: 'Awaiting independent review by an operator other than the submitter.',
-                UNDER_REVIEW: 'Under review. Decide as an operator other than the submitter.',
+                SUBMITTED: 'Waiting for someone else to decide.',
+                UNDER_REVIEW: 'Being checked. Someone other than the sender must decide.',
                 APPROVED: 'Approved. Activation is a separate step and creates the Agent.',
                 REJECTED: 'Rejected. The rejection reason is recorded on the application.',
               };
@@ -6246,7 +6249,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             {detailClass ? (
                               `${detailClass.name} (${detailClass.code})`
                             ) : (
-                              <code>{app.agentClassId}</code>
+                              <code>{<RecordNumber value={app.agentClassId} />}</code>
                             )}
                           </dd>
                         </div>
@@ -6257,7 +6260,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         <div>
                           <dt>Status</dt>
                           <dd>
-                            <span style={badge(app.status)}>{app.status}</span>
+                            <span style={badge(app.status)}>{plainWords(app.status)}</span>
                           </dd>
                         </div>
                       </dl>
@@ -6280,9 +6283,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           />
                           {selfSubmittedHere && (
                             <p style={smallMuted} data-testid="application-sod-blocked">
-                              You submitted this application, so you cannot approve or reject it.
-                              Separation of duties requires a different operator holding review
-                              permission to decide it.
+                              You sent this application, so someone else has to decide it.
                             </p>
                           )}
                           <div style={actionRow}>
@@ -6338,7 +6339,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           {!activatable && !linkedToAgent && (
                             <p style={smallMuted} data-testid="activation-not-available">
                               Activation is not available until the application is APPROVED. It is
-                              currently {app.status}.
+                              currently {plainWords(app.status)}.
                             </p>
                           )}
                           {activatable && (
@@ -6354,14 +6355,21 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 </div>
                                 <div>
                                   <dt>Approved class</dt>
-                                  <dd>{detailClass ? detailClass.name : app.agentClassId}</dd>
+                                  <dd>
+                                    {detailClass ? (
+                                      detailClass.name
+                                    ) : (
+                                      <RecordNumber value={app.agentClassId} />
+                                    )}
+                                  </dd>
                                 </div>
                                 <div>
                                   <dt>Linked Agent</dt>
                                   <dd>
                                     {app.agentId ? (
                                       <>
-                                        <code>{app.agentId}</code> · PENDING
+                                        <code>{<RecordNumber value={app.agentId} />}</code> ·
+                                        PENDING
                                       </>
                                     ) : (
                                       'Created on activation'
@@ -6419,7 +6427,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           )}
                           {linkedToAgent && (
                             <p style={smallMuted}>
-                              Linked Agent: <code>{app.agentId}</code>
+                              Linked Agent: <code>{<RecordNumber value={app.agentId} />}</code>
                               {linkedStatus ? ` · ${linkedStatus}` : ''}
                             </p>
                           )}
@@ -6434,7 +6442,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                   ? activatedHere.reference
                                   : app.agentId
                                     ? 'Linked (see Agent record)'
-                                    : 'Returned by the server'}
+                                    : 'From our records'}
                               </dd>
                             </div>
                             <div>
@@ -6443,7 +6451,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             </div>
                             <div>
                               <dt>Credentials</dt>
-                              <dd>Separate governed issuance</dd>
+                              <dd>Given separately</dd>
                             </div>
                           </dl>
                           {activatedHere && (
@@ -6486,7 +6494,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                         </div>
                         <div>
                           <dt>Current authority</dt>
-                          <dd>{authorityText[app.status] || app.status}</dd>
+                          <dd>{authorityText[app.status] || plainWords(app.status)}</dd>
                         </div>
                       </dl>
                       {payloadEntries.length > 0 && (
@@ -6520,11 +6528,17 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               {fundingTargetName ? (
                 <>
                   <strong>{fundingTargetName}</strong> (
-                  <code>{fundingTargetReference || fundingTargetAgentId}</code>).{' '}
+                  <code>
+                    {fundingTargetReference || <RecordNumber value={fundingTargetAgentId} />}
+                  </code>
+                  ).{' '}
                 </>
               ) : (
                 <>
-                  <code>{fundingTargetReference || fundingTargetAgentId}</code>.{' '}
+                  <code>
+                    {fundingTargetReference || <RecordNumber value={fundingTargetAgentId} />}
+                  </code>
+                  .{' '}
                 </>
               )}
               <button

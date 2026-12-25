@@ -1,3 +1,5 @@
+import { plainWords } from '../../utils/plain-words';
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import './reconciliation-workspace.css';
 import './platform-funds.css';
@@ -35,11 +37,9 @@ const errorMessage = (error: unknown): string =>
  */
 const describeDetailFailure = (error: unknown): string => {
   const status = (error as { status?: number } | null)?.status;
-  if (status === 404)
-    return 'Comparison not available: it may have been removed, or this session no longer has institution access to it. Nothing from the previously opened comparison is being shown.';
-  if (status === 403)
-    return 'Forbidden: this session does not hold the finance authorization this comparison requires.';
-  if (status === 401) return 'Your session is no longer authorized. Sign in again to continue.';
+  if (status === 404) return 'This check cannot be opened. It may have been removed.';
+  if (status === 403) return 'Your role cannot open this check.';
+  if (status === 401) return 'You have been signed out. Sign in again.';
   return errorMessage(error);
 };
 
@@ -62,7 +62,7 @@ const signedFinancialAmount = (value: string, currency: string): string => {
 
 const StatusChip: React.FC<{ status: PlatformFundsStatus }> = ({ status }) => (
   <span className={`mn-platform-funds__chip mn-platform-funds__chip--${status.toLowerCase()}`}>
-    {status}
+    {plainWords(status)}
   </span>
 );
 
@@ -78,11 +78,11 @@ const BlockerList: React.FC<{ blockers: PlatformFundsBlocker[] }> = ({ blockers 
     {blockers.map((blocker, index) => (
       <div className="mn-platform-funds__blocker-item" key={`${blocker.code}-${index}`}>
         <div>
-          <code>{blocker.code}</code>
+          <code>{plainWords(blocker.code)}</code>
           {blocker.accountCode ? (
             <>
               {' '}
-              · account <code>{blocker.accountCode}</code>
+              · account <code>{plainWords(blocker.accountCode)}</code>
             </>
           ) : null}
         </div>
@@ -140,7 +140,7 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
                   <tr key={account.accountId}>
                     <td>
                       <div>
-                        <code>{account.code}</code>
+                        <code>{plainWords(account.code)}</code>
                       </div>
                       <div style={{ fontSize: 11, opacity: 0.8 }}>{account.name}</div>
                     </td>
@@ -234,8 +234,9 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
             <td>
               <strong>Ledger expected balance (settlement account)</strong>
               <div style={{ fontSize: 11, opacity: 0.75 }}>
-                {breakdown.settlementAccount.code} · debits {breakdown.settlementAccount.debitMinor}{' '}
-                − credits {breakdown.settlementAccount.creditMinor}
+                {plainWords(breakdown.settlementAccount.code)} · debits{' '}
+                {breakdown.settlementAccount.debitMinor} − credits{' '}
+                {breakdown.settlementAccount.creditMinor}
               </div>
             </td>
             <td className="num" />
@@ -258,7 +259,7 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
       </table>
       <div style={{ fontSize: 11, marginTop: 10, opacity: 0.85, lineHeight: 1.5 }}>
         <div>
-          Journals considered (posted ≤ cutoff): {breakdown.journalEvidence.journalsConsidered} ·
+          Payment records counted, up to the date: {breakdown.journalEvidence.journalsConsidered} ·
           lines: {breakdown.journalEvidence.linesConsidered} · latest posted:{' '}
           {breakdown.journalEvidence.maxPostedAt
             ? fmtUtc(breakdown.journalEvidence.maxPostedAt)
@@ -274,7 +275,9 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
         </div>
         <div>
           Evidence hash (sha256):{' '}
-          <span className="mn-platform-funds__mono">{breakdown.evidenceHash}</span>
+          <span className="mn-platform-funds__mono">
+            {<RecordNumber value={breakdown.evidenceHash} />}
+          </span>
         </div>
         {breakdown.notes.length > 0 ? (
           <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
@@ -719,7 +722,7 @@ export const PlatformFundsScreen: React.FC<{
         <select
           className="mn-platform-funds__select"
           value={listScope}
-          aria-label="Filter by scope"
+          aria-label="Show for"
           onChange={(event) => setListScope(event.target.value as '' | PlatformFundsScope)}
         >
           <option value="">Everyone</option>
@@ -744,8 +747,7 @@ export const PlatformFundsScreen: React.FC<{
       {listError ? <div className="mn-platform-funds__error">{listError}</div> : null}
       {scopeView?.mode === 'NONE' ? (
         <p style={{ fontSize: 13 }}>
-          No institution is assigned to your workforce session. Platform comparisons remain visible;
-          institution comparisons require an active assignment to the institution.
+          You are not attached to an institution, so you see only the platform’s own checks.
         </p>
       ) : null}
       {listLoading ? <p style={{ fontSize: 13 }}>Loading comparisons…</p> : null}
@@ -771,7 +773,7 @@ export const PlatformFundsScreen: React.FC<{
             }}
           >
             <strong>
-              <code>{item.settlementAccountCode}</code>
+              <code>{plainWords(item.settlementAccountCode)}</code>
             </strong>
             <StatusChip status={item.status} />
           </div>
@@ -806,9 +808,8 @@ export const PlatformFundsScreen: React.FC<{
     <section className="mn-platform-funds__panel" aria-label="New comparison">
       <h2 style={{ marginTop: 0, fontSize: 16 }}>New comparison</h2>
       <p style={{ fontSize: 13, marginTop: 0 }}>
-        Select the bank or settlement account to compare. The ledger computes the expected holding
-        from posted journals as of your cutoff; the bank balance is the one you verified
-        independently — it is entered here, never fetched from a third-party bank API.
+        Choose the bank account and type the balance your bank shows. We work out what it should be
+        from our records and show the difference.
       </p>
 
       {accountsError ? <div className="mn-platform-funds__error">{accountsError}</div> : null}
@@ -830,7 +831,7 @@ export const PlatformFundsScreen: React.FC<{
             <optgroup label="Platform bank accounts">
               {platformAccounts.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.code} — {account.name} ({account.currency})
+                  {plainWords(account.code)} — {account.name} ({account.currency})
                 </option>
               ))}
             </optgroup>
@@ -839,7 +840,7 @@ export const PlatformFundsScreen: React.FC<{
             <optgroup label="Institution settlement accounts">
               {institutionAccounts.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.code} — {account.name}
+                  {plainWords(account.code)} — {account.name}
                   {account.institutionCode ? ` (${account.institutionCode})` : ''} (
                   {account.currency})
                 </option>
@@ -849,7 +850,7 @@ export const PlatformFundsScreen: React.FC<{
         </select>
         {selectedAccount ? (
           <small>
-            Currency: <strong>{selectedAccount.currency}</strong> · accounting unit CUSTOMER_FUNDS ·{' '}
+            Currency: <strong>{selectedAccount.currency}</strong> · customer money ·{' '}
             {selectedAccount.scope === 'INSTITUTION'
               ? `institution ${selectedAccount.institutionCode ?? selectedAccount.institutionId}`
               : 'platform bank'}
@@ -869,7 +870,7 @@ export const PlatformFundsScreen: React.FC<{
             setPreview(null);
           }}
         />
-        <small>Posted journals at or before this instant are in scope for the ledger side.</small>
+        <small>Only payments up to this date and time are counted.</small>
       </div>
 
       <div className="mn-platform-funds__form-row">
@@ -1011,7 +1012,7 @@ export const PlatformFundsScreen: React.FC<{
       >
         <div>
           <h2 style={{ margin: 0, fontSize: 16 }}>
-            <code>{detail.settlementAccountCode}</code> — {detail.settlementAccountName}
+            <code>{plainWords(detail.settlementAccountCode)}</code> — {detail.settlementAccountName}
           </h2>
           <div style={{ fontSize: 12, opacity: 0.8, marginTop: 4 }}>
             Statement <strong>{detail.statementReference}</strong> · recorded by {detail.createdBy}{' '}
@@ -1286,14 +1287,13 @@ export const PlatformFundsScreen: React.FC<{
         </dl>
       )}
 
-      <h3 style={{ fontSize: 14, margin: '16px 0 4px' }}>Maker / checker sign-off</h3>
+      <h3 style={{ fontSize: 14, margin: '16px 0 4px' }}>Send and approve</h3>
       {detail.status === 'DRAFT' ? (
         <div>
           <p style={{ fontSize: 12, marginTop: 0 }}>
-            A <strong>FINANCE_PREPARER</strong> submits; an independent{' '}
-            <strong>FINANCE_CONTROLLER</strong> decides. The submitter can never review their own
-            comparison, and both sessions require MFA. Nothing here moves money or posts a ledger
-            adjustment.
+            A <strong>A finance preparer</strong> submits; an independent{' '}
+            <strong>finance controller</strong> decides. You cannot approve your own. Nothing here
+            moves money.
           </p>
           {detail.blockingReasons.length > 0 ? (
             <ul style={{ fontSize: 12, color: '#b3261e' }}>
@@ -1303,9 +1303,7 @@ export const PlatformFundsScreen: React.FC<{
             </ul>
           ) : null}
           <div className="mn-platform-funds__form-row">
-            <label htmlFor="pf-submit-reason">
-              Submission note (recorded on the governed approval)
-            </label>
+            <label htmlFor="pf-submit-reason">Note for the approver</label>
             <input
               id="pf-submit-reason"
               className="mn-platform-funds__input"
@@ -1335,15 +1333,14 @@ export const PlatformFundsScreen: React.FC<{
             {detail.approval ? (
               <>
                 {' '}
-                · approval <code>{detail.approval.status}</code> (expires{' '}
+                · approval <code>{plainWords(detail.approval.status)}</code> (expires{' '}
                 {fmtUtc(detail.approval.expiresAt)})
               </>
             ) : null}
           </p>
           {detail.selfApprovalDenied ? (
             <div className="mn-platform-funds__error" role="alert">
-              You submitted this comparison. Self-approval is prohibited — an independent
-              FINANCE_CONTROLLER must review it.
+              You sent this, so a finance controller has to approve it.
             </div>
           ) : canReviewRole ? (
             <div>
@@ -1383,8 +1380,7 @@ export const PlatformFundsScreen: React.FC<{
             </div>
           ) : (
             <p style={{ fontSize: 13 }}>
-              Awaiting an independent FINANCE_CONTROLLER. Your session roles do not include the
-              checker capability.
+              Waiting for a finance controller. Your role cannot approve it.
             </p>
           )}
         </div>
@@ -1452,7 +1448,8 @@ export const PlatformFundsScreen: React.FC<{
       </div>
 
       <div className="mn-platform-funds__mono" style={{ marginTop: 12, opacity: 0.7 }}>
-        comparison {detail.id} · evidence {detail.breakdown.evidenceHash.slice(0, 32)}…
+        comparison {<RecordNumber value={detail.id} />} · evidence{' '}
+        {detail.breakdown.evidenceHash.slice(0, 32)}…
       </div>
     </section>
   ) : (

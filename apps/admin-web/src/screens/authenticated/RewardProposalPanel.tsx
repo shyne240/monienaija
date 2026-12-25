@@ -1,3 +1,4 @@
+import { shortReference } from '../../utils/short-reference';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button, StatusBadge } from '../../design-system/primitives';
@@ -89,7 +90,7 @@ const ProposalCard: React.FC<{
   return (
     <article
       className="reward-proposal__card"
-      aria-label={`Reward proposal ${proposal.approvalId}`}
+      aria-label={`Reward proposal ${shortReference(proposal.approvalId)}`}
       data-lifecycle={proposal.lifecycle}
       data-proposal-id={proposal.approvalId}
     >
@@ -109,7 +110,7 @@ const ProposalCard: React.FC<{
 
       <dl className="reward-proposal__terms">
         <div>
-          <dt>What it would configure</dt>
+          <dt>What it would change</dt>
           <dd>{describeTerms(proposal.terms)}</dd>
         </div>
         {describeMaximum(proposal.terms) && (
@@ -145,8 +146,7 @@ const ProposalCard: React.FC<{
 
       {proposal.lifecycle === 'APPLIED' && (
         <p className="reward-proposal__boundary" role="note">
-          Applying configured this rule only. No customer has earned a reward and no reward has been
-          credited or paid.
+          This only sets the rule. Nobody has earned or been paid a reward.
         </p>
       )}
 
@@ -239,7 +239,7 @@ export const RewardProposalPanel: React.FC<{
       denied: Boolean(err && typeof err === 'object' && 'status' in err && err.status === 403),
       message:
         err && typeof err === 'object' && 'status' in err && err.status === 403
-          ? 'The API denied access to reward proposals for this session.'
+          ? 'Your role cannot see reward requests.'
           : `Reward proposals could not be loaded: ${messageOf(err)}`,
     });
     const [ownResult, queueResult] = await Promise.allSettled([
@@ -300,9 +300,7 @@ export const RewardProposalPanel: React.FC<{
         saved && typeof saved.version === 'number' && Number.isSafeInteger(saved.version)
           ? ` v${saved.version}`
           : '';
-      setNotice(
-        `Reward rule${version} saved. Applying configures the rule — it does not earn, credit or pay any reward.`,
-      );
+      setNotice(`Reward rule${version} saved. Nobody has been paid a reward yet.`);
       // Until a reload verifies the queue, the stale card must not offer
       // Apply again for a proposal that has already been applied.
       setAppliedAwaitingReload((current) => new Set(current).add(proposal.approvalId));
@@ -337,8 +335,7 @@ export const RewardProposalPanel: React.FC<{
           <p className="commercial-kicker">PROPOSAL RECORDED</p>
           <h3>Your proposal is with an independent Finance Controller</h3>
           <p>
-            Nothing has been saved as configuration. Keep this reference — it is how the checker
-            finds the proposal, and how you reopen it after signing in again.
+            Nothing has changed yet. Keep this number so you and the approver can find the request.
           </p>
           <CopyReference value={receipt.approvalId} label="proposal reference" />
           <p className="reward-proposal__receipt-status">
@@ -352,7 +349,7 @@ export const RewardProposalPanel: React.FC<{
           </p>
           {onReceiptDismissed && (
             <Button size="sm" onClick={onReceiptDismissed}>
-              Dismiss receipt
+              Close
             </Button>
           )}
         </div>
@@ -420,7 +417,7 @@ export const RewardProposalPanel: React.FC<{
           ) : queue && openQueue.length === 0 && doneQueue.length === 0 ? (
             <EmptyState
               title="No reward proposals are awaiting a decision or an application"
-              description="The approval queue read completed successfully and returned no proposals."
+              description="Nothing is waiting."
             />
           ) : (
             <>
@@ -467,8 +464,7 @@ export const RewardProposalPanel: React.FC<{
 
       {own && own.some((proposal) => proposal.lifecycle === 'APPLIED') && (
         <p className="reward-proposal__boundary" role="note">
-          A saved reward rule is configuration. The console has no earned-reward, payout or funding
-          record, and this change does not add one.
+          This is only a rule. Rewards are not being paid yet.
         </p>
       )}
     </section>

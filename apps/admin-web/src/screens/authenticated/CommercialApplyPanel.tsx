@@ -1,3 +1,5 @@
+import { plainWords } from '../../utils/plain-words';
+import { RecordNumber } from '../../components/RecordNumber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import {
@@ -158,7 +160,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
       } else if (!posted) {
         // Refused and still approved: the server did not apply it. Keep the proposal, do not retry blindly.
         setRefusal(
-          'The server refused this application (for example, the record changed since approval). The approval is still open. Reload the record and obtain matching approval for a changed payload.',
+          'This was refused, maybe because someone changed it after it was approved. Refresh it and ask for approval again.',
         );
       } else {
         setUnconfirmed(true);
@@ -206,7 +208,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
       {!loadError && loaded && !loading && items.length === 0 && !applied && (
         <EmptyState
           title="No approved commercial change is waiting to be applied."
-          description="The approved-changes read succeeded and returned no commercial change awaiting application."
+          description="Nothing approved is waiting to be put into use."
         />
       )}
       {(items.length > 0 || applied) && (
@@ -225,7 +227,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                       setApplied(null);
                     }}
                   >
-                    <span>{item.actionType}</span>
+                    <span>{plainWords(item.actionType)}</span>
                     <code>{item.id.slice(0, 8)}</code>
                   </button>
                 </li>
@@ -238,13 +240,13 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                   <div>
                     <dt>Reference</dt>
                     <dd>
-                      <code>{shown.id}</code>
+                      <code>{<RecordNumber value={shown.id} />}</code>
                     </dd>
                   </div>
                   <div>
                     <dt>Target</dt>
                     <dd>
-                      {shown.resourceType}
+                      {plainWords(shown.resourceType)}
                       {shown.resourceId ? ` · ${shown.resourceId}` : ''}
                     </dd>
                   </div>
@@ -272,10 +274,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                 {!applied && (
                   <div className="commercial-apply__callout" role="note">
                     <strong>Version conflict stops application</strong>
-                    <p>
-                      Retain the proposal, reload the record and obtain matching approval for a
-                      changed payload.
-                    </p>
+                    <p>Refresh it and ask for approval again.</p>
                   </div>
                 )}
                 {refusal && (
@@ -290,11 +289,11 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                   <div className="commercial-apply__actions">
                     <span className="commercial-apply__muted">
                       {!target
-                        ? 'This change has no execution path in this session.'
+                        ? 'This cannot be put into use from here.'
                         : holdsFunction
                           ? readOnly
-                            ? 'Read-only session: applying is not available.'
-                            : 'Design preview · the server re-checks approval and version'
+                            ? 'You can only look here.'
+                            : 'Preview · it is checked again before it is saved'
                           : `Requires ${target.requiredFunction}.`}
                     </span>
                     <button
@@ -339,14 +338,12 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                 </dl>
               ) : (
                 <p className="commercial-apply__muted">
-                  Server-confirmed saved version and effective instant appear here after
-                  application. Nothing is shown as applied until the approval record confirms it.
+                  The saved version and start date show here once it is in use.
                 </p>
               )}
               {applied && (
                 <p className="commercial-apply__muted">
-                  Refresh the registry and selected rule. A saved future version does not replace
-                  today's effective rule.
+                  Press Refresh to see it. If it starts later, today’s one still applies until then.
                 </p>
               )}
             </aside>

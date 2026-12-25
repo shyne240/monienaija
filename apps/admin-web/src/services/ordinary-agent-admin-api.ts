@@ -45,12 +45,12 @@ export const CANONICAL_AGENT_SERVICES: readonly CanonicalAgentServiceOption[] = 
   {
     code: 'AGENT_FUNDING',
     label: 'Agent Float Funding',
-    description: 'Authorized maker-checker funding into the Agent NGN float wallet.',
+    description: 'Add money to an agent’s account.',
   },
   {
     code: 'AGENT_DEFUNDING',
     label: 'Agent Float Defunding',
-    description: 'Authorized maker-checker defunding from the Agent NGN float wallet.',
+    description: 'Take money back from an agent’s account.',
   },
   {
     code: 'EXTERNAL_BANK_TRANSFER',
@@ -144,7 +144,7 @@ export function normalizeApplicableServicesInput(raw: unknown): NormalizedApplic
 }
 
 export function summarizeCanonicalServices(value: unknown): string {
-  if (value === null || value === undefined) return 'Not configured';
+  if (value === null || value === undefined) return 'Not set up';
   const normalized = normalizeApplicableServicesInput(value);
   if (normalized.nonArrayConfigured) return 'Non-standard object';
   if (normalized.canonical.length === 0 && normalized.unknownTokens.length === 0) {
@@ -324,7 +324,7 @@ export function verifyApplicationReceipt(
     !optionalEchoMatches(value.businessName, expected.businessName) ||
     !optionalEchoMatches(value.contactEmail, expected.contactEmail)
   ) {
-    throw new Error('Application receipt could not be verified.');
+    throw new Error('We could not confirm the application.');
   }
 }
 
@@ -453,7 +453,7 @@ async function callArena1Boundary<T>(
         method,
         endpoint,
         httpStatus,
-        message: `${description} is unavailable or the resource was not found (${method} ${endpoint}, HTTP ${httpStatus}). No successful receipt was returned.`,
+        message: `${description} could not be found.`,
       };
     }
     throw error;
@@ -547,7 +547,7 @@ export async function revokeAgentActiveSessions(
   const result = await callArena1Boundary<Record<string, unknown> | null>(
     'POST',
     endpoint,
-    'Standalone Agent session invalidation',
+    'Sign the agent out',
     () =>
       trimmedReason
         ? ApiClient.post<Record<string, unknown> | null>(endpoint, { reason: trimmedReason })
@@ -559,7 +559,7 @@ export async function revokeAgentActiveSessions(
       ...result,
       message:
         result.httpStatus === 404
-          ? `Session revocation endpoint or Agent was not found (POST ${endpoint}, HTTP 404). Revocation was not confirmed.`
+          ? `We could not confirm that the agent was signed out.`
           : result.message,
     };
 

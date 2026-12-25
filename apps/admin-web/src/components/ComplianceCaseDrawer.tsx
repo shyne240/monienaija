@@ -1,3 +1,5 @@
+import { plainWords } from '../utils/plain-words';
+import { RecordNumber } from './RecordNumber';
 import React, { useEffect, useRef, useState } from 'react';
 import { WorkspaceDrawer } from '../design-system/WorkspaceDrawer';
 import { EmptyState, ErrorState, LoadingState } from '../design-system/workflow-states';
@@ -273,7 +275,7 @@ export function ComplianceCaseDrawer({
       setResolution(next.resolution ?? '');
       onCaseUpdated?.(next);
       onQueueChanged?.();
-      setActionMsg(`Case updated to ${next.status}.`);
+      setActionMsg(`Case updated to ${plainWords(next.status)}.`);
       if (isPersistedUuidCase)
         await loadSubresources(next.customerId, next.id, { syncDraftFields: false });
     } catch (err: any) {
@@ -294,7 +296,7 @@ export function ComplianceCaseDrawer({
         assignedTo: assigneeInput.trim(),
       });
       if (receipt?.caseId !== activeRecord.id || receipt.assignedTo !== assigneeInput.trim())
-        throw new Error('Assignment receipt did not match the request.');
+        throw new Error('We could not confirm the assignment. Refresh and check.');
       const next = {
         ...activeRecord,
         assignedTo: assigneeInput.trim(),
@@ -385,7 +387,7 @@ export function ComplianceCaseDrawer({
             ? isClosed
               ? 'Closed compliance case — record is immutable and preserved for audit inspection.'
               : 'Authorized compliance case workspace — status transitions, assignment, evidence, comments, and history.'
-            : 'Read-only case details returned for this customer.'}
+            : 'Case details for this customer.'}
         </p>
 
         {(onNavigateToCustomer || onNavigateToKycReview || onNavigateToSupport) && (
@@ -431,21 +433,21 @@ export function ComplianceCaseDrawer({
               <dd>
                 {activeRecord.customerDisplayName || activeRecord.customerReference || 'Customer'}
                 <span className="compliance-case-drawer__fact-detail">
-                  {activeRecord.customerId}
+                  {<RecordNumber value={activeRecord.customerId} />}
                 </span>
               </dd>
             </div>
             <div>
               <dt>Category</dt>
-              <dd>{activeRecord.category}</dd>
+              <dd>{plainWords(activeRecord.category)}</dd>
             </div>
             <div>
               <dt>Status</dt>
-              <dd>{activeRecord.status}</dd>
+              <dd>{plainWords(activeRecord.status)}</dd>
             </div>
             <div>
               <dt>Severity</dt>
-              <dd>{activeRecord.severity}</dd>
+              <dd>{plainWords(activeRecord.severity)}</dd>
             </div>
             <div>
               <dt>Assigned to</dt>
@@ -467,7 +469,9 @@ export function ComplianceCaseDrawer({
             )}
             <div>
               <dt>Case ID</dt>
-              <dd className="compliance-case-drawer__identifier">{activeRecord.id}</dd>
+              <dd className="compliance-case-drawer__identifier">
+                {<RecordNumber value={activeRecord.id} />}
+              </dd>
             </div>
           </dl>
         </section>
@@ -514,7 +518,7 @@ export function ComplianceCaseDrawer({
                 <h3 style={subheadStyle}>Status &amp; resolution</h3>
                 <p style={mutedStyle}>
                   {transitions
-                    ? `Only transitions allowed from ${activeRecord.status} are listed.`
+                    ? `Only transitions allowed from ${plainWords(activeRecord.status)} are listed.`
                     : 'Allowed transitions have not been verified for this case.'}
                 </p>
                 <div style={{ display: 'grid', gap: 8 }}>
@@ -623,12 +627,12 @@ export function ComplianceCaseDrawer({
                         disabled={Boolean(busyAction)}
                         style={fieldStyle}
                       >
-                        <option value="SCREENING_REPORT">SCREENING_REPORT</option>
-                        <option value="TRANSACTION_EXTRACT">TRANSACTION_EXTRACT</option>
-                        <option value="IDENTITY_ATTESTATION">IDENTITY_ATTESTATION</option>
-                        <option value="ADDRESS_VERIFICATION">ADDRESS_VERIFICATION</option>
-                        <option value="CUSTOMER_STATEMENT">CUSTOMER_STATEMENT</option>
-                        <option value="REGULATORY_FILING">REGULATORY_FILING</option>
+                        <option value="SCREENING_REPORT">Name check report</option>
+                        <option value="TRANSACTION_EXTRACT">List of transactions</option>
+                        <option value="IDENTITY_ATTESTATION">Proof of identity</option>
+                        <option value="ADDRESS_VERIFICATION">Address check</option>
+                        <option value="CUSTOMER_STATEMENT">Customer’s statement</option>
+                        <option value="REGULATORY_FILING">Report to a regulator</option>
                       </select>
                     </label>
                     <label style={labelStyle}>
@@ -711,13 +715,14 @@ export function ComplianceCaseDrawer({
                 ) : evidence && evidence.length === 0 ? (
                   <EmptyState
                     title="No evidence references attached yet"
-                    description="The case evidence read completed successfully and returned no evidence references."
+                    description="No evidence yet."
                   />
                 ) : evidence ? (
                   <ul style={listStyle}>
                     {evidence.map((ev) => (
                       <li key={ev.id} style={itemStyle}>
-                        <strong>{ev.documentName}</strong> · <code>{ev.documentType}</code> · Ref:{' '}
+                        <strong>{ev.documentName}</strong> ·{' '}
+                        <code>{plainWords(ev.documentType)}</code> · Ref:{' '}
                         <code>{ev.reference}</code>
                         <div style={metaStyle}>
                           Uploaded by {ev.uploadedBy} · {fmtDate(ev.createdAt)}
@@ -742,7 +747,7 @@ export function ComplianceCaseDrawer({
                 ) : comments && comments.length === 0 ? (
                   <EmptyState
                     title="No investigation comments recorded yet"
-                    description="The investigation comments read completed successfully and returned no comments."
+                    description="No comments yet."
                   />
                 ) : comments ? (
                   <ul style={listStyle}>
@@ -772,7 +777,7 @@ export function ComplianceCaseDrawer({
                 ) : assignments && assignments.length === 0 ? (
                   <EmptyState
                     title="No investigator assignments recorded yet"
-                    description="The assignment history read completed successfully and returned no assignments."
+                    description="Not assigned to anyone yet."
                   />
                 ) : assignments ? (
                   <ul style={listStyle}>
@@ -798,15 +803,12 @@ export function ComplianceCaseDrawer({
                     retryLabel="Reload case history"
                   />
                 ) : history && history.length === 0 ? (
-                  <EmptyState
-                    title="No history events returned"
-                    description="The case history read completed successfully and returned no history events."
-                  />
+                  <EmptyState title="No history yet" description="No history yet." />
                 ) : history ? (
                   <ul style={listStyle}>
                     {history.map((h) => (
                       <li key={h.id} style={itemStyle}>
-                        <strong>{h.action}</strong>
+                        <strong>{plainWords(h.action)}</strong>
                         {h.fromStatus || h.toStatus
                           ? ` (${h.fromStatus ?? '—'} → ${h.toStatus ?? '—'})`
                           : ''}

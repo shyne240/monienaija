@@ -350,5 +350,5 @@ export const KycTierPolicyApi = {
 
 export function createKycRequestId(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
-  throw new Error('Secure browser UUID generation is unavailable. Reload from a secure context.');
+  throw new Error('This browser is not secure enough. Open the page again from the right address.');
 }

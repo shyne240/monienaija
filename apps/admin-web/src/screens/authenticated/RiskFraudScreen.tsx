@@ -1,3 +1,4 @@
+import { plainWords } from '../../utils/plain-words';
 import './operational-surfaces.css';
 import React, { useState, useEffect, useRef } from 'react';
 import './compliance-workspace.css';
@@ -190,7 +191,7 @@ const FraudWorkspace: React.FC<
         setCanExecuteQueue(res.capabilities?.canExecute === true);
         setQueueTotalPages(Math.max(1, Number(res.pagination?.totalPages ?? 1)));
         setQueueLoaded(true);
-      } else throw new Error('Case queue returned an invalid response.');
+      } else throw new Error('The cases could not be read.');
     } catch (err: any) {
       if (req === queueGen.current) {
         setCanExecuteQueue(false);
@@ -227,7 +228,7 @@ const FraudWorkspace: React.FC<
       );
       const all = Array.isArray(res) ? res : (res?.data ?? res?.items);
       if (!Array.isArray(all) || all.some((row: unknown) => !validCustomerCase(row, id)))
-        throw new Error('Fraud case lookup returned an invalid response.');
+        throw new Error('The fraud cases could not be read.');
       if (request !== generation.current) return;
       setCases(all.filter((c: any) => (c.category || c.type) === 'FRAUD'));
       setSearched(true);
@@ -295,9 +296,7 @@ const FraudWorkspace: React.FC<
     } catch (err: any) {
       if (err?.status === 404) {
         setCaseTarget(null);
-        setCreateErr(
-          'Customer is no longer available in your scope. Search for an authorized customer.',
-        );
+        setCreateErr('This customer is no longer available to you. Search again.');
       } else setCreateErr(err?.message || 'The case could not be opened.');
     } finally {
       setCreating(false);
@@ -315,7 +314,7 @@ const FraudWorkspace: React.FC<
       <div className="mn-operational" style={wrap}>
         <DeniedState
           title="Fraud case lookup is not available"
-          description="Fraud case lookup requires risk_fraud.manage_fraud_case."
+          description="Your role cannot see fraud cases."
           requiredFunction="risk_fraud.manage_fraud_case"
         />
       </div>
@@ -451,7 +450,7 @@ const FraudWorkspace: React.FC<
           !error && (
             <EmptyState
               title="No fraud cases for this customer."
-              description="The customer lookup completed successfully and returned no FRAUD-category cases."
+              description="No fraud cases for this customer."
               appliedFilters={appliedCustomerId ? [`Customer: ${appliedCustomerId}`] : []}
             />
           )
@@ -691,7 +690,7 @@ const FraudWorkspace: React.FC<
           {queueLoading && (
             <LoadingState
               label="Loading the authorized FRAUD queue…"
-              retainedContext={<span>Category scope: FRAUD. Active filters are not cleared.</span>}
+              retainedContext={<span>Showing fraud cases. Your filters are still on.</span>}
               rows={4}
             />
           )}
@@ -750,9 +749,11 @@ const FraudWorkspace: React.FC<
                           </div>
                         </td>
                         <td>
-                          <span className="compliance-workspace__badge">{item.status}</span>
+                          <span className="compliance-workspace__badge">
+                            {plainWords(item.status)}
+                          </span>
                         </td>
-                        <td>{item.severity}</td>
+                        <td>{plainWords(item.severity)}</td>
                         <td>{item.assignedTo || 'Unassigned'}</td>
                         <td>{fmtShortDate(item.openedAt)}</td>
                         <td>
@@ -808,10 +809,7 @@ const FraudWorkspace: React.FC<
 
       <div className="compliance-workspace__boundary" role="note">
         <strong>Authorized case categories</strong>
-        <span>
-          The server returns cases in categories authorized by your active role grants. This view
-          displays FRAUD cases from those results; the server remains authoritative.
-        </span>
+        <span>You see only the fraud cases your role can open.</span>
       </div>
       {selectedCase && (
         <ComplianceCaseDrawer

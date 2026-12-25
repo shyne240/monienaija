@@ -1,3 +1,4 @@
+import { shortReference } from '../../utils/short-reference';
 import React, { useCallback, useEffect, useState } from 'react';
 import './commercial-config.css';
 import { ApiClient } from '../../services/api-client';
@@ -347,8 +348,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
     };
   };
   const normalizeTierProposals = (value: unknown): TierDefaultProposalRecord[] => {
-    if (!validTierDefaultProposals(value))
-      throw new Error('Tier default proposals returned an unverified record.');
+    if (!validTierDefaultProposals(value)) throw new Error('The requests could not be read.');
     return value.items;
   };
 
@@ -442,7 +442,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
       if (
         !validCustomerClassReceipt(created, { code: code.trim().toUpperCase(), name: name.trim() })
       )
-        throw new Error('Unconfirmed customer class receipt');
+        throw new Error('We could not confirm the class. Refresh and check.');
       setCode('');
       setName('');
       setDescription('');
@@ -474,7 +474,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
           versionAfter: item.version,
         })
       )
-        throw new Error('Unconfirmed customer class receipt');
+        throw new Error('We could not confirm the class. Refresh and check.');
       await load();
     } catch {
       setLoaded(false);
@@ -494,12 +494,13 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         '/internal/customer-classes/tier-defaults/proposals',
         { tierDefaults: tierDraft, reason: tierReason.trim() },
       );
-      if (!validTierProposalReceipt(res)) throw new Error('Unconfirmed tier proposal receipt');
+      if (!validTierProposalReceipt(res))
+        throw new Error('We could not confirm the request. Refresh and check.');
       const approvalId = typeof res.approvalId === 'string' ? res.approvalId : '';
       setTierApprovalId(approvalId);
       setTierMessage(
         approvalId
-          ? `Tier default proposal submitted. Approval ID: ${approvalId}. Execute it after approval.`
+          ? `Sent for approval. Request ${shortReference(approvalId)}. Put it into use after it is approved.`
           : 'Tier default proposal submitted.',
       );
       await Promise.all([
@@ -532,7 +533,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         );
       } else {
         setTierApprovalId(proposal.id);
-        setTierMessage(`Proposal ${proposal.id} approved. Execute it to apply.`);
+        setTierMessage(`Request ${shortReference(proposal.id)} is approved. Now put it into use.`);
       }
       await loadTierProposals().catch(() => undefined);
     } catch {
@@ -555,9 +556,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
       !proposedReason
     ) {
       if (canManage && !busy)
-        setError(
-          'This approved proposal does not carry its recorded tier defaults, so it was not executed.',
-        );
+        setError('This request does not say what to change, so it was not put into use.');
       return;
     }
     setBusy(true);
@@ -590,7 +589,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         <h1>Customer classes</h1>
         <DeniedState
           title="Customer classes is not available"
-          description="Customer class information is restricted. No customer class content is shown or requested in this session."
+          description="Your role cannot see customer classes."
           requiredFunction="customer.view"
         />
       </section>
@@ -813,7 +812,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                   <tr key={m.tier}>
                     <td>{plainWords(m.tier)}</td>
                     <td>
-                      {m.className ?? m.classCode ?? 'Not chosen'}
+                      {m.className ?? plainWords(m.classCode) ?? 'Not chosen'}
                       {m.classUsable ? '' : ' (switched off)'}
                     </td>
                     <td>
@@ -999,7 +998,7 @@ const CustomerClassPolicyPanel: React.FC<{
         setFeeRules(allFees.filter((r) => r.customerClassCode === classCode));
       }
     } catch {
-      setErr(`Policy details for ${classCode} could not be loaded.`);
+      setErr(`Policy details for ${plainWords(classCode)} could not be loaded.`);
     } finally {
       setLoading(false);
     }
@@ -1024,12 +1023,12 @@ const CustomerClassPolicyPanel: React.FC<{
         ...(Number.isSafeInteger(prec) ? { precedence: prec } : {}),
       });
       setMessage(
-        `Assigned limit profile ${profileCode.trim().toUpperCase()} to class ${classCode}.`,
+        `Assigned limit profile ${profileCode.trim().toUpperCase()} to class ${plainWords(classCode)}.`,
       );
       setProfileCode('');
       await loadPolicy();
     } catch {
-      setErr(`Limit profile assignment for ${classCode} could not be confirmed.`);
+      setErr(`Limit profile assignment for ${plainWords(classCode)} could not be confirmed.`);
     } finally {
       setBusy(false);
     }
@@ -1037,7 +1036,7 @@ const CustomerClassPolicyPanel: React.FC<{
 
   return (
     <div
-      aria-label={`Class policy for ${classCode}`}
+      aria-label={`Class policy for ${plainWords(classCode)}`}
       style={{
         marginTop: '8px',
         padding: '10px 12px',

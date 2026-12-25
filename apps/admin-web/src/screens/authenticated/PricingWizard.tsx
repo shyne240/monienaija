@@ -38,7 +38,7 @@ const SERVICE_HINTS: Record<string, string> = {
   CASH_TO_CASH: 'Cash sent and collected through agents',
   CUSTOMER_FUNDING: 'Money added by staff',
   AGENT_FUNDING: 'Money added to an agent',
-  AGENT_DEFUNDING: 'Money returned by an agent',
+  AGENT_DEFUNDING: 'Money taken back from an agent',
 };
 /** Services customers and agents use come first; staff-only money movements come last. */
 const ORDER = [

@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import React, { useEffect, useRef, useState } from 'react';
 import './agent-workspaces.css';
 import './agent-history.css';
@@ -332,8 +333,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
           role="note"
           data-testid="agent-unified-history-restricted"
         >
-          Recent activity is restricted. Viewing this Agent&rsquo;s unified transaction history
-          requires the transaction.view permission in addition to agent.view.
+          Your role cannot see this agent&rsquo;s transactions.
         </div>
       </section>
     );
@@ -387,8 +387,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
           <p className="agent-history__eyebrow">AGENT ACTIVITY · READ ONLY</p>
           <h4 className="mn-agent-workspace__title">Unified Agent Service Ledger Stream</h4>
           <p className="agent-history__intro">
-            Review this Agent’s service transactions, including recorded fees, commissions and
-            counterparties. Amounts and statuses are returned by the service.
+            This agent’s transactions, with fees and commission.
           </p>
         </div>
         <button
@@ -417,7 +416,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
             <option value="">All services</option>
             {ADMIN_AGENT_UNIFIED_HISTORY_TYPES.map((serviceType) => (
               <option key={serviceType} value={serviceType}>
-                {serviceType}
+                {plainWords(serviceType)}
               </option>
             ))}
           </select>
@@ -486,7 +485,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
                     ? 'No unified Agent history entries found.'
                     : 'No unified Agent history entries found on this page.'
                 }
-                description="The unified history read succeeded and returned no entries for this page. Missing entries prove nothing about activity outside the applied filters."
+                description="Nothing here for what you chose."
                 appliedFilters={[
                   typeFilter ? `Service: ${typeFilter}` : 'Service: all services',
                   `Page: ${data.pagination.page}`,
@@ -500,14 +499,14 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
                 <li className="agent-history__item" key={item.id}>
                   <div className="agent-history__item-head">
                     <div>
-                      <p className="agent-history__service">{item.type}</p>
+                      <p className="agent-history__service">{plainWords(item.type)}</p>
                       <strong className="agent-history__amount">
                         {formatMinor(item.amountMinor, item.currency)}
                       </strong>
-                      <p className="agent-history__direction">{item.direction}</p>
+                      <p className="agent-history__direction">{plainWords(item.direction)}</p>
                     </div>
                     <div className="agent-history__status">
-                      <span>{item.status}</span>
+                      <span>{plainWords(item.status)}</span>
                       <small>Created {formatHistoryDate(item.createdAt)}</small>
                       {item.completedAt && (
                         <small>Completed: {formatHistoryDate(item.completedAt)}</small>
@@ -536,7 +535,7 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
                           <dd>
                             Commission:{' '}
                             {formatMinor(item.commission.amountMinor, item.commission.currency)} (
-                            {item.commission.status})
+                            {plainWords(item.commission.status)})
                           </dd>
                         )}
                       </div>

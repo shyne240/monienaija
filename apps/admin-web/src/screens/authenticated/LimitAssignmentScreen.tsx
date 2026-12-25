@@ -1,3 +1,4 @@
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import { shortReference } from '../../utils/short-reference';
 import { plainWords } from '../../utils/plain-words';
@@ -48,7 +49,7 @@ interface AgentClassSummaryOption {
 const PAGE_SIZE = 20;
 const USAGE_COLUMNS: StructuredColumn[] = [
   { key: 'principalType', label: 'Principal' },
-  { key: 'principalId', label: 'Principal ID' },
+  { key: 'principalId', label: 'Staff number' },
   { key: 'limitProfileCode', label: 'Profile' },
   { key: 'product', label: 'Product' },
   { key: 'dimension', label: 'Dimension' },
@@ -61,7 +62,7 @@ const USAGE_COLUMNS: StructuredColumn[] = [
 const RESERVATION_COLUMNS: StructuredColumn[] = [
   { key: 'status', label: 'Status' },
   { key: 'principalType', label: 'Principal' },
-  { key: 'principalId', label: 'Principal ID' },
+  { key: 'principalId', label: 'Staff number' },
   { key: 'limitProfileCode', label: 'Profile' },
   { key: 'product', label: 'Product' },
   { key: 'amountMinor', label: 'Amount (minor units)' },
@@ -395,7 +396,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         !rows.every((row: any) => matchingAssignment(row, applied)) ||
         new Set(rows.map((row: any) => row.id)).size !== rows.length
       )
-        throw new Error('Limit assignments returned an invalid or mismatched response.');
+        throw new Error('The limits could not be read.');
       const hasPageInfo =
         response &&
         !Array.isArray(response) &&
@@ -406,7 +407,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         (hasPageInfo && !validAssignmentPage(response, rows, requestedPage)) ||
         (!hasPageInfo && requestedPage !== 1)
       )
-        throw new Error('Limit assignments returned an invalid or mismatched page.');
+        throw new Error('The limits could not be read.');
       setAssignments(rows);
       setAssignmentsSearched(true);
       if (!uncertainAssignment) setToggleError('');
@@ -489,7 +490,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       const response = await ApiClient.get<DiagnosticsResult>(`/internal/limit-usages?${query}`);
       if (generation !== generations.current.usage) return;
       const parsed = parseDiagnostics(response, 'usage', page, usageFilters);
-      if (!parsed) throw new Error('Diagnostics returned an invalid or mismatched page.');
+      if (!parsed) throw new Error('The limits could not be read.');
       setUsageResult(parsed);
     } catch (err: any) {
       if (generation === generations.current.usage)
@@ -512,7 +513,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       );
       if (generation !== generations.current.reservations) return;
       const parsed = parseDiagnostics(response, 'reservation', page, reservationFilters);
-      if (!parsed) throw new Error('Diagnostics returned an invalid or mismatched page.');
+      if (!parsed) throw new Error('The limits could not be read.');
       setReservationResult(parsed);
     } catch (err: any) {
       if (generation === generations.current.reservations)
@@ -542,7 +543,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
             typeof row.code !== 'string',
         )
       )
-        throw new Error('Agent classes returned an invalid response.');
+        throw new Error('The agent classes could not be read.');
       setClassOptions(rows);
     } catch (err: any) {
       if (generation === generations.current.classes)
@@ -586,11 +587,11 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         (receipt as any).isActive !== true ||
         (receipt as any).version !== 1
       )
-        throw new Error('Assignment receipt was incomplete or mismatched.');
+        throw new Error('We could not confirm it. Refresh and check.');
       setResult(
         canReadAssignments
-          ? `Assigned profile ${normalizedCode} to agent ${agentId.trim()}`
-          : `Assigned profile ${normalizedCode} to agent ${agentId.trim()}. Listing assignments requires limit.view.`,
+          ? `Assigned profile ${plainWords(normalizedCode)} to agent ${agentId.trim()}`
+          : `${plainWords(normalizedCode)} now applies to agent ${agentId.trim()}.`,
       );
       setAgentId('');
       setProfileCode('');
@@ -648,11 +649,11 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         (receipt as any).isActive !== true ||
         (receipt as any).version !== 1
       )
-        throw new Error('Assignment receipt was incomplete or mismatched.');
+        throw new Error('We could not confirm it. Refresh and check.');
       setClassResult(
         canReadAssignments
-          ? `Assigned profile ${normalizedCode} to Agent Class ${agentClassId.trim()}`
-          : `Assigned profile ${normalizedCode} to Agent Class ${agentClassId.trim()}. Listing assignments requires limit.view.`,
+          ? `Assigned profile ${plainWords(normalizedCode)} to Agent Class ${agentClassId.trim()}`
+          : `${plainWords(normalizedCode)} now applies to agent class ${agentClassId.trim()}.`,
       );
       setAgentClassId('');
       setClassProfileCode('');
@@ -732,14 +733,14 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         (receipt as any).isActive !== true ||
         (receipt as any).version !== 1
       )
-        throw new Error('Assignment receipt was incomplete or mismatched.');
+        throw new Error('We could not confirm it. Refresh and check.');
       const targetDesc =
         policySubjectType === 'CUSTOMER'
           ? `Customer ${subjectId}`
           : policySubjectType === 'SEGMENT'
             ? `Segment ${segmentCode}`
             : 'Global';
-      setPolicyResult(`Assigned profile ${normalizedCode} to ${targetDesc}`);
+      setPolicyResult(`Assigned profile ${plainWords(normalizedCode)} to ${targetDesc}`);
       setPolicyCustomerId('');
       setPolicySegmentCode('');
       setPolicyProfileCode('');
@@ -812,7 +813,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         receipt.isActive !== !assignment.isActive ||
         receipt.version !== assignment.version + 1
       )
-        throw new Error('Update receipt was incomplete or mismatched.');
+        throw new Error('We could not confirm the change. Refresh and check.');
       const label =
         assignment.subjectType === 'AGENT_CLASS'
           ? 'Agent Class'
@@ -847,8 +848,8 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
     return (
       <div className="mn-operational" style={wrap} role="alert">
         <div style={denied}>
-          Limit assignment access requires <code>limit.view</code>, <code>limit.modify</code>, or{' '}
-          <code>agent.assign_limit</code>.
+          Limit assignment access requires <code>see limits</code>, <code>“Change limits”</code>, or{' '}
+          <code>give limits</code>.
         </div>
       </div>
     );
@@ -861,16 +862,14 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
         title="Who has which limit"
         description="Give a limit profile to an agent, a class or a customer, and see who has what."
       />
-      {!canWrite && (
-        <p role="note">This session is read-only; assignment actions are unavailable.</p>
-      )}
+      {!canWrite && <p role="note">You can only look here.</p>}
       {uncertainAssignment && (
         <div className="limit-redesign__feedback limit-redesign__feedback--error" role="status">
           <strong>Assignment review required.</strong> The action may have completed for{' '}
-          {uncertainAssignment.subjectType} <code>{uncertainAssignment.subjectId}</code>, profile{' '}
-          <code>{uncertainAssignment.code}</code>. Independently inspect assignments and available
-          audit history. A filtered page or a fresh read cannot prove absence or exclude a late
-          commit. The local lock is lost on confirmed exit or session change.
+          {plainWords(uncertainAssignment.subjectType)}{' '}
+          <code>{<RecordNumber value={uncertainAssignment.subjectId} />}</code>, profile{' '}
+          <code>{plainWords(uncertainAssignment.code)}</code>. Check the limits before you try
+          again.
           {canReadAssignments ? (
             <button
               type="button"
@@ -881,10 +880,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
               Load matching assignments for review
             </button>
           ) : (
-            <span>
-              {' '}
-              This session cannot read assignments; use an independently authorized source.
-            </span>
+            <span> Your role cannot see limits already given. Ask someone who can.</span>
           )}
           {(!canReadAssignments || reviewReady) && (
             <button
@@ -929,9 +925,8 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
       {!canReadAssignments ? (
         <div style={diagnosticNotice} role="note" data-testid="limit-view-required-notice">
           Listing existing limit assignments and usage/reservation diagnostics requires{' '}
-          <code>limit.view</code> (enforced server-side on{' '}
-          <code>GET /internal/limit-assignments</code>). Your session does not hold{' '}
-          <code>limit.view</code>, so read queries are not issued.
+          <code>see limits</code> (for <code>GET /internal/limit-assignments</code>). Your role does
+          not have <code>see limits</code>, so read queries are not issued.
           {!initialCustomerId && ' Authorized assignment actions remain available below.'}
         </div>
       ) : (
@@ -1434,13 +1429,13 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   setUsageFilters((current) => ({ ...current, limitProfileCode: value })),
                 )}
                 {textFilter(
-                  'Principal type',
+                  'For',
                   usageFilters.principalType,
                   (value) => setUsageFilters((current) => ({ ...current, principalType: value })),
                   Boolean(initialCustomerId),
                 )}
                 {textFilter(
-                  'Principal ID',
+                  'Staff number',
                   usageFilters.principalId,
                   (value) => setUsageFilters((current) => ({ ...current, principalId: value })),
                   Boolean(initialCustomerId),
@@ -1556,9 +1551,9 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     style={input}
                   >
                     <option value="">All statuses</option>
-                    <option value="RESERVED">RESERVED</option>
-                    <option value="COMMITTED">COMMITTED</option>
-                    <option value="RELEASED">RELEASED</option>
+                    <option value="RESERVED">On hold</option>
+                    <option value="COMMITTED">Used</option>
+                    <option value="RELEASED">Released</option>
                   </select>
                 </label>
                 <label style={fieldLabel}>
@@ -1581,14 +1576,14 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                   setReservationFilters((current) => ({ ...current, limitProfileCode: value })),
                 )}
                 {textFilter(
-                  'Principal type',
+                  'For',
                   reservationFilters.principalType,
                   (value) =>
                     setReservationFilters((current) => ({ ...current, principalType: value })),
                   Boolean(initialCustomerId),
                 )}
                 {textFilter(
-                  'Principal ID',
+                  'Staff number',
                   reservationFilters.principalId,
                   (value) =>
                     setReservationFilters((current) => ({ ...current, principalId: value })),
@@ -1606,7 +1601,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                 {textFilter('Window key', reservationFilters.windowKey, (value) =>
                   setReservationFilters((current) => ({ ...current, windowKey: value })),
                 )}
-                {textFilter('Idempotency key', reservationFilters.idempotencyKey, (value) =>
+                {textFilter('Request key', reservationFilters.idempotencyKey, (value) =>
                   setReservationFilters((current) => ({ ...current, idempotencyKey: value })),
                 )}
                 {textFilter('Correlation ID', reservationFilters.correlationId, (value) =>

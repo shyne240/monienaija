@@ -79,9 +79,9 @@ function remainingAmount(window: StaffCustomerLimitWindow): string {
 function safeLoadError(error: unknown): string {
   if (error && typeof error === 'object' && 'status' in error) {
     const status = Number((error as { status?: unknown }).status);
-    if (status === 401) return 'Your session has expired. Sign in again to continue.';
-    if (status === 403) return 'This read requires the limit.view permission.';
-    if (status === 404) return 'This customer allowance is unavailable in your institution scope.';
+    if (status === 401) return 'You have been signed out. Sign in again.';
+    if (status === 403) return 'Your role cannot see limits.';
+    if (status === 404) return 'You cannot see this customer’s limits.';
   }
   return 'The customer allowance could not be loaded. Try again.';
 }
@@ -163,7 +163,7 @@ export const CustomerAllowancePanel: React.FC<CustomerAllowancePanelProps> = ({ 
               ? 'Includes active customer assignments and the institution-approved KYC tier rules.'
               : allowance.profileResolution.tierPolicyStatus === 'TIER_POLICY_DISABLED'
                 ? 'KYC level limits are switched off on this copy.'
-                : 'The tier-based policy could not be fully resolved. Treat the figures below as incomplete; they are not a complete admission decision.'}
+                : 'Some of this customer’s limits could not be worked out, so the figures below are not complete.'}
           </div>
 
           <div className="mn-customer-allowance__grid">
@@ -221,8 +221,7 @@ export const CustomerAllowancePanel: React.FC<CustomerAllowancePanelProps> = ({ 
             )}
           </section>
           <p className="mn-customer-allowance__asof">
-            Resolved {resetLabel(allowance.asOf)} (Lagos time). Read-only; enforcement remains
-            server-authoritative.
+            Resolved {resetLabel(allowance.asOf)} (Lagos time). For information only.
           </p>
         </>
       )}
@@ -238,8 +237,7 @@ const ProductCard: React.FC<{ product: StaffCustomerLimitProduct }> = ({ product
   );
   const dimensionLabel = (dimension: string, numeric: string | null, suffix?: string) => {
     if (unlimited.has(dimension)) return 'Unlimited';
-    if (numeric === null)
-      return product.configured ? 'No rule for this dimension' : 'Not configured';
+    if (numeric === null) return product.configured ? 'No rule for this dimension' : 'Not set up';
     return `${formatFinancialAmount(numeric, currency)}${suffix ?? ''}`;
   };
 

@@ -1,3 +1,4 @@
+import { RecordNumber } from '../../components/RecordNumber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button, Field, PageHeader } from '../../design-system/primitives';
@@ -103,7 +104,7 @@ export const NotificationOperationsScreen: React.FC<{
   ) : (
     <DeniedState
       title="Notification operations unavailable"
-      description="This workspace requires the notification.view_deliveries authorization function. No delivery records are shown here."
+      description="Your role cannot see message delivery."
       requiredFunction="notification.view_deliveries"
     />
   );
@@ -422,7 +423,7 @@ const NotificationOperationsWorkspace: React.FC<{
               <ul>
                 {summary.provider.channels.map((channel) => (
                   <li key={channel.channel}>
-                    {channel.channel}: {channel.available ? 'working' : 'not set up'}
+                    {plainWords(channel.channel)}: {channel.available ? 'working' : 'not set up'}
                   </li>
                 ))}
               </ul>
@@ -532,12 +533,11 @@ const NotificationOperationsWorkspace: React.FC<{
                     {relatedEvent.availability === 'FOUND' ? (
                       <>
                         <span>
-                          Outbox event {relatedEvent.id} · {relatedEvent.eventType} · status{' '}
-                          {relatedEvent.status} · {relatedEvent.attempts} delivery attempt(s) by the
-                          publisher
-                          {relatedEvent.eventHasError
-                            ? ' · the event row records an error string (its text stays behind outbox.view)'
-                            : ''}
+                          Outbox event {<RecordNumber value={relatedEvent.id} />} ·{' '}
+                          {plainWords(relatedEvent.eventType)} · status{' '}
+                          {plainWords(relatedEvent.status)} · {relatedEvent.attempts} delivery
+                          attempt(s) by the publisher
+                          {relatedEvent.eventHasError ? '· there was an error' : ''}
                         </span>
                         <span className="a4-ops__muted">
                           occurred {formatStamp(relatedEvent.occurredAt)} · published{' '}
@@ -560,7 +560,7 @@ const NotificationOperationsWorkspace: React.FC<{
                     <strong>Event consumed by the notification worker</strong>
                     {relatedEvent.receipt ? (
                       <span>
-                        Consumer receipt {relatedEvent.receipt.status}
+                        Picked up {plainWords(relatedEvent.receipt.status)}
                         {relatedEvent.receipt.reason
                           ? ` · reason ${relatedEvent.receipt.reason}`
                           : ''}
@@ -572,18 +572,19 @@ const NotificationOperationsWorkspace: React.FC<{
                     ) : (
                       <span data-testid="a4-trace-receipt-absent">
                         {relatedEvent.availability === 'FOUND'
-                          ? 'No consumer receipt row exists for this event, so the materialization decision was never recorded.'
-                          : 'No consumer receipt could be read because the event itself was not available to this surface.'}
+                          ? 'This was never picked up, so no message was made.'
+                          : 'We could not check whether it was picked up.'}
                       </span>
                     )}
                   </li>
                   <li>
                     <strong>Delivery outcome</strong>
                     <span>
-                      {detail.delivery.status} · {detail.delivery.channel} ·{' '}
-                      {detail.delivery.recipientType} {detail.delivery.recipientId} ·{' '}
+                      {plainWords(detail.delivery.status)} · {plainWords(detail.delivery.channel)} ·{' '}
+                      {plainWords(detail.delivery.recipientType)}{' '}
+                      {<RecordNumber value={detail.delivery.recipientId} />} ·{' '}
                       {detail.delivery.attempts} attempt(s) · errorCode{' '}
-                      {detail.delivery.errorCode ?? 'none recorded'} · failedAt{' '}
+                      {plainWords(detail.delivery.errorCode) ?? 'none recorded'} · failedAt{' '}
                       {formatStamp(detail.delivery.failedAt)} · nextAttemptAt{' '}
                       {formatStamp(detail.delivery.nextAttemptAt)}
                     </span>
@@ -594,16 +595,16 @@ const NotificationOperationsWorkspace: React.FC<{
                       <ul>
                         {providerReceipts.items.map((receipt) => (
                           <li key={receipt.id} data-testid="a4-provider-receipt">
-                            {receipt.kind} · verification {receipt.verification} ·{' '}
-                            {receipt.providerCode ?? 'no recognized provider classification'} ·
-                            provider time {formatStamp(receipt.occurredAt)} · received{' '}
+                            {plainWords(receipt.kind)} · verification {receipt.verification} ·{' '}
+                            {plainWords(receipt.providerCode) ??
+                              'no recognized provider classification'}{' '}
+                            · provider time {formatStamp(receipt.occurredAt)} · received{' '}
                             {formatStamp(receipt.receivedAt)}
                           </li>
                         ))}
                         {providerReceipts.returned >= providerReceipts.limit ? (
                           <li className="a4-ops__muted">
-                            Showing the {providerReceipts.limit} most recent receipts for this
-                            delivery.
+                            Showing the {providerReceipts.limit} latest answers for this message.
                           </li>
                         ) : null}
                       </ul>
@@ -611,9 +612,9 @@ const NotificationOperationsWorkspace: React.FC<{
                       <span data-testid="a4-provider-receipts-none">
                         {providerReceipts.availability === 'NONE_RECORDED'
                           ? 'The provider reported nothing about this message.'
-                          : 'Provider receipts could not be read by this surface.'}{' '}
-                        {providerReceipts.reason ?? ''} Absence of a provider receipt is not
-                        evidence of delivery or of failure.
+                          : 'The company’s answers could not be read.'}{' '}
+                        {providerReceipts.reason ?? ''} No answer from the company does not mean it
+                        was delivered or that it failed.
                       </span>
                     )}
                     <span className="a4-ops__muted">
@@ -624,18 +625,16 @@ const NotificationOperationsWorkspace: React.FC<{
                   <li>
                     <strong>Channel availability now</strong>
                     <span>
-                      {detail.provider.channel}:{' '}
+                      {plainWords(detail.provider.channel)}:{' '}
                       {detail.provider.available ? 'available' : 'unavailable'}
-                      {detail.provider.provider ? ` (${detail.provider.provider})` : ''} ·
-                      projection {detail.provider.projectionScope}
+                      {detail.provider.provider ? ` (${detail.provider.provider})` : ''} ·{' '}
+                      {plainWords(detail.provider.projectionScope)}
                     </span>
                   </li>
                 </ol>
               ) : (
                 <p className="a4-ops__muted" data-testid="a4-delivery-trace-unavailable">
-                  This delivery record was returned without a trace projection, so the upstream
-                  event, the consumer receipt and the provider receipts cannot be confirmed from
-                  this surface. Nothing here should be read as &ldquo;the event was fine&rdquo;.
+                  We cannot trace this message from start to end. That does not mean it was fine.
                 </p>
               )}
               {onOpenAuditSearch && detail.delivery.correlationId ? (
@@ -649,13 +648,13 @@ const NotificationOperationsWorkspace: React.FC<{
               ) : null}
               {detail.delivery.correlationId ? (
                 <p className="a4-ops__muted">
-                  Correlation identifier (sanitized by the server): {detail.delivery.correlationId}
+                  Reference: {<RecordNumber value={detail.delivery.correlationId} />}
                 </p>
               ) : null}
             </div>
 
             <div>
-              <h4>Idempotency</h4>
+              <h4>Repeat check</h4>
               <p className="a4-ops__muted">
                 Unique on {detail.idempotency.uniqueOn}; materialization{' '}
                 {detail.idempotency.materialization}. Event key: {detail.idempotency.eventKey}
@@ -677,7 +676,7 @@ const NotificationOperationsWorkspace: React.FC<{
                   {detail.attempts.map((attempt) => (
                     <tr key={attempt.attemptNumber}>
                       <td>{attempt.attemptNumber}</td>
-                      <td>{attempt.status}</td>
+                      <td>{plainWords(attempt.status)}</td>
                       <td>{attempt.reason ?? '—'}</td>
                       <td>{attempt.claimedAt ? lagosDateTime(attempt.claimedAt) : '—'}</td>
                       <td>{attempt.finishedAt ? lagosDateTime(attempt.finishedAt) : '—'}</td>
@@ -694,13 +693,13 @@ const NotificationOperationsWorkspace: React.FC<{
             <div>
               <h4>Automatic retry</h4>
               <p className="a4-ops__muted">
-                State: {detail.retry.automaticRetryState}. Manual retry supported:{' '}
+                State: {plainWords(detail.retry.automaticRetryState)}. Manual retry supported:{' '}
                 {detail.retry.manualRetrySupported ? 'yes' : 'no'}.
               </p>
               <p className="a4-ops__muted">
                 {detail.retry.automaticRetry.maxAttempts !== null
                   ? `Bounded automatic retry: ${detail.retry.automaticRetry.maxAttempts} attempts, ${detail.retry.automaticRetry.baseDelaySeconds}s base delay.`
-                  : 'Retry tuning requires the notification.provider.view function.'}
+                  : 'Your role cannot see how often we try again.'}
               </p>
               <p className="a4-ops__muted">
                 Policy reference: {detail.retry.manualRetryPolicyReference}

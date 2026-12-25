@@ -1,3 +1,5 @@
+import { plainWords } from '../../utils/plain-words';
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import './cash-to-cash-workspace.css';
 import React, { useEffect, useRef, useState } from 'react';
@@ -241,7 +243,7 @@ const CashToCashWorkspace: React.FC = () => {
               row.reference !== selectedFilters.reference.trim()),
         )
       )
-        throw new Error('Cash-to-Cash list returned an invalid or mismatched response.');
+        throw new Error('The transfers could not be read.');
       setResult(response);
       setSelected((current) => response.data.find((item) => item.id === current?.id) ?? null);
     } catch (loadError) {
@@ -326,14 +328,14 @@ const CashToCashWorkspace: React.FC = () => {
             typeof line.amountMinor !== 'string',
         )
       )
-        throw new Error(
-          'Ledger journal response is invalid or does not match the requested journal.',
-        );
+        throw new Error('The payment record could not be read.');
       setInspectedJournal(journal);
     } catch (err) {
       if (!valid()) return;
       setInspectedJournal(null);
-      setJournalError(err instanceof Error ? err.message : 'Unable to load ledger journal.');
+      setJournalError(
+        err instanceof Error ? err.message : 'The payment record could not be loaded.',
+      );
     } finally {
       if (valid()) setJournalLoading(false);
     }
@@ -377,7 +379,7 @@ const CashToCashWorkspace: React.FC = () => {
       <div className="mn-operational" style={styles.wrap}>
         <DeniedState
           title="Cash-to-Cash operations are not available"
-          description="Cash-to-Cash operations require transaction.view."
+          description="Your role cannot see Cash to Cash."
           requiredFunction="transaction.view"
         />
       </div>
@@ -437,10 +439,10 @@ const CashToCashWorkspace: React.FC = () => {
           </strong>
           <span className="mn-c2c__kpi-sub">
             {expiryBoundaryMsg
-              ? 'Read model unavailable for this session'
+              ? 'Your role cannot see this'
               : expiryError
                 ? 'Status read failed'
-                : 'Reported configuration'}
+                : 'How it is set up'}
           </span>
         </div>
         <div className="mn-c2c__kpi">
@@ -450,7 +452,7 @@ const CashToCashWorkspace: React.FC = () => {
               ? expiryStatus.dueUnclaimedCount
               : '—'}
           </strong>
-          <span className="mn-c2c__kpi-sub">Returned count</span>
+          <span className="mn-c2c__kpi-sub">Shown</span>
         </div>
         <div className="mn-c2c__kpi">
           <span className="mn-c2c__kpi-label">Expired total</span>
@@ -459,7 +461,7 @@ const CashToCashWorkspace: React.FC = () => {
               ? expiryStatus.expiredTotalCount
               : '—'}
           </strong>
-          <span className="mn-c2c__kpi-sub">Returned count</span>
+          <span className="mn-c2c__kpi-sub">Shown</span>
         </div>
       </section>
 
@@ -617,22 +619,22 @@ const CashToCashWorkspace: React.FC = () => {
                     <th>Agent</th>
                     <th>Amount</th>
                     <th>State</th>
-                    <th>Receipt</th>
+                    <th>Details</th>
                   </tr>
                 </thead>
                 <tbody>
                   {result.data.map((item) => (
                     <tr key={item.id}>
                       <td>
-                        <code>{item.reference || item.id}</code>
+                        <code>{item.reference || <RecordNumber value={item.id} />}</code>
                       </td>
                       <td>
-                        {item.agentReference || item.agentId}
+                        {item.agentReference || <RecordNumber value={item.agentId} />}
                         <span className="mn-c2c__beneficiary">{item.beneficiaryPhoneMasked}</span>
                       </td>
                       <td>{formatMinor(item.principalMinor, item.currency)}</td>
                       <td>
-                        <span style={statusStyle(item.status)}>{item.status}</span>
+                        <span style={statusStyle(item.status)}>{plainWords(item.status)}</span>
                       </td>
                       <td>
                         <button
@@ -647,7 +649,7 @@ const CashToCashWorkspace: React.FC = () => {
                             }
                           }}
                         >
-                          Inspect receipt
+                          See details
                         </button>
                       </td>
                     </tr>
@@ -658,7 +660,7 @@ const CashToCashWorkspace: React.FC = () => {
           ) : (
             <EmptyState
               title="No Cash-to-Cash transfers match these filters."
-              description="The transfer read completed successfully and returned no transfers for the applied filters."
+              description="No transfers match what you chose."
               appliedFilters={Object.entries(appliedFilters)
                 .filter(([, value]) => value.trim())
                 .map(([key, value]) => `${key}: ${value.trim()}`)}
@@ -702,7 +704,7 @@ const CashToCashWorkspace: React.FC = () => {
       </section>
       {selected && !loading && (
         <WorkspaceDrawer
-          label="Cash-to-Cash receipt details"
+          label="Cash to Cash details"
           onDismiss={() => {
             restoreReceiptFocus.current = true;
             setSelected(null);
@@ -711,13 +713,12 @@ const CashToCashWorkspace: React.FC = () => {
           <div className="mn-c2c__receipt" style={styles.detail}>
             <div className="mn-c2c__receipt-header" style={styles.detailHeader}>
               <div>
-                <p className="mn-c2c__receipt-eyebrow">CASH-TO-CASH RECEIPT</p>
+                <p className="mn-c2c__receipt-eyebrow">CASH TO CASH</p>
                 <h3 ref={receiptTitle} tabIndex={-1} style={styles.detailTitle}>
-                  Transfer receipt and ledger references
+                  This transfer
                 </h3>
                 <p className="mn-c2c__receipt-lede">
-                  Show recorded status, cash-handling responsibility and any posted-journal
-                  references.
+                  Its status, who holds the cash, and its payment records.
                 </p>
               </div>
               <button
@@ -732,16 +733,16 @@ const CashToCashWorkspace: React.FC = () => {
               </button>
             </div>
             <div className="mn-c2c__receipt-body">
-              <section className="mn-c2c__receipt-card" aria-label="Receipt summary">
+              <section className="mn-c2c__receipt-card" aria-label="Summary">
                 <dl className="mn-c2c__receipt-rows">
                   <div>
                     <dt>Transfer reference</dt>
                     <dd>
-                      <code>{selected.reference || selected.id}</code>
+                      <code>{selected.reference || <RecordNumber value={selected.id} />}</code>
                       {selected.reference && selected.reference !== selected.id && (
                         <span className="mn-c2c__receipt-tech">
                           {' '}
-                          · <code>{selected.id}</code>
+                          · <code>{<RecordNumber value={selected.id} />}</code>
                         </span>
                       )}
                     </dd>
@@ -749,8 +750,8 @@ const CashToCashWorkspace: React.FC = () => {
                   <div>
                     <dt>Agent</dt>
                     <dd>
-                      {selected.agentReference || selected.agentId} ·{' '}
-                      <code>{selected.agentId}</code>
+                      {selected.agentReference || <RecordNumber value={selected.agentId} />} ·{' '}
+                      <code>{<RecordNumber value={selected.agentId} />}</code>
                     </dd>
                   </div>
                   <div>
@@ -760,7 +761,9 @@ const CashToCashWorkspace: React.FC = () => {
                   <div>
                     <dt>State</dt>
                     <dd>
-                      <span style={statusStyle(selected.status)}>{selected.status}</span>
+                      <span style={statusStyle(selected.status)}>
+                        {plainWords(selected.status)}
+                      </span>
                     </dd>
                   </div>
                   <div>
@@ -768,7 +771,7 @@ const CashToCashWorkspace: React.FC = () => {
                     <dd>{selected.beneficiaryPhoneMasked} (masked)</dd>
                   </div>
                   <div>
-                    <dt>Principal / fee / VAT / total</dt>
+                    <dt>Amount / fee / VAT / total</dt>
                     <dd>
                       {formatMinor(selected.principalMinor, selected.currency)} /{' '}
                       {formatMinor(selected.feeMinor, selected.currency)} /{' '}
@@ -783,13 +786,13 @@ const CashToCashWorkspace: React.FC = () => {
                   <div>
                     <dt>Transfer code</dt>
                     <dd>
-                      <span className="mn-c2c__never">Never shown to workforce</span>
+                      <span className="mn-c2c__never">Never shown to staff</span>
                     </dd>
                   </div>
                   <div>
-                    <dt>Initiation journal</dt>
+                    <dt>Payment record when sent</dt>
                     <dd>
-                      <code>{selected.journalId}</code>
+                      <code>{<RecordNumber value={selected.journalId} />}</code>
                       {canViewLedger && (
                         <>
                           {' '}
@@ -798,21 +801,21 @@ const CashToCashWorkspace: React.FC = () => {
                             style={styles.smallButton}
                             disabled={journalLoading}
                             onClick={() =>
-                              void inspectJournal(selected.journalId, 'Initiation journal')
+                              void inspectJournal(selected.journalId, 'Payment record when sent')
                             }
                           >
-                            Inspect initiation journal
+                            See it
                           </button>
                         </>
                       )}
                     </dd>
                   </div>
                   <div>
-                    <dt>Claim journal</dt>
+                    <dt>Payment record when collected</dt>
                     <dd>
                       {selected.claimJournalId ? (
                         <>
-                          <code>{selected.claimJournalId}</code>
+                          <code>{<RecordNumber value={selected.claimJournalId} />}</code>
                           {canViewLedger && (
                             <>
                               {' '}
@@ -821,10 +824,13 @@ const CashToCashWorkspace: React.FC = () => {
                                 style={styles.smallButton}
                                 disabled={journalLoading}
                                 onClick={() =>
-                                  void inspectJournal(selected.claimJournalId!, 'Claim journal')
+                                  void inspectJournal(
+                                    selected.claimJournalId!,
+                                    'Payment record when collected',
+                                  )
                                 }
                               >
-                                Inspect claim journal
+                                See it
                               </button>
                             </>
                           )}
@@ -838,7 +844,7 @@ const CashToCashWorkspace: React.FC = () => {
                     <dt>Claimant customer</dt>
                     <dd>
                       {selected.claimantCustomerId ? (
-                        <code>{selected.claimantCustomerId}</code>
+                        <code>{<RecordNumber value={selected.claimantCustomerId} />}</code>
                       ) : (
                         '—'
                       )}
@@ -885,10 +891,10 @@ const CashToCashWorkspace: React.FC = () => {
                 }}
                 data-testid="c2c-inspected-journal"
               >
-                {journalLoading && <LoadingState label="Loading ledger journal…" rows={3} />}
+                {journalLoading && <LoadingState label="Loading the payment record…" rows={3} />}
                 {journalError && (
                   <ErrorState
-                    title="Ledger journal could not be loaded"
+                    title="The payment record could not be loaded"
                     description={journalError}
                   />
                 )}
@@ -930,10 +936,11 @@ const CashToCashWorkspace: React.FC = () => {
                           }}
                         >
                           <strong>
-                            {inspectedJournalLabel}: <code>{inspectedJournal.id}</code>
+                            {inspectedJournalLabel}:{' '}
+                            <code>{<RecordNumber value={inspectedJournal.id} />}</code>
                           </strong>
                           <span>
-                            Status: <strong>{inspectedJournal.status}</strong> ·{' '}
+                            Status: <strong>{plainWords(inspectedJournal.status)}</strong> ·{' '}
                             <span
                               style={
                                 !validLines
@@ -952,7 +959,7 @@ const CashToCashWorkspace: React.FC = () => {
                           </span>
                         </div>
                         <ScrollRegion
-                          label="Journal lines"
+                          label="Money in and out"
                           hint="Scroll horizontally to see all columns."
                         >
                           <table
@@ -969,10 +976,10 @@ const CashToCashWorkspace: React.FC = () => {
                               {inspectedJournal.lines.map((line) => (
                                 <tr key={line.id}>
                                   <td>
-                                    <strong>{line.direction}</strong>
+                                    <strong>{plainWords(line.direction)}</strong>
                                   </td>
                                   <td>
-                                    <code>{line.accountId}</code>
+                                    <code>{<RecordNumber value={line.accountId} />}</code>
                                   </td>
                                   <td style={{ textAlign: 'right' }}>
                                     {formatMinor(line.amountMinor, inspectedJournal.currency)}
@@ -988,9 +995,7 @@ const CashToCashWorkspace: React.FC = () => {
               </div>
             )}
             <div className="mn-c2c__receipt-footer">
-              <span className="mn-c2c__receipt-footer-note">
-                Read-only receipt · no request is sent from this panel
-              </span>
+              <span className="mn-c2c__receipt-footer-note">You can only look here</span>
               <button
                 type="button"
                 style={styles.button}

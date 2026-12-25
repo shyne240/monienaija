@@ -1,3 +1,5 @@
+import { plainWords } from '../../utils/plain-words';
+import { RecordNumber } from '../../components/RecordNumber';
 import React, { useEffect, useState } from 'react';
 
 import { Alert, Button, Field, ScrollRegion, StatusBadge } from '../../design-system/primitives';
@@ -116,7 +118,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
   const affiliations = useConsoleData<InstitutionAffiliation[]>(
     () => InstitutionAdminApi.listInstitutionAffiliations(institution.id),
     [institution.id],
-    'Affiliations could not be loaded.',
+    'Agents could not be loaded.',
   );
 
   const directory = useConsoleData<AgentDirectoryRow[]>(
@@ -138,7 +140,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         ? InstitutionAdminApi.agentAffiliationHistory(historyAgent)
         : Promise.resolve([]),
     [historyAgent],
-    'Affiliation history could not be loaded.',
+    'The history could not be loaded.',
   );
 
   const reloadAll = () => {
@@ -169,9 +171,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         evidenceReference: requestForm.evidenceReference.trim(),
         reason: requestForm.reason.trim(),
       });
-      setNotice(
-        `Affiliation request recorded (approval ${receipt.approvalId}). An independent checker must approve it before execution.`,
-      );
+      setNotice(`Sent. Someone else now has to approve it.`);
       setExecuteForm({
         ...requestForm,
         agentId: requestForm.agentId.trim(),
@@ -181,7 +181,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
       });
       affiliations.reload();
     } catch (caught) {
-      setError(describeError(caught, 'The affiliation request was refused.'));
+      setError(describeError(caught, 'The request was refused.'));
     } finally {
       setBusy(false);
     }
@@ -198,9 +198,9 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
     }
     if (
       !window.confirm(
-        `Apply ${executeForm.changeKind} to agent ${shortId(
+        `${plainWords(executeForm.changeKind)}: agent ${shortId(
           executeForm.agentId,
-        )} at ${institution.reference}? The affiliation becomes effective immediately and is audited.`,
+        )} at ${institution.reference}? It takes effect straight away.`,
       )
     ) {
       return;
@@ -215,7 +215,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         reason: executeForm.reason.trim(),
         approvalId: executeForm.approvalId.trim(),
       });
-      setNotice('Affiliation change executed.');
+      setNotice('Done.');
       setExecuteForm({
         agentId: '',
         changeKind: 'ASSIGN',
@@ -226,7 +226,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
       });
       reloadAll();
     } catch (caught) {
-      setError(describeError(caught, 'The affiliation change was refused.'));
+      setError(describeError(caught, 'The change was refused.'));
     } finally {
       setBusy(false);
     }
@@ -235,16 +235,16 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
   return (
     <div className="mn-inst__stack">
       <Alert tone="info" title="Three relationships are distinct">
-        An <strong>institutional affiliation</strong> is a governed record naming one institution.
-        An <strong>aggregator relationship</strong> links an agent to an aggregator and is never
-        read as an institutional affiliation. An agent with neither is <strong>independent</strong>.
-        The directory below reports the relationship; it never infers one.
+        An <strong>Linking an agent here</strong> lets this institution see and manage that agent.
+        An <strong>aggregator relationship</strong> is a different thing: it only joins agents under
+        one group head. An agent with neither is <strong>independent</strong>. The directory below
+        reports the relationship; it never infers one.
       </Alert>
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-affiliations">
         <div className="mn-inst__list-head">
           <h2 id="mn-inst-affiliations" className="mn-inst__panel-title">
-            Affiliation records for this institution
+            Agents linked to this institution
           </h2>
           <Button
             variant="quiet"
@@ -256,19 +256,16 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
           </Button>
         </div>
         {affiliations.error ? (
-          <Alert tone="danger" title="Affiliations unavailable">
+          <Alert tone="danger" title="Agents could not be loaded">
             {affiliations.error}
           </Alert>
         ) : affiliations.loading && !affiliations.data ? (
-          <LoadingState label="Loading affiliations…" rows={3} />
+          <LoadingState label="Loading agents…" rows={3} />
         ) : (affiliations.data ?? []).length === 0 ? (
-          <EmptyState
-            title="No affiliated agents"
-            description="The affiliations read completed successfully. No agent is affiliated to this institution. Registering the institution does not affiliate anyone."
-          />
+          <EmptyState title="No agents yet" description="No agent is linked to this institution." />
         ) : (
           <ScrollRegion
-            label="Institution affiliations"
+            label="Agents at this institution"
             hint="Scroll horizontally for all columns."
           >
             <table className="mn-inst__table">
@@ -290,9 +287,11 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                   <tr key={row.affiliationId}>
                     <td className="mn-inst__mono">{shortId(row.agentId)}</td>
                     <td>
-                      <StatusBadge tone={AFFILIATION_TONES[row.status]}>{row.status}</StatusBadge>
+                      <StatusBadge tone={AFFILIATION_TONES[row.status]}>
+                        {plainWords(row.status)}
+                      </StatusBadge>
                     </td>
-                    <td>{row.changeKind}</td>
+                    <td>{plainWords(row.changeKind)}</td>
                     <td>
                       <span className="mn-inst__secondary">
                         {row.evidenceType.replace(/_/g, ' ')}
@@ -325,7 +324,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         <section className="mn-inst__panel" aria-labelledby="mn-inst-affiliation-history">
           <div className="mn-inst__list-head">
             <h2 id="mn-inst-affiliation-history" className="mn-inst__panel-title">
-              Affiliation history · {shortId(historyAgent)}
+              History · {shortId(historyAgent)}
             </h2>
             <Button variant="quiet" size="sm" onClick={() => setHistoryAgent(null)}>
               Close
@@ -337,17 +336,17 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
             <LoadingState label="Loading history…" rows={3} />
           ) : (history.data ?? []).length === 0 ? (
             <EmptyState
-              title="No affiliation history"
-              description="The history read completed successfully. No institutional affiliation has ever been recorded for this agent."
+              title="No history"
+              description="This agent has never been linked to an institution."
             />
           ) : (
             <ul className="mn-inst__timeline">
               {(history.data ?? []).map((row) => (
                 <li key={`${row.affiliationId}-${row.executedAt}`}>
                   <span className="mn-inst__mono">{formatTimestamp(row.executedAt)}</span>{' '}
-                  <strong>{row.changeKind}</strong> → {row.status} · institution{' '}
-                  <span className="mn-inst__mono">{shortId(row.institutionId)}</span> · evidence{' '}
-                  {row.evidenceType.replace(/_/g, ' ')} {row.evidenceReference}
+                  <strong>{plainWords(row.changeKind)}</strong> → {plainWords(row.status)} ·
+                  institution <span className="mn-inst__mono">{shortId(row.institutionId)}</span> ·
+                  evidence {row.evidenceType.replace(/_/g, ' ')} {row.evidenceReference}
                 </li>
               ))}
             </ul>
@@ -368,8 +367,8 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 value={mode}
                 onChange={(event) => setMode(event.target.value as 'AFFILIATED' | 'UNAFFILIATED')}
               >
-                <option value="AFFILIATED">Affiliated to this institution</option>
-                <option value="UNAFFILIATED">Unattributed (no institution)</option>
+                <option value="AFFILIATED">Linked here</option>
+                <option value="UNAFFILIATED">Not linked to any institution</option>
               </select>
             </Field>
             <Field label="Search agent reference" htmlFor="inst-directory-search" layout="inline">
@@ -392,8 +391,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         </div>
         {!canReadDirectory ? (
           <p className="mn-inst__hint">
-            The platform directory requires <code>institution.attribution.view</code>. The
-            institution's own affiliation records above remain available.
+            The platform directory requires. You can still see the agents linked here.
           </p>
         ) : directory.error ? (
           <Alert tone="danger" title="Directory unavailable">
@@ -409,7 +407,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                   <th scope="col">Agent</th>
                   <th scope="col">Agent status</th>
                   <th scope="col">Relationship</th>
-                  <th scope="col">Institution affiliation</th>
+                  <th scope="col">Institution</th>
                   <th scope="col">Aggregator</th>
                   <th scope="col">
                     <span className="mn-inst__sr-only">Actions</span>
@@ -429,7 +427,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                         {row.agentReference}
                         <span className="mn-inst__secondary">{shortId(row.agentId)}</span>
                       </td>
-                      <td>{row.agentStatus}</td>
+                      <td>{plainWords(row.agentStatus)}</td>
                       <td>
                         <StatusBadge
                           tone={
@@ -447,14 +445,14 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                         {row.affiliationStatus ? (
                           <>
                             <StatusBadge tone={AFFILIATION_TONES[row.affiliationStatus]}>
-                              {row.affiliationStatus}
+                              {plainWords(row.affiliationStatus)}
                             </StatusBadge>
                             <span className="mn-inst__secondary">
                               since {formatTimestamp(row.affiliationEffectiveFrom)}
                             </span>
                           </>
                         ) : (
-                          <span className="mn-inst__secondary">No active affiliation</span>
+                          <span className="mn-inst__secondary">Not linked now</span>
                         )}
                       </td>
                       <td>{row.aggregatorReference || '—'}</td>
@@ -481,12 +479,12 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
       {canPrepare ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-affiliate-request">
           <h2 id="mn-inst-affiliate-request" className="mn-inst__panel-title">
-            Request an affiliation change
+            Link or unlink an agent
           </h2>
           <p className="mn-inst__panel-note">
-            The evidence reference is what a checker verifies. Selecting{' '}
-            <code>AGGREGATOR_RELATIONSHIP</code> records evidence a human supplied; it does not turn
-            an aggregator assignment into an institutional affiliation.
+            The document number is what the approver checks. Choosing{' '}
+            <code>Works under a group head</code> only records what you were told. It does not link
+            the agent to this institution.
           </p>
           <form className="mn-inst__grid" onSubmit={submitRequest}>
             <Field label="Agent id" htmlFor="inst-affiliate-agent">
@@ -514,7 +512,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
               >
                 {CHANGE_KINDS.map((kind) => (
                   <option key={kind} value={kind}>
-                    {kind}
+                    {plainWords(kind)}
                   </option>
                 ))}
               </select>
@@ -563,7 +561,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
             </Field>
             <div className="mn-inst__form-actions">
               <Button type="submit" variant="primary" disabled={busy}>
-                {busy ? 'Requesting…' : 'Request affiliation change'}
+                {busy ? 'Requesting…' : 'Send for approval'}
               </Button>
             </div>
           </form>
@@ -573,12 +571,9 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
       {canExecute ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-affiliate-execute">
           <h2 id="mn-inst-affiliate-execute" className="mn-inst__panel-title">
-            Execute an approved affiliation change
+            Put an approved change into use
           </h2>
-          <p className="mn-inst__panel-note">
-            Every field must match the approved request. A different payload is refused (the
-            approval is bound to a fingerprint of the original request).
-          </p>
+          <p className="mn-inst__panel-note">Fill it in exactly as it was approved.</p>
           <form className="mn-inst__grid" onSubmit={submitExecute}>
             <Field label="Agent id" htmlFor="inst-affiliate-exec-agent">
               <input
@@ -616,7 +611,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
               >
                 {CHANGE_KINDS.map((kind) => (
                   <option key={kind} value={kind}>
-                    {kind}
+                    {plainWords(kind)}
                   </option>
                 ))}
               </select>
@@ -668,7 +663,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
             </Field>
             <div className="mn-inst__form-actions">
               <Button type="submit" variant="danger" disabled={busy}>
-                {busy ? 'Executing…' : 'Execute approved change'}
+                {busy ? 'Executing…' : 'Put into use'}
               </Button>
             </div>
           </form>
@@ -681,7 +676,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         </Alert>
       ) : null}
       {notice ? (
-        <Alert tone="success" title="Governed action">
+        <Alert tone="success" title="Change">
           {notice}
         </Alert>
       ) : null}
@@ -706,7 +701,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
   const assignments = useConsoleData<WorkforceAssignment[]>(
     () => InstitutionAdminApi.listWorkforce(institution.id),
     [institution.id],
-    'Workforce assignments could not be loaded.',
+    'Staff could not be loaded.',
   );
 
   const grant = async (event: React.FormEvent) => {
@@ -715,14 +710,14 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
     setError(null);
     setNotice(null);
     if (!principalId.trim()) {
-      setError('A workforce principal id is required.');
+      setError('Choose a staff member.');
       return;
     }
     setBusy(true);
     try {
       await InstitutionAdminApi.grantWorkforce(institution.id, principalId.trim());
       setNotice(
-        'Institution scope granted. The principal gains access to this institution only; no function code was added or widened.',
+        'Done. This person can now work on this institution. Their other permissions did not change.',
       );
       setPrincipalId('');
       assignments.reload();
@@ -737,7 +732,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
     if (!canAssign || busy) return;
     if (
       !window.confirm(
-        `Revoke institution scope for ${shortId(assignment.principalId)}? They lose access to this institution immediately; history is retained.`,
+        `Remove ${shortId(assignment.principalId)} from this institution? They lose access straight away.`,
       )
     ) {
       return;
@@ -747,7 +742,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
     setNotice(null);
     try {
       await InstitutionAdminApi.revokeWorkforce(institution.id, assignment.principalId);
-      setNotice('Institution scope revoked. The assignment remains in history.');
+      setNotice('Removed. The history is kept.');
       assignments.reload();
     } catch (caught) {
       setError(describeError(caught, 'The revocation was refused.'));
@@ -758,17 +753,16 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
 
   return (
     <div className="mn-inst__stack">
-      <Alert tone="info" title="Platform-level versus institution-scoped">
-        Institution assignments are an <strong>additional scope</strong>: they let an existing
-        workforce principal act on this institution. They never add a function code, never widen an
-        existing authority and never grant platform-wide reach. Granting and revoking is a
-        platform-level action confined to <code>SUPER_ADMIN</code>.
+      <Alert tone="info" title="Who can work on this institution">
+        Institution assignments are an <strong>only for this institution</strong>. Adding someone
+        here never gives them a new permission. Only these can add or remove people:{' '}
+        <code>the owner</code>.
       </Alert>
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-workforce-list">
         <div className="mn-inst__list-head">
           <h2 id="mn-inst-workforce-list" className="mn-inst__panel-title">
-            Workforce assignments
+            Staff at this institution
           </h2>
           <Button
             variant="quiet"
@@ -787,15 +781,18 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
           <LoadingState label="Loading assignments…" rows={3} />
         ) : (assignments.data ?? []).length === 0 ? (
           <EmptyState
-            title="No workforce assignments"
-            description="The assignments read completed successfully. No workforce principal is assigned to this institution. Only platform principals can act on it until one is."
+            title="Nobody added"
+            description="Only head-office staff can work on this institution for now."
           />
         ) : (
-          <ScrollRegion label="Workforce assignments" hint="Scroll horizontally for all columns.">
+          <ScrollRegion
+            label="Staff at this institution"
+            hint="Scroll horizontally for all columns."
+          >
             <table className="mn-inst__table">
               <thead>
                 <tr>
-                  <th scope="col">Principal</th>
+                  <th scope="col">Staff member</th>
                   <th scope="col">Status</th>
                   <th scope="col">Granted</th>
                   <th scope="col">Revoked</th>
@@ -810,7 +807,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
                     <td className="mn-inst__mono">{shortId(row.principalId)}</td>
                     <td>
                       <StatusBadge tone={row.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                        {row.status}
+                        {plainWords(row.status)}
                       </StatusBadge>
                     </td>
                     <td className="mn-inst__mono">
@@ -846,13 +843,13 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
       {canAssign ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-workforce-grant">
           <h2 id="mn-inst-workforce-grant" className="mn-inst__panel-title">
-            Assign institution scope
+            Add a staff member
           </h2>
           <form className="mn-inst__grid" onSubmit={grant}>
             <Field
-              label="Workforce principal id"
+              label="Staff login"
               htmlFor="inst-workforce-principal"
-              hint="The principal must already exist. This grants institution scope only."
+              hint="They must already have a staff login."
             >
               <input
                 id="inst-workforce-principal"
@@ -864,16 +861,13 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
             </Field>
             <div className="mn-inst__form-actions">
               <Button type="submit" variant="primary" disabled={busy}>
-                {busy ? 'Assigning…' : 'Assign scope'}
+                {busy ? 'Assigning…' : 'Add'}
               </Button>
             </div>
           </form>
         </section>
       ) : (
-        <p className="mn-inst__hint">
-          Assigning or revoking institution scope requires <code>institution.workforce.assign</code>{' '}
-          with a platform-level principal.
-        </p>
+        <p className="mn-inst__hint">Your role cannot add or remove staff here.</p>
       )}
 
       {error ? (
@@ -882,7 +876,7 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
         </Alert>
       ) : null}
       {notice ? (
-        <Alert tone="success" title="Workforce scope">
+        <Alert tone="success" title="Staff at this institution">
           {notice}
         </Alert>
       ) : null}
@@ -1030,7 +1024,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
   const enrolments = useConsoleData<CustomerEnrolment[]>(
     () => InstitutionAdminApi.listEnrolments(institution.id),
     [institution.id],
-    'Enrolments could not be loaded.',
+    'Customers could not be loaded.',
   );
 
   const submitRequest = async () => {
@@ -1041,11 +1035,11 @@ export const InstitutionEnrolmentsTab: React.FC<{
     try {
       payload = enrolmentPayload(form);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The enrolment form is incomplete.');
+      setError(caught instanceof Error ? caught.message : 'Fill in the whole form.');
       return;
     }
     if (!payload.customerId || !payload.reference) {
-      setError('Customer id and enrolment reference are required.');
+      setError('Enter the customer and a reference.');
       return;
     }
     if (payload.statusReason.length < 10) {
@@ -1055,11 +1049,9 @@ export const InstitutionEnrolmentsTab: React.FC<{
     setBusy(true);
     try {
       const receipt = await InstitutionAdminApi.requestEnrolment(institution.id, payload);
-      setNotice(
-        `Enrolment request recorded (approval ${receipt.approvalId}). Approval by an independent checker is still required before execution. The approval now appears in the approvals inbox, where an independent checker opens it from there — the id is never copied by hand.`,
-      );
+      setNotice(`Sent. Someone else now has to approve it. They will find it in Approvals.`);
     } catch (caught) {
-      setError(describeError(caught, 'The enrolment change was refused.'));
+      setError(describeError(caught, 'The change was refused.'));
     } finally {
       setBusy(false);
     }
@@ -1098,10 +1090,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
           status: 'error',
           record: null,
           change: null,
-          error: describeError(
-            caught,
-            'The approved enrolment change could not be read from the server.',
-          ),
+          error: describeError(caught, 'The approved change could not be read.'),
           blocker: null,
         });
       });
@@ -1124,7 +1113,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
     setExecutionNotice(null);
     const change = approved.change;
     if (!change) {
-      setExecutionError('There is no approved enrolment change to execute.');
+      setExecutionError('Nothing is approved yet.');
       return;
     }
     if (approved.blocker) {
@@ -1159,7 +1148,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
     }
     if (
       !window.confirm(
-        `Execute the approved enrolment change for customer ${shortId(change.customerId)} at ${institution.reference}?`,
+        `Add customer ${shortId(change.customerId)} to ${institution.reference} as approved?`,
       )
     ) {
       return;
@@ -1183,13 +1172,13 @@ export const InstitutionEnrolmentsTab: React.FC<{
         approvalId: change.approvalId,
       });
       setExecutionNotice(
-        'Enrolment change executed. Enrolment is a relationship record; it does not by itself make the customer financially eligible.',
+        'Done. The customer is linked here. Whether they can hold money is decided separately.',
       );
       setApproved(IDLE_APPROVED_ENROLMENT);
       setKycReferences({ ...EMPTY_KYC_REUSE });
       enrolments.reload();
     } catch (caught) {
-      setExecutionError(describeError(caught, 'The enrolment change was refused.'));
+      setExecutionError(describeError(caught, 'The change was refused.'));
     } finally {
       setExecutionBusy(false);
     }
@@ -1203,24 +1192,22 @@ export const InstitutionEnrolmentsTab: React.FC<{
       const rows = await InstitutionAdminApi.customerEnrolments(lookupId.trim());
       setLookup(rows);
     } catch (caught) {
-      setLookupError(describeError(caught, 'The customer enrolment lookup was refused.'));
+      setLookupError(describeError(caught, 'The search was refused.'));
     }
   };
 
   return (
     <div className="mn-inst__stack">
-      <Alert tone="info" title="Enrolment is not eligibility">
-        An enrolment records that a customer has a relationship with this institution. Financial
-        eligibility is a separate gate (<code>PENDING_KYC</code>, <code>ELIGIBLE</code>,{' '}
-        <code>RESTRICTED</code>), and a globally verified customer is not automatically eligible at
-        an institution. The customer identity stays unified: an enrolment never creates a second
-        customer record.
+      <Alert tone="info" title="Being linked is not the same as being allowed to hold money">
+        Linking a customer here only records the relationship. Whether they can hold money here is
+        decided separately (<code>waiting for KYC</code>, <code>ELIGIBLE</code>,{' '}
+        <code>RESTRICTED</code>). It never makes a second account for the same person.
       </Alert>
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-enrolments">
         <div className="mn-inst__list-head">
           <h2 id="mn-inst-enrolments" className="mn-inst__panel-title">
-            Enrolments at this institution
+            Customers at this institution
           </h2>
           <Button
             variant="quiet"
@@ -1232,18 +1219,21 @@ export const InstitutionEnrolmentsTab: React.FC<{
           </Button>
         </div>
         {enrolments.error ? (
-          <Alert tone="danger" title="Enrolments unavailable">
+          <Alert tone="danger" title="Customers could not be loaded">
             {enrolments.error}
           </Alert>
         ) : enrolments.loading && !enrolments.data ? (
-          <LoadingState label="Loading enrolments…" rows={3} />
+          <LoadingState label="Loading customers…" rows={3} />
         ) : (enrolments.data ?? []).length === 0 ? (
           <EmptyState
-            title="No enrolments"
-            description="The enrolments read completed successfully. No customer is enrolled at this institution."
+            title="No customers yet"
+            description="No customer is linked to this institution."
           />
         ) : (
-          <ScrollRegion label="Institution enrolments" hint="Scroll horizontally for all columns.">
+          <ScrollRegion
+            label="Customers at this institution"
+            hint="Scroll horizontally for all columns."
+          >
             <table className="mn-inst__table">
               <thead>
                 <tr>
@@ -1262,7 +1252,9 @@ export const InstitutionEnrolmentsTab: React.FC<{
                     <td className="mn-inst__mono">{row.reference}</td>
                     <td className="mn-inst__mono">{shortId(row.customerId)}</td>
                     <td>
-                      <StatusBadge tone={ENROLMENT_TONES[row.status]}>{row.status}</StatusBadge>
+                      <StatusBadge tone={ENROLMENT_TONES[row.status]}>
+                        {plainWords(row.status)}
+                      </StatusBadge>
                     </td>
                     <td>
                       <StatusBadge tone={ELIGIBILITY_TONES[row.financialEligibility] ?? 'neutral'}>
@@ -1292,13 +1284,9 @@ export const InstitutionEnrolmentsTab: React.FC<{
       {canRequest ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-enrolment-form">
           <h2 id="mn-inst-enrolment-form" className="mn-inst__panel-title">
-            Request an enrolment change
+            Link a customer
           </h2>
-          <p className="mn-inst__panel-note">
-            The preparer step. A request only records a governed approval; it never enrols a
-            customer. An independent checker with <code>institution.enrolment.approve</code> then
-            approves and executes it from the execution panel below.
-          </p>
+          <p className="mn-inst__panel-note">Nothing changes until someone else approves it.</p>
           <form
             className="mn-inst__grid"
             onSubmit={(event) => {
@@ -1315,11 +1303,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
                 required
               />
             </Field>
-            <Field
-              label="Enrolment reference"
-              htmlFor="inst-enrol-reference"
-              hint="3–80 characters."
-            >
+            <Field label="Reference" htmlFor="inst-enrol-reference" hint="3–80 characters.">
               <input
                 id="inst-enrol-reference"
                 className="mn-input"
@@ -1340,7 +1324,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
               >
                 {ENROLMENT_STATUSES.map((status) => (
                   <option key={status} value={status}>
-                    {status}
+                    {plainWords(status)}
                   </option>
                 ))}
               </select>
@@ -1348,7 +1332,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
             <Field
               label="Financial eligibility (optional)"
               htmlFor="inst-enrol-eligibility"
-              hint="Recorded as a separate gate. ACTIVE enrolment alone is not eligibility."
+              hint="Decided separately from the link."
             >
               <select
                 id="inst-enrol-eligibility"
@@ -1413,7 +1397,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
             </Field>
             <div className="mn-inst__form-actions">
               <Button type="submit" variant="primary" disabled={busy}>
-                {busy ? 'Working…' : 'Request enrolment change'}
+                {busy ? 'Working…' : 'Send for approval'}
               </Button>
             </div>
           </form>
@@ -1423,40 +1407,30 @@ export const InstitutionEnrolmentsTab: React.FC<{
       {canExecute ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-enrolment-execution">
           <h2 id="mn-inst-enrolment-execution" className="mn-inst__panel-title">
-            Apply an approved enrolment change
+            Put an approved change into use
           </h2>
           <p className="mn-inst__panel-note">
-            The independent checker step, and it is offered on the strength of{' '}
-            <code>institution.enrolment.approve</code> alone: the preparer's permissions are not
-            needed to reach it. An approved change is opened from the approvals inbox, which hands
-            the approval over to this console — the approval id is carried for you and is never
-            typed or pasted. The server replays the approved change against the approval fingerprint
-            and refuses anything else.
+            For the person who approves. Open the approved change from Approvals and it will show
+            here, ready to use.
           </p>
           {executionNotice ? (
-            <Alert tone="success" title="Enrolment change applied">
+            <Alert tone="success" title="Done">
               {executionNotice}
             </Alert>
           ) : null}
           {executionError ? (
-            <Alert tone="danger" title="Enrolment execution refused">
+            <Alert tone="danger" title="The change was refused">
               {executionError}
             </Alert>
           ) : null}
           {!approvedEnrolmentApprovalId ? (
             <Alert tone="info" title="No approved change open">
-              Open an approved enrolment change from the approvals inbox (
-              <code>Approvals → Approval evaluation inbox → Open approved enrolment</code>). The
-              approval is re-read from the server here, and only the approved change itself is ever
-              executed.
+              Open the approved change from (<code>Approvals</code>) and it will appear here.
             </Alert>
           ) : null}
           {approved.status === 'loading' ? (
             <div data-testid="approved-enrolment-loading">
-              <LoadingState
-                label="Reading the approved enrolment change from the server…"
-                rows={2}
-              />
+              <LoadingState label="Reading the approved change…" rows={2} />
             </div>
           ) : null}
           {approved.status === 'error' ? (
@@ -1468,30 +1442,29 @@ export const InstitutionEnrolmentsTab: React.FC<{
             <div data-testid="approved-enrolment-change">
               <h3 className="mn-inst__subtitle">Approved change (frozen)</h3>
               <p className="mn-inst__panel-note">
-                This is the approved change exactly as the approval records it, and it is read-only:
-                the server replays it against the approval fingerprint and refuses any difference.
+                This is exactly what was approved. It cannot be changed here.
               </p>
               <dl className="mn-inst__record">
                 <div>
                   <dt>Approval</dt>
                   <dd className="mn-inst__mono" data-testid="approved-enrolment-approval-id">
-                    {approved.change.approvalId}
+                    {<RecordNumber value={approved.change.approvalId} />}
                   </dd>
                 </div>
                 <div>
                   <dt>Customer id</dt>
                   <dd className="mn-inst__mono" data-testid="approved-enrolment-customer">
-                    {approved.change.customerId}
+                    {<RecordNumber value={approved.change.customerId} />}
                   </dd>
                 </div>
                 <div>
-                  <dt>Enrolment reference</dt>
+                  <dt>Reference</dt>
                   <dd data-testid="approved-enrolment-reference">{approved.change.reference}</dd>
                 </div>
                 <div>
                   <dt>Target status</dt>
                   <dd data-testid="approved-enrolment-status">
-                    {approved.change.targetStatus || '—'}
+                    {plainWords(approved.change.targetStatus) || '—'}
                   </dd>
                 </div>
                 <div>
@@ -1518,10 +1491,8 @@ export const InstitutionEnrolmentsTab: React.FC<{
               {approved.change.kycReuseAuthorized ? (
                 <>
                   <p className="mn-inst__panel-note">
-                    The approval records that this change reused KYC evidence, but the three
-                    evidence references are deliberately not approval metadata, so they are the one
-                    part of the payload that cannot be frozen here. Enter them exactly as the
-                    requester submitted them; the server refuses anything else.
+                    This change reused KYC documents. Enter the three document numbers exactly as
+                    they were sent.
                   </p>
                   <div className="mn-inst__grid">
                     <Field label="KYC reuse evidence" htmlFor="inst-enrol-exec-kyc-evidence">
@@ -1574,7 +1545,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
                 </>
               ) : null}
               {approved.blocker ? (
-                <Alert tone="warning" title="Not executable yet">
+                <Alert tone="warning" title="Not ready yet">
                   {approved.blocker}
                 </Alert>
               ) : null}
@@ -1585,18 +1556,14 @@ export const InstitutionEnrolmentsTab: React.FC<{
                   data-testid="approved-enrolment-execute"
                   onClick={() => void submitExecution()}
                 >
-                  {executionBusy ? 'Working…' : 'Execute approved enrolment change'}
+                  {executionBusy ? 'Working…' : 'Put it into use'}
                 </Button>
               </div>
             </div>
           ) : null}
         </section>
       ) : (
-        <p className="mn-inst__hint">
-          Requesting requires <code>institution.enrolment.prepare</code>; executing an approved
-          change requires <code>institution.enrolment.approve</code> plus an approval issued to this
-          exact payload.
-        </p>
+        <p className="mn-inst__hint">Requesting requires</p>
       )}
 
       {canCrossRead ? (
@@ -1604,11 +1571,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
           <h2 id="mn-inst-enrolment-lookup" className="mn-inst__panel-title">
             Customer-anchored lookup (platform only)
           </h2>
-          <p className="mn-inst__panel-note">
-            Shows every institution enrolment held by one unified customer identity. This is a
-            platform-level read: an institution-scoped operator cannot enumerate another
-            institution's relationship through a shared customer id.
-          </p>
+          <p className="mn-inst__panel-note">See every institution this customer is linked to.</p>
           <div className="mn-inst__execute-row">
             <Field label="Customer id" htmlFor="inst-enrol-lookup">
               <input
@@ -1619,23 +1582,23 @@ export const InstitutionEnrolmentsTab: React.FC<{
               />
             </Field>
             <Button onClick={() => void runLookup()} disabled={!lookupId.trim()}>
-              Look up enrolments
+              Find
             </Button>
           </div>
           {lookupError ? <p className="mn-inst__hint">{lookupError}</p> : null}
           {lookup ? (
             lookup.length === 0 ? (
               <EmptyState
-                title="No enrolment for this customer"
-                description="The lookup completed successfully. This customer holds no institution enrolment."
+                title="Not linked to any institution"
+                description="This customer is not linked to an institution."
               />
             ) : (
               <ul className="mn-inst__timeline">
                 {lookup.map((row) => (
                   <li key={row.id}>
                     institution <span className="mn-inst__mono">{shortId(row.institutionId)}</span>{' '}
-                    · {row.status} · {row.financialEligibility.replace(/_/g, ' ')} · since{' '}
-                    {formatTimestamp(row.effectiveFrom)}
+                    · {plainWords(row.status)} · {row.financialEligibility.replace(/_/g, ' ')} ·
+                    since {formatTimestamp(row.effectiveFrom)}
                   </li>
                 ))}
               </ul>
@@ -1650,7 +1613,7 @@ export const InstitutionEnrolmentsTab: React.FC<{
         </Alert>
       ) : null}
       {notice ? (
-        <Alert tone="success" title="Enrolment">
+        <Alert tone="success" title="Link">
           {notice}
         </Alert>
       ) : null}
@@ -1702,7 +1665,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
   const attributions = useConsoleData<AttributionRecord[]>(
     () => InstitutionAdminApi.listAttributions(institution.id),
     [institution.id],
-    'Wallet attributions could not be loaded.',
+    'Wallets could not be loaded.',
   );
   const unattributed = useConsoleData<UnattributedAccount[]>(
     () =>
@@ -1710,7 +1673,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
         ? InstitutionAdminApi.unattributedAccounts({ limit: 200 })
         : Promise.resolve([]),
     [canSeePlatform],
-    'Unattributed accounts could not be loaded.',
+    'Accounts without an institution could not be loaded.',
   );
 
   const openAccount = async (event: React.FormEvent) => {
@@ -1728,9 +1691,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
         currency: accountForm.currency.trim().toUpperCase(),
         purpose: accountForm.purpose,
       });
-      setNotice(
-        'Institutional ledger account opened. Only institution-scoped purposes are available; platform operations accounts are designated separately by the platform.',
-      );
+      setNotice('Account opened for this institution.');
       setAccountForm({
         code: '',
         name: '',
@@ -1760,13 +1721,13 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
       return;
     }
     if (mode === 'execute' && !attributionForm.approvalId.trim()) {
-      setError('An approval id is required to execute.');
+      setError('Choose the approved request.');
       return;
     }
     if (
       mode === 'execute' &&
       !window.confirm(
-        `Attribute wallet ${shortId(attributionForm.walletId)} to ${institution.reference}? Attribution is effective immediately and audited.`,
+        `Give wallet ${shortId(attributionForm.walletId)} to ${institution.reference}? It takes effect straight away.`,
       )
     ) {
       return;
@@ -1781,16 +1742,14 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
       };
       if (mode === 'request') {
         const receipt = await InstitutionAdminApi.requestAttribution(institution.id, payload);
-        setNotice(
-          `Attribution request recorded (approval ${receipt.approvalId}). An independent checker must approve it; the wallet is unchanged until execution.`,
-        );
+        setNotice(`Sent. Someone else must approve it. The wallet does not change until then.`);
         setAttributionForm((current) => ({ ...current, approvalId: receipt.approvalId }));
       } else {
         await InstitutionAdminApi.executeAttribution(institution.id, {
           ...payload,
           approvalId: attributionForm.approvalId.trim(),
         });
-        setNotice('Wallet attribution executed.');
+        setNotice('Done.');
         setAttributionForm({
           walletId: '',
           evidenceType: 'INSTITUTION_AGREEMENT',
@@ -1802,7 +1761,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
         unattributed.reload();
       }
     } catch (caught) {
-      setError(describeError(caught, 'The attribution change was refused.'));
+      setError(describeError(caught, 'The change was refused.'));
     } finally {
       setBusy(false);
     }
@@ -1810,12 +1769,9 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
 
   return (
     <div className="mn-inst__stack">
-      <Alert tone="info" title="Attribution moves no money">
-        Attributing a wallet records which institution owns it. It never migrates a balance, never
-        re-posts ledger history and never changes a customer's funds. A wallet whose ledger account
-        already carries posted history cannot be re-attributed — the ledger is append-only, so the
-        only safe path is a governed cut-over performed as its own approved operation, which this
-        console does not perform.
+      <Alert tone="info" title="This moves no money">
+        It only records which institution a wallet belongs to. The balance and history stay the
+        same. A wallet that already has transactions cannot be moved to another institution.
       </Alert>
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-accounts">
@@ -1852,16 +1808,16 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                   <th scope="col">Normal balance</th>
                   <th scope="col">Currency</th>
                   <th scope="col">Purpose</th>
-                  <th scope="col">Scope</th>
+                  <th scope="col">For</th>
                   <th scope="col">Active</th>
                 </tr>
               </thead>
               <tbody>
                 {(accounts.data ?? []).map((row) => (
                   <tr key={row.id}>
-                    <td className="mn-inst__mono">{row.code}</td>
+                    <td className="mn-inst__mono">{plainWords(row.code)}</td>
                     <td>{row.name}</td>
-                    <td>{row.accountType}</td>
+                    <td>{plainWords(row.accountType)}</td>
                     <td>{row.normalBalance}</td>
                     <td>{row.currency}</td>
                     <td>{row.institutionalPurpose?.replace(/_/g, ' ') ?? '—'}</td>
@@ -1869,7 +1825,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                       <StatusBadge
                         tone={row.institutionalScope === 'INSTITUTION' ? 'success' : 'neutral'}
                       >
-                        {row.institutionalScope}
+                        {plainWords(row.institutionalScope)}
                       </StatusBadge>
                     </td>
                     <td>{row.isActive ? 'Yes' : 'No'}</td>
@@ -1921,7 +1877,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
               >
                 {['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE'].map((type) => (
                   <option key={type} value={type}>
-                    {type}
+                    {plainWords(type)}
                   </option>
                 ))}
               </select>
@@ -1938,8 +1894,8 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                   })
                 }
               >
-                <option value="DEBIT">DEBIT</option>
-                <option value="CREDIT">CREDIT</option>
+                <option value="DEBIT">Money out</option>
+                <option value="CREDIT">Money in</option>
               </select>
             </Field>
             <Field label="Currency" htmlFor="inst-account-currency" hint="ISO 4217, e.g. NGN.">
@@ -1982,7 +1938,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-attributions">
         <div className="mn-inst__list-head">
           <h2 id="mn-inst-attributions" className="mn-inst__panel-title">
-            Governed wallet attributions
+            Changes to which institution owns a wallet
           </h2>
           <Button
             variant="quiet"
@@ -1994,25 +1950,25 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
           </Button>
         </div>
         {attributions.error ? (
-          <Alert tone="danger" title="Attributions unavailable">
+          <Alert tone="danger" title="Wallets could not be loaded">
             {attributions.error}
           </Alert>
         ) : attributions.loading && !attributions.data ? (
-          <LoadingState label="Loading attributions…" rows={3} />
+          <LoadingState label="Loading wallets…" rows={3} />
         ) : (attributions.data ?? []).length === 0 ? (
-          <EmptyState
-            title="No attributed wallets"
-            description="The attributions read completed successfully. No wallet is attributed to this institution."
-          />
+          <EmptyState title="No wallets yet" description="No wallet belongs to this institution." />
         ) : (
-          <ScrollRegion label="Wallet attributions" hint="Scroll horizontally for all columns.">
+          <ScrollRegion
+            label="Wallets at this institution"
+            hint="Scroll horizontally for all columns."
+          >
             <table className="mn-inst__table">
               <thead>
                 <tr>
                   <th scope="col">Wallet</th>
                   <th scope="col">Owner</th>
                   <th scope="col">Evidence</th>
-                  <th scope="col">Executed</th>
+                  <th scope="col">Done</th>
                   <th scope="col">By</th>
                   <th scope="col">Approval</th>
                 </tr>
@@ -2106,7 +2062,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
             </Field>
             <div className="mn-inst__form-actions">
               <Button type="submit" variant="primary" disabled={busy}>
-                {busy ? 'Working…' : 'Request attribution'}
+                {busy ? 'Working…' : 'Send for approval'}
               </Button>
             </div>
           </form>
@@ -2129,13 +2085,13 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
               disabled={busy}
               onClick={() => void submitAttribution('execute')}
             >
-              Execute approved attribution
+              Put it into use
             </Button>
           </div>
         ) : (
           <p className="mn-inst__hint">
-            Executing an attribution requires <code>institution.attribution.approve</code> and an
-            approval bound to the same wallet, evidence and reason.
+            Your role cannot put this into use. and an approval bound to the same wallet, evidence
+            and reason.
           </p>
         )}
       </section>
@@ -2144,7 +2100,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
         <section className="mn-inst__panel" aria-labelledby="mn-inst-unattributed">
           <div className="mn-inst__list-head">
             <h2 id="mn-inst-unattributed" className="mn-inst__panel-title">
-              Unattributed financial accounts (platform)
+              Accounts without an institution
             </h2>
             <Button
               variant="quiet"
@@ -2156,20 +2112,20 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
             </Button>
           </div>
           <p className="mn-inst__panel-note">
-            Accounts with no institutional attribution. Accounts with posted ledger lines are listed
-            but cannot be attributed here: their history belongs to the ledger and is not rewritten.
+            Accounts that already have transactions are shown, but cannot be given to an institution
+            here.
           </p>
           {unattributed.error ? (
             <p className="mn-inst__hint">{unattributed.error}</p>
           ) : unattributed.loading && !unattributed.data ? (
-            <LoadingState label="Loading unattributed accounts…" rows={3} />
+            <LoadingState label="Loading…" rows={3} />
           ) : (unattributed.data ?? []).length === 0 ? (
-            <EmptyState
-              title="No unattributed accounts"
-              description="The unattributed-accounts read completed successfully. No unattributed financial account was reported."
-            />
+            <EmptyState title="None" description="Every account belongs to an institution." />
           ) : (
-            <ScrollRegion label="Unattributed accounts" hint="Scroll horizontally for all columns.">
+            <ScrollRegion
+              label="Accounts without an institution"
+              hint="Scroll horizontally for all columns."
+            >
               <table className="mn-inst__table">
                 <thead>
                   <tr>
@@ -2179,7 +2135,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                     <th scope="col">Status</th>
                     <th scope="col">Posted ledger lines</th>
                     <th scope="col">Balance (minor)</th>
-                    <th scope="col">Attributable</th>
+                    <th scope="col">Can be given</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2191,16 +2147,14 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                         <span className="mn-inst__secondary">{row.ownerReference ?? ''}</span>
                       </td>
                       <td>{row.currency}</td>
-                      <td>{row.status}</td>
+                      <td>{plainWords(row.status)}</td>
                       <td className="mn-inst__mono">{row.ledgerLineCount}</td>
                       <td className="mn-inst__mono">{row.balanceMinor}</td>
                       <td>
                         {row.ledgerLineCount > 0 ? (
-                          <StatusBadge tone="warning">
-                            Posted history — not attributable
-                          </StatusBadge>
+                          <StatusBadge tone="warning">Has transactions, cannot move</StatusBadge>
                         ) : (
-                          <StatusBadge tone="info">Attributable via governed request</StatusBadge>
+                          <StatusBadge tone="info">Can be given, with approval</StatusBadge>
                         )}
                       </td>
                     </tr>

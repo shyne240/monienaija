@@ -1,3 +1,4 @@
+import { plainWords } from '../../utils/plain-words';
 import React, {
   type FormEvent,
   forwardRef,
@@ -130,8 +131,8 @@ function requestStatus(error: unknown): number | null {
 
 function safeSaveError(error: unknown): string {
   const status = requestStatus(error);
-  if (status === 401) return 'Your session has expired. Sign in again before continuing.';
-  if (status === 403) return 'Your current workforce permissions do not allow this save.';
+  if (status === 401) return 'You have been signed out. Sign in again.';
+  if (status === 403) return 'Your role cannot save this.';
   if (status === 409)
     return 'A conflicting record already exists. Review the saved customer details before retrying.';
   if (status === 400) return 'Some details are invalid. Check the required fields and try again.';
@@ -633,7 +634,7 @@ const CustomerRegistrationWorkspace = forwardRef<
         savedCustomer = await ApiClient.post<CreatedCustomer>('/customers', { type: customerType });
         if (!mounted.current) return;
         if (!validCreatedCustomerReceipt(savedCustomer, customerType))
-          throw new Error('Unconfirmed customer receipt');
+          throw new Error('We could not confirm the customer was saved');
         setCustomer(savedCustomer);
         onCustomerCreated(savedCustomer);
       }
@@ -673,7 +674,7 @@ const CustomerRegistrationWorkspace = forwardRef<
       if (!mounted.current) return;
       // A 409 may reflect another operator's profile, not necessarily our retry. Never overwrite it blindly.
       if (!validRegistrationProfileReceipt(savedProfile, savedCustomer.id)) {
-        throw new Error('Unconfirmed profile receipt');
+        throw new Error('We could not confirm the name was saved');
       }
       setSavedProfileDraft(profileDraft);
       setProfileSaved(true);
@@ -740,7 +741,7 @@ const CustomerRegistrationWorkspace = forwardRef<
         saved.type !== type ||
         saved.isPrimary !== isPrimary
       ) {
-        throw new Error('Unconfirmed contact receipt');
+        throw new Error('We could not confirm the phone or email was saved');
       }
       return saved;
     } catch (saveError) {
@@ -934,7 +935,7 @@ const CustomerRegistrationWorkspace = forwardRef<
         typeof updated.verifiedAt !== 'string' ||
         !Number.isFinite(Date.parse(updated.verifiedAt))
       )
-        throw new Error('Unconfirmed phone verification receipt');
+        throw new Error('We could not confirm the phone check');
       setPhoneContact(updated);
       setPersistedPhone(normalizedPhone.e164);
       setOtpRequested(false);
@@ -1018,7 +1019,7 @@ const CustomerRegistrationWorkspace = forwardRef<
         saved.type !== addressType ||
         saved.isPrimary !== true
       )
-        throw new Error('Unconfirmed address receipt');
+        throw new Error('We could not confirm the address was saved');
       setSavedAddressDraft(addressDraft);
       setAddress(saved);
       setFieldErrors({});
@@ -1219,7 +1220,7 @@ const CustomerRegistrationWorkspace = forwardRef<
             : undefined,
         })
       )
-        throw new Error('Unconfirmed identity receipt');
+        throw new Error('We could not confirm the ID was saved');
       setIdentityDocuments((current) =>
         current.map((item) =>
           item.localId === localId
@@ -1516,8 +1517,8 @@ const CustomerRegistrationWorkspace = forwardRef<
             </label>
           </div>
           <p className="cm-policy-note" role="note" aria-label="Verify ownership separately">
-            <strong>Verify ownership separately.</strong> Adding the phone is not verification. The
-            configured challenge flow must complete before showing Verified.
+            <strong>Verify ownership separately.</strong> Adding a phone does not confirm it. The
+            customer must give the code we send.
           </p>
           <p className="cm-form-help">
             The phone is saved in international format as an unverified contact until the existing
@@ -1780,8 +1781,8 @@ const CustomerRegistrationWorkspace = forwardRef<
           <div className="cm-wizard-form">
             <div className="cm-empty-state">
               Identity-document entry is restricted to roles with both{' '}
-              <code>customer.view_identity_documents</code> and <code>kyc.review</code>. No document
-              value is requested or exposed for this session.
+              <code>“See ID documents”</code> and <code>“Review KYC”</code>. The number is not shown
+              here.
             </div>
             <div className="cm-actions-row">
               <button
@@ -1814,9 +1815,8 @@ const CustomerRegistrationWorkspace = forwardRef<
             expiry dates; other document dates are optional.
           </p>
           <p className="cm-policy-note" role="note" aria-label="No provider result invented">
-            <strong>No provider result invented.</strong> BVN/NIN validation, documentary evidence
-            and KYC decisions require their configured services. Saving metadata does not approve
-            identity.
+            <strong>No provider result invented.</strong> Saving these details does not approve
+            them. BVN, NIN and papers are checked separately.
           </p>
           <div className="cm-identity-draft-list">
             {identityDocuments.map((document, index) => (
@@ -2164,7 +2164,7 @@ const CustomerRegistrationWorkspace = forwardRef<
             : draftReview.status === 'loading'
               ? 'Checking the registration review…'
               : draftReview.status === 'unavailable'
-                ? 'The registration review could not be read. Rows above show only what this session already knows; a draft is never activation.'
+                ? 'The registration could not be read. A saved form is not an open account.'
                 : null}
         </p>
         <aside className="cm-policy-note" role="note" aria-label="What happens next">
@@ -2179,7 +2179,7 @@ const CustomerRegistrationWorkspace = forwardRef<
           </div>
           <div>
             <dt>Customer type</dt>
-            <dd>{customerType}</dd>
+            <dd>{plainWords(customerType)}</dd>
           </div>
           <div>
             <dt>Primary phone</dt>
@@ -2253,8 +2253,7 @@ const CustomerRegistrationWorkspace = forwardRef<
     );
   };
 
-  if (!canRegister)
-    return <section role="alert">Customer registration is unavailable for this session.</section>;
+  if (!canRegister) return <section role="alert">Your role cannot register customers.</section>;
 
   return (
     <section
@@ -2375,16 +2374,13 @@ const CustomerRegistrationWorkspace = forwardRef<
       )}
       {uncertainAction && (
         <div className="cm-policy-notice cm-policy-notice-warning" role="status">
-          <strong>The {uncertainAction} outcome is unconfirmed or conflicted.</strong>
+          <strong>The {plainWords(uncertainAction)} outcome is unconfirmed or conflicted.</strong>
           <p>
-            Further registration actions are blocked to prevent repeating an operation that may
-            already have happened. Leave and inspect the customer records and available audit
-            history before starting another action. A read may not prove an OTP was delivered or
-            rule out a late commit.
+            The last step may have gone through, so nothing more can be done here. Leave this page
+            and look for the customer before you start again.
           </p>
           <p>
-            This lock and unsaved input exist only in this workspace and will be lost when leaving,
-            changing session or reloading the browser.{' '}
+            What you typed is lost if you leave this page.{' '}
             {customer
               ? 'The confirmed customer identifier can be opened for review.'
               : 'The customer identifier was not confirmed; search the directory and audit history rather than creating another record blindly.'}

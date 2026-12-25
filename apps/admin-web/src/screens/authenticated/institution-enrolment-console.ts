@@ -163,20 +163,20 @@ export function approvedEnrolmentBlocker(
 ): string | null {
   if (!record) return 'The approved change could not be read.';
   if (record.actionType !== ENROLMENT_CHANGE_ACTION) {
-    return 'This approval does not govern a customer institution enrolment.';
+    return 'This approval is for something else.';
   }
   if (record.status === 'CONSUMED') {
     return 'This approved change has already been applied.';
   }
   if (record.status !== 'APPROVED') {
-    return `This approval is ${record.status}; the server refuses execution until an independent checker approves it.`;
+    return `This request is ${record.status}. Someone must approve it first.`;
   }
   if (record.requesterPrincipalId && record.approvedBy === record.requesterPrincipalId) {
-    return 'The requester approved their own request; the server refuses that execution.';
+    return 'The same person asked and approved, so it cannot be used.';
   }
   const expiry = Date.parse(record.expiresAt);
   if (Number.isFinite(expiry) && expiry - now.getTime() <= 0) {
-    return 'This approval has expired; the server refuses to consume it.';
+    return 'This approval has expired. Ask again.';
   }
   return null;
 }

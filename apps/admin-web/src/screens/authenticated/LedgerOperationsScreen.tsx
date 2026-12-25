@@ -586,9 +586,9 @@ const LedgerWorkspace: React.FC<{
         new Set(list.map((a) => a?.id)).size !== list.length &&
         list.every((a) => a && typeof a.id === 'string')
       )
-        throw new Error('Ledger account list returned duplicate accounts.');
+        throw new Error('The same account appears twice. Please check.');
       if (!validLedgerAccountList(list, searchCurrency))
-        throw new Error('Ledger account list returned an invalid response.');
+        throw new Error('The accounts could not be read.');
       setAccounts(list);
     } catch (err: any) {
       if (request === generations.current.accounts)
@@ -617,7 +617,7 @@ const LedgerWorkspace: React.FC<{
       return;
     const id = rawId.trim();
     if (!id) {
-      setJournalError('Journal ID is required');
+      setJournalError('Choose a record');
       return;
     }
     const request = ++generations.current.journal;
@@ -636,13 +636,12 @@ const LedgerWorkspace: React.FC<{
       // GET /ledger/journals/:id
       const res = await ApiClient.get<Journal>(`/ledger/journals/${encodeURIComponent(id)}`);
       if (request !== generations.current.journal) return;
-      if (!validJournal(res, id))
-        throw new Error('Journal response is invalid or does not match the requested ID.');
+      if (!validJournal(res, id)) throw new Error('The record could not be read.');
       setJournal(res);
       void loadJournalContext(id, detailRequest, request);
     } catch (err: any) {
       if (request === generations.current.journal)
-        setJournalError(err?.message || 'Journal entry not found.');
+        setJournalError(err?.message || 'Record not found.');
     } finally {
       if (request === generations.current.journal) setJournalLoading(false);
     }
@@ -664,7 +663,7 @@ const LedgerWorkspace: React.FC<{
       setJournalDetail(detail.value);
     else
       setJournalDetailError(
-        `Institution attribution and source link unavailable: ${
+        `We could not find what this record belongs to: ${
           ((detail as PromiseRejectedResult).reason as any)?.message ??
           'Finance operations service unavailable.'
         }`,
@@ -747,8 +746,7 @@ const LedgerWorkspace: React.FC<{
         limit: 50,
       });
       if (request !== generations.current.recordSearch) return;
-      if (!validJournalSearch(response))
-        throw new Error('Ledger record search returned an invalid response.');
+      if (!validJournalSearch(response)) throw new Error('The search could not be read.');
       setRecordResults(response);
     } catch (err: any) {
       if (request === generations.current.recordSearch)
@@ -785,14 +783,16 @@ const LedgerWorkspace: React.FC<{
     try {
       const refreshed = await ApiClient.get<Journal>(`/ledger/journals/${encodeURIComponent(id)}`);
       if (request !== generations.current.journal) return;
-      if (!validJournal(refreshed, id)) throw new Error('Journal refresh returned invalid data.');
+      if (!validJournal(refreshed, id)) throw new Error('The record could not be refreshed.');
       setJournal(refreshed);
       void refreshContext(id);
       setReviewedJournalReads((current) => ({ ...current, [id]: true }));
     } catch (err: any) {
       if (request === generations.current.journal) {
         setReviewedJournalReads((current) => ({ ...current, [id]: false }));
-        setJournalError(`Journal review refresh failed: ${err?.message || 'Service unavailable.'}`);
+        setJournalError(
+          `The record could not be refreshed: ${err?.message || 'Service unavailable.'}`,
+        );
       }
     } finally {
       if (request === generations.current.journal) setReviewReadLoading(false);
@@ -868,10 +868,10 @@ const LedgerWorkspace: React.FC<{
           receipt.accountingUnit !== journal.accountingUnit ||
           !matchesReversedLines(journal.lines, receipt.lines)
         )
-          throw new Error('Reversal receipt was incomplete or mismatched.');
+          throw new Error('We could not confirm the reversal. Refresh and check.');
         setReviewedJournalReads((current) => ({ ...current, [journalId]: false }));
         setReversalReviews((current) => ({ ...current, [journalId]: 'executed' }));
-        setReversalSuccess('Governed journal reversal executed from the approved request.');
+        setReversalSuccess('The record has been reversed.');
         setReversalRecord({
           kind: 'executed',
           originalJournalId: journalId,
@@ -895,15 +895,14 @@ const LedgerWorkspace: React.FC<{
             `/ledger/journals/${encodeURIComponent(journalId)}`,
           );
           if (generation !== generations.current.reversal) return;
-          if (!validJournal(res, journalId))
-            throw new Error('Journal refresh returned invalid data.');
+          if (!validJournal(res, journalId)) throw new Error('The record could not be refreshed.');
           setJournal(res);
           void fetchAccounts();
         } catch (refreshError: any) {
           if (generation === generations.current.reversal) {
             setJournal(null);
             setJournalError(
-              `Reversal was recorded, but journal refresh failed: ${refreshError?.message || 'Service unavailable.'}`,
+              `It was reversed, but the page could not be refreshed: ${refreshError?.message || 'Service unavailable.'}`,
             );
           }
         }
@@ -934,11 +933,11 @@ const LedgerWorkspace: React.FC<{
           typeof request.actionFingerprint !== 'string' ||
           !request.actionFingerprint
         )
-          throw new Error('Reversal request receipt was incomplete or mismatched.');
+          throw new Error('We could not confirm the request. Refresh and check.');
         setReviewedJournalReads((current) => ({ ...current, [journalId]: false }));
         setReversalReviews((current) => ({ ...current, [journalId]: 'requested' }));
         setReversalSuccess(
-          `Reversal maker request created (request ID ${request.approvalId}). Awaiting independent FINANCE_CONTROLLER approval.`,
+          `Sent for approval. Request ${shortReference(request.approvalId)}. A finance controller must approve it.`,
         );
         setReversalRecord({
           kind: 'requested',
@@ -962,7 +961,7 @@ const LedgerWorkspace: React.FC<{
         }
         setReversalReviews((current) => ({ ...current, [journalId]: 'uncertain' }));
         setReversalError(
-          `Reversal outcome not confirmed. Check the journal and approval/audit records before retrying. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm the reversal. Check the record before you try again. ${err?.message || 'Service unavailable.'}`,
         );
       }
     } finally {
@@ -975,8 +974,8 @@ const LedgerWorkspace: React.FC<{
     return (
       <div className="mn-operational" style={styles.container}>
         <DeniedState
-          title="Ledger account and journal lookup is not available to this workforce role"
-          description="Ledger account and journal lookup requires ledger.view."
+          title="Your role cannot see accounting records"
+          description="Your role cannot see accounting records."
           requiredFunction="ledger.view"
         />
       </div>
@@ -1242,12 +1241,8 @@ const LedgerWorkspace: React.FC<{
 
       <div style={styles.splitLayout}>
         {/* Journal Inspection & Reversals */}
-        <section
-          className="mn-ledger__panel"
-          style={styles.rightSection}
-          aria-label="Journal inspection"
-        >
-          <p className="mn-ledger__eyebrow">JOURNAL INVESTIGATION</p>
+        <section className="mn-ledger__panel" style={styles.rightSection} aria-label="This record">
+          <p className="mn-ledger__eyebrow">ACCOUNTING RECORD</p>
           <h2 style={styles.sectionTitle}>Entry details and reversal</h2>
 
           {!journal && !journalLoading ? (
@@ -1486,7 +1481,7 @@ const LedgerWorkspace: React.FC<{
               <div
                 style={styles.linesTableWrapper}
                 role="region"
-                aria-label="Journal posting lines"
+                aria-label="Money in and out"
                 tabIndex={0}
               >
                 <table style={styles.table}>
@@ -1611,11 +1606,7 @@ const LedgerWorkspace: React.FC<{
                     </div>
 
                     {confirmReversal ? (
-                      <div
-                        role="group"
-                        aria-label="Confirm journal reversal"
-                        style={styles.gapWarning}
-                      >
+                      <div role="group" aria-label="Reverse this record?" style={styles.gapWarning}>
                         <p>
                           {isController
                             ? 'Reverse this entry now?'
@@ -1657,9 +1648,7 @@ const LedgerWorkspace: React.FC<{
                             return;
                           }
                           if (isController && !reversalApprovalId.trim()) {
-                            setReversalError(
-                              'Approved maker-checker request ID (approvalId) is required.',
-                            );
+                            setReversalError('Enter the number of the approved request.');
                             return;
                           }
                           setReversalError('');
@@ -1749,7 +1738,7 @@ const LedgerWorkspace: React.FC<{
                           <button
                             type="button"
                             className="mn-ledger__detail-button"
-                            aria-label={`View account ${acc.code}`}
+                            aria-label={`View account ${plainWords(acc.code)}`}
                             onClick={() => setSelectedAccount(acc)}
                           >
                             Open
@@ -1788,7 +1777,7 @@ const LedgerWorkspace: React.FC<{
               <dt>Account</dt>
               <dd>{shortReference(selectedAccount.name)}</dd>
               <dt>Code</dt>
-              <dd>{selectedAccount.code}</dd>
+              <dd>{plainWords(selectedAccount.code)}</dd>
               <dt>Type</dt>
               <dd>{ACCOUNT_WORDS[selectedAccount.accountType] ?? 'Not recorded'}</dd>
               <dt>Balance</dt>

@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import './servicing-target-picker.css';
 import React, { useEffect, useState } from 'react';
 import { ApiClient } from '../services/api-client';
@@ -73,7 +74,7 @@ export function ServicingTargetPicker({
           setResult({
             items: [],
             hasMore: false,
-            error: `The ${kind} search did not work. Try again.`,
+            error: `The ${plainWords(kind)} search did not work. Try again.`,
           });
       }
     }, 200);
@@ -86,7 +87,7 @@ export function ServicingTargetPicker({
   if (value)
     return (
       <div className="servicing-picker">
-        <strong>Selected {kind}</strong>
+        <strong>Selected {plainWords(kind)}</strong>
         <span>{describe(value)}</span>
         <button
           type="button"
@@ -97,14 +98,14 @@ export function ServicingTargetPicker({
             onChange(null);
           }}
         >
-          Change {kind}
+          Change {plainWords(kind)}
         </button>
       </div>
     );
   return (
     <div className="servicing-picker">
       <label>
-        Find the {kind} by name or phone number
+        Find the {plainWords(kind)} by name or phone number
         <input
           type="search"
           maxLength={160}
@@ -124,13 +125,13 @@ export function ServicingTargetPicker({
               ? 'Searching…'
               : result.error ||
                 (result.items.length === 0
-                  ? `No ${kind} found. Check the spelling or number.`
+                  ? `No ${plainWords(kind)} found. Check the spelling or number.`
                   : result.hasMore
                     ? 'Showing the first 20. Type more to narrow it down.'
                     : 'Select a match.')}
           </span>
           {result && result.items.length > 0 && (
-            <ul aria-label={`Authorized ${kind} matches`}>
+            <ul aria-label={`Authorized ${plainWords(kind)} matches`}>
               {result.items.map((row) => (
                 <li key={row.id}>
                   <button type="button" disabled={disabled} onClick={() => onChange(row)}>

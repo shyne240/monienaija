@@ -64,7 +64,7 @@ export function resolveTransactionHistoryLink(
   journal: JournalForLink | null | undefined,
 ): TransactionHistoryLinkResolution {
   if (!source) {
-    return { available: false, reason: 'No source transaction is linked to this journal.' };
+    return { available: false, reason: 'This record is not linked to a transaction.' };
   }
   switch (source.type) {
     case 'TRANSFER':
@@ -79,15 +79,13 @@ export function resolveTransactionHistoryLink(
       if (!UUID.test(source.id)) {
         return {
           available: false,
-          reason:
-            'No persisted bank-intake identifier was resolved for this journal, so Bank to Wallet cannot be linked.',
+          reason: 'We could not find the bank payment for this record.',
         };
       }
       if (journal && journal.reversal.kind !== 'NORMAL') {
         return {
           available: false,
-          reason:
-            'This record is a reversal journal. The contract links the original business transaction, never a reversal.',
+          reason: 'This is a reversed record. Open the first record to see the transaction.',
         };
       }
       return { available: true, target: { type: 'BANK_TO_WALLET', id: source.id } };
@@ -99,8 +97,7 @@ export function resolveTransactionHistoryLink(
       if (!UUID.test(source.id)) {
         return {
           available: false,
-          reason:
-            'No persisted Wallet to Bank commitment was resolved for this journal, so there is no transaction to return to.',
+          reason: 'We could not find the bank transfer for this record.',
         };
       }
       return { available: true, target: { type: 'WALLET_TO_BANK', id: source.id } };
@@ -114,8 +111,7 @@ export function resolveTransactionHistoryLink(
       if (!UUID.test(source.id)) {
         return {
           available: false,
-          reason:
-            'No governing Agent funding instruction was resolved for this journal, so there is no instruction to return to.',
+          reason: 'We could not find the agent money request for this record.',
         };
       }
       return {
@@ -131,14 +127,14 @@ export function resolveTransactionHistoryLink(
       if (!journal) {
         return {
           available: false,
-          reason: 'The canonical cash-in/out journal could not be read, so no business key exists.',
+          reason: 'The cash in or cash out record could not be read.',
         };
       }
       if (journal.reversal.kind === 'IS_REVERSAL') {
         return {
           available: false,
           reason:
-            'This record is a reversal journal. The contract links cash-in/out by the original posted journal ID, never the reversal.',
+            'This is a reversed record. Open the first record to see the cash in or cash out.',
         };
       }
       return {

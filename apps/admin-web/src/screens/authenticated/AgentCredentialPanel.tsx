@@ -1,3 +1,4 @@
+import { RecordNumber } from '../../components/RecordNumber';
 import '../../components/agent-workspaces.css';
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -118,7 +119,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
     if (
       reissue &&
       !window.confirm(
-        'Reissue a temporary credential? The previous credential will be revoked and all sessions using it will be invalidated.',
+        'Give a new temporary password? The old one stops working and the agent is signed out everywhere.',
       )
     ) {
       return;
@@ -164,7 +165,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
       setInitialIssued(true);
       setMessage(
         reissue
-          ? 'Credential reissued. The previous credential and its active sessions were invalidated.'
+          ? 'Done. The old password no longer works and the agent has been signed out.'
           : 'Initial temporary credential issued.',
       );
     } catch (requestError) {
@@ -191,11 +192,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
 
   const invalidateSessions = async () => {
     if (anyBusy || inFlight.current || reviewRequired) return;
-    if (
-      !window.confirm(
-        'Invalidate all active sessions for this Agent without rotating their password?',
-      )
-    ) {
+    if (!window.confirm('Sign this agent out everywhere? Their password stays the same.')) {
       return;
     }
 
@@ -224,24 +221,16 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
         count < 0
       ) {
         setReviewRequired(true);
-        setError(
-          'Session revocation response could not be confirmed. Check the Agent access state before retrying.',
-        );
+        setError('We could not confirm it. Check before you try again.');
         return;
       }
-      setMessage(
-        `Active Agent sessions invalidated (${count} session${count === 1 ? '' : 's'} revoked).`,
-      );
+      setMessage(`Signed out (${count} device${count === 1 ? '' : 's'}).`);
     } catch (requestError) {
       if (!valid()) return;
       const rawMessage =
-        requestError instanceof Error
-          ? requestError.message
-          : 'Failed to invalidate active Agent sessions.';
+        requestError instanceof Error ? requestError.message : 'The agent could not be signed out.';
       setReviewRequired(true);
-      setError(
-        `${rawMessage} Session revocation may be unconfirmed; check the Agent access state before retrying.`,
-      );
+      setError(`${rawMessage} We could not confirm it. Check before you try again.`);
     } finally {
       if (valid()) {
         inFlight.current = false;
@@ -267,13 +256,12 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
   return (
     <section
       className="mn-agent-workspace mn-agent-workspace--stack"
-      aria-label="Agent credential and session controls"
+      aria-label="Password and sign-in"
     >
-      <h4 className="mn-agent-workspace__title">Credential &amp; session security</h4>
+      <h4 className="mn-agent-workspace__title">Password and sign-in</h4>
       <p className="mn-agent-workspace__description">
-        Temporary credentials are returned once, expire after 72 hours, and must be rotated at first
-        login. Reissue revokes the previous credential and its active sessions. Deliver the one-time
-        value to the Agent out-of-band; it is not stored by this screen.
+        A temporary password is shown once, lasts 72 hours, and must be changed when the agent signs
+        in. Give it to the agent privately. It is not kept here.
       </p>
       {agentStatus !== 'ACTIVE' ? (
         <UnavailableState
@@ -300,15 +288,14 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
             disabled={anyBusy || reviewRequired}
             onClick={() => void issue(true)}
           >
-            Reissue + invalidate sessions
+            Give a new password and sign out
           </button>
         </div>
       )}
 
-      <div className="mn-agent-workspace__controls" aria-label="Standalone session revocation">
+      <div className="mn-agent-workspace__controls" aria-label="Sign out only">
         <p className="mn-agent-workspace__description">
-          The server records an administrative revocation; this endpoint does not record a custom
-          reason.
+          The activity log will show that staff did this.
         </p>
         <button
           type="button"
@@ -316,14 +303,14 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
           disabled={anyBusy || reviewRequired}
           onClick={() => void invalidateSessions()}
         >
-          {revokeBusy ? 'Invalidating…' : 'Invalidate active sessions'}
+          {revokeBusy ? 'Invalidating…' : 'Sign out everywhere'}
         </button>
       </div>
 
       {reviewRequired && (
         <UncertainWriteState
           attemptedAction="The credential or session action"
-          description={`Independent review required. ${error} The action may have completed, and a one-time password may be unrecoverable. This panel has no credential or session status read; inspect the authoritative Agent access records and audit trail elsewhere before another action. This local lock is lost on leaving or session change; review cannot exclude a late commit.`}
+          description={`Please check first. ${error} It may have gone through, and a password shown once cannot be shown again. Look at the activity log before you try again.`}
           actions={
             <button
               type="button"
@@ -340,7 +327,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
       )}
       {boundaryNote && (
         <div data-testid="agent-session-revoke-arena1-boundary">
-          <UnavailableState title="Session revocation unavailable" description={boundaryNote} />
+          <UnavailableState title="Not available" description={boundaryNote} />
         </div>
       )}
       {error && !reviewRequired && (
@@ -354,13 +341,15 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
       {credential && credential.agentId === agentId && (
         <div style={styles.secretCard} aria-label="One-time temporary credential">
           <div>
-            <strong>One-time temporary password</strong> (Agent <code>{credential.agentId}</code>)
+            <strong>One-time temporary password</strong> (Agent{' '}
+            <code>{<RecordNumber value={credential.agentId} />}</code>)
           </div>
           <code style={styles.secret} data-testid="temporary-agent-password">
             {credential.temporaryPassword}
           </code>
           <div>
-            <strong>Credential ID:</strong> <code>{credential.credentialId}</code> ·{' '}
+            <strong>Credential ID:</strong>{' '}
+            <code>{<RecordNumber value={credential.credentialId} />}</code> ·{' '}
             <strong>Rotation required:</strong>{' '}
             {credential.rotationRequired ? 'Yes (first login)' : 'No'}
           </div>

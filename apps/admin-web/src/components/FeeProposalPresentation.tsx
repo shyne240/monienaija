@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import React, { useEffect, useState } from 'react';
 import { ApiClient } from '../services/api-client';
 import { RULE_ID } from '../screens/authenticated/commercial-registry-contract';
@@ -51,9 +52,9 @@ export function FeeProposalPresentation({
   return children(
     match?.data,
     match?.failed
-      ? `These ${kind} details are unavailable with your current access, or the proposal changed. Refresh to check again.`
+      ? `These ${plainWords(kind)} details are unavailable with your current access, or the proposal changed. Refresh to check again.`
       : !match
-        ? `Reading ${kind} details…`
+        ? `Reading ${plainWords(kind)} details…`
         : undefined,
   );
 }

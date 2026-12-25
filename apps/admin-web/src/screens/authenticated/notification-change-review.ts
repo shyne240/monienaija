@@ -282,7 +282,7 @@ export function changeStages(record: NotificationChangeRequestRecord): ChangeSta
       case 'PENDING_APPROVAL':
         return {
           stage: 'Approval',
-          state: 'Awaiting checker decision',
+          state: 'Waiting for approval',
           detail:
             decidedAt == null
               ? 'No decision recorded yet.'
@@ -321,21 +321,20 @@ export function changeStages(record: NotificationChangeRequestRecord): ChangeSta
     status === 'APPLIED'
       ? {
           stage: 'Application',
-          state: 'Applied to saved configuration',
-          detail: 'The server reports this change as applied.',
+          state: 'In use',
+          detail: 'In use.',
         }
       : status === 'APPROVED'
         ? {
             stage: 'Application',
             state: 'Not applied',
-            detail:
-              'Execute is a separate step. Approval alone does not change the saved configuration.',
+            detail: 'Approving alone changes nothing. It still has to be put into use.',
           }
         : KNOWN_STATUSES.includes(status as string)
           ? {
               stage: 'Application',
               state: 'Not applied',
-              detail: 'The saved configuration is unchanged by this proposal.',
+              detail: 'Nothing has changed.',
             }
           : {
               stage: 'Application',
@@ -350,8 +349,7 @@ export function changeStages(record: NotificationChangeRequestRecord): ChangeSta
   return [approval, application, delivery];
 }
 
-export const CHANGE_REVIEW_NOTE =
-  'Current values come from the loaded live registry. A value that was not loaded is shown as Not loaded, not guessed.';
+export const CHANGE_REVIEW_NOTE = '“Not loaded” means we could not read it.';
 
 export interface ResultRow {
   label: string;
@@ -373,9 +371,9 @@ export function changeResultRows(
   const applied = isRecord(record) && record.status === 'APPLIED';
   const rows: ResultRow[] = [
     {
-      label: 'Applied to saved configuration',
+      label: 'In use',
       value: applied
-        ? 'Yes, the server reports it applied'
+        ? 'Yes, it is in use'
         : isRecord(record) && KNOWN_STATUSES.includes(record.status as string)
           ? 'No'
           : 'Could not be verified',
@@ -493,6 +491,6 @@ export function basedOnLine(
     return "Active version loaded in this browser: Not loaded. This is not the proposal's original base version.";
   const version = versionText(active.version);
   return version
-    ? `Active version loaded in this browser: version ${version}. This is not the proposal's original base version and has not been revalidated.`
+    ? `The wording in use now is version ${version}.`
     : "Active version loaded in this browser: version could not be verified. This is not the proposal's original base version.";
 }

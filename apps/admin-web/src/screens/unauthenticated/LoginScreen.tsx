@@ -153,9 +153,7 @@ export const LoginScreen: React.FC = () => {
             <i />
             <i />
           </div>
-          <p className="mn-login__identity-note">
-            Access is governed by your workforce identity and assigned permissions.
-          </p>
+          <p className="mn-login__identity-note">What you see depends on your role.</p>
         </section>
         <section className="mn-login__card" aria-labelledby="admin-login-title">
           <header className="mn-login__intro">
@@ -176,10 +174,9 @@ export const LoginScreen: React.FC = () => {
 
           {sessionEnded && !valError && (
             <div className="mn-login__error-box" role="alert" id="admin-session-ended">
-              <strong>Your session has ended</strong>
+              <strong>You have been signed out</strong>
               <p>
-                For your security, sign in again to continue. Any unsaved work in the previous
-                session was not submitted.
+                To keep your account safe, sign in again. Anything you had not sent was not saved.
               </p>
             </div>
           )}
@@ -232,7 +229,7 @@ export const LoginScreen: React.FC = () => {
                 className="mn-login__input"
                 type="text"
                 autoComplete="username"
-                placeholder={DEV_AUTH_MOCK ? 'super-admin@monienaija.local' : 'Workforce email'}
+                placeholder={DEV_AUTH_MOCK ? 'super-admin@monienaija.local' : 'Staff email'}
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
@@ -302,8 +299,7 @@ export const LoginScreen: React.FC = () => {
           </form>
 
           <p className="mn-login__availability">
-            Password sign-in is available only where the local workforce authentication endpoint is
-            enabled.
+            Password sign-in works only where it has been switched on.
           </p>
           {DEV_AUTH_MOCK && (
             <div className="mn-login__advanced-section">
@@ -411,9 +407,9 @@ export const LoginScreen: React.FC = () => {
                       <button type="submit" disabled={isLoading} className="mn-login__submit-btn">
                         {isLoading
                           ? activeAction === 'oidc'
-                            ? 'Exchanging Session...'
+                            ? 'Signing in…'
                             : 'Please wait...'
-                          : 'Establish Session'}
+                          : 'Sign in'}
                       </button>
                     </form>
                   ) : (

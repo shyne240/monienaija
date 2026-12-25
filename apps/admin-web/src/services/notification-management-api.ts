@@ -78,9 +78,7 @@ function validateNotificationExecutionReceipt(value: unknown, approvalId: string
     receipt.approvalId !== approvalId ||
     !['TEMPLATE', 'TEMPLATE_ROLLBACK', 'CONFIGURATION'].includes(receipt.type ?? '')
   ) {
-    throw new Error(
-      'Execution outcome not confirmed. Refresh the approval queue and audit record before retrying.',
-    );
+    throw new Error('We could not confirm it. Refresh and check before you try again.');
   }
 }
 
@@ -485,17 +483,17 @@ const VARIABLE_METADATA: Record<
     sourceSummary: 'redactedPayload.reference (validated public shape)',
   },
   amount_clause: {
-    description: 'Formatted amount clause rendered from the committed principal',
+    description: 'The amount',
     sampleValue: ' of NGN 1250.00',
     sourceSummary: 'formatNgn(redactedPayload.amountMinor)',
   },
   amount: {
-    description: 'Formatted amount rendered from the committed transfer principal',
+    description: 'The amount',
     sampleValue: 'NGN 2500.00',
     sourceSummary: 'formatNgn(redactedPayload.amountMinor)',
   },
   status: {
-    description: 'Lifecycle status token (allowlisted enum value)',
+    description: 'The status',
     sampleValue: 'IN_PROGRESS',
     sourceSummary: 'redactedPayload.status (allowlisted)',
   },
@@ -505,12 +503,12 @@ const VARIABLE_METADATA: Record<
     sourceSummary: 'redactedPayload.senderDisplayName (verified name only)',
   },
   locator_clause: {
-    description: 'Optional clause pointing to the configured public agent locator (https only)',
+    description: 'Where to find an agent',
     sampleValue: ' Find an active outlet: https://monienaija.example/agents',
     sourceSummary: 'redactedPayload.locatorUrl (CASH_TO_CASH_LOCATOR_URL, https-validated)',
   },
   agent_locator_url: {
-    description: 'Configured public agent locator URL (https only)',
+    description: 'Link to the list of agents',
     sampleValue: 'https://monienaija.example/agents',
     sourceSummary: 'CASH_TO_CASH_LOCATOR_URL (https-validated)',
   },
@@ -522,7 +520,7 @@ const VARIABLE_METADATA: Record<
 };
 
 const GENERIC_VARIABLE_METADATA = {
-  description: 'Registry-approved template variable (server-resolved from the redacted payload)',
+  description: 'Filled in by the system',
   sampleValue: 'SAMPLE',
   sourceSummary: 'server-side allowlisted resolver',
 };
@@ -718,9 +716,7 @@ function mapRegistryEvent(item: RegistryEventItem): NotificationEventCatalogueIt
     emailLocked: typeof email?.locked === 'boolean' ? email.locked : undefined,
     emailConfigurationVersion: email?.configurationVersion,
     toggleLocked: locked,
-    lockReason: locked
-      ? (baseline?.lockReason ?? 'This event is locked against configuration changes.')
-      : null,
+    lockReason: locked ? (baseline?.lockReason ?? 'This cannot be changed.') : null,
     templateEditable: item.editable === true && !registryLocked,
     securityNotes: baseline?.securityNotes ?? null,
     approvedVariables,
@@ -792,12 +788,12 @@ async function fetchRegistryEvents(): Promise<RegistryEventItem[]> {
     Array.isArray(res) ||
     (isPlainObject(res) &&
       ['data', 'items', 'events', 'templates'].some((key) => Array.isArray(res[key])));
-  if (!container) throw new Error('Event registry returned an invalid list.');
+  if (!container) throw new Error('The list could not be read.');
   const rows = extractArray<RegistryEventItem>(res);
   const seen = new Set<string>();
   for (const row of rows) {
     if (!validRegistryEventItem(row) || seen.has(row.eventType)) {
-      throw new Error('Event registry returned invalid or duplicate events.');
+      throw new Error('The list could not be read.');
     }
     seen.add(row.eventType);
   }
@@ -1012,7 +1008,7 @@ async function fetchTemplatePage(
         Array.isArray((res as Record<string, unknown>)[key]),
       ),
     );
-  if (!validList) throw new Error('Template registry returned an invalid list.');
+  if (!validList) throw new Error('The wording could not be read.');
   // An envelope that carries its own identity must echo the requested
   // event/channel; a page for another event must not reopen as this one.
   if (isPlainObject(res)) {
@@ -1024,12 +1020,12 @@ async function fetchTemplatePage(
         res.nextBeforeVersion !== null &&
         !(Number.isSafeInteger(res.nextBeforeVersion) && Number(res.nextBeforeVersion) >= 1))
     ) {
-      throw new Error('Template registry returned invalid or mismatched versions.');
+      throw new Error('The wording could not be read.');
     }
   }
   const rows = extractArray<RegistryTemplateRow>(res);
   if (!validTemplateVersionPage(rows, eventType, channel))
-    throw new Error('Template registry returned invalid or mismatched versions.');
+    throw new Error('The wording could not be read.');
   return rows;
 }
 
@@ -1116,8 +1112,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_1',
       method: 'GET',
       endpoint: '/internal/notifications/events',
-      blockedExplanation:
-        'BLOCKED on ARENA 1: DB-backed notification event catalogue endpoint (GET /internal/notifications/events) is not yet integrated.',
+      blockedExplanation: 'The list of messages is not available yet.',
       run: async () => {
         const items = await fetchRegistryEvents();
         return items.map(mapRegistryEvent);
@@ -1139,27 +1134,26 @@ export const NotificationManagementApi = {
       owner: 'ARENA_1',
       method: 'POST',
       endpoint: '/internal/notifications/changes',
-      blockedExplanation:
-        'The change request or endpoint was unavailable (404/501). Refresh the registry and check integration; submission was not confirmed.',
+      blockedExplanation: 'We could not confirm the request. Refresh and check.',
       run: async () => {
         if (typeof eventType !== 'string' || eventType.trim() === '') {
           throw new Error('A verified notification event is required.');
         }
         if (SECURITY_LOCKED_EVENT_TYPES.has(eventType)) {
-          throw new Error('SECURITY events cannot be changed through notification configuration.');
+          throw new Error('Security messages cannot be changed.');
         }
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-          throw new Error('Configuration change proposal could not be verified.');
+          throw new Error('We could not confirm the request.');
         }
         if (
           payload.channel !== 'EVENT' &&
           payload.channel !== 'SMS' &&
           payload.channel !== 'EMAIL'
         ) {
-          throw new Error('Configuration change channel must be EVENT, SMS or EMAIL.');
+          throw new Error('Choose the message, SMS or email.');
         }
         if (typeof payload.enabled !== 'boolean') {
-          throw new Error('Configuration change must explicitly enable or disable the target.');
+          throw new Error('Choose on or off.');
         }
         if (
           typeof payload.reason !== 'string' ||
@@ -1169,7 +1163,7 @@ export const NotificationManagementApi = {
           throw new Error('Operational audit reason must be 10 to 500 characters.');
         }
         if (!Number.isSafeInteger(payload.expectedVersion) || payload.expectedVersion < 1) {
-          throw new Error('A valid snapshot configuration version is required.');
+          throw new Error('Refresh first.');
         }
         const created = await ApiClient.post<RegistryChangeCreation>(
           '/internal/notifications/changes',
@@ -1215,8 +1209,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_1',
       method: 'GET',
       endpoint: '/internal/notifications/templates',
-      blockedExplanation:
-        'BLOCKED on ARENA 1: DB-backed notification_templates registry endpoint (GET /internal/notifications/templates) is not yet integrated.',
+      blockedExplanation: 'The wording is not available yet.',
       run: async () => {
         if (params?.eventType && params?.channel) {
           if (SECURITY_LOCKED_EVENT_TYPES.has(params.eventType)) {
@@ -1275,8 +1268,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_1',
       method: 'POST',
       endpoint: '/internal/notifications/changes',
-      blockedExplanation:
-        'BLOCKED on ARENA 1: Notification change-request endpoint (POST /internal/notifications/changes) is not yet integrated. Submission was not confirmed; check the approval queue before retrying.',
+      blockedExplanation: 'We could not confirm the request. Check Approvals before you try again.',
       run: async () => {
         const expectedVersion = payload.expectedVersion;
         if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
@@ -1305,7 +1297,7 @@ export const NotificationManagementApi = {
           changeRequestId: created.approvalId,
           requestedBy: null,
           updatedAt: created.requestedAt,
-          message: `Frozen proposal ${created.approvalId} awaits checker approval and execution.`,
+          message: `Request ${created.approvalId} is waiting for approval.`,
         };
       },
     });
@@ -1326,13 +1318,10 @@ export const NotificationManagementApi = {
       owner: 'ARENA_1',
       method: 'POST',
       endpoint: '/internal/notifications/changes',
-      blockedExplanation:
-        'BLOCKED on ARENA 1: Notification change-request endpoint (POST /internal/notifications/changes) is not yet integrated. The proposal outcome was not confirmed; check the approval queue before retrying.',
+      blockedExplanation: 'We could not confirm the request. Check Approvals before you try again.',
       run: async () => {
         if (typeof version === 'string') {
-          throw new Error(
-            'Activation requires the full template version row (eventType, channel, version) — the registry governs activation through frozen TEMPLATE_ROLLBACK proposals, not template IDs.',
-          );
+          throw new Error('Choose a version of the wording first.');
         }
         const expectedVersion = body.expectedVersion;
         if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
@@ -1373,7 +1362,7 @@ export const NotificationManagementApi = {
           changeRequestId: created.approvalId,
           requestedBy: null,
           updatedAt: created.requestedAt,
-          message: `Rollback proposal ${created.approvalId} created — a FINANCE_CONTROLLER checker must approve and execute it before version ${version.version} becomes active.`,
+          message: `Request ${created.approvalId} sent. A finance controller must approve it before version ${version.version} is used.`,
         };
       },
     });
@@ -1391,8 +1380,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_1',
       method: 'POST',
       endpoint: '/internal/notifications/templates/preview',
-      blockedExplanation:
-        'BLOCKED on ARENA 1: Server-side template preview endpoint (POST /internal/notifications/templates/preview) is not yet integrated. Displaying deterministic client-side safe whitelist preview only.',
+      blockedExplanation: 'The sample on this page is made here with made-up details.',
       run: async () => {
         const res = await ApiClient.post<{
           subject: string | null;
@@ -1432,8 +1420,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_3',
       method: 'GET',
       endpoint: '/internal/notifications/provider-status',
-      blockedExplanation:
-        'BLOCKED on ARENA 3: Provider status endpoint (GET /internal/notifications/provider-status) is not yet integrated.',
+      blockedExplanation: 'The status is not available yet.',
       run: async () => {
         const raw = await ApiClient.get<{
           channels: string[];
@@ -1584,8 +1571,7 @@ export const NotificationManagementApi = {
               requestTimeoutMs: null,
               productionGuardSatisfied: null,
               senderIdentityMode: 'PROVIDER_WORKSPACE_ACCOUNT',
-              senderIdentitySummary:
-                'Provider identity and configuration details require notification.provider.view.',
+              senderIdentitySummary: 'Your role cannot see these details.',
               deliveryReceiptTracking: 'ACCEPTED_BY_PROVIDER_ONLY',
             },
             email: {
@@ -1686,7 +1672,7 @@ export const NotificationManagementApi = {
               smsProvider === 'robase'
                 ? raw.sms?.senderId
                   ? `Workspace sender ID "${raw.sms.senderId}" recorded (bound at Robase workspace level).`
-                  : 'Sender identity is managed by the Robase workspace/account configuration.'
+                  : 'The sender name is set on your Robase account.'
                 : smsProvider === 'console'
                   ? 'Console provider simulates sends; no live sender identity is reported.'
                   : 'Sender identity is not reported for this provider.',
@@ -1726,8 +1712,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_3',
       method: 'POST',
       endpoint: '/internal/notifications/test-send',
-      blockedExplanation:
-        'Controlled test-send endpoint was unavailable (404/501); submission outcome is not confirmed.',
+      blockedExplanation: 'We could not confirm the test message.',
       run: async () => {
         const res = await ApiClient.post<{
           status: 'SENT' | 'FAILED';
@@ -1752,9 +1737,7 @@ export const NotificationManagementApi = {
           typeof res.provider !== 'string' ||
           !res.provider.trim()
         ) {
-          throw new Error(
-            'Test-send receipt did not match the requested channel and masked destination, or lacked a correlation reference.',
-          );
+          throw new Error('We could not confirm the test message.');
         }
         return {
           status: res.status,
@@ -1791,8 +1774,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_1',
       method: 'GET',
       endpoint: '/internal/notifications/changes',
-      blockedExplanation:
-        'BLOCKED on ARENA 1: Notification change-request listing endpoint (GET /internal/notifications/changes) is not yet integrated.',
+      blockedExplanation: 'The requests are not available yet.',
       run: async () => {
         const res = await ApiClient.get<unknown>(`/internal/notifications/changes${qs}`);
         if (
@@ -1933,8 +1915,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_1',
       method: 'POST',
       endpoint: `/internal/a2/workforce/approvals/${requestId}/${decision}`,
-      blockedExplanation:
-        'BLOCKED on ARENA 1: Workforce approval decision endpoint is not yet integrated for notification change requests.',
+      blockedExplanation: 'This cannot be decided here yet.',
       run: async () => {
         const trimmed = comment.trim() || undefined;
         const receipt = await ApiClient.post<unknown>(
@@ -1964,7 +1945,7 @@ export const NotificationManagementApi = {
             approvalId: requestId,
             changeRequestId: requestId,
             updatedAt: new Date().toISOString(),
-            message: `Approved change ${executed.approvalId} (${executed.type}) executed — the frozen proposal is now applied.`,
+            message: `${executed.approvalId} (${executed.type}) is now in use.`,
           };
         } catch (error) {
           return {
@@ -1972,7 +1953,7 @@ export const NotificationManagementApi = {
             approvalId: requestId,
             changeRequestId: requestId,
             updatedAt: new Date().toISOString(),
-            message: `Approval recorded, but execution could not be confirmed: ${getErrorMessage(error, 'unknown error')}. Refresh the approval queue and registry before retrying.`,
+            message: `Approved, but we could not confirm that it is in use: ${getErrorMessage(error, 'unknown error')}. Refresh and check.`,
           };
         }
       },
@@ -1992,8 +1973,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_1',
       method: 'POST',
       endpoint: `/internal/notifications/changes/${cleanId}/execute`,
-      blockedExplanation:
-        'BLOCKED on ARENA 1: Notification change execution endpoint (POST /internal/notifications/changes/:approvalId/execute) is not yet integrated.',
+      blockedExplanation: 'This cannot be put into use here yet.',
       run: async () => {
         const executed = await ApiClient.post<{ approvalId: string; type: string }>(
           `/internal/notifications/changes/${encodeURIComponent(cleanId)}/execute`,
@@ -2006,7 +1986,7 @@ export const NotificationManagementApi = {
           approvalId: cleanId,
           changeRequestId: cleanId,
           updatedAt: new Date().toISOString(),
-          message: `Approved change ${executed.approvalId ?? cleanId}${executed.type ? ` (${executed.type})` : ''} executed — the frozen proposal is now applied.`,
+          message: `${executed.approvalId ?? cleanId}${executed.type ? ` (${executed.type})` : ''} is now in use.`,
         };
       },
     });
@@ -2111,8 +2091,7 @@ export const NotificationManagementApi = {
           method: 'GET',
           endpoint: '/internal/notifications/deliveries?channel=EMAIL',
           httpStatus: 400,
-          message:
-            'BLOCKED on ARENA 3: EMAIL delivery channel filter requires widening notification_deliveries.channel CHECK constraint and AdminNotificationController VALID_CHANNELS (currently SMS, PUSH only).',
+          message: 'Email delivery cannot be filtered yet.',
         };
       }
       throw error;
@@ -2180,8 +2159,7 @@ export const NotificationManagementApi = {
       method: 'POST',
       endpoint,
       httpStatus: 0,
-      message:
-        'Manual retry is outside the approved read-only V1 scope. No request was made; a new requirement and authorization policy are needed.',
+      message: 'You cannot resend from here.',
     };
   },
 
@@ -2208,8 +2186,7 @@ export const NotificationManagementApi = {
    */
   async getSafeRuntimeConfig(): Promise<SafeRuntimeConfiguration> {
     const raw = await ApiClient.get<unknown>('/internal/configuration');
-    if (!validSafeRuntimeConfiguration(raw))
-      throw new Error('Runtime configuration response could not be verified.');
+    if (!validSafeRuntimeConfiguration(raw)) throw new Error('The settings could not be read.');
     return sanitizeProviderStatusForDisplay(raw);
   },
 
@@ -2232,8 +2209,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_3',
       method: 'GET',
       endpoint: '/internal/notifications/outbox-receipts',
-      blockedExplanation:
-        'BLOCKED on ARENA 3: Notification outbox receipts endpoint (GET /internal/notifications/outbox-receipts) is not yet integrated.',
+      blockedExplanation: 'Waiting messages are not available yet.',
       run: async () => {
         const response = await ApiClient.get<unknown>(endpoint);
         const page = requireDiagnosticPage<NotificationOutboxReceiptRecord>(
@@ -2339,12 +2315,11 @@ export const NotificationManagementApi = {
       owner: 'ARENA_3',
       method: 'GET',
       endpoint,
-      blockedExplanation:
-        'Provider configuration endpoint (GET /internal/notifications/provider-config) is not available on this server.',
+      blockedExplanation: 'The SMS and email settings are not available here.',
       run: async () => {
         const raw = await ApiClient.get<ProviderConfigurationOverview>(endpoint);
         if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !raw.sms || !raw.email) {
-          const err = new Error('Provider configuration endpoint not integrated') as Error & {
+          const err = new Error('Not available yet') as Error & {
             status?: number;
           };
           err.status = 404;
@@ -2373,8 +2348,7 @@ export const NotificationManagementApi = {
       owner: 'ARENA_3',
       method: 'GET',
       endpoint: '/internal/notifications/provider-config/proposals',
-      blockedExplanation:
-        'Provider configuration proposals endpoint is not available on this server.',
+      blockedExplanation: 'The requests are not available here.',
       run: async () => {
         const res = await ApiClient.get<unknown>(endpoint);
         const record =

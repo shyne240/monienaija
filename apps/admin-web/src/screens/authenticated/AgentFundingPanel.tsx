@@ -1,3 +1,6 @@
+import { plainWords } from '../../utils/plain-words';
+import { shortReference } from '../../utils/short-reference';
+import { RecordNumber } from '../../components/RecordNumber';
 import './agent-funding.css';
 import { canStart } from '../../utils/can-start';
 import React, { useEffect, useRef, useState } from 'react';
@@ -403,9 +406,7 @@ function AgentFundingWorkspace({
     setRejectionReason('');
     setHandoffCopied(false);
     if (preferredRequestId && !selectedRow)
-      setMessage(
-        'The selected instruction was not returned. Refresh the inbox before reviewing another request.',
-      );
+      setMessage('That request could not be found. Refresh the list.');
     else if (!rows.length)
       setMessage(
         'No visible instruction found. Keep any recovery key until its outcome is resolved.',
@@ -551,7 +552,7 @@ function AgentFundingWorkspace({
     }
     if (
       !window.confirm(
-        `Request ${instruction.direction} approval for Agent ${instruction.agentId}, ${instruction.amountMinor} minor units ${instruction.currency}? Reason: ${instruction.reason}. The instruction will require an independent checker.`,
+        `Ask to ${plainWords(instruction.direction)} for agent ${shortReference(instruction.agentId)}: ${instruction.amountMinor} kobo ${instruction.currency}? Reason: ${instruction.reason}. Someone else has to approve it.`,
       )
     )
       return;
@@ -581,13 +582,13 @@ function AgentFundingWorkspace({
       created.reason !== instruction.reason ||
       created.requesterPrincipalId !== principal?.principalId
     )
-      throw new Error('Funding request receipt is not confirmed');
+      throw new Error('We could not confirm the request');
     setSelected(created);
     setSubmittedRequest(created);
     setSubmittedAt(Date.now());
     setItems((old) => [created, ...old.filter((row) => row.id !== created.id)]);
     setMessage(
-      `Instruction ${created.id}: ${created.approvalStatus}. ${created.approvalStatus === 'REQUESTED' ? 'Await an independent checker.' : 'Review the current instruction state before any further action.'}`,
+      `Instruction ${shortReference(created.id)}: ${plainWords(created.approvalStatus)}. ${created.approvalStatus === 'REQUESTED' ? 'Someone else has to approve it.' : 'Review the current instruction state before any further action.'}`,
     );
   }
 
@@ -610,7 +611,7 @@ function AgentFundingWorkspace({
 
     if (
       !window.confirm(
-        `${action.toUpperCase()} funding request ${selected.id}: ${selected.direction} ${selected.amountMinor} minor units ${selected.currency} for Agent ${selected.agentId}? Maker: ${selected.requesterPrincipalId}. Reason: ${selected.reason}${action === 'reject' ? `. Rejection reason: ${rejectionReason.trim()}` : ''}`,
+        `${action.toUpperCase()} request ${shortReference(selected.id)}: ${plainWords(selected.direction)} ${selected.amountMinor} kobo ${selected.currency} for agent ${shortReference(selected.agentId)}? Asked by ${shortReference(selected.requesterPrincipalId)}. Reason: ${selected.reason}${action === 'reject' ? `. Rejection reason: ${rejectionReason.trim()}` : ''}`,
       )
     )
       return;
@@ -687,7 +688,7 @@ function AgentFundingWorkspace({
     }
     if (!mounted.current) return;
     setMessage(
-      `Decision confirmed: ${decision}${refreshFailed ? '. Refresh failed; reload the instruction before another action' : ''}`,
+      `Decision confirmed: ${plainWords(decision)}${refreshFailed ? '. Refresh failed; reload the instruction before another action' : ''}`,
     );
     onCheckerOutcome?.({
       action: decision,
@@ -720,7 +721,7 @@ function AgentFundingWorkspace({
 
     if (
       !window.confirm(
-        `Execute or recover funding request ${selected.id}: ${selected.direction} ${selected.amountMinor} minor units ${selected.currency} for Agent ${selected.agentId}? Verify the approval and ledger state before continuing.`,
+        `Complete request ${shortReference(selected.id)}: ${plainWords(selected.direction)} ${selected.amountMinor} kobo ${selected.currency} for agent ${shortReference(selected.agentId)}? Check that it was approved first.`,
       )
     )
       return;
@@ -762,7 +763,7 @@ function AgentFundingWorkspace({
     }
     if (!mounted.current) return;
     setMessage(
-      `${result.status}: journal ${result.journalId}. Posting confirmed.${refreshFailed ? ' Refresh failed; reload the instruction before another action.' : ''}`,
+      `${plainWords(result.status)} is done. Record ${shortReference(result.journalId)}.${refreshFailed ? ' Refresh failed; reload the instruction before another action.' : ''}`,
     );
     onCheckerOutcome?.({
       action: 'EXECUTED',
@@ -822,9 +823,7 @@ function AgentFundingWorkspace({
   return (
     <section className="mn-funding" aria-label="Agent funding workflow">
       <h3>Add or take back agent money</h3>
-      {!mfa && (
-        <p role="alert">Sign in with MFA before initiating, reviewing or executing funding.</p>
-      )}
+      {!mfa && <p role="alert">Sign in again before you handle agent money.</p>}
       {storageError && (
         <p role="alert">
           Recovery storage is unreadable. Resolve previous instructions before creating another.
@@ -915,18 +914,18 @@ function AgentFundingWorkspace({
 
       {reviewLock && (
         <div role="alert" data-testid="funding-review-lock">
-          <strong>Funding {reviewLock.action} outcome requires independent review.</strong> Agent{' '}
-          <code>{reviewLock.agentId}</code>, instruction key{' '}
+          <strong>
+            Funding {plainWords(reviewLock.action)} outcome requires independent review.
+          </strong>{' '}
+          Agent <code>{<RecordNumber value={reviewLock.agentId} />}</code>, instruction key{' '}
           <code>{reviewLock.idempotencyKey}</code>
           {reviewLock.requestId && (
             <>
               {' '}
-              · request <code>{reviewLock.requestId}</code>
+              · request <code>{<RecordNumber value={reviewLock.requestId} />}</code>
             </>
           )}
-          . Review the matching instruction, approval, ledger and audit records before further
-          writes. A fresh read or missing record cannot exclude a late commit. This local lock is
-          lost on exit or session change; the retained maker key remains in browser storage.
+          . Check the request and the agent’s balance before you try again.
           <button
             type="button"
             disabled={busy}
@@ -942,11 +941,7 @@ function AgentFundingWorkspace({
             type="button"
             disabled={busy || !reviewReady}
             onClick={() => {
-              if (
-                window.confirm(
-                  'Have you independently reviewed the matching funding instruction, approval, ledger and audit records, including the possibility of a late commit?',
-                )
-              ) {
+              if (window.confirm('Have you checked the request and the agent’s balance?')) {
                 setReviewLock(null);
                 setReviewReady(false);
                 setReviewed(false);
@@ -961,7 +956,7 @@ function AgentFundingWorkspace({
             onClick={() => {
               if (
                 window.confirm(
-                  'If the matching instruction cannot be read here, have you independently reviewed funding, approval, ledger and audit records through an authorized source, including a possible late commit?',
+                  'If you cannot open the request here, have you checked it another way?',
                 )
               ) {
                 setReviewLock(null);
@@ -1139,11 +1134,11 @@ function AgentFundingWorkspace({
             disabled={busy}
           >
             <option value="ALL">All instructions</option>
-            <option value="REQUESTED">REQUESTED</option>
-            <option value="APPROVED">APPROVED</option>
-            <option value="CONSUMED">CONSUMED</option>
-            <option value="REJECTED">REJECTED</option>
-            <option value="EXPIRED">EXPIRED</option>
+            <option value="REQUESTED">Waiting for approval</option>
+            <option value="APPROVED">Approved</option>
+            <option value="CONSUMED">Done</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="EXPIRED">Expired</option>
           </select>
         </label>
       )}
@@ -1160,7 +1155,8 @@ function AgentFundingWorkspace({
                 setHandoffCopied(false);
               }}
             >
-              {row.id} — {row.direction} — {row.status} / {row.approvalStatus}
+              {<RecordNumber value={row.id} />} — {plainWords(row.direction)} —{' '}
+              {plainWords(row.status)} / {plainWords(row.approvalStatus)}
             </button>
           </li>
         ))}
@@ -1169,12 +1165,13 @@ function AgentFundingWorkspace({
       {selected && (
         <div>
           <p>
-            Status: {selected.status} / {selected.approvalStatus}; expires:{' '}
+            Status: {plainWords(selected.status)} / {plainWords(selected.approvalStatus)}; expires:{' '}
             {lagosDateTime(selected.approvalExpiresAt)}
           </p>
           <p>
-            {selected.direction} {selected.amountMinor} minor units {selected.currency} for Agent{' '}
-            {selected.agentId}. Maker: {selected.requesterPrincipalId}
+            {plainWords(selected.direction)} {selected.amountMinor} minor units {selected.currency}{' '}
+            for Agent {<RecordNumber value={selected.agentId} />}. Asked by:{' '}
+            {<RecordNumber value={selected.requesterPrincipalId} />}
           </p>
           <p>Business reason: {selected.reason}</p>
           {handoffToken && ['REQUESTED', 'APPROVED'].includes(selected.approvalStatus) && (
@@ -1186,7 +1183,7 @@ function AgentFundingWorkspace({
                 border: '1px solid var(--mn-border-subtle, #dde7e2)',
               }}
             >
-              <strong>Checker handoff package:</strong>{' '}
+              <strong>To send to the approver:</strong>{' '}
               <code data-testid="funding-checker-handoff-token">{handoffToken}</code>{' '}
               {typeof navigator !== 'undefined' && navigator.clipboard && (
                 <button
@@ -1198,23 +1195,18 @@ function AgentFundingWorkspace({
                       .catch(() => setHandoffCopied(false));
                   }}
                 >
-                  {handoffCopied ? 'Copied handoff' : 'Copy checker handoff'}
+                  {handoffCopied ? 'Copied handoff' : 'Copy'}
                 </button>
               )}
             </div>
           )}
           {selected.approvalStatus === 'EXPIRED' && (
-            <p role="note">
-              Approval window expired — this instruction cannot be approved or executed.
-            </p>
+            <p role="note">Too late. This request has expired.</p>
           )}
           {isChecker &&
             selected.approvalStatus === 'REQUESTED' &&
             selected.requesterPrincipalId === principal?.principalId && (
-              <p role="note">
-                Self-approval blocked: an independent FINANCE_CONTROLLER checker must review this
-                instruction.
-              </p>
+              <p role="note">You asked for this, so a finance controller has to decide.</p>
             )}
           <label className="mn-funding__review">
             <input
@@ -1253,7 +1245,7 @@ function AgentFundingWorkspace({
           )}
           {canExecute && (
             <button disabled={busy || !mfa || !reviewed} onClick={() => void guarded(execute)}>
-              Execute approved instruction
+              Move the money now
             </button>
           )}
           {canRecover && (
@@ -1263,30 +1255,29 @@ function AgentFundingWorkspace({
           )}
           {selected.journalId ? (
             <div data-testid="funding-journal-receipt">
-              <p>Journal reference: {selected.journalId}</p>
+              <p>Record number: {<RecordNumber value={selected.journalId} />}</p>
               {canReadJournal && onOpenJournal ? (
                 <button
                   type="button"
                   data-testid="open-funding-journal"
                   onClick={() => onOpenJournal(selected.journalId as string)}
                 >
-                  Open journal in ledger
+                  Open the record
                 </button>
               ) : canReadJournal ? (
                 /* The session holds `ledger.view` and may open the posting in the Ledger
                    workspace; only this surface does not link it. Never tell a session that its
                    access is missing when the missing piece is the handoff, not the function. */
                 <p role="note" data-testid="funding-journal-handoff-unwired">
-                  This session holds the <code>ledger.view</code> function. Open the journal in the
-                  Ledger workspace using the reference above.
+                  Your role can <code>see accounting records</code> , so you can open this record
+                  under Accounting records.
                 </p>
               ) : (
                 /* No journal details beyond the reference already shown, and no claim about what
                    the ledger contains: only the capability that is missing and the safe next step. */
                 <p role="note">
-                  Opening the ledger record needs the <code>ledger.view</code> function, which this
-                  session does not hold. Ask a Finance colleague who has it to open this journal, or
-                  have your access reviewed.
+                  Opening the ledger record needs the <code>see accounting records</code> , so ask
+                  someone in finance to open this record for you.
                 </p>
               )}
             </div>
@@ -1298,19 +1289,15 @@ function AgentFundingWorkspace({
             selected.status === 'EXECUTED' &&
             selected.approvalStatus === 'CONSUMED' && (
               <p role="note" data-testid="funding-journal-not-returned">
-                This instruction is executed. The posted journal reference is returned only to the
-                Finance checker who executed it; ask that checker — or a colleague holding{' '}
-                <code>ledger.view</code> — to open the posting for the instruction listed above.
+                This is done. Only the person who completed it can see the record number. Ask them,
+                or someone who can see <code>see accounting records</code> — to open the posting for
+                the instruction listed above.
               </p>
             )
           )}
         </div>
       )}
-      {!canWrite && (
-        <p role="note">
-          This session is read-only; funding requests and decisions are unavailable.
-        </p>
-      )}
+      {!canWrite && <p role="note">Your role can only look here.</p>}
       {message && <p role="status">{message}</p>}
     </section>
   );

@@ -108,7 +108,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (err: any) {
       set({
         isLoading: false,
-        error: err?.message || 'Workforce authentication failed',
+        error: err?.message || 'You could not be signed in',
         isAuthenticated: false,
         token: null,
         sessionId: null,
@@ -196,7 +196,7 @@ if (typeof onWorkforceSessionExpired === 'function') {
       token: null,
       sessionId: null,
       principal: null,
-      error: 'Your workforce session has expired. Please sign in again.',
+      error: 'You have been signed out. Sign in again.',
       sessionEnded: true,
     });
   });

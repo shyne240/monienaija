@@ -109,8 +109,8 @@ function displayName(customer: DirectoryCustomer): string {
 function safeErrorMessage(error: unknown): string {
   if (error && typeof error === 'object' && 'status' in error) {
     const status = Number((error as { status?: unknown }).status);
-    if (status === 401) return 'Your session has expired. Sign in again to continue.';
-    if (status === 403) return 'Customer servicing is not available to this workforce role.';
+    if (status === 401) return 'You have been signed out. Sign in again.';
+    if (status === 403) return 'Your role cannot open customers.';
   }
   return 'Customer records could not be loaded. Try again.';
 }
@@ -119,8 +119,8 @@ function selectionErrorMessage(error: unknown, subject: string): string {
   // Only a 403 is a denial; a 500/network failure must not be presented as one.
   if (error && typeof error === 'object' && 'status' in error) {
     const status = Number((error as { status?: unknown }).status);
-    if (status === 403) return `The ${subject} is not available to this workforce role.`;
-    if (status === 401) return 'Your session has expired. Sign in again to continue.';
+    if (status === 403) return `Your role cannot see the ${subject}.`;
+    if (status === 401) return 'You have been signed out. Sign in again.';
   }
   return `The ${subject} could not be loaded. Try again.`;
 }
@@ -355,7 +355,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
       <main className="customer-management">
         <DeniedState
           title="Customer directory unavailable"
-          description="This session requires customer.view to access customer records."
+          description="Your role cannot see customers."
           requiredFunction="customer.view"
         />
       </main>
@@ -402,8 +402,8 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
     search.trim() ? `Search: “${search.trim()}”` : null,
     status ? `Status: ${status}` : null,
     type ? `Type: ${type}` : null,
-    kycLevel ? `KYC level: ${kycLevel}` : null,
-    kycStatus ? `KYC status: ${kycStatus}` : null,
+    kycLevel ? `KYC level: ${plainWords(kycLevel)}` : null,
+    kycStatus ? `KYC status: ${plainWords(kycStatus)}` : null,
   ].filter((label): label is string => Boolean(label));
   const filtersPending = searchInput.trim() !== search;
   const previousDataVisible =
@@ -733,12 +733,12 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                       </td>
                       <td className="mn-dir-table__cell">
                         <StatusBadge tone={customerStatus.tone} shape={customerStatus.shape}>
-                          {customer.status}
+                          {plainWords(customer.status)}
                         </StatusBadge>
                         <span className="mn-dir-table__kyc">
                           <span className="mn-dir-chip">{plainWords(customer.kycLevel)}</span>
                           <StatusBadge tone={customerKyc.tone} shape={customerKyc.shape}>
-                            {customer.kycStatus}
+                            {plainWords(customer.kycStatus)}
                           </StatusBadge>
                         </span>
                       </td>
@@ -848,7 +848,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
             <dl>
               <div>
                 <dt>Customer type</dt>
-                <dd>{previewCustomer.type}</dd>
+                <dd>{plainWords(previewCustomer.type)}</dd>
               </div>
               <div>
                 <dt>Registered</dt>
@@ -860,7 +860,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               </div>
               <div>
                 <dt>KYC status</dt>
-                <dd>{previewCustomer.kycStatus}</dd>
+                <dd>{plainWords(previewCustomer.kycStatus)}</dd>
               </div>
               <div>
                 <dt>Verification level</dt>
@@ -877,7 +877,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               </div>
             </dl>
             <h3>Quick actions</h3>
-            <p>Actions available to your workforce session.</p>
+            <p>What you can do.</p>
             <div className="one-customer-detail__actions">
               {onNavigate && scopes.includes('customer.view_transactions') && (
                 <Button

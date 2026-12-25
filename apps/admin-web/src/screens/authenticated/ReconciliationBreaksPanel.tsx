@@ -1,3 +1,4 @@
+import { plainWords } from '../../utils/plain-words';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FinanceOperationsApi,
@@ -210,7 +211,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
         if (!items) {
           setInstitutions([]);
           setInstitutionsDenied(false);
-          setInstitutionsError('Institution scope could not be verified. Try again.');
+          setInstitutionsError('The institution could not be checked. Try again.');
           return;
         }
         setInstitutions(items);
@@ -229,8 +230,8 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
           setInstitutionsDenied(denied);
           setInstitutionsError(
             denied
-              ? 'Institution scope is unavailable. Reconciliation requires reconciliation.view.'
-              : err?.message || 'Institution scope could not be loaded. Try again.',
+              ? 'Your role cannot see money checks.'
+              : err?.message || 'The institution could not be loaded. Try again.',
           );
         }
       })
@@ -343,12 +344,11 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
       <p className="mn-reconciliation__eyebrow">EVIDENCE &amp; BREAKS</p>
       <h2 style={styles.heading}>External evidence, internal checks and breaks</h2>
       <p style={styles.intro}>
-        Internal checks prove the ledger agrees with itself. Provider and statement rows are
-        evidence from outside this system; when they cannot be read the source is reported as not
-        performed. Institution scope is applied by the server from your active assignments.
+        Our own checks prove that our records add up. The bank’s report comes from outside. If we
+        cannot read it, we say the check was not done.
       </p>
 
-      {institutionsLoading && <LoadingState label="Loading institution scope…" rows={2} />}
+      {institutionsLoading && <LoadingState label="Loading institutions…" rows={2} />}
       {institutionsError && (
         <div data-testid="reconciliation-scope-error">
           {institutionsDenied ? (
@@ -359,18 +359,18 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
             />
           ) : (
             <ErrorState
-              title="Institution scope could not be loaded"
+              title="The institutions could not be loaded"
               description={institutionsError}
               onRetry={() => setInstitutionsReload((current) => current + 1)}
-              retryLabel="Reload institution scope"
+              retryLabel="Try again"
             />
           )}
         </div>
       )}
       {!institutionsLoading && !institutionsError && institutions.length === 0 && (
         <div role="note" style={styles.note} data-testid="reconciliation-no-institutions">
-          You hold no active institution assignment, so there is no reconciliation workspace to
-          open. Ask a finance administrator to assign your principal to an institution.
+          You are not attached to an institution, so there is nothing to show. Ask the owner to
+          attach you to one.
         </div>
       )}
 
@@ -387,7 +387,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
             >
               {institutions.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name} ({item.code}) · {item.status}
+                  {item.name} ({plainWords(item.code)}) · {plainWords(item.status)}
                 </option>
               ))}
             </select>
@@ -430,7 +430,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
               data-testid="reconciliation-reference"
               style={styles.input}
               type="text"
-              placeholder="Transaction, journal, provider or exception reference"
+              placeholder="Transaction, payment record or problem reference"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               disabled={filtersDisabled}
@@ -530,7 +530,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                 </p>
                 <p style={styles.sourceDetail}>{item.detail}</p>
                 <p style={styles.sourceMeta}>
-                  {item.evidenceKind}
+                  {plainWords(item.evidenceKind)}
                   {item.checkedAt ? ` · checked ${lagosDateTime(item.checkedAt)}` : ''}
                   {item.providerKeys.length > 0 ? ` · ${item.providerKeys.join(', ')}` : ''}
                 </p>
@@ -542,8 +542,8 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
             <div style={styles.block}>
               <h3 style={styles.subheading}>Provider readiness</h3>
               <p style={styles.muted}>
-                Entitlement is never asserted. A provider is usable only in the operational state;
-                readiness is an institution-scoped fact, not a global flag.
+                A bank can be used only when it says Working, and only for the institutions it is
+                set up for.
               </p>
               <table style={styles.table}>
                 <thead>
@@ -560,7 +560,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                       <td style={styles.td}>{provider.providerKey}</td>
                       <td style={styles.td}>{provider.environment}</td>
                       <td style={styles.td}>
-                        {provider.state}
+                        {plainWords(provider.state)}
                         <div style={styles.rowSub}>{provider.summary}</div>
                       </td>
                       <td style={styles.td}>
@@ -594,7 +594,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                     <td style={styles.td}>
                       <code>{check.name}</code> · {check.label}
                     </td>
-                    <td style={styles.td}>{check.status}</td>
+                    <td style={styles.td}>{plainWords(check.status)}</td>
                     <td style={styles.td}>{lagosDateTime(check.checkedAt)}</td>
                     <td style={styles.td}>{check.detail}</td>
                   </tr>
@@ -630,8 +630,10 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                     <React.Fragment key={breaker.id}>
                       <tr data-testid={`reconciliation-break-row-${breaker.id}`}>
                         <td style={styles.td}>
-                          <span style={severityStyle(breaker.severity)}>{breaker.severity}</span>
-                          <div style={styles.rowSub}>{breaker.state}</div>
+                          <span style={severityStyle(breaker.severity)}>
+                            {plainWords(breaker.severity)}
+                          </span>
+                          <div style={styles.rowSub}>{plainWords(breaker.state)}</div>
                         </td>
                         <td style={styles.td}>
                           {breaker.title}
@@ -644,7 +646,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                             ? `${breaker.subject.type} · ${breaker.subject.reference}`
                             : 'Institution-wide'}
                           <div style={styles.rowSub}>
-                            {breaker.institution.name} ({breaker.institution.code})
+                            {breaker.institution.name} ({plainWords(breaker.institution.code)})
                           </div>
                         </td>
                         <td style={styles.td}>
@@ -678,7 +680,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                                 data-testid={`open-break-journal-${breaker.id}`}
                                 onClick={() => onOpenJournal(breaker.nextAction.targetId as string)}
                               >
-                                Inspect journal record
+                                Open the payment record
                               </button>
                             )}
                           {breaker.nextAction.targetKind === 'BANKING_EXCEPTION' &&
@@ -741,7 +743,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                                   )
                                 ) : (
                                   <div style={styles.rowSub}>
-                                    Not available to this principal: {breaker.nextAction.reason}
+                                    Your role cannot see this: {breaker.nextAction.reason}
                                   </div>
                                 )}
                               </>

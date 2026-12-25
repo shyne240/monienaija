@@ -112,7 +112,7 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
         title="Find a record or workspace"
         description="Search only within the records and destinations your access permits."
       />
-      <section className="cm-card" aria-label="Scoped record search">
+      <section className="cm-card" aria-label="Search records">
         <div className="cm-card-heading">
           <div>
             <p className="cm-eyebrow">SEARCH</p>
@@ -121,7 +121,7 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
         </div>
         {!canUse ? (
           <DeniedState
-            description="Scoped record search is not available to this workforce role. Use a permitted destination instead."
+            description="Your role cannot search records."
             requiredFunction="customer.view"
           />
         ) : (
@@ -144,8 +144,8 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
             <div className="cm-record-search__results" aria-live="polite">
               {normalized.length === 0 ? (
                 <p className="cm-muted">
-                  Enter at least {MIN_QUERY} characters from a name or reference. Search stays
-                  inside the customers this session is authorized to view.
+                  Enter at least {MIN_QUERY} letters of a name or a reference. You see only
+                  customers your role can open.
                 </p>
               ) : normalized.length < MIN_QUERY ? (
                 <p className="cm-muted">Enter at least {MIN_QUERY} characters.</p>
@@ -154,14 +154,14 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
               ) : state.status === 'error' ? (
                 <ErrorState
                   title="Search is unavailable right now"
-                  description="Retry, or use the customer directory, which is the scoped fallback when search cannot be completed. No result is claimed for this search."
+                  description="Try again, or open Customers in the menu."
                   onRetry={() => setRetryNonce((value) => value + 1)}
                   retryLabel="Retry search"
                 />
               ) : state.results.length === 0 ? (
                 <EmptyState
                   title={`No permitted record matches “${normalized}”.`}
-                  description="The search completed and returned no customers."
+                  description="No customers found."
                   appliedFilters={[`Search: ${normalized}`]}
                 />
               ) : (
@@ -212,8 +212,8 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
               )}
             </div>
             <p className="cm-policy-note" role="note" aria-label="Search integration required">
-              <strong>Search integration required.</strong> Federated search is a navigation
-              proposal. Use the existing scoped directory when a source cannot support search.
+              <strong>Search integration required.</strong> Use the lists in the menu to find other
+              records.
             </p>
           </>
         )}

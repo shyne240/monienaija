@@ -43,12 +43,12 @@ export function formatCommercialValue(
   kind: CommercialValueKind,
   currency = 'NGN',
 ): string {
-  if (value === null || value === undefined || value === '') return 'Not configured';
+  if (value === null || value === undefined || value === '') return 'Not set up';
 
   if (kind === 'money') {
     const symbol = currency === 'NGN' ? '₦' : `${currency} `;
     const raw = String(value).trim();
-    if (!/^-?\d+$/.test(raw)) return 'Not configured';
+    if (!/^-?\d+$/.test(raw)) return 'Not set up';
     const negative = raw.startsWith('-');
     const digits = (negative ? raw.slice(1) : raw).padStart(3, '0');
     const whole = digits.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -57,7 +57,7 @@ export function formatCommercialValue(
 
   if (kind === 'rate') {
     const raw = String(value).trim();
-    if (!/^-?\d+$/.test(raw)) return 'Not configured';
+    if (!/^-?\d+$/.test(raw)) return 'Not set up';
     return `${(Number(raw) / 100).toFixed(2)}%`;
   }
 
@@ -67,7 +67,7 @@ export function formatCommercialValue(
 
   if (kind === 'instant') {
     const raw = String(value).trim();
-    if (!raw) return 'Not configured';
+    if (!raw) return 'Not set up';
     const at = Date.parse(raw);
     if (Number.isNaN(at)) return raw;
     // WAT is the operating timezone in the frames; the exact UTC instant stays in diagnostics.
@@ -172,7 +172,7 @@ export function CommercialProposalDiff({
           </div>
           {maker ? (
             <div className="mn-cfg__fact">
-              <dt>Maker</dt>
+              <dt>Asked by</dt>
               <dd>{maker}</dd>
             </div>
           ) : null}

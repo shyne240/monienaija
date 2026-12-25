@@ -1,3 +1,5 @@
+import { plainWords } from '../../utils/plain-words';
+import { RecordNumber } from '../../components/RecordNumber';
 import React, { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
@@ -84,7 +86,7 @@ function verifyAssignments(value: any, agentId: string): Assignment[] {
       }
     }
   }
-  if (active > 1) throw new Error('More than one active assignment was returned for this Agent.');
+  if (active > 1) throw new Error('This agent has more than one set of limits. Please check.');
   return rows as Assignment[];
 }
 
@@ -93,12 +95,12 @@ function verifyProfiles(value: any): ProfileOption[] {
   const codes = new Set<string>();
   const profiles: ProfileOption[] = [];
   for (const row of rows) {
-    if (!isRecord(row)) throw new Error('The profile catalogue could not be verified.');
+    if (!isRecord(row)) throw new Error('The limits could not be checked.');
     if (row.kind !== 'AGENT' || row.enabled !== true) continue;
     if (!isText(row.code) || (row.name !== undefined && row.name !== null && !isText(row.name))) {
-      throw new Error('The profile catalogue could not be verified.');
+      throw new Error('The limits could not be checked.');
     }
-    if (codes.has(row.code)) throw new Error('The profile catalogue contains a duplicate profile.');
+    if (codes.has(row.code)) throw new Error('The same limits appear twice. Please check.');
     codes.add(row.code);
     profiles.push({ code: row.code, name: row.name ?? row.code });
   }
@@ -158,7 +160,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
     if (!canRead) {
       setCurrent(null);
       setCurrentDenied(true);
-      setCurrentError('Reading the current assignment requires limit.view.');
+      setCurrentError('Your role cannot see the limits this agent has now.');
       return;
     }
     try {
@@ -252,7 +254,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
   const review = (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedCode || !profiles.some((profile) => profile.code === selectedCode)) {
-      setValidation('Choose a named limit profile from the verified catalogue.');
+      setValidation('Choose a set of limits from the list.');
       return;
     }
     setValidation('');
@@ -262,7 +264,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
   const save = async () => {
     if (!agentId || busy || !canAssign || uncertain) return;
     if (!selectedCode || !profiles.some((profile) => profile.code === selectedCode)) {
-      setValidation('Choose a named limit profile from the verified catalogue.');
+      setValidation('Choose a set of limits from the list.');
       setStep('select');
       return;
     }
@@ -286,7 +288,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
           receipt.version !== null &&
           (!Number.isSafeInteger(receipt.version) || receipt.version < 0))
       ) {
-        throw new Error('Assignment receipt was incomplete or mismatched.');
+        throw new Error('We could not confirm it. Refresh and check.');
       }
       setSaved(receipt as Assignment);
       setStep('select');
@@ -318,8 +320,8 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       {!canAssign && (
         <div data-testid="agent-limit-denied">
           <DeniedState
-            title="This session cannot save Agent limit assignments"
-            description="It needs agent.assign_limit and a non-read-only principal. The backend refuses the write for other sessions."
+            title="Your role cannot give limits to agents"
+            description="Your role needs “Give limits to agents”."
             requiredFunction="agent.assign_limit"
           />
         </div>
@@ -362,7 +364,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
         <div style={subject} data-testid="agent-limit-subject">
           <strong>{agentName ?? 'Selected Agent'}</strong>
           <div style={muted}>
-            {agentId}
+            {<RecordNumber value={agentId} />}
             {agent.status ? ` · ${agent.status}` : ''}
           </div>
         </div>
@@ -379,7 +381,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
                   ? 'Loading…'
                   : activeRow
                     ? `${activeRow.limitProfileCode} (version ${activeRow.version ?? '—'})`
-                    : 'Not configured'}
+                    : 'Not set up'}
             </span>
           </div>
           <div>
@@ -439,7 +441,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
               </option>
               {profiles.map((p) => (
                 <option key={p.code} value={p.code}>
-                  {p.name} ({p.code})
+                  {p.name} ({plainWords(p.code)})
                 </option>
               ))}
             </select>
@@ -453,22 +455,22 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       {profilesError &&
         (profilesDenied ? (
           <DeniedState
-            title="Profile catalogue unavailable"
-            description={`Profile catalogue unavailable: ${profilesError}`}
+            title="Limits could not be loaded"
+            description={`Limits could not be loaded: ${profilesError}`}
           />
         ) : (
           <ErrorState
-            title="Profile catalogue unavailable"
-            description={`Profile catalogue unavailable: ${profilesError}`}
+            title="Limits could not be loaded"
+            description={`Limits could not be loaded: ${profilesError}`}
             onRetry={() => setReloadNonce((nonce) => nonce + 1)}
-            retryLabel="Reload profile catalogue"
+            retryLabel="Try again"
           />
         ))}
       {agentId && profilesLoaded && !profilesError && profiles.length === 0 && (
         <div data-testid="agent-profiles-empty">
           <EmptyState
             title="No authorised Agent profile"
-            description="The catalogue has no active, enabled Agent profile. This is a catalogue dependency. No profile is created here."
+            description="There are no limits for agents yet. Make them under Pricing, then Limits."
             appliedFilters={['kind: AGENT', 'status: ACTIVE', 'enabled: true']}
           />
         </div>
@@ -479,9 +481,9 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
           <h3 style={subTitle}>Assignment review</h3>
           <dl style={dl}>
             <dt>Subject</dt>
-            <dd>{agentName ?? agentId} · Agent</dd>
+            <dd>{agentName ?? <RecordNumber value={agentId} />} · Agent</dd>
             <dt>Current profile</dt>
-            <dd>{activeRow?.limitProfileCode ?? 'Not configured'}</dd>
+            <dd>{plainWords(activeRow?.limitProfileCode) ?? 'Not set up'}</dd>
             <dt>Requested profile</dt>
             <dd>{profileName}</dd>
           </dl>
@@ -509,8 +511,8 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
       )}
       {saved && (
         <div role="status" style={successBox} data-testid="agent-limit-saved">
-          Recorded: {saved.limitProfileCode} for this Agent (version {saved.version ?? '—'}). The
-          register below was re-read from the server.
+          Recorded: {plainWords(saved.limitProfileCode)} for this Agent (version{' '}
+          {saved.version ?? '—'}). The list below is up to date.
         </div>
       )}
     </section>

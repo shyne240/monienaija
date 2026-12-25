@@ -264,16 +264,12 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
           setItems([]);
           setTotal(0);
           setForbiddenMessage(
-            `Not entitled: ${msg || 'Global funding inbox requires a non-SUPER_ADMIN FINANCE_CONTROLLER with MFA assurance and both agent.fund and agent.defund.'}`,
+            `Your role cannot see this: ${msg || 'only a finance controller can see agent money requests.'}`,
           );
-          return;
-        }
-        if (status === 401) {
+        } else if (status === 401) {
           setItems([]);
           setTotal(0);
-          setUnauthorizedSessionMessage(
-            'Authentication required or session expired. Sign in again with MFA to view the funding inbox.',
-          );
+          setUnauthorizedSessionMessage('You have been signed out. Sign in again.');
           return;
         }
         setError(msg);

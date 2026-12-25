@@ -1,3 +1,4 @@
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
@@ -372,7 +373,7 @@ const ReconciliationWorkspace: React.FC<{
       // GET /internal/reconciliation/report (triggers dynamic PG matching runs)
       const res = await ApiClient.get<ReconciliationReport>('/internal/reconciliation/report');
       if (request !== generations.current.run) return;
-      if (!validRun(res)) throw new Error('Reconciliation report returned an invalid response.');
+      if (!validRun(res)) throw new Error('The report could not be read.');
       setReport(res);
     } catch (err: any) {
       if (request === generations.current.run)
@@ -393,8 +394,7 @@ const ReconciliationWorkspace: React.FC<{
       // GET /internal/reconciliation/trial-balance
       const res = await ApiClient.get<TrialBalanceReport>('/internal/reconciliation/trial-balance');
       if (request !== generations.current.trial) return;
-      if (!validTrial(res))
-        throw new Error('Trial balance returned an invalid or inconsistent response.');
+      if (!validTrial(res)) throw new Error('The account totals could not be read.');
       setTbReport(res);
     } catch (err: any) {
       if (request === generations.current.trial)
@@ -414,8 +414,7 @@ const ReconciliationWorkspace: React.FC<{
         '/internal/reconciliation/finance',
       );
       if (request !== generations.current.finance) return;
-      if (!validFinance(res))
-        throw new Error('Finance verification returned an invalid or inconsistent response.');
+      if (!validFinance(res)) throw new Error('The check could not be read.');
       setFinanceReport(res);
     } catch (err: any) {
       if (request === generations.current.finance)
@@ -445,7 +444,7 @@ const ReconciliationWorkspace: React.FC<{
         !Array.isArray(rows) ||
         rows.some((row) => !isAccountRow(row) || row.accountId !== id || !count(row.entryCount))
       )
-        throw new Error('Account activity returned an invalid or mismatched response.');
+        throw new Error('The account’s payments could not be read.');
       if (request !== generations.current.activity) return;
       setAccountActivityRows(rows);
     } catch (err: any) {
@@ -462,7 +461,7 @@ const ReconciliationWorkspace: React.FC<{
     return (
       <div className="mn-operational" style={styles.container} role="alert">
         <div style={styles.errorBox}>
-          This screen requires <code>reconciliation.view</code>.
+          This screen requires <code>see money checks</code>.
         </div>
       </div>
     );
@@ -797,17 +796,14 @@ const ReconciliationWorkspace: React.FC<{
             <p role="status">Refreshing; previous finance verification results may be stale.</p>
           )}
           {financeReport && (
-            <p>
-              Internal journal integrity and account totals are reported independently; they do not
-              establish external settlement.
-            </p>
+            <p>These are our own records. They do not prove that a bank has paid.</p>
           )}
           {financeReport && <p>Report generated at: {lagosDateTime(financeReport.generatedAt)}</p>}
 
           {financeReport && (
             <div style={styles.resultsGrid} data-testid="finance-verification-summary">
               <div style={styles.summaryCard}>
-                <h4 style={styles.cardTitle}>Journal Integrity</h4>
+                <h4 style={styles.cardTitle}>Do our records add up</h4>
                 <div style={styles.metaRow}>
                   <span style={styles.metaLabel}>Balanced:</span>
                   <span
@@ -821,13 +817,13 @@ const ReconciliationWorkspace: React.FC<{
                   </span>
                 </div>
                 <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Total Journals:</span>
+                  <span style={styles.metaLabel}>All records:</span>
                   <span style={styles.metaValue}>
                     {financeReport.journalIntegrity.totalJournals}
                   </span>
                 </div>
                 <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Invalid Journals:</span>
+                  <span style={styles.metaLabel}>Records with a problem:</span>
                   <span style={styles.metaValue}>
                     {financeReport.journalIntegrity.invalidJournals}
                   </span>
@@ -936,7 +932,7 @@ const ReconciliationWorkspace: React.FC<{
                     <tbody>
                       {accountActivityRows.map((row) => (
                         <tr key={row.accountId} style={styles.tableRow}>
-                          <td style={styles.tdCode}>{row.accountCode}</td>
+                          <td style={styles.tdCode}>{plainWords(row.accountCode)}</td>
                           <td style={styles.td}>{row.accountName}</td>
                           <td style={styles.td}>{row.entryCount}</td>
                           <td style={styles.td}>
@@ -988,35 +984,49 @@ const ReconciliationWorkspace: React.FC<{
             </p>
             <dl>
               <dt>Type</dt>
-              <dd>{selectedBreak.type}</dd>
+              <dd>{plainWords(selectedBreak.type)}</dd>
               <dt>Severity</dt>
-              <dd>{selectedBreak.severity}</dd>
+              <dd>{plainWords(selectedBreak.severity)}</dd>
               <dt>Message</dt>
               <dd>{selectedBreak.message}</dd>
               <dt>Owner</dt>
               <dd>{selectedBreak.owner}</dd>
               <dt>Binding</dt>
-              <dd>{typeof selectedBreak.bindingId === 'string' ? selectedBreak.bindingId : '—'}</dd>
+              <dd>
+                {typeof selectedBreak.bindingId === 'string' ? (
+                  <RecordNumber value={selectedBreak.bindingId} />
+                ) : (
+                  '—'
+                )}
+              </dd>
               <dt>Customer</dt>
               <dd>
-                {typeof selectedBreak.customerId === 'string' ? selectedBreak.customerId : '—'}
+                {typeof selectedBreak.customerId === 'string' ? (
+                  <RecordNumber value={selectedBreak.customerId} />
+                ) : (
+                  '—'
+                )}
               </dd>
               <dt>Wallet account</dt>
               <dd>
-                {typeof selectedBreak.walletAccountId === 'string'
-                  ? selectedBreak.walletAccountId
-                  : '—'}
+                {typeof selectedBreak.walletAccountId === 'string' ? (
+                  <RecordNumber value={selectedBreak.walletAccountId} />
+                ) : (
+                  '—'
+                )}
               </dd>
               <dt>Ledger account</dt>
               <dd>
-                {typeof selectedBreak.ledgerAccountId === 'string'
-                  ? selectedBreak.ledgerAccountId
-                  : '—'}
+                {typeof selectedBreak.ledgerAccountId === 'string' ? (
+                  <RecordNumber value={selectedBreak.ledgerAccountId} />
+                ) : (
+                  '—'
+                )}
               </dd>
               <dt>Recovery state</dt>
               <dd>
                 {typeof selectedBreak.recoveryState === 'string'
-                  ? selectedBreak.recoveryState
+                  ? plainWords(selectedBreak.recoveryState)
                   : '—'}
               </dd>
             </dl>

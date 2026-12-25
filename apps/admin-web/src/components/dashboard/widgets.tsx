@@ -1,3 +1,4 @@
+import { RecordNumber } from '../RecordNumber';
 import React, { useState } from 'react';
 import { plainWords } from '../../utils/plain-words';
 import { ApiClient } from '../../services/api-client';
@@ -90,7 +91,9 @@ export const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
     bg = colors.warningBg;
     fg = colors.warning;
   }
-  return <span style={{ ...styles.badge, backgroundColor: bg, color: fg }}>{status}</span>;
+  return (
+    <span style={{ ...styles.badge, backgroundColor: bg, color: fg }}>{plainWords(status)}</span>
+  );
 };
 
 /**
@@ -200,7 +203,7 @@ export const TransactionSummaryWidget: React.FC<{ actions?: React.ReactNode }> =
               <tbody>
                 {data.byType.map((t) => (
                   <tr key={t.type}>
-                    <td style={styles.td}>{t.type}</td>
+                    <td style={styles.td}>{plainWords(t.type)}</td>
                     <td style={styles.td}>{t.completedCount}</td>
                     <td style={styles.td}>{formatMinor(t.completedValueMinor, data.currency)}</td>
                     <td style={styles.td}>{t.failedCount}</td>
@@ -395,7 +398,7 @@ export const RecentTransactionsWidget: React.FC<{ actions?: React.ReactNode }> =
             <tbody>
               {rows.map((r) => (
                 <tr key={r.reference}>
-                  <td style={styles.td}>{TRANSACTION_NAMES[r.type] ?? r.type}</td>
+                  <td style={styles.td}>{TRANSACTION_NAMES[r.type] ?? plainWords(r.type)}</td>
                   <td style={styles.td}>{shortReference(r.reference)}</td>
                   <td style={styles.td}>{formatMinor(r.amountMinor, r.currency)}</td>
                   <td style={styles.td}>
@@ -497,10 +500,7 @@ export const ReconciliationStatusWidget: React.FC<{ actions?: React.ReactNode }>
             />
           </div>
           {data.trialBalance.dimensions.length === 0 && (
-            <p style={styles.note}>
-              No trial-balance dimensions were returned; the reported balance does not establish
-              account activity.
-            </p>
+            <p style={styles.note}>There are no account totals here yet.</p>
           )}
           {data.report.checks.length > 0 && (
             <ul style={styles.list}>
@@ -527,7 +527,7 @@ interface WorkforceOverviewResponse {
 export const WorkforceOverviewWidget: React.FC<{ actions?: React.ReactNode }> = ({ actions }) => {
   const { data, loading, error } = useWidgetData<WorkforceOverviewResponse>(async () => {
     const value: unknown = await ApiClient.get(`${DASH}/widgets/workforce-overview`);
-    if (!isWorkforceOverview(value)) throw new Error('Invalid workforce overview response.');
+    if (!isWorkforceOverview(value)) throw new Error('The staff figures could not be read.');
     return value as WorkforceOverviewResponse;
   }, []);
   return (
@@ -542,7 +542,7 @@ export const WorkforceOverviewWidget: React.FC<{ actions?: React.ReactNode }> = 
         <>
           <div style={styles.kpiRow}>
             <KpiTile label="Active Headcount" value={String(data.activeWorkforceHeadcount)} />
-            <KpiTile label="Active Sessions" value={String(data.activeSessionCount)} />
+            <KpiTile label="People signed in" value={String(data.activeSessionCount)} />
           </div>
           {data.roleDistribution?.length > 0 && (
             <ul style={styles.list}>
@@ -652,7 +652,7 @@ export const AuditTrailWidget: React.FC<{
       loading={loading}
       error={error}
       empty={!!data && data.length === 0}
-      emptyLabel="Measured zero — the audit read succeeded and returned no events for this principal."
+      emptyLabel="Nothing recorded for you yet."
       actions={
         <>
           {actions}
@@ -688,8 +688,8 @@ export const AuditTrailWidget: React.FC<{
               {data.map((row) => (
                 <tr key={row.id}>
                   <td style={styles.td}>{formatDate(row.occurredAt)}</td>
-                  <td style={styles.td}>{row.entityType}</td>
-                  <td style={styles.td}>{row.action}</td>
+                  <td style={styles.td}>{plainWords(row.entityType)}</td>
+                  <td style={styles.td}>{plainWords(row.action)}</td>
                   <td style={styles.td}>{row.actor}</td>
                   {onOpenRecord ? (
                     <td style={styles.td}>
@@ -847,28 +847,28 @@ export const IdentitySessionWidget: React.FC = () => {
       {principal ? (
         <ul style={styles.list} data-testid="identity-session-values">
           <li style={styles.listItem}>
-            Principal: <code style={styles.code}>{principal.principalId}</code>
+            Signed in as:{' '}
+            <code style={styles.code}>{<RecordNumber value={principal.principalId} />}</code>
           </li>
           <li style={styles.listItem}>
-            Type: <strong>{principal.type}</strong>
+            Type: <strong>{plainWords(principal.type)}</strong>
           </li>
           <li style={styles.listItem}>
             Audience: <strong>{principal.audience}</strong>
           </li>
           <li style={styles.listItem}>
-            Assurance level: <strong>{principal.assuranceLevel}</strong>
+            Assurance level: <strong>{plainWords(principal.assuranceLevel)}</strong>
           </li>
           {principal.readOnlyPrincipal ? (
             <li style={styles.listItem}>
               <span style={{ color: colors.warning }}>
-                Read-only principal — mutations are refused by the server regardless of this
-                dashboard&rsquo;s controls.
+                You can only look. Your role cannot change anything.
               </span>
             </li>
           ) : null}
         </ul>
       ) : (
-        <p style={styles.note}>No session is held by this tab.</p>
+        <p style={styles.note}>You are not signed in here.</p>
       )}
     </WidgetCard>
   );
@@ -893,7 +893,7 @@ export const EntitlementsWidget: React.FC = () => {
         <ul style={styles.list} data-testid="entitlements-roles">
           {roles.map((role) => (
             <li key={role} style={styles.listItem}>
-              {role}
+              {plainWords(role)}
             </li>
           ))}
         </ul>
@@ -906,7 +906,7 @@ export const EntitlementsWidget: React.FC = () => {
           <ul style={styles.list}>
             {scopes.map((scope) => (
               <li key={scope} style={styles.listItem}>
-                <code style={styles.code}>{scope}</code>
+                <code style={styles.code}>{plainWords(scope)}</code>
               </li>
             ))}
           </ul>

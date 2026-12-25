@@ -1,3 +1,5 @@
+import { plainWords } from '../utils/plain-words';
+import { RecordNumber } from './RecordNumber';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { feeRef, feeActionLabel } from './FeeTerms';
@@ -251,11 +253,8 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
       <p className="approvals-redesign__eyebrow">EVALUATE A REQUEST</p>
       <h2>Approval evaluation inbox</h2>
       <p className="approvals-redesign__intro">
-        Requests your session is authorized to see. Each entry shows the proposed change, the
-        records it affects, the authority a decision requires, what has already happened, and
-        whether the change has been applied. Approved is not applied: the owning workflow performs
-        the execution. An approved customer-institution enrolment change opens its owning workflow
-        directly — the approval id is carried for you.
+        Requests you can see. Each one shows what will change, who has to approve it and whether it
+        is already in use. Approving does not put a change into use.
       </p>
 
       <div style={styles.toolbar} role="group" aria-label="Approval status filter">
@@ -271,7 +270,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
           </button>
         ))}
         <button type="button" style={styles.refresh} onClick={() => void load()} disabled={loading}>
-          {loading ? 'Refreshing…' : 'Refresh from server'}
+          {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
 
@@ -283,14 +282,14 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
 
       {loading && records.length === 0 ? (
         <p data-testid="approval-inbox-loading" aria-live="polite" style={styles.muted}>
-          Loading approvals visible to this session…
+          Loading requests…
         </p>
       ) : null}
 
       {!loading && !error && visible.length === 0 ? (
         <p data-testid="approval-inbox-empty" style={styles.emptyBox}>
           {records.length === 0
-            ? 'No approvals are visible to this session. Requests appear here only when your approval scope, role and assurance level permit you to see them.'
+            ? 'Nothing here for your role.'
             : `No approvals in "${GROUP_LABEL[group]}". ${counts.all} approval${
                 counts.all === 1 ? '' : 's'
               } visible in total.`}
@@ -336,7 +335,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
               >
                 <div style={styles.cardHeader}>
                   <div>
-                    <p style={styles.actionType}>{record.actionType}</p>
+                    <p style={styles.actionType}>{plainWords(record.actionType)}</p>
                     <p style={styles.muted}>
                       <Id value={record.id} /> · requested by{' '}
                       <Id value={record.requesterPrincipalId} /> ·{' '}
@@ -360,7 +359,8 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                   <div>
                     <dt style={styles.dt}>Affected record</dt>
                     <dd style={styles.dd}>
-                      <code>{record.resourceType}</code> <Id value={record.resourceId} />
+                      <code>{plainWords(record.resourceType)}</code>{' '}
+                      <Id value={record.resourceId} />
                     </dd>
                   </div>
                   <div>
@@ -391,7 +391,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                     <div>
                       <dt style={styles.dt}>Institution</dt>
                       <dd style={styles.dd}>
-                        <code>{enrolmentHandoff.institutionId}</code>
+                        <code>{<RecordNumber value={enrolmentHandoff.institutionId} />}</code>
                       </dd>
                     </div>
                   ) : null}
@@ -413,7 +413,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                     onClick={() => onSelect(record)}
                   >
                     {evaluation.canDecide
-                      ? 'Load into checker decision'
+                      ? 'Decide on this'
                       : evaluation.blockedReason
                         ? 'Decision blocked'
                         : 'No decision possible'}
@@ -425,7 +425,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                       data-testid={`approval-open-enrolment-${record.id}`}
                       onClick={() => onOpenApprovedEnrolment?.(enrolmentHandoff)}
                     >
-                      Open approved enrolment
+                      Open the approved link
                     </button>
                   ) : null}
                 </div>
@@ -433,10 +433,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                   <p style={styles.muted}>{evaluation.blockedReason}</p>
                 ) : null}
                 {evaluation.canDecide && !canDecide ? (
-                  <p style={styles.muted}>
-                    This is a read-only or non-MFA session: you can evaluate the request but cannot
-                    submit a decision.
-                  </p>
+                  <p style={styles.muted}>You can read this, but your login cannot decide it.</p>
                 ) : null}
 
                 {expanded ? (
@@ -444,8 +441,8 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                     <h3 style={styles.detailTitle}>Proposed change</h3>
                     {describeProposedChange(record).length === 0 ? (
                       <p style={styles.muted}>
-                        This request carries no business payload. Confirm the affected record before
-                        deciding.
+                        This request does not say what it changes. Check the record before you
+                        decide.
                       </p>
                     ) : (
                       <dl style={styles.detailList}>
@@ -481,17 +478,17 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                         <dd style={styles.dd}>
                           {authority.functions.length
                             ? authority.functions.join(', ')
-                            : 'Role and scope rule only (no catalogue function)'}
+                            : 'Decided by role only'}
                         </dd>
                       </div>
                       <div style={styles.detailRow}>
                         <dt style={styles.dt}>Minimum assurance</dt>
-                        <dd style={styles.dd}>{authority.assurance}</dd>
+                        <dd style={styles.dd}>{plainWords(authority.assurance)}</dd>
                       </div>
                       <div style={styles.detailRow}>
-                        <dt style={styles.dt}>Approval scope</dt>
+                        <dt style={styles.dt}>Where it applies</dt>
                         <dd style={styles.dd}>
-                          <code>{authority.approvalScope}</code>
+                          <code>{plainWords(authority.approvalScope)}</code>
                         </dd>
                       </div>
                       <div style={styles.detailRow}>
@@ -515,8 +512,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                       ))}
                     </ol>
                     <p style={styles.muted}>
-                      The decision recorded here is authoritative; the applied state reflects the
-                      owning workflow&apos;s execution record.
+                      Your decision is final. The change still has to be put into use.
                     </p>
                   </div>
                 ) : null}
@@ -528,11 +524,10 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
 
       {loadedAt && !error ? (
         <p style={styles.muted} data-testid="approval-inbox-caption">
-          Showing {visible.length} of {total} approval{total === 1 ? '' : 's'} visible to this
-          session · read at {formatInstant(loadedAt.toISOString())}
+          Showing {visible.length} of {total} approval{total === 1 ? '' : 's'} you can see · loaded
+          at {formatInstant(loadedAt.toISOString())}
           {pollIntervalMs > 0 && !pollFailed ? ' · re-checked automatically' : ''}
-          {pollFailed ? ' · latest automatic re-check failed, counts may be stale' : ''} ·
-          server-scoped by approval scope, role and assurance.
+          {pollFailed ? ' · latest automatic re-check failed, counts may be stale' : ''} .
         </p>
       ) : null}
     </section>

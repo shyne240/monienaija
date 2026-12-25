@@ -128,7 +128,7 @@ export const AUTHORING_CONTRACTS: Readonly<Record<AuthoringDomain, AuthoringCont
     createPathTemplate: '/internal/limit-profiles/{limitProfileCode}/rules',
     modifyPathTemplate: '/internal/limit-rules/{id}',
     reasonRequired: true,
-    note: 'Governed by LIMIT_RULE_CREATE / LIMIT_RULE_UPDATE. A new rule belongs to an existing limit profile; the Studio does not create or edit profiles.',
+    note: 'This adds a limit to a set of limits you already have.',
   },
   products: {
     domain: 'products',
@@ -142,7 +142,7 @@ export const AUTHORING_CONTRACTS: Readonly<Record<AuthoringDomain, AuthoringCont
     createPathTemplate: '/internal/products',
     modifyPathTemplate: '/internal/products/{id}',
     reasonRequired: true,
-    note: 'Product catalogue changes are governed by PRODUCT_MODIFY. Create and modify requests require independent approval before execution; no catalogue change is applied directly by this proposal.',
+    note: 'This needs approval. Nothing changes until then.',
   },
 };
 
@@ -270,7 +270,7 @@ const reasonField: AuthoringFieldSpec = {
   label: 'Reason for this change',
   type: 'textarea',
   required: true,
-  hint: 'Bound to the approval fingerprint. The checker sees this text; 1–500 characters.',
+  hint: 'The approver sees this. Up to 500 letters.',
 };
 
 const effectiveFields: AuthoringFieldSpec[] = [
@@ -343,7 +343,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       key: 'vatBps',
       label: 'VAT (basis points)',
       type: 'number',
-      hint: 'Stored as configuration only. No VAT is posted while commercial accounting is disabled.',
+      hint: 'Saved only. VAT is not being recorded at the moment.',
     },
     {
       key: 'customerClassCode',
@@ -351,19 +351,19 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       label: 'Customer class code (targeting)',
       type: 'text',
       pattern: '[A-Za-z0-9_]{3,80}',
-      hint: 'Optional. Scopes the rule to one customer class, e.g. PREMIUM. Leave blank for an untargeted rule. Create-time only — a superseding rule is authored to change it.',
+      hint: 'Optional. Leave it empty to use it for everyone. It cannot be changed later.',
     },
     {
       key: 'agentClassId',
-      label: 'Agent class UUID (targeting)',
+      label: 'Agent class',
       type: 'text',
-      hint: 'Optional. Scopes the rule to one agent class. Create-time only.',
+      hint: 'Optional. Only for one agent class. It cannot be changed later.',
     },
     {
       key: 'institutionId',
-      label: 'Institution UUID (targeting)',
+      label: 'Institution',
       type: 'text',
-      hint: 'Optional. Scopes the rule to one institution. Create-time only.',
+      hint: 'Optional. Only for one institution. It cannot be changed later.',
     },
     ...effectiveFields,
     { key: 'isActive', label: 'Active', type: 'boolean' },
@@ -429,12 +429,12 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'agentClassId',
-      label: 'Agent class UUID',
+      label: 'Agent class',
       type: 'text',
-      hint: 'Targeting only. A missing target means the rule is not class-scoped.',
+      hint: 'If it is empty, it applies to every class.',
     },
-    { key: 'agentId', label: 'Agent UUID', type: 'text' },
-    { key: 'aggregatorId', label: 'Aggregator UUID', type: 'text' },
+    { key: 'agentId', label: 'Agent', type: 'text' },
+    { key: 'aggregatorId', label: 'Group head', type: 'text' },
     ...effectiveFields,
     { key: 'isActive', label: 'Active', type: 'boolean' },
     reasonField,
@@ -521,9 +521,9 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       options: REWARD_KYC_LEVELS,
     },
     { key: 'campaignCode', uppercase: true, label: 'Campaign code', type: 'text' },
-    { key: 'customerId', label: 'Customer UUID', type: 'text' },
-    { key: 'agentClassId', label: 'Agent class UUID', type: 'text' },
-    { key: 'agentId', label: 'Agent UUID', type: 'text' },
+    { key: 'customerId', label: 'Customer', type: 'text' },
+    { key: 'agentClassId', label: 'Agent class', type: 'text' },
+    { key: 'agentId', label: 'Agent', type: 'text' },
     ...effectiveFields,
     { key: 'isActive', label: 'Active', type: 'boolean' },
     reasonField,
@@ -615,14 +615,14 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     },
     {
       key: 'productScope',
-      label: 'Product scope',
+      label: 'Service',
       type: 'select',
       required: true,
       options: PRODUCT_SCOPES,
     },
     {
       key: 'status',
-      label: 'Lifecycle status',
+      label: 'Account status',
       type: 'select',
       required: true,
       options: PRODUCT_STATUSES,
@@ -630,7 +630,7 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     { key: 'enabled', label: 'Enabled', type: 'boolean' },
     {
       key: 'configurationStatus',
-      label: 'Configuration status',
+      label: 'Is it set up',
       type: 'select',
       required: true,
       options: PRODUCT_CONFIG_STATUSES,
@@ -725,8 +725,7 @@ export function authoringActions(input: {
         label: 'Authoring unavailable',
         phase: 'request',
         entitled: false,
-        unavailableReason:
-          'This session is an explicitly read-only principal. The backend refuses every governed write for it.',
+        unavailableReason: 'Your role can only look here.',
       },
     ];
   }
@@ -743,7 +742,7 @@ export function authoringActions(input: {
       entitled,
       unavailableReason: entitled
         ? null
-        : `This session does not hold ${requestFunction}. A FINANCE_PREPARER initiates governed commercial changes.`,
+        : `Your role cannot do this. Tick the box for it on the role, under Staff, then Staff roles.`,
     },
   ];
 }
@@ -854,7 +853,7 @@ export function validateLimitAuthoringValues(
     } else if (!(LIMIT_DIMENSIONS as readonly string[]).includes(rawDimension)) {
       errors.dimension = `Dimension must be one of: ${LIMIT_DIMENSIONS.join(', ')}.`;
     } else if (isUnlimited && rawDimension === 'MIN_AMOUNT_PER_TX') {
-      errors.dimension = 'MIN_AMOUNT_PER_TX cannot be unlimited.';
+      errors.dimension = 'The smallest transfer cannot be “no limit”.';
     } else {
       validDimension = rawDimension;
     }
@@ -963,7 +962,7 @@ export function validateLimitAuthoringValues(
 
   const reason = trimmed(values.reason);
   if (!reason || reason.length > 500) {
-    errors.reason = 'A reason of 1–500 characters is required for a governed change.';
+    errors.reason = 'Say why, in up to 500 letters.';
   }
 
   return errors;
@@ -1026,21 +1025,21 @@ export function validateProductAuthoringValues(
       errors.currency = 'Currency must be a 3-letter ISO code.';
     }
 
-    checkEnum('productScope', values.productScope, PRODUCT_SCOPES, 'Product scope', true);
+    checkEnum('productScope', values.productScope, PRODUCT_SCOPES, 'Service', true);
   }
 
-  checkEnum('status', values.status, PRODUCT_STATUSES, 'Lifecycle status', mode === 'create');
+  checkEnum('status', values.status, PRODUCT_STATUSES, 'Account status', mode === 'create');
   checkEnum(
     'configurationStatus',
     values.configurationStatus,
     PRODUCT_CONFIG_STATUSES,
-    'Configuration status',
+    'Is it set up',
     mode === 'create',
   );
 
   const reason = trimmed(values.reason);
   if (!reason || reason.length > 500) {
-    errors.reason = 'A reason of 1–500 characters is required for a governed change.';
+    errors.reason = 'Say why, in up to 500 letters.';
   }
 
   return errors;
@@ -1068,8 +1067,7 @@ function buildAuthoringPayloadForMode(
   }
 
   const reason = trimmed(values.reason);
-  if (!reason || reason.length > 500)
-    throw new Error('A reason of 1–500 characters is required for a governed change.');
+  if (!reason || reason.length > 500) throw new Error('Say why, in up to 500 letters.');
 
   const base: Record<string, unknown> = { reason };
   const put = (key: string, value: unknown) => {
@@ -1227,10 +1225,7 @@ export function authoringPath(
       : typeof record?.code === 'string'
         ? record.code
         : null;
-  if (!id)
-    throw new Error(
-      'This record has no readable identifier, so a governed change cannot be bound to it.',
-    );
+  if (!id) throw new Error('This one cannot be changed because it could not be read.');
   return template.replace('{id}', encodeURIComponent(id));
 }
 
@@ -1273,28 +1268,25 @@ export function explainChangeState(input: {
     return {
       state: 'PROPOSED',
       headline: 'Proposed',
-      detail:
-        'Waiting for an independent FINANCE_CONTROLLER decision. Nothing is persisted as configuration and this rule does not govern any operation yet.',
+      detail: 'Waiting for a finance controller. Nothing has changed yet.',
     };
   if (status === 'REJECTED')
     return {
       state: 'REJECTED',
       headline: 'Rejected',
-      detail: 'The checker rejected the proposal. No configuration was written.',
+      detail: 'It was refused. Nothing changed.',
     };
   if (status === 'EXPIRED')
     return {
       state: 'EXPIRED',
       headline: 'Approval expired',
-      detail:
-        'The approval window closed before execution. The proposal can no longer be executed; a new request is required.',
+      detail: 'It expired before it was put into use. Send a new request.',
     };
   if (status === 'APPROVED')
     return {
       state: 'APPROVED_NOT_APPLIED',
       headline: 'Approved, not applied',
-      detail:
-        'Approved by the checker but not yet executed. Approval alone never mutates configuration; an authorized executor must consume it.',
+      detail: 'Approved, but not in use yet. Someone has to put it into use.',
     };
 
   if (from !== null && from > now)
@@ -1320,8 +1312,7 @@ export function explainChangeState(input: {
   return {
     state: status === 'CONSUMED' ? 'CONSUMED_APPLIED' : 'EFFECTIVE',
     headline: 'Effective',
-    detail:
-      'Approved, applied and inside its effective window with the active flag on. This is the configuration an operation would be governed by.',
+    detail: 'Approved and in use.',
   };
 }
 
@@ -1385,6 +1376,6 @@ export function historyQuery(actionType: string, resourceId: string): string {
 export function historyActionFor(domain: AuthoringDomain, mode: 'create' | 'modify'): string {
   const contract = AUTHORING_CONTRACTS[domain];
   const action = mode === 'create' ? contract.actions.create : contract.actions.modify;
-  if (!action) throw new Error(`No governed ${mode} action is registered for ${domain}.`);
+  if (!action) throw new Error(`${mode} is not available for ${domain}.`);
   return action;
 }

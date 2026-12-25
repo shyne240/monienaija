@@ -1,3 +1,5 @@
+import { shortReference } from '../../utils/short-reference';
+import { RecordNumber } from '../../components/RecordNumber';
 import React, { useEffect, useRef, useState } from 'react';
 import { plainWords } from '../../utils/plain-words';
 import { Button, PageHeader, ScrollRegion } from '../../design-system/primitives';
@@ -312,7 +314,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         !Number.isSafeInteger(count) ||
         count < rows.length
       )
-        throw new Error('Ticket search returned an invalid response.');
+        throw new Error('The search could not be read.');
       if (requestId !== listRequestId.current) return;
       setTickets(rows);
       setTotal(count);
@@ -382,9 +384,11 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         (created.customerId ?? null) !== (payload.targetCustomerId ?? null) ||
         (created.agentId ?? null) !== (payload.targetAgentId ?? null)
       ) {
-        throw new Error('Ticket creation receipt was invalid.');
+        throw new Error('We could not confirm the new case.');
       }
-      setCreateTicketMsg(`Created support ticket ${created.reference || created.id}.`);
+      setCreateTicketMsg(
+        `Created support ticket ${created.reference || shortReference(created.id)}.`,
+      );
       setNewSubject('');
       setNewDescription('');
       setAgentTarget(contextualTarget(initialAgentId));
@@ -427,7 +431,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             typeof row.createdAt === 'string',
         )
       )
-        throw new Error('Ticket messages returned an invalid response.');
+        throw new Error('The messages could not be read.');
       if (current()) {
         setMessages(response);
         return true;
@@ -472,7 +476,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     try {
       const detail = await ApiClient.get<Ticket>(`/internal/support/tickets/${ticket.id}`);
       if (!validTicket(detail) || detail.id !== ticket.id)
-        throw new Error('Ticket detail returned an invalid response.');
+        throw new Error('The case could not be read.');
       if (requestId !== detailRequestId.current) return;
       activeTicketId.current = detail.id;
       setSelected(detail);
@@ -607,11 +611,11 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         updated.status !== newStatus ||
         updated.version! <= ticket.version!
       )
-        throw new Error('Status receipt did not match the requested update');
+        throw new Error('We could not confirm the new status');
       if (!current()) return;
       setSelected(updated);
       setReceipt({
-        title: `Status → ${newStatus}`,
+        title: `Status → ${plainWords(newStatus)}`,
         description:
           newStatus === 'RESOLVED'
             ? 'The ticket is now resolved. No message was sent by this action and no resolution reason was recorded.'
@@ -642,7 +646,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       const response: any = await ApiClient.get('/internal/support/assignable-staff?limit=50');
       const rows = Array.isArray(response) ? response : (response?.data ?? []);
       if (requestId !== staffRequestId.current) return;
-      if (!Array.isArray(rows)) throw new Error('Staff picker returned an invalid response.');
+      if (!Array.isArray(rows)) throw new Error('The staff list could not be read.');
       setAssignableStaff(
         rows.filter(
           (row: any) =>
@@ -675,7 +679,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       return;
     const assignedTo = assignedToInput.trim();
     if (!assignedTo) {
-      setDetailErr('Choose an eligible operator before assigning.');
+      setDetailErr('Choose a staff member first.');
       return;
     }
     await runMutation(async (ticket, current) => {
@@ -692,7 +696,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         updated.version! < ticket.version! ||
         (updated.version === ticket.version && ticket.assignedTo !== assignedTo)
       )
-        throw new Error('Assignment receipt did not match the requested update');
+        throw new Error('We could not confirm who it was given to');
       if (!current()) return;
       setSelected(updated);
       setAssignedToInput(updated.assignedTo ?? '');
@@ -797,26 +801,26 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         receipt.authorId !== principal?.principalId ||
         receipt.authorType !== principal?.type
       )
-        throw new Error('Message receipt did not match the submitted message');
+        throw new Error('We could not confirm the message was sent');
       if (!current()) return;
       setMessageAttempt(null);
       setMsgBody('');
       setReceipt({
         title: isInternal ? 'Internal note added.' : `${recipientVisibleLabel} message added.`,
         description: isInternal
-          ? `Visible to operators only — it was not sent to the ${recipientKind} and did not change the ticket status.`
-          : `The ${recipientKind} can now read this message in the ticket history. The ticket status was not changed by sending it.`,
+          ? `Only staff can see this. It was not sent to the ${plainWords(recipientKind)}.`
+          : `The ${plainWords(recipientKind)} can now read this message in the ticket history. The ticket status was not changed by sending it.`,
         facts: [
           { label: 'Ticket', value: ticket.reference || ticket.id },
           { label: 'Message', value: receipt.id },
           {
             label: 'Visibility',
-            value: isInternal ? 'Internal operator note' : recipientVisibleLabel,
+            value: isInternal ? 'Staff note' : recipientVisibleLabel,
           },
           {
             label: 'Recipient',
             value: isInternal
-              ? 'Operators only'
+              ? 'Staff only'
               : recipientId
                 ? `${recipientLabel} ${recipientId}`
                 : recipientLabel,
@@ -949,19 +953,19 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   onChange={(e) => setNewCategory(e.target.value)}
                   style={statusSelect}
                 >
-                  <option value="FUNDING">FUNDING</option>
-                  <option value="TRANSFER">TRANSFER</option>
-                  <option value="WALLET">WALLET</option>
-                  <option value="CASH_IN">CASH_IN</option>
-                  <option value="CASH_OUT">CASH_OUT</option>
-                  <option value="CASH_TO_CASH">CASH_TO_CASH</option>
-                  <option value="PROFILE">PROFILE</option>
+                  <option value="FUNDING">Adding money</option>
+                  <option value="TRANSFER">Transfer</option>
+                  <option value="WALLET">Wallet</option>
+                  <option value="CASH_IN">Cash in</option>
+                  <option value="CASH_OUT">Cash out</option>
+                  <option value="CASH_TO_CASH">Cash to Cash</option>
+                  <option value="PROFILE">Profile</option>
                   <option value="PIN">PIN</option>
-                  <option value="AUTHENTICATION">AUTHENTICATION</option>
-                  <option value="AGENT_FUNDING">AGENT_FUNDING</option>
-                  <option value="OUTLET">OUTLET</option>
-                  <option value="TERMINAL">TERMINAL</option>
-                  <option value="OTHER">OTHER</option>
+                  <option value="AUTHENTICATION">Sign-in</option>
+                  <option value="AGENT_FUNDING">Agent money</option>
+                  <option value="OUTLET">Outlet</option>
+                  <option value="TERMINAL">Terminal</option>
+                  <option value="OTHER">Other</option>
                 </select>
               </label>
               <label style={fieldLabel}>
@@ -972,10 +976,10 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   onChange={(e) => setNewPriority(e.target.value)}
                   style={statusSelect}
                 >
-                  <option value="CRITICAL">CRITICAL</option>
-                  <option value="HIGH">HIGH</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="LOW">LOW</option>
+                  <option value="CRITICAL">Critical</option>
+                  <option value="HIGH">High</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="LOW">Low</option>
                 </select>
               </label>
             </div>
@@ -1134,10 +1138,10 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 }}
               >
                 <option value="">All priorities</option>
-                <option value="CRITICAL">CRITICAL</option>
-                <option value="HIGH">HIGH</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="LOW">LOW</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
               </select>
             </label>
             <label>
@@ -1152,19 +1156,19 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 }}
               >
                 <option value="">All categories</option>
-                <option value="FUNDING">FUNDING</option>
-                <option value="TRANSFER">TRANSFER</option>
-                <option value="WALLET">WALLET</option>
-                <option value="CASH_IN">CASH_IN</option>
-                <option value="CASH_OUT">CASH_OUT</option>
-                <option value="CASH_TO_CASH">CASH_TO_CASH</option>
-                <option value="PROFILE">PROFILE</option>
+                <option value="FUNDING">Adding money</option>
+                <option value="TRANSFER">Transfer</option>
+                <option value="WALLET">Wallet</option>
+                <option value="CASH_IN">Cash in</option>
+                <option value="CASH_OUT">Cash out</option>
+                <option value="CASH_TO_CASH">Cash to Cash</option>
+                <option value="PROFILE">Profile</option>
                 <option value="PIN">PIN</option>
-                <option value="AUTHENTICATION">AUTHENTICATION</option>
-                <option value="AGENT_FUNDING">AGENT_FUNDING</option>
-                <option value="OUTLET">OUTLET</option>
-                <option value="TERMINAL">TERMINAL</option>
-                <option value="OTHER">OTHER</option>
+                <option value="AUTHENTICATION">Sign-in</option>
+                <option value="AGENT_FUNDING">Agent money</option>
+                <option value="OUTLET">Outlet</option>
+                <option value="TERMINAL">Terminal</option>
+                <option value="OTHER">Other</option>
               </select>
             </label>
             <label>
@@ -1516,7 +1520,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               <label style={fieldLabel}>
                 Assign to
                 <select
-                  aria-label="Assign to operator"
+                  aria-label="Give to a staff member"
                   disabled={
                     !canChange ||
                     saving ||
@@ -1663,7 +1667,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 </p>
                 <p>
                   {statusReview === 'CLOSED' ? 'Nobody can send messages on a closed case. ' : ''}
-                  The {recipientKind} is not sent a message, so reply first if they need an answer.
+                  The {plainWords(recipientKind)} is not sent a message, so reply first if they need
+                  an answer.
                 </p>
                 <button
                   type="button"
@@ -1718,7 +1723,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                         </strong>{' '}
                         · {message.createdAt ? lagosDateTime(message.createdAt) : '—'}
                         <span style={messageVisibility(message.isInternal)}>
-                          {message.isInternal ? 'Staff only' : `Sent to ${recipientKind}`}
+                          {message.isInternal
+                            ? 'Staff only'
+                            : `Sent to ${plainWords(recipientKind)}`}
                         </span>
                       </div>
                       <p style={messageBody}>{message.body}</p>
@@ -1732,7 +1739,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               <div data-testid="support-message-uncertain">
                 <UncertainWriteState
                   requestReference={messageAttempt.key}
-                  attemptedAction={`${messageAttempt.isInternal ? 'Internal note' : `${recipientVisibleLabel} message`} on ticket ${selected.reference || selected.id}`}
+                  attemptedAction={`${messageAttempt.isInternal ? 'Internal note' : `${recipientVisibleLabel} message`} on ticket ${selected.reference || shortReference(selected.id)}`}
                   onReconcile={
                     detailLoading || messagesLoading || pendingExit
                       ? undefined
@@ -1788,7 +1795,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               onSubmit={addMessage}
               style={formRow}
               aria-label={
-                isInternalNote ? 'Add internal note' : `Add ${recipientKind}-visible message`
+                isInternalNote
+                  ? 'Add internal note'
+                  : `Add ${plainWords(recipientKind)}-visible message`
               }
             >
               <input
@@ -1808,7 +1817,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 placeholder={
                   isInternalNote
                     ? 'Write a note for staff'
-                    : `Write a reply to the ${recipientKind}`
+                    : `Write a reply to the ${plainWords(recipientKind)}`
                 }
                 style={input}
               />
@@ -1833,7 +1842,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                     Boolean(messageReview) ||
                     Boolean(statusReview)
                   }
-                  aria-label="Internal operator note"
+                  aria-label="Staff note"
                   checked={isInternalNote}
                   onChange={(event) => setIsInternalNote(event.target.checked)}
                 />
@@ -1841,8 +1850,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               </label>
               <p className="mn-cfg__note" role="note" style={{ flexBasis: '100%' }}>
                 {isInternalNote
-                  ? `Only staff will see this. The ${recipientKind} will not.`
-                  : `The ${recipientKind} will read this in the app.`}
+                  ? `Only staff will see this. The ${plainWords(recipientKind)} will not.`
+                  : `The ${plainWords(recipientKind)} will read this in the app.`}
               </p>
               <button
                 type="submit"
@@ -1878,8 +1887,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 <p>
                   {messageReview.isInternal ? (
                     <>
-                      Internal note on ticket {selected.reference || selected.id} — visible to
-                      operators only, never sent to the {recipientKind}.
+                      Internal note on ticket{' '}
+                      {selected.reference || <RecordNumber value={selected.id} />} — only staff see
+                      it, never the {plainWords(recipientKind)}.
                     </>
                   ) : (
                     <>
@@ -1887,11 +1897,11 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                       {recipientId ? (
                         <>
                           {' '}
-                          <code>{recipientId}</code>
+                          <code>{<RecordNumber value={recipientId} />}</code>
                         </>
                       ) : null}{' '}
-                      on ticket {selected.reference || selected.id} — the {recipientKind} will be
-                      able to read it.
+                      on ticket {selected.reference || <RecordNumber value={selected.id} />} — the{' '}
+                      {plainWords(recipientKind)} will be able to read it.
                     </>
                   )}{' '}
                   Nothing has been sent yet.

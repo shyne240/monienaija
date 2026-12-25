@@ -1,3 +1,6 @@
+import { shortReference } from '../../utils/short-reference';
+import { plainWords } from '../../utils/plain-words';
+import { RecordNumber } from '../../components/RecordNumber';
 import { CommissionBoundary, commissionAmount } from '../../components/CommissionTerms';
 import React, { useRef, useState } from 'react';
 
@@ -66,7 +69,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
           : undefined;
       setError(
         status === 403
-          ? 'The API denied this preview for your session (limit.view is required).'
+          ? 'Your role cannot see this.'
           : err instanceof Error
             ? err.message
             : 'The preview could not be evaluated.',
@@ -83,26 +86,25 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
     <section className="commercial-preview" aria-labelledby="commercial-preview-heading">
       <div className="commercial-registry__heading">
         <div>
-          <p className="commercial-kicker">EFFECTIVE CONFIGURATION · ADVISORY</p>
+          <p className="commercial-kicker">WHICH RULES APPLY</p>
           <h2 id="commercial-preview-heading">What would govern this operation?</h2>
           <p>
-            The backend resolvers explain which approved configuration applies, and why. This is an
-            explanation, not an admission decision: nothing is reserved, charged, accrued or
-            credited.
+            See which fee, limit, commission and reward would apply, and why. Nothing is charged or
+            moved.
           </p>
         </div>
       </div>
 
       {!canPreview ? (
         <div className="commercial-state commercial-state--error" role="alert">
-          This preview requires the <code>limit.view</code> function. The API applies the same rule;
+          This preview requires the <code>see limits</code> function. The API applies the same rule;
           this message only explains why the control is not offered.
         </div>
       ) : (
         <>
           <form
             className="commercial-filters"
-            aria-label="Effective configuration preview inputs"
+            aria-label="Choose who and what"
             onSubmit={(event) => {
               event.preventDefault();
               void run();
@@ -129,29 +131,29 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                 />
               </label>
               <label className="commercial-filter-field">
-                Principal type
+                For
                 <select
-                  aria-label="Preview principal type"
+                  aria-label="For"
                   value={call.principalType}
                   onChange={(event) =>
                     set('principalType', event.target.value as PreviewCall['principalType'])
                   }
                 >
-                  <option value="CUSTOMER">CUSTOMER</option>
-                  <option value="AGENT">AGENT</option>
+                  <option value="CUSTOMER">Customer</option>
+                  <option value="AGENT">Agent</option>
                 </select>
               </label>
               <label className="commercial-filter-field">
-                Principal UUID
+                Which one
                 <input
-                  aria-label="Preview principal id"
+                  aria-label="Which one"
                   value={call.principalId ?? ''}
                   onChange={(event) => set('principalId', event.target.value)}
                   placeholder="Needed for limits"
                 />
               </label>
               <label className="commercial-filter-field">
-                Institution UUID
+                Institution
                 <input
                   aria-label="Preview institution id"
                   value={call.institutionId ?? ''}
@@ -160,7 +162,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                 />
               </label>
               <label className="commercial-filter-field">
-                Agent class UUID
+                Agent class
                 <input
                   aria-label="Preview agent class id"
                   value={call.agentClassId ?? ''}
@@ -183,7 +185,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                   aria-label="Preview channel"
                   value={call.channel ?? ''}
                   onChange={(event) => set('channel', event.target.value)}
-                  placeholder="Optional, matches channel-scoped rules"
+                  placeholder="Optional"
                 />
               </label>
               <label className="commercial-filter-field">
@@ -195,8 +197,8 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                     set('direction', event.target.value as PreviewCall['direction'])
                   }
                 >
-                  <option value="OUTGOING">OUTGOING</option>
-                  <option value="INCOMING">INCOMING</option>
+                  <option value="OUTGOING">Sending</option>
+                  <option value="INCOMING">Receiving</option>
                 </select>
               </label>
               <label className="commercial-filter-field">
@@ -211,14 +213,11 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
               </label>
               <div className="commercial-filter-actions">
                 <Button type="submit" size="sm" disabled={loading}>
-                  {loading ? 'Evaluating…' : 'Evaluate configuration'}
+                  {loading ? 'Evaluating…' : 'Check'}
                 </Button>
               </div>
             </div>
-            <p>
-              Everything is evaluated by the backend at the instant it receives the request. An
-              unevaluated field is reported as missing, never defaulted.
-            </p>
+            <p>If something is missing, we say so. We do not guess.</p>
           </form>
 
           {error && (
@@ -234,15 +233,12 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                 <span>{result.disclaimer}</span>
                 <span>
                   Evaluated <time dateTime={result.request.evaluatedAt}>{result.previewedAt}</time>{' '}
-                  for {result.request.productCode} · {result.request.currency} ·{' '}
+                  for {plainWords(result.request.productCode)} · {result.request.currency} ·{' '}
                   {result.request.direction.toLowerCase()}{' '}
-                  {result.request.principalType.toLowerCase()} · authoritative:{' '}
+                  {result.request.principalType.toLowerCase()} · from:{' '}
                   {result.authoritative.replace('_', ' ').toLowerCase()}
                 </span>
-                <span>
-                  Every value below is the backend resolver&apos;s answer. The Studio performs no
-                  precedence, eligibility or amount arithmetic of its own.
-                </span>
+                <span>This is what the system would really use.</span>
               </div>
 
               <div className="commercial-preview__summary" role="status">
@@ -252,7 +248,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
               </div>
 
               {result.explanation.length > 0 && (
-                <ul className="commercial-preview__explanation" aria-label="Configuration findings">
+                <ul className="commercial-preview__explanation" aria-label="What we found">
                   {result.explanation.map((item, index) => (
                     <li
                       key={`${item.code}-${index}`}
@@ -268,16 +264,16 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                         }
                         shape={item.severity === 'BLOCKER' ? 'square' : 'dot'}
                       >
-                        {item.severity}
+                        {plainWords(item.severity)}
                       </StatusBadge>{' '}
-                      <strong>{item.code}</strong>
+                      <strong>{plainWords(item.code)}</strong>
                       <p>{item.message}</p>
                     </li>
                   ))}
                 </ul>
               )}
 
-              <Section title="Product and scope" status={result.product ? 'RESOLVED' : 'MISSING'}>
+              <Section title="Service" status={result.product ? 'RESOLVED' : 'MISSING'}>
                 <dl className="commercial-preview__kv">
                   <div>
                     <dt>Product</dt>
@@ -289,15 +285,15 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                   </div>
                   <div>
                     <dt>Product status</dt>
-                    <dd>{result.product?.status ?? '—'}</dd>
+                    <dd>{plainWords(result.product?.status) ?? '—'}</dd>
                   </div>
                   <div>
                     <dt>Product enabled</dt>
                     <dd>{result.product ? (result.product.enabled ? 'Yes' : 'No') : '—'}</dd>
                   </div>
                   <div>
-                    <dt>Configuration status</dt>
-                    <dd>{result.product?.configurationStatus ?? '—'}</dd>
+                    <dt>Is it set up</dt>
+                    <dd>{plainWords(result.product?.configurationStatus) ?? '—'}</dd>
                   </div>
                   <div>
                     <dt>Institution</dt>
@@ -321,7 +317,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                 <dl className="commercial-preview__kv">
                   <div>
                     <dt>KYC level</dt>
-                    <dd>{result.kycRestriction.kycLevel ?? 'Not derived'}</dd>
+                    <dd>{plainWords(result.kycRestriction.kycLevel) ?? 'Not derived'}</dd>
                   </div>
                   <div>
                     <dt>Tier enforcement</dt>
@@ -337,7 +333,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                   </div>
                   <div>
                     <dt>Tier profile</dt>
-                    <dd>{result.kycRestriction.tierMapping?.profileCode ?? '—'}</dd>
+                    <dd>{plainWords(result.kycRestriction.tierMapping?.profileCode) ?? '—'}</dd>
                   </div>
                 </dl>
                 {result.kycRestriction.note && <p>{result.kycRestriction.note}</p>}
@@ -345,16 +341,13 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
 
               <Section title="Effective limit profile" status={result.limits.status}>
                 <p className="commercial-preview__boundary-note">
-                  Missing limit configuration is not an unlimited allowance. Only explicitly
-                  resolved rules govern the operation.
+                  A missing limit does not mean no limit.
                 </p>
                 {/* A withheld (RESTRICTED) projection carries no body at all: the status is
                     checked before the decision, the profiles or the rules are read. */}
                 {result.limits.status === 'RESTRICTED' ? (
                   <p className="commercial-preview__boundary-note">
-                    This section was not evaluated for this session: reading effective limit
-                    configuration requires a function this session does not hold. Nothing about the
-                    configuration was disclosed, and no admission decision was reached.
+                    Your role cannot see limits, so this part was not checked.
                   </p>
                 ) : (
                   <>
@@ -362,11 +355,14 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                     <dl className="commercial-preview__kv">
                       <div>
                         <dt>Assignment profile</dt>
-                        <dd>{result.limits.assignment?.limitProfileCode ?? 'None resolved'}</dd>
+                        <dd>
+                          {plainWords(result.limits.assignment?.limitProfileCode) ??
+                            'None resolved'}
+                        </dd>
                       </div>
                       <div>
                         <dt>Assignment subject</dt>
-                        <dd>{result.limits.assignment?.subjectType ?? '—'}</dd>
+                        <dd>{plainWords(result.limits.assignment?.subjectType) ?? '—'}</dd>
                       </div>
                       <div>
                         <dt>Assignment precedence</dt>
@@ -378,7 +374,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                       </div>
                       <div>
                         <dt>Tier profile</dt>
-                        <dd>{result.limits.tierProfileCode ?? 'Not applied'}</dd>
+                        <dd>{plainWords(result.limits.tierProfileCode) ?? 'Not applied'}</dd>
                       </div>
                       <div>
                         <dt>Evaluated dimensions</dt>
@@ -404,7 +400,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                           {result.limits.rules.map((rule) => (
                             <tr key={rule.ruleId}>
                               <td>{rule.dimension}</td>
-                              <td>{rule.profileCode}</td>
+                              <td>{plainWords(rule.profileCode)}</td>
                               <td>{rule.source}</td>
                               <td>{rule.priority}</td>
                               <td>
@@ -427,7 +423,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                 <dl className="commercial-preview__kv">
                   <div>
                     <dt>Rule</dt>
-                    <dd>{result.fee.rule?.ruleId ?? 'No applicable rule'}</dd>
+                    <dd>{shortReference(result.fee.rule?.ruleId) || 'No applicable rule'}</dd>
                   </div>
                   <div>
                     <dt>Version</dt>
@@ -504,10 +500,10 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                   <ul>
                     {result.commission.allocations.map((allocation) => (
                       <li key={`${allocation.ruleId}-${allocation.recipientType}`}>
-                        Estimated allocation · {allocation.recipientType}:{' '}
+                        Estimated allocation · {plainWords(allocation.recipientType)}:{' '}
                         {commissionAmount(allocation.amountMinor, allocation.currency)} · rule{' '}
-                        <code>{allocation.ruleId}</code> · priority {allocation.priority} ·{' '}
-                        {allocation.effectiveFrom}
+                        <code>{<RecordNumber value={allocation.ruleId} />}</code> · priority{' '}
+                        {allocation.priority} · {allocation.effectiveFrom}
                         {allocation.effectiveTo ? ` → ${allocation.effectiveTo}` : ' (open-ended)'}
                       </li>
                     ))}
@@ -534,9 +530,10 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                   <ul>
                     {result.reward.grants.map((grant) => (
                       <li key={`${grant.ruleId}-${grant.beneficiaryType}`}>
-                        {grant.beneficiaryType} {grant.rewardType}: {grant.amountMinor} minor · rule{' '}
-                        <code>{grant.ruleId}</code> · priority {grant.priority} ·{' '}
-                        {grant.effectiveFrom}
+                        {plainWords(grant.beneficiaryType)} {plainWords(grant.rewardType)}:{' '}
+                        {grant.amountMinor} minor · rule{' '}
+                        <code>{<RecordNumber value={grant.ruleId} />}</code> · priority{' '}
+                        {grant.priority} · {grant.effectiveFrom}
                         {grant.effectiveTo ? ` → ${grant.effectiveTo}` : ' (open-ended)'}
                       </li>
                     ))}
@@ -588,7 +585,7 @@ const LimitDecision: React.FC<{ decision: PreviewLimitDecision }> = ({ decision 
   return (
     <div className="commercial-preview__decision" role="status">
       <header>
-        <h4>Admission decision for this amount</h4>
+        <h4>Would this amount be allowed</h4>
         <StatusBadge tone={tone} shape="hollow">
           {heading[decision.outcome]}
         </StatusBadge>
@@ -597,7 +594,7 @@ const LimitDecision: React.FC<{ decision: PreviewLimitDecision }> = ({ decision 
         <dl className="commercial-preview__kv">
           <div>
             <dt>Engine code</dt>
-            <dd>{decision.code}</dd>
+            <dd>{plainWords(decision.code)}</dd>
           </div>
           <div>
             <dt>Dimension</dt>
@@ -639,7 +636,7 @@ const LimitDecision: React.FC<{ decision: PreviewLimitDecision }> = ({ decision 
           <dl className="commercial-preview__kv">
             <div>
               <dt>Engine code</dt>
-              <dd>{decision.code}</dd>
+              <dd>{plainWords(decision.code)}</dd>
             </div>
           </dl>
         )}
@@ -657,7 +654,7 @@ const Section: React.FC<{
     <header>
       <h3>{title}</h3>
       <StatusBadge tone={TONE[status]} shape="hollow">
-        {status}
+        {plainWords(status)}
       </StatusBadge>
     </header>
     {children}

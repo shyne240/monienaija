@@ -9,9 +9,9 @@ import { minorToNairaInput, integerInput, bpsToPercentInput } from '../utils/fee
 
 export const CommissionBoundary = () => (
   <p role="note">
-    <strong>Configuration, not payment.</strong> A saved rule sets calculation terms. A preview
-    estimates an allocation for example inputs. An earned commission needs transaction evidence;
-    settlement needs a separate payment record. This workflow proves neither.
+    <strong>This changes a setting. It does not move money.</strong> A saved rule sets calculation
+    terms. A preview estimates an allocation for example inputs. An earned commission needs
+    transaction evidence; settlement needs a separate payment record. This workflow proves neither.
   </p>
 );
 export function commissionAmount(value: unknown, currency: unknown) {

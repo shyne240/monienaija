@@ -118,7 +118,7 @@ function asNetworkError(error: unknown): NetworkError | ApiError {
 function assertApiBaseUrlConfigured(): void {
   if (!API_BASE_URL) {
     throw new NetworkError(
-      'Admin API base URL is not configured. Set ADMIN_WEB_API_BASE_URL for this build.',
+      'This page is not connected to the server yet. Please tell your developer.',
     );
   }
 }

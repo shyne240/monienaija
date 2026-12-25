@@ -166,7 +166,7 @@ export function CommissionTargetField({
                   ? 'Agent search unavailable. Change the search to retry.'
                   : options.more
                     ? 'More matches. Narrow the search.'
-                    : `${options.items.length} matching businesses in scope.`}
+                    : `${options.items.length} businesses found.`}
             </small>
           )}
         </>

@@ -1,3 +1,5 @@
+import { shortReference } from '../../utils/short-reference';
+import { RecordNumber } from '../../components/RecordNumber';
 import React, { useEffect, useRef, useState } from 'react';
 import { CommercialApplyPanel } from './CommercialApplyPanel';
 import { LimitWizard } from './LimitWizard';
@@ -493,7 +495,7 @@ const RegistrySection: React.FC<{
         setLastSubpageProposal({
           ...proposal,
           verifying: false,
-          verifyError: 'This proposal was not returned in change history for this resource.',
+          verifyError: 'This request is not in the history.',
         });
         return;
       }
@@ -524,12 +526,11 @@ const RegistrySection: React.FC<{
         : 'Commission rule change proposal';
   const subpageNextStep = (status: string) => {
     if (status === 'REQUESTED')
-      return 'Next: an independent Finance Controller reviews and decides this proposal. Live configuration has not changed.';
+      return 'Next: a finance controller decides. Nothing has changed yet.';
     if (status === 'APPROVED')
-      return 'Next: an authorized executor applies this approved proposal. Live configuration has not changed yet.';
-    if (status === 'CONSUMED') return 'This proposal has been applied to live configuration.';
-    if (status === 'REJECTED')
-      return 'This proposal was rejected. Live configuration was not changed.';
+      return 'Next: someone puts the approved change into use. Nothing has changed yet.';
+    if (status === 'CONSUMED') return 'This change is in use.';
+    if (status === 'REJECTED') return 'This request was refused. Nothing changed.';
     return 'Next: check the approvals workflow for current status.';
   };
   const copySubpageReference = async (value: string) => {
@@ -599,7 +600,7 @@ const RegistrySection: React.FC<{
         `${endpoint}?page=${page}&limit=${PAGE_SIZE}${filterQuery ? `&${filterQuery}` : ''}`,
       );
       const parsed = parsePage(result, page, endpoint);
-      if (!parsed) throw new Error(`${title} returned an invalid page.`);
+      if (!parsed) throw new Error(`${title} could not be read.`);
       if (id === requestId.current) {
         setLoadedAt(Date.now());
         setData(parsed);
@@ -795,21 +796,17 @@ const RegistrySection: React.FC<{
         {endpoint === '/internal/limit-profiles' &&
           typeof selected.code === 'string' &&
           principal?.scopes.includes('limit.view') && <ProfileRuleSummary code={selected.code} />}
-        <p>
-          Registry values for this record. Where shown, targeting scope and effective window
-          summarize the returned fields.
-        </p>
+        <p>What is saved for this one.</p>
         {authoringDomain === 'commissions' ? (
           <>
-            <h3>Configured commission · v{String(selected.version)}</h3>
+            <h3>Commission · version{String(selected.version)}</h3>
             <p data-testid="commission-rule-identity">
               Rule ID <code>{String(selected.id)}</code>
             </p>
             <CommissionTerms terms={selected} />
             <CommissionBoundary />
             <aside aria-label="No estimated policy" className="commercial-state">
-              <strong>No estimated policy.</strong> Use recorded configuration only. Commission
-              values are not inferred from a fee example or a preview.
+              <strong>No estimated policy.</strong> These are the saved amounts.
             </aside>
             <a href={commissionRef('rule', String(selected.id))} target="_blank" rel="noreferrer">
               Open saved commission rule
@@ -824,11 +821,7 @@ const RegistrySection: React.FC<{
             <p>
               Saved reward rule · v{String(selected.version)}
               {typeof selected.productName === 'string' && selected.productName ? null : (
-                <>
-                  {' '}
-                  · the stored product code is not in the catalogue any more, so it is shown exactly
-                  as recorded
-                </>
+                <> · this service is no longer in the list, so it is shown as it was saved</>
               )}
             </p>
             <p data-testid="reward-rule-identity">
@@ -838,8 +831,7 @@ const RegistrySection: React.FC<{
             <RewardWindowTerms terms={selected} />
             <RewardBoundary />
             <aside aria-label="No estimated policy" className="commercial-state">
-              <strong>No estimated policy.</strong> Use recorded configuration only. Reward values
-              are not inferred from a fee example or a preview.
+              <strong>No estimated policy.</strong> These are the saved amounts.
             </aside>
             <details>
               <summary>Stored rule fields</summary>
@@ -884,7 +876,7 @@ const RegistrySection: React.FC<{
       })[0]?.entitled === true;
     const detailHeading =
       authoringDomain === 'commissions'
-        ? `Configured commission · v${String(selected.version ?? '?')}`
+        ? `Commission · version ${String(selected.version ?? '?')}`
         : `Saved reward rule · v${String(selected.version ?? '?')}`;
     const detailContent =
       authoringDomain === 'commissions' ? (
@@ -908,8 +900,7 @@ const RegistrySection: React.FC<{
         <>
           {typeof selected.productName === 'string' && selected.productName ? null : (
             <p className="fee-rule-detail__hint">
-              The stored product code is not in the catalogue any more, so it is shown exactly as
-              recorded.
+              This service is no longer in the list, so it is shown as it was saved.
             </p>
           )}
           <RewardTerms terms={selected} productName={selected.productName as string | null} />
@@ -1055,8 +1046,9 @@ const RegistrySection: React.FC<{
         <div className="commercial-state" role="status" aria-label="Limit profile saved">
           <p>
             {profileResult.mode === 'create' ? 'Created' : 'Saved'} limit profile{' '}
-            {profileResult.code} (version {profileResult.version}). Configuration status:{' '}
-            {profileResult.configurationStatus}. Threshold rules are unchanged by this save.
+            {plainWords(profileResult.code)} (version {profileResult.version}). Set up:{' '}
+            {plainWords(profileResult.configurationStatus)}. Threshold rules are unchanged by this
+            save.
           </p>
           <Button
             size="sm"
@@ -1091,7 +1083,7 @@ const RegistrySection: React.FC<{
         <p>
           Last submitted fee proposal:{' '}
           <a href={feeRef('proposal', lastFeeProposal)} target="_blank" rel="noreferrer">
-            Open checker reference
+            Open the request
           </a>
         </p>
       )}
@@ -1115,17 +1107,18 @@ const RegistrySection: React.FC<{
               }
               shape="hollow"
             >
-              {lastSubpageProposal.verifiedStatus ?? lastSubpageProposal.status}
+              {plainWords(lastSubpageProposal.verifiedStatus) ??
+                plainWords(lastSubpageProposal.status)}
             </StatusBadge>
           </p>
           <p>
             {lastSubpageProposal.verifying
-              ? 'Checking change history for the persisted proposal…'
+              ? 'Checking the history…'
               : lastSubpageProposal.verifyError
                 ? `${lastSubpageProposal.verifyError} ${subpageNextStep(lastSubpageProposal.verifiedStatus ?? lastSubpageProposal.status)}`
                 : lastSubpageProposal.verifiedStatus
                   ? `Confirmed in change history${lastSubpageProposal.requestedAt ? ` · requested ${lastSubpageProposal.requestedAt}` : ''}. ${subpageNextStep(lastSubpageProposal.verifiedStatus)}`
-                  : `Registry confirmation is unavailable because this proposal has no resource ID yet. ${subpageNextStep(lastSubpageProposal.status)}`}
+                  : `This cannot be confirmed yet. ${subpageNextStep(lastSubpageProposal.status)}`}
           </p>
           <p>
             {authoringDomain === 'commissions' && (
@@ -1135,7 +1128,7 @@ const RegistrySection: React.FC<{
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Open checker reference
+                  Open the request
                 </a>{' '}
               </>
             )}
@@ -1167,23 +1160,25 @@ const RegistrySection: React.FC<{
               <div>
                 <dt>Approval reference</dt>
                 <dd>
-                  <code>{lastSubpageProposal.approvalId}</code>
+                  <code>{<RecordNumber value={lastSubpageProposal.approvalId} />}</code>
                 </dd>
               </div>
               <div>
-                <dt>Governed action</dt>
+                <dt>Change</dt>
                 <dd>
-                  <code>{lastSubpageProposal.actionType}</code>
+                  <code>{plainWords(lastSubpageProposal.actionType)}</code>
                 </dd>
               </div>
               <div>
                 <dt>Resource type</dt>
-                <dd>{lastSubpageProposal.resourceType}</dd>
+                <dd>{plainWords(lastSubpageProposal.resourceType)}</dd>
               </div>
               <div>
                 <dt>Resource ID</dt>
                 <dd>
-                  <code>{lastSubpageProposal.resourceId ?? 'Not assigned yet'}</code>
+                  <code>
+                    {shortReference(lastSubpageProposal.resourceId) || 'Not assigned yet'}
+                  </code>
                 </dd>
               </div>
             </dl>
@@ -1194,7 +1189,7 @@ const RegistrySection: React.FC<{
         <summary>More filters</summary>
         <form
           className="commercial-filters"
-          aria-label={`${title} catalogue filters`}
+          aria-label={`Filter ${title}`}
           onSubmit={(event) => {
             event.preventDefault();
             applyFilters(draftFilters);
@@ -1302,7 +1297,7 @@ const RegistrySection: React.FC<{
             >
               <option value="">Any time</option>
               {WINDOW_STATES.map((state) => (
-                <option key={state}>{state}</option>
+                <option key={state}>{plainWords(state)}</option>
               ))}
             </select>
           </label>
@@ -1512,11 +1507,11 @@ const FeeRuleDetailPage: React.FC<{
         : 'Not supplied';
   const money = (v: unknown) =>
     v == null || v === ''
-      ? 'Not configured'
+      ? 'Not set up'
       : (minorToNaira(v as string | number, currency) ?? 'Invalid amount');
   const rate = (v: unknown) =>
     v == null || v === ''
-      ? 'Not configured'
+      ? 'Not set up'
       : (basisPointsToPercent(v as string | number) ?? 'Invalid rate');
   const windowLabel = windowState(record, loadedAt);
   const version = record.version == null ? '?' : String(record.version);
@@ -1526,9 +1521,7 @@ const FeeRuleDetailPage: React.FC<{
       <div className="commercial-registry__heading">
         <div>
           <h1 className="mn-cfg__title">Commercial rule details</h1>
-          <p className="fee-rule-detail__lede">
-            Read configuration in familiar units and keep technical values in diagnostics.
-          </p>
+          <p className="fee-rule-detail__lede">Amounts are in naira.</p>
         </div>
         <Button size="sm" onClick={onBack}>
           Back to fee rules
@@ -1538,7 +1531,7 @@ const FeeRuleDetailPage: React.FC<{
         <p>
           Last submitted fee proposal:{' '}
           <a href={feeRef('proposal', lastProposalId)} target="_blank" rel="noreferrer">
-            Open checker reference
+            Open the request
           </a>
         </p>
       )}
@@ -1564,7 +1557,7 @@ const FeeRuleDetailPage: React.FC<{
             </div>
             <div>
               <dt>Tax component</dt>
-              <dd>{vat == null || vat === '' ? 'Not configured' : rate(vat)}</dd>
+              <dd>{vat == null || vat === '' ? 'Not set up' : rate(vat)}</dd>
             </div>
             <div>
               <dt>Effective from</dt>
@@ -1608,7 +1601,7 @@ const FeeRuleDetailPage: React.FC<{
               Read from the saved record · no request is sent until a proposal is submitted
             </span>
             <Button size="sm" disabled={!canPropose} onClick={onPropose}>
-              Propose a governed change
+              Ask for a change
             </Button>
           </div>
         </article>
@@ -1619,8 +1612,7 @@ const FeeRuleDetailPage: React.FC<{
             <div className="mn-cfg__warn">
               <strong>Recorded values only</strong>
               <span>
-                Amounts and rates are read from the returned record. No default, sample or
-                illustrative price is supplied by this screen, and an unconfigured value is not
+                These are the saved amounts. If nothing is set, it says so. That is not the same as
                 zero.
               </span>
             </div>
@@ -1663,7 +1655,7 @@ const CommercialRuleDetailPage: React.FC<{
         <div className="fee-rule-detail__footer">
           <span>Read from the saved record · no request is sent until a proposal is submitted</span>
           <Button size="sm" disabled={!canPropose} onClick={onPropose}>
-            Propose a governed change
+            Ask for a change
           </Button>
         </div>
       </article>
@@ -1671,7 +1663,7 @@ const CommercialRuleDetailPage: React.FC<{
         <aside aria-label="No estimated policy" className="fee-rule-detail__side-card">
           <h3>No estimated policy</h3>
           <div className="mn-cfg__note">
-            <strong>Use recorded configuration only</strong>
+            <strong>These are the saved amounts</strong>
             <span>
               Commission and reward values are not inferred from the fee example or a preview.
             </span>
@@ -1695,7 +1687,7 @@ const ProfileRuleSummary: React.FC<{ code: string }> = ({ code }) => {
         const total = (result as { total?: unknown } | null)?.total;
         if (typeof total === 'number' && Number.isSafeInteger(total) && total >= 0)
           setState({ kind: 'ok', total });
-        else setState({ kind: 'error', message: 'The rules registry returned no total.' });
+        else setState({ kind: 'error', message: 'The total could not be read.' });
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -1712,10 +1704,7 @@ const ProfileRuleSummary: React.FC<{ code: string }> = ({ code }) => {
     <section aria-label="Threshold rules on this profile" className="commercial-state">
       {state.kind === 'loading' && <p>Threshold rules: loading…</p>}
       {state.kind === 'ok' && (
-        <p>
-          Threshold rules on this profile: {state.total} (from the rules registry). Rules are
-          changed only through a governed proposal.
-        </p>
+        <p>Threshold rules on this profile: {state.total} . Changing one needs approval.</p>
       )}
       {state.kind === 'error' && (
         <p role="alert">
@@ -1756,7 +1745,7 @@ const PROFILE_FIELD_LABELS: Record<keyof ProfileDraft, string> = {
   description: 'Description',
   kind: 'Profile kind',
   status: 'Profile status',
-  configurationStatus: 'Configuration status',
+  configurationStatus: 'Is it set up',
   enabled: 'Enabled',
 };
 
@@ -1933,9 +1922,7 @@ const LimitProfileEditorDrawer: React.FC<{
           submitted: body,
         })
       ) {
-        setErr(
-          'The save outcome could not be verified from the server response. Reopen the profile and check it before saving again.',
-        );
+        setErr('We could not confirm it was saved. Open it again and check.');
         return;
       }
       onSaved({
@@ -2005,11 +1992,11 @@ const LimitProfileEditorDrawer: React.FC<{
       <dl className={presentation === 'page' ? 'fee-rule-detail__facts' : undefined}>
         <div>
           <dt>Function</dt>
-          <dd>limit.modify authority, direct and audited</dd>
+          <dd>Saved straight away and written in the activity log</dd>
         </div>
         <div>
           <dt>Approval</dt>
-          <dd>No checker for profile values. Threshold rules use maker and checker.</dd>
+          <dd>This page does not need approval. Changing the amounts does.</dd>
         </div>
         <div>
           <dt>Version</dt>
@@ -2017,7 +2004,7 @@ const LimitProfileEditorDrawer: React.FC<{
         </div>
         <div>
           <dt>Verification</dt>
-          <dd>The saved profile is reopened from the server after save.</dd>
+          <dd>It opens again after you save, so you can check it.</dd>
         </div>
       </dl>
     </section>
@@ -2025,14 +2012,13 @@ const LimitProfileEditorDrawer: React.FC<{
 
   const separationCallout = (
     <aside
-      aria-label="Separate configuration and assignment"
+      aria-label="This does not give the limits to anyone"
       className={presentation === 'page' ? 'mn-cfg__note' : 'commercial-state'}
     >
-      <strong>Separate configuration and assignment</strong>
+      <strong>This does not give the limits to anyone</strong>
       <span>
-        Saving a profile does not assign it to an Agent or change recorded usage. Threshold rules
-        are not changed here; propose them with &ldquo;Propose limit rule&rdquo; so they go through
-        maker and checker.
+        Saving this does not give it to anyone. To change the amounts, use &ldquo;Set limits&rdquo;
+        under Class of service. That needs approval.
       </span>
     </aside>
   );
@@ -2084,10 +2070,10 @@ const LimitProfileEditorDrawer: React.FC<{
           onChange={(e) => set('kind', e.target.value)}
           disabled={busy}
         >
-          <option value="CUSTOMER">CUSTOMER</option>
-          <option value="AGENT">AGENT</option>
-          <option value="SYSTEM">SYSTEM</option>
-          <option value="UNIVERSAL">UNIVERSAL</option>
+          <option value="CUSTOMER">Customer</option>
+          <option value="AGENT">Agent</option>
+          <option value="SYSTEM">System</option>
+          <option value="UNIVERSAL">Everyone</option>
         </select>
       </label>
       <label className="commercial-filter-field">
@@ -2098,27 +2084,24 @@ const LimitProfileEditorDrawer: React.FC<{
           onChange={(e) => set('status', e.target.value)}
           disabled={busy}
         >
-          <option value="ACTIVE">ACTIVE</option>
-          <option value="DISABLED">DISABLED</option>
-          <option value="DEPRECATED">DEPRECATED</option>
+          <option value="ACTIVE">Active</option>
+          <option value="DISABLED">Off</option>
+          <option value="DEPRECATED">No longer used</option>
         </select>
       </label>
       <label className="commercial-filter-field">
-        Configuration status
+        Is it set up
         <select
-          aria-label="Limit profile configuration status"
+          aria-label="Is it ready to use?"
           value={draft.configurationStatus}
           onChange={(e) => set('configurationStatus', e.target.value)}
           disabled={busy}
         >
-          <option value="NOT_CONFIGURED">NOT_CONFIGURED</option>
-          <option value="CONFIGURED">CONFIGURED</option>
-          <option value="DISABLED">DISABLED</option>
+          <option value="NOT_CONFIGURED">Not ready</option>
+          <option value="CONFIGURED">Ready</option>
+          <option value="DISABLED">Off</option>
         </select>
-        <small>
-          Set CONFIGURED only when the profile&rsquo;s approved rules are complete. A new profile is
-          NOT_CONFIGURED until then.
-        </small>
+        <small>Choose Ready only when all the amounts have been approved.</small>
       </label>
       <label className="commercial-filter-field">
         Enabled
@@ -2200,12 +2183,12 @@ const LimitProfileEditorDrawer: React.FC<{
     // and review summary, right "Actual policy" card. No unsupported "Save preview" control.
     return (
       <section className="fee-rule-detail limit-profile-page" aria-label={label}>
-        <p className="fee-rule-detail__crumb">Pricing / Configure a limit profile</p>
+        <p className="fee-rule-detail__crumb">Pricing / Name a set of limits</p>
         <div className="commercial-registry__heading">
           <div>
-            <h1 className="mn-cfg__title">Configure a limit profile</h1>
+            <h1 className="mn-cfg__title">Name a set of limits</h1>
             <p className="fee-rule-detail__lede">
-              Use configured monetary/count dimensions without inventing thresholds.
+              Choose what it is called and who it is for. The amounts are set separately.
             </p>
           </div>
           <Button size="sm" onClick={requestClose}>
@@ -2223,7 +2206,7 @@ const LimitProfileEditorDrawer: React.FC<{
             {separationCallout}
             {reviewSection}
             <footer className="fee-rule-detail__footer">
-              <span>Direct audited profile write (limit.modify) · no save preview endpoint</span>
+              <span>Saved straight away and written in the activity log</span>
               {submitButton}
             </footer>
           </form>
@@ -2239,7 +2222,7 @@ const LimitProfileEditorDrawer: React.FC<{
     <WorkspaceDrawer label={label} className="commercial-detail" onDismiss={requestClose}>
       <header className="commercial-detail__header">
         <div>
-          <p className="commercial-kicker">LIMIT CATALOGUE</p>
+          <p className="commercial-kicker">LIMITS</p>
           <h2>{title}</h2>
         </div>
         <Button size="sm" onClick={requestClose}>
@@ -2285,10 +2268,10 @@ const FeeResolutionPreview: React.FC = () => {
         typeof value !== 'object' ||
         !['RESOLVED', 'NOT_CONFIGURED', 'AMBIGUOUS'].includes(String((value as any).status))
       )
-        throw new Error('Fee resolver returned an invalid response.');
+        throw new Error('The fee could not be read.');
       setResult(value as Record<string, unknown>);
     } catch (err: any) {
-      setError(err?.message || 'Could not resolve fee configuration.');
+      setError(err?.message || 'The fee could not be worked out.');
     } finally {
       setBusy(false);
     }
@@ -2298,11 +2281,7 @@ const FeeResolutionPreview: React.FC = () => {
       ? (result.rule as Record<string, unknown>)
       : null;
   return (
-    <form
-      className="commercial-fee-preview"
-      onSubmit={resolve}
-      aria-label="Effective fee configuration preview"
-    >
+    <form className="commercial-fee-preview" onSubmit={resolve} aria-label="Which fee applies">
       <h3>Try a fee</h3>
       <p>See which fee a payment would get. Nothing is charged.</p>
       <div className="commercial-fee-preview__fields">
@@ -2365,7 +2344,7 @@ const FeeResolutionPreview: React.FC = () => {
               </a>
             )}
           <details>
-            <summary>Resolver details</summary>
+            <summary>How it was worked out</summary>
             <StructuredKeyValueList data={result as DataRecord} />
           </details>
         </div>
@@ -2424,9 +2403,9 @@ const CommercialRulesWorkspace: React.FC<{
     return (
       <div className="commercial-workspace">
         <div className="commercial-state commercial-state--error" role="alert">
-          This screen requires at least one matching read function: <code>fee_rule.view</code>,{' '}
-          <code>commission_rule.view</code>, <code>reward_rule.view</code>,{' '}
-          <code>product.view</code>, or <code>limit.view</code>.
+          This screen requires at least one matching read function: <code>see fees</code>,{' '}
+          <code>see commissions</code>, <code>see rewards</code>, <code>see products</code>, or{' '}
+          <code>see limits</code>.
         </div>
       </div>
     );

@@ -1,3 +1,5 @@
+import { plainWords } from '../../utils/plain-words';
+import { shortReference } from '../../utils/short-reference';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Field, PageHeader, ScrollRegion } from '../../design-system/primitives';
 import {
@@ -27,7 +29,7 @@ const SEARCH_LIMIT = 100;
  */
 const ENTITY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_ID_MESSAGE =
-  'Entity ID must be a UUID resource identifier. Journal, statement and other business references are not entity IDs — search them under Correlation ID instead.';
+  'This has to be a long system number. For any other reference, use Reference.';
 const emptyFilter = (): AuditFilter => ({
   entityId: '',
   entityType: '',
@@ -264,7 +266,7 @@ const AuditTrailWorkspace: React.FC<{
       <div className="mn-audit">
         <DeniedState
           title="Audit search is not available"
-          description="Audit search requires the audit.search function. No audit records are shown here."
+          description="Your role cannot search the activity log."
           requiredFunction="audit.search"
         />
       </div>
@@ -274,7 +276,7 @@ const AuditTrailWorkspace: React.FC<{
         applied.entityId && `Entity: ${applied.entityId}`,
         applied.entityType && `Type: ${applied.entityType}`,
         applied.correlationId && `Correlation: ${applied.correlationId}`,
-        applied.limitProfileCode && `Limit profile: ${applied.limitProfileCode}`,
+        applied.limitProfileCode && `Limit profile: ${plainWords(applied.limitProfileCode)}`,
       ].filter(Boolean)
     : [];
   return (
@@ -291,9 +293,8 @@ const AuditTrailWorkspace: React.FC<{
             <p className="mn-audit__eyebrow">SEARCH CRITERIA</p>
             <h2 id="audit-search-heading">Find audit events</h2>
             <p>
-              Leave fields empty to search across available events. Filters are exact matches;
-              correlation identifiers are sanitized by the server. Limit profile code searches
-              profile events only and cannot be combined with another entity ID or type.
+              Leave a box empty to see everything. What you type must match exactly. Searching by a
+              set of limits works on its own.
             </p>
           </div>
         </div>
@@ -379,7 +380,7 @@ const AuditTrailWorkspace: React.FC<{
           </div>
           {applied && (
             <span className="mn-audit__count" data-testid="audit-events-count">
-              {events.length} returned
+              {events.length} shown
             </span>
           )}
         </div>
@@ -414,8 +415,8 @@ const AuditTrailWorkspace: React.FC<{
         )}
         {!loading && !error && !validation && applied && events.length === 0 && (
           <EmptyState
-            title="No audit events returned for this search"
-            description="The search succeeded and returned no events — try different filters or a global search. Missing events do not prove that no action occurred."
+            title="Nothing found"
+            description="Nothing matches. Try something else, or clear the boxes."
             appliedFilters={activeFilters as string[]}
           />
         )}
@@ -449,7 +450,7 @@ const AuditTrailWorkspace: React.FC<{
                       <button
                         type="button"
                         className="mn-audit__detail-trigger"
-                        aria-label={`View audit event ${ev.id}`}
+                        aria-label={`View audit event ${shortReference(ev.id)}`}
                         onClick={() => setSelected(ev)}
                       >
                         View details
@@ -478,7 +479,7 @@ const AuditTrailWorkspace: React.FC<{
             </Button>
           </header>
           <div className="mn-audit__drawer-body">
-            <p>Read-only fields verified for this search result.</p>
+            <p>What was recorded.</p>
             <dl>
               <dt>Event ID</dt>
               <dd>{display(selected.id)}</dd>
@@ -493,7 +494,7 @@ const AuditTrailWorkspace: React.FC<{
               <dt>Entity ID</dt>
               <dd>{display(selected.entityId)}</dd>
             </dl>
-            <p>Additional event payload is not exposed in this workspace.</p>
+            <p>Nothing more is shown here.</p>
           </div>
         </WorkspaceDrawer>
       )}

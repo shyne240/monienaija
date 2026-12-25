@@ -1,3 +1,5 @@
+import { plainWords } from '../utils/plain-words';
+import { RecordNumber } from './RecordNumber';
 import React, { useEffect, useState } from 'react';
 import { useAuthStore } from '../store/auth-store';
 import { ApiClient } from '../services/api-client';
@@ -42,7 +44,13 @@ export function FeeReferenceBoundary({ children }: { children: React.ReactNode }
   return (
     <main className="fee-ref-page">
       <p className="commercial-kicker">PRODUCTS &amp; PRICING · REFERENCE</p>
-      <h1>{rule ? `Saved ${kind} rule` : commission ? 'Commission proposal' : 'Fee proposal'}</h1>
+      <h1>
+        {rule
+          ? `Saved ${plainWords(kind)} rule`
+          : commission
+            ? 'Commission proposal'
+            : 'Fee proposal'}
+      </h1>
 
       {allowed ? (
         rule ? (
@@ -64,7 +72,7 @@ export function FeeReferenceBoundary({ children }: { children: React.ReactNode }
           description={
             rule
               ? `${commission ? 'Commission' : 'Fee'} rule read access is required.`
-              : 'This reference is for an authorized independent checker. The maker receipt does not give checker access.'
+              : 'This number is for the approver. Having it does not let you approve.'
           }
         />
       )}
@@ -114,9 +122,7 @@ function ReadRule({ id, commission }: { id: string; commission: boolean }) {
             ? Number((caught as { status?: unknown }).status)
             : undefined;
         setDenied(status === 403);
-        setError(
-          `This ${kind} reference could not be loaded in your current session. Check access and refresh.`,
-        );
+        setError(`This ${plainWords(kind)} request could not be opened. Refresh and try again.`);
       });
     return () => {
       active = false;
@@ -134,7 +140,7 @@ function ReadRule({ id, commission }: { id: string; commission: boolean }) {
     );
   if (!data) return <LoadingState label="Reading saved record…" rows={3} />;
   return (
-    <section aria-label={`Authoritative ${kind} reference`}>
+    <section aria-label={`${plainWords(kind)} request number`}>
       {!commission && data.createdByProposal === true && (
         <p className="commercial-kicker">Create fee rule</p>
       )}
@@ -154,11 +160,11 @@ function ReadRule({ id, commission }: { id: string; commission: boolean }) {
           <a href={feeRef('proposal', data.creationProposalId)}>Open proposal reference</a>
         </p>
       ) : !commission && data.createdByProposal === true ? (
-        <p>Only an authorized checker can open the original proposal.</p>
+        <p>Only an approver can open the request.</p>
       ) : null}
       <details className="fee-technical">
         <summary>Rule reference</summary>
-        <code>{id}</code>
+        <code>{<RecordNumber value={id} />}</code>
       </details>
     </section>
   );

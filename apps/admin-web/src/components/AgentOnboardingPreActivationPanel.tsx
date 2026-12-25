@@ -1,3 +1,5 @@
+import { plainWords } from '../utils/plain-words';
+import { RecordNumber } from './RecordNumber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiClient } from '../services/api-client';
@@ -315,7 +317,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
       code: 'NO_EFFECTIVE_LIMITS',
       surface: 'LIMITS',
       detail:
-        'No active limit profile is assigned to this class. Limit-governed operations cannot resolve a profile — this is NOT the same as unlimited.',
+        'This class has no limits yet. That does not mean unlimited: services that need a limit will not work.',
     });
   }
 
@@ -323,7 +325,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
 
   return (
     <div style={box} data-testid="onboarding-pre-activation">
-      <p style={heading}>Configuration this Agent will inherit</p>
+      <p style={heading}>What this agent will get</p>
       <p style={muted}>
         Activation is when the class stops being a label and starts governing money. Review what
         this Agent will be permitted to do, and what it will be charged, before you activate.
@@ -334,7 +336,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
         onClick={() => setExpanded((v) => !v)}
         data-testid="onboarding-pre-activation-toggle"
       >
-        {expanded ? 'Hide configuration detail' : 'Show configuration detail'}
+        {expanded ? 'Hide details' : 'Show details'}
       </button>
 
       {expanded ? (
@@ -344,14 +346,14 @@ export const AgentOnboardingPreActivationPanel: React.FC<
             {resolvedClass ? (
               <>
                 <strong>
-                  {resolvedClass.name} ({resolvedClass.code})
+                  {resolvedClass.name} ({plainWords(resolvedClass.code)})
                 </strong>
                 {resolvedClass.isActive === false ? ' — INACTIVE' : ' — active'}
               </>
             ) : (
               <>
-                Class <code>{agentClassId}</code> is not in the loaded catalogue, so its services
-                cannot be shown. Do not activate until it resolves.
+                Class <code>{<RecordNumber value={agentClassId} />}</code> could not be found, so
+                its services cannot be shown. Do not activate yet.
               </>
             )}
           </p>
@@ -386,7 +388,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
                   return (
                     <tr key={row.limitProfileCode}>
                       <td style={td}>
-                        <code>{row.limitProfileCode}</code>
+                        <code>{plainWords(row.limitProfileCode)}</code>
                       </td>
                       <td style={{ ...td, ...(expired ? warn : muted) }}>
                         {expired ? 'expired assignment' : 'active assignment'}
@@ -399,8 +401,8 @@ export const AgentOnboardingPreActivationPanel: React.FC<
           ) : (
             <div data-testid="pre-activation-limits">
               <EmptyState
-                title="No active limit profile is assigned to this class. Limit-governed operations cannot resolve a profile — this is NOT the same as unlimited."
-                description="The limit-assignment read succeeded and returned no active assignment for this class."
+                title="This class has no limits yet. That does not mean unlimited: services that need a limit will not work."
+                description="This class has no limits yet."
               />
             </div>
           )}
@@ -428,7 +430,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
                   return (
                     <tr key={productCode}>
                       <td style={td}>
-                        <code>{productCode}</code>
+                        <code>{plainWords(productCode)}</code>
                       </td>
                       <td style={td} data-testid={`pre-activation-fee-${productCode}`}>
                         {entry?.error ? (
@@ -488,26 +490,22 @@ export const AgentOnboardingPreActivationPanel: React.FC<
 
           {gaps.length > 0 ? (
             <div style={{ marginTop: 10 }} data-testid="pre-activation-gaps">
-              <p style={heading}>Required configuration still missing</p>
+              <p style={heading}>Still missing</p>
               <ul style={{ margin: 0, paddingLeft: 18 }}>
                 {gaps.map((gap) => (
                   <li key={gap.code} style={warn}>
-                    <strong>{gap.code}</strong> ({gap.surface}): {gap.detail}
+                    <strong>{plainWords(gap.code)}</strong> ({gap.surface}): {gap.detail}
                   </li>
                 ))}
               </ul>
               <p style={muted}>
-                Missing configuration does not block activation. It does mean this Agent may reach
-                operations whose limits or charges are undefined, so fix these first if you intend
-                the Agent to transact immediately.
+                You can still activate, but some services may have no limit or fee. Fix these first
+                if the agent will work straight away.
               </p>
             </div>
           ) : null}
 
-          <p style={muted}>
-            Read-only. Nothing here reserves, charges, accrues or posts anything; these are the same
-            resolvers the live command path uses.
-          </p>
+          <p style={muted}>For information only. Nothing is charged here.</p>
         </div>
       ) : null}
     </div>

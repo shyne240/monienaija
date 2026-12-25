@@ -1,3 +1,4 @@
+import { shortReference } from '../utils/short-reference';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './notification-workspaces.css';
 import {
@@ -324,7 +325,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       if (switchedEventOrChannel) setChangeSummary('');
     } else if (selectedEvent && selectedEvent.templateEditable) {
       if (channel === 'EMAIL') {
-        const defaultSubject = `MonieNaija Notification — ${selectedEvent.eventType}`;
+        const defaultSubject = `MonieNaija Notification — ${plainWords(selectedEvent.eventType)}`;
         const firstVars = selectedEvent.approvedVariables.map((v) => `{{${v.name}}}`).join(' · ');
         setSubject(defaultSubject);
         setBody(
@@ -454,7 +455,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
         setServerPreview(res.data);
       }
     } catch (err: any) {
-      if (valid()) setPreviewError(err?.message || 'Server template preview request failed.');
+      if (valid()) setPreviewError(err?.message || 'The sample could not be made.');
     } finally {
       if (valid()) setIsPreviewLoading(false);
     }
@@ -526,10 +527,10 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
         throw new Error(
           'Template proposal outcome not confirmed. Check the approval queue before retrying.',
         );
-      const approvalNote = result.data.approvalId ? ` Approval ID: ${result.data.approvalId}.` : '';
-      setSubmitSuccessMessage(
-        `Template version submitted for maker-checker approval.${approvalNote}`,
-      );
+      const approvalNote = result.data.approvalId
+        ? ` Approval ID: ${shortReference(result.data.approvalId)}.`
+        : '';
+      setSubmitSuccessMessage(`Sent for approval.${approvalNote}`);
       setChangeSummary('');
 
       if (onTemplateSubmitted) {
@@ -552,16 +553,14 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           await onRefreshRequested();
         } catch {
           if (mounted.current)
-            setSubmitSuccessMessage(
-              (message) => `${message} Registry refresh failed; reload before another change.`,
-            );
+            setSubmitSuccessMessage((message) => `${message} Press Refresh before another change.`);
         }
       }
     } catch (err: any) {
       if (!mounted.current) return;
       if (err?.status === 403) {
         setSubmitError(
-          `Access denied (403): ${err.message || 'Current workforce principal is not authorized to submit notification templates.'}`,
+          `Access denied (403): ${err.message || 'Your role cannot change messages.'}`,
         );
       } else {
         setProposalReviewRequired(true);
@@ -595,8 +594,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
     if (versionRow.sourceOrigin === 'CODE_BASELINE') {
       setActivationFeedback({
         kind: 'blocked',
-        message:
-          'BLOCKED on ARENA 1: Built-in code baseline entries exist only in NotificationTemplateService until the notification_templates migration is integrated.',
+        message: 'This message cannot be changed yet.',
       });
       return;
     }
@@ -621,9 +619,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
         setActivationFeedback({
           kind: 'success',
           message:
-            `Rollback proposal for ${versionRow.channel} v${versionRow.version} created (${res.data.status}). ` +
-            (res.data.message ??
-              'A FINANCE_CONTROLLER checker must approve and execute it before this version becomes active.'),
+            `Rollback proposal for ${plainWords(versionRow.channel)} v${versionRow.version} created (${plainWords(res.data.status)}). ` +
+            (res.data.message ?? 'A finance controller must approve it before it is used.'),
         });
         setActivationComment('');
         if (onRefreshRequested) {
@@ -633,8 +630,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             if (mounted.current)
               setActivationFeedback({
                 kind: 'success',
-                message:
-                  'Rollback proposal confirmed. Registry refresh failed; reload before another change.',
+                message: 'Sent for approval. Press Refresh before another change.',
               });
           }
         }
@@ -667,8 +663,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       </header>
       {templatesReadError && (
         <div role="alert" style={styles.blockedBanner}>
-          Template registry unavailable: {templatesReadError}. Displayed data is not confirmed
-          current.
+          Could not be loaded: {templatesReadError}. Displayed data is not confirmed current.
         </div>
       )}
       {/* Integration Status Banner */}
@@ -682,13 +677,13 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             <span style={styles.blockedBadge}>BLOCKED</span>
             <strong>
               {templatesRegistryBlocked
-                ? 'Template registry unavailable'
+                ? 'Could not be loaded'
                 : 'Email channel support unavailable'}
             </strong>
           </div>
           <p style={styles.blockedBodyText}>
             {templatesRegistryBlocked
-              ? 'The template registry could not be read. Any code-defined entries are references, not confirmed active versions; a confirmed active version is required for a proposal.'
+              ? 'The wording could not be loaded, so it cannot be changed now.'
               : 'Provider status is unavailable or EMAIL is not reported in the API channel list. This does not establish the database schema or delivery readiness; template governance is separate.'}
           </p>
         </div>
@@ -697,9 +692,10 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       {/* Read-only scope notice when principal lacks notification.manage_templates */}
       {!permissions.canManageTemplates && (
         <div style={styles.readonlyNotice} data-testid="template-readonly-scope-notice">
-          Read-only mode: Grant <code>notification.manage_templates</code> to draft or submit new{' '}
-          {channel} template versions. Template inspection, variable browsing, and safe preview
-          remain available.
+          You can only look here. Changing it needs{' '}
+          <code>“Change message wording” on your role</code> to draft or submit new{' '}
+          {plainWords(channel)} template versions. Template inspection, variable browsing, and safe
+          preview remain available.
         </div>
       )}
 
@@ -707,7 +703,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
       <section
         style={styles.card}
         className="mn-template-context"
-        aria-label={`${channel} event context`}
+        aria-label={`${plainWords(channel)} event context`}
       >
         <h3>1. Pick a message</h3>
         <div style={styles.selectorRow}>
@@ -753,7 +749,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 {activeVersionConfirmed && activeVersion
                   ? `version ${activeVersion.version}`
                   : templatesReadPending
-                    ? 'Loading registry…'
+                    ? 'Loading…'
                     : 'Not confirmed'}
               </span>
             </div>
@@ -770,8 +766,9 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           >
             <strong>Discard this event's draft?</strong>
             <p>
-              Switching from <code>{selectedEventType}</code> to <code>{pendingEventType}</code>{' '}
-              replaces the current editor draft and reason. This does not submit a proposal.
+              Switching from <code>{plainWords(selectedEventType)}</code> to{' '}
+              <code>{plainWords(pendingEventType)}</code> replaces the current editor draft and
+              reason. This does not submit a proposal.
             </p>
             <div>
               <button
@@ -815,8 +812,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             </p>
             {!replacementCurrent && (
               <p role="status">
-                The selected version or active registry state changed. Keep the draft and review the
-                refreshed history before trying again.
+                Someone changed this while you had it open. What you typed is kept. Look at the
+                latest wording first.
               </p>
             )}
             <div>
@@ -852,7 +849,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             <p style={{ margin: '6px 0 0 0', fontSize: 13 }}>
               {isSecurityFlow
                 ? 'Security templates are locked to protect direct-send credentials from admin editing.'
-                : 'The loaded catalogue marks this event as not template-editable.'}
+                : 'This message’s wording cannot be changed.'}
             </p>
           </div>
         )}
@@ -873,18 +870,12 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
 
       {proposalReviewRequired && (
         <div role="alert" data-testid="template-proposal-review-lock">
-          <strong>Template proposal outcome requires independent review.</strong> Review the
-          proposal queue, template and audit records for this channel before acknowledging. A fresh
-          read or absent proposal cannot exclude a late commit. This local safeguard is lost on exit
-          or session change.
+          <strong>Template proposal outcome requires independent review.</strong> Check what is
+          waiting in Approvals before you try again.
           <button
             type="button"
             onClick={() => {
-              if (
-                window.confirm(
-                  'Have you independently reviewed the proposal queue, template and audit records, including the possibility of a late commit?',
-                )
-              )
+              if (window.confirm('Have you checked what is waiting in Approvals?'))
                 setProposalReviewRequired(false);
             }}
           >
@@ -899,7 +890,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           id={`template-editor-${channel}`}
           className="mn-template-card"
           style={styles.card}
-          aria-label={`${channel} template editor`}
+          aria-label={`${plainWords(channel)} template editor`}
           tabIndex={-1}
         >
           <h3 style={styles.sectionTitle}>2. Change the words</h3>
@@ -965,7 +956,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               <textarea
                 ref={bodyTextareaRef}
                 id={`template-body-${channel}`}
-                aria-label={`${channel} template body`}
+                aria-label={`${plainWords(channel)} template body`}
                 data-testid="template-body-textarea"
                 rows={channel === 'EMAIL' ? 7 : 4}
                 style={styles.textarea}
@@ -1089,7 +1080,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 </div>
               )}
             {permissions.canManageTemplates && !permissions.hasMfaAssurance && (
-              <div role="note">MFA session assurance is required to submit template changes.</div>
+              <div role="note">Your login cannot change messages.</div>
             )}
             <div style={styles.buttonRow}>
               <button
@@ -1118,7 +1109,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 {isSubmitting
                   ? 'Submitting…'
                   : templatesRegistryBlocked
-                    ? `Validate & Submit ${channel} Version (Backend BLOCKED)`
+                    ? `Check and send ${plainWords(channel)} (not available yet)`
                     : 'Send for approval'}
               </button>
             </div>
@@ -1199,7 +1190,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 role="status"
                 data-testid="template-preview-blocked-banner"
               >
-                <strong>Server Preview BLOCKED (ARENA 1)</strong>
+                <strong>Sample not available yet</strong>
                 <p style={{ margin: '4px 0 0 0', fontSize: 12 }}>{previewBlockedMessage}</p>
               </div>
             )}
@@ -1229,9 +1220,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 data-testid="server-preview-fixed-samples-notice"
               >
                 <span>
-                  <strong>Authoritative Server Preview Active:</strong> Rendered by the backend with
-                  fixed registry sample bindings (custom sample overrides are not sent over the
-                  wire).
+                  <strong>Sample:</strong> Shown with made-up details.
                 </span>
                 <button
                   type="button"
@@ -1425,7 +1414,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
         {!selectedEvent || selectedEvent.approvedVariables.length === 0 ? (
           <div style={styles.emptyBox}>
             {isSecurityLocked
-              ? 'Locked security event — no admin-configurable variables.'
+              ? 'This is a security message, so nothing in it can be changed.'
               : 'No dynamic variables are registered for this event.'}
           </div>
         ) : (
@@ -1484,14 +1473,14 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
         tabIndex={-1}
         className="mn-template-card"
         style={styles.card}
-        aria-label={`${channel} template version history`}
+        aria-label={`${plainWords(channel)} template version history`}
         data-testid="template-version-history-section"
       >
         <div style={styles.labelRow}>
           <div>
             <h3 style={styles.sectionTitle}>
-              {channel} Template Version {activeVersionConfirmed ? 'History' : 'References'} (
-              {matchingVersions.length})
+              {plainWords(channel)} Template Version{' '}
+              {activeVersionConfirmed ? 'History' : 'References'} ({matchingVersions.length})
             </h3>
           </div>
           {permissions.canManageTemplates && (
@@ -1533,7 +1522,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                 value={historyQuery}
                 onChange={(event) => setHistoryQuery(event.target.value)}
                 placeholder="Version number"
-                aria-label={`${channel} version number filter`}
+                aria-label={`${plainWords(channel)} version number filter`}
               />
             </label>
             <p role="status">
@@ -1545,13 +1534,13 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
         {matchingVersions.length === 0 ? (
           <div style={styles.emptyBox}>
             {templatesReadPending ? (
-              'Loading template registry…'
+              'Loading wording…'
             ) : templatesRegistryBlocked || templatesReadError ? (
-              'Template registry unavailable; history cannot be confirmed.'
+              'The wording could not be loaded.'
             ) : (
               <>
-                No persisted {channel} template versions exist yet for{' '}
-                <code>{selectedEventType}</code>.
+                No saved {plainWords(channel)} template versions exist yet for{' '}
+                <code>{plainWords(selectedEventType)}</code>.
               </>
             )}
           </div>
@@ -1561,7 +1550,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           <div
             style={{ overflowX: 'auto' }}
             role="region"
-            aria-label={`${channel} template versions`}
+            aria-label={`${plainWords(channel)} template versions`}
             tabIndex={0}
           >
             <table style={styles.table} data-testid="template-version-history-table">
@@ -1610,7 +1599,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                         {ver.sourceOrigin === 'CODE_BASELINE' ? (
                           <span style={styles.codeBaselineChip}>Code Baseline</span>
                         ) : (
-                          <span style={styles.dbChip}>DB Registry</span>
+                          <span style={styles.dbChip}>Yours</span>
                         )}
                       </td>
                       <td style={styles.td}>
@@ -1629,7 +1618,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                               ? 'STATE UNCONFIRMED'
                               : ver.isActive
                                 ? 'ACTIVE'
-                                : ver.approvalStatus}
+                                : plainWords(ver.approvalStatus)}
                         </span>
                       </td>
                       {channel === 'EMAIL' && <td style={styles.td}>{ver.subject || '—'}</td>}
@@ -1683,8 +1672,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                               disabled={!canActivateRow || activatingTemplateId === ver.id}
                               title={
                                 !permissions.hasMfaAssurance
-                                  ? 'MFA session assurance required'
-                                  : 'Creates a governed rollback proposal — a FINANCE_CONTROLLER checker must approve and execute it (Maker ≠ Checker enforced server-side)'
+                                  ? 'Your login cannot do this'
+                                  : 'Go back to this wording. A finance controller must approve it.'
                               }
                               style={
                                 canActivateRow ? styles.approveSmallBtn : styles.disabledSmallBtn
@@ -1694,7 +1683,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                               {activatingTemplateId === ver.id
                                 ? 'Proposing…'
                                 : !permissions.hasMfaAssurance
-                                  ? 'MFA Required'
+                                  ? 'Your login cannot do this'
                                   : 'Propose Rollback'}
                             </button>
                           )}
@@ -1716,7 +1705,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
             className="mn-template-comparison"
             style={styles.compareBox}
             data-testid="template-version-comparison"
-            aria-label={`${channel} template version comparison`}
+            aria-label={`${plainWords(channel)} template version comparison`}
           >
             <div style={styles.labelRow}>
               <strong>
@@ -1746,7 +1735,8 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               </div>
               <div style={styles.compareCol}>
                 <div style={styles.compareHeader}>
-                  Candidate v{comparedVersion.version} ({comparedVersion.approvalStatus})
+                  Candidate v{comparedVersion.version} ({plainWords(comparedVersion.approvalStatus)}
+                  )
                 </div>
                 {channel === 'EMAIL' && (
                   <div style={{ fontSize: 12, marginBottom: 6 }}>

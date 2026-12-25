@@ -37,8 +37,7 @@ export type PreviewSectionStatus =
 
 export type PreviewSeverity = 'INFO' | 'WARNING' | 'BLOCKER';
 
-export const PREVIEW_DISCLAIMER =
-  'Effective-configuration preview. Advisory only: it explains which approved configuration would apply to a hypothetical operation. It creates no admission decision, quote, reservation, charge, accrual, credit or posting, and running it moves no money.';
+export const PREVIEW_DISCLAIMER = 'See which rules would apply. Nothing is charged or moved.';
 
 export interface PreviewExplanation {
   /** Machine-readable code an operator can quote in a support ticket. */
@@ -344,7 +343,5 @@ export function assertAdvisoryPreview(
     !candidate.reward ||
     !Array.isArray(candidate.explanation)
   )
-    throw new Error(
-      'The preview response did not carry the backend read-only guarantee, so it was not displayed.',
-    );
+    throw new Error('This could not be shown safely.');
 }

@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import React, { useEffect, useRef, useState } from 'react';
 import type { AgentClassImpact, AgentClassReadiness } from '../services/agent-class-lifecycle-api';
 import { describeCapabilityReason } from '../services/agent-class-lifecycle-api';
@@ -194,7 +195,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
     event.preventDefault();
     if (!canManageClasses || !onReclassify || busy) return;
     const issues: string[] = [];
-    if (!classesValid) issues.push('Agent class catalogue could not be verified.');
+    if (!classesValid) issues.push('Agent classes could not be checked.');
     if (!targetClassId || targetClassId === currentClassId)
       issues.push('Select a different active Agent class before submitting.');
     else if (!activeChoices.some((cls) => cls.id === targetClassId))
@@ -313,7 +314,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             */}
             {readiness.missingConfiguration && readiness.missingConfiguration.length > 0 ? (
               <div data-testid="agent-class-missing-configuration">
-                <strong>Configuration this class still needs</strong>
+                <strong>Still missing for this class</strong>
                 <ul className="agent-governance__list">
                   {readiness.missingConfiguration.map((gap) => (
                     <li key={gap.code} data-testid={`agent-class-missing-${gap.code}`}>
@@ -322,8 +323,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
                   ))}
                 </ul>
                 <p className="mn-agent-workspace__description">
-                  Missing configuration does not block a class switch. It does mean some operations
-                  would run with undefined limits or charges rather than generous ones.
+                  You can still change the class, but some services may have no limit or fee set.
                 </p>
               </div>
             ) : null}
@@ -338,10 +338,9 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             role="note"
             data-testid="agent-reclassify-dependency"
           >
-            <strong>Policy-Blocked Capability:</strong> Governed reclassification (
-            <code>POST /internal/agents/:id/class</code>) is not enabled in this console session.
-            While <code>agent.manage_classes</code> governs the class catalogue, an active Agent
-            needs that same function to move between classes.
+            <strong>Policy-Blocked Capability:</strong> Changing the class (
+            <code>POST /internal/agents/:id/class</code>) is not available here. Your role needs{' '}
+            <code>“Change agent classes”</code> to do it.
           </div>
           <button
             type="button"
@@ -353,8 +352,8 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
         </div>
       ) : !canManageClasses ? (
         <DeniedState
-          title="Agent class reclassification is not available to this workforce role"
-          description="Reclassification requires agent.manage_classes."
+          title="Your role cannot change an agent’s class"
+          description="Your role does not include changing agent classes."
           requiredFunction="agent.manage_classes"
         />
       ) : (
@@ -363,11 +362,11 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
           className="mn-agent-workspace__controls agent-governance__form"
         >
           {!classesValid ? (
-            <ErrorState description="Agent class catalogue could not be verified. Reclassification is unavailable until the catalogue is reloaded." />
+            <ErrorState description="Agent classes could not be loaded, so the class cannot be changed now." />
           ) : activeChoices.length === 0 ? (
             <EmptyState
               title="No active Agent class is available for reclassification."
-              description="The class catalogue read succeeded and returned no active class."
+              description="There are no agent classes in use."
             />
           ) : null}
           <label className="mn-agent-workspace__field">
@@ -388,7 +387,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               <option value="">Select active class…</option>
               {activeChoices.map((cls) => (
                 <option key={cls.id} value={cls.id}>
-                  {cls.name} ({cls.code}){cls.id === currentClassId ? ' — current' : ''}
+                  {cls.name} ({plainWords(cls.code)}){cls.id === currentClassId ? ' — current' : ''}
                 </option>
               ))}
             </select>
@@ -404,8 +403,8 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
           ) : null}
           {matchedPreview ? (
             <div className="agent-governance__boundary" data-testid="agent-class-impact-preview">
-              <strong>Impact preview (read-only):</strong> moving this Agent to{' '}
-              <code>{matchedPreview.targetClass.code}</code>
+              <strong>What will change:</strong> moving this Agent to{' '}
+              <code>{plainWords(matchedPreview.targetClass.code)}</code>
               {matchedPreview.canSwitch ? '' : ' is blocked'}.
               {matchedPreview.blockingReasons.length > 0 ? (
                 <ul className="agent-governance__list">
@@ -429,7 +428,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
                 </div>
               ) : null}
               {matchedPreview.gains.length === 0 && matchedPreview.losses.length === 0 ? (
-                <div>No service entitlement changes; only the recorded class would differ.</div>
+                <div>The services stay the same. Only the class changes.</div>
               ) : null}
               {matchedPreview.warnings.map((warning) => (
                 <p key={warning} className="mn-agent-workspace__description">
@@ -485,8 +484,8 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
           </button>
           {agentVersion !== undefined ? (
             <p className="mn-agent-workspace__description">
-              Submitted against Agent version {agentVersion}; a change made by another operator is
-              refused rather than overwritten.
+              Submitted against Agent version {agentVersion}. If someone else changes it first,
+              yours is refused.
             </p>
           ) : null}
           {error ? <ErrorState description={error} /> : null}
@@ -494,7 +493,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             currentClassId === receipt.targetClassId ? (
               <ResultReceipt
                 title="Agent class updated."
-                description="Agent class configuration saved and confirmed on the reopened Agent record."
+                description="Saved."
                 facts={[
                   {
                     label: 'Saved class',
@@ -507,7 +506,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               <ResultReceipt
                 tone="warning"
                 title="Agent class change submitted"
-                description="The write returned, but the reopened Agent record has not confirmed this class yet. Do not treat the configuration as saved until the current assigned class matches; reload or reopen the Agent to verify."
+                description="We could not confirm the new class yet. Open the agent again to check."
                 facts={[
                   {
                     label: 'Submitted class',

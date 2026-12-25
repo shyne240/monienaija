@@ -1,3 +1,4 @@
+import { plainWords } from '../../utils/plain-words';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import '../../design-system/tokens.css';
@@ -754,7 +755,7 @@ export const Layout: React.FC = () => {
     if (!canAccessAdminView(currentView, principal.scopes, principal.roles, navContext)) {
       return (
         <div role="alert" className="mn-route-denied">
-          This screen is not available to the current workforce principal.
+          Your role cannot open this page.
         </div>
       );
     }
@@ -1432,15 +1433,15 @@ export const Layout: React.FC = () => {
                 <span title={principal.principalId}>{principalHandle}</span>
               </div>
               <details>
-                <summary>Session details</summary>
+                <summary>Your sign-in</summary>
                 <p>
-                  {principal.audience} · {principal.assuranceLevel}
+                  {principal.audience} · {plainWords(principal.assuranceLevel)}
                 </p>
                 <details>
-                  <summary>Allowed scopes ({principal.scopes.length})</summary>
+                  <summary>Where you can work ({principal.scopes.length})</summary>
                   <ul>
                     {principal.scopes.map((scope) => (
-                      <li key={scope}>{scope}</li>
+                      <li key={scope}>{plainWords(scope)}</li>
                     ))}
                   </ul>
                 </details>
@@ -1495,7 +1496,7 @@ export const Layout: React.FC = () => {
                           : canonicalAdminView(currentView) === 'roleGovernance'
                             ? 'Leave role change review?'
                             : canonicalAdminView(currentView) === 'workforceAccess'
-                              ? 'Leave workforce access review?'
+                              ? 'Leave this page?'
                               : canonicalAdminView(currentView) === 'kycQueue'
                                 ? 'Leave KYC decision review?'
                                 : canonicalAdminView(currentView) === 'kycProviders'
@@ -1514,7 +1515,7 @@ export const Layout: React.FC = () => {
               {canonicalAdminView(currentView) === 'agents'
                 ? 'Leaving discards unsaved Agent and funding entries, any visible one-time credential and local review locks. A funding key may remain in browser storage, but an earlier action may already have occurred; inspect Agent, funding, approval, ledger and audit records before acting again.'
                 : canonicalAdminView(currentView) === 'approvalsInbox'
-                  ? 'Leaving discards approval and funding entries and local review locks. A decision or posting may already have occurred; inspect authoritative funding, approval, ledger and audit records before acting again.'
+                  ? 'What you typed will be cleared. A decision or payment may already have gone through, so check before you try again.'
                   : canonicalAdminView(currentView) === 'limitAssignments'
                     ? 'Leaving discards assignment entries and local review locks. An action may already have occurred; inspect assignments and audit history before acting again.'
                     : canonicalAdminView(currentView) === 'agentClasses'
@@ -1524,9 +1525,9 @@ export const Layout: React.FC = () => {
                         : canonicalAdminView(currentView) === 'support'
                           ? 'Leaving discards ticket drafts, message retry keys and local review locks. An action may already have occurred; inspect ticket, message and audit history before acting again.'
                           : canonicalAdminView(currentView) === 'roleGovernance'
-                            ? 'Leaving discards the role change draft and local review lock. An action may already have occurred; inspect authorized workforce, approval and audit records before acting again.'
+                            ? 'What you typed will be cleared. The role change may already have gone through, so check before you try again.'
                             : canonicalAdminView(currentView) === 'workforceAccess'
-                              ? 'Leaving discards workforce drafts, local review locks and any visible one-time credential, which may not be retrievable. An action may already have occurred; inspect workforce and audit records before acting again.'
+                              ? 'What you typed will be cleared, and a password shown once cannot be shown again. Check the staff list before you try again.'
                               : canonicalAdminView(currentView) === 'kycQueue'
                                 ? 'Leaving discards the KYC decision draft and local review lock. An action may already have occurred; inspect the customer assessment and audit history before acting again.'
                                 : canonicalAdminView(currentView) === 'kycProviders'
@@ -1534,11 +1535,11 @@ export const Layout: React.FC = () => {
                                   : canonicalAdminView(currentView) === 'kycTierPolicies'
                                     ? 'Leaving discards the tier-policy draft and any local retry request id. A proposal may already have been recorded; reload proposals and published versions before submitting a replacement.'
                                     : canonicalAdminView(currentView) === 'superAdminRecovery'
-                                      ? 'Leaving discards the recovery statement, receipt and local review lock. Recovery may already have occurred; inspect authorized recovery, assignment, session and audit records before acting again.'
+                                      ? 'What you typed will be cleared. The recovery may already have gone through, so check the activity log before you try again.'
                                       : canonicalAdminView(currentView) === 'ledgerExplorer'
-                                        ? 'Leaving discards reversal details and local journal safeguards. A request or reversal may already exist; inspect journal, approval and audit records before acting again.'
+                                        ? 'What you typed will be cleared. The reversal may already have gone through, so check the record before you try again.'
                                         : canonicalAdminView(currentView) === 'notifications'
-                                          ? 'Leaving discards notification trigger, template, checker and test-send drafts and local safeguards. A proposal, decision, execution or test-send may already exist; independently review relevant approval, configuration, template, provider and audit records before acting again.'
+                                          ? 'What you typed will be cleared. A change or a test message may already have gone through, so check before you try again.'
                                           : 'Leaving discards the customer draft, one-time proof or upload retry key, and any local uncertain-outcome lock. An earlier action may already have occurred; inspect current records and audit history before acting again.'}
             </p>
             {(customerBusy ||
@@ -1556,9 +1557,7 @@ export const Layout: React.FC = () => {
               kycTierPolicyBusy ||
               recoveryBusy ||
               ledgerBusy ||
-              notificationBusy) && (
-              <p>A request is in progress. Leaving cannot cancel or confirm the server outcome.</p>
-            )}
+              notificationBusy) && <p>Something is still being sent. Leaving does not stop it.</p>}
             <div className="cm-actions-row">
               <button
                 type="button"

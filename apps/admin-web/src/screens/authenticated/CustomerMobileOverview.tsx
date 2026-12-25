@@ -81,7 +81,7 @@ export const CustomerMobileOverview: React.FC<CustomerMobileOverviewProps> = ({
             type="button"
             onClick={onReviewEnrolment}
           >
-            Review enrolment
+            See institution link
           </button>
         )}
       </article>

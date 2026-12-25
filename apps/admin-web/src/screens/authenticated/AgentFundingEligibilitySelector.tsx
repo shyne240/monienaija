@@ -1,3 +1,4 @@
+import { plainWords } from '../../utils/plain-words';
 import './agent-funding-eligibility.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
@@ -64,8 +65,7 @@ interface FinancialPosition {
  * check it never performed. The two unverified rules still fail safe: the API rejects them at
  * submission, before any money moves. Pre-checking them here would need a new read contract.
  */
-const POOL_RULES_NOT_READABLE =
-  'Wallet attribution and class funding capability are enforced by the API at submission. No read contract exposes them to this screen, so they are not pre-checked here.';
+const POOL_RULES_NOT_READABLE = 'The agent is checked when you send the request.';
 
 const ELIGIBLE_STATUSES = new Set(['ACTIVE']);
 
@@ -275,7 +275,7 @@ export function AgentFundingEligibilitySelector({
         <div className="mn-fund__state">
           <p className="mn-fund__state-title">No Agent matches this search</p>
           <p className="mn-fund__state-body">
-            The Agent read completed successfully and returned nothing for
+            No agent matches
             {term ? ` “${term}”` : ' this status filter'}. Widen the search or change the status.
           </p>
         </div>
@@ -325,7 +325,7 @@ export function AgentFundingEligibilitySelector({
                       )}
                       <span className="mn-fund__ref">{candidate.reference}</span>
                     </span>
-                    <span className="mn-fund__meta">Status: {candidate.status}</span>
+                    <span className="mn-fund__meta">Status: {plainWords(candidate.status)}</span>
                   </span>
                   <span className="mn-fund__float">
                     <span className="mn-fund__float-label">NGN float</span>

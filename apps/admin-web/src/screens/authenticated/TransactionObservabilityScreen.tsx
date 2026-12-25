@@ -1,3 +1,6 @@
+import { plainWords } from '../../utils/plain-words';
+import { shortReference } from '../../utils/short-reference';
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../../design-system/primitives';
@@ -345,7 +348,7 @@ const TransactionWorkspace: React.FC<
           response.pagination.hasNextPage !== historyPage < response.pagination.totalPages ||
           (historyType && response.items.some((item) => item.type !== historyType))
         ) {
-          throw new Error('Transaction history returned an invalid response.');
+          throw new Error('The transactions could not be read.');
         }
         setHistoryItems(response.items);
         setHistoryTotal(response?.pagination?.total ?? 0);
@@ -374,7 +377,7 @@ const TransactionWorkspace: React.FC<
       if (linkRequest !== journalLinkGeneration.current || request !== traceGeneration.current)
         return;
       const link = verifiedJournalLink(raw, transactionId);
-      if (!link) throw new Error('Ledger posting link returned an unverified record.');
+      if (!link) throw new Error('The payment record could not be checked.');
       setJournalLink(link);
     } catch (err: any) {
       if (linkRequest === journalLinkGeneration.current && request === traceGeneration.current)
@@ -389,7 +392,7 @@ const TransactionWorkspace: React.FC<
   const traceTransaction = async (rawId: string, type: typeof txType) => {
     if (!canViewGlobalTransactions || traceLock.current) return;
     if (!rawId.trim()) {
-      setTxValidation('Transaction ID (UUID) is required');
+      setTxValidation('Choose a transaction');
       return;
     }
     traceLock.current = true;
@@ -420,7 +423,7 @@ const TransactionWorkspace: React.FC<
         !/^-?\d+$/.test(res.amountMinor) ||
         typeof res.createdAt !== 'string'
       )
-        throw new Error('Transaction lookup returned an invalid or mismatched record.');
+        throw new Error('The transaction could not be read.');
       setTxDetail(res);
       setLastTrace({ id: requestedId, type, request });
       void loadJournalLink(requestedId, type, request);
@@ -517,7 +520,7 @@ const TransactionWorkspace: React.FC<
         BigInt(res.vatMinor) !== expectedVat ||
         BigInt(res.totalMinor) !== expectedTotal
       )
-        throw new Error('Fee simulation returned an invalid or inconsistent result.');
+        throw new Error('The fee could not be worked out.');
       setFeeResult(res);
     } catch (err: any) {
       if (request === feeGeneration.current) setFeeError(err?.message || 'Fee calculation failed.');
@@ -533,8 +536,8 @@ const TransactionWorkspace: React.FC<
         <DeniedState
           description={
             initialCustomerId
-              ? 'Customer transaction history requires customer.view_transactions.'
-              : 'Transaction tracing requires transaction.view.'
+              ? 'Your role cannot see this customer’s transactions.'
+              : 'Your role cannot see transactions.'
           }
           requiredFunction={initialCustomerId ? 'customer.view_transactions' : 'transaction.view'}
         />
@@ -560,7 +563,7 @@ const TransactionWorkspace: React.FC<
         title={isCustomerHistoryView ? 'Customer transaction history' : 'Transaction investigation'}
         description={
           isCustomerHistoryView
-            ? 'Read-only, customer-scoped transaction history from the existing unified history service.'
+            ? 'This customer’s transactions.'
             : 'Start from a customer/Agent record or an exact known transaction reference.'
         }
         actions={
@@ -582,7 +585,7 @@ const TransactionWorkspace: React.FC<
             <div>
               <h2 style={styles.sectionTitle}>Transactions for Customer</h2>
               <p style={styles.historyCustomer}>
-                Customer ID: <code>{initialCustomerId}</code>
+                Customer ID: <code>{<RecordNumber value={initialCustomerId} />}</code>
               </p>
             </div>
             <label style={styles.historyFilterLabel}>
@@ -626,7 +629,7 @@ const TransactionWorkspace: React.FC<
                   ? 'No transactions on this page. Return to an earlier page.'
                   : 'No transactions found for this customer and type filter.'
               }
-              description="The customer transaction history read succeeded and returned no transactions for this page."
+              description="No transactions here."
               appliedFilters={[
                 historyType ? `Type: ${historyType}` : 'All transaction types',
                 `Page ${historyPage}`,
@@ -654,9 +657,9 @@ const TransactionWorkspace: React.FC<
                 <tbody>
                   {historyItems.map((item) => (
                     <tr key={item.id}>
-                      <td>{item.type}</td>
-                      <td>{item.status}</td>
-                      <td>{item.direction}</td>
+                      <td>{plainWords(item.type)}</td>
+                      <td>{plainWords(item.status)}</td>
+                      <td>{plainWords(item.direction)}</td>
                       <td>{formatMinorUnits(item.amountMinor, item.currency)}</td>
                       <td>{item.reference || '—'}</td>
                       <td>{lagosDateTime(item.createdAt)}</td>
@@ -664,7 +667,7 @@ const TransactionWorkspace: React.FC<
                         <button
                           type="button"
                           className="mn-transactions__detail-button"
-                          aria-label={`View transaction ${item.id}`}
+                          aria-label={`View transaction ${shortReference(item.id)}`}
                           onClick={() => setSelectedHistory(item)}
                         >
                           View details
@@ -722,8 +725,7 @@ const TransactionWorkspace: React.FC<
                 Customer or Agent
               </p>
               <p className="mn-transactions__description">
-                Choose from an authorized directory. Directory entries appear only for principals
-                with the matching read scope.
+                Choose from a list. You see only the lists your role can open.
               </p>
               {/*
                 The callout moved here from the page header. The operative sentence still leads.
@@ -762,10 +764,8 @@ const TransactionWorkspace: React.FC<
               <div className="mn-transactions__callout" role="note">
                 <strong>No global listing promised</strong>
                 <p>
-                  The historical transfer API exposes exact lookup, not a general transaction
-                  directory. Transaction History lists transactions in your authorised scope,
-                  filtered by type, status, date or exact reference. Customer and Agent records list
-                  their own transactions.
+                  To find a transaction, use Transactions in the menu. You can also open a customer
+                  or an agent and see theirs.
                 </p>
               </div>
             </section>
@@ -803,14 +803,13 @@ const TransactionWorkspace: React.FC<
                 </select>
               </div>
               <p className="mn-transactions__description">
-                Use this only when you already hold the exact transaction UUID, for example from a
-                receipt, ticket or journal link. The type selects the matching trace endpoint.
+                Use this only if you already have the transaction’s long system number.
               </p>
               <form onSubmit={handleSearchTx} style={styles.searchForm}>
                 <div style={styles.grid}>
                   <div style={styles.inputGroup}>
                     <label htmlFor="transaction-id" style={styles.label}>
-                      Exact transaction identifier (UUID)
+                      The long system number
                     </label>
                     <div className="mn-transactions__lookup-stack">
                       <input
@@ -838,10 +837,7 @@ const TransactionWorkspace: React.FC<
               {!txDetail && (
                 <details className="mn-transactions__technical">
                   <summary>Technical identifiers &amp; request context</summary>
-                  <p>
-                    No transaction has been inspected yet, so there is no request context to show.
-                    The exact identifier is sent only to the trace endpoint for the selected type.
-                  </p>
+                  <p>Nothing opened yet.</p>
                 </details>
               )}
 
@@ -849,7 +845,7 @@ const TransactionWorkspace: React.FC<
                 <ValidationState
                   issues={[
                     {
-                      field: 'Transaction ID (UUID)',
+                      field: 'System number',
                       message: txValidation,
                       fieldId: 'transaction-id',
                     },
@@ -891,13 +887,13 @@ const TransactionWorkspace: React.FC<
                         </strong>
                         <span style={styles.failBannerRef}>
                           {' '}
-                          · {txDetail.paymentReference || txDetail.reference || txType}
+                          · {txDetail.paymentReference || txDetail.reference || plainWords(txType)}
                         </span>
                       </div>
                       <span style={styles.failedPill}>Failed</span>
                     </div>
                   )}
-                  <p style={styles.txEyebrow}>{txType} Detail View</p>
+                  <p style={styles.txEyebrow}>{plainWords(txType)} Detail View</p>
                   <h4 style={styles.txTitle}>
                     {txType === 'DEPOSIT'
                       ? 'Deposit trace'
@@ -928,7 +924,7 @@ const TransactionWorkspace: React.FC<
                                 : styles.pendingStatus
                           }
                         >
-                          {txDetail.status}
+                          {plainWords(txDetail.status)}
                         </span>
                       </dd>
                     </div>
@@ -959,28 +955,30 @@ const TransactionWorkspace: React.FC<
                         >
                           {txDetail.failureReason ||
                             txDetail.failureMessage ||
-                            txDetail.failureCode ||
+                            plainWords(txDetail.failureCode) ||
                             'Not recorded'}
                         </dd>
                       </div>
                     )}
                     <div style={styles.traceRow}>
-                      <dt style={styles.traceLabel}>Linked journal</dt>
+                      <dt style={styles.traceLabel}>Payment record</dt>
                       <dd style={styles.traceValue} data-testid="trace-linked-journal">
                         {journalLinkLoading
-                          ? 'Resolving the ledger journal…'
+                          ? 'Finding the payment record…'
                           : journalLink?.journal
-                            ? journalLink.journal.reference || journalLink.journal.id
+                            ? journalLink.journal.reference || (
+                                <RecordNumber value={journalLink.journal.id} />
+                              )
                             : journalLink
                               ? journalLink.outcome === 'NO_JOURNAL_POSTED'
-                                ? 'No journal returned'
+                                ? 'No payment record'
                                 : journalLink.outcome === 'LEDGER_ACCESS_DENIED' ||
                                     journalLink.ledgerAccess === 'DENIED_LEDGER_VIEW'
-                                  ? 'Withheld — ledger.view is not granted'
-                                  : 'Only if returned'
+                                  ? 'Your role cannot see this'
+                                  : 'If there is one'
                               : journalLinkError
                                 ? 'Unavailable'
-                                : 'Only if returned'}
+                                : 'If there is one'}
                       </dd>
                     </div>
                   </dl>
@@ -991,24 +989,26 @@ const TransactionWorkspace: React.FC<
                     </summary>
                     <div style={styles.txMetaGrid}>
                       <p style={styles.metaItem}>
-                        <strong>ID:</strong> {txDetail.id}
+                        <strong>ID:</strong> {<RecordNumber value={txDetail.id} />}
                       </p>
                       <p style={styles.metaItem}>
                         <strong>Reference:</strong> {txDetail.reference || 'N/A'}
                       </p>
                       {txDetail.walletId && (
                         <p style={styles.metaItem}>
-                          <strong>Wallet:</strong> {txDetail.walletId}
+                          <strong>Wallet:</strong> {<RecordNumber value={txDetail.walletId} />}
                         </p>
                       )}
                       {txDetail.sourceWalletId && (
                         <p style={styles.metaItem}>
-                          <strong>Source Wallet:</strong> {txDetail.sourceWalletId}
+                          <strong>Source Wallet:</strong>{' '}
+                          {<RecordNumber value={txDetail.sourceWalletId} />}
                         </p>
                       )}
                       {txDetail.destinationWalletId && (
                         <p style={styles.metaItem}>
-                          <strong>Dest Wallet:</strong> {txDetail.destinationWalletId}
+                          <strong>Dest Wallet:</strong>{' '}
+                          {<RecordNumber value={txDetail.destinationWalletId} />}
                         </p>
                       )}
                       <p style={styles.metaItem}>
@@ -1025,7 +1025,7 @@ const TransactionWorkspace: React.FC<
                   <div style={styles.journalLinkBox} data-testid="transaction-journal-link">
                     <p style={styles.journalLinkHead}>Ledger posting</p>
                     {journalLinkLoading && (
-                      <LoadingState label="Resolving the ledger journal…" rows={1} />
+                      <LoadingState label="Finding the payment record…" rows={1} />
                     )}
                     {journalLinkError && (
                       <div data-testid="transaction-journal-error">
@@ -1052,19 +1052,23 @@ const TransactionWorkspace: React.FC<
                           data-testid="transaction-journal-status"
                           role="status"
                         >
-                          <strong>{journalLink.outcome}</strong> — {journalLink.message}
+                          <strong>{plainWords(journalLink.outcome)}</strong> — {journalLink.message}
                         </p>
                         {journalLink.journal && (
                           <div style={styles.journalLinkMeta}>
                             <p style={styles.metaItem}>
-                              <strong>Journal:</strong>{' '}
-                              <code>{journalLink.journal.reference || journalLink.journal.id}</code>
+                              <strong>Payment record:</strong>{' '}
+                              <code>
+                                {journalLink.journal.reference || (
+                                  <RecordNumber value={journalLink.journal.id} />
+                                )}
+                              </code>
                             </p>
                             <p style={styles.metaItem}>
                               <strong>Institution:</strong>{' '}
                               {journalLink.journal.institution
                                 ? `${journalLink.journal.institution.name} (${journalLink.journal.institution.code})`
-                                : 'Unattributed legacy journal'}
+                                : 'Older record, no institution'}
                             </p>
                             <p style={styles.metaItem}>
                               <strong>Amount:</strong>{' '}
@@ -1074,7 +1078,8 @@ const TransactionWorkspace: React.FC<
                               )}
                             </p>
                             <p style={styles.metaItem}>
-                              <strong>Journal status:</strong> {journalLink.journal.status}{' '}
+                              <strong>Status of the record:</strong>{' '}
+                              {plainWords(journalLink.journal.status)}{' '}
                               {journalLink.journal.reversal.kind !== 'NORMAL' &&
                                 `· ${journalLink.journal.reversal.kind.replace(/_/g, ' ').toLowerCase()}`}
                             </p>
@@ -1088,14 +1093,14 @@ const TransactionWorkspace: React.FC<
                                   onOpenJournal(journalLink.journal.id);
                               }}
                             >
-                              Open journal record
+                              Open the payment record
                             </button>
                           </div>
                         )}
                         {journalLink.ledgerAccess === 'DENIED_LEDGER_VIEW' && (
                           <p style={styles.journalLinkText}>
-                            Your principal lacks <code>ledger.view</code>, so the journal itself is
-                            withheld. This is not evidence that no posting exists.
+                            Your role does not include <code>see accounting records</code>, so the
+                            payment record is hidden. There may still be one.
                           </p>
                         )}
                       </>
@@ -1119,8 +1124,12 @@ const TransactionWorkspace: React.FC<
                           <li style={styles.traceEvent}>
                             <strong>Posted</strong>
                             <span>
-                              Journal linked by the service ·{' '}
-                              <code>{journalLink.journal.reference || journalLink.journal.id}</code>
+                              Payment record ·{' '}
+                              <code>
+                                {journalLink.journal.reference || (
+                                  <RecordNumber value={journalLink.journal.id} />
+                                )}
+                              </code>
                             </span>
                           </li>
                         )}
@@ -1145,19 +1154,15 @@ const TransactionWorkspace: React.FC<
                   {(txType === 'DEPOSIT' || txType === 'WITHDRAWAL') &&
                     txDetail.status === 'PENDING' && (
                       <div role="note" style={styles.readOnlyNotice}>
-                        This view is read-only. A pending record cannot be completed here and is not
-                        evidence of external settlement.
+                        You can only look here. A waiting payment cannot be completed from this
+                        page.
                       </div>
                     )}
 
                   {(txType === 'DEPOSIT' || txType === 'WITHDRAWAL') && (
                     <div style={styles.nextAction} role="note" aria-label="Next action">
                       <strong>Do not mark success from elapsed time</strong>
-                      <p>
-                        Provider acceptance, settlement and customer receipt are different facts.
-                        Use authorized operational endpoints only when the chosen revision supports
-                        them.
-                      </p>
+                      <p>Accepted, paid and received are three different things.</p>
                       {onOpenSupport && (
                         <button
                           type="button"
@@ -1246,7 +1251,7 @@ const TransactionWorkspace: React.FC<
                 </p>
                 {!canSimulate && (
                   <div role="note" style={styles.readOnlyNotice}>
-                    This read-only session cannot run the POST simulation endpoint.
+                    Your role cannot try this out.
                   </div>
                 )}
 
@@ -1403,16 +1408,16 @@ const TransactionWorkspace: React.FC<
             </button>
           </header>
           <div className="mn-transactions__drawer-body">
-            <p>Read-only details from the customer transaction history.</p>
+            <p>From the customer’s transactions.</p>
             <dl>
               <dt>Transaction ID</dt>
-              <dd>{selectedHistory.id}</dd>
+              <dd>{<RecordNumber value={selectedHistory.id} />}</dd>
               <dt>Type</dt>
-              <dd>{selectedHistory.type}</dd>
+              <dd>{plainWords(selectedHistory.type)}</dd>
               <dt>Status</dt>
-              <dd>{selectedHistory.status}</dd>
+              <dd>{plainWords(selectedHistory.status)}</dd>
               <dt>Direction</dt>
-              <dd>{selectedHistory.direction}</dd>
+              <dd>{plainWords(selectedHistory.direction)}</dd>
               <dt>Amount</dt>
               <dd>{formatMinorUnits(selectedHistory.amountMinor, selectedHistory.currency)}</dd>
               <dt>Reference</dt>

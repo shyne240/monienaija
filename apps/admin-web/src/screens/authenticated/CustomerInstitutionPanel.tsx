@@ -1,3 +1,4 @@
+import { RecordNumber } from '../../components/RecordNumber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import './customer-institution.css';
@@ -38,11 +39,9 @@ interface CustomerInstitutionPanelProps {
 function loadErrorText(error: unknown): string {
   if (error && typeof error === 'object' && 'status' in error) {
     const status = Number((error as { status?: unknown }).status);
-    if (status === 401) return 'Your session has expired. Sign in again to continue.';
-    if (status === 403)
-      return 'Reading this customer’s institution relationships requires the institution enrolment view grant.';
-    if (status === 404)
-      return 'No institution relationships are available in your institution scope.';
+    if (status === 401) return 'You have been signed out. Sign in again.';
+    if (status === 403) return 'Your role cannot see this customer’s institutions.';
+    if (status === 404) return 'This customer is not linked to an institution you can see.';
   }
   return 'The customer’s institution relationships could not be loaded. Try again.';
 }
@@ -206,7 +205,7 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
                   <strong className="cm-institution-panel__name">
                     {institutionNames[item.institutionId] ?? 'Institution name not loaded'}
                   </strong>
-                  <code>{item.institutionId}</code>
+                  <code>{<RecordNumber value={item.institutionId} />}</code>
                   {item.statusReason && (
                     <span className="cm-secondary-line">Reason: {item.statusReason}</span>
                   )}
@@ -230,7 +229,7 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
                       className="cm-button cm-button-secondary"
                       onClick={() => onManageEnrolment(item.institutionId)}
                     >
-                      Manage enrolment
+                      Manage
                     </button>
                   </td>
                 )}

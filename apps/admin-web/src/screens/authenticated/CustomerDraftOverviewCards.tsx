@@ -1,3 +1,4 @@
+import { plainWords } from '../../utils/plain-words';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { ErrorState, LoadingState } from '../../design-system/workflow-states';
@@ -261,7 +262,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
       (canViewIdentity && identity?.value === null));
 
   const profileStatus = !canView
-    ? 'Restricted for this role (customer.view)'
+    ? 'Hidden for your role'
     : !customerId
       ? 'Could not be verified'
       : loading
@@ -275,7 +276,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
             : 'Could not be verified';
 
   const phoneOwnership = !canView
-    ? 'Restricted for this role (customer.view)'
+    ? 'Hidden for your role'
     : phoneVerified === true
       ? 'Verified'
       : phoneVerified === false
@@ -283,7 +284,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
         : loading
           ? 'Loading…'
           : !canViewContacts
-            ? 'Restricted for this role (customer.view_contact_methods)'
+            ? 'Hidden for your role'
             : contactList === null
               ? 'Could not be verified'
               : hasPhoneContact
@@ -291,7 +292,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
                 : 'Not recorded';
 
   const addressStatus = !canViewAddress
-    ? 'Restricted for this role (customer.view_address)'
+    ? 'Hidden for your role'
     : loading
       ? 'Loading…'
       : addressList === null
@@ -301,7 +302,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
           : 'Not recorded';
 
   const identityStatus = !canViewIdentity
-    ? 'Restricted for this role (customer.view_identity_documents)'
+    ? 'Hidden for your role'
     : loading
       ? 'Loading…'
       : identityList === null
@@ -320,7 +321,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
       ? 'Unavailable'
       : walletCount > 0
         ? `${walletCount} wallet${walletCount === 1 ? '' : 's'}`
-        : 'Not created / not returned';
+        : 'Not created yet';
   const balanceCopy = 'Unavailable';
   const eligibilityCopy =
     eligibilityStatus !== null && typeof eligibilityStatus !== 'string'
@@ -368,11 +369,11 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
             </div>
             <div>
               <dt>Profile</dt>
-              <dd>{profileStatus}</dd>
+              <dd>{plainWords(profileStatus)}</dd>
             </div>
             <div>
               <dt>Address</dt>
-              <dd>{addressStatus}</dd>
+              <dd>{plainWords(addressStatus)}</dd>
             </div>
             <div>
               <dt>Phone ownership</dt>
@@ -380,7 +381,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
             </div>
             <div>
               <dt>Identity metadata</dt>
-              <dd>{identityStatus}</dd>
+              <dd>{plainWords(identityStatus)}</dd>
             </div>
           </dl>
           <div className="cm-actions-row cm-draft-saved-actions">
@@ -463,14 +464,13 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
               {' '}
               {transactionRead.total !== null
                 ? `${transactionRead.total} recorded transaction${transactionRead.total === 1 ? '' : 's'}`
-                : `${transactionRead.rowCount} transaction row${transactionRead.rowCount === 1 ? '' : 's'} returned`}{' '}
+                : `${transactionRead.rowCount} transaction${transactionRead.rowCount === 1 ? '' : 's'}`}{' '}
               exist for this record. Open the Activity tab to review them.
             </p>
           ) : (
             <p className="cm-policy-note" role="note" aria-label="No recorded financial activity">
               <strong>No recorded financial activity</strong>
-              The transaction read completed and returned no transactions for this draft. A saved
-              draft does not inherit a later Active customer&apos;s transactions.
+              No transactions yet.
             </p>
           )}
         </article>

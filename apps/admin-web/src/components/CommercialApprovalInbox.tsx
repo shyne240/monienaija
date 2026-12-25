@@ -1,3 +1,6 @@
+import { plainWords } from '../utils/plain-words';
+import { shortReference } from '../utils/short-reference';
+import { RecordNumber } from './RecordNumber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../services/api-client';
 import { Button } from '../design-system/primitives';
@@ -166,9 +169,9 @@ export function resolveCommercialExecutionTarget(
 }
 
 function statusStateLabel(status: string, consumedAt: string | null): string {
-  if (status === 'CONSUMED' || consumedAt) return 'EXECUTED (CONSUMED)';
-  if (status === 'APPROVED') return 'APPROVED (Awaiting execution)';
-  if (status === 'REQUESTED') return 'PENDING (Awaiting checker)';
+  if (status === 'CONSUMED' || consumedAt) return 'In use';
+  if (status === 'APPROVED') return 'Approved, not in use yet';
+  if (status === 'REQUESTED') return 'Waiting for approval';
   return status;
 }
 
@@ -255,7 +258,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           !(focusCommissionId ? isCommissionAction(item.actionType) : isFeeAction(item.actionType))
         )
           throw new Error(
-            `This ${focusCommissionId ? 'commission' : 'fee'} proposal is not available in this session.`,
+            `You cannot see this ${focusCommissionId ? 'commission' : 'fee'} request.`,
           );
         if (seq === loadVersion.current) {
           setItems([item]);
@@ -382,7 +385,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           setNotice(
             `Approved — not applied. Choose ${
               isRewardAction(item.actionType)
-                ? 'Execute approved change'
+                ? 'Put into use'
                 : `Apply approved ${isCommissionAction(item.actionType) ? 'commission' : 'fee'}`
             } to save the rule.`,
           );
@@ -400,15 +403,15 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         isFeeAction(item.actionType)
           ? 'Fee proposal rejected.'
           : decision === 'approve'
-            ? `Approval ${item.id} recorded as APPROVED.`
-            : `Approval ${item.id} recorded as REJECTED.`,
+            ? `Approval ${shortReference(item.id)} recorded as APPROVED.`
+            : `Approval ${shortReference(item.id)} recorded as REJECTED.`,
       );
       await loadInbox();
       // A rejection also moves the record to a decided group, and the generic branch records a
       // real decision too, so both need the same re-read.
       onDecided?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Failed to ${decision} proposal`);
+      setError(err instanceof Error ? err.message : `Failed to ${plainWords(decision)} proposal`);
     } finally {
       setBusyId(null);
     }
@@ -445,7 +448,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             : 'Fee rule change applied.'
           : isCommissionAction(item.actionType)
             ? 'Commission rule saved. No payment was initiated.'
-            : `Approved change ${item.id} executed and consumed.`,
+            : `${shortReference(item.id)} is now in use.`,
       );
       await loadInbox();
       // The execution consumed the approval, so the evaluation inbox is now stale: tell the
@@ -454,7 +457,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
       // link are component state and survive the re-read untouched.
       onDecided?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to execute approved proposal');
+      setError(err instanceof Error ? err.message : 'It could not be put into use');
     } finally {
       setBusyId(null);
     }
@@ -472,7 +475,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         </h2>
         <DeniedState
           title="Commercial approval review is not available"
-          description="Your account does not currently hold the required checker authorization to review commercial or governance approval proposals. No proposal content is shown or requested in this session."
+          description="Your role cannot approve these."
         />
       </section>
     );
@@ -499,8 +502,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             Commercial &amp; Governance Approval Inbox
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', opacity: 0.78 }}>
-            Permission-filtered maker-checker proposals (
-            {total === null ? 'matching count unavailable' : `${total} matching`})
+            Requests ({total === null ? 'matching count unavailable' : `${total} matching`})
           </p>
         </div>
         <Button type="button" onClick={() => void loadInbox()} disabled={loading}>
@@ -537,7 +539,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           <small>
             {feeHistory
               ? 'Choose a proposal by its terms to find the saved rule.'
-              : 'Find the saved rule, even after you close its receipt.'}
+              : 'Find the saved one, even after you close this.'}
           </small>
         </div>
       )}
@@ -570,7 +572,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             <input
               type="text"
               aria-label="Filter by action"
-              placeholder="Action (e.g. FEE_RULE_CREATE)"
+              placeholder="Kind of change"
               value={actionFilter}
               onChange={(e) => {
                 setOffset(0);
@@ -580,7 +582,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             <input
               type="text"
               aria-label="Filter by resource"
-              placeholder="Resource (e.g. FEE_RULE)"
+              placeholder="What it changes"
               value={resourceFilter}
               onChange={(e) => {
                 setOffset(0);
@@ -618,9 +620,9 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
       )}
 
       {applied && isCommissionAction(applied.action) && (
-        <section className="fee-readback" aria-label="Applied commission receipt">
-          <p className="commercial-kicker">APPLICATION RECEIPT</p>
-          <h3>Configured commission · rule v{String(applied.rule.version)}</h3>
+        <section className="fee-readback" aria-label="Commission in use">
+          <p className="commercial-kicker">IN USE</p>
+          <h3>Commission · version{String(applied.rule.version)}</h3>
           <CommissionTerms terms={applied.rule} />
           <CommissionBoundary />
           <div className="fee-steps">
@@ -635,14 +637,14 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
               Open proposal
             </a>
             <Button size="sm" onClick={() => setApplied(null)}>
-              Dismiss receipt
+              Close
             </Button>
           </div>
         </section>
       )}
       {applied && isFeeAction(applied.action) && (
-        <section className="fee-readback" aria-label="Applied fee receipt">
-          <p className="commercial-kicker">APPLICATION RECEIPT</p>
+        <section className="fee-readback" aria-label="Fee in use">
+          <p className="commercial-kicker">IN USE</p>
           <h3>
             {feeActionLabel(applied.action)} · Applied · rule v{String(applied.rule.version)}
           </h3>
@@ -655,7 +657,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
               Open proposal
             </a>
             <Button size="sm" onClick={() => setApplied(null)}>
-              Dismiss receipt
+              Close
             </Button>
           </div>
         </section>
@@ -671,8 +673,8 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           <LoadingState label="Loading proposals…" />
         ) : (
           <EmptyState
-            title="No matching approval proposals in your authorized scope."
-            description="The approval inbox read succeeded and returned no proposals for the applied filters."
+            title="Nothing waiting for you."
+            description="Nothing matches what you chose."
             appliedFilters={[
               ...(statusFilter ? [`Status: ${statusFilter}`] : []),
               ...(actionFilter.trim() ? [`Action: ${actionFilter.trim()}`] : []),
@@ -755,7 +757,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                   />
                 )}
                 {isFeeAction(item.actionType) && !requestDetails && (
-                  <p>Fee terms are unavailable for review in this session.</p>
+                  <p>Your role cannot see the fee details.</p>
                 )}
                 {item.actionType === 'FEE_RULE_MODIFY' &&
                   item.resourceId &&
@@ -772,7 +774,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                   />
                 )}
                 {commission && !requestDetails && (
-                  <p>Commission terms are unavailable for review in this session.</p>
+                  <p>Your role cannot see the commission details.</p>
                 )}
                 {reward && requestDetails && (
                   <RewardTerms
@@ -832,7 +834,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                       )}
                     <details className="fee-technical">
                       <summary>Approval reference</summary>
-                      <code>{item.id}</code>
+                      <code>{<RecordNumber value={item.id} />}</code>
                     </details>
                   </>
                 ) : isFeeAction(item.actionType) ? (
@@ -864,11 +866,12 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                     <details className="fee-technical">
                       <summary>Approval references</summary>
                       <p>
-                        Approval ID <code>{item.id}</code> · <code>{item.actionType}</code>
+                        Approval ID <code>{<RecordNumber value={item.id} />}</code> ·{' '}
+                        <code>{plainWords(item.actionType)}</code>
                         {item.resourceId && (
                           <>
                             {' '}
-                            · Rule ID <code>{item.resourceId}</code>
+                            · Rule ID <code>{<RecordNumber value={item.resourceId} />}</code>
                           </>
                         )}
                       </p>
@@ -877,8 +880,8 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                 ) : (
                   <>
                     <div style={{ fontSize: '12px', opacity: 0.72 }}>
-                      Approval ID <code>{item.id}</code> · Requested by{' '}
-                      <code>{item.requesterPrincipalId}</code> · Created{' '}
+                      Approval ID <code>{<RecordNumber value={item.id} />}</code> · Requested by{' '}
+                      <code>{<RecordNumber value={item.requesterPrincipalId} />}</code> · Created{' '}
                       {lagosDateTime(item.requestedAt)} · Expires {lagosDateTime(item.expiresAt)}
                     </div>
                     {(item.approvedBy || item.approvedAt || item.rejectedAt || item.consumedAt) && (
@@ -890,7 +893,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                         )}
                         {item.approvedAt && <>· Approved {lagosDateTime(item.approvedAt)} </>}
                         {item.rejectedAt && <>· Rejected {lagosDateTime(item.rejectedAt)} </>}
-                        {item.consumedAt && <>· Executed {lagosDateTime(item.consumedAt)}</>}
+                        {item.consumedAt && <>· In use {lagosDateTime(item.consumedAt)}</>}
                       </div>
                     )}
                   </>
@@ -964,12 +967,12 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                           ? 'Apply approved fee'
                           : commission
                             ? 'Apply approved commission'
-                            : 'Execute approved change'}
+                            : 'Put into use'}
                     </Button>
                     {!canExecuteItem && (
                       <span style={{ fontSize: '12px', opacity: 0.78 }}>
-                        Execution requires the approving checker or a{' '}
-                        <code>privileged:execute</code> session with{' '}
+                        This has to be put into use by the person who approved it, or by someone who
+                        can <code>complete approvals</code> , signed in with{' '}
                         <code>{executionTarget.requiredFunction}</code>.
                       </span>
                     )}

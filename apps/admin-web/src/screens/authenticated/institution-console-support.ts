@@ -51,10 +51,10 @@ export const APPROVING_ROLE_BY_ACTION: Record<string, string> = {
 };
 
 export const ACTION_LABELS: Record<string, string> = {
-  FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE: 'Institution lifecycle change',
-  INSTITUTION_AGENT_AFFILIATION_CHANGE: 'Agent institutional affiliation change',
-  WALLET_INSTITUTION_ATTRIBUTION: 'Wallet institution attribution',
-  CUSTOMER_INSTITUTION_ENROLMENT_CHANGE: 'Customer institution enrolment change',
+  FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE: 'Change of institution status',
+  INSTITUTION_AGENT_AFFILIATION_CHANGE: 'Link an agent to an institution',
+  WALLET_INSTITUTION_ATTRIBUTION: 'Give a wallet to an institution',
+  CUSTOMER_INSTITUTION_ENROLMENT_CHANGE: 'Link a customer to an institution',
 };
 
 export const STATUS_TONES: Record<InstitutionStatus, StatusTone> = {
@@ -86,8 +86,8 @@ export const AFFILIATION_TONES: Record<AffiliationStatus, StatusTone> = {
 
 export const RELATIONSHIP_LABELS: Record<string, string> = {
   INSTITUTION_AFFILIATED: 'Institution-affiliated',
-  AGGREGATOR_LINKED: 'Aggregator-linked (not an institutional affiliation)',
-  INDEPENDENT: 'Independent (no institutional affiliation)',
+  AGGREGATOR_LINKED: 'Under a group head, no institution',
+  INDEPENDENT: 'On their own, no institution',
 };
 
 export function hasAnyScope(scopes: readonly string[] | undefined, ...codes: string[]): boolean {
@@ -113,11 +113,10 @@ export function describeError(error: unknown, fallback: string): string {
     error && typeof error === 'object' && 'status' in error
       ? Number((error as { status?: unknown }).status)
       : undefined;
-  if (status === 401) return 'Your workforce session is no longer valid. Sign in again.';
-  if (status === 403)
-    return `Your workforce principal is not authorized for this action. ${message}`.trim();
-  if (status === 404) return 'Not found in your authorized institution scope.';
-  if (status === 409) return `Refused by the server: ${message || 'the current state conflicts.'}`;
+  if (status === 401) return 'You have been signed out. Sign in again.';
+  if (status === 403) return `Your role cannot do this. ${message}`.trim();
+  if (status === 404) return 'Not found.';
+  if (status === 409) return `Refused: ${message || 'the current state conflicts.'}`;
   if (status === 400) return `The request was rejected: ${message || 'check the entered values.'}`;
   return message || fallback;
 }

@@ -82,7 +82,7 @@ export function AppliedFeeCard({ item }: { item: AppliedFeeItem }) {
           </div>
         </dl>
       ) : (
-        <p>Fee terms are unavailable for review in this session.</p>
+        <p>Your role cannot see the fee details.</p>
       )}
       {reason && <p>{reason}</p>}
       <footer>

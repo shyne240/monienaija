@@ -78,7 +78,7 @@ export const Amount: React.FC<AmountProps> = ({
         .filter(Boolean)
         .join(' ')}
     >
-      Not configured
+      Not set up
     </span>
   );
 };
@@ -97,7 +97,7 @@ export const Percent: React.FC<PercentProps> = ({ basisPoints, className }) => {
       <span
         className={['mn-amount', 'mn-amount--unconfigured', className].filter(Boolean).join(' ')}
       >
-        Not configured
+        Not set up
       </span>
     );
   }

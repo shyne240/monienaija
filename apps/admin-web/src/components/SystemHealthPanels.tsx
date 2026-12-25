@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import React from 'react';
 import type { AttentionItem, HealthComponent, UnavailableSource } from './system-health-types';
 import { stamp } from './system-health-types';
@@ -73,7 +74,7 @@ export function HealthComponentSummary({
         {exceptions.length === 0 && status === 'ok'
           ? 'Everything is working'
           : exceptions.length === 0
-            ? `The system reports: ${status}`
+            ? `The system reports: ${plainWords(status)}`
             : `${exceptions.length} ${exceptions.length === 1 ? 'thing needs' : 'things need'} a look`}
       </strong>
       {exceptions.length > 0 && (
@@ -272,7 +273,7 @@ export const HealthSourceAvailability: React.FC<{
               <tr key={item.id} data-testid={`health-attention-${item.area}`}>
                 <td>{item.area}</td>
                 <td>{item.urgency}</td>
-                <td>{item.severity}</td>
+                <td>{plainWords(item.severity)}</td>
                 <td>{item.summary}</td>
                 <td>
                   {item.context

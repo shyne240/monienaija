@@ -1,3 +1,5 @@
+import { shortReference } from '../../utils/short-reference';
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import React, { useEffect, useRef, useState } from 'react';
 import './compliance-workspace.css';
@@ -488,10 +490,10 @@ const ComplianceWorkspace: React.FC<
   const requestedLevel =
     kycStatus === 'APPROVED' ? (canViewKyc ? (eligibleLevel ?? 'NONE') : kycLevel) : 'NONE';
   const approvalHint = !canViewKyc
-    ? 'This session cannot read the dossier. Review evidence through an authorized source before requesting approval.'
+    ? 'Your role cannot open these papers. Ask someone who can before you send this for approval.'
     : approvalUnavailable
       ? `You cannot approve yet: ${decisions?.approvalBlockedReason || 'open the customer’s documents first.'}`
-      : `Eligible tier: ${eligibleLevel}. The server rechecks current policy and trusted evidence on confirmation.`;
+      : `They can move to: ${plainWords(eligibleLevel)}. It is checked again when you confirm.`;
 
   const loadCustomerKycDossier = async (targetCustomerId: string) => {
     const id = targetCustomerId.trim();
@@ -599,8 +601,7 @@ const ComplianceWorkspace: React.FC<
         ApiClient.get(`/internal/kyc/review-workspace/queue?${qs.toString()}`),
       );
       if (gen !== opQueueGeneration.current) return;
-      if (!isOperationalKycQueue(res, nextPage))
-        throw new Error('Operational KYC review queue returned an invalid response.');
+      if (!isOperationalKycQueue(res, nextPage)) throw new Error('The KYC list could not be read.');
       setOpQueueItems(res.items as OperationalKycQueueItem[]);
       setOpQueueCounts(res.counts);
       setOpQueueTotalPages(operationalKycPages(res));
@@ -659,7 +660,7 @@ const ComplianceWorkspace: React.FC<
         setCanExecuteQueue(res.capabilities?.canExecute === true);
         setQueueTotalPages(Math.max(1, Number(res.pagination?.totalPages ?? 1)));
         setQueueCasesLoaded(true);
-      } else throw new Error('Case queue returned an invalid response.');
+      } else throw new Error('The cases could not be read.');
     } catch (err: any) {
       if (gen === caseQueueGeneration.current) {
         setCanExecuteQueue(false);
@@ -705,7 +706,7 @@ const ComplianceWorkspace: React.FC<
         Promise.resolve(ApiClient.get(`/customers/${encodeURIComponent(id)}/kyc`))
           .then((record: any) => {
             if (!validKycAssessmentRecord(record, id))
-              throw new Error('KYC lookup returned an invalid response.');
+              throw new Error('The KYC record could not be read.');
             if (valid()) setKyc(record);
           })
           .catch((err: any) => {
@@ -723,7 +724,7 @@ const ComplianceWorkspace: React.FC<
           .then((response: any) => {
             const rows = Array.isArray(response) ? response : (response?.data ?? response?.items);
             if (!Array.isArray(rows) || rows.some((row: unknown) => !validCustomerCase(row, id)))
-              throw new Error('Compliance lookup returned an invalid response.');
+              throw new Error('The compliance record could not be read.');
             if (valid()) setCases(rows);
           })
           .catch((err: any) => {
@@ -755,7 +756,7 @@ const ComplianceWorkspace: React.FC<
       const rows: unknown = await ApiClient.get('/internal/kyc/tier-reviews');
       if (request !== queueGeneration.current) return;
       if (!Array.isArray(rows) || rows.some((row) => !isKycTierReviewRow(row)))
-        throw new Error('KYC review queue returned an invalid response.');
+        throw new Error('The KYC list could not be read.');
       setReviewQueue(rows as KycTierReviewRow[]);
     } catch (caught) {
       if (request === queueGeneration.current) {
@@ -834,9 +835,7 @@ const ComplianceWorkspace: React.FC<
     } catch (err: any) {
       if (err?.status === 404) {
         setCaseTarget(null);
-        setCreateCaseErr(
-          'Customer is no longer available in your scope. Search for an authorized customer.',
-        );
+        setCreateCaseErr('This customer is no longer available to you. Search again.');
       } else setCreateCaseErr(err?.message || 'Failed to create compliance case.');
     } finally {
       setCreatingCase(false);
@@ -968,7 +967,7 @@ const ComplianceWorkspace: React.FC<
       );
       if (request !== mutationGeneration.current) return;
       if (!validKycAssessmentReceipt(receipt, decision, principal.principalId))
-        throw new Error('Assessment receipt did not match the decision.');
+        throw new Error('We could not confirm the decision. Refresh and check.');
       setDecisionDirty(false);
       setKycReason('');
       setCompletedDecision({ id: decision.id, level: decision.level, status: decision.status });
@@ -1013,13 +1012,13 @@ const ComplianceWorkspace: React.FC<
         <DeniedState
           title={
             mode === 'cases'
-              ? 'Compliance case lookup is not available to this workforce role'
-              : 'KYC assessment lookup is not available to this workforce role'
+              ? 'Your role cannot see compliance cases'
+              : 'Your role cannot see KYC records'
           }
           description={
             mode === 'cases'
-              ? 'Compliance case lookup requires compliance.manage_case.'
-              : 'KYC assessment lookup or action requires kyc.view, kyc.review, kyc.approve, or kyc.reject.'
+              ? 'Your role cannot see compliance cases.'
+              : 'Your role cannot see KYC records.'
           }
         />
       </div>
@@ -1248,13 +1247,15 @@ const ComplianceWorkspace: React.FC<
                                 </strong>
                               </div>
                               <div style={{ fontSize: 11, color: '#64748B' }}>
-                                <code>{row.customerId}</code>
+                                <code>{<RecordNumber value={row.customerId} />}</code>
                                 {row.reference ? ` · ${row.reference}` : ''}
                               </div>
                             </td>
                             <td>
-                              <span className="compliance-workspace__badge">{row.kycStatus}</span> ·{' '}
-                              <strong>{row.kycLevel}</strong>
+                              <span className="compliance-workspace__badge">
+                                {plainWords(row.kycStatus)}
+                              </span>{' '}
+                              · <strong>{plainWords(row.kycLevel)}</strong>
                             </td>
                             <td>
                               {row.manualHoldReason ||
@@ -1265,7 +1266,7 @@ const ComplianceWorkspace: React.FC<
                                 row.currentAssessment?.reason ||
                                 '—'}
                             </td>
-                            <td>{row.poaStatus || row.priorityBand || '—'}</td>
+                            <td>{plainWords(row.poaStatus) || row.priorityBand || '—'}</td>
                             <td>
                               {fmtShortDate(
                                 row.assessmentUpdatedAt ||
@@ -1279,7 +1280,7 @@ const ComplianceWorkspace: React.FC<
                               <button
                                 type="button"
                                 className="compliance-case-detail"
-                                aria-label={`Review customer ${row.customerId}`}
+                                aria-label={`Review customer ${shortReference(row.customerId)}`}
                                 disabled={decisionTargetLocked}
                                 onClick={() => changeCustomer(row.customerId, true)}
                               >
@@ -1728,11 +1729,13 @@ const ComplianceWorkspace: React.FC<
                               <code>{item.customerId.slice(0, 8)}…</code>
                             </div>
                           </td>
-                          <td>{item.category}</td>
+                          <td>{plainWords(item.category)}</td>
                           <td>
-                            <span className="compliance-workspace__badge">{item.status}</span>
+                            <span className="compliance-workspace__badge">
+                              {plainWords(item.status)}
+                            </span>
                           </td>
-                          <td>{item.severity}</td>
+                          <td>{plainWords(item.severity)}</td>
                           <td>{item.assignedTo || 'Unassigned'}</td>
                           <td>{fmtShortDate(item.openedAt)}</td>
                           <td>
@@ -1794,9 +1797,9 @@ const ComplianceWorkspace: React.FC<
         <div className="compliance-workspace__boundary" role="status">
           <strong>Assessment submitted</strong>
           <span>
-            A matching receipt was received for customer {completedDecision.id}, level{' '}
-            {completedDecision.level}, status {completedDecision.status}. Review the assessment and
-            audit history before submitting another decision.
+            Saved for customer {<RecordNumber value={completedDecision.id} />}, level{' '}
+            {plainWords(completedDecision.level)}, status {plainWords(completedDecision.status)}.
+            Review the assessment and audit history before submitting another decision.
           </span>
           <button
             type="button"
@@ -1811,10 +1814,9 @@ const ComplianceWorkspace: React.FC<
         <div className="compliance-workspace__boundary" role="status">
           <strong>KYC review required</strong>
           <span>
-            The {uncertain.status} decision for customer {uncertain.id} may have occurred.
-            Independently inspect the assessment and available audit history. A missing record or
-            fresh read cannot exclude a late commit. This local review lock is lost on confirmed
-            exit or session change.
+            The {plainWords(uncertain.status)} decision for customer{' '}
+            {<RecordNumber value={uncertain.id} />} may have gone through. Refresh and check before
+            you try again.
           </span>
           {canViewKyc ? (
             <button
@@ -1937,10 +1939,10 @@ const ComplianceWorkspace: React.FC<
         )}
         {mode === 'kyc' && !canViewKyc && (
           <div className="compliance-workspace__state">
-            Assessment lookup requires <code>kyc.view</code>.{' '}
+            Assessment lookup requires <code>see KYC</code>.{' '}
             {canSubmitKyc
               ? 'Your decision permissions are shown below.'
-              : 'Decision actions are unavailable for this session.'}
+              : 'Your role cannot decide here.'}
           </div>
         )}
         {mode === 'kyc' && canViewKyc && !loading && !error && kyc && (
@@ -1998,8 +2000,8 @@ const ComplianceWorkspace: React.FC<
             </h3>
             {!consentNotice ? (
               <p style={{ margin: 0, fontSize: 12, color: '#B91C1C' }}>
-                The consent notice is not configured on the server, so consent cannot be recorded
-                and identity cannot be verified. Nothing has been sent to a provider.
+                The consent notice is not ready yet, so this customer cannot be checked. Nothing was
+                sent.
               </p>
             ) : (
               <div style={{ display: 'grid', gap: 10, fontSize: 13 }}>
@@ -2092,7 +2094,7 @@ const ComplianceWorkspace: React.FC<
                       kycDossier.customer?.id}
                   </strong>
                   <div style={{ fontSize: 11, color: '#64748B' }}>
-                    {kycDossier.customer?.type} · Lifecycle: {kycDossier.customer?.status} · KYC:{' '}
+                    {kycDossier.customer?.type} · Status: {kycDossier.customer?.status} · KYC:{' '}
                     {kycDossier.customer?.kycLevel} ({kycDossier.customer?.kycStatus})
                   </div>
                 </div>
@@ -2119,7 +2121,7 @@ const ComplianceWorkspace: React.FC<
                   </span>
                   <strong>
                     {kycDossier.supportedDecisions?.readOnlyPrincipal
-                      ? 'Read-Only Session'
+                      ? 'Look only'
                       : kycDossier.supportedDecisions?.approvalEligibleNow
                         ? 'Eligible for Tier Approval'
                         : 'Hold / Reject / Case Escalation'}
@@ -2331,7 +2333,7 @@ const ComplianceWorkspace: React.FC<
                           </span>
                         ) : (
                           <span>
-                            Restricted — requires <code>kyc.provider.view</code>
+                            Restricted — requires <code>see ID check companies</code>
                           </span>
                         )}
                       </div>
@@ -2369,7 +2371,7 @@ const ComplianceWorkspace: React.FC<
             </div>
             {!loading && !error && searched && (
               <p className="compliance-workspace__summary">
-                {visibleCases.length} shown · {nonFraudCases.length} non-FRAUD records returned
+                {visibleCases.length} shown · {nonFraudCases.length} other cases
               </p>
             )}
             {!loading && !error && visibleCases.length > 0 ? (
@@ -2390,11 +2392,13 @@ const ComplianceWorkspace: React.FC<
                         <td>
                           <code>{item.caseNumber}</code>
                         </td>
-                        <td>{item.category}</td>
+                        <td>{plainWords(item.category)}</td>
                         <td>
-                          <span className="compliance-workspace__badge">{item.status}</span>
+                          <span className="compliance-workspace__badge">
+                            {plainWords(item.status)}
+                          </span>
                         </td>
-                        <td>{item.severity}</td>
+                        <td>{plainWords(item.severity)}</td>
                         <td>
                           <button
                             type="button"
@@ -2606,8 +2610,8 @@ const ComplianceWorkspace: React.FC<
           >
             <h2 id="kyc-confirm-title">Confirm KYC decision?</h2>
             <p>
-              Customer <code>{pendingDecision.id}</code> · Level {pendingDecision.level} · Status{' '}
-              {pendingDecision.status}
+              Customer <code>{<RecordNumber value={pendingDecision.id} />}</code> · Level{' '}
+              {plainWords(pendingDecision.level)} · Status {plainWords(pendingDecision.status)}
             </p>
             <p>Reason: {pendingDecision.reason || 'Not provided'}</p>
             <div className="cm-actions-row">

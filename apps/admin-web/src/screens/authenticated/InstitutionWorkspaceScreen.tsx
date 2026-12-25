@@ -1,3 +1,5 @@
+import { shortReference } from '../../utils/short-reference';
+import { RecordNumber } from '../../components/RecordNumber';
 import React, { useEffect, useMemo, useState } from 'react';
 import { canStart } from '../../utils/can-start';
 
@@ -172,17 +174,11 @@ export const InstitutionWorkspaceScreen: React.FC<InstitutionWorkspaceScreenProp
         />
         <ErrorState
           title="Institution unavailable"
-          description={
-            detail.error ??
-            'This institution is not in your authorized scope, or it no longer exists.'
-          }
+          description={detail.error ?? 'You cannot open this institution, or it no longer exists.'}
           onRetry={detail.reload}
           retryLabel="Retry loading institution"
         />
-        <p className="mn-inst__hint">
-          An institution outside your workforce scope is answered as not found; nothing about it is
-          disclosed.
-        </p>
+        <p className="mn-inst__hint">Your role does not cover it.</p>
       </div>
     );
   }
@@ -280,7 +276,7 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
     () =>
       canSeePending ? InstitutionAdminApi.pendingApprovals(institution.id) : Promise.resolve([]),
     [institution.id, canSeePending],
-    'Pending governed actions could not be loaded.',
+    'Waiting approvals could not be loaded.',
   );
 
   const gaps = useConsoleData<AttributionGap[]>(
@@ -291,13 +287,13 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
           )
         : Promise.resolve([]),
     [institution.id, canSeeAttribution],
-    'Attribution gaps could not be loaded.',
+    'Agents without an institution could not be loaded.',
   );
 
   const gapSummary = useConsoleData<AttributionGapSummaryRow[]>(
     () => (canSeeAttribution ? InstitutionAdminApi.attributionGapSummary() : Promise.resolve([])),
     [canSeeAttribution],
-    'Attribution-gap summary could not be loaded.',
+    'That number could not be loaded.',
   );
 
   const openActions = (pending.data ?? []).filter((item) => item.awaitingChecker).length;
@@ -316,7 +312,7 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
           </div>
           <div>
             <dt>Code</dt>
-            <dd className="mn-inst__mono">{institution.code}</dd>
+            <dd className="mn-inst__mono">{plainWords(institution.code)}</dd>
           </div>
           <div>
             <dt>Type</dt>
@@ -536,7 +532,7 @@ const LifecycleTab: React.FC<{
   const pending = useConsoleData<PendingApproval[]>(
     () => InstitutionAdminApi.pendingApprovals(institution.id),
     [institution.id],
-    'Pending governed actions could not be loaded.',
+    'Waiting approvals could not be loaded.',
   );
 
   const lifecycleActions = (pending.data ?? []).filter(
@@ -566,7 +562,7 @@ const LifecycleTab: React.FC<{
   const authorityNote =
     institution.operationalAuthority === (guidance.authority === 'GRANTED')
       ? null
-      : `The recorded status and the operational-authority flag disagree (status ${institution.status}, operationalAuthority ${String(institution.operationalAuthority)}). Treat the institution as holding NO authority and investigate before acting.`;
+      : `The recorded status and the operational-authority flag disagree (status ${plainWords(institution.status)}, operationalAuthority ${String(institution.operationalAuthority)}). Treat the institution as holding NO authority and investigate before acting.`;
 
   const submitEvidence = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -586,7 +582,7 @@ const LifecycleTab: React.FC<{
       setEvidence({ evidenceReference: '', regulatorName: '', licenceReference: '' });
       setEvidenceMessage({
         tone: 'success',
-        text: 'Evidence recorded. The institution still holds no financial authority until its lifecycle is approved.',
+        text: 'Saved. The institution still cannot hold money until it is approved.',
       });
       onInstitutionChanged();
     } catch (error) {
@@ -615,9 +611,7 @@ const LifecycleTab: React.FC<{
         reason: requestForm.reason.trim(),
       });
       setRequestMessage(
-        `Request recorded. Approval ${receipt.approvalId} must be decided by a different principal holding the approving function. It expires ${formatTimestamp(
-          receipt.expiresAt,
-        )}.`,
+        `Sent. Someone else must approve it before ${formatTimestamp(receipt.expiresAt)}.`,
       );
       setExecuteForm((current) => ({
         ...current,
@@ -627,7 +621,7 @@ const LifecycleTab: React.FC<{
       }));
       pending.reload();
     } catch (error) {
-      setRequestError(describeError(error, 'The lifecycle request was refused.'));
+      setRequestError(describeError(error, 'The request was refused.'));
     } finally {
       setRequestBusy(false);
     }
@@ -639,13 +633,11 @@ const LifecycleTab: React.FC<{
     setExecuteError(null);
     setExecuteMessage(null);
     if (!executeForm.approvalId.trim()) {
-      setExecuteError('Choose the approved request to execute.');
+      setExecuteError('Choose the approved request.');
       return;
     }
     if (!selectedApprovalIsExecutable) {
-      setExecuteError(
-        'That approval is not an approved lifecycle change in the pending list. Refresh pending actions and select an approved change.',
-      );
+      setExecuteError('That request is not approved yet. Press Refresh and choose again.');
       return;
     }
     if (executeForm.reason.trim().length < 10) {
@@ -654,7 +646,7 @@ const LifecycleTab: React.FC<{
     }
     if (
       !window.confirm(
-        `Apply ${executeForm.targetStatus} to ${institution.reference}? This changes the institution's financial authority and is audited.`,
+        `Apply ${plainWords(executeForm.targetStatus)} to ${institution.reference}? This changes the institution's financial authority and is audited.`,
       )
     ) {
       return;
@@ -666,12 +658,12 @@ const LifecycleTab: React.FC<{
         targetStatus: executeForm.targetStatus,
         reason: executeForm.reason.trim(),
       });
-      setExecuteMessage(`Lifecycle change applied. The institution is now ${updated.status}.`);
+      setExecuteMessage(`Done. The institution is now ${plainWords(updated.status)}.`);
       setExecuteForm({ approvalId: '', targetStatus: 'APPROVED', reason: '' });
       onInstitutionChanged();
       pending.reload();
     } catch (error) {
-      setExecuteError(describeError(error, 'The lifecycle change was refused.'));
+      setExecuteError(describeError(error, 'The change was refused.'));
     } finally {
       setExecuteBusy(false);
     }
@@ -681,9 +673,9 @@ const LifecycleTab: React.FC<{
     if (!canCheck) return;
     if (
       !window.confirm(
-        `Approve ${ACTION_LABELS[item.actionType] ?? item.actionType} requested by ${shortId(
+        `Approve “${ACTION_LABELS[item.actionType] ?? plainWords(item.actionType)}”, asked by ${shortId(
           item.requesterPrincipalId,
-        )}? You become the accountable checker; the requester cannot approve their own request.`,
+        )}? You cannot approve your own request.`,
       )
     ) {
       return;
@@ -693,7 +685,7 @@ const LifecycleTab: React.FC<{
     setApprovalNotice(null);
     try {
       await InstitutionAdminApi.approveApproval(item.approvalId);
-      setApprovalNotice(`Approval ${item.approvalId} recorded. The requester may now execute it.`);
+      setApprovalNotice(`Approved. It can now be put into use.`);
       pending.reload();
     } catch (error) {
       setApprovalError(describeError(error, 'The approval was not recorded.'));
@@ -721,13 +713,13 @@ const LifecycleTab: React.FC<{
           {guidance.summary}
         </p>
         <p className="mn-inst__hint" data-testid="institution-next-action">
-          <strong>Next:</strong> {guidance.nextAction}
+          <strong>Next:</strong> {plainWords(guidance.nextAction)}
         </p>
         <p className="mn-inst__hint">
           <strong>Financial authority:</strong>{' '}
           {guidance.authority === 'GRANTED'
-            ? 'held — this institution may be attributed to wallets and affiliations.'
-            : 'not held — nothing may be attributed to this institution yet.'}
+            ? 'yes, wallets and agents can belong to it.'
+            : 'no, nothing can belong to it yet.'}
         </p>
         {authorityNote ? (
           <Alert tone="warning" title="Authority flag disagrees with status">
@@ -759,10 +751,7 @@ const LifecycleTab: React.FC<{
         ) : (pending.data ?? []).length === 0 ? (
           <EmptyState title="Nothing is waiting" description="" />
         ) : (
-          <ScrollRegion
-            label="Pending governed actions"
-            hint="Scroll horizontally for all columns."
-          >
+          <ScrollRegion label="Waiting for approval" hint="Scroll horizontally for all columns.">
             <table className="mn-inst__table">
               <thead>
                 <tr>
@@ -781,8 +770,7 @@ const LifecycleTab: React.FC<{
                 {lifecycleActions.length === 0 && (pending.data ?? []).length > 0 ? (
                   <tr>
                     <td colSpan={7} className="mn-inst__hint">
-                      These actions belong to other sections (affiliation, enrolment or
-                      attribution).
+                      These belong under Agents, Customers or Accounts.
                     </td>
                   </tr>
                 ) : null}
@@ -800,13 +788,15 @@ const LifecycleTab: React.FC<{
                       <tr key={item.approvalId}>
                         <td>
                           <span className="mn-inst__primary">
-                            {ACTION_LABELS[item.actionType] ?? item.actionType}
+                            {ACTION_LABELS[item.actionType] ?? plainWords(item.actionType)}
                           </span>
-                          <span className="mn-inst__mono">{item.approvalId}</span>
+                          <span className="mn-inst__mono">
+                            {<RecordNumber value={item.approvalId} />}
+                          </span>
                         </td>
                         <td>
                           <StatusBadge tone={item.awaitingChecker ? 'warning' : 'success'}>
-                            {item.awaitingChecker ? 'Awaiting checker' : 'Approved'}
+                            {item.awaitingChecker ? 'Waiting for approval' : 'Approved'}
                           </StatusBadge>
                         </td>
                         <td className="mn-inst__mono">{shortId(item.requesterPrincipalId)}</td>
@@ -819,11 +809,7 @@ const LifecycleTab: React.FC<{
                               size="sm"
                               variant="primary"
                               disabled={!checkerReady || approvalBusy === item.approvalId}
-                              title={
-                                checkerReady
-                                  ? 'Approve as the independent checker'
-                                  : 'Only a different, MFA-authenticated principal holding the approving function may approve'
-                              }
+                              title={checkerReady ? 'Approve' : 'Someone else has to approve this'}
                               onClick={() => void approve(item)}
                             >
                               {approvalBusy === item.approvalId ? 'Approving…' : 'Approve'}
@@ -840,12 +826,10 @@ const LifecycleTab: React.FC<{
                                 }));
                               }}
                             >
-                              Use for execution
+                              Use this one
                             </Button>
                           ) : (
-                            <span className="mn-inst__secondary">
-                              Executed from its own section
-                            </span>
+                            <span className="mn-inst__secondary">Done from its own page</span>
                           )}
                         </td>
                       </tr>
@@ -874,7 +858,7 @@ const LifecycleTab: React.FC<{
           </h2>
           <p className="mn-inst__panel-note">
             Records the reference supplied for verification. Recording evidence moves the
-            institution no further than <strong>EVIDENCE_SUBMITTED</strong> and grants no authority.
+            institution no further than <strong>documents sent</strong> and grants no authority.
           </p>
           <form className="mn-inst__grid" onSubmit={submitEvidence}>
             <Field label="Evidence reference" htmlFor="inst-evidence-ref">
@@ -1016,11 +1000,10 @@ const LifecycleTab: React.FC<{
                 }}
                 required
               >
-                <option value="">Select an approved lifecycle change</option>
+                <option value="">Choose an approved change</option>
                 {executeForm.approvalId && !selectedApprovalIsExecutable ? (
                   <option value={executeForm.approvalId}>
-                    {shortId(executeForm.approvalId)} · not an approved lifecycle change in the
-                    pending list
+                    {shortId(executeForm.approvalId)} · no longer in the list
                   </option>
                 ) : null}
                 {executableApprovals.map((item) => (
@@ -1032,12 +1015,9 @@ const LifecycleTab: React.FC<{
               </select>
             </Field>
             {pending.loading && !pending.data ? (
-              <LoadingState label="Loading approved lifecycle changes…" rows={1} />
+              <LoadingState label="Loading approved changes…" rows={1} />
             ) : pending.error ? (
-              <p className="mn-inst__hint">
-                Pending actions could not be loaded, so no approved change can be selected. Refresh
-                pending actions before executing.
-              </p>
+              <p className="mn-inst__hint">The list could not be loaded. Press Refresh first.</p>
             ) : executableApprovals.length === 0 ? (
               <p className="mn-inst__hint">Nothing approved yet.</p>
             ) : null}
@@ -1073,17 +1053,17 @@ const LifecycleTab: React.FC<{
             </Field>
             <div className="mn-inst__form-actions">
               <Button type="submit" variant="danger" disabled={executeBusy}>
-                {executeBusy ? 'Executing…' : 'Execute approved change'}
+                {executeBusy ? 'Executing…' : 'Put into use'}
               </Button>
             </div>
           </form>
           {executeError ? (
-            <Alert tone="danger" title="Not executed">
+            <Alert tone="danger" title="Not done">
               {executeError}
             </Alert>
           ) : null}
           {executeMessage ? (
-            <Alert tone="success" title="Executed">
+            <Alert tone="success" title="Done">
               {executeMessage}
             </Alert>
           ) : null}
@@ -1123,8 +1103,8 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
     return (
       <div className="mn-inst__stack">
         <Alert tone="info" title="Audit history is not available to this role">
-          Reading audit events requires <code>audit.search</code>. The institution's governed
-          actions remain visible in the approval queue with their requester, checker and timestamps.
+          Reading audit events requires <code>Activity</code>. You can still see what is waiting in
+          Approvals.
         </Alert>
       </div>
     );
@@ -1141,11 +1121,7 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
             Refresh
           </Button>
         </div>
-        <p className="mn-inst__panel-note">
-          Audit reads are anchored to this entity id; the audit surface is not a free-text search.
-          Registration, evidence, lifecycle, affiliation, enrolment and attribution executions
-          appear here as they are written.
-        </p>
+        <p className="mn-inst__panel-note">Everything done to this institution, newest first.</p>
         {events.error ? (
           <Alert tone="danger" title="Audit history unavailable">
             {events.error}
@@ -1390,23 +1366,20 @@ async function loadEligibleLimitProfiles(
     !validCatalogPage(universalProfilesResponse) ||
     !validCatalogPage(ruleResponse)
   )
-    throw new Error('The configured limit-profile catalogue returned an invalid page.');
+    throw new Error('The list of limits could not be read.');
   if (
     customerProfilesResponse.hasNextPage ||
     universalProfilesResponse.hasNextPage ||
     ruleResponse.hasNextPage
   )
-    throw new Error(
-      'The matching limit-profile catalogue exceeds 100 rows; contact an administrator.',
-    );
+    throw new Error('There are more than 100 sets of limits. Ask support to help.');
 
   const profileRows = [
     ...customerProfilesResponse.data.map((row) => ({ row, expectedKind: 'CUSTOMER' as const })),
     ...universalProfilesResponse.data.map((row) => ({ row, expectedKind: 'UNIVERSAL' as const })),
   ];
   const profiles = profileRows.map(({ row, expectedKind }): Omit<EligibleLimitProfile, 'rules'> => {
-    if (!row || typeof row !== 'object')
-      throw new Error('The configured limit-profile catalogue contains an invalid profile.');
+    if (!row || typeof row !== 'object') throw new Error('One set of limits could not be read.');
     const profile = row as {
       code?: unknown;
       name?: unknown;
@@ -1425,7 +1398,7 @@ async function loadEligibleLimitProfiles(
       profile.enabled !== true ||
       profile.configurationStatus !== 'CONFIGURED'
     )
-      throw new Error('The configured limit-profile catalogue contains an invalid profile.');
+      throw new Error('One set of limits could not be read.');
     return {
       code: profile.code,
       name: profile.name.trim(),
@@ -1435,11 +1408,9 @@ async function loadEligibleLimitProfiles(
   const profilesByCode = new Map(profiles.map((profile) => [profile.code, profile]));
   const rulesByCode = new Map<string, EligibleLimitRule[]>();
   for (const row of ruleResponse.data) {
-    if (!row || typeof row !== 'object')
-      throw new Error('The configured limit-rule catalogue contains an invalid rule.');
+    if (!row || typeof row !== 'object') throw new Error('One limit could not be read.');
     const rule = row as Partial<EligibleLimitRule>;
-    if (typeof rule.limitProfileCode !== 'string')
-      throw new Error('The configured limit-rule catalogue contains an invalid rule.');
+    if (typeof rule.limitProfileCode !== 'string') throw new Error('One limit could not be read.');
     // Rules for AGENT or SYSTEM profiles are expected in this shared product/currency listing;
     // only CUSTOMER and UNIVERSAL profiles are candidates for a customer KYC-tier mapping.
     if (!profilesByCode.has(rule.limitProfileCode)) continue;
@@ -1458,7 +1429,7 @@ async function loadEligibleLimitProfiles(
       ruleStart === null ||
       (rule.effectiveTo !== null && ruleEnd === null)
     )
-      throw new Error('The configured limit-rule catalogue contains an invalid rule.');
+      throw new Error('One limit could not be read.');
     if (
       rule.isActive !== true ||
       ruleStart > effectiveAt ||
@@ -1571,14 +1542,14 @@ const InstitutionKycLimitPolicyTab: React.FC<{
     ? 'POLICY STATE UNAVAILABLE'
     : currentVersion === 0
       ? pendingProposalExists
-        ? 'PROPOSED — AWAITING CHECKER; NOT ACTIVE'
+        ? 'Waiting for approval, not in use'
         : 'NO APPROVED INSTITUTION POLICY'
       : !effectivePolicy
         ? 'APPROVED — NO EFFECTIVE VERSION; NOT ACTIVE'
         : !effectivePolicy.definition.enabled
           ? 'APPROVED — EFFECTIVE VERSION DISABLED; NOT ACTIVE'
           : !policyData.enforcementActivationEnabled
-            ? 'APPROVED — RUNTIME ACTIVATION OFF; NOT ACTIVE'
+            ? 'Approved, not switched on yet'
             : !institutionApprovedForRuntime
               ? 'APPROVED — INSTITUTION HAS NO OPERATIONAL AUTHORITY; NOT ACTIVE'
               : 'ACTIVE FOR ITS APPROVED PRODUCT / TIER MAPPINGS';
@@ -1672,7 +1643,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
         },
       });
       setMessage(
-        'Policy proposal submitted. A different Finance Controller must approve it; approval does not override its effective dates or the separate runtime-enforcement setting.',
+        'Sent. A different finance controller must approve it. It starts on its start date.',
       );
       setReason('');
       policyState.reload();
@@ -1693,13 +1664,13 @@ const InstitutionKycLimitPolicyTab: React.FC<{
       await ApiClient.post(`${basePath}/proposals/${encodeURIComponent(proposalId)}/${action}`, {});
       setMessage(
         action === 'approve'
-          ? `Proposal ${proposalId} approved. Its limits apply only within the approved effective interval and when runtime enforcement is enabled.`
-          : `Proposal ${proposalId} rejected.`,
+          ? `Approved. The limits apply on the dates given, once KYC limits are switched on.`
+          : `Proposal ${shortReference(proposalId)} rejected.`,
       );
       policyState.reload();
       proposalsState.reload();
     } catch (error) {
-      setErr(describeError(error, `Could not ${action} proposal.`));
+      setErr(describeError(error, `Could not ${plainWords(action)} proposal.`));
     } finally {
       setBusy(false);
     }
@@ -1708,14 +1679,14 @@ const InstitutionKycLimitPolicyTab: React.FC<{
   const renderProfileOptions = () =>
     eligibleProfiles.map((profile) => (
       <option key={profile.code} value={profile.code}>
-        {profile.code} — {profile.name}
+        {plainWords(profile.code)} — {profile.name}
       </option>
     ));
   const renderSelectedProfileRules = (tier: InstitutionKycTier) => {
     const profile = profileForTier(tier);
     if (!profile) return null;
     return (
-      <ul aria-label={`${tier} selected profile rules`}>
+      <ul aria-label={`${plainWords(tier)} selected profile rules`}>
         {profile.rules.map((rule) => (
           <li
             key={`${rule.product}|${rule.direction ?? 'ANY'}|${rule.dimension}|${rule.effectiveFrom}`}
@@ -1735,7 +1706,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           Which limit profile customers of this institution get at each KYC level.
         </p>
         <p data-testid="institution-kyc-limit-lifecycle">
-          <strong>Status:</strong> {institutionPolicyRuntimeStatus}.
+          <strong>Status:</strong> {plainWords(institutionPolicyRuntimeStatus)}.
           {pendingProposalExists && currentVersion > 0
             ? ' A new proposal is pending separately from the latest approved version.'
             : ''}
@@ -1781,9 +1752,10 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                         key={`${mapping.product}|${mapping.currency}|${mapping.serviceClass ?? '<NULL>'}|${mapping.tier}`}
                       >
                         {mapping.product} · {mapping.currency} ·{' '}
-                        {mapping.serviceClass ?? 'all service classes'} · {mapping.tier}:{' '}
+                        {mapping.serviceClass ?? 'all service classes'} · {plainWords(mapping.tier)}
+                        :{' '}
                         {mapping.disposition === 'PROFILE'
-                          ? mapping.profileCode
+                          ? plainWords(mapping.profileCode)
                           : 'explicitly not applicable'}
                       </li>
                     ))}
@@ -1793,7 +1765,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             ) : (
               <p className="mn-inst__hint">
                 {currentVersion === 0
-                  ? 'No approved policy version exists yet. Proposals remain subject to a separate checker approval.'
+                  ? 'Nothing approved yet.'
                   : 'No approved version is effective now. Check the latest version’s effective dates before relying on a tier mapping.'}
               </p>
             )}
@@ -1803,10 +1775,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
 
       <section className="mn-inst__card" aria-label="Proposed Nigeria mobile-money defaults">
         <h3 className="mn-inst__card-title">Proposed Nigeria mobile-money defaults</h3>
-        <p className="mn-inst__hint">
-          This is a read-only, unassignable reference template—not an institution proposal, an
-          approved policy, or an active runtime mapping. Approval and activation remain separate.
-        </p>
+        <p className="mn-inst__hint">These are suggested amounts only. Nothing here is in use.</p>
         {proposedDefaultsState.loading && (
           <LoadingState label="Loading proposed reference defaults…" rows={2} />
         )}
@@ -1820,8 +1789,8 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           !proposedDefaultsState.error &&
           !proposedDefaultsState.data.template && (
             <p data-testid="proposed-mobile-money-template-status" className="mn-inst__hint">
-              Template state: {proposedDefaultsState.data.deploymentState}. No proposed monetary
-              values are seeded in this environment.
+              Template state: {plainWords(proposedDefaultsState.data.deploymentState)}. No proposed
+              monetary values are seeded in this environment.
             </p>
           )}
         {proposedDefaultsState.data?.template && !proposedDefaultsState.loading && (
@@ -1830,8 +1799,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               <strong>
                 Template state: PROPOSED · v{proposedDefaultsState.data.template.version}.
               </strong>{' '}
-              It is seeded in this deployment, has no maker/checker approval, creates no limit
-              assignment, and cannot govern a transaction.
+              They come with the system. They do not limit any transaction.
             </p>
             <p className="mn-inst__hint">
               {proposedDefaultsState.data.template.definition.scope.statement} The figures are
@@ -1861,9 +1829,8 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               </tbody>
             </table>
             <p>
-              <strong>Daily-outflow route candidates — policy decision required:</strong> the
-              current catalogue reserves limits by product. These separate route candidates do not
-              aggregate into one wallet-wide daily counter.
+              <strong>Daily-outflow route candidates — policy decision required:</strong> each
+              service has its own limit. They are not added together into one daily total.
             </p>
             <ul aria-label="Proposed outflow route candidates">
               {proposedDefaultsState.data.template.definition.customerWalletDebitRoutes.map(
@@ -1922,7 +1889,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               </p>
               <ul aria-label="Open mobile-money policy decisions">
                 {proposedDefaultsState.data.template.definition.openDecisions.map((decision) => (
-                  <li key={decision}>{decision}</li>
+                  <li key={decision}>{plainWords(decision)}</li>
                 ))}
               </ul>
             </details>
@@ -1932,20 +1899,14 @@ const InstitutionKycLimitPolicyTab: React.FC<{
 
       {proposedDefaultsState.data?.template && !proposedDefaultsState.loading ? (
         <Alert tone="warning" title="Reference values cannot be submitted directly">
-          This policy form maps existing profiles; it does not convert reference amounts into
-          profiles. The populated selectors show only active, configured profiles with active rules
-          for the selected product, currency, and effective date. Review each profile's rule values
-          before submitting; the proposal binds to the profile digest. The reference template itself
-          creates no profiles, assignments, or policy, and staff cannot create a profile from this
-          form.
+          Choose from limits you have already made. Check the amounts in each one before you send.
+          To make new limits, go to Pricing, then Limits.
         </Alert>
       ) : null}
 
       <section className="mn-inst__card" aria-label="Propose KYC tier-limit policy">
         <h3 className="mn-inst__card-title">Change the limits</h3>
-        {limitProfilesState.loading && (
-          <LoadingState label="Loading active configured limit profiles…" rows={2} />
-        )}
+        {limitProfilesState.loading && <LoadingState label="Loading limits…" rows={2} />}
         {limitProfilesState.error && (
           <Alert tone="danger" title="Limit profiles unavailable">
             {limitProfilesState.error}
@@ -1955,7 +1916,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           !limitProfilesState.error &&
           eligibleProfiles.length === 0 && (
             <p role="status">
-              No active configured profiles have effective rules for {product.trim().toUpperCase()}/
+              You have no limits in use for {product.trim().toUpperCase()}/
               {currency.trim().toUpperCase()} at {effectiveFrom}. The proposal remains blocked until
               deployment setup supplies eligible profiles.
             </p>
@@ -1964,9 +1925,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           !limitProfilesState.error &&
           eligibleProfiles.length > 0 && (
             <p data-testid="eligible-tier-limit-profiles">
-              {eligibleProfiles.length} active configured profiles with matching effective rules are
-              available from the deployment catalogue. Select existing profiles; no profile codes
-              are manually entered here.
+              {eligibleProfiles.length} sets of limits can be used here.
             </p>
           )}
         <form onSubmit={submitProposal} className="mn-inst__form">
@@ -2014,7 +1973,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               }
               required
             >
-              <option value="">Select an active configured profile</option>
+              <option value="">Choose a set of limits</option>
               {renderProfileOptions()}
             </select>
             {renderSelectedProfileRules('LEVEL_1')}
@@ -2033,7 +1992,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               }
               required
             >
-              <option value="">Select an active configured profile</option>
+              <option value="">Choose a set of limits</option>
               {renderProfileOptions()}
             </select>
             {renderSelectedProfileRules('LEVEL_2')}
@@ -2052,7 +2011,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               }
               required
             >
-              <option value="">Select an active configured profile</option>
+              <option value="">Choose a set of limits</option>
               {renderProfileOptions()}
             </select>
             {renderSelectedProfileRules('LEVEL_3')}
@@ -2131,9 +2090,9 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                 return (
                   <li key={p.id} data-testid={`kyc-policy-proposal-${p.id}`}>
                     <strong>
-                      Proposed v{p.expected_version + 1} · {p.state}
+                      Proposed v{p.expected_version + 1} · {plainWords(p.state)}
                     </strong>{' '}
-                    — {p.reason} (prepared by <code>{p.maker_id}</code>; checker:{' '}
+                    — {p.reason} (prepared by <code>{p.maker_id}</code>; approved by:{' '}
                     <code>{p.checker_id ?? 'not decided'}</code>; expires {p.expires_at}).{' '}
                     <p>
                       Policy {p.definition.enabled ? 'enabled' : 'disabled'} · effective from{' '}
@@ -2141,7 +2100,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                       {p.definition.effectiveUntil ?? 'no scheduled end'}.
                       {p.decided_at ? ` Decision recorded ${p.decided_at}.` : ''}
                     </p>
-                    <ul aria-label={`Proposal ${p.id} tier mappings`}>
+                    <ul aria-label={`Proposal ${shortReference(p.id)} tier mappings`}>
                       {p.definition.mappings.map((mapping) => {
                         const profile = eligibleProfiles.find(
                           (candidate) => candidate.code === mapping.profileCode,
@@ -2150,10 +2109,10 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                           <li
                             key={`${mapping.product}|${mapping.currency}|${mapping.serviceClass ?? '<NULL>'}|${mapping.tier}`}
                           >
-                            {mapping.product} · {mapping.currency} · {mapping.tier}:{' '}
+                            {mapping.product} · {mapping.currency} · {plainWords(mapping.tier)}:{' '}
                             {mapping.disposition === 'PROFILE' ? (
                               <>
-                                <code>{mapping.profileCode}</code>
+                                <code>{plainWords(mapping.profileCode)}</code>
                                 {profile ? ` — ${profile.name}` : ''}
                                 {profile && (
                                   <ul>

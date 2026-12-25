@@ -120,7 +120,7 @@ export function StructuredKeyValueList({
 export function StructuredRecordTable({
   rows,
   columns,
-  emptyMessage = 'No records returned.',
+  emptyMessage = 'Nothing here.',
   showDetails = true,
   onViewDetails,
   fitWidth = false,

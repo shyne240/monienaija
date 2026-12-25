@@ -1,3 +1,4 @@
+import { plainWords } from '../../utils/plain-words';
 import './agent-funding-review.css';
 import React, { useEffect, useState } from 'react';
 import { ErrorState, ValidationState } from '../../design-system/workflow-states';
@@ -118,11 +119,7 @@ export function AgentFundingReviewStep({
   ];
 
   const steps = [
-    [
-      '1',
-      'Your request is stored, not executed',
-      'The API persists the instruction and links an approval. No journal is posted.',
-    ],
+    ['1', 'Your request is saved. No money has moved', 'Someone has to approve it first.'],
     [
       '2',
       'A Finance Controller decides independently',
@@ -130,14 +127,10 @@ export function AgentFundingReviewStep({
     ],
     [
       '3',
-      'The same Controller executes it',
-      'Approval and execution are separate postings, by the same Controller.',
+      'The same finance controller moves the money',
+      'Approving and moving the money are two steps, done by the same person.',
     ],
-    [
-      '4',
-      'The ledger posts, and you get a receipt',
-      'A journal id is attached; fees are computed then.',
-    ],
+    ['4', 'The money moves and it is recorded', 'Any fee is worked out then.'],
   ];
 
   return (
@@ -163,7 +156,9 @@ export function AgentFundingReviewStep({
               <span
                 className={`mn-frev__tag mn-frev__tag--${direction === 'FUND' || direction === 'DEFUND' ? direction.toLowerCase() : 'unknown'}`}
               >
-                {direction === 'FUND' || direction === 'DEFUND' ? direction : 'NOT VERIFIED'}
+                {direction === 'FUND' || direction === 'DEFUND'
+                  ? plainWords(direction)
+                  : 'NOT VERIFIED'}
               </span>
             </p>
             <p className="mn-frev__agent-meta">{agentReference ?? 'Reference unavailable'}</p>
@@ -194,9 +189,7 @@ export function AgentFundingReviewStep({
         ) : null}
 
         <p className="mn-frev__note">
-          Agent float after posting is not shown. The current balance is readable, but a projected
-          balance would be arithmetic on a number that fees may change at execution, and a figure
-          the posting contradicts is worse than none.
+          The new balance is not shown here, because a fee may change it.
         </p>
       </section>
 
@@ -216,11 +209,7 @@ export function AgentFundingReviewStep({
           </ol>
           <div className="mn-frev__warning" role="note">
             <strong>You cannot approve this request.</strong>
-            <span>
-              Maker-checker separation is enforced server-side: your own request never appears in
-              your own approval queue, and you cannot execute it. A second person is the point of
-              the flow, not a delay in it.
-            </span>
+            <span>You cannot approve or complete your own request.</span>
           </div>
         </section>
 
@@ -276,8 +265,8 @@ export function AgentFundingReviewStep({
           </span>
         </div>
         <div>
-          <strong>3 Ledger journal</strong>
-          <span>Created only by execution, never by submission</span>
+          <strong>3 Payment record</strong>
+          <span>Made only when the money moves</span>
         </div>
       </div>
 

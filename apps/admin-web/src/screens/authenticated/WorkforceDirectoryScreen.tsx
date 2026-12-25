@@ -1,3 +1,4 @@
+import { RecordNumber } from '../../components/RecordNumber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button, Field, PageHeader } from '../../design-system/primitives';
@@ -130,8 +131,8 @@ export const WorkforceDirectoryScreen: React.FC<{
     <WorkforceDirectoryWorkspace canGovern={canGovern} onGovernAccess={onGovernAccess} />
   ) : (
     <DeniedState
-      title="Workforce directory unavailable"
-      description="This workspace requires the workforce.role.view authorization function. No staff records are shown here."
+      title="The staff list is not available"
+      description="Your role cannot see the staff list."
       requiredFunction="workforce.role.view"
     />
   );
@@ -161,8 +162,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
   appliedRef.current = applied;
   openDetailIdRef.current = detail?.principalId ?? null;
 
-  const scopeRevokedMessage =
-    'This staff record is no longer visible in your directory scope. Their institution assignment or yours may have changed. Refresh the directory to view staff in your scope, or ask a platform administrator to review institution assignments.';
+  const scopeRevokedMessage = 'You can no longer see this staff member. Refresh the list.';
 
   const load = useCallback(
     async (criteria: typeof applied, options?: { preserveDetailError?: boolean }) => {
@@ -202,7 +202,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
       } catch (loadError) {
         setPage(null);
         setDetail(null);
-        setError(describeHttpError(loadError, 'The workforce directory could not be loaded.'));
+        setError(describeHttpError(loadError, 'The staff list could not be loaded.'));
       } finally {
         setLoading(false);
       }
@@ -227,7 +227,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
         setDetailError(scopeRevokedMessage);
         void load(appliedRef.current, { preserveDetailError: true });
       } else {
-        setDetailError(describeHttpError(detailFailure, 'Principal detail could not be loaded.'));
+        setDetailError(describeHttpError(detailFailure, 'This staff member could not be loaded.'));
       }
     }
   };
@@ -245,7 +245,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
   const hasNextPage = page ? (page.hasNextPage ?? page.page < page.totalPages) : false;
 
   return (
-    <section className="a4-ops" aria-label="Workforce directory">
+    <section className="a4-ops" aria-label="Staff list">
       <PageHeader
         breadcrumb={['Staff', 'All staff']}
         title="All staff"
@@ -424,11 +424,13 @@ const WorkforceDirectoryWorkspace: React.FC<{
       ) : null}
 
       {detail ? (
-        <section className="a4-ops__detail" aria-label="Workforce principal detail">
+        <section className="a4-ops__detail" aria-label="Staff member">
           <h3>
-            {detail.displayName && detail.displayName !== detail.principalId
-              ? detail.displayName
-              : detail.principalId}{' '}
+            {detail.displayName && detail.displayName !== detail.principalId ? (
+              detail.displayName
+            ) : (
+              <RecordNumber value={detail.principalId} />
+            )}{' '}
             <span className="a4-ops__pill">{plainWords(detail.accountStatus)}</span>
           </h3>
           <div
@@ -485,7 +487,9 @@ const WorkforceDirectoryWorkspace: React.FC<{
               <ul>
                 {detail.institutionScope.active.map((assignment) => (
                   <li key={assignment.institutionId}>
-                    {assignment.institutionName ?? assignment.institutionId}
+                    {assignment.institutionName ?? (
+                      <RecordNumber value={assignment.institutionId} />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -522,16 +526,16 @@ const WorkforceDirectoryWorkspace: React.FC<{
                   <tr>
                     <th scope="col">Function</th>
                     <th scope="col">Access</th>
-                    <th scope="col">Domain</th>
+                    <th scope="col">Area</th>
                     <th scope="col">Sensitivity</th>
                   </tr>
                 </thead>
                 <tbody>
                   {detail.effectivePermissions.map((permission) => (
                     <tr key={`${permission.functionCode}-${permission.accessType}`}>
-                      <td>{permission.functionCode}</td>
-                      <td>{permission.accessType}</td>
-                      <td>{permission.domain}</td>
+                      <td>{plainWords(permission.functionCode)}</td>
+                      <td>{plainWords(permission.accessType)}</td>
+                      <td>{plainWords(permission.domain)}</td>
                       <td>{permission.sensitivity}</td>
                     </tr>
                   ))}

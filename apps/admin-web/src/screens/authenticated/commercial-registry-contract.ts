@@ -32,9 +32,9 @@ const profile = code('limitProfileCode', 'Profile code');
 const currency = { key: 'currency', label: 'Currency', pattern: '[A-Za-z]{3}' };
 const active = { key: 'isActive', label: 'Active flag', options: ['true', 'false'] };
 const configurationFilters: Filter[] = [
-  { key: 'status', label: 'Lifecycle status', options: STATUS },
+  { key: 'status', label: 'Account status', options: STATUS },
   { key: 'enabled', label: 'Enabled flag', options: ['true', 'false'] },
-  { key: 'configurationStatus', label: 'Configuration status', options: CONFIGURATION },
+  { key: 'configurationStatus', label: 'Is it set up', options: CONFIGURATION },
 ];
 
 // Only filters accepted by the baseline list controllers. Free-text search and the window
@@ -46,7 +46,7 @@ export const FILTERS: Readonly<Record<string, readonly Filter[]>> = {
       label: 'Domain',
       options: ['CUSTOMER', 'AGENT', 'AGGREGATOR', 'FINANCE', 'SUPPORT', 'PLATFORM'],
     },
-    { key: 'productScope', label: 'Product scope', options: ['V1', 'V2'] },
+    { key: 'productScope', label: 'Service', options: ['V1', 'V2'] },
     ...configurationFilters,
   ],
   '/internal/fee-rules': [product, currency, active],
@@ -78,7 +78,7 @@ export const FILTERS: Readonly<Record<string, readonly Filter[]>> = {
     { key: 'subjectType', label: 'Subject type', options: SUBJECTS },
     {
       key: 'subjectId',
-      label: 'Subject UUID',
+      label: 'Who it is for',
       pattern: RULE_ID.source.slice(1, -1).replaceAll('a-f', 'a-fA-F'),
     },
     code('segmentCode', 'Segment code'),

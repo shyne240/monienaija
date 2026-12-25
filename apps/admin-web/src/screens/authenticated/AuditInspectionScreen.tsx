@@ -156,7 +156,7 @@ export const AuditInspectionScreen: React.FC = () => {
   ) : (
     <DeniedState
       title="Audit inspection unavailable"
-      description="This workspace requires both the audit.view and audit.search authorization functions. No audit records are shown here."
+      description="Your role cannot see the activity log."
       requiredFunction="audit.view"
     />
   );
@@ -390,7 +390,7 @@ const AuditInspectionWorkspace: React.FC = () => {
               <input
                 id="a4-audit-entity-type"
                 value={filters.entityType}
-                placeholder="e.g. AUTHORIZATION_DECISION"
+                placeholder="e.g. Approval"
                 onChange={(event) =>
                   setFilters({ ...filters, entityType: event.target.value.toUpperCase() })
                 }

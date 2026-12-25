@@ -142,7 +142,7 @@ export function rewardField(
       return {
         ...spec,
         label: 'Product',
-        hint: 'Choose an active catalogue product by name. A reward rule can only target a product that can run today.',
+        hint: 'Choose a service that is switched on.',
       };
     case REWARD_PERCENT_KEY:
       return {

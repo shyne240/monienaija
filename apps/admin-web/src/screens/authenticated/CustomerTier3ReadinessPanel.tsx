@@ -52,7 +52,7 @@ export const CustomerTier3ReadinessPanel: React.FC<CustomerTier3ReadinessPanelPr
     {
       label: 'Customer activation',
       value: verifiedText(customerStatus),
-      explanation: 'Lifecycle status only; separate from phone verification.',
+      explanation: 'This is the account status. The phone is confirmed separately.',
     },
     {
       label: 'Phone verification',
@@ -81,13 +81,13 @@ export const CustomerTier3ReadinessPanel: React.FC<CustomerTier3ReadinessPanelPr
     },
     {
       label: 'Address-document review',
-      value: 'Not configured',
+      value: 'Not set up',
       explanation:
         'Policy and reviewer permissions for a documentary decision are pending approval.',
     },
     {
       label: 'Physical address verification',
-      value: 'Not configured',
+      value: 'Not set up',
       explanation: 'Separate officer/provider workflow is not enabled.',
     },
     {
@@ -107,10 +107,7 @@ export const CustomerTier3ReadinessPanel: React.FC<CustomerTier3ReadinessPanelPr
       </div>
       <div className="cm-tier3__boundary" role="note">
         <strong>Informational summary, not an eligibility assessment</strong>
-        <p>
-          Current approved policy and customer-type applicability are not configured here. No
-          wallet-tier or customer privilege change is available from this screen.
-        </p>
+        <p>KYC levels cannot be changed from here.</p>
       </div>
       <div className="cm-tier3__groups">
         <section aria-labelledby="cm-tier3-account-title" className="cm-tier3__group">

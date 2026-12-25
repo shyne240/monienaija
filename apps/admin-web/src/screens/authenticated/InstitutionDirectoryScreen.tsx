@@ -64,35 +64,32 @@ export function institutionLifecycleGuidance(status: InstitutionStatus): {
       return {
         authority: 'NONE',
         summary: 'Registered only. No financial authority and no operational surface.',
-        nextAction:
-          'Record regulatory evidence (licence reference / regulator record), then request an APPROVED lifecycle change for an independent checker to decide.',
+        nextAction: 'Add the licence or document, then ask for approval.',
       };
     case 'EVIDENCE_SUBMITTED':
       return {
         authority: 'NONE',
-        summary: 'Evidence recorded. Still no financial authority until the lifecycle is approved.',
-        nextAction:
-          'Request an APPROVED lifecycle change. A principal other than the requester must decide it before authority exists.',
+        summary: 'Documents sent. It still cannot hold money until it is approved.',
+        nextAction: 'Ask for approval. Someone else must decide it.',
       };
     case 'APPROVED':
       return {
         authority: 'GRANTED',
         summary: 'Approved. The institution holds operational authority.',
         nextAction:
-          'Affiliations, enrolments and attribution can now be used. Any suspension or closure is again a governed change.',
+          'You can now link agents, customers and wallets. Stopping it also needs approval.',
       };
     case 'SUSPENDED':
       return {
         authority: 'WITHDRAWN',
         summary: 'Suspended. Operational authority is withdrawn while the record is retained.',
-        nextAction:
-          'A governed REACTIVATE/APPROVED change decided by an independent checker restores authority.',
+        nextAction: 'Someone else must approve before it can start again.',
       };
     case 'CLOSED':
       return {
         authority: 'WITHDRAWN',
-        summary: 'Closed. The record is retained for history; nothing may be attributed to it.',
-        nextAction: 'No further lifecycle transition is available from CLOSED.',
+        summary: 'Closed. The record is kept, but nothing can belong to it.',
+        nextAction: 'Nothing more can be changed once it is closed.',
       };
     default:
       return {
@@ -215,7 +212,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
         if (!cancelled) setGaps(data);
       })
       .catch(() => {
-        if (!cancelled) setGapsError('Attribution-gap summary is not available to this role.');
+        if (!cancelled) setGapsError('Your role cannot see this number.');
       });
     return () => {
       cancelled = true;
@@ -286,7 +283,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
       setFormOpen(false);
       const guidance = institutionLifecycleGuidance(created.status);
       setFormNotice(
-        `Registered ${created.reference}. ${guidance.summary} Next: ${guidance.nextAction}`,
+        `Registered ${created.reference}. ${guidance.summary} Next: ${plainWords(guidance.nextAction)}`,
       );
       await load();
     } catch (error) {
@@ -301,7 +298,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
       <div className="mn-inst">
         <PageHeader title="Institutions" description="Institutional administration" />
         <Alert tone="warning" title="Not available">
-          Your workforce principal does not hold <code>institution.view</code>.
+          Your role does not include institutions.
         </Alert>
       </div>
     );
@@ -578,7 +575,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
         ) : rows && filtered.length === 0 ? (
           <EmptyState
             title="Nothing matches"
-            description={`The directory read completed successfully and returned ${rows.length} institution(s); the filters below narrowed that to none.`}
+            description={`There are ${rows.length} institutions, but none match what you chose.`}
             appliedFilters={[
               search.trim() ? `Search: “${search.trim()}”` : null,
               statusFilter !== 'ALL' ? `Status: ${statusFilter.replace(/_/g, ' ')}` : null,
@@ -682,16 +679,13 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
 
           {canSeeGaps ? (
             <div className="mn-inst__gaps">
-              <h3 className="mn-inst__subtitle">Unresolved attribution gaps (platform)</h3>
+              <h3 className="mn-inst__subtitle">Agents without an institution</h3>
               {gapsError ? (
                 <p className="mn-inst__hint">{gapsError}</p>
               ) : gaps === null ? (
                 <LoadingState label="Loading gap summary…" rows={2} />
               ) : gaps.length === 0 ? (
-                <EmptyState
-                  title="No unresolved attribution gaps"
-                  description="The gap-summary read completed successfully. No unresolved gaps reported by the attribution resolver."
-                />
+                <EmptyState title="None" description="Every agent belongs to an institution." />
               ) : (
                 <ul className="mn-inst__gap-list">
                   {gaps.map((gap) => (
@@ -705,8 +699,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                 </ul>
               )}
               <p className="mn-inst__hint">
-                A gap means the resolver could not attribute an agent to exactly one usable
-                institution. Gaps are reported, never filled with a default institution.
+                These agents could not be matched to one institution. The system never guesses.
               </p>
             </div>
           ) : null}

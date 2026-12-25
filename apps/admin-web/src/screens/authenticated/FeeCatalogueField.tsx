@@ -30,12 +30,12 @@ async function choices(
         !Array.isArray(result.data) ||
         (!result.data.length && result.hasNextPage)
       )
-        throw new Error('Invalid product catalogue page.');
+        throw new Error('The list could not be read.');
       rows.push(...result.data);
       if (!result.hasNextPage) break;
     }
   } else rows = await ApiClient.get<Row[]>(path);
-  if (!Array.isArray(rows)) throw new Error('Invalid catalogue response.');
+  if (!Array.isArray(rows)) throw new Error('The list could not be read.');
   return rows
     .filter((r) => {
       if (field === 'agentClassId') return r.isActive === true;
@@ -49,7 +49,7 @@ async function choices(
       const value = field === 'productCode' ? r.code : r.id;
       const name = field === 'institutionId' ? r.displayName || r.legalName : r.name;
       if (typeof value !== 'string' || !value || typeof name !== 'string' || !name)
-        throw new Error('Incomplete catalogue entry.');
+        throw new Error('Something in the list is not complete.');
       return { value, label: name };
     });
 }
@@ -86,7 +86,7 @@ export function FeeCatalogueField({
           if (active) setOptions(result);
         })
         .catch(() => {
-          if (active) setError(`${label} choices could not be loaded for this session.`);
+          if (active) setError(`${label} could not be loaded.`);
         });
     return () => {
       active = false;
@@ -154,7 +154,7 @@ export function FeeCatalogueField({
       ) : options === null ? (
         <small>Loading choices…</small>
       ) : options.length === 0 ? (
-        <small>No eligible choices in scope.</small>
+        <small>Nothing to choose from.</small>
       ) : null}
     </div>
   );

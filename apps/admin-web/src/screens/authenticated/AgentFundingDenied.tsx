@@ -50,9 +50,8 @@ export function AgentFundingDenied({
           <div className="mn-fdeny__alert" role="alert" data-testid="funding-denied-alert">
             <strong>Funding requests are not available to {roleLabel}</strong>
             <p>
-              This release gives the funding maker function (agent.fund / agent.defund, INITIATE) to
-              Agent Network Manager only. {roleLabel} holds ledger, pricing, product and limit
-              functions — and none in the Agent domain.
+              Your role cannot ask for agent money. The owner can tick “Add money to agents” on it,
+              under Staff, then Staff roles. {roleLabel} does not have that box ticked.
             </p>
           </div>
 
@@ -79,12 +78,7 @@ export function AgentFundingDenied({
 
           <div className="mn-fdeny__why">
             <h3 className="mn-fdeny__label">Why, and what the owner must decide</h3>
-            <p className="mn-fdeny__body">
-              The maker split is a recorded product decision, not a UI omission. Two honest options
-              exist and the owner should choose one: grant the maker function to Finance Preparer,
-              or keep the job with Agent Network Manager and stop describing the maker as “Finance”.
-              Leaving the menu item reachable is the only option that is not honest.
-            </p>
+            <p className="mn-fdeny__body">Until then, ask someone whose role has it.</p>
             <div className="mn-fdeny__actions">
               {onGoToQueue ? (
                 <button type="button" className="mn-fdeny__primary" onClick={onGoToQueue}>
@@ -111,10 +105,7 @@ export function AgentFundingDenied({
               </li>
             ))}
           </ul>
-          <p className="mn-fdeny__muted">
-            Derived from this session's own scopes, so the list cannot claim a capability the server
-            would refuse.
-          </p>
+          <p className="mn-fdeny__muted">What your role can do:</p>
         </aside>
       </div>
     </section>
@@ -131,7 +122,7 @@ export function capabilitiesFromScopes(scopes: readonly string[]): RoleCapabilit
   const has = (scope: string) => scopes.includes(scope);
   const hasAny = (...list: string[]) => list.some(has);
   return [
-    { label: 'Ledger explorer — read journals, request reversals', held: has('ledger.view') },
+    { label: 'See accounting records', held: has('ledger.view') },
     {
       label: 'Fee, commission, reward and product rules — prepare',
       held: hasAny(
@@ -142,11 +133,11 @@ export function capabilitiesFromScopes(scopes: readonly string[]): RoleCapabilit
       ),
     },
     {
-      label: 'Limit catalogue and limit assignments',
+      label: 'Limits',
       held: hasAny('limit.manage', 'limit.assign', 'agent.assign_limit'),
     },
     {
-      label: 'Institution attribution — prepare',
+      label: 'Give a wallet to an institution',
       held: hasAny('institution.attribution.manage', 'institution.manage'),
     },
     { label: 'Agent funding — initiate', held: hasAny('agent.fund', 'agent.defund') },

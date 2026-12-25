@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiClient, ApiError } from '../services/api-client';
@@ -51,7 +52,7 @@ function readStatus(payload: unknown): ConfigurationRecoveryStatus {
     !Array.isArray(value.issues) ||
     !Array.isArray(value.otherActiveRestrictions)
   ) {
-    throw new Error('Malformed configuration recovery status');
+    throw new Error('This could not be read');
   }
   return {
     customerId: String(value.customerId ?? ''),
@@ -143,7 +144,7 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
     setReason('');
     load(request).catch(() => {
       if (request === generation.current) {
-        setError('Configuration recovery status is unavailable for this customer.');
+        setError('This could not be loaded for this customer.');
         setState('error');
       }
     });
@@ -158,7 +159,7 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
     const request = generation.current;
     load(request).catch(() => {
       if (request === generation.current) {
-        setError('Configuration recovery status is unavailable for this customer.');
+        setError('This could not be loaded for this customer.');
         setState('error');
       }
     });
@@ -182,8 +183,8 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
       const outcomeCode = (result as { outcome?: unknown }).outcome;
       setOutcome(
         outcomeCode === 'CLEARED'
-          ? 'Recheck passed. The CONFIGURATION_REVIEW restriction has been cleared, and the clear is recorded against your session.'
-          : 'Recheck passed, and no CONFIGURATION_REVIEW restriction was left to clear.',
+          ? 'Everything is set. The block has been removed.'
+          : 'Everything is set, and there was no block to remove.',
       );
       setState('ready');
       onRecovered?.();
@@ -195,14 +196,12 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
         // missing fee/limit list is the server's own current answer, then say what happened:
         // `reload` clears the error slot, so the message is set after it, not before.
         reload();
-        setError(
-          'The recheck found the configuration is still incomplete, so the restriction stays in force.',
-        );
+        setError('Something is still missing, so the block stays.');
         return;
       }
       if (failure instanceof ApiError && failure.status === 403) {
         setError(
-          'Your role cannot clear this restriction. It needs the customer.manage_classes permission.',
+          'Your role cannot remove this block. Ask someone whose role can change customer classes.',
         );
         return;
       }
@@ -215,11 +214,11 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
       <article className="cm-card cm-card-wide" data-testid="c360-config-recovery" aria-busy="true">
         <div className="cm-card-heading">
           <div>
-            <p className="cm-eyebrow">COMMERCIAL CONFIGURATION</p>
-            <h2>Configuration recovery</h2>
+            <p className="cm-eyebrow">FEES AND LIMITS</p>
+            <h2>Fix fees and limits</h2>
           </div>
         </div>
-        <p className="cm-muted">Loading configuration recovery status…</p>
+        <p className="cm-muted">Loading…</p>
       </article>
     );
   }
@@ -229,15 +228,15 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
       <article className="cm-card cm-card-wide" data-testid="c360-config-recovery">
         <div className="cm-card-heading">
           <div>
-            <p className="cm-eyebrow">COMMERCIAL CONFIGURATION</p>
-            <h2>Configuration recovery</h2>
+            <p className="cm-eyebrow">FEES AND LIMITS</p>
+            <h2>Fix fees and limits</h2>
           </div>
         </div>
         {/* A failed *read* is announced politely, not as an alert: the card states its own
             limitation and offers a reload. `alert` is reserved for a write the operator just
             attempted, so a background read failure cannot speak over the outcome of their action. */}
         <p data-testid="c360-config-recovery-error">
-          {error || 'Configuration recovery status is unavailable for this customer.'}
+          {error || 'This could not be loaded for this customer.'}
         </p>
         <button type="button" onClick={reload}>
           Reload status
@@ -252,18 +251,17 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
     <article className="cm-card cm-card-wide" data-testid="c360-config-recovery">
       <div className="cm-card-heading">
         <div>
-          <p className="cm-eyebrow">COMMERCIAL CONFIGURATION</p>
-          <h2>Configuration recovery</h2>
+          <p className="cm-eyebrow">FEES AND LIMITS</p>
+          <h2>Fix fees and limits</h2>
         </div>
         <span className="cm-chip" data-testid="c360-config-recovery-state">
-          {status.restrictionActive ? 'Restriction in force' : 'No configuration hold'}
+          {status.restrictionActive ? 'Restriction in force' : 'Nothing is blocking them here'}
         </span>
       </div>
 
       {!status.restrictionActive && (
         <p className="cm-muted" data-testid="c360-config-recovery-absent">
-          No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to
-          clear.
+          This customer is not blocked because of fees or limits.
         </p>
       )}
 
@@ -279,11 +277,11 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
         transactionAccess?.outcome === 'BLOCKED' &&
         others.length === 0 && (
           <p className="cm-muted" data-testid="c360-config-recovery-still-blocked">
-            The configuration hold is cleared, but transactions are still blocked.{' '}
+            The fees and limits block is gone, but they still cannot send money.{' '}
             {transactionAccess.reason
               ? `The live eligibility check still refuses this customer: “${transactionAccess.reason}”.`
               : 'The live eligibility check still refuses this customer.'}{' '}
-            No restriction is in force, and this card cleared only the configuration one.
+            Nothing else is recorded as a block.
             {outstandingRequirements.length > 0 ? (
               <>
                 {' '}
@@ -305,7 +303,7 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
         transactionAccess?.outcome === 'BLOCKED' &&
         others.length > 0 && (
           <p className="cm-muted" data-testid="c360-config-recovery-still-blocked">
-            The configuration hold is cleared, but transactions are still blocked. A{' '}
+            The fees and limits block is gone, but they still cannot send money. A{' '}
             {others.map(restrictionLabel).join(' and ')} restriction is also in force and is not
             cleared here — it belongs to the team that owns it, and this card never touches it.
           </p>
@@ -319,20 +317,17 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
 
       {status.restrictionActive && status.configurationComplete && (
         <p data-testid="c360-config-recovery-complete">
-          This customer&apos;s commercial configuration is complete: every enabled product has an
-          effective fee rule and all five limits. A recheck now will clear the CONFIGURATION_REVIEW
-          restriction.
+          Every service this customer can use has a fee and all five limits. Press Check again to
+          remove the block.
         </p>
       )}
 
       {!status.configurationComplete && (
         <>
           <p className="cm-muted" data-testid="c360-config-recovery-incomplete">
-            This customer&apos;s commercial configuration is incomplete
-            {status.restrictionActive
-              ? ', which is what the CONFIGURATION_REVIEW restriction is holding for'
-              : ''}
-            . Transactions stay blocked until every item below is configured.
+            Some fees or limits are missing for this customer
+            {status.restrictionActive ? ', and that is why they are blocked' : ''}. They cannot send
+            money until everything below is set.
           </p>
           <ul data-testid="c360-config-recovery-issues">
             {status.issues.map((issue) => (
@@ -346,8 +341,8 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
 
       {others.length > 0 && (
         <p className="cm-muted" data-testid="c360-config-recovery-other-restrictions">
-          {others.map(restrictionLabel).join(' and ')} {others.length === 1 ? 'is' : 'are'} also in
-          force on this customer. A recheck clears only the CONFIGURATION_REVIEW restriction, so{' '}
+          {others.map(restrictionLabel).join(' and ')} {others.length === 1 ? 'is' : 'are'} is also
+          blocking this customer. Check again removes only the fees and limits block, so{' '}
           {others.length === 1 ? 'that one keeps' : 'those keep'} blocking transactions until the
           team that owns {others.length === 1 ? 'it' : 'them'} lifts{' '}
           {others.length === 1 ? 'it' : 'them'}.
@@ -378,22 +373,20 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
             </form>
           ) : (
             <p className="cm-muted" data-testid="c360-config-recovery-blocked-action">
-              Next action: configure the missing fee or limit above, then use <em>Reload status</em>
-              . The recheck is refused while the configuration is incomplete, so it cannot release
-              this customer early.
+              What to do: set the missing fee or limit above, then press <em>Reload status</em>. It
+              will not remove the block until everything is set.
             </p>
           )
         ) : (
           <p className="cm-muted" data-testid="c360-config-recovery-unauthorized">
-            Next action: none available to you. Clearing this restriction needs the
-            customer.manage_classes permission, which your role does not hold — ask an operator who
-            has it to run the recheck here once the configuration above is complete.
+            Your role cannot do this. Once the fees and limits above are set, ask someone whose role
+            can change customer classes to press Check again.
           </p>
         ))}
 
       {outcome && (
         <p role="status" data-testid="c360-config-recovery-outcome">
-          {outcome}
+          {plainWords(outcome)}
         </p>
       )}
       {error && (
@@ -407,9 +400,9 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
       </button>
       <details className="cm-muted" data-testid="c360-config-recovery-details">
         <summary>Technical details for support</summary>
-        <p>Configuration complete: {status.configurationComplete ? 'yes' : 'no'}</p>
+        <p>Everything set: {status.configurationComplete ? 'yes' : 'no'}</p>
         <p>Missing items: {status.issues.map((issue) => issue.code).join(', ') || 'none'}</p>
-        <p>CONFIGURATION_REVIEW active: {status.restrictionActive ? 'yes' : 'no'}</p>
+        <p>Blocked: {status.restrictionActive ? 'yes' : 'no'}</p>
         <p>Other active restrictions: {status.otherActiveRestrictions.join(', ') || 'none'}</p>
         <p>Evaluated at: {status.evaluatedAt}</p>
       </details>

@@ -1,3 +1,5 @@
+import { plainWords } from '../../utils/plain-words';
+import { shortReference } from '../../utils/short-reference';
 import React from 'react';
 import './customer-registration-review.css';
 
@@ -328,8 +330,7 @@ const TRANSACTION_ACCESS_COPY: Record<TransactionAccessOutcome, TransactionAcces
   BLOCKED: {
     outcome: 'BLOCKED',
     label: 'Transactions blocked',
-    detail:
-      'The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted.',
+    detail: 'This customer cannot send money right now. It is checked again each time they try.',
   },
   UNDETERMINED: {
     outcome: 'UNDETERMINED',
@@ -369,7 +370,7 @@ export function transactionAccess(review: RegistrationReview): TransactionAccess
  * read from the recovery card, which says which fee or limit is still missing.
  */
 export const CONFIGURATION_REVIEW_REMEDY =
-  'Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.';
+  'Fix fees and limits, below, checks again and removes the block once every service has a fee and all five limits. Until then they cannot send money.';
 
 /**
  * What this operator can actually do about a block, or an explicit statement that the product
@@ -392,25 +393,25 @@ export function blockNextAction(
   // is a dead end dressed up as guidance. It is only named while activation is genuinely still
   // outstanding.
   if (!canGovernActivation && !activationAlreadyDone) {
-    return 'Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it.';
+    return 'Your role cannot fix this. Ask someone whose role can open accounts again.';
   }
   if (restricted.includes('CONFIGURATION_REVIEW')) {
     const state = activationAlreadyDone
-      ? 'A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem.'
-      : 'A CONFIGURATION_REVIEW restriction is set on this customer, and staff activation cannot complete until it is cleared.';
+      ? 'This customer is blocked because of fees or limits. Their account is already open, so that is not the problem.'
+      : 'This customer is blocked because of fees or limits, and their account cannot be opened until that is fixed.';
     // The remedy is the recovery card on this page, and it exists for everyone to see; only the
     // operator who holds the write permission can run it. Which of those two is true is stated,
     // never guessed: the recovery card itself reports what is still missing.
     if (canRecoverConfiguration) {
-      return `Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. ${state} ${CONFIGURATION_REVIEW_REMEDY}`;
+      return `What to do: open Fix fees and limits below. If something is missing, set it, then press Check again. ${plainWords(state)} ${CONFIGURATION_REVIEW_REMEDY}`;
     }
-    return `Next action: none available to you. ${state} ${CONFIGURATION_REVIEW_REMEDY} Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.`;
+    return `${plainWords(state)} ${CONFIGURATION_REVIEW_REMEDY} Your role cannot press Check again. Ask someone whose role can change customer classes.`;
   }
   if (restricted.includes('BLACKLISTED') || restricted.includes('FROZEN')) {
     return `Next action: none here. The active ${restricted.join(' and ')} restriction must be lifted by risk/compliance, and this screen has no control to lift it. That team runs risk and fraud decisions; this page cannot hand the case to them.`;
   }
   if (/commercial configuration/.test(detail)) {
-    return 'Next action: none here. Commercial configuration must be corrected by the owner of that configuration; this review cannot change it.';
+    return 'Someone in pricing has to fix the fees or limits. It cannot be done here.';
   }
   if (/kyc assessment|financial access/.test(detail)) {
     // Re-opening only re-reads the state: the requirement itself is completed elsewhere, so the
@@ -431,12 +432,12 @@ function nextActionFor(
   // Configuration recovery card on this same page — not activation, and not a different team.
   // The permission named is the one the recheck actually checks (`customer.manage_classes`).
   const control = activationAlreadyDone
-    ? 'then run the recheck in Configuration recovery below. Staff activation is already complete, so this is not an activation problem.'
-    : 'then run the recheck in Configuration recovery below.';
+    ? 'then press Check again under Fix fees and limits below. Their account is already open, so that is not the problem.'
+    : 'then press Check again under Fix fees and limits below.';
   if (canRecoverConfiguration) {
-    return `Next action: configure the missing fee or limit rule for this product and class, ${control}`;
+    return `What to do: set the missing fee or limit for this service and class, ${control}`;
   }
-  return `Next action: configure the missing fee or limit rule, ${control} Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.`;
+  return `What to do: set the missing fee or limit, ${control} Your role cannot press Check again. Ask someone whose role can change customer classes.`;
 }
 
 export const CustomerRegistrationReviewPanel: React.FC<{
@@ -525,9 +526,9 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           </p>
           <p className="cm-regreview__answer-next">
             {activation.state === 'ACTIVE'
-              ? `Activated. Lifecycle status is ${review.customerStatus}.`
+              ? `Open. The account status is ${plainWords(review.customerStatus)}.`
               : activation.state === 'READY_TO_ACTIVATE'
-                ? 'Next action: open the Overview tab above, then choose Activate under Customer lifecycle actions and confirm the change.'
+                ? 'What to do: open the Overview tab above and choose Activate.'
                 : activation.state === 'BLOCKED'
                   ? `Next action: resolve ${activation.outstanding.length === 1 ? 'the outstanding requirement' : `${activation.outstanding.length} outstanding requirements`} below.`
                   : 'Next action: restore the unavailable evidence reads, then reload this page to re-read the result.'}
@@ -580,8 +581,8 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                 <dd>{review.financialEligibilityMessage ?? 'none'}</dd>
               </div>
               <div>
-                <dt>Lifecycle status</dt>
-                <dd>{review.customerStatus}</dd>
+                <dt>Account status</dt>
+                <dd>{plainWords(review.customerStatus)}</dd>
               </div>
               <div>
                 <dt>Active restrictions</dt>
@@ -621,11 +622,10 @@ export const CustomerRegistrationReviewPanel: React.FC<{
       </div>
 
       <div className="cm-regreview__boundary" role="note" data-testid="b02-activation-boundary">
-        <strong>Activation is handled on the customer&apos;s lifecycle</strong>
+        <strong>To open the account, go to the customer&apos;s</strong>
         <p>
-          This page only reports what it finds — viewing it changes nothing. To activate a customer,
-          use the Activate action on their Overview tab, which is recorded in the audit trail and
-          needs the lifecycle permission.
+          Looking at this page changes nothing. To open the account, use Activate on their Overview
+          tab.
         </p>
         {activation.state === 'ACTIVE' && (
           <p>
@@ -641,13 +641,13 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           <dd>{review.reference}</dd>
         </div>
         <div>
-          <dt>Lifecycle status</dt>
-          <dd data-testid="b02-lifecycle-status">{review.customerStatus}</dd>
+          <dt>Account status</dt>
+          <dd data-testid="b02-lifecycle-status">{plainWords(review.customerStatus)}</dd>
         </div>
         <div>
           <dt>Customer type</dt>
           <dd>
-            {review.customerType}
+            {plainWords(review.customerType)}
             {review.isSynthetic ? ' · test record' : ''}
           </dd>
         </div>
@@ -686,12 +686,12 @@ export const CustomerRegistrationReviewPanel: React.FC<{
         </div>
         <div>
           <dt>Verified tier</dt>
-          <dd>{review.verifiedTier ?? review.defaults.kyc.level}</dd>
+          <dd>{plainWords(review.verifiedTier) ?? plainWords(review.defaults.kyc.level)}</dd>
         </div>
         <div>
           <dt>KYC assessment</dt>
           <dd>
-            {review.defaults.kyc.level} · {review.defaults.kyc.status}
+            {plainWords(review.defaults.kyc.level)} · {plainWords(review.defaults.kyc.status)}
             {review.defaults.kyc.assessment?.status
               ? ` (current: ${review.defaults.kyc.assessment.status})`
               : ' (no current assessment)'}
@@ -700,7 +700,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
         <div>
           <dt>Onboarding workflow</dt>
           <dd>
-            {review.onboardingWorkflow.status ?? 'Not started'} ·{' '}
+            {plainWords(review.onboardingWorkflow.status) ?? 'Not started'} ·{' '}
             {review.onboardingWorkflow.eligibility ?? 'No eligibility'}
           </dd>
         </div>
@@ -741,9 +741,8 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           two can never disagree. &quot;Cannot be determined&quot; means the platform could not read
           the evidence — it is neither a pass nor a rejection. Two items are deliberately not
           counted here and are listed where they belong instead:{' '}
-          <em>Account activated by MonieNaija</em> is the lifecycle step, reported by Staff
-          activation above, and <em>Wallet provisioned</em> is the customer&apos;s own step,
-          reported below.
+          <em>Account activated by MonieNaija</em> is about the account, and{' '}
+          <em>Wallet provisioned</em> is the customer&apos;s own step, reported below.
         </p>
         <ul className="cm-regreview__requirements" data-testid="b02-staff-requirements">
           {staffItems.map((requirement) => (
@@ -849,37 +848,37 @@ export const CustomerRegistrationReviewPanel: React.FC<{
       <section aria-labelledby="cm-regreview-effective-title" className="cm-regreview__section">
         <div className="cm-regreview__section-heading">
           <div>
-            <p className="cm-regreview__eyebrow">RUNTIME COMMERCIAL CONFIGURATION</p>
+            <p className="cm-regreview__eyebrow">FEES AND LIMITS</p>
             <h3 id="cm-regreview-effective-title">Effective fees and limits</h3>
           </div>
         </div>
         {!review.effectiveConfiguration ? (
-          <p className="cm-muted">Effective commercial configuration is unavailable.</p>
+          <p className="cm-muted">Fees and limits could not be loaded.</p>
         ) : review.effectiveConfiguration.products.length === 0 ? (
-          <p className="cm-muted">No enabled customer products are configured.</p>
+          <p className="cm-muted">No service is switched on for customers.</p>
         ) : (
           <div className="cm-regreview__effective">
             {review.effectiveConfiguration.products.map((product) => (
               <div key={product.productCode} className="cm-regreview__effective-product">
                 <h4>
-                  {product.productName} ({product.productCode})
+                  {product.productName} ({plainWords(product.productCode)})
                 </h4>
                 <p>
                   <strong>Fee:</strong>{' '}
                   {product.fee.status === 'NOT_CONFIGURED'
-                    ? 'Missing configuration'
+                    ? 'Missing'
                     : product.fee.status === 'AMBIGUOUS'
                       ? `Ambiguous (${(product.fee.ambiguousRuleIds ?? []).join(', ')})`
                       : product.fee.status === 'ZERO'
-                        ? `Explicit zero fee (rule ${product.fee.ruleId ?? '—'})`
-                        : `Resolved (rule ${product.fee.ruleId ?? '—'}, v${product.fee.ruleVersion ?? '—'}, priority ${product.fee.priority ?? '—'})`}
+                        ? `Explicit zero fee (rule ${shortReference(product.fee.ruleId) || '—'})`
+                        : `Resolved (rule ${shortReference(product.fee.ruleId) || '—'}, v${product.fee.ruleVersion ?? '—'}, priority ${product.fee.priority ?? '—'})`}
                   {product.fee.quote
                     ? ` · Quote on ${formatMinor(product.fee.quote.amountMinor, product.currency)}: fee ${formatMinor(product.fee.quote.feeMinor, product.currency)}, VAT ${formatMinor(product.fee.quote.vatMinor, product.currency)}, total ${formatMinor(product.fee.quote.totalMinor, product.currency)}`
                     : ''}
                 </p>
                 <table
                   className="cm-table"
-                  aria-label={`Effective limits for ${product.productCode}`}
+                  aria-label={`Effective limits for ${plainWords(product.productCode)}`}
                 >
                   <thead>
                     <tr>
@@ -894,7 +893,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                         <td>{limitLabel(limit.dimension)}</td>
                         <td>
                           {limit.status === 'MISSING'
-                            ? 'Missing configuration'
+                            ? 'Missing'
                             : limit.isUnlimited
                               ? 'Unlimited (explicit)'
                               : limit.limitValueMinor != null
@@ -922,11 +921,11 @@ export const CustomerRegistrationReviewPanel: React.FC<{
         {activation.state === 'ACTIVE'
           ? 'Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface.'
           : mustFix.length > 0
-            ? `${mustFix.length} requirement(s) cannot be confirmed from authoritative records. Do not activate until they are resolved.`
+            ? `${mustFix.length} thing(s) could not be checked. Do not open the account until they are clear.`
             : activation.state === 'READY_TO_ACTIVATE'
               ? 'Every pre-activation requirement is confirmed. Next: Overview tab, then Activate.'
               : activation.state === 'UNCONFIRMED'
-                ? 'Readiness cannot be confirmed because an authoritative read is unavailable. Do not treat this as a refusal or as a pass.'
+                ? 'We could not check everything. That is not a yes or a no.'
                 : 'Requirements remain outstanding; the account cannot be activated yet.'}{' '}
         Evaluated {review.evaluatedAt}.
       </p>

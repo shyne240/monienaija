@@ -61,7 +61,7 @@ export function walletToBankStatusCopy(status: string): WalletToBankStatusCopy {
   const label = humaniseCode(status);
   return {
     label,
-    explanation: `The ledger records this transfer as ${label.toLowerCase()}. Open the journal to see what was posted.`,
+    explanation: `Our records show this transfer as ${label.toLowerCase()}. Open the payment record to see more.`,
   };
 }
 
@@ -147,7 +147,7 @@ export function walletToBankAmount(row: {
     note:
       fee.state === 'MISSING'
         ? 'No fee, tax or debit is recorded for this transfer, so the amount the customer was debited is not established. This is the transfer amount only.'
-        : 'A fee is recorded for this transfer, but no authoritative debit is, so the amount the customer was debited is not established. This is the transfer amount only.',
+        : 'There was a fee, but we cannot confirm the total taken from the customer. This is the transfer amount only.',
   };
 }
 
@@ -162,7 +162,7 @@ export function hasHumanReadableReference(reference: string): boolean {
 }
 
 const INVESTIGATION_LABELS: Record<string, string> = {
-  principalType: 'Principal type',
+  principalType: 'For',
   partyId: 'Party ID',
   walletId: 'Wallet ID',
   providerReference: 'Provider reference',
@@ -187,7 +187,7 @@ export function walletToBankTechnicalRows(row: {
 }): Array<{ label: string; value: string }> {
   const rows: Array<{ label: string; value: string }> = [
     { label: 'Business transaction ID', value: row.id },
-    { label: 'Lifecycle state code', value: row.status },
+    { label: 'Status', value: row.status },
   ];
   if (row.reference) rows.push({ label: 'Reference as published', value: row.reference });
   if (row.amountMinor != null) {
@@ -197,7 +197,7 @@ export function walletToBankTechnicalRows(row: {
   // recorded` is the absence of one.
   rows.push({ label: 'Service fee (minor units)', value: row.feeMinor ?? 'Not recorded' });
   rows.push({ label: 'Tax (minor units)', value: row.vatMinor ?? 'Not recorded' });
-  rows.push({ label: 'Institution', value: row.institutionId || 'Unattributed (platform-wide)' });
+  rows.push({ label: 'Institution', value: row.institutionId || 'Platform' });
   for (const [key, value] of Object.entries(row.investigation ?? {})) {
     if (value == null || value === '') continue;
     rows.push({ label: INVESTIGATION_LABELS[key] ?? humaniseCode(key), value });

@@ -287,7 +287,7 @@ export interface AuditInspectionDetail {
 
 export function describeHttpError(error: unknown, fallback: string): string {
   const status = (error as { status?: number })?.status;
-  if (status === 401) return 'Your session is not authorized for this operational surface.';
+  if (status === 401) return 'Your role cannot do this.';
   if (status === 403)
     return 'Forbidden: your role does not hold the required authorization function.';
   if (status === 404) return 'Record not found or excluded from this read surface.';
@@ -653,7 +653,7 @@ export const Arena4OperationsApi = {
       `/internal/workforce/directory?${queryString({ ...filters, page, limit })}`,
     );
     if (!validWorkforceDirectoryPage(data, page, limit))
-      throw new Error('Invalid workforce directory response.');
+      throw new Error('The staff list could not be read.');
     return data;
   },
 
@@ -662,7 +662,7 @@ export const Arena4OperationsApi = {
       `/internal/workforce/directory/${encodeURIComponent(principalId)}`,
     );
     if (!validWorkforcePrincipalDetail(data, principalId))
-      throw new Error('Invalid workforce principal response.');
+      throw new Error('This staff member could not be read.');
     return data;
   },
 

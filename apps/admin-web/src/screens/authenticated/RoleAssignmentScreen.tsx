@@ -260,7 +260,7 @@ const RoleWorkspace: React.FC<{
           id: '',
           loading: false,
           detail: null,
-          problem: 'Enter a principal id or choose a staff member from the Workforce directory.',
+          problem: 'Choose a staff member from the list.',
         });
         return null;
       }
@@ -269,8 +269,7 @@ const RoleWorkspace: React.FC<{
           id,
           loading: false,
           detail: null,
-          problem:
-            'Identity lookup requires the workforce.role.view function. Enter the principal id from an authorized record; this form cannot show its current roles.',
+          problem: 'Your role cannot see the staff list, so their roles now cannot be shown.',
         });
         return null;
       }
@@ -286,15 +285,14 @@ const RoleWorkspace: React.FC<{
         if (statusCode === 404) {
           if (wasTrackedTarget) {
             clearStaleTargetScope(
-              'This staff member is no longer visible in your directory scope (their institution assignment or yours may have changed). Stale target details have been cleared. Return to the Workforce directory to select an in-scope staff member, or ask a platform administrator to review institution scope.',
+              'You can no longer see this staff member. Go back to the staff list and choose someone else.',
             );
           } else {
             setIdentity({
               id,
               loading: false,
               detail: null,
-              problem:
-                'No staff member in your current directory scope matches that identifier. Return to the Workforce directory to pick an in-scope person by name, or ask a platform administrator to review institution scope.',
+              problem: 'No staff member matches. Go back to the staff list and choose by name.',
             });
           }
           return null;
@@ -305,7 +303,7 @@ const RoleWorkspace: React.FC<{
           detail: null,
           problem: describeHttpError(
             lookupFailure,
-            'The target identity could not be read. Refresh or verify the staff member in the Workforce directory before acting.',
+            'This staff member could not be read. Refresh and try again.',
           ),
         });
         return null;
@@ -331,11 +329,11 @@ const RoleWorkspace: React.FC<{
   const identityConflict = verifiedIdentity
     ? action === 'assign'
       ? activeRoleKeys.includes(effectiveRole)
-        ? `The target already holds an active ${effectiveRole} assignment. Revoke that assignment instead of assigning it again.`
+        ? `The target already holds an active ${plainWords(effectiveRole)} assignment. Revoke that assignment instead of assigning it again.`
         : ''
       : activeRoleKeys.includes(effectiveRole)
         ? ''
-        : `The target holds no active ${effectiveRole} assignment, so there is nothing to revoke.`
+        : `The target holds no active ${plainWords(effectiveRole)} assignment, so there is nothing to revoke.`
     : '';
 
   const changeDomain = (nextDomain: RoleDomain) => {
@@ -343,7 +341,7 @@ const RoleWorkspace: React.FC<{
       uncertainRole ||
       (nextDomain !== domain &&
         approvalIds.trim() &&
-        !window.confirm('Switch role domain and discard the entered finance approval IDs?'))
+        !window.confirm('Change the kind of role and clear the approval numbers you typed?'))
     )
       return;
     setDomain(nextDomain);
@@ -410,11 +408,11 @@ const RoleWorkspace: React.FC<{
       const freshConflict =
         action === 'assign'
           ? freshActiveRoles.includes(effectiveRole)
-            ? `The target already holds an active ${effectiveRole} assignment. Revoke that assignment instead of assigning it again.`
+            ? `The target already holds an active ${plainWords(effectiveRole)} assignment. Revoke that assignment instead of assigning it again.`
             : ''
           : freshActiveRoles.includes(effectiveRole)
             ? ''
-            : `The target holds no active ${effectiveRole} assignment, so there is nothing to revoke.`;
+            : `The target holds no active ${plainWords(effectiveRole)} assignment, so there is nothing to revoke.`;
       if (freshConflict) {
         setError(freshConflict);
         return;
@@ -499,7 +497,7 @@ const RoleWorkspace: React.FC<{
       if (!matches) {
         setUncertainRole(review);
         setError(
-          'Role change outcome is unconfirmed. Check an authorized workforce record and audit trail before retrying.',
+          'We could not confirm the role change. Check the staff list before you try again.',
         );
         return;
       }
@@ -513,7 +511,7 @@ const RoleWorkspace: React.FC<{
       if (request === requestGeneration.current) {
         setUncertainRole(review);
         setError(
-          `Role change outcome is unconfirmed. Check an authorized workforce record or audit trail before retrying. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm the role change. Check the staff list before you try again. ${err?.message || 'Service unavailable.'}`,
         );
       }
     } finally {
@@ -533,7 +531,7 @@ const RoleWorkspace: React.FC<{
       <div className="mn-operational mn-role-workspace role-redesign" style={styles.container}>
         <PageHeader
           breadcrumb={['Staff', 'Staff roles']}
-          eyebrow="Workforce and governance"
+          eyebrow="Staff"
           title="Staff roles"
           description="Approve or refuse new roles and changes to roles."
         />
@@ -556,7 +554,7 @@ const RoleWorkspace: React.FC<{
     <div className="mn-operational mn-role-workspace role-redesign" style={styles.container}>
       <PageHeader
         breadcrumb={['Staff', 'Staff roles']}
-        eyebrow="Workforce and governance"
+        eyebrow="Staff"
         title={title}
         description="Give a person a role, or take one away. A second person approves finance roles."
       />
@@ -565,11 +563,9 @@ const RoleWorkspace: React.FC<{
         <div className="role-redesign__boundary" role="status">
           <strong>Independent role review required</strong>
           <span>
-            The {uncertainRole.action} for {uncertainRole.target}, role {uncertainRole.role}, may
-            have occurred. This screen cannot list current assignments. Independently inspect
-            authorized workforce records, approvals and audit history. A missing record or fresh
-            read cannot exclude a late commit. This local lock is lost on confirmed exit or session
-            change.
+            The {plainWords(uncertainRole.action)} for {uncertainRole.target}, role{' '}
+            {plainWords(uncertainRole.role)}, may have gone through. Check the staff list before you
+            try again.
           </span>
           <button
             type="button"
@@ -593,7 +589,7 @@ const RoleWorkspace: React.FC<{
           <h2>What do you want to do?</h2>
           <p></p>
           {canManageFinanceRoles && canManageOperationalRoles && (
-            <div style={styles.tabHeader} aria-label="Role governance domain">
+            <div style={styles.tabHeader} aria-label="Kind of role">
               <button
                 type="button"
                 disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
@@ -693,7 +689,7 @@ const RoleWorkspace: React.FC<{
 
           {action === 'assign' && !hasMfa && (
             <div style={styles.infoBox} role="note">
-              MFA session assurance is required before submitting a role assignment.
+              Your login cannot give roles.
             </div>
           )}
           {error && (
@@ -710,7 +706,7 @@ const RoleWorkspace: React.FC<{
               {successDetails && (
                 <div className="role-redesign__receipt">
                   Target: <code>{successDetails.target}</code> · Role:{' '}
-                  <code>{successDetails.role}</code>
+                  <code>{plainWords(successDetails.role)}</code>
                 </div>
               )}
             </div>
@@ -885,7 +881,7 @@ const RoleWorkspace: React.FC<{
                       id="role-custom-key"
                       type="text"
                       style={styles.input}
-                      placeholder="e.g. SOC_ANALYST"
+                      placeholder="e.g. Fraud officer"
                       value={customRoleKey}
                       onChange={(event) => setCustomRoleKey(event.target.value.toUpperCase())}
                       disabled={isLoading || Boolean(pendingReview) || Boolean(uncertainRole)}
@@ -986,10 +982,7 @@ const RoleWorkspace: React.FC<{
                           );
                         } catch (requestError) {
                           setError(
-                            describeHttpError(
-                              requestError,
-                              'The approval could not be prepared by the server.',
-                            ),
+                            describeHttpError(requestError, 'The request could not be prepared.'),
                           );
                         } finally {
                           setApprovalBusy(false);

@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import React from 'react';
 import { FeeClocks } from './FeeTerms';
 import { EmptyState } from '../design-system/workflow-states';
@@ -20,9 +21,9 @@ import {
  */
 export const RewardBoundary = () => (
   <p role="note">
-    <strong>Configuration, not money.</strong> A saved rule defines how a reward would be
-    calculated. Applying it does not earn, accrue, credit or pay anything, and no campaign funding
-    or budget exists yet.
+    <strong>This changes a setting. It does not move money.</strong> A saved rule defines how a
+    reward would be calculated. Applying it does not earn, accrue, credit or pay anything, and no
+    campaign funding or budget exists yet.
   </p>
 );
 
@@ -69,11 +70,11 @@ export function RewardTerms({
     // exists but cannot run today, or (the normal case) the product is fine. Never claim a product
     // left the catalogue when it is still listed — an inactive product is still in the catalogue.
     const note = product.legacy
-      ? 'Not in the product catalogue — shown as recorded.'
+      ? 'No longer in the list of services. Shown as it was saved.'
       : productState === 'INACTIVE'
-        ? 'Inactive in the catalogue — a reward rule cannot be submitted for it.'
+        ? 'This service is switched off, so it cannot have a reward.'
         : productState === 'MISSING'
-          ? 'Not in the product catalogue — shown as recorded.'
+          ? 'No longer in the list of services. Shown as it was saved.'
           : productState === 'UNKNOWN' || (productState != null && productState !== 'ACTIVE')
             ? 'Product availability could not be verified.'
             : null;
@@ -160,12 +161,7 @@ export function RewardTerms({
     ]);
   }
   if (rows.length === 0)
-    return (
-      <EmptyState
-        title="No reward terms recorded."
-        description="The reward rule read succeeded and returned no terms to show."
-      />
-    );
+    return <EmptyState title="No reward terms recorded." description="Nothing to show here." />;
   return (
     <dl className="reward-terms" data-testid="reward-terms">
       {rows.map(([label, value]) => (
@@ -195,7 +191,7 @@ export function RewardWindowTerms({ terms: rawTerms }: { terms: Record<string, u
               {Number.isSafeInteger(terms.priority) && Number(terms.priority) >= 0
                 ? String(terms.priority)
                 : typeof terms.priority === 'string' && /^\d+$/.test(terms.priority)
-                  ? terms.priority
+                  ? plainWords(terms.priority)
                   : 'Invalid priority'}
             </dd>
           </div>

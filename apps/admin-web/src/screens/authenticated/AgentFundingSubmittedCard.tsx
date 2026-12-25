@@ -1,3 +1,5 @@
+import { plainWords } from '../../utils/plain-words';
+import { RecordNumber } from '../../components/RecordNumber';
 import './agent-funding-submitted.css';
 import React from 'react';
 import { ErrorState } from '../../design-system/workflow-states';
@@ -70,7 +72,7 @@ export function deriveLadder(request: SubmittedFundingRequest): LadderStep[] {
     {
       key: 'submitted',
       title: 'Submitted',
-      detail: 'You · maker',
+      detail: 'You asked',
       state: 'done',
     },
     {
@@ -87,13 +89,13 @@ export function deriveLadder(request: SubmittedFundingRequest): LadderStep[] {
     },
     {
       key: 'execution',
-      title: 'Awaiting execution',
+      title: 'Waiting for the money to be moved',
       detail: executed
         ? 'Posted by the approving Controller'
         : journalConflict
-          ? 'Execution and journal receipt do not agree — not verified'
+          ? 'The request and the payment record do not agree'
           : executionWindowClosed
-            ? 'Window closed before execution'
+            ? 'It expired first'
             : 'Same Controller, separate step',
       state:
         rejected || expired
@@ -110,10 +112,10 @@ export function deriveLadder(request: SubmittedFundingRequest): LadderStep[] {
       key: 'ledger',
       title: 'Posted to ledger',
       detail: executed
-        ? 'Journal receipt issued'
+        ? 'Payment recorded'
         : journalConflict
-          ? 'Journal receipt could not be verified against the request state'
-          : 'Only execution creates a journal',
+          ? 'The payment record could not be checked'
+          : 'Money moves only at the last step',
       state: executed ? 'done' : 'pending',
     },
   ];
@@ -176,17 +178,17 @@ export function AgentFundingSubmittedCard({
     (request.status === 'EXECUTED' || request.approvalStatus === 'CONSUMED') !==
       isText(request.journalId)
   ) {
-    conflicts.push('Execution and journal receipt do not agree, so posting is not verified.');
+    conflicts.push('The request and the payment record do not agree. Please check.');
   }
   if (rejected && isText(request.journalId)) {
-    conflicts.push('The record is rejected but also carries a journal receipt.');
+    conflicts.push('The record says refused, but also shows a payment. Please check it.');
   }
   const title = rejected
     ? 'Funding request rejected'
     : executed
-      ? 'Funding request executed'
+      ? 'The money has moved'
       : approved
-        ? 'Funding approved — awaiting execution'
+        ? 'Approved, money not moved yet'
         : expired
           ? 'Funding request expired'
           : 'Request submitted — waiting on Finance';
@@ -204,11 +206,11 @@ export function AgentFundingSubmittedCard({
           <h3 className="mn-fsub__title">{title}</h3>
           <p className="mn-fsub__lede">
             {executed
-              ? 'The approved request has been executed and a journal receipt is attached.'
+              ? 'This request is done and the payment is recorded.'
               : rejected
                 ? 'The independent Finance Controller rejected this request. Nothing has moved.'
                 : approved
-                  ? 'Approval is recorded. Nothing has moved until the same Controller executes it as a separate step.'
+                  ? 'Approved. Nothing moves until the same finance controller completes it.'
                   : 'Nothing has moved. The request is stored and is visible only to an independent Finance Controller, in their approval queue.'}
           </p>
         </div>
@@ -226,11 +228,13 @@ export function AgentFundingSubmittedCard({
                 <p className="mn-fsub__summary-meta">
                   Request{' '}
                   <code>
-                    {isText(request.reference)
-                      ? request.reference
-                      : isText(request.id)
-                        ? request.id
-                        : 'not verified'}
+                    {isText(request.reference) ? (
+                      request.reference
+                    ) : isText(request.id) ? (
+                      <RecordNumber value={request.id} />
+                    ) : (
+                      'not verified'
+                    )}
                   </code>
                   {agentReference ? ` · ${agentReference}` : ''}
                 </p>
@@ -238,9 +242,9 @@ export function AgentFundingSubmittedCard({
               <div className="mn-fsub__summary-right">
                 <span className={`mn-fsub__pill mn-fsub__pill--${statusTone(request)}`}>
                   {isText(request.approvalStatus)
-                    ? request.approvalStatus
+                    ? plainWords(request.approvalStatus)
                     : isText(request.status)
-                      ? request.status
+                      ? plainWords(request.status)
                       : 'STATUS NOT VERIFIED'}
                 </span>
                 <p className="mn-fsub__summary-amount">
@@ -282,11 +286,11 @@ export function AgentFundingSubmittedCard({
               <strong>Your job on this request is finished.</strong>
               <span>
                 {executed
-                  ? 'Execution is complete. Read the request for its journal receipt.'
+                  ? 'Done. Open the request to see the payment record.'
                   : rejected
-                    ? 'This request cannot be executed. Prepare a new one if the need remains.'
+                    ? 'This request cannot be completed. Make a new one if you still need it.'
                     : expired
-                      ? 'The approval window closed. This request can be neither approved nor executed — prepare a new one.'
+                      ? 'Too late. It expired. Make a new request.'
                       : 'You may read it at any time, and a rejection reason is shown here. If the approval window closes first, the request expires and you prepare a new one.'}
               </span>
             </div>
@@ -322,7 +326,7 @@ export function AgentFundingSubmittedCard({
               {awaiting || approved
                 ? remainingLabel(request.approvalExpiresAt, now)
                 : isText(request.approvalStatus)
-                  ? request.approvalStatus
+                  ? plainWords(request.approvalStatus)
                   : 'STATUS NOT VERIFIED'}
             </p>
             <p className="mn-fsub__muted">
@@ -364,9 +368,7 @@ export function AgentFundingSubmittedCard({
               </li>
             </ul>
             <p className="mn-fsub__muted mn-fsub__muted--strong">
-              No approval, no execution, no cancellation. The maker cannot decide their own request,
-              and funding requests have no cancel route in this revision — an expired window is the
-              only exit.
+              You cannot decide or cancel your own request. If nobody decides in time, it expires.
             </p>
           </section>
         </aside>

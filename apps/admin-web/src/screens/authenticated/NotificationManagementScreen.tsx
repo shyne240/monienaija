@@ -1,3 +1,5 @@
+import { shortReference } from '../../utils/short-reference';
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import './notification-redesign.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -79,14 +81,12 @@ function RecordedRequester({
   const isCurrent = Boolean(currentPrincipalId && currentPrincipalId === principalId);
   return (
     <span data-testid="recorded-requester" style={{ display: 'block', fontSize: 12 }}>
-      {isCurrent
-        ? 'Recorded actor: current session'
-        : 'Recorded actor: another workforce principal'}
+      {isCurrent ? 'By you' : 'By another member of staff'}
       {principalId && (
         <details data-testid="recorded-requester-diagnostics" style={{ marginTop: 2 }}>
           <summary style={{ cursor: 'pointer' }}>Diagnostics</summary>
           <div style={{ fontSize: 11 }}>
-            Recorded principal identifier: <code>{principalId}</code>
+            Done by: <code>{<RecordNumber value={principalId} />}</code>
           </div>
         </details>
       )}
@@ -574,7 +574,7 @@ const NotificationManagementWorkspace: React.FC<{
     } catch (err: any) {
       if (generation !== outboxReadGeneration.current) return;
       setOutboxReceiptPageData(null);
-      setOutboxReceiptError(err?.message || 'Failed to load notification outbox receipts.');
+      setOutboxReceiptError(err?.message || 'The list of messages could not be loaded.');
     } finally {
       if (generation === outboxReadGeneration.current) setOutboxReceiptLoading(false);
     }
@@ -606,7 +606,7 @@ const NotificationManagementWorkspace: React.FC<{
 
       try {
         if (editableEventTypes.length === 0)
-          throw new Error('No editable events available to check the template registry.');
+          throw new Error('There are no messages here that you can change.');
         const res = await NotificationManagementApi.listTemplates({
           channel,
           includeHistory: true,
@@ -641,7 +641,7 @@ const NotificationManagementWorkspace: React.FC<{
         if (generation !== templateGenerations.current[channel]) return;
         setTemplateErrors((prev) => ({
           ...prev,
-          [channel]: err?.message || `Failed to load ${channel} notification templates`,
+          [channel]: err?.message || `Failed to load ${plainWords(channel)} notification templates`,
         }));
         loadedTemplateChannelsRef.current = {
           ...loadedTemplateChannelsRef.current,
@@ -1153,7 +1153,7 @@ const NotificationManagementWorkspace: React.FC<{
             setTriggerReview({ eventType: editingTriggerEvent.eventType, channel: change.channel });
             failure = {
               kind: 'error',
-              message: `${change.channel} submission could not be confirmed. Check the approval queue before retrying.`,
+              message: `${plainWords(change.channel)} submission could not be confirmed. Check the approval queue before retrying.`,
             };
             break;
           }
@@ -1187,12 +1187,12 @@ const NotificationManagementWorkspace: React.FC<{
             setTriggerReview({ eventType: editingTriggerEvent.eventType, channel: change.channel });
           const message =
             status === 409
-              ? `Version conflict for ${change.channel}: the configuration changed since this drawer was opened. Close it, refresh the registry, and review the latest state before retrying.`
+              ? `${plainWords(change.channel)} was changed by someone else while you had it open. Close it, press Refresh and look again.`
               : status === 403
-                ? `Access denied (403) for ${change.channel}: ${detail || 'Not authorized to propose this change.'}`
+                ? `Access denied (403) for ${plainWords(change.channel)}: ${detail || 'Not authorized to propose this change.'}`
                 : status === 400 || status === 422
-                  ? `${change.channel} proposal was rejected: ${detail || 'Invalid request.'}`
-                  : `${change.channel} submission could not be confirmed${detail ? `: ${detail}` : '.'} Check the approval queue before retrying.`;
+                  ? `${plainWords(change.channel)} proposal was rejected: ${detail || 'Invalid request.'}`
+                  : `${plainWords(change.channel)} submission could not be confirmed${detail ? `: ${detail}` : '.'} Check the approval queue before retrying.`;
           failure = { kind: 'error', message };
           break;
         }
@@ -1200,17 +1200,17 @@ const NotificationManagementWorkspace: React.FC<{
 
       const receipts =
         created.length > 0
-          ? `Created ${created.length} separate proposal${created.length === 1 ? '' : 's'} for maker-checker approval: ${created.map((item) => `${item.channel}=${item.approvalId}`).join(', ')}. `
+          ? `Sent ${created.length} change${created.length === 1 ? '' : 's'} for approval: ${created.map((item) => `${item.channel}=${item.approvalId}`).join(', ')}.`
           : '';
       if (failure) {
         setTriggerFeedback({
           kind: failure.kind,
-          message: `${receipts}${failure.message} Remaining targets were not attempted. Proposals are not effective until approved and executed.`,
+          message: `${receipts}${failure.message} The rest were not sent. Nothing changes until it is approved and put into use.`,
         });
       } else {
         setTriggerFeedback({
           kind: 'success',
-          message: `${receipts}The effective configuration remains the registry state until each proposal is approved and executed.`,
+          message: `${receipts}Nothing changes until each one is approved and put into use.`,
         });
         setTriggerReason('');
       }
@@ -1246,8 +1246,7 @@ const NotificationManagementWorkspace: React.FC<{
     if (record.requestedBy === currentPrincipalId) {
       setCheckerFeedback({
         kind: 'error',
-        message:
-          'Self-approval prohibited: Maker and Checker must be distinct workforce principals.',
+        message: 'You cannot approve your own request.',
       });
       return;
     }
@@ -1281,7 +1280,9 @@ const NotificationManagementWorkspace: React.FC<{
         if (status === 'APPROVED') markCheckerUncertain();
         setCheckerFeedback({
           kind: status === 'APPROVED' ? 'error' : 'success',
-          message: res.data.message ?? `Change request ${targetApprovalId}: ${status}.`,
+          message:
+            res.data.message ??
+            `Change request ${shortReference(targetApprovalId)}: ${plainWords(status)}.`,
         });
         const updateReceipt = (
           item: NotificationChangeRequestRecord,
@@ -1296,7 +1297,7 @@ const NotificationManagementWorkspace: React.FC<{
       markCheckerUncertain();
       setCheckerFeedback({
         kind: 'error',
-        message: err?.message || `Failed to ${decision} notification change request.`,
+        message: err?.message || `Failed to ${plainWords(decision)} notification change request.`,
       });
     } finally {
       checkerBusyRef.current = false;
@@ -1319,15 +1320,14 @@ const NotificationManagementWorkspace: React.FC<{
     if (!isUuidString(approvalId)) {
       setCheckerFeedback({
         kind: 'error',
-        message: 'Enter a valid Workforce Approval ID (UUID) before executing an approved change.',
+        message: 'Choose an approved change first.',
       });
       return;
     }
     if (requestedBy && requestedBy === currentPrincipalId) {
       setCheckerFeedback({
         kind: 'error',
-        message:
-          'Self-execution prohibited: Maker and Checker must be distinct workforce principals.',
+        message: 'The person who asked cannot put it into use.',
       });
       return;
     }
@@ -1360,9 +1360,7 @@ const NotificationManagementWorkspace: React.FC<{
       } else {
         setCheckerFeedback({
           kind: 'success',
-          message:
-            res.data.message ??
-            `Approved notification change ${approvalId.trim()} executed (${res.data.status}).`,
+          message: res.data.message ?? `The change to ${approvalId.trim()} is now in use.`,
         });
         setCheckerApprovalId('');
         await fetchAllReadSurfaces();
@@ -1371,7 +1369,7 @@ const NotificationManagementWorkspace: React.FC<{
       markCheckerUncertain();
       setCheckerFeedback({
         kind: 'error',
-        message: err?.message || 'Failed to execute approved notification change proposal.',
+        message: err?.message || 'The approved change could not be put into use.',
       });
     } finally {
       checkerBusyRef.current = false;
@@ -1391,7 +1389,7 @@ const NotificationManagementWorkspace: React.FC<{
     if (!isUuidString(checkerApprovalId)) {
       setCheckerFeedback({
         kind: 'error',
-        message: 'Enter a valid Workforce Approval ID (UUID) to submit a checker decision.',
+        message: 'Choose a request first.',
       });
       return;
     }
@@ -1416,9 +1414,7 @@ const NotificationManagementWorkspace: React.FC<{
       setCheckerFeedback({
         kind: 'success',
         message:
-          decision === 'approve'
-            ? `Workforce approval ${trimmedApprovalId} signed and approved. If this is a notification proposal, execute it from the queue or via Execute Approved Proposal below to apply the change.`
-            : `Workforce approval ${trimmedApprovalId} rejected.`,
+          decision === 'approve' ? `Approved. Now press “Put into use” to apply it.` : `Refused.`,
       });
       if (decision === 'reject') {
         setCheckerApprovalId('');
@@ -1429,7 +1425,7 @@ const NotificationManagementWorkspace: React.FC<{
       markCheckerUncertain();
       setCheckerFeedback({
         kind: 'error',
-        message: err?.message || `Failed to ${decision} workforce approval.`,
+        message: err?.message || `That could not be done: ${plainWords(decision)}.`,
       });
     } finally {
       checkerBusyRef.current = false;
@@ -1442,7 +1438,7 @@ const NotificationManagementWorkspace: React.FC<{
     e.preventDefault();
     setDeliveryFilterError('');
     if (filterRecipientId.trim() && !isUuidString(filterRecipientId)) {
-      setDeliveryFilterError('Recipient ID filter must be a valid UUID.');
+      setDeliveryFilterError('Choose a person from the list.');
       return;
     }
     if (filterEventType.trim().length > 180) {
@@ -1502,11 +1498,11 @@ const NotificationManagementWorkspace: React.FC<{
     } catch (err: any) {
       if (err?.status === 429) {
         setTestError(
-          `Rate limit exceeded (429): ${err.message || 'Controlled test-send quota reached for this workforce principal. Wait before retrying.'}`,
+          `Rate limit exceeded (429): ${err.message || 'You have sent the most test messages allowed for now. Wait a while.'}`,
         );
       } else if (err?.status === 403) {
         setTestError(
-          `Access denied (403): ${err.message || 'Workforce principal lacks dual-control permission for test-send.'}`,
+          `Access denied (403): ${err.message || 'Your role cannot send test messages.'}`,
         );
       } else {
         // Structured classification: refusal only when the backend code proves no dispatch.
@@ -1514,7 +1510,7 @@ const NotificationManagementWorkspace: React.FC<{
         if (cls.kind === 'REFUSED_BEFORE_DISPATCH') {
           uncertain = false;
           setTestError(
-            `Test-send refused before dispatch; nothing was sent (${cls.code}). ${err?.message || ''}`.trim(),
+            `Test-send refused before dispatch; nothing was sent (${plainWords(cls.code)}). ${err?.message || ''}`.trim(),
           );
         } else {
           uncertain = true;
@@ -1539,12 +1535,12 @@ const NotificationManagementWorkspace: React.FC<{
         data-testid="notification-module-access-denied"
       >
         <div style={styles.deniedBox}>
-          <strong>Access Denied — Notification Management Scope Required</strong>
+          <strong>Your role does not include Messages</strong>
           <p style={{ margin: '6px 0 0 0', fontSize: 13 }}>
             This console requires at least one notification authorization function (such as{' '}
-            <code>notification.view_deliveries</code>, <code>notification.view_events</code>,{' '}
-            <code>notification.manage_templates</code>,{' '}
-            <code>notification.manage_configuration</code>, or <code>notification.test_send</code>).
+            <code>See message delivery</code>, <code>See when messages are sent</code>,{' '}
+            <code>“Change message wording” on your role</code>,{' '}
+            <code>Change when messages are sent</code>, or <code>Send a test message</code>).
           </p>
         </div>
       </div>
@@ -1685,10 +1681,8 @@ const NotificationManagementWorkspace: React.FC<{
       )}
       {probeReview && (
         <div role="alert" data-testid="notification-probe-review-lock">
-          {probeReview} test-send outcome is unconfirmed. Independently review authorized test-send
-          quota and audit records and provider records before another probe. Test sends do not
-          create delivery rows; absent records or a fresh read cannot prove non-delivery or exclude
-          a late outcome. This local safeguard is lost on exit or session change.{' '}
+          {probeReview} We could not confirm the test message. Check with the SMS or email company
+          before you send another.{' '}
           <button
             type="button"
             disabled={probeBusy}
@@ -1773,38 +1767,28 @@ const NotificationManagementWorkspace: React.FC<{
         >
           {(visitedProvider || activeTab === 'providerConfig') && (
             <div style={styles.sectionStack} data-testid="notif-panel-providerConfig">
-              <aside
-                aria-label="Configuration stages"
-                data-testid="provider-stage-card"
-                style={styles.card}
-              >
-                <h3 style={styles.cardTitle}>Configuration stages</h3>
+              <aside aria-label="Steps" data-testid="provider-stage-card" style={styles.card}>
+                <h3 style={styles.cardTitle}>Steps</h3>
                 <ol style={styles.cardDesc}>
                   <li>
-                    <strong>Propose:</strong> a maker records a configuration proposal. Nothing is
-                    applied yet.
+                    <strong>Propose:</strong> you ask for the change. Nothing happens yet.
                   </li>
                   <li>
-                    <strong>Approve:</strong> an independent checker decides. Approval does not
-                    activate the provider.
+                    <strong>Approve:</strong> someone else approves it.
                   </li>
                   <li>
-                    <strong>Activate:</strong> a separate execute step applies the approved
-                    configuration.
+                    <strong>Activate:</strong> it is put into use.
                   </li>
                   <li>
-                    <strong>Verify:</strong> confirm the server-returned state below.
+                    <strong>Verify:</strong> check the result below.
                   </li>
                 </ol>
                 <div data-testid="provider-saved-result-contract">
                   <h4 style={styles.cardTitle}>Saved result</h4>
-                  <p style={styles.cardDesc}>
-                    The state shown is the server-returned state. Activation is not delivery proof,
-                    and activation sends no message.
-                  </p>
+                  <p style={styles.cardDesc}>Putting it into use does not send any message.</p>
                   <p style={styles.cardDesc} data-testid="provider-credential-handling">
-                    Credential handling: the key value is write-only and is not returned after save.
-                    The status shows only whether a credential is configured and a key fingerprint.
+                    For safety, the key is never shown again after you save it. You will only see
+                    whether there is one.
                   </p>
                 </div>
               </aside>
@@ -1864,7 +1848,7 @@ const NotificationManagementWorkspace: React.FC<{
                                 ? 'Having problems'
                                 : providerStatus.sms.operationalStatus === 'MISCONFIGURED'
                                   ? 'Not set up correctly'
-                                  : providerStatus.sms.operationalStatus}
+                                  : plainWords(providerStatus.sms.operationalStatus)}
                       </h3>
                       <small style={{ color: '#52655f' }}>
                         {providerStatus?.sms.provider === 'CONSOLE'
@@ -1878,7 +1862,7 @@ const NotificationManagementWorkspace: React.FC<{
                       </p>
                       <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>
                         {emailChannelBlocked
-                          ? 'Not configured'
+                          ? 'Not set up'
                           : !providerStatus
                             ? !permissions.canViewProviderStatus
                               ? 'Hidden for your role'
@@ -1886,7 +1870,7 @@ const NotificationManagementWorkspace: React.FC<{
                                 ? 'Checking…'
                                 : 'Status unavailable'
                             : providerStatus.email.operationalStatus === 'NOT_CONFIGURED'
-                              ? 'Not configured'
+                              ? 'Not set up'
                               : providerStatus.email.operationalStatus === 'READY'
                                 ? 'Ready'
                                 : providerStatus.email.operationalStatus === 'DEGRADED'
@@ -1998,16 +1982,14 @@ const NotificationManagementWorkspace: React.FC<{
                 >
                   <summary>For the technical team</summary>
                   <p role="note">
-                    <strong>Governed operations.</strong> Changes require their existing
-                    authorization and approval steps. Reference data, provider configuration and
-                    delivery outcomes are distinct; opening this workspace does not start workers or
-                    send tests.
+                    <strong>Changes need approval.</strong> Opening this page does not send
+                    anything.
                   </p>
                   <div className="notification-redesign__section-heading">
                     <h2>Channel and service signals</h2>
                     <span>
-                      Read each source independently. A configured provider or enabled trigger does
-                      not guarantee a delivery.
+                      A message can be switched on and still fail to arrive. Look at Message
+                      delivery to be sure.
                     </span>
                   </div>
                   <nav
@@ -2016,7 +1998,7 @@ const NotificationManagementWorkspace: React.FC<{
                   >
                     {(
                       [
-                        ['events', 'Explore event catalogue', 'Review saved trigger gates'],
+                        ['events', 'See all messages', 'Review saved trigger gates'],
                         ['providers', 'Review provider status', 'Inspect reported channel posture'],
                         ['deliveries', 'Inspect deliveries', 'Review loaded delivery records'],
                       ] as const
@@ -2057,9 +2039,9 @@ const NotificationManagementWorkspace: React.FC<{
                             ? providerStatus.sms.operationalStatus === 'READY'
                               ? 'AVAILABLE (COARSE)'
                               : 'UNAVAILABLE (COARSE)'
-                            : (providerStatus?.sms?.operationalStatus ??
+                            : (plainWords(providerStatus?.sms?.operationalStatus) ??
                               (!permissions.canViewProviderStatus
-                                ? 'SCOPE RESTRICTED'
+                                ? 'NOT FOR YOUR ROLE'
                                 : loadingInitial
                                   ? 'LOADING…'
                                   : 'STATUS UNAVAILABLE'))}
@@ -2075,15 +2057,14 @@ const NotificationManagementWorkspace: React.FC<{
                           <strong>Ordinary events with SMS gate enabled:</strong>{' '}
                           {eventsSource === 'LIVE'
                             ? `${eventStats.smsEnabledCount} / ${eventStats.smsKnownCount} with known state`
-                            : 'Registry unavailable'}
+                            : 'Could not be loaded'}
                         </div>
                         <div>
-                          <strong>Security events in catalogue:</strong> {eventStats.security}{' '}
-                          (direct-send flows are managed separately)
+                          <strong>Security messages:</strong> {eventStats.security} (direct-send
+                          flows are managed separately)
                         </div>
                         <div>
-                          <strong>Agent SMS Note:</strong> Agent leg skipped until authoritative
-                          Agent phone model (D-N6)
+                          <strong>Agent SMS Note:</strong> Agents do not get this message yet
                         </div>
                       </div>
                     </section>
@@ -2103,7 +2084,7 @@ const NotificationManagementWorkspace: React.FC<{
                             style={styles.mutedBadge}
                             data-testid="overview-email-restricted-badge"
                           >
-                            SCOPE RESTRICTED
+                            NOT FOR YOUR ROLE
                           </span>
                         ) : loadingInitial && !providerStatus ? (
                           <span
@@ -2131,7 +2112,7 @@ const NotificationManagementWorkspace: React.FC<{
                             style={styles.mutedBadge}
                             data-testid="overview-email-disabled-badge"
                           >
-                            NOT CONFIGURED (DARK)
+                            NOT SET UP
                           </span>
                         ) : (
                           <span
@@ -2150,35 +2131,35 @@ const NotificationManagementWorkspace: React.FC<{
                       </div>
                       <p style={styles.cardDesc}>
                         Transactional Email with subject + body templates and verified{' '}
-                        <code>customer_contact_methods</code> EMAIL resolution.
+                        <code>the customer’s phone or email</code> EMAIL resolution.
                       </p>
                       <div style={styles.kvList}>
                         <div>
                           <strong>Ordinary events with Email gate enabled:</strong>{' '}
                           {eventsSource === 'LIVE'
                             ? `${eventStats.emailEnabledCount} / ${eventStats.emailKnownCount} with known state`
-                            : 'Registry unavailable'}
+                            : 'Could not be loaded'}
                         </div>
                         <div>
                           <strong>Customer Preference Column:</strong>{' '}
-                          <code>notification_email_enabled</code>
+                          <code>email switched on</code>
                         </div>
                         <div>
-                          <strong>Runtime Status:</strong>{' '}
+                          <strong>Status:</strong>{' '}
                           {emailChannelBlocked
                             ? providerBlockedMsg
                               ? 'Provider status unavailable; channel support not established'
                               : 'EMAIL is not reported in the API channel list; database schema is not verified here'
                             : !permissions.canViewProviderStatus
-                              ? 'Requires notification.provider.view or notification.view_deliveries'
+                              ? 'Your role cannot see this'
                               : !providerStatus
                                 ? loadingInitial
                                   ? 'Loading provider readiness…'
                                   : 'Provider status not loaded (unavailable)'
                                 : providerStatus.projectionScope === 'MINIMAL'
                                   ? providerStatus.email.operationalStatus === 'READY'
-                                    ? 'Available (coarse projection)'
-                                    : 'Unavailable (coarse projection; cause not reported)'
+                                    ? 'Working'
+                                    : 'Not working'
                                   : providerStatus.email.operationalStatus === 'NOT_CONFIGURED' ||
                                       String(providerStatus.email.provider).toUpperCase() === 'NONE'
                                     ? `Confirmed disabled / dark (${providerStatus.email.provider || 'NONE'})`
@@ -2187,26 +2168,26 @@ const NotificationManagementWorkspace: React.FC<{
                       </div>
                     </section>
 
-                    <section style={styles.card} aria-label="Event catalogue and outbox health">
+                    <section style={styles.card} aria-label="Messages at a glance">
                       <div style={styles.cardTitleRow}>
                         <h3 style={styles.cardTitle}>Event & Outbox Health</h3>
                         <span
                           style={eventsSource === 'LIVE' ? styles.liveBadge : styles.mutedBadge}
                         >
                           {!permissions.canViewCatalogue
-                            ? 'SCOPE RESTRICTED'
+                            ? 'NOT FOR YOUR ROLE'
                             : eventsSource === 'LOADING'
-                              ? 'CHECKING REGISTRY'
+                              ? 'CHECKING'
                               : eventsSource === 'LIVE'
-                                ? 'DB REGISTRY READ'
+                                ? 'LOADED'
                                 : 'STATIC REFERENCE'}
                         </span>
                       </div>
                       <div style={styles.kvList}>
                         <div>
-                          <strong>Catalogue Events:</strong>{' '}
+                          <strong>Messages:</strong>{' '}
                           {permissions.canViewCatalogue && eventsSource === 'LOADING' ? (
-                            'Checking registry…'
+                            'Checking…'
                           ) : (
                             <>
                               {eventStats.total} ({eventStats.security} Security ·{' '}
@@ -2219,25 +2200,23 @@ const NotificationManagementWorkspace: React.FC<{
                           <strong>Eligible Editable Triggers:</strong>{' '}
                           {eventsSource === 'LIVE'
                             ? `${eventStats.eligibleToggle} events`
-                            : 'Registry unavailable'}
+                            : 'Could not be loaded'}
                         </div>
                         <div>
                           <strong>Outbox Worker Posture:</strong>{' '}
                           {providerStatus ? (
                             providerStatus.projectionScope === 'MINIMAL' ||
                             providerStatus.worker.redacted ? (
-                              <span data-testid="overview-worker-redacted-badge">
-                                REDACTED (MINIMAL PROJECTION)
-                              </span>
+                              <span data-testid="overview-worker-redacted-badge">HIDDEN</span>
                             ) : providerStatus.worker.enabled ? (
                               'ENABLED (reported; running activity is not confirmed)'
                             ) : (
-                              'DISABLED (reported configuration)'
+                              'OFF'
                             )
                           ) : permissions.canViewProviderStatus ? (
                             'Unloaded'
                           ) : (
-                            'Requires provider status scope'
+                            'Your role cannot see this'
                           )}
                         </div>
                         <div>
@@ -2248,7 +2227,7 @@ const NotificationManagementWorkspace: React.FC<{
                               ? `Unavailable; ${outboxRows.filter((r) => r.status === 'PENDING' || r.status === 'FAILED').length} pending or failed in loaded outbox sample (up to 25)`
                               : permissions.canViewDiagnostics || permissions.canViewOutbox
                                 ? 'Unavailable'
-                                : 'Requires diagnostics.view / outbox.view'}
+                                : 'Your role cannot see this'}
                         </div>
                         <div>
                           <strong>Total Recorded Deliveries:</strong>{' '}
@@ -2261,7 +2240,7 @@ const NotificationManagementWorkspace: React.FC<{
                               : deliveryLoading
                                 ? 'Loading…'
                                 : 'Unavailable'
-                            : 'Requires notification.view_deliveries'}
+                            : 'Your role cannot see this'}
                         </div>
                       </div>
                     </section>
@@ -2270,15 +2249,11 @@ const NotificationManagementWorkspace: React.FC<{
                   {/* Backend Coordination & Readiness Matrix (F-13 reconciled contracts) */}
                   <section
                     style={styles.card}
-                    aria-label="Backend integration readiness matrix"
+                    aria-label="What is connected"
                     data-testid="backend-readiness-matrix"
                   >
-                    <h3 style={styles.cardTitle}>Backend API Contract Reference</h3>
-                    <p style={styles.cardDesc}>
-                      Contract reference, not a live health check for every endpoint.
-                      Policy-deferred capabilities (manual delivery retry and single-step template
-                      activation without proposal) remain explicitly disabled.
-                    </p>
+                    <h3 style={styles.cardTitle}>What is connected</h3>
+                    <p style={styles.cardDesc}>For information only.</p>
                     <div
                       style={{ overflowX: 'auto' }}
                       role="region"
@@ -2289,57 +2264,42 @@ const NotificationManagementWorkspace: React.FC<{
                         <thead>
                           <tr>
                             <th style={styles.th}>Capability / Surface</th>
-                            <th style={styles.th}>Current Backend Contract</th>
-                            <th style={styles.th}>Governance / Scope</th>
+                            <th style={styles.th}>Details</th>
+                            <th style={styles.th}>Who</th>
                             <th style={styles.th}>Evidence</th>
                           </tr>
                         </thead>
                         <tbody>
                           <tr>
-                            <td style={styles.td}>
-                              Delivery Diagnostics & Outbox Materialization Receipts
-                            </td>
+                            <td style={styles.td}>Delivery checks</td>
                             <td style={styles.td}>
                               <code>GET /internal/notifications/deliveries</code> ·{' '}
-                              <code>GET /internal/notifications/outbox-receipts</code>
                             </td>
                             <td style={styles.td}>
-                              <code>notification.view_deliveries</code>
+                              <code>See message delivery</code>
                             </td>
                             <td style={styles.td}>
                               <span style={styles.mutedBadge}>CONTRACT LISTED</span>
                             </td>
                           </tr>
                           <tr>
-                            <td style={styles.td}>
-                              Shared Outbox, Diagnostics & Safe Runtime Config
-                            </td>
+                            <td style={styles.td}>Waiting messages and settings</td>
                             <td style={styles.td}>
                               <code>GET /internal/outbox</code> ·{' '}
                               <code>GET /internal/diagnostics</code> ·{' '}
-                              <code>GET /internal/configuration</code>
                             </td>
-                            <td style={styles.td}>
-                              <code>outbox.view</code> · <code>diagnostics.view</code>
-                            </td>
+                            <td style={styles.td}>· </td>
                             <td style={styles.td}>
                               <span style={styles.mutedBadge}>CONTRACT LISTED</span>
                             </td>
                           </tr>
                           <tr>
+                            <td style={styles.td}>Approving a change and putting it into use</td>
                             <td style={styles.td}>
-                              Two-Step Maker-Checker Approval & Proposal Execution
+                              <code>GET /internal/notifications/changes</code> · ·{' '}
                             </td>
                             <td style={styles.td}>
-                              <code>GET /internal/notifications/changes</code> ·{' '}
-                              <code>
-                                POST /internal/a2/workforce/approvals/:approvalId/approve|reject
-                              </code>{' '}
-                              ·{' '}
-                              <code>POST /internal/notifications/changes/:approvalId/execute</code>
-                            </td>
-                            <td style={styles.td}>
-                              <code>privileged:approve</code> (MFA, Maker ≠ Checker)
+                              <code>privileged:approve</code> (two different people)
                             </td>
                             <td style={styles.td}>
                               {changeRequestsBlockedMsg ? (
@@ -2358,16 +2318,13 @@ const NotificationManagementWorkspace: React.FC<{
                             </td>
                           </tr>
                           <tr>
-                            <td style={styles.td}>
-                              DB Event Catalogue & Eligible Trigger Proposals
-                            </td>
+                            <td style={styles.td}>When messages are sent</td>
                             <td style={styles.td}>
                               <code>GET /internal/notifications/events</code> ·{' '}
                               <code>POST /internal/notifications/changes</code>
                             </td>
                             <td style={styles.td}>
-                              <code>SUPER_ADMIN</code> · <code>notification.view_deliveries</code> ·
-                              MFA
+                              <code>the owner</code> · <code>See message delivery</code>
                             </td>
                             <td style={styles.td}>
                               {eventsBlockedMsg ? (
@@ -2377,24 +2334,22 @@ const NotificationManagementWorkspace: React.FC<{
                               ) : eventsSource === 'LOADING' ? (
                                 <span style={styles.mutedBadge}>CHECKING</span>
                               ) : eventsSource === 'LIVE' ? (
-                                <span style={styles.mutedBadge}>REGISTRY READ</span>
+                                <span style={styles.mutedBadge}>LOADED</span>
                               ) : (
                                 <span style={styles.mutedBadge}>REFERENCE ONLY</span>
                               )}
                             </td>
                           </tr>
                           <tr>
-                            <td style={styles.td}>
-                              Editable SMS & Email Template Registry & Fixed-Sample Preview
-                            </td>
+                            <td style={styles.td}>SMS and email wording, with a sample</td>
                             <td style={styles.td}>
                               <code>GET /internal/notifications/templates</code> ·{' '}
                               <code>POST /internal/notifications/changes</code> ·{' '}
                               <code>POST /internal/notifications/templates/preview</code>
                             </td>
                             <td style={styles.td}>
-                              <code>notification.view_events</code> ·{' '}
-                              <code>notification.manage_templates</code>
+                              <code>See when messages are sent</code> ·{' '}
+                              <code>“Change message wording” on your role</code>
                             </td>
                             <td style={styles.td}>
                               {templateBlocked.SMS || templateBlocked.EMAIL ? (
@@ -2402,25 +2357,20 @@ const NotificationManagementWorkspace: React.FC<{
                               ) : templateErrors.SMS || templateErrors.EMAIL ? (
                                 <span style={styles.blockedBadge}>UNAVAILABLE</span>
                               ) : loadedTemplateChannels.SMS && loadedTemplateChannels.EMAIL ? (
-                                <span style={styles.mutedBadge}>REGISTRY READ</span>
+                                <span style={styles.mutedBadge}>LOADED</span>
                               ) : (
                                 <span>NOT FULLY CHECKED</span>
                               )}
                             </td>
                           </tr>
                           <tr>
-                            <td style={styles.td}>
-                              Non-Secret Provider Status & Governed Provider Configs
-                            </td>
+                            <td style={styles.td}>SMS and email companies</td>
                             <td style={styles.td}>
                               <code>GET /internal/notifications/provider-status</code> ·{' '}
                               <code>GET /internal/notifications/provider-config</code> ·{' '}
                               <code>POST /internal/notifications/provider-config/proposals</code>
                             </td>
-                            <td style={styles.td}>
-                              <code>notification.provider.view</code> ·{' '}
-                              <code>notification.provider.configure</code>
-                            </td>
+                            <td style={styles.td}>· </td>
                             <td style={styles.td}>
                               {providerBlockedMsg ? (
                                 <span style={styles.blockedBadge}>BLOCKED</span>
@@ -2440,7 +2390,7 @@ const NotificationManagementWorkspace: React.FC<{
                               <code>channel</code> + <code>destination</code>)
                             </td>
                             <td style={styles.td}>
-                              <code>notification.test_send</code> (workforce, no customer access)
+                              <code>Send a test message</code> (staff only)
                             </td>
                             <td style={styles.td}>
                               <span style={styles.mutedBadge}>CONTRACT LISTED</span>
@@ -2472,8 +2422,8 @@ const NotificationManagementWorkspace: React.FC<{
                     data-testid="events-catalogue-blocked-banner"
                   >
                     <span style={styles.blockedBadge}>BLOCKED</span>{' '}
-                    <strong>Event Configuration Persistence Pending ARENA 1 Integration:</strong>{' '}
-                    {eventsBlockedMsg} Displaying read-only code-derived catalogue reference.
+                    <strong>Not available yet:</strong> {eventsBlockedMsg} These are the standard
+                    settings.
                   </div>
                 )}
 
@@ -2483,8 +2433,8 @@ const NotificationManagementWorkspace: React.FC<{
                     role="status"
                     data-testid="catalogue-offline-reference-banner"
                   >
-                    <strong>Static V1 Defaults Reference:</strong> Live event registry data was not
-                    returned; displaying static read-only defaults aligned with{' '}
+                    <strong>Static V1 Defaults Reference:</strong> The live settings could not be
+                    loaded. These are the standard settings, matching{' '}
                     <code>NOTIFICATION_DEFAULTS_V1</code>.
                   </div>
                 )}
@@ -2492,9 +2442,8 @@ const NotificationManagementWorkspace: React.FC<{
                 {!canProposeTriggerChange && (
                   <div data-testid="events-readonly-scope-notice">
                     <Alert tone="info">
-                      Read-only catalogue view. Proposals require a non-read-only SUPER_ADMIN
-                      workforce session with notification.view_deliveries and MFA; the server makes
-                      the final authorization decision. SECURITY events remain locked.
+                      You can look here, but only the owner can ask for a change. Security messages
+                      cannot be changed.
                     </Alert>
                   </div>
                 )}
@@ -2502,7 +2451,7 @@ const NotificationManagementWorkspace: React.FC<{
                 {/* Filter Bar */}
                 <section
                   className="notification-redesign__event-filters"
-                  aria-label="Event catalogue filters"
+                  aria-label="Filter messages"
                 >
                   <div className="notification-redesign__event-filter-heading">
                     <div>
@@ -2576,18 +2525,16 @@ const NotificationManagementWorkspace: React.FC<{
 
                 {triggerReview && (
                   <div role="alert" data-testid="trigger-review-lock">
-                    Proposal outcome for {triggerReview.eventType} / {triggerReview.channel}{' '}
-                    requires independent review. Review the current event configuration, proposal
-                    queue and audit records before acknowledging; a fresh read or absent proposal
-                    cannot exclude a late commit. This local safeguard is lost on exit or session
-                    change.{' '}
+                    Proposal outcome for {plainWords(triggerReview.eventType)} /{' '}
+                    {plainWords(triggerReview.channel)} needs checking. Look at what is waiting in
+                    Approvals before you try again.{' '}
                     <button
                       type="button"
                       disabled={isSavingTrigger}
                       onClick={() => {
                         if (
                           window.confirm(
-                            'Have you independently reviewed event configuration, proposals and audit records, including a possible late commit? This discards the open trigger draft.',
+                            'Have you checked what is waiting in Approvals? This clears what you typed.',
                           )
                         ) {
                           setEditingTriggerEvent(null);
@@ -2607,7 +2554,7 @@ const NotificationManagementWorkspace: React.FC<{
                     tabIndex={-1}
                     className="notification-redesign__trigger-drawer"
                     style={styles.drawerCard}
-                    aria-label="Configure event triggers"
+                    aria-label="Change when it is sent"
                     data-testid="event-trigger-config-panel"
                   >
                     <div style={styles.cardTitleRow}>
@@ -2658,8 +2605,8 @@ const NotificationManagementWorkspace: React.FC<{
 
                     {(loadingInitial || eventsSource !== 'LIVE') && (
                       <p role="status">
-                        The registry is not currently available. Your draft remains open, but
-                        submission is paused until a live read returns.
+                        The settings could not be loaded. What you typed is kept. Try again when
+                        they load.
                       </p>
                     )}
                     <form onSubmit={(event) => void handleSubmitTriggerConfig(event)} noValidate>
@@ -2798,7 +2745,7 @@ const NotificationManagementWorkspace: React.FC<{
                 <section
                   className="notification-redesign__event-results"
                   style={styles.card}
-                  aria-label="Event catalogue results"
+                  aria-label="Messages"
                 >
                   <h3>Messages</h3>
                   {filteredEvents.length === 0 && (
@@ -2807,7 +2754,7 @@ const NotificationManagementWorkspace: React.FC<{
                   <div
                     style={{ overflowX: 'auto' }}
                     role="region"
-                    aria-label="Event catalogue table"
+                    aria-label="Messages"
                     tabIndex={0}
                   >
                     <table
@@ -2901,7 +2848,7 @@ const NotificationManagementWorkspace: React.FC<{
                                   <Button
                                     size="sm"
                                     disabled={loadingInitial || eventsSource === 'LOADING'}
-                                    aria-label={`Inspect event ${row.eventType}`}
+                                    aria-label={`Inspect event ${plainWords(row.eventType)}`}
                                     onClick={() => setInspectedEvent(row)}
                                   >
                                     Details
@@ -2914,12 +2861,12 @@ const NotificationManagementWorkspace: React.FC<{
                                       isLocked
                                         ? (row.lockReason ?? 'Trigger is locked by policy')
                                         : !canProposeTriggerChange
-                                          ? 'Requires SUPER_ADMIN, notification.view_deliveries and MFA'
+                                          ? 'Only the owner can change this'
                                           : eventsSource !== 'LIVE' || !hasEditableTarget
-                                            ? 'Live, unlocked versioned configuration is required'
+                                            ? 'This cannot be changed right now'
                                             : undefined
                                     }
-                                    aria-label={`${isLocked ? 'Locked' : 'Configure Triggers'} for ${row.eventType}`}
+                                    aria-label={`${isLocked ? 'Locked' : 'Change'} for ${row.eventType}`}
                                     onClick={(event) => {
                                       triggerOriginRef.current = event.currentTarget;
                                       openTriggerConfigDrawer(row);
@@ -2932,7 +2879,7 @@ const NotificationManagementWorkspace: React.FC<{
                                       <button
                                         type="button"
                                         style={styles.secondarySmallBtn}
-                                        aria-label={`SMS Template for ${row.eventType}`}
+                                        aria-label={`SMS Template for ${plainWords(row.eventType)}`}
                                         onClick={() => {
                                           setTemplateJump({
                                             channel: 'SMS',
@@ -2947,7 +2894,7 @@ const NotificationManagementWorkspace: React.FC<{
                                       <button
                                         type="button"
                                         style={styles.secondarySmallBtn}
-                                        aria-label={`Email Template for ${row.eventType}`}
+                                        aria-label={`Email Template for ${plainWords(row.eventType)}`}
                                         onClick={() => {
                                           setTemplateJump({
                                             channel: 'EMAIL',
@@ -2999,7 +2946,7 @@ const NotificationManagementWorkspace: React.FC<{
                 </section>
                 {inspectedEvent && (
                   <WorkspaceDrawer
-                    label="Event catalogue inspection"
+                    label="Message details"
                     className="notification-redesign__event-drawer"
                     onDismiss={() => setInspectedEvent(null)}
                   >
@@ -3013,8 +2960,8 @@ const NotificationManagementWorkspace: React.FC<{
                       <p>{inspectedEvent.description}</p>
                       <p>
                         {eventsSource === 'LIVE'
-                          ? 'Last loaded registry state. Effective configuration is not a delivery guarantee.'
-                          : 'Code-derived reference only; live configuration is unavailable.'}
+                          ? 'How it is set now.'
+                          : 'The standard setting. The live one could not be loaded.'}
                       </p>
                       <dl>
                         <div>
@@ -3026,8 +2973,8 @@ const NotificationManagementWorkspace: React.FC<{
                           <dd>{inspectedEvent.recipientTarget}</dd>
                         </div>
                         <div>
-                          <dt>Runtime wiring</dt>
-                          <dd>{inspectedEvent.runtimeTriggerState}</dd>
+                          <dt>How it is sent</dt>
+                          <dd>{plainWords(inspectedEvent.runtimeTriggerState)}</dd>
                         </div>
                         <div>
                           <dt>Event master</dt>
@@ -3116,26 +3063,26 @@ const NotificationManagementWorkspace: React.FC<{
                     <h3 style={styles.cardTitle}>What your login can do here</h3>
                     <div style={styles.kvList}>
                       <div>
-                        <strong>Authenticated principal:</strong>{' '}
+                        <strong>Signed in as:</strong>{' '}
                         <RecordedRequester
                           principalId={currentPrincipalId}
                           currentPrincipalId={currentPrincipalId}
                         />{' '}
-                        · Roles: <code>{principal.roles.join(', ') || 'NONE'}</code> · Session
-                        Assurance:{' '}
+                        · Roles: <code>{principal.roles.join(', ') || 'NONE'}</code> · Signed in
+                        with:{' '}
                         <strong
                           style={{ color: permissions.hasMfaAssurance ? '#166534' : '#B45309' }}
                         >
-                          {principal.assuranceLevel}
+                          {plainWords(principal.assuranceLevel)}
                         </strong>
                       </div>
                       <div>
-                        <strong>Maker Capabilities:</strong> Templates (
+                        <strong>Can ask for changes:</strong> Templates (
                         {permissions.canManageTemplates ? 'Granted' : 'Not granted'}) · Event
                         Triggers ({canProposeTriggerChange ? 'Granted' : 'Not granted'})
                       </div>
                       <div>
-                        <strong>Checker Capabilities:</strong> Approve Templates (
+                        <strong>Can approve:</strong> Approve Templates (
                         {hasNotificationCheckerIdentity &&
                         permissions.hasMfaAssurance &&
                         permissions.canApproveTemplates
@@ -3148,7 +3095,7 @@ const NotificationManagementWorkspace: React.FC<{
                           ? 'Available'
                           : 'Not available'}
                         ) · Separation of Duties:{' '}
-                        <strong>Maker ≠ Checker; server authorization applies</strong>
+                        <strong>Two different people are always needed</strong>
                       </div>
                     </div>
                     {!permissions.hasMfaAssurance &&
@@ -3158,8 +3105,7 @@ const NotificationManagementWorkspace: React.FC<{
                           role="alert"
                           data-testid="approvals-mfa-required-banner"
                         >
-                          MFA session assurance is required to approve or reject governed
-                          notification template or configuration changes.
+                          Your login cannot approve message changes.
                         </div>
                       )}
                   </section>
@@ -3205,11 +3151,8 @@ const NotificationManagementWorkspace: React.FC<{
 
                   {queueNeedsRefresh && (
                     <div role="alert" data-testid="notification-checker-review-lock">
-                      A decision or execution was not confirmed. Refresh the queue before acting on
-                      its entries, then independently review the approval, configuration and audit
-                      records. If the queue is unavailable, obtain an authorized external review. A
-                      fresh read cannot exclude a late commit; this local safeguard is lost on exit
-                      or session change.{' '}
+                      We could not confirm the last change. Press Refresh, then check what is in use
+                      before you try again.{' '}
                       <button
                         type="button"
                         disabled={
@@ -3220,11 +3163,7 @@ const NotificationManagementWorkspace: React.FC<{
                             permissions.canViewCatalogue)
                         }
                         onClick={() => {
-                          if (
-                            window.confirm(
-                              'Have you independently reviewed the approval, configuration and audit records, including the possibility of a late commit?',
-                            )
-                          )
+                          if (window.confirm('Have you checked what is in use now?'))
                             setQueueNeedsRefresh(false);
                         }}
                       >
@@ -3248,7 +3187,7 @@ const NotificationManagementWorkspace: React.FC<{
                       permissions.canApproveTemplates ||
                       permissions.canApproveConfiguration
                     ) ? (
-                    <p role="status">Current session cannot read the notification queue.</p>
+                    <p role="status">Your role cannot see this list.</p>
                   ) : (
                     <p></p>
                   )}
@@ -3301,7 +3240,7 @@ const NotificationManagementWorkspace: React.FC<{
                       </label>
                       <input
                         id="queue-decision-comment"
-                        aria-label="Queue checker decision comment"
+                        aria-label="Comment"
                         data-testid="queue-decision-comment-input"
                         type="text"
                         style={styles.input}
@@ -3376,8 +3315,8 @@ const NotificationManagementWorkspace: React.FC<{
                                 <td style={styles.td}>{plainWords(reqRow.changeType)}</td>
                                 <td style={styles.td}>
                                   {events.find((item) => item.eventType === reqRow.eventType)
-                                    ?.description ?? reqRow.eventType}{' '}
-                                  ({reqRow.channel})
+                                    ?.description ?? plainWords(reqRow.eventType)}{' '}
+                                  ({plainWords(reqRow.channel)})
                                 </td>
                                 <td style={styles.td}>{reqRow.summary}</td>
                                 <td style={styles.td}>
@@ -3411,7 +3350,7 @@ const NotificationManagementWorkspace: React.FC<{
                                   <button
                                     type="button"
                                     style={styles.secondarySmallBtn}
-                                    aria-label={`Inspect change ${reqRow.approvalId ?? reqRow.id}`}
+                                    aria-label={`Inspect change ${shortReference(reqRow.approvalId) || shortReference(reqRow.id)}`}
                                     onClick={(event) => {
                                       reviewOrigin.current = event.currentTarget;
                                       setReviewedChange(reqRow);
@@ -3431,13 +3370,13 @@ const NotificationManagementWorkspace: React.FC<{
                                       <button
                                         type="button"
                                         data-testid={`approve-change-${reqRow.id}`}
-                                        aria-label={`Approve change ${reqRow.approvalId ?? reqRow.id}`}
+                                        aria-label={`Approve change ${shortReference(reqRow.approvalId) || shortReference(reqRow.id)}`}
                                         disabled={!canAct}
                                         title={
                                           isSelf
-                                            ? 'Self-approval prohibited (Maker ≠ Checker)'
+                                            ? 'You cannot approve your own request'
                                             : !permissions.hasMfaAssurance
-                                              ? 'MFA session assurance required'
+                                              ? 'Your login cannot do this'
                                               : undefined
                                         }
                                         style={
@@ -3450,7 +3389,7 @@ const NotificationManagementWorkspace: React.FC<{
                                       <button
                                         type="button"
                                         data-testid={`reject-change-${reqRow.id}`}
-                                        aria-label={`Reject change ${reqRow.approvalId ?? reqRow.id}`}
+                                        aria-label={`Reject change ${shortReference(reqRow.approvalId) || shortReference(reqRow.id)}`}
                                         disabled={!canAct}
                                         style={
                                           canAct ? styles.rejectSmallBtn : styles.disabledSmallBtn
@@ -3464,7 +3403,7 @@ const NotificationManagementWorkspace: React.FC<{
                                     <button
                                       type="button"
                                       data-testid={`execute-change-${reqRow.id}`}
-                                      aria-label={`Execute approved change ${reqRow.approvalId ?? reqRow.id}`}
+                                      aria-label={`Put ${shortReference(reqRow.approvalId) || shortReference(reqRow.id)} into use`}
                                       disabled={
                                         isSelf ||
                                         !permissions.hasMfaAssurance ||
@@ -3484,10 +3423,10 @@ const NotificationManagementWorkspace: React.FC<{
                                       }
                                       title={
                                         isSelf
-                                          ? 'Self-execution prohibited (Maker ≠ Checker)'
+                                          ? 'The person who asked cannot do this'
                                           : !permissions.hasMfaAssurance
-                                            ? 'MFA session assurance required'
-                                            : 'Execute approved proposal via POST /internal/notifications/changes/:approvalId/execute'
+                                            ? 'Your login cannot do this'
+                                            : 'Put this change into use'
                                       }
                                       style={
                                         !isSelf &&
@@ -3573,20 +3512,27 @@ const NotificationManagementWorkspace: React.FC<{
                       >
                         <summary style={styles.cardDesc}>Diagnostics</summary>
                         <p style={styles.cardDesc}>
-                          Approval ID: <code>{reviewedChange.approvalId ?? reviewedChange.id}</code>
+                          Approval ID:{' '}
+                          <code>
+                            {shortReference(reviewedChange.approvalId) || (
+                              <RecordNumber value={reviewedChange.id} />
+                            )}
+                          </code>
                         </p>
                       </details>
                       <dl className="notification-redesign__review-facts">
                         <div>
                           <dt>Event and channel</dt>
                           <dd>
-                            {reviewedChange.eventType} · {reviewedChange.channel}
+                            {plainWords(reviewedChange.eventType)} ·{' '}
+                            {plainWords(reviewedChange.channel)}
                           </dd>
                         </div>
                         <div>
                           <dt>Type and status</dt>
                           <dd>
-                            {reviewedChange.changeType} · {reviewedChange.status}
+                            {plainWords(reviewedChange.changeType)} ·{' '}
+                            {plainWords(reviewedChange.status)}
                           </dd>
                         </div>
                         <div>
@@ -3729,7 +3675,8 @@ const NotificationManagementWorkspace: React.FC<{
                               key={stage.stage}
                               data-testid={`change-stage-${stage.stage.toLowerCase()}`}
                             >
-                              <strong>{stage.stage}:</strong> {stage.state}. {stage.detail}
+                              <strong>{plainWords(stage.stage)}:</strong> {plainWords(stage.state)}.{' '}
+                              {stage.detail}
                             </li>
                           ))}
                         </ol>
@@ -3775,16 +3722,15 @@ const NotificationManagementWorkspace: React.FC<{
                         <h3 style={styles.cardTitle}>Decision checks</h3>
                         <ul style={styles.cardDesc}>
                           <li>
-                            <strong>Independent checker.</strong> The approver must be a different
-                            authorized person from the requester. The server enforces this rule.
+                            <strong>Someone else decides.</strong> The person who approves must not
+                            be the person who asked.
                           </li>
                           <li>
-                            <strong>Approval is not application.</strong> Approving does not execute
-                            or activate the change. Execution is a separate step.
+                            <strong>Approval is not application.</strong> Approving does not start
+                            it. Someone then puts it into use.
                           </li>
                           <li>
-                            <strong>No send.</strong> Approval and execution send no message.
-                            Message sent: No.
+                            <strong>No send.</strong> No message is sent by doing this.
                           </li>
                           <li>
                             <strong>Channel unchanged.</strong> Channel enablement is separate and
@@ -3804,35 +3750,27 @@ const NotificationManagementWorkspace: React.FC<{
                     tabIndex={-1}
                     className="notification-redesign__approval-section"
                     style={styles.card}
-                    aria-label="Direct workforce approval decision"
+                    aria-label="Decide on a request"
                     data-testid="live-workforce-approval-section"
                   >
                     <div style={styles.cardTitleRow}>
                       <h3 style={styles.cardTitle}>Approve by number</h3>
-                      <span style={styles.mutedBadge}>GOVERNED ACTIONS</span>
+                      <span style={styles.mutedBadge}>WAITING</span>
                     </div>
                     <p style={styles.cardDesc}>
-                      Authorized <code>FINANCE_CONTROLLER</code> checkers with{' '}
-                      <code>privileged:approve</code> and <code>MFA</code> assurance can approve or
-                      reject governed Approval IDs directly, and execute notification proposals
-                      already in <code>APPROVED</code> state (recovering proposals approved in the
-                      generic Workforce Approvals queue).
+                      Authorized <code>finance controller</code> Finance controllers{' '}
+                      <code>privileged:approve</code> and can approve or refuse a request here, or
+                      put into use one that is already <code>APPROVED</code> approved.
                     </p>
                     <ul data-testid="approval-decision-checks" style={styles.cardDesc}>
-                      <li>
-                        The checker must be a different authorized person from the requester; a
-                        requester cannot approve their own proposal.
-                      </li>
-                      <li>
-                        Approve and Execute are separate actions. Approving does not execute or
-                        activate the change.
-                      </li>
-                      <li>Approval and execution send no message. Message sent: No.</li>
+                      <li>You cannot approve your own request.</li>
+                      <li>Approving does not start it. It is put into use afterwards.</li>
+                      <li>No message is sent by doing this.</li>
                     </ul>
                     <div style={styles.filterGrid}>
                       <div>
                         <label htmlFor="direct-approval-id" style={styles.label}>
-                          Pending or Approved Approval ID (UUID)
+                          Request number
                         </label>
                         <input
                           id="direct-approval-id"
@@ -3923,7 +3861,7 @@ const NotificationManagementWorkspace: React.FC<{
                         }
                         onClick={() => void handleExecuteApprovedChange(checkerApprovalId)}
                       >
-                        {executingApprovalId !== null ? 'Executing…' : 'Execute Approved Proposal'}
+                        {executingApprovalId !== null ? 'Executing…' : 'Put into use'}
                       </button>
                       <button
                         type="button"
@@ -4086,14 +4024,14 @@ const NotificationManagementWorkspace: React.FC<{
                     data-testid="provider-status-blocked-banner"
                   >
                     <span style={styles.blockedBadge}>BLOCKED</span>{' '}
-                    <strong>Provider status unavailable:</strong> {providerBlockedMsg} Runtime and
-                    outbox fields below are shown only when separately available.
+                    <strong>Provider status unavailable:</strong> {providerBlockedMsg} Some details
+                    may be hidden for your role.
                   </div>
                 )}
 
                 <div style={styles.cardGrid3}>
                   {/* SMS Provider Card */}
-                  <section style={styles.card} aria-label="SMS provider configuration status">
+                  <section style={styles.card} aria-label="SMS company">
                     <div style={styles.cardTitleRow}>
                       <h3 style={styles.cardTitle}>SMS sender</h3>
                       <span
@@ -4110,9 +4048,9 @@ const NotificationManagementWorkspace: React.FC<{
                             ? providerStatus.sms.operationalStatus === 'READY'
                               ? 'AVAILABLE'
                               : 'UNAVAILABLE'
-                            : providerStatus.sms.operationalStatus
+                            : plainWords(providerStatus.sms.operationalStatus)
                           : !permissions.canViewProviderStatus
-                            ? 'SCOPE RESTRICTED'
+                            ? 'NOT FOR YOUR ROLE'
                             : loadingInitial
                               ? 'LOADING'
                               : 'STATUS UNAVAILABLE'}
@@ -4120,8 +4058,7 @@ const NotificationManagementWorkspace: React.FC<{
                     </div>
                     {providerStatus?.projectionScope === 'MINIMAL' ? (
                       <p className="notification-redesign__provider-note">
-                        Coarse availability only. Provider identity, configuration and credentials
-                        are redacted in this projection.
+                        Your role sees only whether it is working.
                       </p>
                     ) : providerStatus ? (
                       <div style={styles.kvList} data-testid="sms-provider-status-details">
@@ -4134,11 +4071,11 @@ const NotificationManagementWorkspace: React.FC<{
                           <code>{providerStatus.sms.baseUrl || 'Not reported'}</code>
                         </div>
                         <div>
-                          <strong>Provider configuration gate (reported):</strong>{' '}
+                          <strong>Set up:</strong>{' '}
                           {providerStatus.sms.apiKeyConfigured ? 'Yes' : 'No'}
                         </div>
                         <div>
-                          <strong>Key Fingerprint (Masked):</strong>{' '}
+                          <strong>Key:</strong>{' '}
                           <code>
                             {providerStatus.sms.apiKeyLast4Fingerprint
                               ? `••••${providerStatus.sms.apiKeyLast4Fingerprint}`
@@ -4151,14 +4088,13 @@ const NotificationManagementWorkspace: React.FC<{
                             ? 'Unavailable'
                             : `${providerStatus.sms.requestTimeoutMs} ms`}
                         </div>
-                        <div>Production startup guard status is not reported by this endpoint.</div>
+                        <div></div>
                         <div>
                           <strong>Sender Identity Mode:</strong>{' '}
-                          {providerStatus.sms.senderIdentitySummary ||
-                            'Workspace-level on Robase account (no per-message sender_id field)'}
+                          {providerStatus.sms.senderIdentitySummary || 'Set on your Robase account'}
                         </div>
                         <div>
-                          <strong>Receipt Tracking:</strong>{' '}
+                          <strong>Delivery proof:</strong>{' '}
                           {providerStatus.sms.deliveryReceiptTracking}
                         </div>
                       </div>
@@ -4170,7 +4106,7 @@ const NotificationManagementWorkspace: React.FC<{
                   </section>
 
                   {/* Email Provider Card */}
-                  <section style={styles.card} aria-label="Email provider configuration status">
+                  <section style={styles.card} aria-label="Email company">
                     <div style={styles.cardTitleRow}>
                       <h3 style={styles.cardTitle}>Email sender</h3>
                       <span
@@ -4189,7 +4125,7 @@ const NotificationManagementWorkspace: React.FC<{
                               : 'UNAVAILABLE'
                             : providerStatus.email.operationalStatus
                           : !permissions.canViewProviderStatus
-                            ? 'SCOPE RESTRICTED'
+                            ? 'NOT FOR YOUR ROLE'
                             : loadingInitial
                               ? 'LOADING'
                               : 'STATUS UNAVAILABLE'}
@@ -4197,8 +4133,7 @@ const NotificationManagementWorkspace: React.FC<{
                     </div>
                     {providerStatus?.projectionScope === 'MINIMAL' ? (
                       <p className="notification-redesign__provider-note">
-                        Coarse availability only. Provider identity, sender and credentials are
-                        redacted in this projection.
+                        Your role sees only whether it is working.
                       </p>
                     ) : providerStatus ? (
                       <div style={styles.kvList} data-testid="email-provider-status-details">
@@ -4208,14 +4143,14 @@ const NotificationManagementWorkspace: React.FC<{
                         </div>
                         <div>
                           <strong>Selected Provider:</strong>{' '}
-                          <code>{providerStatus.email.provider || 'Not configured'}</code>
+                          <code>{providerStatus.email.provider || 'Not set up'}</code>
                         </div>
                         <div>
-                          <strong>Provider configuration gate (reported):</strong>{' '}
+                          <strong>Set up:</strong>{' '}
                           {providerStatus.email.credentialsConfigured ? 'Yes' : 'No'}
                         </div>
                         <div>
-                          <strong>Credential Fingerprint:</strong>{' '}
+                          <strong>Key:</strong>{' '}
                           <code>
                             {providerStatus.email.credentialFingerprint
                               ? `••••${providerStatus.email.credentialFingerprint}`
@@ -4223,15 +4158,13 @@ const NotificationManagementWorkspace: React.FC<{
                           </code>
                         </div>
                         <div>
-                          <strong>Configured Sender Identity (not delivery verification):</strong>{' '}
+                          <strong>Sends from:</strong>{' '}
                           {providerStatus.email.fromName
                             ? `${providerStatus.email.fromName} <${providerStatus.email.fromAddress ?? ''}>`
-                            : providerStatus.email.fromAddress || 'Not configured'}
+                            : providerStatus.email.fromAddress || 'Not set up'}
                         </div>
                         <div>
-                          <strong>
-                            Domain authentication configuration flags (not DNS verification):
-                          </strong>{' '}
+                          <strong>Email domain checks:</strong>{' '}
                           {providerStatus.email.domainVerificationStatus}
                         </div>
                         <div>
@@ -4247,7 +4180,7 @@ const NotificationManagementWorkspace: React.FC<{
                   </section>
 
                   {/* Worker & Live Runtime Config Card (F-12 MINIMAL projection honest display) */}
-                  <section style={styles.card} aria-label="Worker and retry runtime posture">
+                  <section style={styles.card} aria-label="Sending and trying again">
                     <div style={styles.cardTitleRow}>
                       <h3 style={styles.cardTitle}>Sending queue</h3>
                       {providerStatus &&
@@ -4257,7 +4190,7 @@ const NotificationManagementWorkspace: React.FC<{
                           style={styles.mutedBadge}
                           data-testid="provider-worker-redacted-badge"
                         >
-                          MINIMAL PROJECTION
+                          SOME DETAILS HIDDEN
                         </span>
                       ) : providerStatus ? (
                         <span style={styles.mutedBadge}>STATUS READ</span>
@@ -4267,8 +4200,8 @@ const NotificationManagementWorkspace: React.FC<{
                     </div>
                     <div style={styles.kvList} data-testid="worker-runtime-status-details">
                       <div>
-                        <strong>Projection Scope:</strong>{' '}
-                        <code>{providerStatus?.projectionScope ?? 'UNLOADED'}</code>
+                        <strong>Shown:</strong>{' '}
+                        <code>{plainWords(providerStatus?.projectionScope) ?? 'UNLOADED'}</code>
                       </div>
                       <div>
                         <strong>Environment:</strong>{' '}
@@ -4278,7 +4211,7 @@ const NotificationManagementWorkspace: React.FC<{
                             (permissions.canViewDiagnostics
                               ? 'Unavailable'
                               : providerStatus?.projectionScope === 'MINIMAL'
-                                ? 'Redacted (MINIMAL projection)'
+                                ? 'Some details hidden'
                                 : 'Unavailable')}
                         </code>
                       </div>
@@ -4287,16 +4220,16 @@ const NotificationManagementWorkspace: React.FC<{
                         <code>
                           {permissions.canViewDiagnostics
                             ? `${runtimeConfig?.version ?? diagnostics?.version ?? 'Unavailable'} (${runtimeConfig?.apiVersion ?? 'API version unavailable'})`
-                            : 'Requires diagnostics.view'}
+                            : 'Your role cannot see this'}
                         </code>
                       </div>
                       <div>
-                        <strong>Worker Enabled (reported configuration):</strong>{' '}
+                        <strong>Sending switched on:</strong>{' '}
                         {providerStatus ? (
                           providerStatus.projectionScope === 'MINIMAL' ||
                           providerStatus.worker.redacted ? (
                             <span data-testid="provider-worker-redacted-value">
-                              REDACTED (requires notification.provider.view — not disabled)
+                              Hidden for your role
                             </span>
                           ) : providerStatus.worker.enabled ? (
                             'ENABLED (reported; running activity is not confirmed)'
@@ -4312,7 +4245,7 @@ const NotificationManagementWorkspace: React.FC<{
                         {providerStatus
                           ? providerStatus.projectionScope === 'MINIMAL' ||
                             providerStatus.worker.redacted
-                            ? 'REDACTED in MINIMAL projection (requires notification.provider.view)'
+                            ? 'Hidden for your role'
                             : `Max ${providerStatus.worker.smsRetryMaxAttempts} attempts · Base ${providerStatus.worker.smsRetryBaseDelaySeconds}s exponential backoff`
                           : 'Unavailable'}
                       </div>
@@ -4322,7 +4255,7 @@ const NotificationManagementWorkspace: React.FC<{
                           ? `${runtimeConfig.outboxRetryDelaySeconds}s`
                           : permissions.canViewDiagnostics
                             ? 'Unavailable'
-                            : 'Requires diagnostics.view'}
+                            : 'Your role cannot see this'}
                       </div>
                       <div>
                         <strong>Live Pending Outbox:</strong>{' '}
@@ -4330,7 +4263,7 @@ const NotificationManagementWorkspace: React.FC<{
                           ? diagnostics.pendingOutbox
                           : permissions.canViewDiagnostics
                             ? 'Unavailable'
-                            : 'Requires diagnostics.view'}
+                            : 'Your role cannot see this'}
                       </div>
                     </div>
                   </section>
@@ -4347,8 +4280,8 @@ const NotificationManagementWorkspace: React.FC<{
                 </div>
                 {!permissions.canViewDeliveries ? (
                   <div style={styles.deniedBox} role="alert" data-testid="deliveries-scope-denied">
-                    Viewing notification delivery history requires{' '}
-                    <code>notification.view_deliveries</code>.
+                    Viewing notification delivery history requires <code>See message delivery</code>
+                    .
                   </div>
                 ) : (
                   <>
@@ -4427,12 +4360,12 @@ const NotificationManagementWorkspace: React.FC<{
                             onChange={(e) => setFilterStatus(e.target.value)}
                           >
                             <option value="">All statuses</option>
-                            <option value="PENDING">PENDING</option>
-                            <option value="SENT">SENT</option>
-                            <option value="FAILED">FAILED</option>
+                            <option value="PENDING">Waiting</option>
+                            <option value="SENT">Sent</option>
+                            <option value="FAILED">Failed</option>
                             <option value="DEAD">Gave up</option>
                             <option value="UNKNOWN">Not known</option>
-                            <option value="SKIPPED">SKIPPED</option>
+                            <option value="SKIPPED">Skipped</option>
                           </select>
                         </div>
                         <div>
@@ -4448,8 +4381,8 @@ const NotificationManagementWorkspace: React.FC<{
                           >
                             <option value="">All channels</option>
                             <option value="SMS">SMS</option>
-                            <option value="EMAIL">EMAIL</option>
-                            <option value="PUSH">PUSH</option>
+                            <option value="EMAIL">Email</option>
+                            <option value="PUSH">App notification</option>
                           </select>
                         </div>
                         <div>
@@ -4464,8 +4397,8 @@ const NotificationManagementWorkspace: React.FC<{
                             onChange={(e) => setFilterRecipientType(e.target.value)}
                           >
                             <option value="">All recipients</option>
-                            <option value="CUSTOMER">CUSTOMER</option>
-                            <option value="AGENT">AGENT</option>
+                            <option value="CUSTOMER">Customer</option>
+                            <option value="AGENT">Agent</option>
                             <option value="PHONE">A phone with no account</option>
                           </select>
                         </div>
@@ -4478,7 +4411,7 @@ const NotificationManagementWorkspace: React.FC<{
                             aria-label="Event type filter"
                             type="text"
                             style={styles.input}
-                            placeholder="e.g. customer.funding.approved"
+                            placeholder="e.g. money added"
                             value={filterEventType}
                             onChange={(e) => setFilterEventType(e.target.value)}
                           />
@@ -4604,7 +4537,7 @@ const NotificationManagementWorkspace: React.FC<{
                                   }}
                                 >
                                   <h3 style={styles.cardTitle}>
-                                    <code>{selectedDelivery.id}</code>
+                                    <code>{<RecordNumber value={selectedDelivery.id} />}</code>
                                   </h3>
                                   <span
                                     data-testid="delivery-state-badge"
@@ -4632,26 +4565,30 @@ const NotificationManagementWorkspace: React.FC<{
                                 >
                                   <dt>Event</dt>
                                   <dd>
-                                    <code>{selectedDelivery.eventType}</code> · key{' '}
+                                    <code>{plainWords(selectedDelivery.eventType)}</code> · key{' '}
                                     <code>{selectedDelivery.eventKey}</code>
                                   </dd>
                                   <dt>Channel</dt>
-                                  <dd>{selectedDelivery.channel}</dd>
+                                  <dd>{plainWords(selectedDelivery.channel)}</dd>
                                   <dt>Destination</dt>
-                                  <dd>Masked, owner-scoped (not shown here)</dd>
+                                  <dd>Hidden</dd>
                                   <dt>Recipient</dt>
                                   <dd>
-                                    {selectedDelivery.recipientType}
+                                    {plainWords(selectedDelivery.recipientType)}
                                     <details data-testid="delivery-inspector-recipient-diagnostics">
                                       <summary>Diagnostics</summary>
-                                      <code>{selectedDelivery.recipientId}</code>
+                                      <code>
+                                        {<RecordNumber value={selectedDelivery.recipientId} />}
+                                      </code>
                                     </details>
                                   </dd>
                                   <dt>Attempt history</dt>
                                   <dd>{selectedDelivery.attempts} attempt(s) recorded</dd>
                                   <dt>Correlation</dt>
                                   <dd>
-                                    <code>{selectedDelivery.correlationId || 'None'}</code>
+                                    <code>
+                                      {shortReference(selectedDelivery.correlationId) || 'None'}
+                                    </code>
                                   </dd>
                                   <dt>Timestamps</dt>
                                   <dd>
@@ -4667,7 +4604,7 @@ const NotificationManagementWorkspace: React.FC<{
                                     <>
                                       <dt>Error code</dt>
                                       <dd>
-                                        <code>{selectedDelivery.errorCode}</code>
+                                        <code>{plainWords(selectedDelivery.errorCode)}</code>
                                       </dd>
                                     </>
                                   )}
@@ -4677,10 +4614,8 @@ const NotificationManagementWorkspace: React.FC<{
                                     data-testid="delivery-simulated-label"
                                     style={{ marginTop: 12 }}
                                   >
-                                    <strong>Simulated delivery:</strong> the provider reference uses
-                                    the console prefix. No handset received it, and handset receipt
-                                    is not confirmed. (Inferred from the reference; the delivery
-                                    record does not carry a provider field.)
+                                    <strong>Simulated delivery:</strong> this was a test on the
+                                    computer. No phone received it.
                                   </div>
                                 )}
                                 <div
@@ -4702,8 +4637,7 @@ const NotificationManagementWorkspace: React.FC<{
                                     role="note"
                                     style={{ marginTop: 12 }}
                                   >
-                                    Manual retry is outside the approved read-only scope. No retry
-                                    or worker action is started here.
+                                    You cannot resend from here. The system tries again by itself.
                                     <button
                                       type="button"
                                       data-testid="request-manual-retry-btn"
@@ -4723,7 +4657,7 @@ const NotificationManagementWorkspace: React.FC<{
                                     gap: 12,
                                   }}
                                 >
-                                  <span>Read-only view · no request is sent</span>
+                                  <span>You can only look here</span>
                                   <div style={{ display: 'flex', gap: 8 }}>
                                     <button
                                       type="button"
@@ -4746,10 +4680,10 @@ const NotificationManagementWorkspace: React.FC<{
                               <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
                                 <aside
                                   style={styles.card}
-                                  aria-label="Receipt boundary"
+                                  aria-label="What “sent” means"
                                   data-testid="delivery-receipt-boundary"
                                 >
-                                  <h3 style={styles.cardTitle}>Receipt boundary</h3>
+                                  <h3 style={styles.cardTitle}>What “sent” means</h3>
                                   <dl
                                     style={{
                                       display: 'grid',
@@ -4759,7 +4693,7 @@ const NotificationManagementWorkspace: React.FC<{
                                     }}
                                   >
                                     <div>
-                                      <dt>Adapter response</dt>
+                                      <dt>Company’s answer</dt>
                                       <dd>
                                         {simulated
                                           ? 'Simulated console classification only'
@@ -4767,7 +4701,7 @@ const NotificationManagementWorkspace: React.FC<{
                                       </dd>
                                     </div>
                                     <div>
-                                      <dt>Device receipt</dt>
+                                      <dt>Reached the phone</dt>
                                       <dd data-testid="delivery-device-receipt">Not verified</dd>
                                     </div>
                                     <div>
@@ -4822,7 +4756,7 @@ const NotificationManagementWorkspace: React.FC<{
                                                 style={{ marginBottom: 8 }}
                                               >
                                                 <strong>Attempt {attempt.attemptNumber}</strong> ·{' '}
-                                                {attempt.status}
+                                                {plainWords(attempt.status)}
                                                 {attempt.reason ? (
                                                   <>
                                                     {' '}
@@ -4852,14 +4786,14 @@ const NotificationManagementWorkspace: React.FC<{
                                           <div>
                                             <dt>Provider</dt>
                                             <dd data-testid="delivery-provider-identity">
-                                              {detail.provider.provider ??
-                                                'Not returned by this view'}
+                                              {detail.provider.provider ?? 'Not known'}
                                             </dd>
                                           </div>
                                           <div>
-                                            <dt>Provider projection</dt>
+                                            <dt>Company</dt>
                                             <dd>
-                                              {detail.provider.projectionScope ?? 'Not returned'}
+                                              {plainWords(detail.provider.projectionScope) ??
+                                                'Not known'}
                                               {detail.provider.available === null
                                                 ? ''
                                                 : detail.provider.available
@@ -4878,12 +4812,12 @@ const NotificationManagementWorkspace: React.FC<{
                                           <div>
                                             <dt>Automatic retry</dt>
                                             <dd>
-                                              {detail.retry.automaticRetryState ??
-                                                'Not returned by this API'}
+                                              {plainWords(detail.retry.automaticRetryState) ??
+                                                'Not known'}
                                             </dd>
                                           </div>
                                           <div>
-                                            <dt>Not returned</dt>
+                                            <dt>Not known</dt>
                                             <dd>
                                               Destinations, message bodies, lease tokens and raw
                                               provider errors
@@ -4909,9 +4843,9 @@ const NotificationManagementWorkspace: React.FC<{
                     >
                       <h3>Messages</h3>
                       <p>
-                        Filters applied: {appliedFilters.status || 'All statuses'} ·{' '}
-                        {appliedFilters.channel || 'All channels'} ·{' '}
-                        {appliedFilters.recipientType || 'All recipient types'}
+                        Filters applied: {plainWords(appliedFilters.status) || 'All statuses'} ·{' '}
+                        {plainWords(appliedFilters.channel) || 'All channels'} ·{' '}
+                        {plainWords(appliedFilters.recipientType) || 'All recipient types'}
                         {appliedFilters.eventType ? ` · ${appliedFilters.eventType}` : ''}
                         {appliedFilters.recipientId ? ` · ${appliedFilters.recipientId}` : ''}
                       </p>
@@ -4942,7 +4876,7 @@ const NotificationManagementWorkspace: React.FC<{
                               {deliveryRows.map((row) => (
                                 <tr key={row.id} data-testid={`delivery-row-${row.id}`}>
                                   <td style={styles.td}>
-                                    <code>{row.eventType}</code>
+                                    <code>{plainWords(row.eventType)}</code>
                                     <div style={{ fontSize: 12 }}>
                                       <code>{row.eventKey}</code>
                                     </div>
@@ -4955,17 +4889,18 @@ const NotificationManagementWorkspace: React.FC<{
                                       Created {row.createdAt ? lagosDateTime(row.createdAt) : '—'}
                                     </div>
                                   </td>
-                                  <td style={styles.td}>{row.channel}</td>
+                                  <td style={styles.td}>{plainWords(row.channel)}</td>
                                   <td style={styles.td}>
                                     <span data-testid={`delivery-recipient-type-${row.id}`}>
-                                      {row.recipientType}
+                                      {plainWords(row.recipientType)}
                                     </span>
                                     <details
                                       data-testid={`delivery-recipient-diagnostics-${row.id}`}
                                     >
                                       <summary>Diagnostics</summary>
                                       <div style={{ fontSize: 11 }}>
-                                        Recipient identifier: <code>{row.recipientId}</code>
+                                        Recipient identifier:{' '}
+                                        <code>{<RecordNumber value={row.recipientId} />}</code>
                                       </div>
                                     </details>
                                   </td>
@@ -4984,11 +4919,12 @@ const NotificationManagementWorkspace: React.FC<{
                                       {describeDeliveryOutcome(row.status).label}
                                     </span>
                                     <div style={{ fontSize: 12, marginTop: 4 }}>
-                                      Recorded: <code>{row.status}</code> · attempts {row.attempts}
+                                      Recorded: <code>{plainWords(row.status)}</code> · attempts{' '}
+                                      {row.attempts}
                                       {row.errorCode ? (
                                         <>
                                           {' '}
-                                          · error <code>{row.errorCode}</code>
+                                          · error <code>{plainWords(row.errorCode)}</code>
                                         </>
                                       ) : null}
                                     </div>
@@ -4997,7 +4933,7 @@ const NotificationManagementWorkspace: React.FC<{
                                     <button
                                       type="button"
                                       data-testid={`inspect-delivery-${row.id}`}
-                                      aria-label={`Inspect delivery ${row.id}`}
+                                      aria-label={`Inspect delivery ${shortReference(row.id)}`}
                                       style={styles.secondarySmallBtn}
                                       onClick={() => setSelectedDelivery(row)}
                                     >
@@ -5020,9 +4956,8 @@ const NotificationManagementWorkspace: React.FC<{
                           >
                             <strong>Recorded state, not handset proof</strong>
                             <div>
-                              SENT, FAILED, SKIPPED, UNKNOWN and DEAD keep distinct meanings. A
-                              recorded state is not a device receipt. No manual resend is started
-                              from this table.
+                              “Sent” means the company accepted it. It does not prove that the phone
+                              received it.
                             </div>
                           </div>
                         </div>
@@ -5070,7 +5005,7 @@ const NotificationManagementWorkspace: React.FC<{
                       <section
                         style={styles.card}
                         className="notification-redesign__outbox-results"
-                        aria-label="Notification outbox materialization receipts"
+                        aria-label="Messages that never went out"
                         data-testid="outbox-receipts-section"
                       >
                         <div style={styles.cardTitleRow}>
@@ -5078,8 +5013,8 @@ const NotificationManagementWorkspace: React.FC<{
                             <h3 style={styles.cardTitle}>Message queue records</h3>
                             <p style={styles.cardDesc}>
                               Tracks outbox-to-notification materialization outcomes, including{' '}
-                              <code>QUARANTINED</code> and <code>FAILED</code> receipts that never
-                              became outbound delivery rows.
+                              <code>QUARANTINED</code> and <code>FAILED</code> messages that never
+                              went out.
                             </p>
                           </div>
                           <div
@@ -5091,11 +5026,11 @@ const NotificationManagementWorkspace: React.FC<{
                             }}
                           >
                             <label htmlFor="outbox-receipt-status-filter" style={styles.label}>
-                              Receipt Status
+                              Status
                             </label>
                             <select
                               id="outbox-receipt-status-filter"
-                              aria-label="Outbox receipt status"
+                              aria-label="Status"
                               data-testid="outbox-receipt-status-select"
                               style={{ ...styles.select, width: 190 }}
                               value={outboxReceiptStatusFilter}
@@ -5104,12 +5039,12 @@ const NotificationManagementWorkspace: React.FC<{
                                 setOutboxReceiptStatusFilter(e.target.value);
                               }}
                             >
-                              <option value="">All receipt statuses</option>
-                              <option value="QUARANTINED">QUARANTINED</option>
-                              <option value="FAILED">FAILED</option>
-                              <option value="SUPPRESSED">SUPPRESSED</option>
-                              <option value="UNSUPPORTED">UNSUPPORTED</option>
-                              <option value="MATERIALIZED">MATERIALIZED</option>
+                              <option value="">All</option>
+                              <option value="QUARANTINED">Held back</option>
+                              <option value="FAILED">Failed</option>
+                              <option value="SUPPRESSED">Not sent on purpose</option>
+                              <option value="UNSUPPORTED">Not supported</option>
+                              <option value="MATERIALIZED">Message made</option>
                             </select>
                           </div>
                         </div>
@@ -5136,22 +5071,18 @@ const NotificationManagementWorkspace: React.FC<{
                         )}
 
                         {outboxReceiptLoading ? (
-                          <div style={styles.emptyBox}>
-                            Loading outbox materialization receipts…
-                          </div>
+                          <div style={styles.emptyBox}>Loading…</div>
                         ) : outboxReceiptError ||
                           outboxReceiptBlockedMsg ||
                           !outboxReceiptPageData ? (
-                          <div style={styles.emptyBox}>Outbox receipts unavailable.</div>
+                          <div style={styles.emptyBox}>Could not be loaded.</div>
                         ) : outboxReceiptPageData.data.length === 0 ? (
-                          <div style={styles.emptyBox}>
-                            No notification outbox receipts matched the selected status filter.
-                          </div>
+                          <div style={styles.emptyBox}>Nothing matches what you chose.</div>
                         ) : (
                           <div
                             style={{ overflowX: 'auto' }}
                             role="region"
-                            aria-label="Outbox receipts table"
+                            aria-label="Messages that never went out"
                             tabIndex={0}
                           >
                             <table style={styles.table} data-testid="outbox-receipts-table">
@@ -5172,7 +5103,7 @@ const NotificationManagementWorkspace: React.FC<{
                                     data-testid={`outbox-receipt-row-${receipt.outboxEventId}`}
                                   >
                                     <td style={styles.td}>
-                                      <code>{receipt.outboxEventId}</code>
+                                      <code>{<RecordNumber value={receipt.outboxEventId} />}</code>
                                     </td>
                                     <td style={styles.td}>
                                       <span
@@ -5185,7 +5116,7 @@ const NotificationManagementWorkspace: React.FC<{
                                               : styles.mutedBadge
                                         }
                                       >
-                                        {receipt.status}
+                                        {plainWords(receipt.status)}
                                       </span>
                                     </td>
                                     <td style={styles.td}>
@@ -5260,8 +5191,8 @@ const NotificationManagementWorkspace: React.FC<{
                 <div className="notification-redesign__section-heading">
                   <h2>Connectivity probe</h2>
                   <span>
-                    Prepare a fixed probe for an authorized workforce destination. Opening or
-                    editing this form does not send a notification.
+                    Send a test to a staff member’s phone or email. Nothing is sent until you press
+                    Send.
                   </span>
                 </div>
                 {!permissions.canTestSend && (
@@ -5271,9 +5202,7 @@ const NotificationManagementWorkspace: React.FC<{
                     data-testid="test-send-scope-restricted-banner"
                   >
                     <strong>Permission Required:</strong> Controlled test-send requires the{' '}
-                    <code>notification.test_send</code> authorization function. The server also
-                    checks workforce identity, customer access and read-only status. Submission
-                    controls are disabled for the current principal.
+                    <code>Send a test message</code> is needed for this. Your role does not have it.
                   </div>
                 )}
 
@@ -5286,10 +5215,8 @@ const NotificationManagementWorkspace: React.FC<{
                   <p style={styles.cardDesc} data-testid="test-send-contract-notice">
                     Dispatches a fixed non-financial connectivity probe via{' '}
                     <code>POST /internal/notifications/test-send</code> accepting{' '}
-                    <code>{'{ channel, destination }'}</code> only. Event-specific template
-                    rendering is verified separately in Tabs 3 & 4 via non-sending Server Preview.
-                    Destinations are restricted strictly to verified workforce-owned phone numbers
-                    or email addresses.
+                    <code>{'{ channel, destination }'}</code> only. To see how a message reads, use
+                    the sample under SMS or Email. Tests go only to staff phones or emails.
                   </p>
 
                   <div
@@ -5304,10 +5231,7 @@ const NotificationManagementWorkspace: React.FC<{
                     <div>
                       <span>02</span>
                       <strong>Confirm the destination</strong>
-                      <p>
-                        Only an authorized workforce-owned destination is permitted; changing it
-                        requires a new attestation.
-                      </p>
+                      <p>Only a staff member’s phone or email is allowed.</p>
                     </div>
                     <div>
                       <span>03</span>
@@ -5334,7 +5258,7 @@ const NotificationManagementWorkspace: React.FC<{
                       }}
                     >
                       <dt style={{ fontWeight: 600 }}>Provider acceptance</dt>
-                      <dd style={{ margin: 0 }}>Not proof of handset receipt</dd>
+                      <dd style={{ margin: 0 }}>Not proof that the phone received it</dd>
                       <dt style={{ fontWeight: 600 }}>Simulation</dt>
                       <dd style={{ margin: 0 }}>
                         Labelled simulated when the provider is the console
@@ -5373,19 +5297,19 @@ const NotificationManagementWorkspace: React.FC<{
                           }
                         >
                           <option value="SMS">SMS</option>
-                          <option value="EMAIL">EMAIL</option>
+                          <option value="EMAIL">Email</option>
                         </select>
                       </div>
 
                       <div>
                         <label htmlFor="test-send-destination" style={styles.label}>
-                          Workforce-Owned Destination (
+                          Staff phone or email (
                           {testChannel === 'SMS' ? 'E.164 / NG Phone' : 'Email'}){' '}
                           <span style={{ color: '#DC2626' }}>*</span>
                         </label>
                         <input
                           id="test-send-destination"
-                          aria-label="Workforce destination"
+                          aria-label="Staff phone or email"
                           data-testid="test-send-destination-input"
                           type="text"
                           style={styles.input}
@@ -5422,7 +5346,7 @@ const NotificationManagementWorkspace: React.FC<{
                       <label style={styles.checkboxLabel}>
                         <input
                           type="checkbox"
-                          aria-label="Confirm workforce-owned destination"
+                          aria-label="Confirm it belongs to staff"
                           data-testid="test-send-workforce-attestation"
                           checked={testWorkforceConfirmed}
                           onChange={(e) => setTestWorkforceConfirmed(e.target.checked)}
@@ -5436,10 +5360,9 @@ const NotificationManagementWorkspace: React.FC<{
                           }
                         />
                         <span>
-                          I attest that this destination belongs to an authorized MonieNaija
-                          workforce operator and is <strong>not</strong> a customer phone number or
-                          email address. Changing the channel or destination requires a new
-                          attestation.
+                          I confirm this belongs to a MonieNaija staff member and is{' '}
+                          <strong>not</strong> a customer phone number or email address. Changing
+                          the channel or destination requires a new attestation.
                         </span>
                       </label>
                     </div>
@@ -5487,7 +5410,7 @@ const NotificationManagementWorkspace: React.FC<{
                         role="status"
                         data-testid="test-send-outcome-banner"
                       >
-                        <strong>Test-Send Status: {testOutcome.status}</strong>
+                        <strong>Test-Send Status: {plainWords(testOutcome.status)}</strong>
                         {testOutcome.status === 'SENT' && testOutcome.provider === 'console' && (
                           <p>Console simulation only; no live provider delivery was confirmed.</p>
                         )}
@@ -5503,12 +5426,14 @@ const NotificationManagementWorkspace: React.FC<{
                         <div style={{ marginTop: 4, fontSize: 12 }}>
                           {testOutcome.deliveryId && (
                             <span>
-                              Delivery ID: <code>{testOutcome.deliveryId}</code> ·{' '}
+                              Delivery ID:{' '}
+                              <code>{<RecordNumber value={testOutcome.deliveryId} />}</code> ·{' '}
                             </span>
                           )}
                           {testOutcome.approvalId && (
                             <span>
-                              Approval ID: <code>{testOutcome.approvalId}</code> ·{' '}
+                              Approval ID:{' '}
+                              <code>{<RecordNumber value={testOutcome.approvalId} />}</code> ·{' '}
                             </span>
                           )}
                           {testOutcome.providerRef && (
@@ -5518,7 +5443,8 @@ const NotificationManagementWorkspace: React.FC<{
                           )}
                           {testOutcome.correlationId && (
                             <span>
-                              Correlation ID: <code>{testOutcome.correlationId}</code>
+                              Correlation ID:{' '}
+                              <code>{<RecordNumber value={testOutcome.correlationId} />}</code>
                             </span>
                           )}
                         </div>
@@ -5545,7 +5471,7 @@ const NotificationManagementWorkspace: React.FC<{
                       >
                         {isSendingTest
                           ? 'Submitting Test-Send…'
-                          : `Submit Controlled ${testChannel} Test-Send`}
+                          : `Submit Controlled ${plainWords(testChannel)} Test-Send`}
                       </button>
                       <Button
                         size="sm"

@@ -98,15 +98,13 @@ export function proposalStatusCopy(proposal: RewardProposal): ProposalStatusCopy
     case 'APPROVED_NOT_APPLIED':
       return {
         label: 'Approved — awaiting application',
-        detail:
-          'Approved by a Finance Controller, but nothing is saved. Applying saves the rule; approval alone changes no configuration.',
+        detail: 'Approved, but not saved yet. Put it into use to save it.',
         tone: 'warning',
       };
     case 'APPLIED':
       return {
         label: 'Applied — rule saved',
-        detail:
-          'The reward rule exists at the version shown. Applying configures the rule; it does not earn, credit or pay any reward.',
+        detail: 'The reward rule is saved. Nobody has been paid a reward yet.',
         tone: 'success',
       };
     case 'REJECTED':
@@ -152,7 +150,7 @@ export function productLabel(terms: RewardProposalTerms): string {
   if (!terms.productCode) return 'product not recorded';
   return terms.productName
     ? `${terms.productName} (${terms.productCode})`
-    : `${terms.productCode} (not in the product catalogue)`;
+    : `${terms.productCode} (no longer in the list)`;
 }
 
 /** The per-reward cap in the rule's currency, or null when the rule sets none. */

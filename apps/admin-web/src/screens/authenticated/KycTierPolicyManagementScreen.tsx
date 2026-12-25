@@ -1,3 +1,4 @@
+import { shortReference } from '../../utils/short-reference';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Field, PageHeader, StatusBadge } from '../../design-system/primitives';
 import { EmptyState, LoadingState, UnavailableState } from '../../design-system/workflow-states';
@@ -384,8 +385,8 @@ const KycTierPolicyManagementWorkspace: React.FC<
       setBaseline(nextBaseline);
       setNotice(
         result.replay
-          ? `Existing proposal ${result.id} reloaded.`
-          : `Tier-policy proposal ${result.id} submitted for independent review.`,
+          ? `Existing proposal ${shortReference(result.id)} reloaded.`
+          : `Tier-policy proposal ${shortReference(result.id)} submitted for independent review.`,
       );
       await refresh(false);
     } catch (e) {
@@ -417,12 +418,12 @@ const KycTierPolicyManagementWorkspace: React.FC<
         decision === 'approve'
           ? await KycTierPolicyApi.approve(proposal.id)
           : await KycTierPolicyApi.reject(proposal.id);
-      setNotice(`Proposal ${proposal.id} ${result.state.toLowerCase()}.`);
+      setNotice(`Proposal ${shortReference(proposal.id)} ${result.state.toLowerCase()}.`);
       await refresh(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Decision outcome is not confirmed.');
       setNotice(
-        'The reloaded proposal state is authoritative. Do not assume a failed response means the decision was not recorded.',
+        'Look at the status now. Your decision may have been saved even if you saw an error.',
       );
       await refresh(false);
     } finally {
@@ -715,7 +716,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
                   <div className="kyc-governance-actions">
                     {proposal.maker_id === principal?.principalId && (
                       <span className="kyc-governance-muted">
-                        Maker cannot review own proposal.
+                        You cannot decide your own request.
                       </span>
                     )}
                     <Button

@@ -369,7 +369,7 @@ const AgentClassesWorkspace: React.FC<{
             row.version < 1,
         )
       )
-        throw new Error('Invalid Agent class catalogue response.');
+        throw new Error('Agent classes could not be read.');
       if (request === listGeneration.current) {
         setItems(rows as AgentClassRecord[]);
         setClassNeedsRefresh(false);
@@ -450,7 +450,7 @@ const AgentClassesWorkspace: React.FC<{
         (item) => item.id === target.id && item.version === target.version,
       );
       if (!current) {
-        setError('Catalogue changed; choose the current class again.');
+        setError('The list has changed. Choose the class again.');
         return;
       }
       applyChooseClass(current);
@@ -563,9 +563,7 @@ const AgentClassesWorkspace: React.FC<{
       return;
     const code = classLimitProfileCode.trim().toUpperCase();
     if (!/^[A-Z0-9_]{3,80}$/.test(code)) {
-      setClassLimitsError(
-        'Limit profile code must be 3–80 uppercase letters, digits, or underscores (e.g. AGENT_CLASS_STANDARD).',
-      );
+      setClassLimitsError('Choose a set of limits from the list.');
       return;
     }
     const request = ++mutationGeneration.current;
@@ -581,12 +579,12 @@ const AgentClassesWorkspace: React.FC<{
       });
       if (request !== mutationGeneration.current) return;
       if (!matchesLimitReceipt(receipt, selected.id, code, true))
-        throw new Error('Unconfirmed class limit assignment receipt.');
+        throw new Error('We could not confirm it. Refresh and check.');
       setClassLimitProfileCode('');
       setClassLimitsMsg(
         canViewLimits
-          ? `Assigned limit profile ${code} to class ${selected.reference}.`
-          : `Assigned limit profile ${code} to class ${selected.reference}. Viewing assignments requires limit.view.`,
+          ? `Assigned limit profile ${plainWords(code)} to class ${selected.reference}.`
+          : `${plainWords(code)} now applies to class ${selected.reference}. Your role cannot see limits already given.`,
       );
       if (canViewLimits) {
         await loadClassLimitAssignments(selected.id);
@@ -647,9 +645,9 @@ const AgentClassesWorkspace: React.FC<{
           assignment.version,
         )
       )
-        throw new Error('Unconfirmed class limit update receipt.');
+        throw new Error('We could not confirm it. Refresh and check.');
       setClassLimitsMsg(
-        `Class limit ${assignment.limitProfileCode} ${assignment.isActive ? 'deactivated' : 'activated'}.`,
+        `Class limit ${plainWords(assignment.limitProfileCode)} ${assignment.isActive ? 'deactivated' : 'activated'}.`,
       );
       if (canViewLimits) {
         await loadClassLimitAssignments(selected.id, classLimitsPage?.page ?? 1);
@@ -816,7 +814,7 @@ const AgentClassesWorkspace: React.FC<{
       <div className="mn-operational" style={styles.wrap}>
         <DeniedState
           title="Agent classes & services is not available"
-          description="Agent class listing requires agent.view. Editing also requires agent.manage_classes. No Agent class content is shown or requested in this session."
+          description="Your role cannot see agent classes."
           requiredFunction="agent.view"
         />
       </div>

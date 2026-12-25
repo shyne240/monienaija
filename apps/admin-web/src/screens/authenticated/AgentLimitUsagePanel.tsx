@@ -46,7 +46,7 @@ const toPage = (value: any, page: number): Page<any> => {
     value.data.some((row: any) => !row || typeof row.id !== 'string' || !row.id) ||
     (value.total > 0 && value.data.length === 0)
   )
-    throw new Error('Limit diagnostics returned an invalid or mismatched response.');
+    throw new Error('The limits could not be read.');
   return { rows: value.data, total: value.total, totalPages: value.totalPages, page: value.page };
 };
 
@@ -123,7 +123,7 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
       <section aria-label="Usage and reservations" style={panel}>
         <DeniedState
           title="Usage and reservations are not available"
-          description="Reading usage and reservations requires limit.view. Nothing has been loaded."
+          description="Your role cannot see limits."
           requiredFunction="limit.view"
         />
       </section>
@@ -132,7 +132,7 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
 
   return (
     <section aria-label="Usage and reservations" style={panel} data-testid="agent-usage-panel">
-      <p style={eyebrow}>READ-ONLY DIAGNOSTICS</p>
+      <p style={eyebrow}>LIMITS USED</p>
       <h3 style={heading}>Usage and reservations</h3>
       <p style={muted}>
         Recorded usage and reserved amounts for this Agent. These are diagnostics, not a remaining
@@ -219,7 +219,7 @@ export const AgentLimitUsagePanel: React.FC<{ agentId: string; canRead: boolean 
         <div data-testid="agent-reservations-empty">
           <EmptyState
             title="No reservations are recorded for this Agent."
-            description="The reservations read completed successfully and returned no records."
+            description="Nothing is being held."
             appliedFilters={[`Agent: ${agentId}`]}
           />
         </div>

@@ -337,7 +337,7 @@ const C2C_CREATED_FORBIDDEN_VARIABLE_NAMES = new Set<string>([
 
 const FORBIDDEN_LITERAL_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\brobe_[0-9a-f]{8,}\b/i, label: 'Robase live API key literal (robe_...)' },
-  { pattern: /\bjournal:[a-z0-9_-]+/i, label: 'Internal ledger journal identifier (journal:...)' },
+  { pattern: /\bjournal:[a-z0-9_-]+/i, label: 'Internal number' },
   { pattern: /\bledger[_-]?account[_-]?id\b/i, label: 'Internal ledger account identifier' },
   { pattern: /\b(?:transaction\s+)?pin\s*[:=]/i, label: 'Credential/PIN disclosure assignment' },
   { pattern: /\botp\s*[:=]/i, label: 'OTP secret disclosure assignment' },
@@ -409,7 +409,7 @@ export function validateTemplateDraft(input: TemplateDraftValidationInput): stri
   const { event, channel, subject, body, changeSummary } = input;
 
   if (!event || typeof event !== 'object' || Array.isArray(event)) {
-    errors.push('Select a notification event from the catalogue.');
+    errors.push('Choose a message.');
     return errors;
   }
   if (channel !== 'SMS' && channel !== 'EMAIL') {
@@ -454,7 +454,7 @@ export function validateTemplateDraft(input: TemplateDraftValidationInput): stri
     event.templateEditable !== true
   ) {
     errors.push(
-      `Event "${event.eventType}" is a mandatory SECURITY direct-send flow. Templates for OTP and credential events are fixed in code so secrets can never be persisted.`,
+      `“${event.eventType}” is a security message. Its wording is fixed so that codes stay safe.`,
     );
     return errors;
   }
@@ -522,7 +522,7 @@ export function validateTemplateDraft(input: TemplateDraftValidationInput): stri
       continue;
     }
     if (!/^[a-z][a-z0-9_]*$/.test(token)) {
-      errors.push(`Variable "{{${token}}}" must use lowercase snake_case variable syntax.`);
+      errors.push(`“{{${token}}}” is not written correctly.`);
       continue;
     }
     if (!allowedNames.has(token)) {
@@ -732,12 +732,12 @@ export interface TriggerConfigValidationInput {
 export function validateTriggerConfigurationChange(input: TriggerConfigValidationInput): string[] {
   const errors: string[] = [];
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return ['Select a notification event to configure.'];
+    return ['Choose a message.'];
   }
   const { event, eventEnabled, smsEnabled, emailEnabled, reason } = input;
 
   if (!event || typeof event !== 'object' || Array.isArray(event)) {
-    errors.push('Select a notification event to configure.');
+    errors.push('Choose a message.');
     return errors;
   }
   if (
@@ -749,7 +749,7 @@ export function validateTriggerConfigurationChange(input: TriggerConfigValidatio
     return errors;
   }
   if (typeof event.eventType !== 'string' || event.eventType.trim() === '') {
-    errors.push('The selected notification event could not be verified; refresh the registry.');
+    errors.push('That message could not be checked. Press Refresh.');
     return errors;
   }
 
@@ -784,16 +784,16 @@ export function validateTriggerConfigurationChange(input: TriggerConfigValidatio
     const unverified = targets.filter(({ current }) => typeof current !== 'boolean');
     errors.push(
       unverified.length === targets.length
-        ? 'Event configuration is unavailable; refresh the registry.'
+        ? 'Settings could not be loaded. Press Refresh.'
         : 'Modify at least one Event, SMS or Email control before submitting a change.',
     );
   }
   for (const { target } of changed) {
     const snapshot = getNotificationConfigurationSnapshot(event, target);
     if (!snapshot) {
-      errors.push(`${target} configuration or version is unavailable; refresh the registry.`);
+      errors.push(`${target} settings could not be loaded. Press Refresh.`);
     } else if (snapshot.locked) {
-      errors.push(`${target} configuration is locked and cannot be changed.`);
+      errors.push(`${target} cannot be changed.`);
     }
   }
 
@@ -849,16 +849,14 @@ export function validateTestSendRequest(input: TestSendValidationInput): {
     }
   } else {
     if (!isValidEmailAddress(input.destination)) {
-      errors.push('Enter a valid workforce email address (e.g. ops.tester@monienaija.internal).');
+      errors.push('Enter a correct staff email address.');
     } else {
       normalizedDestination = input.destination.trim().toLowerCase();
     }
   }
 
   if (!input.workforceDestinationConfirmed) {
-    errors.push(
-      'Confirm that the destination belongs to an authorized workforce operator and never a customer.',
-    );
+    errors.push('Confirm that this belongs to staff, never a customer.');
   }
 
   return { errors, normalizedDestination };
@@ -1096,7 +1094,7 @@ export function validateProviderConfigProposalDraft(
 ): string[] {
   const errors: string[] = [];
   if (!draft || typeof draft !== 'object' || Array.isArray(draft)) {
-    return ['Provider configuration proposal could not be verified.'];
+    return ['The change could not be checked.'];
   }
   if (draft.channel !== 'SMS' && draft.channel !== 'EMAIL') {
     errors.push('Provider channel must be SMS or EMAIL.');
@@ -1109,7 +1107,7 @@ export function validateProviderConfigProposalDraft(
   // reports version 0 for unconfigured channels), so only negative or
   // non-integer versions are unverified.
   if (!Number.isSafeInteger(draft.expectedVersion) || draft.expectedVersion < 0) {
-    errors.push('A verified current provider configuration version is required.');
+    errors.push('Press Refresh first.');
   }
   if (
     draft.credentialAction !== 'KEEP_EXISTING' &&
@@ -1194,18 +1192,14 @@ export function validateProviderConfigProposalDraft(
   if (draft.channel === 'EMAIL' && provider === 'brevo') {
     for (const field of ['spfConfigured', 'dkimConfigured', 'dmarcConfigured'] as const) {
       if (typeof draft[field] !== 'boolean') {
-        errors.push(
-          `Brevo configuration proposals must explicitly specify ${field} as a boolean (true or false).`,
-        );
+        errors.push(`Say yes or no for ${field}.`);
       }
     }
   }
 
   if (draft.credentialAction === 'SET_ENCRYPTED') {
     if (!isExternal) {
-      errors.push(
-        'Encrypted API keys can only be configured for external providers (Robase, Brevo, Resend).',
-      );
+      errors.push('A key is only for Robase, Brevo or Resend.');
     } else {
       const key = (typeof draft.apiKey === 'string' ? draft.apiKey : '').trim();
       if (!key) {
@@ -1235,9 +1229,7 @@ export function validateProviderConfigProposalDraft(
     isExternal &&
     hasExistingStoredCredential !== true
   ) {
-    errors.push(
-      'No stored credential exists yet for this channel; select "Set / Rotate Encrypted API Key" or "Use Server Environment Secret".',
-    );
+    errors.push('There is no key saved yet. Choose to set one.');
   } else if (draft.credentialAction === 'CLEAR' && isExternal && draft.enabled) {
     errors.push('Cannot clear credentials while the external provider is enabled.');
   }
@@ -1283,15 +1275,14 @@ const AMOUNT_VAR: ApprovedTemplateVariable = {
 
 const REFERENCE_VAR: ApprovedTemplateVariable = {
   name: 'reference',
-  description:
-    'Validated public transaction or ticket reference (never internal ledger/journal ID)',
+  description: 'The transaction or case number',
   sampleValue: 'SAMPLE-1',
   sourceSummary: 'redactedPayload.reference (validated public shape)',
 };
 
 const STATUS_VAR: ApprovedTemplateVariable = {
   name: 'status',
-  description: 'Customer-visible support ticket lifecycle status (allowlisted enum value)',
+  description: 'The support case status',
   sampleValue: 'IN_PROGRESS',
   sourceSummary: 'redactedPayload.status (allowlisted)',
 };
@@ -1305,8 +1296,7 @@ const SENDER_NAME_VAR: ApprovedTemplateVariable = {
 
 const LOCATOR_CLAUSE_VAR: ApprovedTemplateVariable = {
   name: 'locator_clause',
-  description:
-    'Optional HTTPS-validated public Cash-to-Cash Agent outlet locator clause (Decision D-N5)',
+  description: 'Where to find an agent',
   sampleValue: ' Find an active outlet: https://monienaija.example/agents',
   sourceSummary: 'redactedPayload.locatorUrl (CASH_TO_CASH_LOCATOR_URL, https-validated)',
 };
@@ -1333,7 +1323,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
     lockReason:
       'Mandatory SECURITY direct-send OTP: bypasses outbox and customer opt-out; cannot be disabled or edited.',
     templateEditable: false,
-    securityNotes: 'Rendered OTP is never persisted in outbox_events or notification_deliveries.',
+    securityNotes: 'The code is never stored.',
     approvedVariables: [],
     activeSmsVersion: null,
     activeEmailVersion: null,
@@ -1341,18 +1331,16 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'customer.credentials.temporary_credential',
     category: 'SECURITY',
-    description:
-      'Workforce-issued temporary customer login credential SMS (direct provider path; bypasses outbox).',
+    description: 'A temporary password for a customer, sent by SMS.',
     deliveryClass: 'SECURITY',
     recipientTarget: 'CUSTOMER',
     runtimeTriggerState: 'DIRECT_PROVIDER_BYPASS',
     smsEnabled: true,
     emailEnabled: false,
     toggleLocked: true,
-    lockReason:
-      'Mandatory SECURITY direct-send credential: fixed code template; never persisted or toggleable.',
+    lockReason: 'A security message. It cannot be changed.',
     templateEditable: false,
-    securityNotes: 'Temporary credentials must never become configurable template variables.',
+    securityNotes: 'Temporary passwords can never be part of the wording.',
     approvedVariables: [],
     activeSmsVersion: null,
     activeEmailVersion: null,
@@ -1368,8 +1356,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
     smsEnabled: true,
     emailEnabled: false,
     toggleLocked: true,
-    lockReason:
-      'Mandatory SECURITY MFA challenge: fixed code template; never persisted or toggleable.',
+    lockReason: 'A security message. It cannot be changed.',
     templateEditable: false,
     securityNotes: 'Delivered strictly to the customer verified primary phone, never the Agent.',
     approvedVariables: [],
@@ -1482,7 +1469,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'support.ticket.assigned',
     category: 'SUPPORT',
-    description: 'Support ticket assigned to workforce operator.',
+    description: 'A support case was given to a staff member.',
     deliveryClass: 'TRANSACTIONAL',
     recipientTarget: 'CUSTOMER_AND_AGENT',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1556,8 +1543,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
     toggleLocked: false,
     lockReason: null,
     templateEditable: true,
-    securityNotes:
-      'Internal workforce notes (isInternal=true) never generate notification intents.',
+    securityNotes: 'Staff notes never send a message.',
     approvedVariables: [REFERENCE_VAR],
     activeSmsVersion: 1,
     activeEmailVersion: 1,
@@ -1567,8 +1553,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'cash_to_cash.created',
     category: 'CASH_TO_CASH',
-    description:
-      'Beneficiary SMS on Cash-to-Cash initiation (outbox-wired at initiation; registry SMS configuration enabled, EMAIL disabled).',
+    description: 'Tells the receiver that cash is waiting for them.',
     deliveryClass: 'INFORMATIONAL',
     recipientTarget: 'BENEFICIARY_PHONE',
     runtimeTriggerState: 'LIVE_OUTBOX',
@@ -1577,8 +1562,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
     toggleLocked: false,
     lockReason: null,
     templateEditable: true,
-    securityNotes:
-      'Audit Finding F-S2 (unified with the Arena 4 registry contract): Must NEVER disclose the transfer number, senderPhone, or secret transferCode. The registry allowlist for this event is {{sender_name}}, {{amount}}, and {{locator_clause}} (https-validated public locator only).',
+    securityNotes: 'Never shows the transfer number, the sender’s phone or the secret code.',
     approvedVariables: [SENDER_NAME_VAR, AMOUNT_VAR, LOCATOR_CLAUSE_VAR],
     activeSmsVersion: 1,
     activeEmailVersion: 1,
@@ -1586,7 +1570,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'cash_to_cash.claimed',
     category: 'CASH_TO_CASH',
-    description: 'Cash-to-Cash redemption completion notification (no backend trigger wired yet).',
+    description: 'Tells the sender that the cash was collected. Not sent yet.',
     deliveryClass: 'INFORMATIONAL',
     recipientTarget: 'CUSTOMER_AND_AGENT',
     runtimeTriggerState: 'UNWIRED_OUTBOX',
@@ -1602,8 +1586,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'cash_to_cash.expired',
     category: 'CASH_TO_CASH',
-    description:
-      'Cash-to-Cash transfer expiry notification for unclaimed transfers (no backend trigger wired yet).',
+    description: 'Tells the sender that nobody collected the cash. Not sent yet.',
     deliveryClass: 'INFORMATIONAL',
     recipientTarget: 'CUSTOMER_AND_AGENT',
     runtimeTriggerState: 'UNWIRED_OUTBOX',
@@ -1655,7 +1638,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'agent.activated',
     category: 'AGENT_LIFECYCLE',
-    description: 'Agent lifecycle status activated (pending Agent phone contact model D-N6).',
+    description: 'An agent can start working. Not sent yet.',
     deliveryClass: 'INFORMATIONAL',
     recipientTarget: 'AGENT',
     runtimeTriggerState: 'UNWIRED_OUTBOX',
@@ -1671,7 +1654,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'agent.suspended',
     category: 'AGENT_LIFECYCLE',
-    description: 'Agent lifecycle status suspended (pending Agent phone contact model D-N6).',
+    description: 'An agent was suspended. Not sent yet.',
     deliveryClass: 'INFORMATIONAL',
     recipientTarget: 'AGENT',
     runtimeTriggerState: 'UNWIRED_OUTBOX',
@@ -1687,7 +1670,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'agent.terminated',
     category: 'AGENT_LIFECYCLE',
-    description: 'Agent lifecycle status terminated (pending Agent phone contact model D-N6).',
+    description: 'An agent was stopped. Not sent yet.',
     deliveryClass: 'INFORMATIONAL',
     recipientTarget: 'AGENT',
     runtimeTriggerState: 'UNWIRED_OUTBOX',
@@ -1703,7 +1686,7 @@ export const BASELINE_CODE_EVENT_CATALOGUE: NotificationEventCatalogueItem[] = [
   {
     eventType: 'agent.reactivated',
     category: 'AGENT_LIFECYCLE',
-    description: 'Agent lifecycle status reactivated (pending Agent phone contact model D-N6).',
+    description: 'An agent can work again. Not sent yet.',
     deliveryClass: 'INFORMATIONAL',
     recipientTarget: 'AGENT',
     runtimeTriggerState: 'UNWIRED_OUTBOX',

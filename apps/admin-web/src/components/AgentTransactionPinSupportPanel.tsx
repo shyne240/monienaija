@@ -1,3 +1,6 @@
+import { plainWords } from '../utils/plain-words';
+import { shortReference } from '../utils/short-reference';
+import { RecordNumber } from './RecordNumber';
 import React, { useEffect, useRef, useState } from 'react';
 import './agent-workspaces.css';
 import './agent-governance.css';
@@ -114,7 +117,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
       if (!valid()) return;
       setPinState(null);
       setReason('');
-      setMessage(`Transaction PIN lockout cleared for Agent ${agentId}.`);
+      setMessage(`Transaction PIN lockout cleared for Agent ${shortReference(agentId)}.`);
       if (loadPinStatus) {
         // The unlock already succeeded: a failed refresh must never be
         // reported as a failed unlock, or the operator may unlock again.
@@ -163,9 +166,8 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
       </div>
 
       <p className="mn-agent-workspace__description">
-        Security boundary (V1-AGENT-05): Workforce operators never view, generate, or set an
-        Agent&apos;s Transaction PIN. Agents create and rotate their own 4–12 digit PIN in Agent
-        Mobile; after 5 failed attempts, PIN lockout requires verified Support remediation.
+        Staff can never see or set an agent&apos;s PIN. The agent sets it in their app. After 5
+        wrong tries it locks, and Support has to help.
       </p>
 
       {!loadPinStatus && !onUnlockPin ? (
@@ -175,12 +177,13 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
             role="note"
             data-testid="agent-pin-support-dependency"
           >
-            <strong>Policy-Blocked Capability (V1-AGENT-05 §7):</strong> Operational Agent
-            Transaction PIN status and lockout-reset endpoints (
+            <strong>Policy-Blocked Capability (V1-AGENT-05 §7):</strong> Checking or unlocking an
+            agent’s PIN from here is not available yet (
             <code>GET /internal/admin/agents/:id/transaction-pin</code> and{' '}
             <code>POST /internal/admin/agents/:id/transaction-pin/unlock</code>) remain disabled
             pending explicit dual-control governance policy. Record verified out-of-band identity
-            evidence in the Support ticket thread for Agent <code>{agentId}</code>.
+            evidence in the Support ticket thread for Agent{' '}
+            <code>{<RecordNumber value={agentId} />}</code>.
           </div>
           <div className="agent-governance__actions">
             <button type="button" disabled className="mn-agent-workspace__button">
@@ -242,7 +245,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
                       : 'agent-governance__badge'
                   }
                 >
-                  {pinState.status}
+                  {plainWords(pinState.status)}
                 </span>
                 {pinState.pinVersion != null && (
                   <span>

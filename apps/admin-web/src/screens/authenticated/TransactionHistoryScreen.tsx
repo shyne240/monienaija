@@ -85,7 +85,7 @@ const OUTSIDE: Record<string, { from?: Party; to?: Party }> = {
   BANK_TO_WALLET: { from: { name: 'Bank transfer', detail: 'From another bank' } },
   CUSTOMER_FUNDING: { from: { name: 'MonieNaija', detail: 'Wallet funding' } },
   AGENT_FUNDING: { from: { name: 'MonieNaija', detail: 'Agent funding' } },
-  AGENT_DEFUNDING: { to: { name: 'MonieNaija', detail: 'Returned by agent' } },
+  AGENT_DEFUNDING: { to: { name: 'MonieNaija', detail: 'Taken back from agent' } },
 };
 const ends = (row: Row) => ({
   from: row.from ?? OUTSIDE[row.type]?.from ?? null,
@@ -284,7 +284,7 @@ function History({
         if (active) setDetail(r);
       })
       .catch((e) => {
-        if (active) setDetailError(e.message || 'Transaction unavailable or outside your scope');
+        if (active) setDetailError(e.message || 'This transaction is not available to you');
       });
     return () => {
       active = false;
@@ -357,7 +357,7 @@ function History({
     return (
       <div className="th-workspace">
         <DeniedState
-          description="Permission required: transaction.view. Contact your workforce administrator."
+          description="Your role cannot see transactions."
           requiredFunction="transaction.view"
         />
       </div>

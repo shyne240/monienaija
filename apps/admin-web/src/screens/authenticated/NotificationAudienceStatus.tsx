@@ -1,3 +1,4 @@
+import { plainWords } from '../../utils/plain-words';
 import React from 'react';
 
 /**
@@ -70,7 +71,7 @@ export const NotificationAudienceStatus: React.FC = () => (
               style={{ borderTop: '1px solid #e6eeea' }}
             >
               <td style={{ padding: '10px' }}>{row.audience}</td>
-              <td style={{ padding: '10px' }}>{row.state}</td>
+              <td style={{ padding: '10px' }}>{plainWords(row.state)}</td>
               <td style={{ padding: '10px', color: row.enabled ? '#1f3b33' : '#6b7a74' }}>
                 {row.enabled ? row.control : <span aria-disabled="true">{row.control}</span>}
               </td>

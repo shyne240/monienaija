@@ -1,3 +1,5 @@
+import { shortReference } from '../../utils/short-reference';
+import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import { Button, PageHeader } from '../../design-system/primitives';
 import {
@@ -216,11 +218,11 @@ const WorkforceWorkspace: React.FC<{
         '/internal/a2/workforce/dashboard/widgets/workforce-overview',
       );
       if (request !== overviewRequest.current) return;
-      if (!validWorkforceOverview(data)) throw new Error('Invalid workforce overview response.');
+      if (!validWorkforceOverview(data)) throw new Error('The staff figures could not be read.');
       setOverview(data);
     } catch (err: any) {
       if (request === overviewRequest.current)
-        setError(err?.message || 'Failed to load workforce overview');
+        setError(err?.message || 'The staff figures could not be loaded');
     } finally {
       if (request === overviewRequest.current) setLoading(false);
     }
@@ -270,7 +272,7 @@ const WorkforceWorkspace: React.FC<{
       if (!validSupportProvisioningReceipt(result, username)) {
         setUncertain({ action: 'provision', target: username });
         setCreateErr(
-          'The provisioning response was incomplete. The outcome and credential are unconfirmed; check an authorized workforce record before retrying.',
+          'We could not confirm the new staff member. Check the staff list before you try again.',
         );
         return;
       }
@@ -284,7 +286,7 @@ const WorkforceWorkspace: React.FC<{
       if (request === createRequest.current) {
         setUncertain({ action: 'provision', target: username });
         setCreateErr(
-          `Provisioning outcome not confirmed; check an authorized workforce record before retrying. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm the new staff member. Check the staff list before you try again. ${err?.message || 'Service unavailable.'}`,
         );
       }
     } finally {
@@ -346,12 +348,10 @@ const WorkforceWorkspace: React.FC<{
       if (request !== disableRequest.current) return;
       if (!validSupportDisableReceipt(result, id)) {
         setUncertain({ action: 'disable', target: id });
-        setDisableErr(
-          'Disable outcome not confirmed; check an authorized workforce record before retrying.',
-        );
+        setDisableErr('We could not confirm it. Check the staff list before you try again.');
         return;
       }
-      setDisableRes(`Support user ${id} disabled.`);
+      setDisableRes(`Support user ${shortReference(id)} disabled.`);
       setDisableUserId('');
       setDisableReason('');
       if (canViewOverview) void fetchOverview();
@@ -359,7 +359,7 @@ const WorkforceWorkspace: React.FC<{
       if (request === disableRequest.current) {
         setUncertain({ action: 'disable', target: id });
         setDisableErr(
-          `Disable outcome not confirmed; check an authorized workforce record before retrying. ${err?.message || 'Service unavailable.'}`,
+          `We could not confirm it. Check the staff list before you try again. ${err?.message || 'Service unavailable.'}`,
         );
       }
     } finally {
@@ -376,8 +376,8 @@ const WorkforceWorkspace: React.FC<{
     return (
       <div className="mn-operational" style={wrap}>
         <DeniedState
-          title="Workforce access unavailable"
-          description="This screen requires workforce.dashboard.view, workforce.user.create, or workforce.user.suspend. Nothing has been changed, and no workforce content is shown here."
+          title="Not available"
+          description="Your role cannot see staff."
           requiredFunction="workforce.dashboard.view / workforce.user.create / workforce.user.suspend"
         />
       </div>
@@ -406,8 +406,8 @@ const WorkforceWorkspace: React.FC<{
       ) : null}
       {uncertain && (
         <UncertainWriteState
-          attemptedAction={`Independent workforce review required: the ${uncertain.action} action for ${uncertain.target}`}
-          description="Inspect authorized workforce and audit records before acting again. A missing record or fresh read cannot exclude a late commit. A lost one-time credential may be unrecoverable. This lock is local and lost on confirmed exit or session change."
+          attemptedAction={`Please check first: ${plainWords(uncertain.action)} for ${uncertain.target}`}
+          description="Look at the staff list and the activity log before you try again. A password shown once cannot be shown again."
           actions={
             <button
               type="button"
@@ -417,13 +417,13 @@ const WorkforceWorkspace: React.FC<{
                 setDisableErr('');
               }}
             >
-              I reviewed workforce and audit records
+              I have checked
             </button>
           }
         />
       )}
 
-      <nav className="workforce-redesign__nav" aria-label="Workforce workspace sections">
+      <nav className="workforce-redesign__nav" aria-label="Sections">
         {canViewOverview && <a href="#workforce-overview">Overview</a>}
         {canCreateSupportUser && <a href="#workforce-provision">Add someone</a>}
         {canSuspendSupportUser && <a href="#workforce-disable">Switch off a login</a>}
@@ -432,7 +432,7 @@ const WorkforceWorkspace: React.FC<{
         <section
           id="workforce-overview"
           className="workforce-redesign__panel"
-          aria-label="Workforce overview"
+          aria-label="Staff at a glance"
         >
           <div className="workforce-redesign__heading">
             <div>
@@ -445,23 +445,23 @@ const WorkforceWorkspace: React.FC<{
           </div>
           {error && !loading ? (
             <ErrorState
-              title="Workforce overview could not be loaded"
+              title="The staff figures could not be loaded"
               description={error}
               onRetry={() => void fetchOverview()}
             />
           ) : null}
           {loading ? (
-            <LoadingState label="Loading workforce overview…" rows={3} />
+            <LoadingState label="Loading…" rows={3} />
           ) : overview ? (
             <>
               <div className="workforce-redesign__stats">
                 <div>
                   <span>Staff</span>
-                  <strong>{overview.activeWorkforceHeadcount ?? 'Not returned'}</strong>
+                  <strong>{overview.activeWorkforceHeadcount ?? 'Not known'}</strong>
                 </div>
                 <div>
                   <span>Signed in now</span>
-                  <strong>{overview.activeSessionCount ?? 'Not returned'}</strong>
+                  <strong>{overview.activeSessionCount ?? 'Not known'}</strong>
                 </div>
               </div>
               <div className="workforce-redesign__distribution-heading">
@@ -484,18 +484,14 @@ const WorkforceWorkspace: React.FC<{
               {overview.activeWorkforceHeadcount === undefined ||
               overview.activeSessionCount === undefined ? (
                 <UnavailableState
-                  title="Some workforce figures were not returned"
-                  description="The overview read succeeded but did not include every figure. A figure shown as not returned is unknown, not zero."
+                  title="Some figures are missing"
+                  description="A missing figure is not zero. We just could not read it."
                 />
               ) : null}
               {roleRows.length === 0 ? (
                 <EmptyState
-                  title={
-                    roleSearch.trim()
-                      ? 'No returned roles match this search.'
-                      : 'No active role assignments were returned.'
-                  }
-                  description="The workforce overview read succeeded and returned no role assignments for this view."
+                  title={roleSearch.trim() ? 'No role matches.' : 'Nobody has a role yet.'}
+                  description="Nobody has a role yet."
                   appliedFilters={
                     roleSearch.trim() ? [`Role search: ${roleSearch.trim()}`] : undefined
                   }
@@ -506,8 +502,8 @@ const WorkforceWorkspace: React.FC<{
             </>
           ) : !error ? (
             <UnavailableState
-              title="No overview data was returned by the workforce widget"
-              description="The workforce figures are unavailable from this source. They are unknown, not zero."
+              title="No figures yet"
+              description="A missing figure is not zero. We just could not read it."
             />
           ) : null}
         </section>
@@ -686,7 +682,7 @@ const WorkforceWorkspace: React.FC<{
             <dl>
               <div>
                 <dt>Support person</dt>
-                <dd>{disableName || pendingDisable.id}</dd>
+                <dd>{disableName || <RecordNumber value={pendingDisable.id} />}</dd>
               </div>
               <div>
                 <dt>Reason</dt>

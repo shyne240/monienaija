@@ -126,8 +126,7 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
 
       {granted && empty && (
         <div style={styles.emptyBox} data-testid="widget-zero">
-          {emptyLabel ||
-            'Measured zero — the source was read for this period and returned no records.'}
+          {emptyLabel || 'Zero. We checked, and there was nothing in this period.'}
         </div>
       )}
 

@@ -1,3 +1,4 @@
+import { RecordNumber } from '../../components/RecordNumber';
 import './agent-funding-detail.css';
 import React from 'react';
 import { ErrorState } from '../../design-system/workflow-states';
@@ -75,14 +76,14 @@ export function fundingRecordConflicts(request: FundingDetailRequest): string[] 
     (isText(request.approvalApprovedBy) || isText(request.journalId) || executedClaim)
   ) {
     conflicts.push(
-      'The record is rejected but also carries an approver, journal or executed state.',
+      'The record says refused, but also shows an approval or payment. Please check it.',
     );
   }
   if (executedClaim && !isText(request.journalId)) {
-    conflicts.push('Execution is claimed without a journal receipt.');
+    conflicts.push('The record says done, but there is no payment record.');
   }
   if (isText(request.journalId) && !executedClaim) {
-    conflicts.push('A journal is present but the request state does not confirm execution.');
+    conflicts.push('There is a payment record, but the request does not say it is done.');
   }
   if (
     isText(request.approvalApprovedBy) &&
@@ -131,7 +132,7 @@ export function deriveVerification(
 
   return [
     {
-      label: 'Maker ≠ checker',
+      label: 'Two people needed',
       value:
         callerKnown && request.requesterPrincipalId === callerPrincipalId
           ? 'You submitted this request'
@@ -147,12 +148,12 @@ export function deriveVerification(
           : 'verified',
     },
     {
-      label: 'Request fingerprint',
+      label: 'Check code of the request',
       value: maskDigest(request.requestHash),
       state: isText(request.requestHash) ? 'verified' : 'pending',
     },
     {
-      label: 'Approval fingerprint',
+      label: 'Check code of the approval',
       value: maskDigest(request.approvalFingerprint),
       state: isText(request.approvalFingerprint) ? 'verified' : 'pending',
     },
@@ -181,7 +182,7 @@ export function deriveVerification(
       value: executed
         ? `Journal ${shortPrincipal(request.journalId ?? '')}`
         : executedClaim || isText(request.journalId)
-          ? 'Execution and journal receipt do not agree — posting is not verified'
+          ? 'The request and the payment record do not agree. Please check.'
           : 'Not posted',
       state: executed ? 'verified' : 'pending',
     },
@@ -251,11 +252,13 @@ export function AgentFundingDetail({
             </span>{' '}
             Request{' '}
             <code>
-              {isText(request.reference)
-                ? request.reference
-                : isText(request.id)
-                  ? request.id
-                  : 'not verified'}
+              {isText(request.reference) ? (
+                request.reference
+              ) : isText(request.id) ? (
+                <RecordNumber value={request.id} />
+              ) : (
+                'not verified'
+              )}
             </code>{' '}
             · prepared by {shortPrincipal(request.requesterPrincipalId)} ·{' '}
             {formatTimestamp(request.createdAt)}
@@ -291,7 +294,7 @@ export function AgentFundingDetail({
                 value={
                   agentBusinessName?.trim()
                     ? `${agentBusinessName.trim()}${agentReference ? ` · ${agentReference}` : ''}`
-                    : `Agent ${isText(request.agentId) ? request.agentId : 'not verified'} · business name withheld (reading the Agent directory needs agent.view, which this inbox does not require)`
+                    : `Agent ${isText(request.agentId) ? request.agentId : 'not verified'} · your role cannot see the business name`
                 }
               />
               <Row label="Amount" value={formatMinor(request.amountMinor, request.currency)} />
@@ -316,7 +319,7 @@ export function AgentFundingDetail({
                 value={isText(request.reference) ? request.reference : 'None'}
               />
               <Row
-                label="Reason given by the maker"
+                label="Reason given"
                 value={isText(request.reason) ? request.reason : 'No reason recorded'}
                 stacked
               />
@@ -344,17 +347,15 @@ export function AgentFundingDetail({
               ))}
             </ul>
             <p className="mn-fdet__note">
-              Eligibility and funding-pool state are not re-checked on this screen: no read contract
-              exposes them to the checker. The server re-verifies both at execution, and the posting
-              fails closed if either changed. They are not shown as verified here because they were
-              not verified here.
+              The agent and the balance are checked again when the money moves. If anything has
+              changed, nothing is moved.
             </p>
           </section>
         </div>
 
         <aside className="mn-fdet__aside">
           <section className="mn-fdet__card">
-            <h3 className="mn-fdet__card-title">Two steps, one decision-maker</h3>
+            <h3 className="mn-fdet__card-title">Two steps, same person</h3>
             <ol className="mn-fdet__steps">
               <li
                 className={`mn-fdet__step ${approved || rejected ? 'mn-fdet__step--done' : 'mn-fdet__step--active'}`}
@@ -364,20 +365,20 @@ export function AgentFundingDetail({
                   <strong>Approve or reject</strong>
                   <span className="mn-fdet__step-detail">
                     {approved
-                      ? 'Decision recorded. No journal was posted by this step.'
+                      ? 'Saved. No money has moved yet.'
                       : rejected
-                        ? 'Rejection recorded. No journal was posted by this step.'
-                        : 'Your decision is recorded against this request. No journal is posted.'}
+                        ? 'Refused. No money moved.'
+                        : 'Your decision is saved. No money moves at this step.'}
                   </span>
                 </span>
               </li>
               <li className={`mn-fdet__step ${executed ? 'mn-fdet__step--done' : ''}`}>
                 <span className="mn-fdet__step-n">2</span>
                 <span>
-                  <strong>Execute the approved request</strong>
+                  <strong>Move the money</strong>
                   <span className="mn-fdet__step-detail">
                     {executed
-                      ? 'Posted. The journal receipt is attached to this request.'
+                      ? 'Done. The payment record is attached.'
                       : approved
                         ? 'Unlocked. A second, deliberate action you take on this request.'
                         : 'Unlocks after step 1. A second, deliberate action you take on this request.'}
@@ -387,8 +388,7 @@ export function AgentFundingDetail({
             </ol>
             <p className="mn-fdet__note">
               Approval expires {formatTimestamp(request.approvalExpiresAt)} —{' '}
-              {remaining(request.approvalExpiresAt, now)}. If it lapses before execution, the
-              approved request can no longer be executed and a new request is needed.
+              {remaining(request.approvalExpiresAt, now)}. After that, a new request is needed.
             </p>
           </section>
         </aside>

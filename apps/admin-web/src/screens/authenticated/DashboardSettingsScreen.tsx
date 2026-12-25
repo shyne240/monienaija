@@ -175,7 +175,7 @@ const DashboardSettingsWorkspace: React.FC<{
         new Set(assignmentsRes.map((a) => a.roleKey)).size !== assignmentsRes.length ||
         new Set(templatesRes.map((t) => t.templateKey)).size !== templatesRes.length
       ) {
-        throw new Error('Invalid dashboard configuration response.');
+        throw new Error('The dashboard settings could not be read.');
       }
       if (request !== generation.current) return;
       setTemplates(templatesRes);
@@ -200,7 +200,7 @@ const DashboardSettingsWorkspace: React.FC<{
         setState('forbidden');
       } else {
         setState('error');
-        setErrorMessage(err?.message || 'Failed to load dashboard configuration.');
+        setErrorMessage(err?.message || 'The dashboard settings could not be loaded.');
       }
     }
   }, [canAssign]);
@@ -282,7 +282,7 @@ const DashboardSettingsWorkspace: React.FC<{
         typeof saved.assignedAt !== 'string' ||
         !Number.isFinite(Date.parse(saved.assignedAt))
       )
-        throw new Error('Unconfirmed assignment receipt.');
+        throw new Error('We could not confirm it. Refresh and check.');
       setPendingTemplateByRole((prev) => {
         const next = { ...prev };
         delete next[roleKey];
@@ -470,17 +470,17 @@ const DashboardSettingsWorkspace: React.FC<{
           .filter((role) => !assignmentRows.some((a) => a.roleKey === role))
           .map((role) => (
             <div role="alert" key={role}>
-              The refreshed configuration does not contain {role}; its local draft cannot be
+              After refreshing, we cannot find {plainWords(role)}; its local draft cannot be
               submitted.{' '}
               {uncertainRoles[role] &&
-                'A missing role does not prove the action failed or exclude a late commit. Independently inspect assignment and audit history before clearing this local review.'}{' '}
+                'It may still have been saved. Check the activity log before you try again.'}{' '}
               <button
                 type="button"
                 onClick={() => {
                   if (
                     uncertainRoles[role] &&
                     !window.confirm(
-                      `Acknowledge independent ${role} assignment and audit review and discard this local draft? The action may have occurred.`,
+                      `Acknowledge independent ${plainWords(role)} assignment and audit review and discard this local draft? The action may have occurred.`,
                     )
                   )
                     return;
@@ -507,8 +507,8 @@ const DashboardSettingsWorkspace: React.FC<{
                 }}
               >
                 {uncertainRoles[role]
-                  ? `I reviewed ${role} and discard draft`
-                  : `Discard ${role} draft`}
+                  ? `I reviewed ${plainWords(role)} and discard draft`
+                  : `Discard ${plainWords(role)} draft`}
               </button>
             </div>
           ))}
@@ -547,7 +547,7 @@ const DashboardSettingsWorkspace: React.FC<{
                           <td style={styles.td}>
                             <select
                               style={styles.select}
-                              aria-label={`Dashboard template for ${a.roleKey}`}
+                              aria-label={`Dashboard template for ${plainWords(a.roleKey)}`}
                               disabled={
                                 savingRole !== null ||
                                 confirmRole !== null ||
@@ -578,7 +578,7 @@ const DashboardSettingsWorkspace: React.FC<{
                           <td style={styles.td}>
                             <input
                               style={styles.reasonInput}
-                              aria-label={`Reason for ${a.roleKey} dashboard change`}
+                              aria-label={`Reason for ${plainWords(a.roleKey)} dashboard change`}
                               type="text"
                               disabled={
                                 savingRole !== null ||
@@ -599,7 +599,7 @@ const DashboardSettingsWorkspace: React.FC<{
                           <td style={styles.td}>
                             <button
                               type="button"
-                              aria-label={`Save dashboard assignment for ${a.roleKey}`}
+                              aria-label={`Save dashboard assignment for ${plainWords(a.roleKey)}`}
                               ref={(element) => {
                                 saveButtons.current[a.roleKey] = element;
                               }}
@@ -666,7 +666,7 @@ const DashboardSettingsWorkspace: React.FC<{
         {confirmRole && (
           <div
             role="group"
-            aria-label={`Confirm assignment for ${confirmRole}`}
+            aria-label={`Confirm assignment for ${plainWords(confirmRole)}`}
             className="mn-dashboard-settings__review"
           >
             <p>
