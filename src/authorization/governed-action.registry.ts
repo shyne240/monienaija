@@ -148,6 +148,19 @@ export const COMMERCIAL_RULE_ACTIONS: Readonly<Record<string, GovernedActionDefi
 };
 
 /**
+ * Changes a role made by the owner may start when that role holds the function, as the owner decided
+ * on 25 Dec 2026. Only the maker side opens: the checker stays FINANCE_CONTROLLER, a second person,
+ * with MFA. Every other governed action keeps its named maker roles.
+ */
+const OPEN_TO_OWN_ROLES: ReadonlySet<string> = new Set([
+  'FEE_RULE_CREATE',
+  'FEE_RULE_MODIFY',
+  'LIMIT_RULE_CREATE',
+  'LIMIT_RULE_UPDATE',
+]);
+export const ownRolesMayInitiate = (action: string): boolean => OPEN_TO_OWN_ROLES.has(action);
+
+/**
  * Ledger journal reversal (V1-ADMIN-ROLE-AND-FUNCTION-MODEL-01 §8/§10: registered governed
  * action `LEDGER_JOURNAL_REVERSAL` on resource type `LEDGER_JOURNAL`). The maker holds
  * `ledger.reverse` (CAT: FINANCE_PREPARER INITIATE). The checker function

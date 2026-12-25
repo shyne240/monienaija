@@ -23,6 +23,7 @@ import { DataSource } from 'typeorm';
 import { randomUUID } from 'node:crypto';
 import * as request from 'supertest';
 
+import { AuthorizationCatalogueSeedService } from '../src/authorization-catalogue/authorization-catalogue-seed.service';
 import { AppModule } from '../src/app.module';
 import { A2WorkforceSessionService } from '../src/authorization/workforce-session.service';
 import { A2FinanceRoleAssignment } from '../src/authorization/workforce-authentication.entity';
@@ -763,6 +764,77 @@ describe('P0-A commercial rule maker-checker governance — real PostgreSQL + re
       .set(auth(auditor.token))
       .send({});
     expect(auditorApprove.status).toBe(403);
+  });
+
+  it('lets an owner-made role start a fee or limit change only while its box is ticked, and never approve one', async () => {
+    await app.get(AuthorizationCatalogueSeedService).reseed();
+    const makeRole = async (roleKey: string, codes: string[], accessType = 'EXECUTE') => {
+      const [role] = await dataSource.query(
+        `INSERT INTO authorization_roles(role_key,display_name,description,created_by)
+         VALUES ($1,$1,'made by the owner','test') RETURNING id`,
+        [roleKey],
+      );
+      for (const code of codes)
+        await dataSource.query(
+          `INSERT INTO authorization_role_functions(role_id,function_code,access_type) VALUES ($1,$2,$3)`,
+          [role.id, code, accessType],
+        );
+    };
+    await makeRole('PRICING_OFFICER', [
+      'fee_rule.create',
+      'fee_rule.view',
+      'commission_rule.create',
+      'limit.modify',
+    ]);
+    await makeRole('PRICING_READER', ['fee_rule.view'], 'VIEW');
+    const officer = await provisionRole('PRICING_OFFICER');
+    const reader = await provisionRole('PRICING_READER');
+    const api = request(app.getHttpServer());
+
+    const sent = await api
+      .post(FEE_PATH)
+      .set(auth(officer.token))
+      .send(feeCreateBody('Own role sets a fee'));
+    expect(sent.status).toBe(201);
+    expect(sent.body.status).toBe('REQUESTED');
+    await api
+      .get(`${FEE_PATH}/target-options/customer-classes`)
+      .query({ q: 'any' })
+      .set(auth(officer.token))
+      .expect(200);
+
+    // Holding the maker box gives no say over approval, their own or anyone else's.
+    const approve = (token: string) =>
+      api.post(`${APPROVE_PATH}/${sent.body.approvalId}/approve`).set(auth(token)).send({});
+    expect((await approve(officer.token)).body.approved ?? false).toBe(false);
+    const controller = await provisionRole('FINANCE_CONTROLLER');
+    expect((await approve(controller.token)).body).toMatchObject({ approved: true });
+
+    // Limits open the same way; commissions were not asked for and keep their built-in maker.
+    const makers = app.get(PrivilegedActionApprovalService);
+    const own = ['PRICING_OFFICER'];
+    for (const action of ['LIMIT_RULE_CREATE', 'LIMIT_RULE_UPDATE'])
+      expect(await makers.ownMakerRoles(action, own)).toEqual(own);
+    expect(await makers.ownMakerRoles('COMMISSION_RULE_CREATE', own)).toEqual([]);
+    expect(await makers.ownMakerRoles('LIMIT_RULE_CREATE', ['PRICING_READER'])).toEqual([]);
+
+    // No box, no change.
+    const refused = await api
+      .post(FEE_PATH)
+      .set(auth(reader.token))
+      .send(feeCreateBody('Reader tries'));
+    expect(refused.status).toBe(403);
+    // Untick it and the same person is stopped at once.
+    await dataSource.query(
+      `UPDATE authorization_role_functions SET is_active=false WHERE function_code='fee_rule.create'
+         AND role_id=(SELECT id FROM authorization_roles WHERE role_key='PRICING_OFFICER')`,
+    );
+    const later = await provisionRole('PRICING_OFFICER');
+    const stopped = await api
+      .post(FEE_PATH)
+      .set(auth(later.token))
+      .send(feeCreateBody('After untick'));
+    expect(stopped.status).toBe(403);
   });
 
   it('supports checker rejection: a rejected change can never be executed', async () => {

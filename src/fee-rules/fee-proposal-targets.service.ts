@@ -1,3 +1,4 @@
+import { PrivilegedActionApprovalService } from '../authorization/privileged-action-approval.service';
 import {
   BadRequestException,
   ForbiddenException,
@@ -38,6 +39,7 @@ export class FeeProposalTargetsService {
     private readonly auth: AuthorizationService,
     private readonly scope: InstitutionWorkforceScopeService,
     private readonly workforce: A2WorkforceSessionService,
+    private readonly approvals: PrivilegedActionApprovalService,
   ) {}
 
   private async requireMaker(p: AuthorizationPrincipal | undefined): Promise<void> {
@@ -51,7 +53,10 @@ export class FeeProposalTargetsService {
         resourceType: action.resourceType,
         action: 'fee-proposal-class-options',
         allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
-        requiredRoles: action.initiatingRoles,
+        requiredAnyRole: [
+          ...action.initiatingRoles,
+          ...(await this.approvals.ownMakerRoles(action.action, p.roles)),
+        ],
         requiredFunctions: action.initiatingFunctionCodes,
         minimumAssurance: action.minimumAssurance,
         customerAccess: 'NONE',

@@ -123,6 +123,47 @@ export class AuthorizationCatalogueRuntimeService {
   }
 
   /**
+   * Of `roleKeys`, the active, writable roles made by the owner (not seeded with the system) that
+   * each hold every function with one of `allowedAccessTypes`. A built-in role is never returned.
+   */
+  async ownRoleKeysHolding(
+    roleKeys: readonly string[],
+    functionCodes: readonly string[],
+    allowedAccessTypes: readonly RoleFunctionAccessType[],
+  ): Promise<readonly string[]> {
+    if (roleKeys.length === 0 || functionCodes.length === 0) return [];
+    const roles = await this.roleRepo.find({
+      where: {
+        roleKey: In([...new Set(roleKeys)]),
+        isActive: true,
+        readOnly: false,
+        isSystemSeeded: false,
+      } as never,
+    });
+    if (roles.length === 0) return [];
+    const grants = await this.roleFunctionRepo.find({
+      where: {
+        roleId: In(roles.map((role) => role.id)),
+        functionCode: In([...new Set(functionCodes)]),
+        isActive: true,
+      } as never,
+    });
+    return roles
+      .filter((role) =>
+        functionCodes.every((code) =>
+          grants.some(
+            (grant) =>
+              grant.roleId === role.id &&
+              grant.functionCode === code &&
+              allowedAccessTypes.includes(grant.accessType as RoleFunctionAccessType),
+          ),
+        ),
+      )
+      .map((role) => role.roleKey)
+      .sort();
+  }
+
+  /**
    * Lists active, non-read-only catalogue role keys that grant every requested
    * `functionCode` with one of `allowedAccessTypes`. Used to project dynamic
    * checker authority on catalogue-governed tier-default approval records.
