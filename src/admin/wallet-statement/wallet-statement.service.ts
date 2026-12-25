@@ -363,5 +363,5 @@ export function statementAmount(amountMinor: string): string {
  */
 export function financialOrUnavailable(minor: string | null, currency: string): string {
   if (minor === null) return 'Unavailable';
-  return formatMoney(minor, currency);
+  return formatMoney(minor, currency).replace('NGN ', '₦');
 }
