@@ -26,6 +26,11 @@ export interface StatementRequest {
   readonly from: string;
   readonly to: string;
   readonly principal: AuthorizationPrincipal | undefined;
+  /**
+   * Set only by the customer's own statement route, after the session has proved who is asking.
+   * Ownership of the wallet is still checked; staff institution scope does not apply to an owner.
+   */
+  readonly owner?: true;
 }
 
 export interface GeneratedStatement extends RenderedStatement {
@@ -77,7 +82,12 @@ export class WalletStatementRenderService {
   ): Promise<GeneratedStatement> {
     const statementId = randomUUID();
     const period = parseStatementPeriod(request.from, request.to);
-    const actor = request.principal?.principalId;
+    const actor = request.owner
+      ? request.principal?.type === 'CUSTOMER' &&
+        request.principal.customerId === request.customerId
+        ? request.customerId
+        : undefined
+      : request.principal?.principalId;
     if (!actor) throw new ForbiddenException('Authentication required');
 
     /*
@@ -191,7 +201,7 @@ export class WalletStatementRenderService {
       throw new NotFoundException('Wallet not found');
     }
 
-    await this.assertInstitutionScope(request.principal, context.institutionId);
+    if (!request.owner) await this.assertInstitutionScope(request.principal, context.institutionId);
 
     return { context };
   }

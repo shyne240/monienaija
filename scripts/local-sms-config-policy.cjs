@@ -24,6 +24,8 @@ const CUSTOMER_JOURNEYS = [
   route('POST', 'me/transaction-pin/change'),
   route('POST', 'me/password'),
   route('PATCH', 'me/profile'),
+  route('POST', 'me/block'),
+  route('POST', 'me/sessions/revoke-others'),
   route('PATCH', ':id/preferences'),
   route('POST', 'credential-recovery/challenges'),
   route('POST', 'credential-recovery/challenges/verify'),
@@ -50,6 +52,8 @@ function permittedRequest(method, rawUrl) {
   if (method === 'POST' && /^\/api\/v1\/customers\/sessions(?:\/logout)?$/.test(path)) return true;
   if (permittedCustomerJourney(method, path)) return true;
   if (method === 'POST' && STAFF_SUPPORT_POST.test(path)) return true;
+  // Staff suspend and reactivate customers, including one who blocked their own account.
+  if (method === 'PATCH' && new RegExp(`^/api/v1/customers/${UUID}$`).test(path)) return true;
   if (method === 'POST' && path === '/api/v1/internal/a2/workforce/local-admin-sessions')
     return true;
   if (

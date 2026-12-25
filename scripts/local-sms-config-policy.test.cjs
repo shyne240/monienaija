@@ -94,6 +94,8 @@ const journeys = [
   ['POST', 'me/transaction-pin/change'],
   ['POST', 'me/password'],
   ['PATCH', 'me/profile'],
+  ['POST', 'me/block'],
+  ['POST', 'me/sessions/revoke-others'],
   ['PATCH', `${id}/preferences`],
   ['POST', 'credential-recovery/challenges'],
   ['POST', 'credential-recovery/challenges/verify'],
@@ -133,7 +135,9 @@ test('identity, eligibility, credential and funding writes stay blocked', () => 
     assert.equal(permittedRequest('POST', '/api/v1/' + path), false, path);
 });
 
-test('staff may only work support cases', () => {
+test('staff may only work support cases and change a customer status', () => {
+  assert.equal(permittedRequest('PATCH', `/api/v1/customers/${id}`), true);
+  assert.equal(permittedCustomerJourney('PATCH', `/api/v1/customers/${id}`), false);
   const ticket = `/api/v1/internal/support/tickets/${id}`;
   for (const action of ['assign', 'status', 'resolve', 'close', 'messages'])
     assert.equal(permittedRequest('POST', `${ticket}/${action}`), true);

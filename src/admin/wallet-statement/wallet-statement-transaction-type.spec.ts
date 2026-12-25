@@ -13,9 +13,9 @@ describe('statement transaction type', () => {
       expect(transactionTypeLabel('CASH_OUT')).toBe('Cash withdrawal');
       expect(transactionTypeLabel('CASH_TO_CASH')).toBe('Cash to cash');
       expect(transactionTypeLabel('WALLET_TRANSFER')).toBe('Wallet transfer');
-      expect(transactionTypeLabel('WALLET_TO_BANK')).toBe('Bank withdrawal');
+      expect(transactionTypeLabel('WALLET_TO_BANK')).toBe('Bank transfer');
       expect(transactionTypeLabel('BANK_TO_WALLET')).toBe('Bank deposit');
-      expect(transactionTypeLabel('CUSTOMER_FUNDING')).toBe('Customer funding');
+      expect(transactionTypeLabel('CUSTOMER_FUNDING')).toBe('Wallet funding');
       expect(transactionTypeLabel('AGENT_FUNDING')).toBe('Agent funding');
       expect(transactionTypeLabel('AGENT_DEFUNDING')).toBe('Agent defunding');
       expect(transactionTypeLabel('REVERSAL')).toBe('Reversal');

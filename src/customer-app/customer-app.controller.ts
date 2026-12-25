@@ -26,6 +26,7 @@ import { CustomerService } from '../customer/customer.service';
 import { CustomerTransactionPinService } from '../customer/customer-transaction-pin.service';
 import { WalletAccount } from '../wallet/wallet-account.entity';
 import { WalletService } from '../wallet/wallet.service';
+import { CustomerStatus } from '../customer/customer.enums';
 import { WalletOwnerClass, WalletStatus } from '../wallet/wallet.enums';
 import { Transfer } from '../transfer/transfer.entity';
 import { TransferStatus } from '../transfer/transfer.enums';
@@ -561,6 +562,60 @@ export class CustomerAppController {
     return { changed: true, passwordVersion: nextVersion };
   }
 
+  /** Proves the person holding the phone knows the login passcode. Counts towards lockout. */
+  private async requirePasscode(principal: AuthorizationPrincipal, dto: Record<string, unknown>) {
+    const passcode = dto?.passcode;
+    if (typeof passcode !== 'string' || !passcode || passcode.length > 1024)
+      throw new BadRequestException('passcode is required');
+    const result = await this.executionService.authenticate({
+      customerId: principal.customerId!,
+      password: passcode,
+      actor: principal.customerId!,
+    });
+    if (!result.authenticated || result.accountLocked)
+      throw new UnauthorizedException('Current password is incorrect');
+  }
+
+  /**
+   * "Block my account": nothing can be sent and nobody can sign in, on any phone, until MonieNaija
+   * staff have spoken to the customer and reactivated the account. Balances are untouched.
+   */
+  @Post('customers/me/block')
+  @HttpCode(200)
+  async blockMyAccount(@Req() req: AuthenticatedRequest, @Body() dto: Record<string, unknown>) {
+    const principal = this.requireCustomerPrincipal(req);
+    await this.requirePasscode(principal, dto);
+    await this.customerService.updateStatus(principal.customerId!, {
+      status: CustomerStatus.SUSPENDED,
+      actor: `customer-self-block:${principal.customerId!}`,
+    });
+    return { blocked: true };
+  }
+
+  /** Signs out every other phone and leaves this one signed in. */
+  @Post('customers/me/sessions/revoke-others')
+  @HttpCode(200)
+  async signOutOtherPhones(@Req() req: AuthenticatedRequest) {
+    const principal = this.requireCustomerPrincipal(req);
+    const rows = await this.dataSource.query<Array<{ id: string }>>(
+      `SELECT DISTINCT credential_id AS id FROM authentication_sessions
+        WHERE customer_id=$1 AND status='ACTIVE' AND id<>$2`,
+      [principal.customerId, principal.sessionId],
+    );
+    await this.dataSource.transaction(async (manager) => {
+      for (const row of rows)
+        await this.sessionService.revokeAllForCredentialInManager(
+          manager,
+          row.id,
+          principal.customerId!,
+          'Signed out from another phone',
+          new Date(),
+          { exceptSessionId: principal.sessionId! },
+        );
+    });
+    return { signedOut: true };
+  }
+
   // ──────────────────────────────────────────────
   // Session read (A26) — safe projection, no token hash
   // ──────────────────────────────────────────────
@@ -586,6 +641,7 @@ export class CustomerAppController {
       customerId: principal.customerId,
       sessions: rows.map((r) => ({
         id: r.id,
+        current: r.id === principal.sessionId,
         audience: r.audience,
         status: r.status,
         issuedAt: r.issued_at,

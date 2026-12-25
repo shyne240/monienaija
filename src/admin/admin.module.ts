@@ -5,6 +5,7 @@ import {
   TransactionHistoryExportService,
 } from './transaction-history-export.service';
 import { WalletStatementService } from './wallet-statement/wallet-statement.service';
+import { CustomerStatementController } from './wallet-statement/customer-statement.controller';
 import { WalletStatementRenderService } from './wallet-statement/wallet-statement-render.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -78,6 +79,7 @@ import { LedgerModule } from '../ledger/ledger.module';
     LedgerModule,
   ],
   controllers: [
+    CustomerStatementController,
     TransactionHistoryController,
     AdminAgentController,
     AdminCustomerController,

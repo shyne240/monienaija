@@ -19,6 +19,7 @@ import type {
   WalletStatementBalances,
   WalletStatementRow,
 } from './wallet-statement.types';
+import { statementEntryDetails } from './wallet-statement-details';
 
 /**
  * Largest statement the product will produce.
@@ -251,6 +252,11 @@ export class WalletStatementService {
       this.dataSource,
       lines.map((line) => line.journal_id),
     );
+    const details = await statementEntryDetails(
+      this.dataSource,
+      lines.map((line) => line.journal_id),
+      context.walletId,
+    );
 
     /*
      * One pass, one accumulator. The running column, the closing balance and the period totals are
@@ -286,11 +292,13 @@ export class WalletStatementService {
           : (recordedTypes.get(line.journal_id) ?? null);
       rows.push({
         postedAt: line.posted_at.toISOString(),
-        reference: line.reference,
-        description: statementNarration({
-          description: line.description,
-          reversalOfJournalId: line.reversal_of_journal_id,
-        }),
+        reference: details.get(line.journal_id)?.reference ?? line.reference,
+        description:
+          details.get(line.journal_id)?.description ??
+          statementNarration({
+            description: line.description,
+            reversalOfJournalId: line.reversal_of_journal_id,
+          }),
         transactionType,
         transactionTypeLabel: transactionTypeLabel(transactionType),
         amountMinor: line.amount_minor,
