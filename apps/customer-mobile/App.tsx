@@ -6,6 +6,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { AppNavigator } from './src/navigation/AppNavigator';
+import { IdleGuard } from './src/components/IdleGuard';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { MoneyArrivalBanner } from './src/components/MoneyArrivalBanner';
 import { PushNotificationBridge } from './src/components/PushNotificationBridge';
@@ -29,7 +30,9 @@ export default function App() {
             <PushNotificationBridge />
             {/* The one keyboard handler. Measured from the full window, so headers never skew it. */}
             <KeyboardAvoidingView behavior="padding" style={styles.app}>
-              <AppNavigator />
+              <IdleGuard style={styles.app}>
+                <AppNavigator />
+              </IdleGuard>
             </KeyboardAvoidingView>
             <MoneyArrivalBanner />
           </NavigationContainer>

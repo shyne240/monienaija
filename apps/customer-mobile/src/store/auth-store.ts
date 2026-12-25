@@ -26,6 +26,8 @@ export interface UserSession {
   expiresAt: string;
   customerId: string;
   audience: string;
+  /** Minutes without use before signing out, as set in Admin Web. */
+  idleTimeoutMinutes?: number | null;
 }
 
 interface AuthState {
@@ -101,6 +103,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         tokenType?: string;
         expiresAt?: string;
         sessionId?: string;
+        idleTimeoutMinutes?: number | null;
       }>('/customers/sessions', { identifier: trimmedIdentifier, password });
 
       if (response.rotationRequired) {
@@ -126,6 +129,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         expiresAt: response.expiresAt ?? new Date(Date.now() + 3600 * 1000).toISOString(),
         customerId: response.customerId,
         audience: ORDINARY_CUSTOMER_AUDIENCE,
+        ...(response.idleTimeoutMinutes ? { idleTimeoutMinutes: response.idleTimeoutMinutes } : {}),
       };
 
       await SecureStorage.setDurable('auth_session_token', sessionData.accessToken);
@@ -200,6 +204,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         sessionId?: string;
         expiresAt?: string;
         customerId?: string;
+        idleTimeoutMinutes?: number | null;
       }>('/customers/credentials/rotate', { customerId, currentPassword, newPassword });
       if (!response.accessToken || !response.customerId) {
         throw new Error('Authentication response was missing required session data');
@@ -210,6 +215,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         expiresAt: response.expiresAt ?? new Date(Date.now() + 3600 * 1000).toISOString(),
         customerId: response.customerId,
         audience: ORDINARY_CUSTOMER_AUDIENCE,
+        ...(response.idleTimeoutMinutes ? { idleTimeoutMinutes: response.idleTimeoutMinutes } : {}),
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Credential rotation failed';

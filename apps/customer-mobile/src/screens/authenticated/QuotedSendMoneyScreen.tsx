@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { limitRefusal } from '../../utils/limit-refusal';
 import {
   ActivityIndicator,
   Image,
@@ -550,6 +551,19 @@ const QuotedSendMoneyForOwner: React.FC<{
     setCanRetry(true);
     return true;
   };
+  /** A limit is a clear refusal: go back to the amount instead of asking for a status check. */
+  const dropRefused = async (): Promise<boolean> => {
+    try {
+      await SecureStorage.removeDurable(storageKey);
+    } catch {
+      return false;
+    }
+    retryAuthorizedSessionId.current = null;
+    setPending(null);
+    setQuote(null);
+    setCanRetry(true);
+    return true;
+  };
   const confirm = async (secret: string) => {
     if (
       inFlight.current ||
@@ -610,6 +624,8 @@ const QuotedSendMoneyForOwner: React.FC<{
         setError(
           'That PIN was not accepted. Nothing was sent. Check your PIN and try again; too many wrong tries will lock it.',
         );
+      } else if (posted && limitRefusal(err) && (await dropRefused())) {
+        setError(limitRefusal(err)!);
       } else if (posted) {
         setCanRetry(false);
         setError(

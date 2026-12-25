@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { limitRefusal } from '../../utils/limit-refusal';
 import {
   ActivityIndicator,
   Image,
@@ -680,6 +681,13 @@ export function BankTransferScreen({ navigation }: Props) {
         setError(
           'That PIN was not accepted. Nothing was sent. Check your PIN and try again; too many wrong tries will lock it.',
         );
+      } else if (limitRefusal(caught)) {
+        try {
+          await clearPendingBankWithdrawalIntent(customerIdForRecovery);
+        } catch {
+          /* The server check still protects this attempt. */
+        }
+        setError(limitRefusal(caught)!);
       } else if (status === 401 || status === 403) {
         // A rejection response alone does not prove no commitment was recorded for
         // this key; keep the pending intent and direct the customer to check first.

@@ -308,7 +308,7 @@ describe('SupportTicketDetailScreen — detail, reply, idempotency, lifecycle', 
       return Promise.resolve(mockTicket({ reference: 'SUP-31e72dd8-b187-4ea8-b082-0654223e9d97' }));
     });
 
-    const { findByText, findByTestId, getByText, getByPlaceholderText } = render(
+    const { findByText, findByTestId, queryByText, getByPlaceholderText } = render(
       <SupportTicketDetailScreen />,
     );
     await openFollowUpEditor(findByTestId);
@@ -318,9 +318,9 @@ describe('SupportTicketDetailScreen — detail, reply, idempotency, lifecycle', 
     expect(badge.props.numberOfLines).toBe(1);
     expect(StyleSheet.flatten(badge.props.style).flexShrink).toBe(0);
 
-    // "Reply" and its placeholder each occupy their own row: the multiline input sits in an
-    // auto-height, top-aligned container so the placeholder can never render over the label.
-    expect(getByText('Reply')).toBeTruthy();
+    // The reply bar has no label above it any more, so nothing can sit on top of the placeholder;
+    // the box still grows with the message from its top edge.
+    expect(queryByText('Reply')).toBeNull();
     const input = getByPlaceholderText('Type your message...');
     // Walk up to the first ancestor that positions its children (the input container).
     let node: typeof input | null = input;
