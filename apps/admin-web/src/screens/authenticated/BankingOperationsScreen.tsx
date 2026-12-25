@@ -211,7 +211,7 @@ export const BankingOperationsScreen: React.FC<{
     return (exceptions ?? []).filter((exception) => {
       if (exceptionSeverity && exception.severity !== exceptionSeverity) return false;
       if (!query) return true;
-      return `${exception.kind} ${exception.operationReference ?? ''} ${exception.id}`
+      return `${exception.kind} ${exception.subject_type} ${exception.subject_reference} ${exception.id}`
         .toLowerCase()
         .includes(query);
     });
@@ -445,8 +445,7 @@ export const BankingOperationsScreen: React.FC<{
             >
               <option value="">Any severity</option>
               <option value="CRITICAL">CRITICAL</option>
-              <option value="ERROR">ERROR</option>
-              <option value="WARNING">WARNING</option>
+              <option value="REVIEW">REVIEW</option>
             </select>
           </label>
         </div>
@@ -486,12 +485,12 @@ export const BankingOperationsScreen: React.FC<{
                 <tr key={exception.id} data-testid={`banking-exception-row-${exception.id}`}>
                   <td>{exception.kind}</td>
                   <td>
-                    <StatusBadge tone={exception.severity === 'ERROR' ? 'danger' : 'warning'}>
+                    <StatusBadge tone={exception.severity === 'CRITICAL' ? 'danger' : 'warning'}>
                       {exception.severity}
                     </StatusBadge>
                   </td>
-                  <td>{exception.operationReference ?? '—'}</td>
-                  <td>{new Date(exception.createdAt).toLocaleString()}</td>
+                  <td>{exception.subject_reference || '—'}</td>
+                  <td>{new Date(exception.created_at).toLocaleString()}</td>
                   {canResolveExceptions ? (
                     <td>
                       <Button

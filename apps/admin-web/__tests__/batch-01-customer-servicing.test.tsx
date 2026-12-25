@@ -108,7 +108,7 @@ describe('Batch 1 customer directory', () => {
       expect(ApiClient.get).toHaveBeenCalledWith(expect.stringContaining('search=Synthetic'));
     });
 
-    fireEvent.change(view.getByLabelText('Status'), { target: { value: 'ACTIVE' } });
+    fireEvent.change(view.getByLabelText('Lifecycle status'), { target: { value: 'ACTIVE' } });
     fireEvent.change(view.getByLabelText('Type'), { target: { value: 'INDIVIDUAL' } });
     fireEvent.change(view.getByLabelText('KYC level'), { target: { value: 'LEVEL_1' } });
     fireEvent.change(view.getByLabelText('KYC status'), { target: { value: 'APPROVED' } });
@@ -152,7 +152,7 @@ describe('Batch 1 customer directory', () => {
 
     const view = render(<CustomerDirectoryScreen />);
     await view.findByText('Synthetic Directory Alpha');
-    fireEvent.click(view.getByRole('button', { name: 'New Customer' }));
+    fireEvent.click(view.getByRole('button', { name: 'Register a customer' }));
     expect(await view.findByRole('heading', { name: 'Customer details' })).toBeTruthy();
     expect(view.queryByLabelText('Customer reference')).toBeNull();
     expect(view.queryByLabelText(/Display name/)).toBeNull();

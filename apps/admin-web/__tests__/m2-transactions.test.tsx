@@ -69,7 +69,7 @@ test('a mismatched trace or inconsistent fee response cannot appear as authorita
     totalMinor: '1',
   });
   render(<TransactionObservabilityScreen />);
-  fireEvent.change(screen.getByLabelText('Transaction ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Exact transaction identifier (UUID)'), {
     target: { value: 'requested' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
@@ -83,7 +83,9 @@ test('late trace is ignored when the principal changes', async () => {
   const pending = new Promise<any>((r) => (resolve = r));
   (ApiClient.get as jest.Mock).mockReturnValue(pending);
   render(<TransactionObservabilityScreen />);
-  fireEvent.change(screen.getByLabelText('Transaction ID (UUID)'), { target: { value: 'old' } });
+  fireEvent.change(screen.getByLabelText('Exact transaction identifier (UUID)'), {
+    target: { value: 'old' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
   act(() => principal('other'));
   await act(async () => {
@@ -131,7 +133,9 @@ test('switching sessions with the same principal invalidates an in-flight trace'
   const pending = new Promise<any>((r) => (resolve = r));
   (ApiClient.get as jest.Mock).mockReturnValue(pending);
   render(<TransactionObservabilityScreen />);
-  fireEvent.change(screen.getByLabelText('Transaction ID (UUID)'), { target: { value: 'old' } });
+  fireEvent.change(screen.getByLabelText('Exact transaction identifier (UUID)'), {
+    target: { value: 'old' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
   act(() =>
     useAuthStore.setState((state) => ({
@@ -149,7 +153,9 @@ test('switching sessions with the same principal invalidates an in-flight trace'
     await pending;
   });
   expect(screen.queryByText('TRANSFER Detail View')).toBeNull();
-  expect((screen.getByLabelText('Transaction ID (UUID)') as HTMLInputElement).value).toBe('');
+  expect(
+    (screen.getByLabelText('Exact transaction identifier (UUID)') as HTMLInputElement).value,
+  ).toBe('');
 });
 test('customer history rejects a mismatched page instead of showing it as current', async () => {
   principal('customer-reviewer', ['customer.view_transactions']);
@@ -204,11 +210,8 @@ test('category controls route trace to the selected existing endpoint', async ()
     createdAt: '2026-01-01',
   });
   render(<TransactionObservabilityScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'Withdrawals' }));
-  expect(screen.getByRole('button', { name: 'Withdrawals' }).getAttribute('aria-pressed')).toBe(
-    'true',
-  );
-  fireEvent.change(screen.getByLabelText('Transaction ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Transaction type'), { target: { value: 'WITHDRAWAL' } });
+  fireEvent.change(screen.getByLabelText('Exact transaction identifier (UUID)'), {
     target: { value: 'requested' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));

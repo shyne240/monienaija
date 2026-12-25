@@ -34,7 +34,7 @@ test('the originating-record card leads with the callout and routes to permitted
   const onNavigate = jest.fn();
   render(<TransactionObservabilityScreen onNavigate={onNavigate} />);
   const origin = screen.getByRole('region', { name: 'Find the originating record' });
-  expect(within(origin).getByText('This trace does not browse')).toBeTruthy();
+  expect(within(origin).getByText('No global listing promised')).toBeTruthy();
   fireEvent.click(within(origin).getByRole('button', { name: 'Customer directory' }));
   fireEvent.click(within(origin).getByRole('button', { name: 'Agent directory' }));
   expect(onNavigate.mock.calls).toEqual([['customers'], ['agents']]);

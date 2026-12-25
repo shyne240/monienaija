@@ -157,7 +157,7 @@ describe('Arena 9: Monnify Banking credential settings', () => {
     await waitFor(() => expect(screen.getByTestId('banking-adapter-evidence')).toBeTruthy());
 
     // This is the claim worth checking: the screen reports the adapter's resolved source.
-    expect(screen.getByText('APPROVED_PROFILE')).toBeTruthy();
+    expect(screen.getByText('Approved profile')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
   });
 
@@ -167,7 +167,7 @@ describe('Arena 9: Monnify Banking credential settings', () => {
     expect(
       screen.getByTestId('banking-credential-proposal-22222222-2222-4222-8222-222222222222'),
     ).toBeTruthy();
-    expect(screen.getByText('REQUESTED')).toBeTruthy();
+    expect(screen.getByText('Requested')).toBeTruthy();
     // A proposer cannot approve; the screen must not offer a working approve control.
     expect(screen.getByText(/Approval requires MFA/i)).toBeTruthy();
   });

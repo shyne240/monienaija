@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { movementTone, plainWords } from '../../utils/plain-words';
 import { ApiClient } from '../../services/api-client';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import { formatFinancialAmount } from '../../utils/financial-display';
@@ -283,9 +284,10 @@ function isToken(value: unknown): value is string {
 }
 function isVerifiedDateValue(value: unknown): value is string {
   if (typeof value !== 'string') return false;
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
-    value,
-  );
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
+      value,
+    );
   if (!match) return false;
   const [, year, month, day] = match;
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
@@ -309,10 +311,7 @@ export function validCustomerTransactionList(value: unknown): boolean {
     const { page, limit, total, totalPages, hasNextPage } = pagination;
     if (page !== undefined && page !== 1) return false;
     if (limit !== undefined && limit !== 5) return false;
-    if (
-      total !== undefined &&
-      (!Number.isSafeInteger(total) || (total as number) < records.length)
-    )
+    if (total !== undefined && (!Number.isSafeInteger(total) || (total as number) < records.length))
       return false;
     if (
       totalPages !== undefined &&
@@ -362,14 +361,14 @@ export function validCustomerPhoneVerification(value: unknown, customerId: strin
   const phones = value.phones as Array<Record<string, unknown>>;
   return Boolean(
     isPlainRecord(value.activationGate) &&
-      typeof value.activationGate.verifiedPrimaryPhone === 'boolean' &&
-      phones.filter((phone) => phone.isPrimary === true).length <= 1 &&
-      phones.every(
-        (phone) =>
-          typeof phone.isPrimary === 'boolean' &&
-          isNonBlankText(phone.maskedValue) &&
-          (phone.verifiedAt == null || isVerifiedDateValue(phone.verifiedAt)),
-      ),
+    typeof value.activationGate.verifiedPrimaryPhone === 'boolean' &&
+    phones.filter((phone) => phone.isPrimary === true).length <= 1 &&
+    phones.every(
+      (phone) =>
+        typeof phone.isPrimary === 'boolean' &&
+        isNonBlankText(phone.maskedValue) &&
+        (phone.verifiedAt == null || isVerifiedDateValue(phone.verifiedAt)),
+    ),
   );
 }
 
@@ -1477,15 +1476,25 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
         >
           ← Back to directory
         </button>
-        <span className="cm-workspace-label">CUSTOMER 360°</span>
       </div>
+      <nav className="cm-360-crumbs" aria-label="Breadcrumb">
+        <span>Customers</span> <span aria-hidden="true">/</span> <span>Customer 360°</span>
+      </nav>
+      <p className="cm-360-title">Customer 360°</p>
+      <p className="cm-360-lede">
+        One customer record. Identity, account state, eligibility and servicing remain distinct.
+      </p>
 
       <header className="cm-profile-header">
         <div className="cm-avatar" aria-hidden="true">
-          {(recorded ?? '#').slice(0, 1).toUpperCase()}
+          {(recorded ?? '#')
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((word) => word.charAt(0))
+            .join('')
+            .toUpperCase()}
         </div>
         <div className="cm-profile-heading">
-          <p className="cm-eyebrow">CUSTOMER PROFILE</p>
           <h1>{customerName}</h1>
           {!recorded && (
             <p className="cm-subtitle" data-testid="c360-name-not-recorded">
@@ -1501,9 +1510,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             <span className={`cm-status cm-status-${customer.status.toLowerCase()}`}>
               {CUSTOMER_STATUSES[customer.status] ?? customer.status}
             </span>
-            <span className="cm-chip">{customer.type}</span>
+            <span className="cm-chip">{plainWords(customer.type)}</span>
             <span className="cm-chip">
-              {customer.kycLevel} · {customer.kycStatus}
+              {plainWords(customer.kycLevel)} · {plainWords(customer.kycStatus)}
             </span>
             <span className="cm-reference">{maskCustomerReference(customer.reference)}</span>
           </div>
@@ -1774,7 +1783,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 {customer.status === 'DRAFT' &&
                 (customer.kycStatus === 'PENDING' || !customer.kycStatus)
                   ? 'Not assessed'
-                  : (customer.kycStatus ?? 'Unavailable')}
+                  : customer.kycStatus
+                    ? `${plainWords(customer.kycLevel)} · ${plainWords(customer.kycStatus)}`
+                    : 'Unavailable'}
               </p>
               <p className="cm-secondary-line">Not institution eligibility</p>
             </div>
@@ -1944,7 +1955,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   </div>
                   <div>
                     <dt>Customer type</dt>
-                    <dd>{customer.type}</dd>
+                    <dd>{plainWords(customer.type)}</dd>
                   </div>
                   <div>
                     <dt>Registered</dt>
@@ -1952,11 +1963,11 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   </div>
                   <div>
                     <dt>KYC level</dt>
-                    <dd>{customer.kycLevel}</dd>
+                    <dd>{plainWords(customer.kycLevel)}</dd>
                   </div>
                   <div>
                     <dt>KYC status</dt>
-                    <dd>{customer.kycStatus}</dd>
+                    <dd>{plainWords(customer.kycStatus)}</dd>
                   </div>
                   <div>
                     <dt>Primary contact</dt>
@@ -2065,14 +2076,16 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                                 </span>
                               </td>
                               <td>
-                                {transaction.type.replace(/_/g, ' ')}
+                                {plainWords(transaction.type)}
                                 <span className="cm-secondary-line">
                                   {formatMinorAmount(transaction.amountMinor, transaction.currency)}
                                 </span>
                               </td>
                               <td>
-                                <span className="cm-status cm-status-draft">
-                                  {transaction.status}
+                                <span
+                                  className={`cm-status cm-status-${movementTone(transaction.status)}`}
+                                >
+                                  {plainWords(transaction.status)}
                                 </span>
                               </td>
                             </tr>
@@ -2410,9 +2423,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     <h2>Verification summary</h2>
                   </div>
                 </div>
-                <p className="cm-large-value">{customer.kycLevel}</p>
+                <p className="cm-large-value">{plainWords(customer.kycLevel)}</p>
                 <p className="cm-supporting-text">
-                  Current KYC state: <strong>{customer.kycStatus}</strong>
+                  Current KYC state: <strong>{plainWords(customer.kycStatus)}</strong>
                 </p>
                 {!hasFunction('kyc.view') && (
                   <p className="cm-muted">
@@ -2621,7 +2634,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                       <div className="cm-wallet-item" key={wallet.id}>
                         <div>
                           <span className="cm-wallet-currency">{wallet.currency}</span>
-                          <span className="cm-secondary-line">{wallet.status}</span>
+                          <span className="cm-secondary-line">{plainWords(wallet.status)}</span>
                         </div>
                         <strong>
                           {balanceResult?.value
@@ -2769,7 +2782,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                               <td>
                                 <strong>{transactionReference(transaction)}</strong>
                                 <span className="cm-secondary-line">
-                                  {formatDateTime(transaction.createdAt)} · {transaction.direction}
+                                  {formatDateTime(transaction.createdAt)} ·{' '}
+                                  {plainWords(transaction.direction)}
                                 </span>
                                 {safeCounterpartyLabel(transaction.counterparty) && (
                                   <span className="cm-secondary-line">
@@ -2777,13 +2791,15 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                                   </span>
                                 )}
                               </td>
-                              <td>{transaction.type.replace(/_/g, ' ')}</td>
+                              <td>{plainWords(transaction.type)}</td>
                               <td className="cm-activity-amount">
                                 {formatMinorAmount(transaction.amountMinor, transaction.currency)}
                               </td>
                               <td>
-                                <span className="cm-status cm-status-draft">
-                                  {transaction.status}
+                                <span
+                                  className={`cm-status cm-status-${movementTone(transaction.status)}`}
+                                >
+                                  {plainWords(transaction.status)}
                                 </span>
                               </td>
                               <td>
@@ -2956,7 +2972,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 <dt>Currency</dt>
                 <dd>{selectedWallet.currency}</dd>
                 <dt>Status</dt>
-                <dd>{selectedWallet.status}</dd>
+                <dd>{plainWords(selectedWallet.status)}</dd>
                 <dt>Ledger-derived balance</dt>
                 <dd>
                   {visibleOverview?.balances[selectedWallet.id]?.value
@@ -3225,12 +3241,12 @@ const notificationOutcomeLabel = (outcome: string): string => {
 function validNotificationOutcomeFields(record: Record<string, unknown>): boolean {
   return Boolean(
     isSingleToken(record.status) &&
-      isSingleToken(record.outcome) &&
-      typeof record.simulated === 'boolean' &&
-      ['DELIVERED', 'NOT_CONFIRMED'].includes(record.handsetReceipt as string) &&
-      (!record.simulated || record.handsetReceipt === 'NOT_CONFIRMED') &&
-      (record.handsetReceipt !== 'DELIVERED' ||
-        !['FAILED', 'UNKNOWN', 'SKIPPED', 'SIMULATED', 'DEAD'].includes(record.outcome as string)),
+    isSingleToken(record.outcome) &&
+    typeof record.simulated === 'boolean' &&
+    ['DELIVERED', 'NOT_CONFIRMED'].includes(record.handsetReceipt as string) &&
+    (!record.simulated || record.handsetReceipt === 'NOT_CONFIRMED') &&
+    (record.handsetReceipt !== 'DELIVERED' ||
+      !['FAILED', 'UNKNOWN', 'SKIPPED', 'SIMULATED', 'DEAD'].includes(record.outcome as string)),
   );
 }
 

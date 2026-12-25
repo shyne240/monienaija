@@ -122,7 +122,10 @@ describe('M1 style isolation — pilot CSS selector discipline', () => {
       const selectors = extractSelectors(read(file as string));
       expect(selectors.length).toBeGreaterThan(0);
 
+      // The approved redesign gives tokens.css a small, named global base for first paint.
+      const GLOBAL_BASE = [':root', 'html', 'body', '::selection'];
       const violations = selectors.filter((selector) => {
+        if (_name === 'tokens.css' && GLOBAL_BASE.includes(selector.trim())) return false;
         const scoped = /\.mn-/.test(selector);
         const globalRoot = /^:root/.test(selector);
         const htmlSelector = /(^|\s|>)html(\s|$|\.|:|\[)/.test(selector);
@@ -166,9 +169,18 @@ describe('M1 style isolation — pilot CSS selector discipline', () => {
     expect(reduceIndex).toBeGreaterThan(-1);
 
     const tokenScopeSelectors = extractSelectors(css.slice(0, reduceIndex));
-    expect(tokenScopeSelectors.length).toBe(4);
+    expect(tokenScopeSelectors.length).toBe(8);
     expect(new Set(tokenScopeSelectors)).toEqual(
-      new Set(['.mn-shell', '.mn-login', '.mn-dir-header', '.mn-dir-panel']),
+      new Set([
+        '.mn-shell',
+        '.mn-login',
+        '.mn-dir-header',
+        '.mn-dir-panel',
+        ':root',
+        'html',
+        'body',
+        '::selection',
+      ]),
     );
 
     // The reduced-motion block may only narrow motion inside pilot-owned subtrees.
@@ -231,7 +243,7 @@ describe('M1 style isolation — embedded workflows keep their own presentation'
         .join(''),
     ).toBe('');
 
-    fireEvent.click(view.getByRole('button', { name: 'New Customer' }));
+    fireEvent.click(view.getByRole('button', { name: 'Register a customer' }));
     const wizard = view.container.querySelector('.cm-registration-wizard');
     expect(wizard).not.toBeNull();
 

@@ -40,8 +40,11 @@ import { AgentLimitAssignmentFlow } from './AgentLimitAssignmentFlow';
 import { InstitutionDirectoryScreen } from './InstitutionDirectoryScreen';
 import { InstitutionWorkspaceScreen } from './InstitutionWorkspaceScreen';
 import { canonicalAdminView, canAccessAdminView, type AdminView } from './navigation-access';
+import { NavIcon } from './NavIcons';
 import './admin-shell.css';
 import './one-shell.css';
+import './approved-frame.css';
+import './approved-pages.css';
 
 // Seven-section Admin Web navigation. Money movement includes the dedicated read-only
 // Cash-to-Cash operations view; Agent classes are managed through their separate function scope.
@@ -376,7 +379,7 @@ export const Layout: React.FC = () => {
   const isVisible = (view: View) => canAccessAdminView(view, principal.scopes, principal.roles);
 
   // Seven sections; only implemented menu routes are exposed.
-  const sections = [
+  const allSections = [
     {
       // Approved frame C1 makes the checker queue a primary destination, not an administrative
       // afterthought. A Controller signs in to decide, and used to have to open Administration to
@@ -428,9 +431,7 @@ export const Layout: React.FC = () => {
       // uses Support all day. Recorded as a deliberate deviation in the crosswalk.
       id: 'support',
       title: 'Support',
-      items: [
-        { key: 'support' as View, label: 'Support Inbox', visible: isVisible('support') },
-      ],
+      items: [{ key: 'support' as View, label: 'Support Inbox', visible: isVisible('support') }],
     },
     {
       id: 'agents',
@@ -580,6 +581,24 @@ export const Layout: React.FC = () => {
       ],
     },
   ];
+
+  // Approved rail order. A section added later still appears, after the known ones.
+  const RAIL_ORDER = [
+    'home',
+    'decide',
+    'servicing',
+    'agents',
+    'institutions',
+    'money',
+    'finance',
+    'commercial',
+    'compliance',
+    'support',
+    'platform',
+  ];
+  const railRank = (id: string) =>
+    (RAIL_ORDER.indexOf(id) + RAIL_ORDER.length + 1) % (RAIL_ORDER.length + 1);
+  const sections = [...allSections].sort((a, b) => railRank(a.id) - railRank(b.id));
 
   const toggleSection = (key: string) => {
     setActiveSection(key);
@@ -740,7 +759,10 @@ export const Layout: React.FC = () => {
             onOpenInstitutionWorkspace={
               isVisible('institutions')
                 ? (institutionId: string) =>
-                    handleNav('institutionWorkspace', { institutionId, institutionTab: 'enrolments' })
+                    handleNav('institutionWorkspace', {
+                      institutionId,
+                      institutionTab: 'enrolments',
+                    })
                 : undefined
             }
             selectedCustomerId={navContext.customerId}
@@ -751,7 +773,9 @@ export const Layout: React.FC = () => {
         return (
           <CustomerRecordSearchScreen
             onOpenCustomer={
-              isVisible('customers') ? (customerId: string) => handleNav('customers', { customerId }) : undefined
+              isVisible('customers')
+                ? (customerId: string) => handleNav('customers', { customerId })
+                : undefined
             }
           />
         );
@@ -920,21 +944,26 @@ export const Layout: React.FC = () => {
       case 'limitAssignments':
         return (
           <>
+            <LimitAssignmentScreen
+              onLimitGuardChange={reportLimitGuard}
+              initialCustomerId={navContext.customerId}
+              initialProfileCode={navContext.limitProfileCode}
+              onBackToCustomer={
+                navContext.customerId
+                  ? () => handleNav('customers', { customerId: navContext.customerId })
+                  : undefined
+              }
+            />
             {!navContext.customerId && (
-              <div style={{ padding: 'clamp(16px, 3vw, 32px) clamp(16px, 3vw, 32px) 0', maxWidth: 1440 }}>
+              <div
+                style={{
+                  padding: '0 clamp(16px, 3vw, 32px) clamp(16px, 3vw, 32px)',
+                  maxWidth: 1440,
+                }}
+              >
                 <AgentLimitAssignmentFlow initialAgentId={navContext.agentId} />
               </div>
             )}
-          <LimitAssignmentScreen
-            onLimitGuardChange={reportLimitGuard}
-            initialCustomerId={navContext.customerId}
-            initialProfileCode={navContext.limitProfileCode}
-            onBackToCustomer={
-              navContext.customerId
-                ? () => handleNav('customers', { customerId: navContext.customerId })
-                : undefined
-            }
-          />
           </>
         );
       case 'kycQueue':
@@ -1163,8 +1192,18 @@ export const Layout: React.FC = () => {
     }
   };
 
+  // "SUPER_ADMIN" is a system code; staff read "Super Admin".
+  const roleName = (principal.roles[0] ?? 'OPERATOR')
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
   const principalHandle = principal.principalId.split(':').pop() || principal.principalId;
-  const principalInitial = principalHandle.charAt(0).toUpperCase() || 'O';
+  const principalInitial = roleName
+    .split(' ')
+    .map((word) => word.charAt(0))
+    .join('')
+    .slice(0, 2);
 
   const renderNavGroups = (variant: 'rail' | 'drawer') => {
     const prefix = variant === 'rail' ? '' : 'mobile-';
@@ -1175,7 +1214,10 @@ export const Layout: React.FC = () => {
       const panelId = `mn-nav-${variant}-group-${section.id}`;
 
       return (
-        <div key={section.id} className="mn-nav__group">
+        <div
+          key={section.id}
+          className={`mn-nav__group${activeSection === section.id ? ' mn-nav__group--current' : ''}`}
+        >
           <button
             type="button"
             className="mn-nav__group-toggle"
@@ -1247,32 +1289,27 @@ export const Layout: React.FC = () => {
                   });
                 }}
               >
-                <span aria-hidden="true">
-                  {
-                    (
-                      {
-                        home: '▦',
-                        servicing: '♙',
-                        institutions: '◈',
-                        money: '⇄',
-                        finance: '◫',
-                        commercial: '▤',
-                        compliance: '◇',
-                        platform: '⚙',
-                      } as Record<string, string>
-                    )[section.id]
-                  }
-                </span>
+                <NavIcon name={section.id} />
               </button>
             ))}
+          <button
+            type="button"
+            className="one-rail__button one-rail__button--end"
+            title="Sign out"
+            aria-label="Sign out"
+            onClick={requestLogout}
+          >
+            <NavIcon name="signOut" />
+          </button>
         </div>
         <div className="one-nav-panel" id="one-desktop-navigation" hidden={sidebarCollapsed}>
           <div className="one-nav-heading">
             <div className="mn-shell__brand">
-              <span className="mn-shell__brand-text">
-                <span className="mn-shell__brand-name">MonieNaija One</span>
-                <span className="mn-shell__brand-sub">Workforce console</span>
-              </span>
+              <img
+                src="/one/monienaija-wordmark.png"
+                alt="MonieNaija"
+                className="one-nav-wordmark"
+              />
             </div>
             <button
               type="button"
@@ -1288,6 +1325,10 @@ export const Layout: React.FC = () => {
           <nav className="mn-nav" aria-label="Main navigation">
             {renderNavGroups('rail')}
           </nav>
+          <div className="one-nav-note">
+            <strong>Configured access</strong>
+            <span>{roleName} view. You see only what your functions and institutions allow.</span>
+          </div>
         </div>
         {sidebarCollapsed && (
           <button
@@ -1318,7 +1359,7 @@ export const Layout: React.FC = () => {
           <span aria-hidden="true">{mobileOpen ? '✕' : '☰'}</span>
         </button>
         <span className="mn-topbar__brand">MonieNaija</span>
-        <span className="mn-topbar__role">{principal.roles[0]}</span>
+        <span className="mn-topbar__role">{roleName}</span>
       </header>
 
       <div className="one-command-bar">
@@ -1346,13 +1387,13 @@ export const Layout: React.FC = () => {
             onClick={() => setAccountOpen((open) => !open)}
           >
             <span className="one-command-avatar">{principalInitial}</span>
-            <span className="one-account__role">{principal.roles[0]?.replace(/_/g, ' ')}</span>
+            <span className="one-account__role">{roleName}</span>
             <span aria-hidden="true">⌄</span>
           </button>
           {accountOpen && (
             <div className="one-account__menu" id="one-account-menu">
               <div className="one-account__details">
-                <strong>{principal.roles[0]?.replace(/_/g, ' ') || 'Operator'}</strong>
+                <strong>{roleName}</strong>
                 <span title={principal.principalId}>{principalHandle}</span>
               </div>
               <details>
@@ -1386,6 +1427,7 @@ export const Layout: React.FC = () => {
         className="mn-shell__content"
         id="mn-main-workspace"
         data-testid="main-content"
+        data-view={canonicalAdminView(currentView)}
         ref={contentRef}
         tabIndex={-1}
       >

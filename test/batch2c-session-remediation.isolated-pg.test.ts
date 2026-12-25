@@ -593,7 +593,7 @@ describe('Batch 2C CD-12 & CD-13 Session and Authentication Remediation (Isolate
       headers: { authorization: `Bearer ${deviceA.accessToken}` },
       payload: {
         currentPassword: 'InitialSelfPass!1',
-        newPassword: 'UpdatedSelfPass!2',
+        newPassword: '482915',
       },
     });
     expect(changeRes.statusCode).toBe(200);

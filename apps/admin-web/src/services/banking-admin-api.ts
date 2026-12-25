@@ -63,19 +63,22 @@ export interface ReconciliationRun {
   failure_code: string | null;
 }
 
+/**
+ * The exceptions endpoint returns the raw reconciliation projection, snake_case, exactly like
+ * `ReconciliationRun` above: `SELECT id,kind,subject_type,subject_reference,severity,detail,
+ * created_at` (BankingReconciliationService.openExceptions). There is no mapping layer, so this
+ * type must name the wire fields. It previously invented camelCase fields (`operationReference`,
+ * `createdAt`, `runId`, ...) that the server never sends, which left the Reference column
+ * permanently blank and the Recorded column an invalid date.
+ */
 export interface ReconciliationException {
   id: string;
-  runId: string;
   kind: string;
+  subject_type: string;
+  subject_reference: string;
   severity: string;
-  state: string;
-  operationReference: string | null;
-  amountMinor: string | null;
-  currency: string | null;
-  note: string | null;
-  assignedTo: string | null;
-  createdAt: string;
-  escalatedAt: string | null;
+  detail: string;
+  created_at: string;
 }
 
 export type ExceptionResolution = 'MATCHED' | 'ACCEPTED_DIFFERENCE' | 'ESCALATED';

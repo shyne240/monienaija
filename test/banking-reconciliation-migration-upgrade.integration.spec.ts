@@ -55,7 +55,7 @@ const PRE_50_APPENDED = [...TIER_DEFAULTS, ...AFTER_0813] as const;
 
 const LIVE_INTEGRATION_SCHEMA_SIZE = 183;
 const PRE_50_SCHEMA_SIZE = 173;
-const COMBINED_SCHEMA_SIZE = 186;
+const COMBINED_SCHEMA_SIZE = 188;
 
 interface MigrationFile {
   timestamp: number;
@@ -174,7 +174,7 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
     expect(onDisk.at(-11)!.name).toBe(PLATFORM_FUNDS);
   });
 
-  it('fresh PostgreSQL applies all 186 identities in order, including the notification migration at 1301; replay is a no-op', async () => {
+  it('fresh PostgreSQL applies all 188 identities in order, including the notification migration at 1301; replay is a no-op', async () => {
     const onDisk = filesystemMigrations();
     const ds = await createEmptyIntegrationDataSource('bankreconfresh');
     try {

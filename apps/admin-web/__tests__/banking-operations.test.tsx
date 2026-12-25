@@ -89,18 +89,15 @@ describe('Admin Web banking operations workspace', () => {
       if (endpoint.includes('/reconciliation/') && endpoint.includes('/exceptions'))
         return Promise.resolve([
           {
+            // Exact wire shape of GET .../reconciliation/:id/exceptions: the raw
+            // snake_case projection, with no camelCase mapping on either side.
             id: 'exception-1',
-            runId: 'run-1',
-            kind: 'MISSING_SETTLEMENT',
-            severity: 'WARNING',
-            state: 'OPEN',
-            operationReference: 'BIZ-REF-1',
-            amountMinor: null,
-            currency: null,
-            note: null,
-            assignedTo: null,
-            createdAt: '2026-11-27T00:00:00.000Z',
-            escalatedAt: null,
+            kind: 'MISSING_INTERNALLY',
+            subject_type: 'INBOUND_PAYMENT',
+            subject_reference: 'BIZ-REF-1',
+            severity: 'REVIEW',
+            detail: 'Provider reports a subject we hold no record of',
+            created_at: '2026-11-27T00:00:00.000Z',
           },
         ]);
       return Promise.reject(new Error(`unexpected GET ${endpoint}`));
@@ -115,6 +112,14 @@ describe('Admin Web banking operations workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));
 
     expect(await screen.findByText('sandbox-provider')).toBeTruthy();
+    // The Reference column reads subject_reference off the wire; it must not be blank.
+    expect(screen.getByText('BIZ-REF-1')).toBeTruthy();
+    expect(screen.queryByText(/Invalid Date/)).toBeNull();
+    // The loaded-exception filter matches the reference text, not only kind/id.
+    fireEvent.change(screen.getByTestId('banking-exception-search'), {
+      target: { value: 'BIZ-REF-1' },
+    });
+    expect(screen.getByTestId('banking-exception-row-exception-1')).toBeTruthy();
     expect(screen.getByText('BIZ-REF-1')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Run reconciliation/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Record escalation' })).toBeNull();
@@ -236,17 +241,12 @@ describe('Admin Web banking operations workspace', () => {
         return Promise.resolve([
           {
             id: 'exc-1',
-            runId: 'run-1',
-            kind: 'PROVIDER_ONLY',
-            severity: 'ERROR',
-            state: 'OPEN',
-            operationReference: 'op-ref-1',
-            amountMinor: '150000',
-            currency: 'NGN',
-            note: null,
-            assignedTo: null,
-            createdAt: new Date().toISOString(),
-            escalatedAt: null,
+            kind: 'AMOUNT_MISMATCH',
+            subject_type: 'INBOUND_PAYMENT',
+            subject_reference: 'op-ref-1',
+            severity: 'CRITICAL',
+            detail: 'Internal 150000 versus provider 140000',
+            created_at: new Date().toISOString(),
           },
         ]);
       return Promise.resolve([]);
@@ -258,7 +258,8 @@ describe('Admin Web banking operations workspace', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));
     // Wait for the row itself, not just the static caption, so the click targets a loaded table.
-    expect(await screen.findByText('PROVIDER_ONLY')).toBeTruthy();
+    expect(await screen.findByText('AMOUNT_MISMATCH')).toBeTruthy();
+    expect(screen.getByText('op-ref-1')).toBeTruthy();
     expect(screen.getByText(/cannot move, correct\s+or settle money/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Record escalation' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));

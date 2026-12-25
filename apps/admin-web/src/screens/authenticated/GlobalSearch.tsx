@@ -90,6 +90,17 @@ export const GlobalSearch: React.FC<Props> = ({
       window.clearTimeout(timer);
     };
   }, [normalized, canSearchCustomers, sessionKey]);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   const matches = workspaces.filter((item) =>
     item.label.toLowerCase().includes(normalized.toLowerCase()),
   );
@@ -101,9 +112,11 @@ export const GlobalSearch: React.FC<Props> = ({
     <div className="one-command-search">
       <span aria-hidden="true">⌕</span>
       <input
+        ref={inputRef}
         type="search"
         aria-label="Search navigation"
-        placeholder="Search customers and workspaces..."
+        aria-keyshortcuts="Control+K"
+        placeholder="Find in permitted workspaces…"
         maxLength={120}
         value={query}
         onChange={(event) => onQuery(event.target.value)}
@@ -111,6 +124,7 @@ export const GlobalSearch: React.FC<Props> = ({
           if (event.key === 'Escape') onQuery('');
         }}
       />
+      <kbd aria-hidden="true">Ctrl K</kbd>
       {normalized && (
         <div className="one-command-results" role="group" aria-label="Navigation search results">
           <p className="one-search-heading">Workspaces</p>

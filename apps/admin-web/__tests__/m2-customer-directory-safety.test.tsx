@@ -70,7 +70,7 @@ test('late saved customer lookup does not replace a subsequently selected direct
   );
   render(<CustomerDirectoryScreen />);
   await screen.findByText('existing');
-  fireEvent.click(screen.getByRole('button', { name: 'New Customer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Register a customer' }));
   fireEvent.click(screen.getByRole('button', { name: 'Open saved customer' }));
   fireEvent.click(screen.getByRole('button', { name: 'Open Customer 360° for existing' }));
   await act(async () => {
@@ -98,7 +98,7 @@ test('saved customer lookup opens the requested matching record', async () => {
   );
   render(<CustomerDirectoryScreen />);
   await screen.findByText('existing');
-  fireEvent.click(screen.getByRole('button', { name: 'New Customer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Register a customer' }));
   fireEvent.click(screen.getByRole('button', { name: 'Open saved customer' }));
   expect(await screen.findByRole('heading', { name: 'new' })).toBeTruthy();
 });

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+import { plainWords } from '../../utils/plain-words';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
@@ -538,42 +539,42 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
             <details className="mn-dir-more-filters">
               <summary>More filters</summary>
               <div className="mn-dir-more-filters__fields">
-              <Field label="Type" htmlFor="mn-dir-type" className="mn-dir-filter">
-                <select
-                  id="mn-dir-type"
-                  className="mn-select"
-                  value={type}
-                  onChange={(event) => {
-                    setType(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All types</option>
-                  {CUSTOMER_TYPES.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="KYC level" htmlFor="mn-dir-kyc-level" className="mn-dir-filter">
-                <select
-                  id="mn-dir-kyc-level"
-                  className="mn-select"
-                  value={kycLevel}
-                  onChange={(event) => {
-                    setKycLevel(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All levels</option>
-                  {KYC_LEVELS.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+                <Field label="Type" htmlFor="mn-dir-type" className="mn-dir-filter">
+                  <select
+                    id="mn-dir-type"
+                    className="mn-select"
+                    value={type}
+                    onChange={(event) => {
+                      setType(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">All types</option>
+                    {CUSTOMER_TYPES.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="KYC level" htmlFor="mn-dir-kyc-level" className="mn-dir-filter">
+                  <select
+                    id="mn-dir-kyc-level"
+                    className="mn-select"
+                    value={kycLevel}
+                    onChange={(event) => {
+                      setKycLevel(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">All levels</option>
+                    {KYC_LEVELS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
               </div>
             </details>
 
@@ -636,10 +637,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     Customer
                   </th>
                   <th scope="col" className="mn-dir-table__head-cell">
-                    Status
-                  </th>
-                  <th scope="col" className="mn-dir-table__head-cell">
-                    KYC
+                    Account / KYC
                   </th>
                   <th scope="col" className="mn-dir-table__head-cell">
                     Contact
@@ -652,7 +650,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               <tbody>
                 {error && !hasRows && (
                   <tr>
-                    <td colSpan={5} className="mn-dir-table__empty">
+                    <td colSpan={4} className="mn-dir-table__empty">
                       <ErrorState
                         title="Customer records unavailable"
                         description={
@@ -671,7 +669,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                   appliedQuery === queryString &&
                   directory?.data?.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="mn-dir-table__empty">
+                      <td colSpan={4} className="mn-dir-table__empty">
                         <EmptyState
                           title="No customer records match these search criteria."
                           description="The search completed successfully and returned no customers."
@@ -718,17 +716,15 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                           <span className="mn-dir-table__reference">
                             {maskCustomerReference(customer.reference) || 'Reference unavailable'}
                           </span>{' '}
-                          · {customer.type}
+                          · {plainWords(customer.type)}
                         </span>
                       </td>
                       <td className="mn-dir-table__cell">
                         <StatusBadge tone={customerStatus.tone} shape={customerStatus.shape}>
                           {customer.status}
                         </StatusBadge>
-                      </td>
-                      <td className="mn-dir-table__cell">
                         <span className="mn-dir-table__kyc">
-                          <span className="mn-dir-chip">{customer.kycLevel}</span>
+                          <span className="mn-dir-chip">{plainWords(customer.kycLevel)}</span>
                           <StatusBadge tone={customerKyc.tone} shape={customerKyc.shape}>
                             {customer.kycStatus}
                           </StatusBadge>
@@ -777,7 +773,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                 })}
                 {isLoading && !directory && (
                   <tr>
-                    <td colSpan={5} className="mn-dir-table__empty">
+                    <td colSpan={4} className="mn-dir-table__empty">
                       <LoadingState label="Loading customer records…" rows={3} />
                     </td>
                   </tr>
@@ -865,7 +861,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               </div>
               <div>
                 <dt>Account status</dt>
-                <dd>{previewCustomer.status}</dd>
+                <dd>{plainWords(previewCustomer.status)}</dd>
               </div>
               <div>
                 <dt>KYC status</dt>
@@ -873,7 +869,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               </div>
               <div>
                 <dt>Verification level</dt>
-                <dd>{previewCustomer.kycLevel}</dd>
+                <dd>{plainWords(previewCustomer.kycLevel)}</dd>
               </div>
               <div>
                 <dt>Primary contact</dt>

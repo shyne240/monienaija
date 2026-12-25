@@ -148,9 +148,9 @@ describe('effective-configuration preview panel', () => {
     fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
 
     expect(await screen.findByText(/Two rules share the top priority/)).toBeTruthy();
-    expect(screen.getAllByText('MISSING').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('AMBIGUOUS').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('NOT_APPLICABLE').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Missing').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Ambiguous').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Not applicable').length).toBeGreaterThan(0);
     // The conflicting rules are listed; the panel does not pick a winner.
     expect(screen.getByText('fee-a, fee-b')).toBeTruthy();
   });
@@ -259,7 +259,7 @@ describe('effective-configuration preview panel', () => {
     render(<CommercialPreviewPanel />);
     fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
 
-    expect(await screen.findByText('RESTRICTED')).toBeTruthy();
+    expect(await screen.findByText('Restricted')).toBeTruthy();
     expect(screen.getByText(/was not evaluated for this session/)).toBeTruthy();
     // No field of the withheld body was read: no decision heading, no profile rows, no rule table.
     expect(screen.queryByText('Admission decision for this amount')).toBeNull();

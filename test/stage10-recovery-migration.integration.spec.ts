@@ -87,8 +87,8 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
       expect(positions).toEqual([...positions].sort((left, right) => left - right));
       // Customer 360 notifications follow the shared outbound allowance as the newest migration.
       expect(rows.at(-1)).toEqual({
-        timestamp: '1785753601301',
-        name: 'CustomerOneToOneNotifications1785753601301',
+        timestamp: '1785753601401',
+        name: 'ValidateBankRecipientIdentity1785753601401',
       });
     });
 
@@ -216,7 +216,7 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
         expect(applied.at(-4)).toBe('RewardRuleProposalLinks1785753601100');
         expect(applied.at(-3)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
         expect(applied.at(-2)).toBe('SharedCustomerDailyOutboundAllowance1785753601300');
-        expect(applied.at(-1)).toBe('CustomerOneToOneNotifications1785753601301');
+        expect(applied.at(-1)).toBe('ValidateBankRecipientIdentity1785753601401');
         expect(
           applied.indexOf('CreateCustomerCredentialRecoveryChallenges1785753600402'),
         ).toBeLessThan(applied.indexOf('InstitutionGovernanceExecutionIntegrity1785753600500'));
@@ -398,7 +398,7 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
       expect(result.migrations.missing).toEqual([]);
       expect(result.migrations.unexpected).toEqual([]);
       // Tracks the readiness service's expected parity head.
-      expect(result.migrations.latestTimestamp).toBe('1785753601301');
+      expect(result.migrations.latestTimestamp).toBe('1785753601401');
       expect(result.status).toBe('error');
       expect(result.reason).toBe('financial_dependencies_not_ready');
     }, 120_000);

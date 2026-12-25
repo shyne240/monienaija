@@ -107,6 +107,17 @@ function isKycTierReviewRow(value: unknown): value is KycTierReviewRow {
   );
 }
 
+/**
+ * The queue reports `total` and `limit`; an earlier contract sent `pagination.totalPages`. Reading
+ * only the earlier shape made every successful answer look invalid. An empty queue has one page.
+ */
+function operationalKycPages(res: Record<string, any>): number {
+  if (res.pagination?.totalPages !== undefined) return res.pagination.totalPages;
+  if (!Number.isSafeInteger(res.total) || res.total < 0) return NaN;
+  if (!Number.isSafeInteger(res.limit) || res.limit < 1) return NaN;
+  return Math.max(1, Math.ceil(res.total / res.limit));
+}
+
 function isOperationalKycQueue(value: unknown, page: number): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const res = value as Record<string, any>;
@@ -118,9 +129,10 @@ function isOperationalKycQueue(value: unknown, page: number): boolean {
   if (!count(counts.pending ?? counts.pendingReview)) return false;
   if (!count(counts.rejected) || !count(counts.notStarted) || !count(counts.approved)) return false;
   if (!count(counts.tierReviewHolds ?? counts.manualHolds)) return false;
-  const totalPages = res.pagination?.totalPages;
+  const totalPages = operationalKycPages(res);
   if (!Number.isSafeInteger(totalPages) || totalPages < 1) return false;
-  if (res.pagination?.page !== undefined && res.pagination.page !== page) return false;
+  const servedPage = res.pagination?.page ?? res.page;
+  if (servedPage !== undefined && servedPage !== page) return false;
   const ids = new Set<string>();
   const optionalText = (v: unknown) => v === undefined || v === null || typeof v === 'string';
   return res.items.every((row: any) => {
@@ -588,7 +600,7 @@ const ComplianceWorkspace: React.FC<
         throw new Error('Operational KYC review queue returned an invalid response.');
       setOpQueueItems(res.items as OperationalKycQueueItem[]);
       setOpQueueCounts(res.counts);
-      setOpQueueTotalPages(res.pagination.totalPages);
+      setOpQueueTotalPages(operationalKycPages(res));
       setOpQueueLoaded(true);
     } catch (err: any) {
       if (gen === opQueueGeneration.current) {

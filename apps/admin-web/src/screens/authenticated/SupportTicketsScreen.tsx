@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { plainWords } from '../../utils/plain-words';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
 import {
   DeniedState,
@@ -117,8 +118,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
   const { principal } = useAuthStore();
   const canView = Boolean(
     principal &&
-      ['SUPPORT', 'OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
-      principal.scopes.includes('customer.manage_support_case'),
+    ['SUPPORT', 'OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
+    principal.scopes.includes('customer.manage_support_case'),
   );
   const canChange = canView && !principal?.readOnlyPrincipal;
   const customerFilter = initialCustomerId || '';
@@ -1460,13 +1461,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               </p>
             )}
             <div>
-              <strong>Status:</strong> {selected.status}{' '}
-              {selected.priority && <>· Priority {selected.priority}</>}{' '}
-              {selected.category && (
-                <>
-                  · Category <code>{selected.category}</code>
-                </>
-              )}
+              <strong>Status:</strong> {plainWords(selected.status)}{' '}
+              {selected.priority && <>· Priority {plainWords(selected.priority)}</>}{' '}
+              {selected.category && <>· Category {plainWords(selected.category)}</>}
             </div>
             <div>
               <strong>Subject:</strong> {selected.subject || '—'}
@@ -1813,8 +1810,12 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   {messages.map((message) => (
                     <article key={message.id} style={messageItem}>
                       <div style={messageMeta}>
-                        <strong>{message.authorType}</strong> ·{' '}
-                        {message.createdAt ? new Date(message.createdAt).toLocaleString() : '—'}
+                        <strong>
+                          {message.authorType === 'PRIVILEGED'
+                            ? 'MonieNaija staff'
+                            : plainWords(message.authorType)}
+                        </strong>{' '}
+                        · {message.createdAt ? new Date(message.createdAt).toLocaleString() : '—'}
                         <span style={messageVisibility(message.isInternal)}>
                           {message.isInternal ? 'Internal' : recipientVisibleLabel}
                         </span>

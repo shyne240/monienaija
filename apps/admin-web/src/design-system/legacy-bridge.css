@@ -96,8 +96,12 @@
 .mn-shell
   .mn-shell__content
   :where(
-    [class*='card']:not([class*='__']):not([class*='mn-']),
-    [class*='panel']:not([class*='__']):not([class*='mn-']),
+    [class*='card']:not(h1, h2, h3, h4, h5, h6, p, span):not([class*='heading']):not(
+        [class*='title']
+      ):not([class*='header']):not([class*='__']):not([class*='mn-']),
+    [class*='panel']:not([class*='heading']):not([class*='header']):not([class*='__']):not(
+        [class*='mn-']
+      ),
     section[class]:not([class*='mn-']),
     fieldset:not([class*='mn-'])
   ) {
