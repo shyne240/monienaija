@@ -65,7 +65,7 @@ describe('migration inventory', () => {
     expect(timestamps.has('1785753600118')).toBe(true);
   });
 
-  it('ends at the one-to-one customer notification migration after shared outbound allowance', () => {
+  it('ends at the bank recipient identity validation migration', () => {
     // The consolidated chain carries both frozen branches: Arena 3D appended 0606-0614 after the
     // banking range, Arena 2C appended 0800-0802 after that, Arena 5 appended 0803–0804 for the
     // dual-lane (customer/agent) A6 financial authorization + external-ops, Arena 1 appended
@@ -80,8 +80,8 @@ describe('migration inventory', () => {
     // daily outbound allowance (1300), followed by one-to-one customer notifications (1301).
     // The head is pinned exactly — a head-only allowance would let a skipped earlier identity pass.
     expect(migrations.at(-1)).toMatchObject({
-      timestamp: '1785753601301',
-      name: 'CustomerOneToOneNotifications1785753601301',
+      timestamp: '1785753601401',
+      name: 'ValidateBankRecipientIdentity1785753601401',
     });
     expect(migrations.at(-2)).toMatchObject({
       timestamp: '1785753601300',
@@ -347,9 +347,19 @@ describe('migration inventory', () => {
     expect(migrations).toContainEqual({
       timestamp: '1785753601301',
       name: 'CustomerOneToOneNotifications1785753601301',
-      file: '1785753601301-CustomerOneToOneNotifications.ts',
+      file: '1785753601401-ValidateBankRecipientIdentity.ts',
     });
-    expect(migrations.length).toBe(186);
+    expect(migrations).toContainEqual({
+      timestamp: '1785753601400',
+      name: 'BankRecipientIdentityAndSavingPreference1785753601400',
+      file: '1785753601400-BankRecipientIdentityAndSavingPreference.ts',
+    });
+    expect(migrations.at(-1)).toEqual({
+      timestamp: '1785753601401',
+      name: 'ValidateBankRecipientIdentity1785753601401',
+      file: '1785753601401-ValidateBankRecipientIdentity.ts',
+    });
+    expect(migrations.length).toBe(188);
   });
 
   it('orders the adopted Arena 2 evidence migrations before the institutional chain', () => {

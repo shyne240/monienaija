@@ -205,11 +205,7 @@ export class TransferService {
     const key = idempotencyKey?.trim();
     if (!key || key.length > 255) throw new BadRequestException('Idempotency key is required');
     const quote = await this.transferQuoteService.readForSession(principal, quoteId);
-    const scopedKey = this.scopedConfirmationKey(
-      quote.principalType,
-      quote.principalId,
-      key,
-    );
+    const scopedKey = this.scopedConfirmationKey(quote.principalType, quote.principalId, key);
     const pinAuditId = await this.transferPinAuthorizationService.authorize(
       principal,
       quote.quoteId,

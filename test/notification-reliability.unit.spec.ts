@@ -21,6 +21,10 @@ const request = (
   eventKey: 'synthetic-event',
   recipientType: 'CUSTOMER',
   recipientId: 'synthetic-recipient',
+  // Registration codes go through the provider's code API and must carry the code itself.
+  ...(eventType === 'customer.registration.phone_verification'
+    ? { otp: { code: '123456', ttlSeconds: 300 } }
+    : {}),
 });
 
 describe('notification reliability and privacy boundaries', () => {
