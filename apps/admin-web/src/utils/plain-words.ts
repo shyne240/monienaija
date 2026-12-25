@@ -10,6 +10,9 @@ const SAID_AS: Record<string, string> = {
   CONSUMED: 'Done',
   REQUESTED: 'Waiting for approval',
   PENDING: 'Waiting',
+  UNDER_REVIEW: 'Being reviewed',
+  PENDING_CUSTOMER: 'Waiting for the customer',
+  RESOLVED: 'Solved',
   DEAD: 'Gave up',
   DEPRECATED: 'No longer used',
   MATERIALIZED: 'Message made',
@@ -47,7 +50,11 @@ export function plainWords(value: string | null | undefined): string | null | un
 export function plainWords(value: string | null | undefined): string | null | undefined {
   if (value && MESSAGES[value]) return MESSAGES[value];
   // Dotted event names such as `transfer.completed`.
-  if (value && /^[a-z]+(?:_[a-z0-9]+)*(?:\.[a-z0-9_]+)+$/.test(value) && !/\.(com|ng|local|dev)$/.test(value))
+  if (
+    value &&
+    /^[a-z]+(?:_[a-z0-9]+)*(?:\.[a-z0-9_]+)+$/.test(value) &&
+    !/\.(com|ng|local|dev)$/.test(value)
+  )
     return plainWords(value.toUpperCase());
   if (!value || !/^[A-Z][A-Z0-9]*(?:[_.][A-Z0-9]+)*$/.test(value) || KEEP.has(value)) return value;
   if (SAID_AS[value]) return SAID_AS[value];

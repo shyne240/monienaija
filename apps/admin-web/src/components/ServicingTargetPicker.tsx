@@ -19,7 +19,6 @@ const describe = (target: ServicingTarget) =>
   [
     target.name || target.reference,
     target.phoneEnding ? `phone ending ${target.phoneEnding}` : null,
-    target.name ? target.reference : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -67,7 +66,7 @@ export function ServicingTargetPicker({
           ) ||
           typeof response.hasMore !== 'boolean'
         )
-          throw new Error('Unverified search results');
+          throw new Error('The search could not be checked. Search again.');
         if (!controller.signal.aborted) setResult(response);
       } catch {
         if (!controller.signal.aborted)
@@ -131,7 +130,7 @@ export function ServicingTargetPicker({
                     : 'Select a match.')}
           </span>
           {result && result.items.length > 0 && (
-            <ul aria-label={`Authorized ${plainWords(kind)} matches`}>
+            <ul aria-label={`${plainWords(kind)} matches`}>
               {result.items.map((row) => (
                 <li key={row.id}>
                   <button type="button" disabled={disabled} onClick={() => onChange(row)}>

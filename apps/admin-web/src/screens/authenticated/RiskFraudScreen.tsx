@@ -1,3 +1,4 @@
+import { newSixDigitNumber } from '../../utils/short-reference';
 import { PersonName } from '../../components/PersonName';
 import { plainWords } from '../../utils/plain-words';
 import './operational-surfaces.css';
@@ -135,7 +136,6 @@ const FraudWorkspace: React.FC<
   // Create FRAUD Case state
   const [showCreate, setShowCreate] = useState(false);
   const [caseTarget, setCaseTarget] = useState(() => contextualTarget(initialCustomerId));
-  const [newFraudCaseNumber, setNewFraudCaseNumber] = useState('');
   const [newFraudSeverity, setNewFraudSeverity] = useState('CRITICAL');
   const [creating, setCreating] = useState(false);
   const [createMsg, setCreateMsg] = useState('');
@@ -234,7 +234,7 @@ const FraudWorkspace: React.FC<
       setCases(all.filter((c: any) => (c.category || c.type) === 'FRAUD'));
       setSearched(true);
     } catch (e: any) {
-      if (request === generation.current) setError(e?.message || 'Failed to load fraud cases');
+      if (request === generation.current) setError(e?.message || 'The cases could not be loaded');
     } finally {
       if (request === generation.current) setLoading(false);
     }
@@ -249,19 +249,17 @@ const FraudWorkspace: React.FC<
     }
   }, [initialCustomerId, canView, liveWorkspace]);
 
+  /** The list already finds cases by phone, name or number, so a second search would repeat it. */
+  const listOnly = liveWorkspace && !initialCustomerId;
+
   const handleCreateFraudCase = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canMutate || creating) return;
     const targetCust = caseTarget?.id ?? '';
-    const normalizedNum = newFraudCaseNumber.trim().toLowerCase();
+    // Staff never make up a number: six digits.
+    const normalizedNum = newSixDigitNumber();
     if (!CUSTOMER_UUID.test(targetCust)) {
       setCreateErr('Choose a customer first.');
-      return;
-    }
-    if (!/^[a-z0-9][a-z0-9_.:-]{0,99}$/.test(normalizedNum)) {
-      setCreateErr(
-        'Case number must start with lowercase alphanumeric and contain only a-z, 0-9, -, _, ., :.',
-      );
       return;
     }
     setCreating(true);
@@ -283,8 +281,7 @@ const FraudWorkspace: React.FC<
       ) {
         throw new Error('We could not confirm the new fraud case.');
       }
-      setCreateMsg(`Opened fraud case ${created.caseNumber}.`);
-      setNewFraudCaseNumber('');
+      setCreateMsg(`Case ${created.caseNumber} is open.`);
       setCaseTarget(contextualTarget(initialCustomerId));
       setShowCreate(false);
       if (customerId.trim() === targetCust) {
@@ -324,7 +321,7 @@ const FraudWorkspace: React.FC<
   return (
     <div className="mn-operational mn-compliance compliance-workspace" style={wrap}>
       <PageHeader
-        breadcrumb={['Risk & compliance', 'Fraud case lookup']}
+        breadcrumb={['KYC and risk', 'Fraud cases']}
         eyebrow="Compliance and risk"
         title="Fraud cases"
         description={
@@ -337,10 +334,13 @@ const FraudWorkspace: React.FC<
         <Button onClick={onBackToCustomer}>Back to the customer</Button>
       )}
 
-      <section className="compliance-workspace__panel" aria-labelledby="fraud-search-heading">
+      <section
+        className="compliance-workspace__panel"
+        aria-labelledby="fraud-search-heading"
+        style={listOnly ? { display: 'none' } : undefined}
+      >
         <div className="compliance-workspace__heading">
           <div>
-            <p className="compliance-workspace__eyebrow">CUSTOMER LOOKUP</p>
             <h2 id="fraud-search-heading">Find a customer</h2>
             <p>Search by phone number or name.</p>
           </div>
@@ -374,10 +374,13 @@ const FraudWorkspace: React.FC<
           <p className="compliance-workspace__hint">Opened from the customer’s page.</p>
         )}
       </section>
-      <section className="compliance-workspace__panel" aria-labelledby="fraud-results-heading">
+      <section
+        className="compliance-workspace__panel"
+        aria-labelledby="fraud-results-heading"
+        style={listOnly ? { display: 'none' } : undefined}
+      >
         <div className="compliance-workspace__heading">
           <div>
-            <p className="compliance-workspace__eyebrow">AUTHORIZED RECORDS</p>
             <h2 id="fraud-results-heading">Fraud cases</h2>
             <p>Fraud cases for the customer chosen above.</p>
           </div>
@@ -396,7 +399,7 @@ const FraudWorkspace: React.FC<
             title="Fraud cases could not be loaded"
             description={error}
             onRetry={() => void fetchFraud(appliedCustomerId || customerId)}
-            retryLabel="Reload fraud cases"
+            retryLabel="Try again"
           />
         )}
         {loading && <LoadingState label="Loading fraud cases…" rows={4} />}
@@ -422,9 +425,9 @@ const FraudWorkspace: React.FC<
                       <code>{c.caseNumber}</code>
                     </td>
                     <td>
-                      <span className="compliance-workspace__badge">{c.status}</span>
+                      <span className="compliance-workspace__badge">{plainWords(c.status)}</span>
                     </td>
-                    <td>{c.severity}</td>
+                    <td>{plainWords(c.severity)}</td>
                     <td>
                       {c.openedAt && Number.isFinite(Date.parse(c.openedAt))
                         ? lagosDateTime(c.openedAt)
@@ -452,7 +455,6 @@ const FraudWorkspace: React.FC<
             <EmptyState
               title="No fraud cases for this customer."
               description="No fraud cases for this customer."
-              appliedFilters={appliedCustomerId ? [`Customer: ${appliedCustomerId}`] : []}
             />
           )
         )}
@@ -469,7 +471,6 @@ const FraudWorkspace: React.FC<
         >
           <div className="compliance-workspace__heading">
             <div>
-              <p className="compliance-workspace__eyebrow">FRAUD INVESTIGATION QUEUE</p>
               <h2 id="fraud-queue-heading">All fraud cases</h2>
               <p>Cases that may be fraud, newest first.</p>
             </div>
@@ -494,7 +495,7 @@ const FraudWorkspace: React.FC<
                 onClick={() => void loadFraudQueue()}
                 disabled={queueLoading}
               >
-                {queueLoading ? 'Loading queue…' : queueLoaded ? 'Refresh' : 'Load cases'}
+                {queueLoading ? 'Loading…' : queueLoaded ? 'Refresh' : 'Load cases'}
               </Button>
             </div>
           </div>
@@ -538,26 +539,7 @@ const FraudWorkspace: React.FC<
                   disabled={creating}
                 />
                 <label style={inlineFilterLabel}>
-                  Case number (lowercase)
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <input
-                      aria-label="New FRAUD case number"
-                      value={newFraudCaseNumber}
-                      onChange={(e) => setNewFraudCaseNumber(e.target.value)}
-                      placeholder="fraud-2026-0091"
-                      style={{ flex: 1 }}
-                    />
-                    <button
-                      type="button"
-                      className="compliance-case-detail"
-                      onClick={() => setNewFraudCaseNumber(`fraud-${Date.now().toString(36)}`)}
-                    >
-                      Generate
-                    </button>
-                  </div>
-                </label>
-                <label style={inlineFilterLabel}>
-                  Severity
+                  How serious
                   <select
                     aria-label="New FRAUD case severity"
                     value={newFraudSeverity}
@@ -572,7 +554,7 @@ const FraudWorkspace: React.FC<
               </div>
               <div style={{ marginTop: 10 }}>
                 <Button type="submit" variant="primary" disabled={creating || !caseTarget}>
-                  {creating ? 'Opening…' : 'Save case'}
+                  {creating ? 'Opening…' : 'Open the case'}
                 </Button>
               </div>
             </form>
@@ -593,7 +575,7 @@ const FraudWorkspace: React.FC<
                 <strong>{queueCounts.open}</strong>
               </div>
               <div style={kpiCardStyle}>
-                <span>Under Review</span>
+                <span>Being reviewed</span>
                 <strong>{queueCounts.underReview}</strong>
               </div>
               <div style={kpiCardStyle}>
@@ -601,7 +583,7 @@ const FraudWorkspace: React.FC<
                 <strong>{queueCounts.unassigned}</strong>
               </div>
               <div style={kpiCardStyle}>
-                <span>Critical / High</span>
+                <span>Urgent</span>
                 <strong>{queueCounts.criticalOrHigh}</strong>
               </div>
             </div>
@@ -609,7 +591,7 @@ const FraudWorkspace: React.FC<
 
           <div style={filterBarStyle}>
             <label style={inlineFilterLabel}>
-              Queue status
+              Status
               <select
                 aria-label="FRAUD queue status"
                 value={queueStatus}
@@ -624,14 +606,14 @@ const FraudWorkspace: React.FC<
                 <option value="ACTIVE">Active (not finished)</option>
                 <option value="ESCALATED">Escalated</option>
                 <option value="OPEN">Open</option>
-                <option value="UNDER_REVIEW">Under review</option>
-                <option value="PENDING_CUSTOMER">Pending customer</option>
-                <option value="RESOLVED">Finished</option>
+                <option value="UNDER_REVIEW">Being reviewed</option>
+                <option value="PENDING_CUSTOMER">Waiting for the customer</option>
+                <option value="RESOLVED">Solved</option>
                 <option value="CLOSED">Closed</option>
               </select>
             </label>
             <label style={inlineFilterLabel}>
-              Queue severity
+              How serious
               <select
                 aria-label="FRAUD queue severity"
                 value={queueSeverity}
@@ -667,7 +649,7 @@ const FraudWorkspace: React.FC<
               </select>
             </label>
             <label style={inlineFilterLabel}>
-              Search FRAUD queue
+              Find a case
               <input
                 aria-label="Search FRAUD queue"
                 value={queueSearch}
@@ -684,13 +666,13 @@ const FraudWorkspace: React.FC<
                 void loadFraudQueue({ page: 1 });
               }}
             >
-              Filter queue
+              Search
             </button>
           </div>
 
           {queueLoading && (
             <LoadingState
-              label="Loading the authorized FRAUD queue…"
+              label="Loading…"
               retainedContext={<span>Showing fraud cases. Your filters are still on.</span>}
               rows={4}
             />
@@ -703,19 +685,13 @@ const FraudWorkspace: React.FC<
                 setQueuePage(1);
                 void loadFraudQueue({ page: 1 });
               }}
-              retryLabel="Reload FRAUD queue"
+              retryLabel="Try again"
             />
           )}
           {!queueLoading && queueLoaded && !queueError && queueCases.length === 0 && (
             <EmptyState
-              title="No FRAUD cases match"
-              description="No fraud cases match what you chose."
-              appliedFilters={[
-                ...(queueStatus !== 'ALL' ? [`Status: ${queueStatus}`] : []),
-                ...(queueSeverity !== 'ALL' ? [`Severity: ${queueSeverity}`] : []),
-                ...(queueAssigned !== 'ALL' ? [`Assignment: ${queueAssigned}`] : []),
-                ...(appliedCaseSearch.current.trim() ? ['Search term applied'] : []),
-              ]}
+              title="No cases here right now"
+              description="Nothing matches what you chose."
             />
           )}
           {queueCases.length > 0 && !queueError && (
@@ -740,14 +716,7 @@ const FraudWorkspace: React.FC<
                           <code>{item.caseNumber}</code>
                         </td>
                         <td>
-                          <div>
-                            {item.customerDisplayName ||
-                              item.customerReference ||
-                              item.customerId.slice(0, 8)}
-                          </div>
-                          <div style={{ fontSize: 11, color: '#64748B' }}>
-                            <code>{item.customerId.slice(0, 8)}…</code>
-                          </div>
+                          <div>{item.customerDisplayName || 'Name not shown to your role'}</div>
                         </td>
                         <td>
                           <span className="compliance-workspace__badge">
@@ -766,7 +735,7 @@ const FraudWorkspace: React.FC<
                             aria-label={`Investigate fraud case ${item.caseNumber}`}
                             onClick={() => setSelectedCase(item)}
                           >
-                            Investigate case
+                            Open
                           </button>
                         </td>
                       </tr>
@@ -810,10 +779,6 @@ const FraudWorkspace: React.FC<
         </section>
       </details>
 
-      <div className="compliance-workspace__boundary" role="note">
-        <strong>Authorized case categories</strong>
-        <span>You see only the fraud cases your role can open.</span>
-      </div>
       {selectedCase && (
         <ComplianceCaseDrawer
           record={selectedCase}

@@ -1,4 +1,5 @@
-import { shortReference } from '../../utils/short-reference';
+import { PersonName } from '../../components/PersonName';
+import { newSixDigitNumber, shortReference } from '../../utils/short-reference';
 import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
 import React, { useEffect, useRef, useState } from 'react';
@@ -398,7 +399,6 @@ const ComplianceWorkspace: React.FC<
   // Create Case state
   const [showCreateCase, setShowCreateCase] = useState(false);
   const [caseTarget, setCaseTarget] = useState(() => contextualTarget(initialCustomerId));
-  const [newCaseNumber, setNewCaseNumber] = useState('');
   const [newCaseCategory, setNewCaseCategory] = useState('AML');
   const [newCaseSeverity, setNewCaseSeverity] = useState('HIGH');
   const [creatingCase, setCreatingCase] = useState(false);
@@ -791,15 +791,10 @@ const ComplianceWorkspace: React.FC<
     event.preventDefault();
     if (!canMutateCases || creatingCase) return;
     const targetCust = caseTarget?.id ?? '';
-    const normalizedNum = newCaseNumber.trim().toLowerCase();
+    // Staff never make up a number: six digits, and another one if it is already taken.
+    const normalizedNum = newSixDigitNumber();
     if (!CUSTOMER_UUID.test(targetCust)) {
-      setCreateCaseErr('Select an authorized customer to open a compliance case.');
-      return;
-    }
-    if (!/^[a-z0-9][a-z0-9_.:-]{0,99}$/.test(normalizedNum)) {
-      setCreateCaseErr(
-        'Case number must start with lowercase alphanumeric and contain only a-z, 0-9, -, _, ., :.',
-      );
+      setCreateCaseErr('Choose the customer first.');
       return;
     }
     setCreatingCase(true);
@@ -821,8 +816,7 @@ const ComplianceWorkspace: React.FC<
       ) {
         throw new Error('We could not confirm the new case.');
       }
-      setCreateCaseMsg(`Created compliance case ${created.caseNumber}.`);
-      setNewCaseNumber('');
+      setCreateCaseMsg(`Case ${created.caseNumber} is open.`);
       setCaseTarget(contextualTarget(initialCustomerId));
       setShowCreateCase(false);
       if (customerId.trim() === targetCust) {
@@ -836,7 +830,7 @@ const ComplianceWorkspace: React.FC<
       if (err?.status === 404) {
         setCaseTarget(null);
         setCreateCaseErr('This customer is no longer available to you. Search again.');
-      } else setCreateCaseErr(err?.message || 'Failed to create compliance case.');
+      } else setCreateCaseErr(err?.message || 'The case could not be opened.');
     } finally {
       setCreatingCase(false);
     }
@@ -871,6 +865,8 @@ const ComplianceWorkspace: React.FC<
     });
   };
 
+  /** The list above already finds cases by phone, name or number, so a second search would repeat it. */
+  const listOnly = mode === 'cases' && canManageCases && liveWorkspace && !initialCustomerId;
   const decisionTargetLocked =
     assessing || Boolean(pendingDecision || uncertain || completedDecision) || verifyPending;
   const changeCustomer = (id: string, load = false) => {
@@ -1343,7 +1339,7 @@ const ComplianceWorkspace: React.FC<
                   onClick={() => void refreshReviewQueue()}
                   disabled={reviewQueueLoading}
                 >
-                  {reviewQueueLoading ? 'Loading queue…' : 'Refresh'}
+                  {reviewQueueLoading ? 'Loading…' : 'Refresh'}
                 </Button>
               </div>
               {reviewQueueLoading ? (
@@ -1442,11 +1438,7 @@ const ComplianceWorkspace: React.FC<
                   onClick={() => void loadComplianceCaseQueue()}
                   disabled={queueCasesLoading}
                 >
-                  {queueCasesLoading
-                    ? 'Loading queue…'
-                    : queueCasesLoaded
-                      ? 'Refresh'
-                      : 'Load compliance queue'}
+                  {queueCasesLoading ? 'Loading…' : queueCasesLoaded ? 'Refresh' : 'Show the cases'}
                 </Button>
               </div>
             </div>
@@ -1466,9 +1458,7 @@ const ComplianceWorkspace: React.FC<
                 style={{ ...subPanelStyle, marginBottom: 14 }}
                 aria-label="Create compliance case"
               >
-                <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
-                  Open new non-FRAUD compliance case
-                </h3>
+                <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>New case</h3>
                 {createCaseErr && (
                   <div
                     className="compliance-workspace__state compliance-workspace__state--error"
@@ -1492,30 +1482,7 @@ const ComplianceWorkspace: React.FC<
                     disabled={creatingCase}
                   />
                   <label style={inlineFilterLabel}>
-                    Case number (lowercase)
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <input
-                        aria-label="New case number"
-                        value={newCaseNumber}
-                        onChange={(e) => setNewCaseNumber(e.target.value)}
-                        placeholder="aml-2026-0042"
-                        style={{ flex: 1 }}
-                      />
-                      <button
-                        type="button"
-                        className="compliance-case-detail"
-                        onClick={() =>
-                          setNewCaseNumber(
-                            `${newCaseCategory.toLowerCase().replace(/_/g, '-')}-${Date.now().toString(36)}`,
-                          )
-                        }
-                      >
-                        Generate
-                      </button>
-                    </div>
-                  </label>
-                  <label style={inlineFilterLabel}>
-                    Category
+                    What it is about
                     <select
                       aria-label="New case category"
                       value={newCaseCategory}
@@ -1529,7 +1496,7 @@ const ComplianceWorkspace: React.FC<
                     </select>
                   </label>
                   <label style={inlineFilterLabel}>
-                    Severity
+                    How serious
                     <select
                       aria-label="New case severity"
                       value={newCaseSeverity}
@@ -1544,7 +1511,7 @@ const ComplianceWorkspace: React.FC<
                 </div>
                 <div style={{ marginTop: 10 }}>
                   <Button type="submit" variant="primary" disabled={creatingCase || !caseTarget}>
-                    {creatingCase ? 'Creating…' : 'Create compliance case'}
+                    {creatingCase ? 'Opening…' : 'Open the case'}
                   </Button>
                 </div>
               </form>
@@ -1596,9 +1563,9 @@ const ComplianceWorkspace: React.FC<
                   <option value="ACTIVE">Active (not finished)</option>
                   <option value="ESCALATED">Escalated</option>
                   <option value="OPEN">Open</option>
-                  <option value="UNDER_REVIEW">Under review</option>
-                  <option value="PENDING_CUSTOMER">Pending customer</option>
-                  <option value="RESOLVED">Finished</option>
+                  <option value="UNDER_REVIEW">Being reviewed</option>
+                  <option value="PENDING_CUSTOMER">Waiting for the customer</option>
+                  <option value="RESOLVED">Solved</option>
                   <option value="CLOSED">Closed</option>
                 </select>
               </label>
@@ -1717,14 +1684,7 @@ const ComplianceWorkspace: React.FC<
                             <code>{item.caseNumber}</code>
                           </td>
                           <td>
-                            <div>
-                              {item.customerDisplayName ||
-                                item.customerReference ||
-                                item.customerId.slice(0, 8)}
-                            </div>
-                            <div style={{ fontSize: 11, color: '#64748B' }}>
-                              <code>{item.customerId.slice(0, 8)}…</code>
-                            </div>
+                            <div>{item.customerDisplayName || 'Name not shown to your role'}</div>
                           </td>
                           <td>{plainWords(item.category)}</td>
                           <td>
@@ -1733,7 +1693,9 @@ const ComplianceWorkspace: React.FC<
                             </span>
                           </td>
                           <td>{plainWords(item.severity)}</td>
-                          <td>{item.assignedTo || 'Unassigned'}</td>
+                          <td>
+                            {item.assignedTo ? <PersonName id={item.assignedTo} /> : 'Nobody yet'}
+                          </td>
                           <td>{fmtShortDate(item.openedAt)}</td>
                           <td>
                             <button
@@ -1742,7 +1704,7 @@ const ComplianceWorkspace: React.FC<
                               aria-label={`Open case ${item.caseNumber}`}
                               onClick={() => setSelectedCase(item)}
                             >
-                              Manage case
+                              Open
                             </button>
                           </td>
                         </tr>
@@ -1844,7 +1806,11 @@ const ComplianceWorkspace: React.FC<
         </div>
       )}
 
-      <section className="compliance-workspace__panel" aria-labelledby="compliance-search-heading">
+      <section
+        className="compliance-workspace__panel"
+        aria-labelledby="compliance-search-heading"
+        style={listOnly ? { display: 'none' } : undefined}
+      >
         <div className="compliance-workspace__heading">
           <div>
             <h2 id="compliance-search-heading">Find a customer</h2>
@@ -1907,7 +1873,11 @@ const ComplianceWorkspace: React.FC<
           <p className="compliance-workspace__hint">Opened from the customer’s page.</p>
         )}
       </section>
-      <section className="compliance-workspace__panel" aria-labelledby="compliance-results-heading">
+      <section
+        className="compliance-workspace__panel"
+        aria-labelledby="compliance-results-heading"
+        style={listOnly ? { display: 'none' } : undefined}
+      >
         <div className="compliance-workspace__heading">
           <div>
             <h2 id="compliance-results-heading">

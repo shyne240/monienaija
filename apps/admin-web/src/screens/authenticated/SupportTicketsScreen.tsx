@@ -1,4 +1,4 @@
-import { shortReference } from '../../utils/short-reference';
+import { shortReference, sixDigitsFrom } from '../../utils/short-reference';
 import { RecordNumber } from '../../components/RecordNumber';
 import React, { useEffect, useRef, useState } from 'react';
 import { plainWords } from '../../utils/plain-words';
@@ -322,7 +322,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         setSummaryCounts(response.counts);
       }
     } catch (err: any) {
-      if (requestId === listRequestId.current) setError(err?.message || 'Failed to load tickets');
+      if (requestId === listRequestId.current)
+        setError(err?.message || 'The cases could not be loaded');
     } finally {
       if (requestId === listRequestId.current) setLoading(false);
     }
@@ -386,9 +387,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       ) {
         throw new Error('We could not confirm the new case.');
       }
-      setCreateTicketMsg(
-        `Created support ticket ${created.reference || shortReference(created.id)}.`,
-      );
+      setCreateTicketMsg(`Case ${created.reference || shortReference(created.id)} is open.`);
       setNewSubject('');
       setNewDescription('');
       setAgentTarget(contextualTarget(initialAgentId));
@@ -400,9 +399,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       if (err?.status === 404 && linkAgent) {
         setAgentTarget(null);
         setCreateTicketErr(
-          'A ticket target is no longer available. Check the customer link and select an authorized agent.',
+          'That agent is no longer available to you. Choose the customer and the agent again.',
         );
-      } else setCreateTicketErr(err?.message || 'Failed to create support ticket.');
+      } else setCreateTicketErr(err?.message || 'The case could not be opened.');
     } finally {
       setCreatingTicket(false);
     }
@@ -439,7 +438,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       return false;
     } catch (err: any) {
       if (current()) {
-        setMessagesError(err?.message || 'Failed to load ticket messages');
+        setMessagesError(err?.message || 'The messages could not be loaded');
         setMessages([]);
       }
       return false;
@@ -487,7 +486,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       } else void fetchMessages(detail.id, requestId);
     } catch (err: any) {
       if (requestId === detailRequestId.current)
-        setDetailErr(err?.message || 'Failed to load ticket');
+        setDetailErr(err?.message || 'The case could not be loaded');
     } finally {
       if (requestId === detailRequestId.current) setDetailLoading(false);
     }
@@ -572,7 +571,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         setNeedsReload(true);
         setReviewReady(false);
         setDetailErr(
-          `${err?.message || 'Action failed'}. It may have gone through. Refresh and check before you try again.`,
+          `${err?.message || 'That did not work'}. It may have gone through. Refresh and check before you try again.`,
         );
       }
     } finally {
@@ -615,23 +614,14 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       if (!current()) return;
       setSelected(updated);
       setReceipt({
-        title: `Status → ${plainWords(newStatus)}`,
+        title: `Status changed to ${plainWords(newStatus)}`,
         description:
           newStatus === 'RESOLVED'
-            ? 'The case is resolved. No message was sent.'
+            ? 'The case is solved. The customer was not sent a message.'
             : newStatus === 'CLOSED'
-              ? 'The ticket is now closed and cannot receive new messages. No message was sent by this action and no closure reason was recorded.'
-              : 'The ticket status has been updated. No message was sent by this action.',
-        facts: [
-          { label: 'Ticket', value: updated.reference || updated.id },
-          { label: 'Previous status', value: ticket.status },
-          { label: 'New status', value: updated.status },
-          { label: 'Version', value: String(updated.version) },
-          {
-            label: 'Principal',
-            value: recipientId ? `${recipientLabel} ${recipientId}` : recipientLabel,
-          },
-        ],
+              ? 'The case is closed. Nobody can write on it again, and no message was sent.'
+              : 'Status changed. No message was sent.',
+        facts: [],
       });
       void latestFetchList.current();
     });
@@ -656,7 +646,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     } catch (err: any) {
       if (requestId !== staffRequestId.current) return;
       setAssignableStaff([]);
-      setStaffErr(err?.message || 'Eligible staff could not be loaded.');
+      setStaffErr(err?.message || 'The staff list could not be loaded.');
     } finally {
       if (requestId === staffRequestId.current) setStaffLoading(false);
     }
@@ -708,8 +698,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       // Say so in the confirmation instead of letting the status change appear silently.
       setMsgRes(
         previousStatus === 'OPEN' && updated.status === 'IN_PROGRESS'
-          ? `Ticket assigned to ${assigneeLabel}. Status moved to In progress.`
-          : `Ticket assigned to ${assigneeLabel}.`,
+          ? `Done. ${assigneeLabel} now has this case, and it is in progress.`
+          : `Done. ${assigneeLabel} now has this case.`,
       );
       void latestFetchList.current();
     });
@@ -749,7 +739,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         messageReview.body !== body ||
         messageReview.isInternal !== isInternal)
     ) {
-      setDetailErr('The reviewed message no longer matches the draft. Review it again.');
+      setDetailErr('The message changed after you checked it. Check it again.');
       setMessageReview(null);
       return;
     }
@@ -767,7 +757,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     }
     if (!attempt) {
       if (!globalThis.crypto?.getRandomValues) {
-        setDetailErr('Secure message request key generation is unavailable.');
+        setDetailErr('Your browser could not prepare this message. Use another browser.');
         return;
       }
       let key: string;
@@ -776,7 +766,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
           value.toString(16).padStart(2, '0'),
         ).join('');
       } catch {
-        setDetailErr('Secure message request key generation is unavailable.');
+        setDetailErr('Your browser could not prepare this message. Use another browser.');
         return;
       }
       attempt = { ticketId: selected.id, body, isInternal, key, createdAt: Date.now() };
@@ -804,27 +794,11 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       setMessageAttempt(null);
       setMsgBody('');
       setReceipt({
-        title: isInternal ? 'Internal note added.' : `${recipientVisibleLabel} message added.`,
+        title: isInternal ? 'Your note is saved' : 'Sent',
         description: isInternal
-          ? `Only staff can see this. It was not sent to the ${plainWords(recipientKind)}.`
-          : `The ${plainWords(recipientKind)} can now read this message in the ticket history. The ticket status was not changed by sending it.`,
-        facts: [
-          { label: 'Ticket', value: ticket.reference || ticket.id },
-          { label: 'Message', value: receipt.id },
-          {
-            label: 'Visibility',
-            value: isInternal ? 'Staff note' : recipientVisibleLabel,
-          },
-          {
-            label: 'Recipient',
-            value: isInternal
-              ? 'Staff only'
-              : recipientId
-                ? `${recipientLabel} ${recipientId}`
-                : recipientLabel,
-          },
-          { label: 'Request reference', value: key },
-        ],
+          ? `Only staff can see it.`
+          : `The ${plainWords(recipientKind)} can read it in the app now.`,
+        facts: [],
       });
       setIsInternalNote(false);
       void fetchMessages(ticket.id);
@@ -836,9 +810,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       <div style={wrap}>
         <DeniedState
           title="Support inbox is not available"
-          description={`Your current access does not include the function this workspace requires, so no support tickets are shown. Nothing has been changed. Roles: ${
-            principal?.roles.join(', ') || 'none recorded'
-          }`}
+          description={`Your role does not include support cases.`}
           requiredFunction="customer.manage_support_case"
         />
       </div>
@@ -899,7 +871,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
           )}
         </div>
       )}
-      <section className="mn-support-redesign__queue" aria-label="Support ticket queue">
+      <section className="mn-support-redesign__queue" aria-label="Cases">
         {createTicketMsg && (
           <div style={successBox} role="status">
             {createTicketMsg}
@@ -909,7 +881,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         {showCreateForm && canChange && (
           <form
             onSubmit={handleCreateSupportTicket}
-            aria-label="Create support ticket"
+            aria-label="New support case"
             style={{
               background: '#F8FAFC',
               border: '1px solid #DDE7E2',
@@ -939,14 +911,14 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   aria-label="Subject"
                   value={newSubject}
                   onChange={(e) => setNewSubject(e.target.value)}
-                  placeholder="Concise issue summary"
+                  placeholder="A few words about the problem"
                   style={input}
                 />
               </label>
               <label style={fieldLabel}>
-                Category
+                About
                 <select
-                  aria-label="Ticket category"
+                  aria-label="About"
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
                   style={statusSelect}
@@ -969,7 +941,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               <label style={fieldLabel}>
                 Priority
                 <select
-                  aria-label="Ticket priority"
+                  aria-label="Priority"
                   value={newPriority}
                   onChange={(e) => setNewPriority(e.target.value)}
                   style={statusSelect}
@@ -1024,7 +996,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             <label style={fieldLabel}>
               Description
               <textarea
-                aria-label="Ticket description"
+                aria-label="What happened"
                 rows={3}
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
@@ -1072,7 +1044,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         <form
           className="mn-support-redesign__toolbar"
           role="search"
-          aria-label="Support ticket queue"
+          aria-label="Cases"
           onSubmit={(event) => {
             event.preventDefault();
             setAppliedSearch(searchDraft.trim());
@@ -1082,7 +1054,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
           <label>
             Find a case
             <input
-              aria-label="Search tickets"
+              aria-label="Find a case"
               placeholder="Customer phone, name, subject or case number"
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
@@ -1092,7 +1064,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
           <label>
             Status
             <select
-              aria-label="Filter support queue by status"
+              aria-label="Status"
               style={statusSelect}
               value={status}
               onChange={(event) => {
@@ -1103,7 +1075,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               <option value="">All statuses</option>
               <option value="OPEN">Open</option>
               <option value="IN_PROGRESS">In progress</option>
-              <option value="RESOLVED">Finished</option>
+              <option value="RESOLVED">Solved</option>
               <option value="CLOSED">Closed</option>
             </select>
           </label>
@@ -1127,7 +1099,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             <label>
               Priority
               <select
-                aria-label="Filter by priority"
+                aria-label="Priority"
                 style={statusSelect}
                 value={priorityFilter}
                 onChange={(event) => {
@@ -1143,9 +1115,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               </select>
             </label>
             <label>
-              Category
+              About
               <select
-                aria-label="Filter by category"
+                aria-label="About"
                 style={statusSelect}
                 value={categoryFilter}
                 onChange={(event) => {
@@ -1170,9 +1142,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               </select>
             </label>
             <label>
-              Assignment
+              Handled by
               <select
-                aria-label="Filter by assignment"
+                aria-label="Handled by"
                 style={statusSelect}
                 value={assignedFilter}
                 onChange={(event) => {
@@ -1180,7 +1152,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   setPage(1);
                 }}
               >
-                <option value="">All assignments</option>
+                <option value="">Everyone</option>
                 <option value="__UNASSIGNED__">Unassigned</option>
                 <option value="__ME__">Assigned to me</option>
                 <option value="__UNRESOLVED__">Former staff</option>
@@ -1189,7 +1161,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             <label>
               Sort
               <select
-                aria-label="Sort tickets"
+                aria-label="Sort"
                 style={statusSelect}
                 value={sortBy}
                 onChange={(event) => {
@@ -1198,7 +1170,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 }}
               >
                 <option value="">Newest first</option>
-                <option value="priority">Priority &amp; urgency</option>
+                <option value="priority">Most urgent first</option>
                 <option value="updated_at">Recently updated</option>
               </select>
             </label>
@@ -1220,7 +1192,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 setPage(1);
               }}
             >
-              Filter Agent
+              Agent
             </button>
             {appliedAgentFilter && (
               <button
@@ -1233,7 +1205,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   setPage(1);
                 }}
               >
-                Clear Agent
+                Clear agent
               </button>
             )}
           </div>
@@ -1253,7 +1225,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             description="Nothing matches this search. Clear it to see every case."
           />
         ) : (
-          <ScrollRegion label="Support tickets" hint="Scroll sideways to see everything.">
+          <ScrollRegion label="Support cases" hint="Scroll sideways to see everything.">
             <table className="mn-data-table" style={table}>
               <thead>
                 <tr>
@@ -1307,7 +1279,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                     <td data-testid="ticket-owner">
                       {ticket.assigneeState === 'UNRESOLVED' ? (
                         <span style={badge('CLOSED')} title={ticket.assignedTo ?? undefined}>
-                          Unknown assignee
+                          Name not known
                         </span>
                       ) : ticket.assignedTo ? (
                         ticket.assignedToName || 'Assigned'
@@ -1355,14 +1327,14 @@ const SupportWorkspace: React.FC<SupportProps> = ({
           </div>
         )}
       </section>
-      {detailLoading && <LoadingState label="Loading ticket…" rows={3} />}
+      {detailLoading && <LoadingState label="Loading…" rows={3} />}
       {!selected && detailErr && (
-        <ErrorState title="Ticket could not be loaded" description={detailErr} />
+        <ErrorState title="The case could not be loaded" description={detailErr} />
       )}
       {selected && (
         <WorkspaceDrawer
           className="one-support-drawer"
-          label="Support ticket detail"
+          label="Support case"
           onDismiss={() => requestDetailExit('close')}
         >
           <div style={drawerHead}>
@@ -1380,7 +1352,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
           </div>
           <div style={drawerBody}>
             {pendingExit && (
-              <div role="group" aria-label="Discard ticket changes" style={errBox}>
+              <div role="group" aria-label="Leave without sending" style={errBox}>
                 <p>Leave without sending? What you typed will be lost.</p>
                 <button
                   ref={keepDraftRef}
@@ -1511,11 +1483,11 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               </div>
             )}
 
-            <form onSubmit={assignTicket} style={formRow} aria-label="Assign support ticket">
+            <form onSubmit={assignTicket} style={formRow} aria-label="Give this case to someone">
               <label style={fieldLabel}>
                 Assign to
                 <select
-                  aria-label="Give to a staff member"
+                  aria-label="Staff member"
                   disabled={
                     !canChange ||
                     saving ||
@@ -1591,7 +1563,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             </form>
             {staffErr && (
               <div role="alert" style={errBox}>
-                {staffErr} Assign to me remains available.
+                {staffErr} You can still take it yourself.
               </div>
             )}
 
@@ -1651,7 +1623,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             {statusReview && (
               <div
                 role="group"
-                aria-label="Review status change before applying"
+                aria-label="Check before you change the status"
                 data-testid="support-status-review"
                 style={helpText}
               >
@@ -1684,7 +1656,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               </div>
             )}
 
-            <section style={messageSection} aria-label="Ticket messages">
+            <section style={messageSection} aria-label="Messages">
               <div style={messagesHeader}>
                 <h3>Messages</h3>
                 <button
@@ -1697,13 +1669,10 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 </button>
               </div>
               {messagesError && (
-                <ErrorState
-                  title="Message history could not be loaded"
-                  description={messagesError}
-                />
+                <ErrorState title="The messages could not be loaded" description={messagesError} />
               )}
               {messagesLoading ? (
-                <LoadingState label="Loading message history…" rows={2} />
+                <LoadingState label="Loading…" rows={2} />
               ) : messagesError ? null : messages.length === 0 ? (
                 <EmptyState title="No messages yet" description="Write the first reply below." />
               ) : (
@@ -1712,7 +1681,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                     <article key={message.id} style={messageItem}>
                       <div style={messageMeta}>
                         <strong>
-                          {message.authorType === 'PRIVILEGED'
+                          {!['CUSTOMER', 'AGENT'].includes(message.authorType)
                             ? 'MonieNaija staff'
                             : plainWords(message.authorType)}
                         </strong>{' '}
@@ -1720,7 +1689,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                         <span style={messageVisibility(message.isInternal)}>
                           {message.isInternal
                             ? 'Staff only'
-                            : `Sent to ${plainWords(recipientKind)}`}
+                            : !['CUSTOMER', 'AGENT'].includes(message.authorType)
+                              ? `Sent to the ${plainWords(recipientKind).toLowerCase()}`
+                              : 'Received'}
                         </span>
                       </div>
                       <p style={messageBody}>{message.body}</p>
@@ -1734,7 +1705,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               <div data-testid="support-message-uncertain">
                 <UncertainWriteState
                   requestReference={messageAttempt.key}
-                  attemptedAction={`${messageAttempt.isInternal ? 'Internal note' : `${recipientVisibleLabel} message`} on ticket ${selected.reference || shortReference(selected.id)}`}
+                  attemptedAction={`${messageAttempt.isInternal ? 'Internal note' : `${recipientVisibleLabel} message`} on case ${selected.reference || shortReference(selected.id)}`}
                   onReconcile={
                     detailLoading || messagesLoading || pendingExit
                       ? undefined
@@ -1761,7 +1732,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                     Give up on this message
                   </button>
                 ) : (
-                  <div role="group" aria-label="Abandon unconfirmed message">
+                  <div role="group" aria-label="Give up on this message">
                     <p>Check the messages above first. It may already have been sent.</p>
                     <button
                       type="button"
@@ -1791,11 +1762,12 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               style={formRow}
               aria-label={
                 isInternalNote
-                  ? 'Add internal note'
-                  : `Add ${plainWords(recipientKind)}-visible message`
+                  ? 'Write a note for staff'
+                  : `Write to the ${plainWords(recipientKind)}`
               }
             >
-              <input
+              <textarea
+                rows={3}
                 disabled={
                   !canChange ||
                   saving ||
@@ -1872,33 +1844,17 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             {messageReview && (
               <div
                 role="group"
-                aria-label="Review message before sending"
+                aria-label="Check before you send"
                 data-testid="support-message-review"
                 style={helpText}
               >
                 <p>
-                  <strong>Review before sending</strong>
+                  <strong>Check before you send</strong>
                 </p>
                 <p>
-                  {messageReview.isInternal ? (
-                    <>
-                      Internal note on ticket{' '}
-                      {selected.reference || <RecordNumber value={selected.id} />} — only staff see
-                      it, never the {plainWords(recipientKind)}.
-                    </>
-                  ) : (
-                    <>
-                      {recipientVisibleLabel} message to {recipientLabel}
-                      {recipientId ? (
-                        <>
-                          {' '}
-                          <code>{<RecordNumber value={recipientId} />}</code>
-                        </>
-                      ) : null}{' '}
-                      on ticket {selected.reference || <RecordNumber value={selected.id} />} — the{' '}
-                      {plainWords(recipientKind)} will be able to read it.
-                    </>
-                  )}{' '}
+                  {messageReview.isInternal
+                    ? 'Only staff will see this note.'
+                    : `The ${plainWords(recipientKind).toLowerCase()} will read this in the app.`}{' '}
                   Nothing has been sent yet.
                 </p>
                 <blockquote style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>
@@ -1910,7 +1866,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   disabled={saving}
                   onClick={() => setMessageReview(null)}
                 >
-                  Back to editing
+                  Back
                 </button>{' '}
                 <button
                   type="button"
@@ -1918,12 +1874,12 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   disabled={saving || needsReload || Boolean(pendingExit)}
                   onClick={(event) => void addMessage(event as unknown as React.FormEvent)}
                 >
-                  Confirm send
+                  Send now
                 </button>
               </div>
             )}
             {selected.status === 'CLOSED' && (
-              <div style={helpText}>Closed tickets cannot receive new messages.</div>
+              <div style={helpText}>This case is closed, so nobody can write on it.</div>
             )}
           </div>
         </WorkspaceDrawer>
@@ -2022,12 +1978,10 @@ const formatTicketStatus = (status: string) =>
     .toLowerCase()
     .replace(/_/g, ' ')
     .replace(/^\w/u, (letter) => letter.toUpperCase());
-/** The case number customers see. Older cases carry a long code, so its last part stands in. */
+/** The case number customers see, as digits only. */
 function caseNumber(ticket: { reference?: string | null; id: string }): string {
-  const reference = ticket.reference?.trim() || `SUP-${ticket.id}`;
-  return /^SUP-[0-9a-f-]{36}$/i.test(reference)
-    ? `SUP-${reference.slice(-6).toUpperCase()}`
-    : reference;
+  const digits = /^SUP-(\d{6,})$/.exec(ticket.reference?.trim() ?? '')?.[1];
+  return digits ?? sixDigitsFrom(ticket.reference?.trim() || ticket.id);
 }
 
 const priorityBadge = (priority?: string): React.CSSProperties => {

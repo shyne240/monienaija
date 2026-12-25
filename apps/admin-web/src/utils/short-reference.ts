@@ -15,3 +15,16 @@ export function shortReference(value: string | null | undefined): string {
       .toUpperCase();
   return value.replace(LONG_ID, (id) => id.slice(0, 8).toUpperCase());
 }
+
+/** A fresh six-digit number for something staff open, so nobody has to make one up. */
+export function newSixDigitNumber(): string {
+  const [value = 0] = crypto.getRandomValues(new Uint32Array(1));
+  return String(100000 + (value % 900000));
+}
+
+/** Six digits that always come out the same for one record, for records with only a long code. */
+export function sixDigitsFrom(value: string): string {
+  let sum = 0;
+  for (const char of value) sum = (sum * 31 + char.charCodeAt(0)) % 900000;
+  return String(100000 + sum);
+}

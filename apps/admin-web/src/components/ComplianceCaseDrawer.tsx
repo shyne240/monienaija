@@ -142,7 +142,7 @@ export function ComplianceCaseDrawer({
             item.caseId !== caseId,
         )
       ) {
-        return { items: null, error: 'This record could not be verified. Try again.' };
+        return { items: null, error: 'This record could not be checked. Try again.' };
       }
       return { items: result.value as T[], error: '' };
     };
@@ -184,8 +184,7 @@ export function ComplianceCaseDrawer({
       } else {
         setActiveRecord((prev) => ({ ...prev, allowedNextStatuses: undefined }));
         setDetailError(
-          detailResult.error ||
-            'The case detail could not be verified, so allowed transitions are not shown.',
+          detailResult.error || 'The case could not be read, so you cannot change its status yet.',
         );
       }
       const commentsList = verifiedList<CaseCommentItem>(commentsResult);
@@ -264,7 +263,7 @@ export function ComplianceCaseDrawer({
         updated.status !== nextStatus ||
         (typeof activeRecord.version === 'number' && updated.version !== activeRecord.version + 1)
       ) {
-        throw new Error('Case update response did not match the requested record.');
+        throw new Error('We could not confirm the change. Refresh and check.');
       }
       const next = {
         ...activeRecord,
@@ -276,11 +275,11 @@ export function ComplianceCaseDrawer({
       setResolution(next.resolution ?? '');
       onCaseUpdated?.(next);
       onQueueChanged?.();
-      setActionMsg(`Case updated to ${plainWords(next.status)}.`);
+      setActionMsg(`Done. The case is now: ${plainWords(next.status)}.`);
       if (isPersistedUuidCase)
         await loadSubresources(next.customerId, next.id, { syncDraftFields: false });
     } catch (err: any) {
-      setActionErr(err?.message || 'Failed to update compliance case.');
+      setActionErr(err?.message || 'The case could not be changed.');
     } finally {
       setBusyAction(null);
     }
@@ -307,13 +306,13 @@ export function ComplianceCaseDrawer({
       setActiveRecord(next);
       onCaseUpdated?.(next);
       onQueueChanged?.();
-      setActionMsg(`Assigned case to ${assigneeInput.trim()}.`);
+      setActionMsg('Done. The case has a new handler.');
       if (isPersistedUuidCase)
         await loadSubresources(activeRecord.customerId, activeRecord.id, {
           syncDraftFields: false,
         });
     } catch (err: any) {
-      setActionErr(err?.message || 'Failed to assign compliance case.');
+      setActionErr(err?.message || 'The case could not be given to that person.');
     } finally {
       setBusyAction(null);
     }
@@ -330,13 +329,13 @@ export function ComplianceCaseDrawer({
         comment: commentText.trim(),
       });
       setCommentText('');
-      setActionMsg('Investigation comment recorded.');
+      setActionMsg('Your note is saved.');
       if (isPersistedUuidCase)
         await loadSubresources(activeRecord.customerId, activeRecord.id, {
           syncDraftFields: false,
         });
     } catch (err: any) {
-      setActionErr(err?.message || 'Failed to record case comment.');
+      setActionErr(err?.message || 'Your note could not be saved.');
     } finally {
       setBusyAction(null);
     }
@@ -356,13 +355,13 @@ export function ComplianceCaseDrawer({
       });
       setDocName('');
       setDocRef('');
-      setActionMsg('Case evidence attached.');
+      setActionMsg('The document is added.');
       if (isPersistedUuidCase)
         await loadSubresources(activeRecord.customerId, activeRecord.id, {
           syncDraftFields: false,
         });
     } catch (err: any) {
-      setActionErr(err?.message || 'Failed to attach case evidence.');
+      setActionErr(err?.message || 'The document could not be added.');
     } finally {
       setBusyAction(null);
     }
@@ -374,8 +373,8 @@ export function ComplianceCaseDrawer({
     <WorkspaceDrawer label="Case details" className="compliance-case-drawer" onDismiss={onClose}>
       <header className="compliance-case-drawer__header">
         <div>
-          <p className="compliance-workspace__eyebrow">AUTHORIZED CASE RECORD</p>
-          <h2>Case investigation</h2>
+          <p className="compliance-workspace__eyebrow">CASE</p>
+          <h2>Case</h2>
           <p className="compliance-case-drawer__case-number">{activeRecord.caseNumber}</p>
         </div>
         <button type="button" className="compliance-case-detail" onClick={onClose}>
@@ -387,7 +386,7 @@ export function ComplianceCaseDrawer({
           {canMutate
             ? isClosed
               ? 'This case is closed. It can be read but not changed.'
-              : 'Authorized compliance case workspace — status transitions, assignment, evidence, comments, and history.'
+              : 'Change the status, give it to someone, add documents and notes.'
             : 'Case details for this customer.'}
         </p>
 
@@ -399,7 +398,7 @@ export function ComplianceCaseDrawer({
                 className="compliance-case-detail"
                 onClick={() => onNavigateToCustomer(activeRecord.customerId)}
               >
-                Open customer
+                Open the customer
               </button>
             )}
             {onNavigateToKycReview && (
@@ -408,7 +407,7 @@ export function ComplianceCaseDrawer({
                 className="compliance-case-detail"
                 onClick={() => onNavigateToKycReview(activeRecord.customerId)}
               >
-                Open KYC Review
+                Open KYC reviews
               </button>
             )}
             {onNavigateToSupport && (
@@ -417,7 +416,7 @@ export function ComplianceCaseDrawer({
                 className="compliance-case-detail"
                 onClick={() => onNavigateToSupport(activeRecord.customerId)}
               >
-                Open Support Tickets
+                Open support cases
               </button>
             )}
           </div>
@@ -431,15 +430,10 @@ export function ComplianceCaseDrawer({
           <dl>
             <div>
               <dt>Customer</dt>
-              <dd>
-                {activeRecord.customerDisplayName || activeRecord.customerReference || 'Customer'}
-                <span className="compliance-case-drawer__fact-detail">
-                  {<RecordNumber value={activeRecord.customerId} />}
-                </span>
-              </dd>
+              <dd>{activeRecord.customerDisplayName || 'Name not shown to your role'}</dd>
             </div>
             <div>
-              <dt>Category</dt>
+              <dt>About</dt>
               <dd>{plainWords(activeRecord.category)}</dd>
             </div>
             <div>
@@ -447,7 +441,7 @@ export function ComplianceCaseDrawer({
               <dd>{plainWords(activeRecord.status)}</dd>
             </div>
             <div>
-              <dt>Severity</dt>
+              <dt>How serious</dt>
               <dd>{plainWords(activeRecord.severity)}</dd>
             </div>
             <div>
@@ -457,7 +451,7 @@ export function ComplianceCaseDrawer({
               </dd>
             </div>
             <div>
-              <dt>Resolution</dt>
+              <dt>Decision</dt>
               <dd>{activeRecord.resolution || 'Not recorded'}</dd>
             </div>
             <div>
@@ -470,12 +464,6 @@ export function ComplianceCaseDrawer({
                 <dd>{fmtDate(activeRecord.closedAt)}</dd>
               </div>
             )}
-            <div>
-              <dt>Case</dt>
-              <dd className="compliance-case-drawer__identifier">
-                {<RecordNumber value={activeRecord.id} />}
-              </dd>
-            </div>
           </dl>
         </section>
 
@@ -500,10 +488,10 @@ export function ComplianceCaseDrawer({
 
         {detailError && isPersistedUuidCase && (
           <ErrorState
-            title="Case detail could not be verified"
+            title="The case could not be read"
             description={detailError}
             onRetry={() => void loadSubresources(record.customerId, record.id)}
-            retryLabel="Reload case detail"
+            retryLabel="Try again"
           />
         )}
 
@@ -511,24 +499,20 @@ export function ComplianceCaseDrawer({
           {allowCaseEdits && (
             <section
               className="compliance-case-drawer__actions"
-              aria-label="Permitted case actions"
+              aria-label="What you can do with this case"
             >
-              <form
-                onSubmit={handleStatusUpdate}
-                style={cardStyle}
-                aria-label="Update case status and resolution"
-              >
-                <h3 style={subheadStyle}>Status &amp; resolution</h3>
+              <form onSubmit={handleStatusUpdate} style={cardStyle} aria-label="Change the status">
+                <h3 style={subheadStyle}>Status</h3>
                 <p style={mutedStyle}>
                   {transitions
-                    ? `Only transitions allowed from ${plainWords(activeRecord.status)} are listed.`
-                    : 'Allowed transitions have not been verified for this case.'}
+                    ? `Now: ${plainWords(activeRecord.status)}.`
+                    : 'The case could not be read, so you cannot change its status yet.'}
                 </p>
                 <div style={{ display: 'grid', gap: 8 }}>
                   <label style={labelStyle}>
-                    Case status
+                    New status
                     <select
-                      aria-label="Case status"
+                      aria-label="New status"
                       value={nextStatus}
                       onChange={(e) => setNextStatus(e.target.value)}
                       disabled={Boolean(busyAction)}
@@ -536,7 +520,7 @@ export function ComplianceCaseDrawer({
                     >
                       {[activeRecord.status, ...(transitions ?? [])].map((st) => (
                         <option key={st} value={st}>
-                          {st}
+                          {plainWords(st)}
                         </option>
                       ))}
                     </select>
@@ -544,7 +528,7 @@ export function ComplianceCaseDrawer({
                   <label style={labelStyle}>
                     What was decided
                     <input
-                      aria-label="Case resolution"
+                      aria-label="Decision"
                       value={resolution}
                       onChange={(e) => setResolution(e.target.value)}
                       placeholder="Say what was decided and why"
@@ -558,22 +542,20 @@ export function ComplianceCaseDrawer({
                       className="compliance-case-detail"
                       disabled={Boolean(busyAction) || !statusAllowed}
                     >
-                      {busyAction === 'status' ? 'Updating…' : 'Save case status'}
+                      {busyAction === 'status' ? 'Updating…' : 'Save'}
                     </button>
                   </div>
                 </div>
               </form>
 
-              <form onSubmit={handleAssign} style={cardStyle} aria-label="Assign compliance case">
-                <h3 style={subheadStyle}>Investigator assignment</h3>
-                <p style={mutedStyle}>
-                  Take the case yourself, or find a colleague by name or email.
-                </p>
+              <form onSubmit={handleAssign} style={cardStyle} aria-label="Give the case to someone">
+                <h3 style={subheadStyle}>Who is handling it</h3>
+                <p style={mutedStyle}>Take it yourself, or find a colleague by name or email.</p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
                   <div style={{ flex: '1 1 220px' }}>
                     <RecordPicker
                       kind="staff"
-                      label="Investigator"
+                      label="Colleague"
                       value={assigneeInput}
                       selectedLabel={
                         assigneeInput && assigneeInput === principalId ? 'You' : undefined
@@ -597,25 +579,21 @@ export function ComplianceCaseDrawer({
                     className="compliance-case-detail"
                     disabled={Boolean(busyAction) || !assigneeInput.trim()}
                   >
-                    {busyAction === 'assign' ? 'Assigning…' : 'Save assignment'}
+                    {busyAction === 'assign' ? 'Assigning…' : 'Save'}
                   </button>
                 </div>
               </form>
 
-              <form
-                onSubmit={handleAddEvidence}
-                style={cardStyle}
-                aria-label="Attach case evidence"
-              >
-                <h3 style={subheadStyle}>Attach structured evidence</h3>
+              <form onSubmit={handleAddEvidence} style={cardStyle} aria-label="Add a document">
+                <h3 style={subheadStyle}>Add a document</h3>
                 <div style={{ display: 'grid', gap: 8 }}>
                   <label style={labelStyle}>
                     Document name
                     <input
-                      aria-label="Evidence document name"
+                      aria-label="Document name"
                       value={docName}
                       onChange={(e) => setDocName(e.target.value)}
-                      placeholder="e.g. Sanctions screening hit packet"
+                      placeholder="For example: Sanctions check result"
                       disabled={Boolean(busyAction)}
                       style={fieldStyle}
                     />
@@ -624,7 +602,7 @@ export function ComplianceCaseDrawer({
                     <label style={labelStyle}>
                       Document type
                       <select
-                        aria-label="Evidence document type"
+                        aria-label="Document type"
                         value={docType}
                         onChange={(e) => setDocType(e.target.value)}
                         disabled={Boolean(busyAction)}
@@ -639,12 +617,12 @@ export function ComplianceCaseDrawer({
                       </select>
                     </label>
                     <label style={labelStyle}>
-                      Evidence reference
+                      Where the document is kept
                       <input
-                        aria-label="Evidence reference"
+                        aria-label="Where the document is kept"
                         value={docRef}
                         onChange={(e) => setDocRef(e.target.value)}
-                        placeholder="EVD-2026-001"
+                        placeholder="File name or folder"
                         disabled={Boolean(busyAction)}
                         style={fieldStyle}
                       />
@@ -656,27 +634,23 @@ export function ComplianceCaseDrawer({
                       className="compliance-case-detail"
                       disabled={Boolean(busyAction) || !docName.trim() || !docRef.trim()}
                     >
-                      {busyAction === 'evidence' ? 'Attaching…' : 'Attach evidence'}
+                      {busyAction === 'evidence' ? 'Attaching…' : 'Add'}
                     </button>
                   </div>
                 </div>
               </form>
 
-              <form
-                onSubmit={handleAddComment}
-                style={cardStyle}
-                aria-label="Add investigation comment"
-              >
-                <h3 style={subheadStyle}>Add investigation comment</h3>
+              <form onSubmit={handleAddComment} style={cardStyle} aria-label="Add a note">
+                <h3 style={subheadStyle}>Add a note</h3>
                 <div style={{ display: 'grid', gap: 8 }}>
                   <label style={labelStyle}>
-                    Investigation comment
+                    Note
                     <textarea
-                      aria-label="Investigation comment"
+                      aria-label="Note"
                       rows={3}
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
-                      placeholder="Record factual review findings, screening analysis, or escalation context…"
+                      placeholder="What you found or did"
                       disabled={Boolean(busyAction)}
                       style={fieldStyle}
                     />
@@ -687,7 +661,7 @@ export function ComplianceCaseDrawer({
                       className="compliance-case-detail"
                       disabled={Boolean(busyAction) || !commentText.trim()}
                     >
-                      {busyAction === 'comment' ? 'Posting…' : 'Post comment'}
+                      {busyAction === 'comment' ? 'Posting…' : 'Save note'}
                     </button>
                   </div>
                 </div>
@@ -696,39 +670,29 @@ export function ComplianceCaseDrawer({
           )}
 
           {isPersistedUuidCase && (
-            <aside
-              className="compliance-case-drawer__activity"
-              aria-label="Case evidence and activity"
-            >
-              {subresourceLoading && (
-                <LoadingState label="Loading case activity & trail…" rows={3} />
-              )}
+            <aside className="compliance-case-drawer__activity" aria-label="Documents and notes">
+              {subresourceLoading && <LoadingState label="Loading…" rows={3} />}
 
-              <section style={cardStyle} aria-label="Case evidence records">
-                <h3 style={subheadStyle}>
-                  Attached evidence{evidence ? ` (${evidence.length})` : ''}
-                </h3>
+              <section style={cardStyle} aria-label="Documents">
+                <h3 style={subheadStyle}>Documents{evidence ? ` (${evidence.length})` : ''}</h3>
                 {subresourceErrors.evidence ? (
                   <ErrorState
-                    title="Case evidence could not be loaded"
+                    title="The documents could not be loaded"
                     description={subresourceErrors.evidence}
                     onRetry={() => void loadSubresources(record.customerId, record.id)}
-                    retryLabel="Reload case evidence"
+                    retryLabel="Try again"
                   />
                 ) : evidence && evidence.length === 0 ? (
-                  <EmptyState
-                    title="No evidence references attached yet"
-                    description="No evidence yet."
-                  />
+                  <EmptyState title="No documents yet" description="No documents yet." />
                 ) : evidence ? (
                   <ul style={listStyle}>
                     {evidence.map((ev) => (
                       <li key={ev.id} style={itemStyle}>
                         <strong>{ev.documentName}</strong> ·{' '}
-                        <code>{plainWords(ev.documentType)}</code> · Ref:{' '}
+                        <code>{plainWords(ev.documentType)}</code> · Kept at:{' '}
                         <code>{ev.reference}</code>
                         <div style={metaStyle}>
-                          Uploaded by <PersonName id={ev.uploadedBy} /> · {fmtDate(ev.createdAt)}
+                          Added by <PersonName id={ev.uploadedBy} /> · {fmtDate(ev.createdAt)}
                         </div>
                       </li>
                     ))}
@@ -736,22 +700,17 @@ export function ComplianceCaseDrawer({
                 ) : null}
               </section>
 
-              <section style={cardStyle} aria-label="Case investigation comments">
-                <h3 style={subheadStyle}>
-                  Investigation comments{comments ? ` (${comments.length})` : ''}
-                </h3>
+              <section style={cardStyle} aria-label="Notes">
+                <h3 style={subheadStyle}>Notes{comments ? ` (${comments.length})` : ''}</h3>
                 {subresourceErrors.comments ? (
                   <ErrorState
-                    title="Investigation comments could not be loaded"
+                    title="The notes could not be loaded"
                     description={subresourceErrors.comments}
                     onRetry={() => void loadSubresources(record.customerId, record.id)}
-                    retryLabel="Reload investigation comments"
+                    retryLabel="Try again"
                   />
                 ) : comments && comments.length === 0 ? (
-                  <EmptyState
-                    title="No investigation comments recorded yet"
-                    description="No comments yet."
-                  />
+                  <EmptyState title="No notes yet" description="No notes yet." />
                 ) : comments ? (
                   <ul style={listStyle}>
                     {comments.map((cm) => (
@@ -766,22 +725,19 @@ export function ComplianceCaseDrawer({
                 ) : null}
               </section>
 
-              <section style={cardStyle} aria-label="Case assignment log">
+              <section style={cardStyle} aria-label="Who has handled it">
                 <h3 style={subheadStyle}>
-                  Assignment history{assignments ? ` (${assignments.length})` : ''}
+                  Who has handled it{assignments ? ` (${assignments.length})` : ''}
                 </h3>
                 {subresourceErrors.assignments ? (
                   <ErrorState
-                    title="Assignment history could not be loaded"
+                    title="This could not be loaded"
                     description={subresourceErrors.assignments}
                     onRetry={() => void loadSubresources(record.customerId, record.id)}
-                    retryLabel="Reload assignment history"
+                    retryLabel="Try again"
                   />
                 ) : assignments && assignments.length === 0 ? (
-                  <EmptyState
-                    title="No investigator assignments recorded yet"
-                    description="Not assigned to anyone yet."
-                  />
+                  <EmptyState title="Nobody yet" description="Nobody yet." />
                 ) : assignments ? (
                   <ul style={listStyle}>
                     {assignments.map((asgn) => (
@@ -799,10 +755,10 @@ export function ComplianceCaseDrawer({
                 <h3 style={subheadStyle}>History{history ? ` (${history.length})` : ''}</h3>
                 {subresourceErrors.history ? (
                   <ErrorState
-                    title="Case history could not be loaded"
+                    title="The history could not be loaded"
                     description={subresourceErrors.history}
                     onRetry={() => void loadSubresources(record.customerId, record.id)}
-                    retryLabel="Reload case history"
+                    retryLabel="Try again"
                   />
                 ) : history && history.length === 0 ? (
                   <EmptyState title="No history yet" description="No history yet." />
