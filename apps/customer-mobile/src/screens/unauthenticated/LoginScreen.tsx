@@ -1,15 +1,18 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../theme';
@@ -96,6 +99,7 @@ export function describeLoginFailure(error: unknown): LoginFeedback {
 
 export const LoginScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
+  const insets = useSafeAreaInsets();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -104,6 +108,8 @@ export const LoginScreen: React.FC = () => {
   // ARENA 20 — N40: true only for a transport failure (no HTTP response), never for a server
   // outcome. While true the dedicated "Let's reconnect" state replaces the form's feedback.
   const [networkDown, setNetworkDown] = useState(false);
+  const identifierRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
 
   const { login, isLoading, rotationRequired, sessionEnded } = useAuthStore();
 
@@ -121,10 +127,12 @@ export const LoginScreen: React.FC = () => {
   const handleLogin = async () => {
     if (!identifier.trim()) {
       setValidationError('Phone number or Customer ID is required');
+      identifierRef.current?.focus();
       return;
     }
     if (!password) {
       setValidationError('Passcode is required');
+      passwordRef.current?.focus();
       return;
     }
 
@@ -148,22 +156,44 @@ export const LoginScreen: React.FC = () => {
 
   const feedback = failure ?? storeFailure;
 
+  // v8: p5 sign-in is back-only; p37/p38/p64 error/restricted/session-ended
+  // carry 'Sign in'; p65 connection-unavailable carries 'MonieNaija'.
+  useLayoutEffect(() => {
+    navigation.setOptions?.({
+      title: networkDown ? 'MonieNaija' : feedback || sessionEnded ? 'Sign in' : '',
+    });
+  }, [navigation, networkDown, feedback, sessionEnded]);
+
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.container}
     >
       <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Text style={styles.title}>Sign in</Text>
-          <Text style={styles.subtitle}>Access your MonieNaija account.</Text>
-        </View>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, theme.spacing.xl) },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        {!networkDown && (
+          <View style={styles.header}>
+            <Text style={styles.title}>Sign in</Text>
+            <Text style={styles.subtitle}>Access your MonieNaija account.</Text>
+          </View>
+        )}
 
         {networkDown ? (
           // ARENA 20 — N40 (v8 p65): dedicated connection state with a real retry of the
-          // same credentials and a path to Support. No payment outcome is ever claimed here.
-          <ConnectionUnavailableState onRetry={handleLogin} retrying={isLoading} />
+          // same credentials. Signed-out support remains unavailable; no payment outcome is claimed.
+          <ConnectionUnavailableState
+            onRetry={handleLogin}
+            retrying={isLoading}
+            onEditDetails={() => setNetworkDown(false)}
+            editDetailsLabel="Edit sign-in details"
+          />
         ) : (
           <>
             {sessionEnded && (
@@ -189,17 +219,26 @@ export const LoginScreen: React.FC = () => {
                 style={[styles.banner, feedback?.tone === 'warning' && styles.bannerWarning]}
               >
                 <Text style={styles.bannerTitle}>{feedback?.title ?? 'Check your details'}</Text>
-                <Text style={styles.bannerBody}>{feedback?.body ?? validationError}</Text>
+                <Text style={styles.bannerBody}>
+                  {feedback?.body ?? 'Fix the highlighted field and try again.'}
+                </Text>
               </View>
             )}
 
             <View style={styles.form}>
               <Input
+                ref={identifierRef}
                 autoCapitalize="none"
                 autoCorrect={false}
-                label="Phone Number or Customer ID"
-                placeholder="e.g. 08012345678"
+                label="Phone number or Customer ID"
+                leadingIcon="user"
+                accessibilityLabel="Phone number or Customer ID"
+                placeholder="Phone or Customer ID"
                 textContentType="username"
+                autoComplete="username"
+                returnKeyType="next"
+                error={validationError.startsWith('Phone number') ? validationError : undefined}
+                onSubmitEditing={() => passwordRef.current?.focus()}
                 value={identifier}
                 onChangeText={(text) => {
                   setIdentifier(text);
@@ -213,49 +252,78 @@ export const LoginScreen: React.FC = () => {
               passcode (design O02). The field stays format-permissive on purpose so
               pre-transition credentials and staff-issued temporary passwords can still
               be entered — no existing user is stranded at sign-in. */}
-              <Input
-                secureTextEntry={!passwordVisible}
-                autoCapitalize="none"
-                autoCorrect={false}
-                label="6-digit login passcode"
-                placeholder="••••••"
-                textContentType="password"
-                value={password}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  if (validationError) setValidationError('');
-                  if (failure) setFailure(null);
-                  if (networkDown) setNetworkDown(false);
-                }}
-              />
+              <View style={styles.passwordField}>
+                <Input
+                  ref={passwordRef}
+                  secureTextEntry={!passwordVisible}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  label="6-digit login passcode"
+                  accessibilityLabel="6-digit login passcode"
+                  placeholder="••••••"
+                  textContentType="password"
+                  autoComplete="current-password"
+                  returnKeyType="done"
+                  error={validationError === 'Passcode is required' ? validationError : undefined}
+                  onSubmitEditing={() => void handleLogin()}
+                  style={styles.passwordInput}
+                  value={password}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    if (validationError) setValidationError('');
+                    if (failure) setFailure(null);
+                    if (networkDown) setNetworkDown(false);
+                  }}
+                />
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
+                  accessibilityState={{ selected: passwordVisible }}
+                  style={styles.passwordToggle}
+                  onPress={() => setPasswordVisible((visible) => !visible)}
+                >
+                  <Feather name={passwordVisible ? 'eye-off' : 'eye'} size={20} color="#007B43" />
+                </TouchableOpacity>
+              </View>
 
               <View style={styles.formLinks}>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
-                  onPress={() => setPasswordVisible((visible) => !visible)}
-                >
-                  <Text style={styles.formLink}>
-                    {passwordVisible ? 'Hide password' : 'Show password'}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  accessibilityRole="button"
+                  accessibilityLabel="Forgot passcode?"
+                  hitSlop={8}
+                  style={styles.formLinkTarget}
                   onPress={() =>
-                    navigation.navigate('CredentialRecovery', { purpose: 'LOGIN_PASSCODE' })
+                    navigation.navigate('CredentialRecovery', {
+                      purpose: 'LOGIN_PASSCODE',
+                    })
                   }
                 >
                   <Text style={styles.formLink}>Forgot passcode?</Text>
                 </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Recover transaction PIN"
+                  hitSlop={8}
+                  style={styles.formLinkTarget}
+                  onPress={() =>
+                    navigation.navigate('CredentialRecovery', {
+                      purpose: 'TRANSACTION_PIN',
+                    })
+                  }
+                >
+                  <Text style={styles.formLink}>Recover transaction PIN</Text>
+                </TouchableOpacity>
               </View>
-              <Button
-                testID="login-submit"
-                accessibilityRole="button"
-                loading={isLoading}
-                label="Sign in"
-                style={styles.button}
-                onPress={handleLogin}
-              />
+              <View style={styles.submitArea}>
+                <Button
+                  testID="login-submit"
+                  accessibilityRole="button"
+                  loading={isLoading}
+                  label="Sign in"
+                  style={styles.button}
+                  onPress={handleLogin}
+                />
+              </View>
 
               {rotationRequired && (
                 <Button
@@ -265,54 +333,6 @@ export const LoginScreen: React.FC = () => {
                 />
               )}
             </View>
-
-            <View style={styles.recoveryBlock}>
-              <Text style={styles.helpTitle}>Forgotten your credentials?</Text>
-              <Text style={styles.helpBody}>
-                Recovery needs more than your phone number: MonieNaija sends a one-time code and
-                also checks the verification evidence it already holds for you. If it cannot confirm
-                enough, recovery stops and Support finishes it instead. Resetting a credential never
-                grants financial access.
-              </Text>
-              <Button
-                label="Forgot your login passcode?"
-                variant="outline"
-                onPress={() =>
-                  navigation.navigate('CredentialRecovery', { purpose: 'LOGIN_PASSCODE' })
-                }
-              />
-              <Button
-                label="Forgot your transaction PIN?"
-                variant="outline"
-                onPress={() =>
-                  navigation.navigate('CredentialRecovery', { purpose: 'TRANSACTION_PIN' })
-                }
-              />
-            </View>
-
-            <View style={styles.helpBlock}>
-              <Text style={styles.helpTitle}>New to MonieNaija?</Text>
-              <Text style={styles.helpBody}>
-                Start or resume onboarding with your phone number. Onboarding stays separate from
-                financial access: a completed registration alone does not enable balances, transfers
-                or cash operations.
-              </Text>
-              <Button
-                label="Start or resume onboarding"
-                variant="outline"
-                onPress={() => navigation.navigate('Registration')}
-              />
-              <Button
-                label="Claim a staff-created account"
-                variant="outline"
-                onPress={() => navigation.navigate('Registration')}
-              />
-            </View>
-
-            <Text style={styles.footnote}>
-              Sessions expire. If you are signed out unexpectedly, sign in again — MonieNaija never
-              restores a session that the backend has rejected.
-            </Text>
           </>
         )}
       </ScrollView>
@@ -376,48 +396,38 @@ const styles = StyleSheet.create({
   },
   form: {
     width: '100%',
+    flexGrow: 1,
+  },
+  passwordField: { position: 'relative' },
+  passwordInput: { paddingRight: 40 },
+  passwordToggle: {
+    position: 'absolute',
+    right: 4,
+    top: 24,
+    width: 44,
+    height: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitArea: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    paddingTop: theme.spacing.xl,
   },
   formLinks: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: theme.spacing.md,
     marginBottom: theme.spacing.md,
   },
-  formLink: { color: '#007B43', fontSize: theme.typography.sizes.sm, fontWeight: '600' },
+  formLink: {
+    color: '#007B43',
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: '600',
+  },
+  formLinkTarget: { minHeight: 44, justifyContent: 'center' },
   button: {
     marginTop: theme.spacing.md,
     backgroundColor: theme.colors.board.greenDeep,
-  },
-  recoveryBlock: {
-    marginTop: theme.spacing.xl,
-    gap: theme.spacing.sm,
-    padding: theme.spacing.lg,
-    borderRadius: 14,
-    backgroundColor: theme.colors.surface.mist,
-    borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
-  },
-  helpBlock: {
-    marginTop: theme.spacing.xxl,
-    paddingTop: theme.spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.surface.hairline,
-    gap: theme.spacing.sm,
-  },
-  helpTitle: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
-  },
-  helpBody: {
-    fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
-    lineHeight: 18,
-    marginBottom: theme.spacing.sm,
-  },
-  footnote: {
-    marginTop: theme.spacing.xl,
-    fontSize: 10,
-    color: theme.colors.neutral.gray,
-    lineHeight: 16,
   },
 });

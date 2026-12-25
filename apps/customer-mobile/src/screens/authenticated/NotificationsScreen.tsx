@@ -120,7 +120,6 @@ export const NotificationsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Notifications</Text>
         <Text style={styles.subtitle}>
           Every message we sent you, with the full details. App notifications never carry amounts on
           your lock screen — open one here to see the complete message.
@@ -203,7 +202,10 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: theme.colors.feedback.errorLight,
   },
-  errorText: { color: theme.colors.feedback.error, fontSize: theme.typography.sizes.sm },
+  errorText: {
+    color: theme.colors.feedback.error,
+    fontSize: theme.typography.sizes.sm,
+  },
   listContent: { padding: theme.spacing.md },
   card: { marginBottom: theme.spacing.sm },
   cardHeader: {

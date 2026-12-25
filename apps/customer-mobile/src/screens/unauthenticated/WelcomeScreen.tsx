@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -9,29 +10,32 @@ import { Button } from '../../components/Button';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { RootStackParamList } from '../../navigation/types';
 
+// React Native bundles image assets through a static require.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const welcomeWallet = require('../../../assets/welcome-wallet-approved-v8.png');
+
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Welcome'>;
 
 export const WelcomeScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
-          <BrandWordmark />
-          <Text style={styles.title}>Money for{'\n'}everyday life</Text>
-          <View
+          <BrandWordmark large />
+          <Text accessibilityRole="header" style={styles.title}>
+            Money for{'\n'}everyday life
+          </Text>
+          <Image
+            source={welcomeWallet}
             style={styles.illustration}
+            resizeMode="contain"
+            accessible={false}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
-          >
-            <View style={styles.cardBack} />
-            <View style={styles.cardFront} />
-            <View style={styles.wallet}>
-              <View style={styles.walletClasp} />
-            </View>
-          </View>
+          />
         </View>
         <View style={styles.footer}>
           <Button
@@ -63,51 +67,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 30,
   },
-  illustration: {
-    width: 220,
-    height: 150,
-    marginTop: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.board.mint,
-    borderRadius: 90,
-  },
-  cardBack: {
-    position: 'absolute',
-    width: 100,
-    height: 70,
-    borderRadius: 10,
-    backgroundColor: '#FFD15B',
-    transform: [{ rotate: '-16deg' }],
-    top: 20,
-  },
-  cardFront: {
-    position: 'absolute',
-    width: 105,
-    height: 70,
-    borderRadius: 10,
-    backgroundColor: '#FFDF86',
-    transform: [{ rotate: '-7deg' }],
-    top: 29,
-  },
-  wallet: {
-    width: 130,
-    height: 82,
-    borderRadius: 14,
-    backgroundColor: theme.colors.board.greenDeep,
-    marginTop: 38,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  walletClasp: {
-    width: 36,
-    height: 26,
-    borderTopLeftRadius: 8,
-    borderBottomLeftRadius: 8,
-    backgroundColor: '#006D3B',
-    borderWidth: 7,
-    borderColor: '#006D3B',
-  },
+  // Cropped from the approved v8 O01 illustration; decorative, not a status indicator.
+  illustration: { width: 260, height: 165, marginTop: 34 },
   footer: { width: '100%', gap: theme.spacing.sm, paddingBottom: theme.spacing.lg },
   button: { width: '100%', borderRadius: 999, minHeight: 50 },
 });

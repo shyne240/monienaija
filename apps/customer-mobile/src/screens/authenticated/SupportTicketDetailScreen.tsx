@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -7,9 +7,12 @@ import {
   SafeAreaView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { RouteProp, useFocusEffect, useRoute } from '@react-navigation/native';
+
+import { Feather } from '@expo/vector-icons';
 
 import { theme } from '../../theme';
 import { Card } from '../../components/Card';
@@ -68,6 +71,10 @@ export const SupportTicketDetailScreen: React.FC = () => {
   const [replyError, setReplyError] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [replyIdempotencyKey, setReplyIdempotencyKey] = useState('');
+  // Approved p22 shows an "Add follow-up" action first; the existing reply
+  // editor is revealed behind it, only where the case allows replies.
+  const [followUpOpen, setFollowUpOpen] = useState(false);
+  const replyRef = useRef<TextInput>(null);
 
   const generateReplyKey = () => {
     const key = `support-reply-${ticketId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -75,6 +82,9 @@ export const SupportTicketDetailScreen: React.FC = () => {
   };
 
   useEffect(() => {
+    setFollowUpOpen(false);
+    setReplyText('');
+    setReplyError('');
     generateReplyKey();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticketId]);
@@ -87,7 +97,7 @@ export const SupportTicketDetailScreen: React.FC = () => {
         ApiClient.get<SupportTicketMessage[]>(`/customers/me/support/tickets/${ticketId}/messages`),
       ]);
       setTicket(ticketRes);
-      setMessages(messagesRes || []);
+      setMessages(sortMessagesChronologically(messagesRes || []));
     } catch (err: any) {
       setLoadError(
         err instanceof ApiError
@@ -130,6 +140,7 @@ export const SupportTicketDetailScreen: React.FC = () => {
         { idempotencyKey: replyIdempotencyKey },
       );
       setReplyText('');
+      setFollowUpOpen(false);
       generateReplyKey();
       await load();
     } catch (err: any) {
@@ -166,7 +177,9 @@ export const SupportTicketDetailScreen: React.FC = () => {
     >
       <SafeAreaView style={styles.flex}>
         <FlatList
+          testID="support-detail-list"
           data={messages}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={(item) => item.id}
           refreshControl={
             <RefreshControl
@@ -180,21 +193,37 @@ export const SupportTicketDetailScreen: React.FC = () => {
             <View style={styles.headerBlock}>
               <Card variant="flat" style={styles.headerCard} testID="support-detail-header-card">
                 <View style={styles.topRow}>
-                  <Text style={styles.reference}>{ticket.reference}</Text>
+                  <View style={styles.summaryIcon}>
+                    <Feather name="message-circle" size={20} color={theme.colors.board.green} />
+                  </View>
+                  <View style={styles.summaryCopy}>
+                    <Text style={styles.reference}>{ticket.reference}</Text>
+                    <Text
+                      style={styles.subject}
+                      testID="support-detail-subject"
+                      accessibilityLabel={`Subject: ${ticket.subject}`}
+                    >
+                      {ticket.subject}
+                    </Text>
+                    <Text style={styles.meta}>{ticket.category.replace(/_/g, ' ')}</Text>
+                  </View>
                   <Text
                     style={[styles.statusBadge, statusStyle(ticket.status)]}
                     numberOfLines={1}
                     ellipsizeMode="tail"
+                    testID="support-detail-status-pill"
                   >
-                    {ticket.status}
+                    {ticket.status === 'IN_PROGRESS'
+                      ? 'In progress'
+                      : ticket.status === 'OPEN'
+                        ? 'Open'
+                        : ticket.status === 'RESOLVED'
+                          ? 'Resolved'
+                          : ticket.status === 'CLOSED'
+                            ? 'Closed'
+                            : 'Status unavailable'}
                   </Text>
                 </View>
-                <Text style={styles.subject} testID="support-detail-subject">
-                  {ticket.subject}
-                </Text>
-                <Text style={styles.meta}>
-                  {ticket.category.replace(/_/g, ' ')} · {ticket.priority}
-                </Text>
               </Card>
 
               <Card variant="flat" style={styles.card}>
@@ -207,43 +236,95 @@ export const SupportTicketDetailScreen: React.FC = () => {
               <Text style={styles.sectionTitle}>Conversation</Text>
             </View>
           }
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const isCustomer = item.authorType === 'CUSTOMER';
+            const isSupport = ['SUPPORT', 'SUPPORT_AGENT', 'OPERATOR'].includes(item.authorType);
+            const isLast = index === messages.length - 1;
             return (
-              <View
-                style={[styles.bubble, isCustomer ? styles.bubbleCustomer : styles.bubbleSupport]}
-                testID={`support-message-${item.id}`}
-              >
-                <View style={styles.bubbleHead}>
-                  <Text style={[styles.bubbleAuthor, !isCustomer && styles.bubbleAuthorSupport]}>
-                    {isCustomer ? 'You' : 'MonieNaija Support'}
-                  </Text>
-                  <Text style={styles.bubbleTime}>
-                    {new Date(item.createdAt).toLocaleString('en-NG', {
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </Text>
+              <View style={styles.timelineRow} testID={`support-message-${item.id}`}>
+                <View style={styles.timelineRail}>
+                  <View
+                    style={[
+                      styles.avatar,
+                      isCustomer
+                        ? styles.avatarCustomer
+                        : isSupport
+                          ? styles.avatarSupport
+                          : styles.avatarSystem,
+                    ]}
+                    testID={`support-message-avatar-${item.id}`}
+                    accessible={false}
+                  >
+                    <Feather
+                      name={isCustomer ? 'user' : isSupport ? 'headphones' : 'info'}
+                      size={16}
+                      color={
+                        isCustomer
+                          ? theme.colors.board.greenDeep
+                          : isSupport
+                            ? theme.colors.board.orange
+                            : theme.colors.neutral.slate
+                      }
+                    />
+                  </View>
+                  {!isLast ? <View style={styles.railLine} /> : null}
                 </View>
-                <Text style={styles.bubbleBody}>{item.body}</Text>
+                <View style={styles.timelineCopy}>
+                  <View style={styles.bubbleHead}>
+                    <Text style={styles.bubbleAuthor} testID={`support-message-author-${item.id}`}>
+                      {authorLabel(item.authorType)}
+                    </Text>
+                    <Text style={styles.bubbleTime} testID={`support-message-time-${item.id}`}>
+                      {formatMessageTime(item.createdAt)}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.bubble,
+                      isCustomer
+                        ? styles.bubbleCustomer
+                        : isSupport
+                          ? styles.bubbleSupport
+                          : styles.bubbleSystem,
+                    ]}
+                  >
+                    <Text style={styles.bubbleBody}>{item.body}</Text>
+                  </View>
+                </View>
               </View>
             );
           }}
           ListEmptyComponent={
             <Card variant="flat" style={styles.card}>
               <Text style={styles.muted}>
-                No messages yet. Send one below if you need to add more detail.
+                {canReply
+                  ? 'No messages yet. Add a follow-up below if you need to add more detail.'
+                  : 'No messages were added to this case.'}
               </Text>
             </Card>
           }
           ListFooterComponent={
             <View style={styles.footerBlock}>
-              {canReply ? (
+              {canReply && !followUpOpen ? (
+                <Button
+                  label="Add follow-up"
+                  variant="outline"
+                  icon="plus-circle"
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: false }}
+                  onPress={() => {
+                    setFollowUpOpen(true);
+                    // Focus after the editor mounts.
+                    setTimeout(() => replyRef.current?.focus(), 0);
+                  }}
+                  testID="support-add-followup-button"
+                />
+              ) : canReply ? (
                 <Card variant="flat" style={styles.card}>
                   <Text style={styles.sectionTitle}>Reply</Text>
                   <Input
+                    ref={replyRef}
+                    accessibilityLabel="Reply"
                     placeholder="Type your message..."
                     value={replyText}
                     multiline
@@ -256,14 +337,25 @@ export const SupportTicketDetailScreen: React.FC = () => {
                       setReplyError('');
                     }}
                   />
+                  <Text
+                    style={styles.counter}
+                    testID="support-reply-counter"
+                    accessibilityLabel={`${replyText.length} of 4000 characters used`}
+                  >
+                    {replyText.length}/4000
+                  </Text>
                   {!!replyError && (
-                    <Text style={styles.errorText} testID="support-reply-error">
+                    <Text
+                      style={styles.errorText}
+                      accessibilityRole="alert"
+                      testID="support-reply-error"
+                    >
                       {replyError}
                     </Text>
                   )}
                   <Button
                     loading={isSending}
-                    label="Add follow-up"
+                    label="Send follow-up"
                     variant="outline"
                     onPress={handleSendReply}
                     style={styles.sendButton}
@@ -271,7 +363,7 @@ export const SupportTicketDetailScreen: React.FC = () => {
                   />
                 </Card>
               ) : (
-                <Card variant="flat" style={styles.card}>
+                <Card variant="flat" style={styles.card} testID="support-detail-reply-closed">
                   <Text style={styles.muted}>
                     This ticket is {ticket.status.toLowerCase()}. If you need further help, please
                     create a new support ticket.
@@ -286,6 +378,64 @@ export const SupportTicketDetailScreen: React.FC = () => {
   );
 };
 
+/** Chronological order by the real createdAt field; unparseable dates go last, stable. */
+function sortMessagesChronologically(messages: SupportTicketMessage[]): SupportTicketMessage[] {
+  return messages
+    .map((message, index) => ({
+      message,
+      index,
+      time: Date.parse(message.createdAt),
+    }))
+    .sort((a, b) => {
+      const aValid = Number.isFinite(a.time);
+      const bValid = Number.isFinite(b.time);
+      if (aValid && bValid && a.time !== b.time) return a.time - b.time;
+      if (aValid !== bValid) return aValid ? -1 : 1;
+      return a.index - b.index;
+    })
+    .map(({ message }) => message);
+}
+
+/**
+ * Author from the real authorType field only. Known support-side types map to
+ * MonieNaija Support; anything else is shown as its own humanised type rather
+ * than being mislabelled as Support.
+ */
+function authorLabel(authorType: string): string {
+  switch (authorType) {
+    case 'CUSTOMER':
+      return 'You';
+    case 'SUPPORT':
+    case 'SUPPORT_AGENT':
+    case 'OPERATOR':
+      return 'MonieNaija Support';
+    case 'AGENT':
+      return 'Agent';
+    case 'SERVICE':
+      return 'System';
+    default:
+      return authorType
+        ? authorType
+            .toLowerCase()
+            .replace(/_/g, ' ')
+            .replace(/^./, (c) => c.toUpperCase())
+        : 'Unknown author';
+  }
+}
+
+function formatMessageTime(createdAt: string): string {
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return 'Date unavailable';
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleString('en-NG', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' as const }),
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 function statusStyle(status: SupportTicket['status']) {
   switch (status) {
     case 'RESOLVED':
@@ -295,11 +445,11 @@ function statusStyle(status: SupportTicket['status']) {
         backgroundColor: theme.colors.board.pill,
       };
     case 'IN_PROGRESS':
+      // Approved p22: pale-yellow pill with dark text.
       return {
-        color: theme.colors.board.orange,
-        backgroundColor: theme.colors.board.peach,
+        color: theme.colors.board.ink,
+        backgroundColor: theme.colors.feedback.warningLight,
       };
-      return { color: theme.colors.feedback.warning };
     default:
       return { color: theme.colors.primary.main };
   }
@@ -309,6 +459,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: theme.colors.neutral.white },
   listContent: {
     padding: theme.spacing.lg,
+    paddingBottom: theme.spacing.xl,
   },
   headerBlock: {
     gap: theme.spacing.md,
@@ -328,14 +479,21 @@ const styles = StyleSheet.create({
   },
   topRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: theme.spacing.xs,
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
   },
+  summaryIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.board.mintStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  summaryCopy: { flex: 1, flexShrink: 1 },
   reference: {
-    flex: 1,
     flexShrink: 1,
-    marginRight: theme.spacing.sm,
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.board.ink,
@@ -352,6 +510,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.board.pill,
   },
   subject: {
+    flexShrink: 1,
+    lineHeight: 22,
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
     color: theme.colors.board.ink,
@@ -372,33 +532,68 @@ const styles = StyleSheet.create({
     color: theme.colors.neutral.charcoal,
     lineHeight: 20,
   },
+  timelineRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+  },
+  timelineRail: {
+    width: 36,
+    alignItems: 'center',
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  avatarCustomer: { backgroundColor: theme.colors.board.mintStrong },
+  avatarSupport: { backgroundColor: theme.colors.board.peach },
+  avatarSystem: { backgroundColor: theme.colors.neutral.lightGray },
+  railLine: {
+    flex: 1,
+    width: 1,
+    minHeight: theme.spacing.md,
+    backgroundColor: theme.colors.board.hairline,
+    marginVertical: theme.spacing.xxs,
+  },
+  timelineCopy: {
+    flex: 1,
+    flexShrink: 1,
+    paddingBottom: theme.spacing.md,
+  },
   bubble: {
     borderRadius: 12,
     padding: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
   },
   bubbleCustomer: {
     backgroundColor: theme.colors.board.mint,
-    marginLeft: theme.spacing.xl,
   },
   bubbleSupport: {
-    backgroundColor: theme.colors.board.peach,
-    marginRight: theme.spacing.xl,
+    backgroundColor: theme.colors.board.tileWarm,
+  },
+  bubbleSystem: {
+    backgroundColor: theme.colors.surface.mist,
+  },
+  counter: {
+    alignSelf: 'flex-end',
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+    marginBottom: theme.spacing.sm,
   },
   bubbleHead: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.xxs,
   },
   bubbleAuthor: {
-    fontSize: theme.typography.sizes.xs,
+    fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.board.greenDeep,
-  },
-  bubbleAuthorSupport: {
-    color: theme.colors.board.orange,
+    color: theme.colors.board.ink,
   },
   bubbleTime: {
     fontSize: 10,

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -6,8 +6,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
+import { UnavailableIllustration } from '../../components/UnavailableIllustration';
 import { LoadingState } from '../../components/LoadingState';
-import { StatusBadge } from '../../components/StatusBadge';
 import type { RootStackParamList } from '../../navigation/types';
 import { CustomerKycVerificationPanel } from '../../components/CustomerKycVerificationPanel';
 import {
@@ -69,6 +69,7 @@ export const KycStatusScreen: React.FC = () => {
   const [limitsError, setLimitsError] = useState('');
   const scrollRef = useRef<ScrollView | null>(null);
   const requirementsOffset = useRef(0);
+  const pathwayOffset = useRef(0);
   const verificationOffset = useRef(0);
 
   const load = useCallback(async () => {
@@ -108,6 +109,13 @@ export const KycStatusScreen: React.FC = () => {
     };
   }, [load]);
 
+  // v8: p17 'Verify identity'; p51 status-unavailable 'Verification'.
+  useLayoutEffect(() => {
+    navigation.setOptions?.({
+      title: error && !kyc ? 'Verification' : 'Verify identity',
+    });
+  }, [navigation, error, kyc]);
+
   const onRefresh = useCallback(() => {
     setIsRefreshing(true);
     void load().finally(() => setIsRefreshing(false));
@@ -123,13 +131,19 @@ export const KycStatusScreen: React.FC = () => {
   if (error && !kyc) {
     return (
       <SafeAreaView style={styles.container}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.eyebrow}>Verification</Text>
-          <View style={styles.unavailableCard} accessibilityRole="alert">
-            <Text style={styles.unavailableTitle}>Your status couldn't load</Text>
-            <Text style={styles.cardBody}>Try again before submitting more information.</Text>
-            <Text style={styles.unavailableTitle}>We haven't changed your access</Text>
-            <Text style={styles.cardBody}>Your existing account eligibility still applies.</Text>
+        <ScrollView contentContainerStyle={styles.unavailableContent}>
+          <View accessibilityRole="alert" style={styles.unavailableMessage}>
+            <UnavailableIllustration />
+            <Text style={styles.unavailableHeading}>Your status couldn't load</Text>
+            <Text style={styles.unavailableDescription}>
+              Try again before submitting more information.
+            </Text>
+            <View style={styles.unavailableNotice}>
+              <Text style={styles.unavailableTitle}>We haven't changed your access</Text>
+              <Text style={styles.cardBody}>Your existing account eligibility still applies.</Text>
+            </View>
+          </View>
+          <View style={styles.unavailableActions}>
             <Button label="Refresh status" loading={isRefreshing} onPress={onRefresh} />
             <Button
               label="Get help"
@@ -143,7 +157,14 @@ export const KycStatusScreen: React.FC = () => {
   }
 
   const tierLabel = KYC_LEVEL_LABELS[kyc?.kycLevel ?? ''] ?? 'Tier unavailable';
-  const statusLabelText = KYC_STATUS_LABELS[kyc?.kycStatus ?? ''] ?? kyc?.kycStatus ?? 'Unknown';
+  const statusLabelText =
+    KYC_STATUS_LABELS[kyc?.kycStatus ?? ''] ??
+    (kyc?.kycStatus
+      ? kyc.kycStatus
+          .toLowerCase()
+          .replace(/_/g, ' ')
+          .replace(/^./, (c) => c.toUpperCase())
+      : 'Unknown');
   const pathway = workflow?.verificationEnabled
     ? {
         title: 'Review your identity verification options',
@@ -173,9 +194,6 @@ export const KycStatusScreen: React.FC = () => {
           />
         }
       >
-        <Text style={styles.eyebrow}>Verification</Text>
-        <Text style={styles.title}>{tierLabel}</Text>
-
         {/* Board 04 level banner — the only level/status claim on the screen. */}
         <View style={styles.levelBanner}>
           <View style={styles.levelIcon}>
@@ -187,58 +205,20 @@ export const KycStatusScreen: React.FC = () => {
           </View>
         </View>
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Current status</Text>
-            <StatusBadge
-              status={
-                kyc?.kycStatus === 'APPROVED'
-                  ? 'ACTIVE'
-                  : kyc?.kycStatus === 'REJECTED'
-                    ? 'FAILED'
-                    : 'PENDING'
-              }
-            />
-          </View>
-          <Text style={styles.cardBody}>{statusLabelText}</Text>
-          <Text style={styles.cardMeta}>
-            {kyc?.policy.configured
-              ? 'Your tier follows the requirements MonieNaija currently applies to your account.'
-              : 'We have not published upgrade requirements for your account yet.'}
-          </Text>
-          {kyc?.assessment ? (
-            <View style={styles.assessmentBlock}>
-              <Text style={styles.assessmentLine}>
-                Latest identity review ·{' '}
-                {KYC_LEVEL_LABELS[kyc.assessment.level] ?? kyc.assessment.level}
-              </Text>
-              <Text style={styles.cardMeta}>
-                {statusLabel(kyc.assessment.status)}
-                {kyc.assessment.expiresAt
-                  ? ` · expires ${formatDateTime(kyc.assessment.expiresAt)}`
-                  : ''}
-              </Text>
-            </View>
-          ) : null}
-          {kyc?.manualHold ? (
-            <View style={styles.holdBlock} accessibilityRole="alert">
-              <Text style={styles.holdTitle}>Manual review in progress</Text>
-              <Text style={styles.holdBody}>
-                Opened {formatDateTime(kyc.manualHold.since)}. A compliance reviewer must clear this
-                before any tier change. You do not need to resubmit anything.
-              </Text>
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.card}>
+        <View
+          style={styles.card}
+          onLayout={(event) => {
+            pathwayOffset.current = event.nativeEvent.layout.y;
+          }}
+        >
           <Text style={styles.cardTitle}>{pathway.title}</Text>
           <Text style={styles.cardBody}>{pathway.body}</Text>
           {pathway.actionLabel && (workflow?.verificationEnabled || groups.length > 0) ? (
             <Button
               label={pathway.actionLabel}
-              variant="outline"
-              size="small"
+              accessibilityRole="button"
+              style={styles.pathwayAction}
+              variant="primary"
               accessibilityHint={
                 workflow?.verificationEnabled
                   ? 'Scrolls to the verification options. Nothing is submitted until you review the notice and consent.'
@@ -250,7 +230,7 @@ export const KycStatusScreen: React.FC = () => {
                     0,
                     (workflow?.verificationEnabled
                       ? verificationOffset.current
-                      : requirementsOffset.current) - 12,
+                      : pathwayOffset.current + requirementsOffset.current) - 12,
                   ),
                   animated: true,
                 })
@@ -297,6 +277,41 @@ export const KycStatusScreen: React.FC = () => {
               <Text style={styles.cardMeta}>
                 These are the requirement types for this tier. This list is a description of the
                 tier, not a statement about your verification.
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.cardTitle}>Current status</Text>
+          </View>
+          <Text style={styles.cardBody}>{statusLabelText}</Text>
+          <Text style={styles.cardMeta}>
+            {kyc?.policy.configured
+              ? 'Your tier follows the requirements MonieNaija currently applies to your account.'
+              : 'We have not published upgrade requirements for your account yet.'}
+          </Text>
+          {kyc?.assessment ? (
+            <View style={styles.assessmentBlock}>
+              <Text style={styles.assessmentLine}>
+                Latest identity review ·{' '}
+                {KYC_LEVEL_LABELS[kyc.assessment.level] ?? kyc.assessment.level}
+              </Text>
+              <Text style={styles.cardMeta}>
+                {statusLabel(kyc.assessment.status)}
+                {kyc.assessment.expiresAt
+                  ? ` · expires ${formatDateTime(kyc.assessment.expiresAt)}`
+                  : ''}
+              </Text>
+            </View>
+          ) : null}
+          {kyc?.manualHold ? (
+            <View style={styles.holdBlock} accessibilityRole="alert">
+              <Text style={styles.holdTitle}>Manual review in progress</Text>
+              <Text style={styles.holdBody}>
+                Opened {formatDateTime(kyc.manualHold.since)}. A compliance reviewer must clear this
+                before any tier change. You do not need to resubmit anything.
               </Text>
             </View>
           ) : null}
@@ -372,6 +387,29 @@ const LimitProduct: React.FC<{ product: CustomerLimitProduct }> = ({ product }) 
 );
 
 const styles = StyleSheet.create({
+  unavailableContent: { flexGrow: 1, padding: 20 },
+  unavailableMessage: { alignItems: 'center', gap: 12 },
+  unavailableHeading: {
+    fontSize: 21,
+    fontWeight: '700',
+    textAlign: 'center',
+    color: theme.colors.board.ink,
+  },
+  unavailableDescription: {
+    fontSize: 14,
+    textAlign: 'center',
+    color: theme.colors.neutral.slate,
+    lineHeight: 20,
+  },
+  unavailableNotice: {
+    alignSelf: 'stretch',
+    backgroundColor: theme.colors.board.mint,
+    borderRadius: 14,
+    padding: 16,
+    gap: 4,
+    marginTop: 8,
+  },
+  unavailableActions: { gap: 8, marginTop: 'auto', paddingTop: 24 },
   container: { flex: 1, backgroundColor: theme.colors.neutral.white },
   content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.huge },
   loading: {
@@ -436,7 +474,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   unavailableTitle: {
-    fontSize: theme.typography.sizes.md,
+    fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.board.ink,
   },
@@ -500,6 +538,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     marginTop: theme.spacing.xxs,
   },
+  pathwayAction: { marginTop: theme.spacing.md },
   evidenceBlock: {
     marginTop: theme.spacing.md,
     backgroundColor: theme.colors.board.mintSoft,

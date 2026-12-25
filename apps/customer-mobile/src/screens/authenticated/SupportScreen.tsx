@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
   FlatList,
+  Image,
   RefreshControl,
   SafeAreaView,
   StyleSheet,
@@ -18,6 +19,10 @@ import { Card } from '../../components/Card';
 import { LoadingState } from '../../components/LoadingState';
 import { ApiClient } from '../../services/api-client';
 import { RootStackParamList } from '../../navigation/types';
+
+// Decorative illustration cropped from approved Customer v8 N31.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const supportEmptyArt = require('../../../assets/support-empty-approved-v8.png');
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Support'>;
 
@@ -75,14 +80,12 @@ export const SupportScreen: React.FC = () => {
     return <LoadingState message="Loading your support tickets..." />;
   }
 
+  const showEmpty = tickets.length === 0 && !error;
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Your cases</Text>
-        <Button
-          label="Report a problem"
-          onPress={() => navigation.navigate('CreateSupportTicket')}
-        />
+        <Text style={styles.title}>{showEmpty ? 'Help and support' : 'Your cases'}</Text>
       </View>
 
       {!!error && (
@@ -104,6 +107,8 @@ export const SupportScreen: React.FC = () => {
         renderItem={({ item }) => (
           <TouchableOpacity
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Open case ${item.reference}, ${item.subject}, ${statusLabel(item.status)}`}
             onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: item.id })}
             testID={`support-ticket-row-${item.id}`}
           >
@@ -113,33 +118,71 @@ export const SupportScreen: React.FC = () => {
                   <Feather name="message-circle" size={16} color={theme.colors.board.green} />
                 </View>
                 <View style={styles.ticketCopy}>
-                  <Text style={styles.ticketSubject}>{item.subject}</Text>
-                  <Text style={styles.ticketMeta}>
-                    {item.reference} · {item.category.replace(/_/g, ' ')}
-                  </Text>
+                  <Text style={styles.ticketSubject}>{item.reference}</Text>
+                  <Text style={styles.ticketMeta}>{item.subject}</Text>
                 </View>
                 <View style={styles.statusChip}>
                   <Text style={[styles.statusBadge, statusStyle(item.status)]}>
                     {statusLabel(item.status)}
                   </Text>
                 </View>
+                <Feather name="chevron-right" size={18} color={theme.colors.neutral.slate} />
               </View>
-              <Text style={styles.ticketDate}>
-                {new Date(item.createdAt).toLocaleDateString('en-NG')}
-              </Text>
+              <Text style={styles.ticketDate}>{formatTicketDate(item.createdAt)}</Text>
             </Card>
           </TouchableOpacity>
         )}
+        ListFooterComponent={
+          !showEmpty ? (
+            <View style={styles.reportAction}>
+              <Button
+                label="Report a problem"
+                accessibilityRole="button"
+                icon="plus-circle"
+                onPress={() => navigation.navigate('CreateSupportTicket')}
+              />
+            </View>
+          ) : null
+        }
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>You have not raised any support tickets yet.</Text>
-          </View>
+          error ? null : (
+            <View style={styles.emptyContainer}>
+              <View style={styles.emptyMessage}>
+                <Image
+                  source={supportEmptyArt}
+                  style={styles.emptyArt}
+                  resizeMode="contain"
+                  accessible={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  testID="support-empty-illustration"
+                />
+                <Text style={styles.emptyTitle}>How can we help?</Text>
+                <Text style={styles.emptyText}>
+                  You haven’t opened any support cases yet. Tell us if something needs attention.
+                </Text>
+              </View>
+            </View>
+          )
         }
         contentContainerStyle={styles.listContent}
       />
+      {showEmpty && (
+        <View style={styles.emptyAction}>
+          <Button
+            label="Report a problem"
+            onPress={() => navigation.navigate('CreateSupportTicket')}
+          />
+        </View>
+      )}
     </SafeAreaView>
   );
 };
+
+function formatTicketDate(createdAt: string): string {
+  const date = new Date(createdAt);
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString('en-NG');
+}
 
 function statusLabel(status: SupportTicket['status']) {
   switch (status) {
@@ -149,8 +192,10 @@ function statusLabel(status: SupportTicket['status']) {
       return 'Resolved';
     case 'CLOSED':
       return 'Closed';
-    default:
+    case 'OPEN':
       return 'Open';
+    default:
+      return 'Status unavailable';
   }
 }
 
@@ -163,9 +208,10 @@ function statusStyle(status: SupportTicket['status']) {
         backgroundColor: theme.colors.board.pill,
       };
     case 'IN_PROGRESS':
+      // Approved p22: pale-yellow pill with dark text.
       return {
-        color: theme.colors.board.orange,
-        backgroundColor: theme.colors.board.peach,
+        color: theme.colors.board.ink,
+        backgroundColor: theme.colors.feedback.warningLight,
       };
     default:
       return {
@@ -210,7 +256,11 @@ const styles = StyleSheet.create({
   },
   ticketCard: {
     marginBottom: theme.spacing.sm,
+    backgroundColor: theme.colors.neutral.white,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
   },
+  reportAction: { marginTop: theme.spacing.sm },
   ticketRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -240,14 +290,22 @@ const styles = StyleSheet.create({
     color: theme.colors.neutral.gray,
     marginTop: theme.spacing.xxs,
   },
-  emptyContainer: {
-    paddingVertical: theme.spacing.huge,
-    alignItems: 'center',
+  emptyArt: { width: 168, height: 147 },
+  emptyTitle: {
+    fontSize: theme.typography.sizes.lg,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+    textAlign: 'center',
   },
+  emptyContainer: { paddingTop: theme.spacing.xl },
+  emptyMessage: { alignItems: 'center', paddingTop: theme.spacing.lg },
+  emptyAction: { padding: theme.spacing.lg },
   emptyText: {
     fontSize: theme.typography.sizes.base,
-    color: theme.colors.neutral.gray,
+    color: theme.colors.neutral.slate,
     textAlign: 'center',
+    lineHeight: 22,
+    marginTop: theme.spacing.sm,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,

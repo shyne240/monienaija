@@ -20,8 +20,13 @@ jest.mock('expo-clipboard', () => ({
 const mockNavigate = jest.fn();
 let mockParams: Record<string, unknown> = {};
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
   useRoute: () => ({ params: mockParams }),
+  // Lane B: screens reload on focus; run the effect once like a first focus.
+  useFocusEffect: (effect: () => void) => {
+    const ReactLocal = require('react');
+    ReactLocal.useEffect(() => effect(), [effect]);
+  },
 }));
 
 const detail = (overrides: Record<string, unknown> = {}) => ({
@@ -61,6 +66,31 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     expect(getAllByText('MN-REF-0001').length).toBeGreaterThan(0);
     expect(getByText('Settled transaction')).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith('/customers/me/transactions/transfer-1');
+  });
+
+  test('uses the exact loaded record rather than stale preview values', async () => {
+    mockParams = {
+      transactionId: 'transfer-1',
+      preview: {
+        narration: 'Sent to Old Name',
+        amountMinor: 1,
+        status: 'PENDING',
+        reference: 'OLD-REF',
+      },
+    };
+    (ApiClient.get as jest.Mock).mockResolvedValue(
+      detail({ narration: null, feeMinor: '250', totalDebitMinor: '125250' }),
+    );
+    const { getByText, getAllByText, queryByText } = render(<TransactionDetailScreen />);
+    await waitFor(() => expect(getByText('Chidi Okeke')).toBeTruthy());
+    expect(getAllByText('₦1,250.00').length).toBeGreaterThan(0);
+    expect(getByText('₦2.50')).toBeTruthy();
+    expect(getByText('₦1,252.50')).toBeTruthy();
+    expect(getByText('Successful')).toBeTruthy();
+    expect(getByText('MN-REF-0001')).toBeTruthy();
+    expect(queryByText('Sent to Old Name')).toBeNull();
+    expect(queryByText('OLD-REF')).toBeNull();
+    expect(queryByText('Status: Pending')).toBeNull();
   });
 
   test('presents a pending transfer as unresolved, never as settled', async () => {

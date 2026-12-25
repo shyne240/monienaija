@@ -39,6 +39,7 @@ export const AddMoneyScreen: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -67,10 +68,12 @@ export const AddMoneyScreen: React.FC = () => {
     if (!receivingNumber) return;
     try {
       await Clipboard.setStringAsync(receivingNumber);
+      setCopyFeedback('Receiving number copied.');
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      setCopyFeedback('Copy did not work on this device. Long-press the number to copy it.');
     }
   }, [receivingNumber]);
 
@@ -80,13 +83,16 @@ export const AddMoneyScreen: React.FC = () => {
     try {
       await Share.share({ title: 'My MonieNaija number', message });
     } catch {
-      // No share sheet on this device or platform: copy instead so the number is ready to paste.
+      // No share sheet on this device or platform: copy the number instead and say so, rather
+      // than silently leaving the customer unsure whether anything happened.
       try {
-        await Clipboard.setStringAsync(message);
+        await Clipboard.setStringAsync(receivingNumber);
+        setCopyFeedback('Sharing is unavailable here, so your receiving number was copied.');
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       } catch {
         setCopied(false);
+        setCopyFeedback('Sharing and copy did not work on this device.');
       }
     }
   }, [receivingNumber]);
@@ -107,22 +113,36 @@ export const AddMoneyScreen: React.FC = () => {
           />
         }
       >
-        <Text style={styles.eyebrow}>Add money</Text>
-        <Text style={styles.title}>Fund your wallet</Text>
+        <Text style={styles.title}>Your receiving number</Text>
 
         {!!error && (
           <View style={styles.errorBanner} accessibilityRole="alert">
             <Text style={styles.errorText}>{error}</Text>
+            <Button
+              label="Try again"
+              testID="add-money-retry"
+              variant="outline"
+              size="small"
+              onPress={onRefresh}
+            />
           </View>
         )}
 
-        {!dashboard?.balance.primary ? (
+        {!dashboard ? (
+          // A failed read is not a missing wallet: never title it "No wallet to fund yet".
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Receiving number unavailable</Text>
+            <Text style={styles.cardBody}>
+              We could not confirm whether a wallet exists for this account. Try again, or pull down
+              to refresh. No bank deposit details are shown here.
+            </Text>
+          </View>
+        ) : !dashboard.balance.primary ? (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>No wallet to fund yet</Text>
             <Text style={styles.cardBody}>
-              {dashboard
-                ? 'MonieNaija has not provisioned a wallet for this customer record, so there is nothing to credit. Funding becomes available once a wallet exists.'
-                : 'We could not confirm whether a wallet exists. Pull down to retry.'}
+              MonieNaija has not provisioned a wallet for this customer record, so there is nothing
+              to credit. Funding becomes available once a wallet exists.
             </Text>
           </View>
         ) : (
@@ -183,6 +203,11 @@ export const AddMoneyScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
             )}
+            {!!copyFeedback && (
+              <Text style={styles.hint} accessibilityLiveRegion="polite">
+                {copyFeedback}
+              </Text>
+            )}
           </View>
         )}
 
@@ -194,7 +219,7 @@ export const AddMoneyScreen: React.FC = () => {
               navigation.navigate('CreateSupportTicket', {
                 category: 'FUNDING',
                 subject: 'Question about funding my wallet',
-                description: `Please help me fund my MonieNaija wallet.\n\nReceiving number: ${receivingNumber ?? 'not issued'}`,
+                description: 'Please help me fund my MonieNaija wallet.',
               })
             }
           />
@@ -206,7 +231,11 @@ export const AddMoneyScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.neutral.white },
-  content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.huge, gap: theme.spacing.md },
+  content: {
+    padding: theme.spacing.lg,
+    paddingBottom: theme.spacing.huge,
+    gap: theme.spacing.md,
+  },
   eyebrow: {
     fontSize: 10,
     letterSpacing: 1.4,
@@ -219,11 +248,15 @@ const styles = StyleSheet.create({
     color: theme.colors.board.ink,
   },
   errorBanner: {
+    gap: theme.spacing.sm,
     backgroundColor: theme.colors.feedback.errorLight,
     borderRadius: 12,
     padding: theme.spacing.md,
   },
-  errorText: { color: theme.colors.feedback.error, fontSize: theme.typography.sizes.sm },
+  errorText: {
+    color: theme.colors.feedback.error,
+    fontSize: theme.typography.sizes.sm,
+  },
   card: {
     backgroundColor: theme.colors.surface.white,
     borderRadius: 16,
@@ -232,7 +265,11 @@ const styles = StyleSheet.create({
     padding: theme.spacing.lg,
     gap: theme.spacing.md,
   },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  cardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
   cardIcon: {
     width: 40,
     height: 40,
@@ -265,9 +302,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: theme.spacing.md,
   },
-  receivingCopy: { flex: 1 },
-  rowLabel: { fontSize: theme.typography.sizes.xs, color: theme.colors.board.greenDeep },
+  receivingCopy: { flex: 1, flexShrink: 1 },
+  rowLabel: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.board.greenDeep,
+  },
   receivingValue: {
+    flexShrink: 1,
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.board.ink,
@@ -276,6 +317,7 @@ const styles = StyleSheet.create({
   },
   actionRow: { flexDirection: 'row', gap: theme.spacing.sm },
   actionPill: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -295,6 +337,10 @@ const styles = StyleSheet.create({
     color: theme.colors.board.ink,
   },
   actionPillTextDone: { color: theme.colors.board.greenDeep },
-  hint: { fontSize: theme.typography.sizes.xs, color: theme.colors.neutral.slate, lineHeight: 18 },
+  hint: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+    lineHeight: 18,
+  },
   actions: { marginTop: theme.spacing.sm },
 });

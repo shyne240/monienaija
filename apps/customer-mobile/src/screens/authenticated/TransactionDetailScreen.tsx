@@ -1,7 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 
@@ -33,7 +41,7 @@ const STATUS_EXPLANATIONS: Record<string, string> = {
   PENDING_RECOVERY:
     'This transaction hit an interruption and is being reconciled. It is unresolved: neither completed nor failed, and it may still change.',
   FAILED:
-    'This transaction failed. Nothing was debited — the amount shown is what this transfer attempted.',
+    'This transaction failed. The amount shown is what was attempted; check with support if you need the debit outcome confirmed.',
   CANCELLED: 'This transaction was cancelled before completion.',
   EXPIRED: 'This transaction expired before it was completed.',
   REVERSED:
@@ -53,19 +61,25 @@ export const TransactionDetailScreen: React.FC = () => {
   const route = useRoute<ScreenRoute>();
   const navigation = useNavigation<NavigationProp>();
   const { transactionId, preview } = route.params;
+  const { width } = useWindowDimensions();
 
   const [detail, setDetail] = useState<TransactionDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
+  const detailRef = useRef<TransactionDetail | null>(null);
 
   const load = useCallback(async () => {
     setError('');
-    setIsLoading(true);
+    // Reload on focus (returning from Receipt/support) without flashing a spinner over
+    // already-loaded details; a failed reload keeps the last known detail.
+    if (!detailRef.current) setIsLoading(true);
     try {
-      setDetail(await CustomerAccountApi.transaction(transactionId));
+      const next = await CustomerAccountApi.transaction(transactionId);
+      detailRef.current = next;
+      setDetail(next);
     } catch (caught) {
-      setDetail(null);
       setError(
         caught instanceof Error && caught.message
           ? caught.message
@@ -76,19 +90,23 @@ export const TransactionDetailScreen: React.FC = () => {
     }
   }, [transactionId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const reference = detail?.paymentReference ?? detail?.reference ?? preview?.reference ?? null;
   const copyReference = useCallback(async () => {
     if (!detail || !reference) return;
     try {
       await Clipboard.setStringAsync(reference);
+      setCopyError('');
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      setCopyError('Copy did not work on this device. Long-press the reference to copy it.');
     }
   }, [detail, reference]);
 
@@ -96,14 +114,43 @@ export const TransactionDetailScreen: React.FC = () => {
     return <LoadingState message="Loading transaction…" />;
   }
 
+  if (error && !detail && !preview) {
+    // Nothing authoritative is known: do not render a hero/breakdown of placeholders.
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.errorCard} accessibilityRole="alert">
+            <Text style={styles.errorTitle}>Transaction unavailable</Text>
+            <Text style={styles.errorBody}>
+              {error} Your transaction history still shows the recorded status.
+            </Text>
+            <Button label="Try again" variant="outline" icon="refresh-cw" onPress={load} />
+            <Button label="Back" variant="outline" onPress={() => navigation.goBack()} />
+            <Button
+              label="Get help"
+              icon="headphones"
+              onPress={() =>
+                navigation.navigate('CreateSupportTicket', {
+                  category: 'TRANSFER',
+                  subject: 'Issue with a transaction',
+                  description: 'I have a question about a transaction that would not load.',
+                })
+              }
+            />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   const amountMinor = detail?.amountMinor ?? preview?.amountMinor ?? null;
   const currency = detail?.currency ?? preview?.currency ?? 'NGN';
   const status = detail?.status ?? preview?.status ?? null;
-  const narration = detail?.narration ?? preview?.narration ?? null;
+  const narration = detail ? (detail.narration ?? null) : (preview?.narration ?? null);
   const type = detail?.type ?? preview?.type ?? null;
   const createdAt = detail?.createdAt ?? preview?.createdAt ?? null;
   const settled = (status ?? '').toUpperCase() === 'COMPLETED';
-  const explanation = STATUS_EXPLANATIONS[(status ?? '').toUpperCase()];
+  const baseExplanation = STATUS_EXPLANATIONS[(status ?? '').toUpperCase()];
   /**
    * ARENA 20 review finding — terminal rejections (transfer FAILED/CANCELLED, funding REJECTED)
    * posted no ledger movement: the breakdown must present the amount as an attempt and state
@@ -116,6 +163,9 @@ export const TransactionDetailScreen: React.FC = () => {
     (type === 'FUNDING' && normalizedStatus === 'REJECTED');
   // Raw backend failure text can carry internal identifiers (ledger account UUIDs, machine
   // codes); only the mapped customer-facing sentence is ever rendered here.
+  const explanation = definitiveRejection
+    ? 'This transaction did not go through and nothing was debited. The amount shown is what was attempted.'
+    : baseExplanation;
   const failureCopy = customerFailureCopy(
     detail?.failureCode,
     detail?.failureMessage,
@@ -131,6 +181,8 @@ export const TransactionDetailScreen: React.FC = () => {
           ? `Transfer to ${recipientName}`
           : 'Wallet transfer'
         : transactionTypeLabel(type);
+  const compactLongName = width <= 340 && (recipientName?.length ?? 0) > 20;
+  const compactLongReference = width <= 340 && (reference?.length ?? 0) > 25;
   const showStackedTitle = type === 'WALLET_TRANSFER' && Boolean(recipientName);
 
   const feeMinor = detail?.feeMinor ?? null;
@@ -139,10 +191,13 @@ export const TransactionDetailScreen: React.FC = () => {
   const numericAmount = Number(amountMinor ?? 0) || 0;
   const numericFee = Number(feeMinor ?? 0) || 0;
   const numericVat = Number(vatMinor ?? 0) || 0;
+  const feeKnown = feeMinor !== null && feeMinor !== undefined && feeMinor !== '';
   const totalMinor =
     totalDebitMinor !== null && totalDebitMinor !== undefined && totalDebitMinor !== ''
       ? totalDebitMinor
-      : numericAmount + numericFee + numericVat;
+      : feeKnown
+        ? numericAmount + numericFee + numericVat
+        : null;
 
   const helpDescription = [
     'I have a question about this transaction:',
@@ -171,10 +226,18 @@ export const TransactionDetailScreen: React.FC = () => {
                 <Text style={styles.heroTitle}>{fullTitle}</Text>
               )}
             </View>
-            <StatusBadge status={statusTone(status)} />
+            {!compactLongName && status ? <StatusBadge status={statusTone(status)} /> : null}
           </View>
+          {compactLongName && status ? <StatusBadge status={statusTone(status)} /> : null}
 
-          <Text style={styles.heroAmount}>{formatMinor(amountMinor)}</Text>
+          <Text
+            style={styles.heroAmount}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.55}
+          >
+            {formatMinor(amountMinor)}
+          </Text>
           <Text style={styles.heroDate}>{formatDateTime(createdAt)}</Text>
           {narration && narration !== fullTitle ? (
             <Text style={styles.heroNarration}>{narration}</Text>
@@ -185,14 +248,17 @@ export const TransactionDetailScreen: React.FC = () => {
         <View style={styles.card}>
           <View style={styles.row}>
             <Text style={styles.rowLabel}>
-              {definitiveRejection ? 'Attempted amount' : 'Amount sent'}
+              {definitiveRejection ||
+              ['FAILED', 'CANCELLED', 'EXPIRED', 'REJECTED'].includes(normalizedStatus)
+                ? 'Attempted amount'
+                : 'Amount sent'}
             </Text>
             <Text style={styles.rowValue}>{formatMinor(amountMinor)}</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Fee</Text>
             <Text style={styles.rowValue}>
-              {definitiveRejection ? '₦0.00' : feeMinor ? formatMinor(feeMinor) : '₦0.00'}
+              {definitiveRejection ? '₦0.00' : feeKnown ? formatMinor(feeMinor) : '—'}
             </Text>
           </View>
           {numericVat > 0 && !definitiveRejection ? (
@@ -217,12 +283,21 @@ export const TransactionDetailScreen: React.FC = () => {
         {reference ? (
           <View style={styles.card}>
             <View style={styles.referenceRow}>
-              <View style={styles.referenceCopy}>
-                <Text style={styles.rowLabel}>Reference</Text>
-                <Text style={styles.referenceValue} selectable>
-                  {reference}
-                </Text>
-              </View>
+              {compactLongReference ? (
+                <View style={styles.referenceStack}>
+                  <Text style={styles.referenceLabel}>Reference</Text>
+                  <Text style={styles.stackedReferenceValue} selectable>
+                    {reference}
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <Text style={styles.referenceLabel}>Reference</Text>
+                  <Text style={styles.referenceValue} selectable>
+                    {reference}
+                  </Text>
+                </>
+              )}
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Copy reference"
@@ -242,7 +317,18 @@ export const TransactionDetailScreen: React.FC = () => {
           </View>
         ) : null}
 
-        {!!explanation && (
+        {!!copyError && (
+          <Text style={styles.copyError} accessibilityRole="alert">
+            {copyError}
+          </Text>
+        )}
+        {copied && !copyError ? (
+          <Text style={styles.copyDone} accessibilityLiveRegion="polite">
+            Reference copied.
+          </Text>
+        ) : null}
+
+        {!settled && !!explanation && (
           <View style={styles.noteCard}>
             <Text style={styles.noteTitle}>
               {settled ? 'Settled transaction' : `Status: ${statusLabel(status)}`}
@@ -250,7 +336,6 @@ export const TransactionDetailScreen: React.FC = () => {
             <Text style={styles.noteBody}>{explanation}</Text>
           </View>
         )}
-
         {!!failureCopy && (
           <View style={styles.failureCard}>
             <Text style={styles.failureTitle}>Why it did not go through</Text>
@@ -307,6 +392,15 @@ export const TransactionDetailScreen: React.FC = () => {
             }
           />
         </View>
+
+        {settled && !!explanation && (
+          <View style={styles.noteCard}>
+            <Text style={styles.noteTitle}>
+              {settled ? 'Settled transaction' : `Status: ${statusLabel(status)}`}
+            </Text>
+            <Text style={styles.noteBody}>{explanation}</Text>
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -388,10 +482,14 @@ const styles = StyleSheet.create({
     color: theme.colors.neutral.slate,
   },
   rowValue: {
+    flexShrink: 1,
+    textAlign: 'right',
     fontSize: theme.typography.sizes.sm,
     color: theme.colors.board.ink,
     fontWeight: theme.typography.weights.medium,
   },
+  copyError: { color: theme.colors.feedback.error, fontSize: theme.typography.sizes.sm },
+  copyDone: { color: theme.colors.board.greenDeep, fontSize: theme.typography.sizes.sm },
   totalRow: {
     backgroundColor: theme.colors.board.cream,
     borderBottomLeftRadius: 14,
@@ -411,23 +509,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.md,
-    gap: theme.spacing.md,
+    paddingVertical: theme.spacing.xxs,
+    gap: theme.spacing.sm,
   },
-  referenceCopy: { flex: 1 },
+  referenceStack: { flex: 1, gap: theme.spacing.xxs },
+  stackedReferenceValue: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.board.ink,
+    fontWeight: theme.typography.weights.medium,
+  },
+  referenceLabel: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.neutral.slate,
+  },
   referenceValue: {
     fontSize: theme.typography.sizes.sm,
     color: theme.colors.board.ink,
     fontWeight: theme.typography.weights.medium,
-    marginTop: 2,
+    flex: 1,
+    textAlign: 'right',
   },
   copyButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.colors.board.mintSoft,
   },
   copyButtonDisabled: { opacity: 0.45 },
   noteCard: {

@@ -186,7 +186,7 @@ describe('Transactions Screen History Tests', () => {
   test('renders the distinct zero-activity state with the approved design copy', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValueOnce({ items: [] });
 
-    const { getByText, queryByText } = render(<TransactionsScreen />);
+    const { getByText, queryByText, getByTestId } = render(<TransactionsScreen />);
 
     await waitFor(() => {
       expect(getByText('Your first transaction starts here')).toBeTruthy();
@@ -194,18 +194,26 @@ describe('Transactions Screen History Tests', () => {
     expect(
       getByText('Your wallet activity will appear here when you send or receive money.'),
     ).toBeTruthy();
+    expect(getByTestId('history-empty-illustration', { includeHiddenElements: true })).toBeTruthy();
     // The zero-activity state must never borrow the no-search-results copy.
     expect(queryByText('No matching transactions')).toBeNull();
   });
 
-  test('should render an error banner when the request fails, without crashing', async () => {
+  test('shows an unavailable state on a failed first read and retries safely', async () => {
     (ApiClient.get as jest.Mock).mockRejectedValueOnce(new Error('network down'));
 
-    const { getByText } = render(<TransactionsScreen />);
+    const { getByText, queryByText, queryByTestId } = render(<TransactionsScreen />);
 
     await waitFor(() => {
-      expect(getByText('Failed to load transactions.')).toBeTruthy();
+      expect(getByText('We couldn’t load your activity')).toBeTruthy();
     });
+    expect(queryByText('Your first transaction starts here')).toBeNull();
+    expect(queryByText('No matching transactions')).toBeNull();
+    expect(queryByTestId('history-empty-illustration', { includeHiddenElements: true })).toBeNull();
+    expect(getByText('Your records may still be available')).toBeTruthy();
+    (ApiClient.get as jest.Mock).mockResolvedValueOnce({ items: [] });
+    fireEvent.press(getByText('Try again'));
+    await waitFor(() => expect(getByText('Your first transaction starts here')).toBeTruthy());
   });
 
   /**

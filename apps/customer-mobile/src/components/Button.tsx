@@ -36,6 +36,9 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   icon,
   style,
+  accessibilityLabel,
+  accessibilityRole,
+  accessibilityState,
   ...props
 }) => {
   const isButtonDisabled = disabled || loading;
@@ -67,6 +70,13 @@ export const Button: React.FC<ButtonProps> = ({
       activeOpacity={0.7}
       disabled={isButtonDisabled}
       style={buttonStyles}
+      accessibilityRole={accessibilityRole ?? 'button'}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{
+        disabled: !!isButtonDisabled,
+        busy: !!loading,
+        ...accessibilityState,
+      }}
       {...props}
     >
       {loading ? (
@@ -101,6 +111,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'transparent',
+    minHeight: 44,
   },
   primary: {
     backgroundColor: theme.colors.board.green,

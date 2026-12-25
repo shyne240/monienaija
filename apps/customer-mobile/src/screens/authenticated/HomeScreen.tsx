@@ -68,6 +68,7 @@ export const HomeScreen: React.FC = () => {
   const [kycError, setKycError] = useState('');
   const [balanceVisible, setBalanceVisible] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
   /**
    * Customer-owned activation readiness. Only fetched when the dashboard shows no wallet: that is
    * the one state where the customer can do something about it, and fetching it otherwise would
@@ -82,18 +83,11 @@ export const HomeScreen: React.FC = () => {
     setError('');
     setKycError('');
     try {
+      // One dashboard read per load: the same projection drives balance, activity and the
+      // activation check. A failed refresh keeps the last known dashboard on screen (with the
+      // error banner) instead of wiping the balance and reporting a false-empty activity list.
       const projection = await CustomerAccountApi.dashboard();
       setDashboard(projection);
-    } catch (caught) {
-      setDashboard(null);
-      setError(
-        caught instanceof Error && caught.message
-          ? caught.message
-          : 'We could not load your account just now.',
-      );
-    }
-    try {
-      const projection = await CustomerAccountApi.dashboard();
       if (!projection.balance.primary) {
         try {
           setActivation(await CustomerActivationApi.view());
@@ -108,8 +102,12 @@ export const HomeScreen: React.FC = () => {
         setActivation(null);
         setActivationError('');
       }
-    } catch {
-      setActivation(null);
+    } catch (caught) {
+      setError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : 'We could not load your account just now.',
+      );
     }
     try {
       setKyc(await CustomerAccountApi.kyc());
@@ -185,10 +183,12 @@ export const HomeScreen: React.FC = () => {
     if (!receivingNumber) return;
     try {
       await Clipboard.setStringAsync(receivingNumber);
+      setCopyError('');
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      setCopyError('Copy did not work on this device. Long-press the number to copy it.');
     }
   }, [receivingNumber]);
 
@@ -246,7 +246,7 @@ export const HomeScreen: React.FC = () => {
 
         <View style={styles.greetingBlock}>
           <Text style={styles.greeting}>{greeting},</Text>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={styles.name} numberOfLines={2}>
             {displayName}
           </Text>
         </View>
@@ -258,13 +258,19 @@ export const HomeScreen: React.FC = () => {
             <Text style={styles.errorText}>Check before you transact</Text>
             <Text style={styles.errorText}>Refresh your wallet before starting a payment.</Text>
             <View style={styles.errorActions}>
-              <TouchableOpacity onPress={onRefresh} accessibilityRole="button" hitSlop={8}>
+              <TouchableOpacity
+                onPress={onRefresh}
+                accessibilityRole="button"
+                hitSlop={8}
+                style={styles.linkButton}
+              >
                 <Text style={styles.retryLink}>Refresh wallet</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => navigation.navigate('Support')}
                 accessibilityRole="button"
                 hitSlop={8}
+                style={styles.linkButton}
               >
                 <Text style={styles.retryLink}>Get help</Text>
               </TouchableOpacity>
@@ -297,7 +303,17 @@ export const HomeScreen: React.FC = () => {
                   <Text style={styles.eyeText}>{balanceVisible ? 'Hide' : 'Show'}</Text>
                 </TouchableOpacity>
               </View>
-              <Text style={styles.balanceValue} accessibilityLabel="Balance">
+              <Text
+                style={styles.balanceValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.55}
+                accessibilityLabel={
+                  balanceVisible
+                    ? `Available balance ${formatMinor(primaryWallet.balanceMinor)}`
+                    : 'Available balance hidden'
+                }
+              >
                 {balanceVisible ? formatMinor(primaryWallet.balanceMinor) : HIDDEN_BALANCE}
               </Text>
             </View>
@@ -326,6 +342,16 @@ export const HomeScreen: React.FC = () => {
                   </TouchableOpacity>
                 ) : null}
               </View>
+              {!!copyError && (
+                <Text style={styles.copyError} accessibilityRole="alert">
+                  {copyError}
+                </Text>
+              )}
+              {copied && !copyError ? (
+                <Text style={styles.copyDone} accessibilityLiveRegion="polite">
+                  Receiving number copied.
+                </Text>
+              ) : null}
               {!receivingNumber ? (
                 <Text style={styles.receivingHint}>
                   Your phone-based receiving number has not been issued for this account yet.
@@ -381,25 +407,30 @@ export const HomeScreen: React.FC = () => {
 
         {/* ARENA 20 (O06): two separate transfer routes — never one shared mode toggle. */}
         <View style={styles.actionsRow}>
-          <Button
-            label="To MonieNaija"
-            icon="send"
-            style={styles.primaryAction}
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[styles.actionTile, styles.tileMint]}
             onPress={() => navigation.navigate('SendMoney')}
-          />
-          <Button
-            label="To Banks"
-            icon="grid"
-            style={styles.primaryAction}
+          >
+            <Feather name="send" size={22} color={theme.colors.board.green} />
+            <Text style={styles.actionLabel}>To MonieNaija</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[styles.actionTile, styles.tileCream]}
             onPress={() => navigation.navigate('BankTransfer')}
-          />
-          <Button
-            label="Add money"
-            icon="plus"
-            variant="mint"
-            style={styles.secondaryAction}
+          >
+            <Feather name="grid" size={22} color={theme.colors.board.green} />
+            <Text style={styles.actionLabel}>To Banks</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[styles.actionTile, styles.tileWarm]}
             onPress={() => navigation.navigate('AddMoney')}
-          />
+          >
+            <Feather name="download" size={22} color={theme.colors.board.green} />
+            <Text style={styles.actionLabel}>Add money</Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.tileRow}>
@@ -413,6 +444,17 @@ export const HomeScreen: React.FC = () => {
               <Feather name="clock" size={18} color={theme.colors.board.orange} />
             </View>
             <Text style={styles.quickLabel}>History</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open saved recipients"
+            style={[styles.quickTile, styles.tileMint]}
+            onPress={() => navigation.navigate('SavedBeneficiaries')}
+          >
+            <View style={[styles.quickIcon, styles.quickIconMint]}>
+              <Feather name="user" size={18} color={theme.colors.board.green} />
+            </View>
+            <Text style={styles.quickLabel}>Recipients</Text>
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
@@ -444,6 +486,7 @@ export const HomeScreen: React.FC = () => {
             accessibilityRole="button"
             onPress={() => navigation.navigate('Transactions')}
             hitSlop={8}
+            style={styles.linkButton}
           >
             <Text style={styles.sectionLink}>View all</Text>
           </TouchableOpacity>
@@ -451,11 +494,23 @@ export const HomeScreen: React.FC = () => {
 
         {recent.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyTitle}>No transactions yet</Text>
-            <Text style={styles.emptyBody}>
-              Wallet transfers, agent cash deposits, withdrawals and funding appear here as soon as
-              the backend records them.
-            </Text>
+            {error && !dashboard ? (
+              <>
+                <Text style={styles.emptyTitle}>Recent activity unavailable</Text>
+                <Text style={styles.emptyBody}>
+                  We could not load your activity, so we cannot say whether you have any
+                  transactions yet. Refresh your wallet to try again.
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.emptyTitle}>No transactions yet</Text>
+                <Text style={styles.emptyBody}>
+                  Wallet transfers, agent cash deposits, withdrawals and funding appear here as soon
+                  as the backend records them.
+                </Text>
+              </>
+            )}
           </View>
         ) : (
           <View style={styles.activityCard}>
@@ -470,6 +525,7 @@ export const HomeScreen: React.FC = () => {
                     id={row.id}
                     narration={row.narration}
                     showStatus={false}
+                    compact
                     onPress={() =>
                       navigation.navigate('TransactionDetail', {
                         transactionId: item.id,
@@ -506,15 +562,17 @@ export const HomeScreen: React.FC = () => {
               <Text style={styles.kycEyebrow}>Verification</Text>
               <Text style={styles.kycTier}>{tierLabel}</Text>
             </View>
-            <StatusBadge
-              status={
-                kyc?.kycStatus === 'APPROVED'
-                  ? 'ACTIVE'
-                  : kyc?.kycStatus === 'REJECTED'
-                    ? 'FAILED'
-                    : 'PENDING'
-              }
-            />
+            {kyc ? (
+              <StatusBadge
+                status={
+                  kyc.kycStatus === 'APPROVED'
+                    ? 'ACTIVE'
+                    : kyc.kycStatus === 'REJECTED'
+                      ? 'FAILED'
+                      : 'PENDING'
+                }
+              />
+            ) : null}
           </View>
           {kycError ? (
             <Text style={styles.kycBody}>{kycError}</Text>
@@ -594,13 +652,17 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.base,
   },
   greetingBlock: { marginBottom: theme.spacing.md },
-  greeting: { fontSize: theme.typography.sizes.sm, color: theme.colors.neutral.slate },
+  greeting: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.neutral.slate,
+  },
   name: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.primary.dark,
   },
   helpButton: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
@@ -643,8 +705,13 @@ const styles = StyleSheet.create({
   },
   errorActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: theme.spacing.lg,
     marginTop: theme.spacing.xs,
+  },
+  linkButton: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   retryLink: {
     color: theme.colors.feedback.error,
@@ -678,13 +745,18 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.board.cream,
     opacity: 0.85,
   },
-  balanceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  balanceHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   balanceLabel: {
     color: theme.colors.board.ink,
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.medium,
   },
   eyeButton: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
@@ -712,10 +784,18 @@ const styles = StyleSheet.create({
     padding: theme.spacing.lg,
     marginBottom: theme.spacing.lg,
   },
-  receivingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  receivingCopy: { flex: 1 },
-  receivingLabel: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.xs },
+  receivingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  receivingCopy: { flex: 1, flexShrink: 1 },
+  receivingLabel: {
+    color: theme.colors.neutral.slate,
+    fontSize: theme.typography.sizes.xs,
+  },
   receivingValue: {
+    flexShrink: 1,
     color: theme.colors.neutral.black,
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
@@ -729,6 +809,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   copyButton: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
@@ -744,6 +825,17 @@ const styles = StyleSheet.create({
     color: theme.colors.board.greenDeep,
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
+  },
+  copyError: {
+    color: theme.colors.feedback.error,
+    fontSize: theme.typography.sizes.xs,
+    marginTop: theme.spacing.sm,
+    lineHeight: 18,
+  },
+  copyDone: {
+    color: theme.colors.board.greenDeep,
+    fontSize: theme.typography.sizes.xs,
+    marginTop: theme.spacing.sm,
   },
   activationBlock: { gap: 8, marginTop: 4 },
   activationLabel: { fontSize: 13, lineHeight: 19, color: '#334155' },
@@ -771,10 +863,32 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: theme.spacing.sm,
   },
-  actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.md },
-  primaryAction: { flex: 1, paddingVertical: theme.spacing.md + 2 },
-  secondaryAction: { flex: 1, paddingVertical: theme.spacing.md + 2 },
-  tileRow: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.lg },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+  },
+  actionTile: {
+    flex: 1,
+    minHeight: 80,
+    borderRadius: 16,
+    paddingHorizontal: 4,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  actionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: theme.colors.board.ink,
+    textAlign: 'center',
+  },
+  tileRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+  },
   quickTile: {
     flex: 1,
     borderRadius: 16,
@@ -810,7 +924,11 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xl,
     gap: theme.spacing.xs,
   },
-  kycHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  kycHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   kycEyebrow: {
     fontSize: 10,
     letterSpacing: 1.2,
@@ -889,7 +1007,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: theme.colors.surface.hairline,
   },
-  footerLink: { paddingVertical: theme.spacing.sm },
+  footerLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingVertical: theme.spacing.sm,
+  },
   footerLinkText: {
     fontSize: theme.typography.sizes.sm,
     color: theme.colors.board.green,

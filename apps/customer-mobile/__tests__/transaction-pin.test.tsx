@@ -88,14 +88,14 @@ describe('TransactionPinScreen', () => {
 
     const { getByText, getByPlaceholderText } = render(<TransactionPinScreen />);
 
-    await waitFor(() => expect(getByText('Change Transaction PIN')).toBeTruthy());
+    await waitFor(() => expect(getByText('Change PIN')).toBeTruthy());
 
     fireEvent.changeText(getByPlaceholderText('Enter current PIN'), '1234');
     fireEvent.changeText(getByPlaceholderText('Enter new PIN'), '5678');
     fireEvent.changeText(getByPlaceholderText('Confirm new PIN'), '5678');
-    fireEvent.press(getByText('Change Transaction PIN'));
+    fireEvent.press(getByText('Change PIN'));
 
-    await waitFor(() => expect(getByText('Transaction PIN changed successfully.')).toBeTruthy());
+    await waitFor(() => expect(getByText('Your PIN is updated')).toBeTruthy());
     expect(ApiClient.post).toHaveBeenCalledWith('/customers/me/transaction-pin/change', {
       currentPin: '1234',
       newPin: '5678',
@@ -112,16 +112,16 @@ describe('TransactionPinScreen', () => {
     (ApiClient.post as jest.Mock).mockRejectedValue(new ApiError('Current PIN is incorrect', 401));
 
     const { getByText, getByPlaceholderText } = render(<TransactionPinScreen />);
-    await waitFor(() => expect(getByText('Change Transaction PIN')).toBeTruthy());
+    await waitFor(() => expect(getByText('Change PIN')).toBeTruthy());
 
     fireEvent.changeText(getByPlaceholderText('Enter current PIN'), '0000');
     fireEvent.changeText(getByPlaceholderText('Enter new PIN'), '5678');
     fireEvent.changeText(getByPlaceholderText('Confirm new PIN'), '5678');
-    fireEvent.press(getByText('Change Transaction PIN'));
+    fireEvent.press(getByText('Change PIN'));
 
-    await waitFor(() => expect(getByText('Current PIN is incorrect')).toBeTruthy());
+    await waitFor(() => expect(getByText(/Your current PIN wasn't accepted/)).toBeTruthy());
     // Still on the change (ACTIVE) form, not silently switched away
-    expect(getByText('Change Transaction PIN')).toBeTruthy();
+    expect(getByText('Change PIN')).toBeTruthy();
   });
 
   test('new PIN mismatch: client-side validation blocks submission before any API call', async () => {
@@ -133,12 +133,12 @@ describe('TransactionPinScreen', () => {
     });
 
     const { getByText, getByPlaceholderText } = render(<TransactionPinScreen />);
-    await waitFor(() => expect(getByText('Change Transaction PIN')).toBeTruthy());
+    await waitFor(() => expect(getByText('Change PIN')).toBeTruthy());
 
     fireEvent.changeText(getByPlaceholderText('Enter current PIN'), '1234');
     fireEvent.changeText(getByPlaceholderText('Enter new PIN'), '5678');
     fireEvent.changeText(getByPlaceholderText('Confirm new PIN'), '9999');
-    fireEvent.press(getByText('Change Transaction PIN'));
+    fireEvent.press(getByText('Change PIN'));
 
     await waitFor(() => expect(getByText('New PIN confirmation does not match.')).toBeTruthy());
     expect(ApiClient.post).not.toHaveBeenCalled();

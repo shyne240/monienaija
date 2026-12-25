@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  Image,
   RefreshControl,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -18,6 +21,7 @@ import { TabBar } from '../../components/TabBar';
 import { TransactionRow } from '../../components/TransactionRow';
 import { Button } from '../../components/Button';
 import { LoadingState } from '../../components/LoadingState';
+import { UnavailableIllustration } from '../../components/UnavailableIllustration';
 import { ApiClient } from '../../services/api-client';
 import {
   buildSupportContextForTransaction,
@@ -32,6 +36,13 @@ import {
   type TransactionHistoryPage,
 } from '../../services/transaction-history';
 import { RootStackParamList } from '../../navigation/types';
+
+// Decorative illustration cropped from approved Customer v8 N23.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const historyEmptyArt = require('../../../assets/history-empty-approved-v8.png');
+// Decorative artwork cropped from approved Customer v8 O23.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const historySearchArt = require('../../../assets/history-search-approved-v8.png');
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Transactions'>;
 
@@ -68,6 +79,7 @@ function utcDateDaysAgo(days: number): string {
  */
 export const TransactionsScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
+  const { width } = useWindowDimensions();
   const [transactions, setTransactions] = useState<TransferListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -75,6 +87,8 @@ export const TransactionsScreen: React.FC = () => {
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const [failedPage, setFailedPage] = useState<number | null>(null);
+  const loadingMoreRef = useRef(false);
 
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim());
@@ -97,6 +111,7 @@ export const TransactionsScreen: React.FC = () => {
     [debouncedSearch],
   );
   const hasActiveFilters = Boolean(debouncedSearch || from || to || status);
+  const searchPending = searchInput.trim() !== debouncedSearch;
   const statusLabel = STATUS_OPTIONS.find((option) => option.value === status)?.label ?? 'All';
   const dateLabel = from || to ? 'Date: Custom' : 'Date: All time';
 
@@ -104,7 +119,12 @@ export const TransactionsScreen: React.FC = () => {
     async (pageNum: number, reset = false) => {
       const currentRequest = ++requestId.current;
       if (reset) setIsLoading(true);
-      else setIsLoadingMore(true);
+      else {
+        // Synchronous guard: state alone cannot stop a double-tap fetching the same page twice.
+        if (loadingMoreRef.current) return;
+        loadingMoreRef.current = true;
+        setIsLoadingMore(true);
+      }
       setError('');
       try {
         const result = await ApiClient.get<TransactionHistoryPage>(
@@ -118,14 +138,22 @@ export const TransactionsScreen: React.FC = () => {
         );
         if (currentRequest !== requestId.current) return;
         const items = result.items || [];
-        setTransactions((previous) => (reset ? items : [...previous, ...items]));
+        setFailedPage(null);
+        setTransactions((previous) => {
+          if (reset) return items;
+          // De-duplicate by id so an overlapping page can never render a row twice.
+          const seen = new Set(previous.map((item) => item.id));
+          return [...previous, ...items.filter((item) => !seen.has(item.id))];
+        });
         setHasMore(result.pagination?.hasNextPage ?? items.length === 15);
         setPage(pageNum);
       } catch {
         if (currentRequest === requestId.current) {
           setError('Failed to load transactions.');
+          setFailedPage(pageNum);
         }
       } finally {
+        if (!reset) loadingMoreRef.current = false;
         if (currentRequest === requestId.current) {
           setIsLoading(false);
           setRefreshing(false);
@@ -138,10 +166,9 @@ export const TransactionsScreen: React.FC = () => {
 
   useEffect(() => {
     if (dateError) {
+      // An incomplete/invalid date must not wipe already-loaded rows or claim an empty
+      // history; pause fetching and keep the last good list under the date error.
       requestId.current += 1;
-      setTransactions([]);
-      setPage(1);
-      setHasMore(false);
       setIsLoading(false);
       setRefreshing(false);
       setIsLoadingMore(false);
@@ -164,6 +191,14 @@ export const TransactionsScreen: React.FC = () => {
   const handleLoadMore = () => {
     if (isLoadingMore || !hasMore || isLoading) return;
     void fetchTransactions(page + 1);
+  };
+
+  const retryFailed = () => {
+    if (failedPage !== null && failedPage > 1) {
+      void fetchTransactions(failedPage);
+    } else {
+      handleRefresh();
+    }
   };
 
   const clearFilters = () => {
@@ -191,6 +226,38 @@ export const TransactionsScreen: React.FC = () => {
     });
   };
 
+  // A failed first page must never be presented as an empty history. Keep the inline
+  // error for later-page failures so already loaded rows remain available.
+  if (error && transactions.length === 0 && !isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.unavailableContent} accessibilityRole="alert">
+          <UnavailableIllustration />
+          <Text style={styles.unavailableHeading}>We couldn’t load your activity</Text>
+          <Text style={styles.unavailableDescription}>
+            Your transaction history is temporarily unavailable.
+          </Text>
+          <View style={styles.unavailableNotice}>
+            <Text style={styles.unavailableNoticeTitle}>Your records may still be available</Text>
+            <Text style={styles.unavailableDescription}>Try again to retrieve your activity.</Text>
+          </View>
+          <View style={styles.unavailableActions}>
+            <Button label="Try again" loading={refreshing} onPress={handleRefresh} />
+            {hasActiveFilters ? (
+              <Button label="Clear filters" variant="outline" onPress={clearFilters} />
+            ) : null}
+            <Button
+              label="Get help"
+              variant="outline"
+              onPress={() => navigation.navigate('Support')}
+            />
+          </View>
+        </ScrollView>
+        <TabBar active="History" />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.controls}>
@@ -206,18 +273,37 @@ export const TransactionsScreen: React.FC = () => {
             testID="transaction-search"
             value={searchInput}
             onChangeText={setSearchInput}
-            placeholder="Search recipients, reference or amount"
+            placeholder={
+              width <= 340
+                ? 'Search name, reference, amount'
+                : 'Search recipients, reference or amount'
+            }
             placeholderTextColor={theme.colors.neutral.gray}
-            style={styles.search}
+            style={[styles.search, width <= 340 && styles.compactSearch]}
             autoCapitalize="none"
             autoCorrect={false}
+            returnKeyType="search"
           />
+          {searchInput ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              testID="history-search-clear"
+              onPress={() => setSearchInput('')}
+              hitSlop={8}
+              style={styles.searchClear}
+            >
+              <Feather name="x" size={18} color={theme.colors.neutral.gray} />
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <View style={styles.filterRow}>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityState={{ selected: datePanelOpen || Boolean(from || to) }}
+            accessibilityState={{
+              selected: datePanelOpen || Boolean(from || to),
+            }}
             testID="history-date-filter"
             onPress={() => {
               setDatePanelOpen((open) => !open);
@@ -251,7 +337,9 @@ export const TransactionsScreen: React.FC = () => {
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityState={{ selected: statusPanelOpen || Boolean(status) }}
+            accessibilityState={{
+              selected: statusPanelOpen || Boolean(status),
+            }}
             testID="history-status-filter"
             onPress={() => {
               setStatusPanelOpen((open) => !open);
@@ -287,6 +375,7 @@ export const TransactionsScreen: React.FC = () => {
               testID="history-clear-filters"
               onPress={clearFilters}
               hitSlop={8}
+              style={styles.clearButton}
             >
               <Text style={styles.clearText}>Clear</Text>
             </TouchableOpacity>
@@ -308,6 +397,8 @@ export const TransactionsScreen: React.FC = () => {
                   style={styles.dateInput}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  keyboardType="numbers-and-punctuation"
+                  returnKeyType="done"
                 />
               </View>
               <View style={styles.dateField}>
@@ -322,6 +413,8 @@ export const TransactionsScreen: React.FC = () => {
                   style={styles.dateInput}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  keyboardType="numbers-and-punctuation"
+                  returnKeyType="done"
                 />
               </View>
             </View>
@@ -383,18 +476,26 @@ export const TransactionsScreen: React.FC = () => {
           </View>
         ) : null}
 
-        {dateError ? <Text style={styles.filterError}>{dateError}</Text> : null}
+        {dateError ? (
+          <Text style={styles.filterError} accessibilityRole="alert">
+            {dateError}
+          </Text>
+        ) : null}
         {error ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{error}</Text>
-            <Button label="Retry" size="small" variant="outline" onPress={handleRefresh} />
+          <View style={styles.errorBanner} accessibilityRole="alert">
+            <Text style={styles.errorText}>
+              {failedPage !== null && failedPage > 1
+                ? 'More transactions could not be loaded. Your loaded history is unchanged.'
+                : error}
+            </Text>
+            <Button label="Retry" size="small" variant="outline" onPress={retryFailed} />
           </View>
         ) : null}
       </View>
 
       <FlatList
         data={transactions}
-        keyExtractor={(item) => item.id ?? item.transferId}
+        keyExtractor={(item, index) => item.id ?? item.transferId ?? `history-row-${index}`}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -406,6 +507,7 @@ export const TransactionsScreen: React.FC = () => {
           const row = mapTransactionToRow(item);
           return (
             <TransactionRow
+              compact
               amountMinor={row.amountMinor}
               createdAt={row.createdAt}
               currency={row.currency}
@@ -424,15 +526,31 @@ export const TransactionsScreen: React.FC = () => {
           );
         }}
         ListEmptyComponent={
-          isLoading ? (
+          isLoading || searchPending ? (
             <LoadingState message="Fetching transaction history…" />
-          ) : (
+          ) : error || dateError ? null : (
             <View style={styles.stateContainer}>
               {hasActiveFilters ? (
-                <View style={styles.emptyIllustration}>
-                  <Feather name="search" size={30} color={theme.colors.board.green} />
-                </View>
-              ) : null}
+                <Image
+                  source={historySearchArt}
+                  style={styles.historyEmptyArt}
+                  resizeMode="contain"
+                  accessible={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  testID="history-search-illustration"
+                />
+              ) : (
+                <Image
+                  source={historyEmptyArt}
+                  style={styles.historyEmptyArt}
+                  resizeMode="contain"
+                  accessible={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  testID="history-empty-illustration"
+                />
+              )}
               <Text style={styles.emptyTitle}>
                 {hasActiveFilters
                   ? 'No matching transactions'
@@ -455,7 +573,16 @@ export const TransactionsScreen: React.FC = () => {
           )
         }
         ListFooterComponent={
-          hasMore && transactions.length > 0 ? (
+          transactions.length > 0 && error && failedPage !== null && failedPage > 1 ? (
+            <Button
+              loading={isLoadingMore}
+              label="Retry loading more"
+              testID="history-retry-load-more"
+              style={styles.loadMoreBtn}
+              variant="outline"
+              onPress={retryFailed}
+            />
+          ) : hasMore && transactions.length > 0 ? (
             <Button
               loading={isLoadingMore}
               label="Load More Transactions"
@@ -473,6 +600,39 @@ export const TransactionsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  unavailableContent: {
+    flexGrow: 1,
+    padding: 20,
+    alignItems: 'center',
+    gap: 12,
+  },
+  unavailableHeading: {
+    fontSize: 21,
+    fontWeight: '700',
+    textAlign: 'center',
+    color: theme.colors.board.ink,
+  },
+  unavailableDescription: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+    color: theme.colors.neutral.slate,
+  },
+  unavailableNotice: {
+    alignSelf: 'stretch',
+    padding: 16,
+    marginTop: 8,
+    borderRadius: 14,
+    backgroundColor: theme.colors.board.mint,
+    gap: 4,
+  },
+  unavailableNoticeTitle: { fontWeight: '700', color: theme.colors.board.ink },
+  unavailableActions: {
+    alignSelf: 'stretch',
+    gap: 8,
+    marginTop: 'auto',
+    paddingTop: 24,
+  },
   container: {
     flex: 1,
     backgroundColor: theme.colors.neutral.white,
@@ -496,13 +656,21 @@ const styles = StyleSheet.create({
   searchIcon: {
     marginRight: theme.spacing.sm,
   },
+  searchClear: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   search: {
     flex: 1,
     backgroundColor: 'transparent',
     paddingVertical: theme.spacing.md,
     color: theme.colors.board.ink,
     fontSize: theme.typography.sizes.base,
+    minHeight: 44,
   },
+  compactSearch: { fontSize: 14 },
   filterRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -510,6 +678,7 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.md,
   },
   filterChip: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
@@ -534,6 +703,11 @@ const styles = StyleSheet.create({
   },
   chipChevron: {
     marginLeft: theme.spacing.xs,
+  },
+  clearButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: theme.spacing.sm,
   },
   clearText: {
     color: theme.colors.board.green,
@@ -563,6 +737,7 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.medium,
   },
   dateInput: {
+    minHeight: 44,
     borderWidth: 1,
     borderColor: theme.colors.surface.hairline,
     borderRadius: 8,
@@ -577,6 +752,8 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   statusChip: {
+    minHeight: 44,
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: theme.colors.board.mintLine,
     backgroundColor: theme.colors.board.mintChip,
@@ -627,7 +804,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: theme.spacing.sm,
   },
+  historyEmptyArt: { width: 168, height: 144 },
   stateContainer: {
+    paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.huge,
     alignItems: 'center',
     gap: theme.spacing.md,

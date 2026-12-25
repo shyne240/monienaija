@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist/
+coverage/
+__tests__/
+.env
+.env.*
+*.key
+*.keystore
+*.jks
+*.log
+google-services.json
+android/
+ios/
+/assets/icon.png
+/assets/adaptive-icon.png
+/assets/splash.png

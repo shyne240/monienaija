@@ -6,13 +6,16 @@ import { Image, StyleSheet } from 'react-native';
 const officialWordmark = require('../../assets/monienaija-official-wordmark.png');
 
 /** Official wordmark supplied for the customer mobile design. */
-export const BrandWordmark: React.FC = () => (
+export const BrandWordmark: React.FC<{ large?: boolean }> = ({ large = false }) => (
   <Image
     accessibilityLabel="MonieNaija"
     source={officialWordmark}
     resizeMode="contain"
-    style={styles.wordmark}
+    style={[styles.wordmark, large && styles.large]}
   />
 );
 
-const styles = StyleSheet.create({ wordmark: { width: 200, maxWidth: '100%', height: 42 } });
+const styles = StyleSheet.create({
+  wordmark: { width: 200, maxWidth: '100%', height: 42 },
+  large: { width: 265, height: 55 },
+});

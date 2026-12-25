@@ -13,6 +13,10 @@ jest.mock('../src/store/auth-store', () => ({
 
 const mockNavigate = jest.fn();
 
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
 }));
@@ -88,7 +92,7 @@ describe('LoginScreen', () => {
     mockLogin.mockRejectedValueOnce(new ApiError('Customer is not eligible', 409));
     const { getByText, getByPlaceholderText, getByTestId } = render(<LoginScreen />);
 
-    fireEvent.changeText(getByPlaceholderText('e.g. 08012345678'), '08031234567');
+    fireEvent.changeText(getByPlaceholderText('Phone or Customer ID'), '08031234567');
     fireEvent.changeText(getByPlaceholderText('••••••'), 'secret-password');
     fireEvent.press(getByTestId('login-submit'));
 
@@ -121,13 +125,13 @@ describe('LoginScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('CredentialRotation');
   });
 
-  test('offers the onboarding path and keeps onboarding separate from financial access', () => {
-    const { getByText } = render(<LoginScreen />);
-
-    expect(getByText('Start or resume onboarding')).toBeTruthy();
-    expect(getByText(/does not enable balances, transfers or cash operations/)).toBeTruthy();
-    fireEvent.press(getByText('Claim a staff-created account'));
-    expect(mockNavigate).toHaveBeenCalledWith('Registration');
+  test('keeps both recovery routes accessible without lengthy inline onboarding', () => {
+    const { getByText, queryByText } = render(<LoginScreen />);
+    fireEvent.press(getByText('Forgot passcode?'));
+    expect(mockNavigate).toHaveBeenCalledWith('CredentialRecovery', { purpose: 'LOGIN_PASSCODE' });
+    fireEvent.press(getByText('Recover transaction PIN'));
+    expect(mockNavigate).toHaveBeenCalledWith('CredentialRecovery', { purpose: 'TRANSACTION_PIN' });
+    expect(queryByText('Start or resume onboarding')).toBeNull();
   });
 
   // ARENA 20 — N39 (v8 p64): a backend-rejected session surfaces the honest
@@ -162,7 +166,7 @@ describe('LoginScreen', () => {
     mockLogin.mockRejectedValueOnce(new NetworkError('offline'));
     const { getByText, getByTestId, getByPlaceholderText, queryByText } = render(<LoginScreen />);
 
-    fireEvent.changeText(getByPlaceholderText('e.g. 08012345678'), '08031234567');
+    fireEvent.changeText(getByPlaceholderText('Phone or Customer ID'), '08031234567');
     fireEvent.changeText(getByPlaceholderText('••••••'), 'secret-password');
     fireEvent.press(getByTestId('login-submit'));
 
@@ -179,7 +183,8 @@ describe('LoginScreen', () => {
     await waitFor(() => expect(mockLogin).toHaveBeenCalledTimes(2));
     expect(mockLogin).toHaveBeenNthCalledWith(2, '08031234567', 'secret-password');
 
+    expect(getByText('Help is not available here while signed out.')).toBeTruthy();
     fireEvent.press(getByText('Get help'));
-    expect(mockNavigate).toHaveBeenCalledWith('Support');
+    expect(mockNavigate).not.toHaveBeenCalledWith('Support');
   });
 });

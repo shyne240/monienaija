@@ -1,7 +1,15 @@
 import { SecureStorage } from './secure-storage';
 import { DEFAULT_BASE_URL } from '../config';
+import { assertPhoneReadOnlyAllows } from './phone-read-only';
+
+export interface CustomerSessionRequest {
+  accessToken: string;
+  isCurrent: () => boolean;
+}
 
 export interface ApiClientOptions {
+  /** Explicit initiating customer bearer; never resolve a later login from secure storage. */
+  customerSession?: CustomerSessionRequest;
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   idempotencyKey?: string;
@@ -104,6 +112,11 @@ async function purgeExpiredCustomerSession(notifyListeners: boolean): Promise<vo
 }
 
 export async function request<T>(endpoint: string, options: ApiClientOptions = {}): Promise<T> {
+  // Phone read-only preview (EXPO_PUBLIC_PHONE_READ_ONLY=1): fail closed before
+  // any network activity. Reads and session establishment/teardown pass; every
+  // other mutation throws PhoneReadOnlyError here, at the single API choke
+  // point, so no screen or service can bypass it. Inert in normal builds.
+  assertPhoneReadOnlyAllows(options.method || 'GET', endpoint);
   if (!currentBaseUrl) {
     // No silent fallback: a build without EXPO_PUBLIC_API_BASE_URL must fail loudly instead of
     // sending credentials or money movements to an unintended host.
@@ -123,7 +136,12 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
   const registrationRequest = options.registrationBearer !== undefined;
   const token = registrationRequest
     ? options.registrationBearer
-    : await SecureStorage.getDurable('auth_session_token');
+    : options.customerSession
+      ? options.customerSession.accessToken
+      : await SecureStorage.getDurable('auth_session_token');
+  if (options.customerSession && !options.customerSession.isCurrent()) {
+    throw new NetworkError('Customer session changed before the request was sent.');
+  }
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -175,6 +193,7 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
         Boolean(token) &&
         !registrationRequest &&
         !options.preserveSessionOn401 &&
+        !options.customerSession &&
         !isStepUpOrLogin401(endpoint, normalizedMessage)
       ) {
         await purgeExpiredCustomerSession(true);

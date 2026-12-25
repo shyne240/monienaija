@@ -1,11 +1,14 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Platform, StyleSheet } from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ProfileScreen } from '../src/screens/authenticated/ProfileScreen';
 import { ApiClient, ApiError } from '../src/services/api-client';
+import { pushNotifications } from '../src/services/push-notifications';
 
 jest.mock('../src/services/api-client', () => ({
   ApiClient: {
     get: jest.fn(),
+    patch: jest.fn(),
   },
   ApiError: class extends Error {
     status: number;
@@ -16,11 +19,39 @@ jest.mock('../src/services/api-client', () => ({
   },
 }));
 
+jest.mock('../src/services/push-notifications', () => ({
+  pushNotifications: {
+    register: jest.fn(async () => ({ outcome: 'REGISTERED' })),
+    notifyConsentChanged: jest.fn(),
+  },
+}));
+
+jest.mock('expo-notifications', () => ({
+  getPermissionsAsync: jest.fn(async () => ({ status: 'undetermined' })),
+  requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+}));
+
+const mockNotifications = jest.requireMock('expo-notifications') as {
+  getPermissionsAsync: jest.Mock;
+};
+
+let mockSessionId = 'session-a';
+
 jest.mock('../src/store/auth-store', () => ({
-  useAuthStore: () => ({
-    customerId: 'cust-uuid-888',
-    logout: jest.fn(),
-  }),
+  useAuthStore: Object.assign(
+    () => ({
+      customerId: 'cust-uuid-888',
+      logout: jest.fn(),
+    }),
+    {
+      getState: () => ({
+        customerId: 'cust-uuid-888',
+        isAuthenticated: true,
+        isLoading: false,
+        session: { sessionId: mockSessionId, accessToken: mockSessionId },
+      }),
+    },
+  ),
 }));
 
 const mockNavigate = jest.fn();
@@ -39,6 +70,122 @@ jest.mock('@react-navigation/native', () => ({
 describe('Profile Screen Account Tests', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSessionId = 'session-a';
+    (Platform as { OS: string }).OS = 'ios';
+  });
+
+  test('does not apply a preference response from an earlier login of the same customer', async () => {
+    (Platform as { OS: string }).OS = 'android';
+    (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+      if (url === '/customers/me') return Promise.resolve({ id: 'cust-uuid-888' });
+      if (url.endsWith('/preferences')) return Promise.resolve({ notifications: { push: false } });
+      if (url.endsWith('/profile')) return Promise.resolve({ profile: {} });
+      return Promise.resolve({ products: [] });
+    });
+    let finish!: (value: unknown) => void;
+    (ApiClient.patch as jest.Mock).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const { getByTestId } = render(<ProfileScreen />);
+    await waitFor(() =>
+      expect(ApiClient.get).toHaveBeenCalledWith(
+        '/customers/cust-uuid-888/preferences',
+        expect.any(Object),
+      ),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent(getByTestId('profile-push-preference-switch'), 'valueChange', true);
+    expect(ApiClient.patch).toHaveBeenCalled();
+    mockSessionId = 'session-b';
+    await act(async () => {
+      finish({ notifications: { push: true } });
+      await Promise.resolve();
+    });
+    expect(pushNotifications.register).not.toHaveBeenCalled();
+    expect(pushNotifications.notifyConsentChanged).not.toHaveBeenCalled();
+  });
+
+  test('saves explicit push consent before registering the device', async () => {
+    (Platform as { OS: string }).OS = 'android';
+    const mockIdentity = {
+      id: 'cust-uuid-888',
+      reference: 'MN-08012345678',
+      type: 'INDIVIDUAL',
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString(),
+    };
+    (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+      if (url === '/customers/me') return Promise.resolve(mockIdentity);
+      if (url === '/customers/cust-uuid-888/preferences')
+        return Promise.resolve({ notifications: { push: false } });
+      if (url === '/customers/me/profile')
+        return Promise.resolve({ profile: { displayName: 'Femi Kuti' } });
+      if (url === '/customers/me/limits') return Promise.resolve({ products: [] });
+      return Promise.reject(new Error('unexpected url'));
+    });
+    (ApiClient.patch as jest.Mock).mockResolvedValue({ notifications: { push: true } });
+
+    const { getByTestId } = render(<ProfileScreen />);
+    const pushSwitch = await waitFor(() => getByTestId('profile-push-preference-switch'));
+    expect(mockNotifications.getPermissionsAsync).not.toHaveBeenCalled();
+    fireEvent(pushSwitch, 'valueChange', true);
+
+    await waitFor(() => {
+      expect(ApiClient.patch).toHaveBeenCalledWith(
+        '/customers/cust-uuid-888/preferences',
+        {
+          notifications: { push: true },
+        },
+        { customerSession: { accessToken: 'session-a', isCurrent: expect.any(Function) } },
+      );
+      expect(pushNotifications.register).toHaveBeenCalledWith('cust-uuid-888', {
+        requestPermission: true,
+        isCurrent: expect.any(Function),
+        customerSession: { accessToken: 'session-a', isCurrent: expect.any(Function) },
+      });
+      expect(pushNotifications.notifyConsentChanged).toHaveBeenCalledWith('cust-uuid-888', true);
+    });
+  });
+
+  test('does not register a device when consent is switched off', async () => {
+    (Platform as { OS: string }).OS = 'android';
+    const mockIdentity = {
+      id: 'cust-uuid-888',
+      reference: 'MN-08012345678',
+      type: 'INDIVIDUAL',
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString(),
+    };
+    (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+      if (url === '/customers/me') return Promise.resolve(mockIdentity);
+      if (url === '/customers/cust-uuid-888/preferences')
+        return Promise.resolve({ notifications: { push: true } });
+      if (url === '/customers/me/profile')
+        return Promise.resolve({ profile: { displayName: 'Femi Kuti' } });
+      if (url === '/customers/me/limits') return Promise.resolve({ products: [] });
+      return Promise.reject(new Error('unexpected url'));
+    });
+    (ApiClient.patch as jest.Mock).mockResolvedValue({ notifications: { push: false } });
+
+    const { getByTestId } = render(<ProfileScreen />);
+    const pushSwitch = await waitFor(() => getByTestId('profile-push-preference-switch'));
+    fireEvent(pushSwitch, 'valueChange', false);
+
+    await waitFor(() => {
+      expect(ApiClient.patch).toHaveBeenCalledWith(
+        '/customers/cust-uuid-888/preferences',
+        {
+          notifications: { push: false },
+        },
+        { customerSession: { accessToken: 'session-a', isCurrent: expect.any(Function) } },
+      );
+      expect(pushNotifications.notifyConsentChanged).toHaveBeenCalledWith('cust-uuid-888', false);
+    });
+    expect(pushNotifications.register).not.toHaveBeenCalled();
   });
 
   test('should load and display customer identity information correctly', async () => {
@@ -59,7 +206,7 @@ describe('Profile Screen Account Tests', () => {
       return Promise.reject(new Error('unexpected url'));
     });
 
-    const { getByText, queryByText } = render(<ProfileScreen />);
+    const { getByText, queryByText, getByTestId, getByLabelText } = render(<ProfileScreen />);
 
     await waitFor(() => {
       expect(ApiClient.get).toHaveBeenCalledWith('/customers/me');
@@ -67,6 +214,12 @@ describe('Profile Screen Account Tests', () => {
       expect(getByText('Femi Kuti')).toBeTruthy();
       expect(getByText('Personal account')).toBeTruthy();
     });
+    expect(getByLabelText('MonieNaija')).toBeTruthy();
+    expect(getByText('FK')).toBeTruthy();
+    expect(getByTestId('profile-menu-verification').props.accessibilityRole).toBe('button');
+    expect(
+      StyleSheet.flatten(getByTestId('profile-content').props.contentContainerStyle).flexGrow,
+    ).toBe(1);
     // ARENA 20 correction: raw customer IDs and audit references never reach customer screens.
     expect(queryByText('Ref: MN-08012345678')).toBeNull();
     expect(queryByText('cust-uuid-888')).toBeNull();
@@ -78,11 +231,16 @@ describe('Profile Screen Account Tests', () => {
       new ApiError('Failed to establish contact connection', 500),
     );
 
-    const { getByText } = render(<ProfileScreen />);
+    const { getByText, queryByText, getAllByText } = render(<ProfileScreen />);
 
     await waitFor(() => {
       expect(getByText('Failed to load profile details.')).toBeTruthy();
     });
+    // Account type/status/verification plus registered-on date (Lane D: no 'N/A').
+    expect(getAllByText('Unavailable')).toHaveLength(4);
+    expect(queryByText('Personal account')).toBeNull();
+    expect(queryByText('Tier 0 · Unverified')).toBeNull();
+    expect(queryByText('Not started')).toBeNull();
   });
 
   // V1-CUSTOMER-08

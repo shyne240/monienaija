@@ -399,6 +399,8 @@ describe('HomeScreen customer-owned wallet activation', () => {
     expect(mockNavigate).toHaveBeenCalledWith('SendMoney');
     fireEvent.press(screen.getByText('To Banks'));
     expect(mockNavigate).toHaveBeenCalledWith('BankTransfer');
+    fireEvent.press(screen.getByLabelText('Open saved recipients'));
+    expect(mockNavigate).toHaveBeenCalledWith('SavedBeneficiaries');
     // Approved footer: Home / Transfer / History / Profile (History also exists as a tile).
     expect(screen.getByText('Home')).toBeTruthy();
     expect(screen.getAllByText('Transfer').length).toBeGreaterThanOrEqual(1);

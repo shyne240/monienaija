@@ -29,6 +29,12 @@ async function newRequestId(): Promise<string> {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+function formatDateTime(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toLocaleString('en-NG');
+}
+
 function providerLabel(provider: CustomerKycAvailability['provider']): string {
   if (provider === 'PREMBLY') return 'Prembly';
   if (provider === 'DOJAH') return 'Dojah';
@@ -343,6 +349,12 @@ export const CustomerKycVerificationPanel: React.FC<Props> = ({
               label={kind === 'BVN' ? 'Selected: BVN' : 'Use BVN'}
               variant={kind === 'BVN' ? 'primary' : 'outline'}
               size="small"
+              style={styles.kindButton}
+              accessibilityRole="radio"
+              accessibilityState={{
+                selected: kind === 'BVN',
+                disabled: busy || uncertainRetryAvailable,
+              }}
               disabled={busy || uncertainRetryAvailable}
               onPress={() => selectKind('BVN')}
             />
@@ -350,6 +362,12 @@ export const CustomerKycVerificationPanel: React.FC<Props> = ({
               label={kind === 'NIN' ? 'Selected: NIN' : 'Use NIN'}
               variant={kind === 'NIN' ? 'primary' : 'outline'}
               size="small"
+              style={styles.kindButton}
+              accessibilityRole="radio"
+              accessibilityState={{
+                selected: kind === 'NIN',
+                disabled: busy || uncertainRetryAvailable,
+              }}
               disabled={busy || uncertainRetryAvailable}
               onPress={() => selectKind('NIN')}
             />
@@ -358,12 +376,16 @@ export const CustomerKycVerificationPanel: React.FC<Props> = ({
             <Text style={styles.note}>
               Latest {kind} check: {statusLabel(locked.latest.status)}.
               {locked.latest.completedAt
-                ? ` Completed ${new Date(locked.latest.completedAt).toLocaleString('en-NG')}.`
+                ? formatDateTime(locked.latest.completedAt)
+                  ? ` Completed ${formatDateTime(locked.latest.completedAt)}.`
+                  : ' Completion date unavailable.'
                 : ''}
             </Text>
           ) : null}
           {locked.reason && !uncertainRetryAvailable ? (
-            <Text style={styles.alert}>{locked.reason}</Text>
+            <Text style={styles.alert} accessibilityRole="alert">
+              {locked.reason}
+            </Text>
           ) : null}
           {locked.reason && uncertainRetryAvailable ? (
             <Text style={styles.note}>
@@ -431,12 +453,14 @@ export const CustomerKycVerificationPanel: React.FC<Props> = ({
               ) : (
                 <>
                   <Text style={styles.note}>
-                    Consent is active until {new Date(consent.expiresAt).toLocaleString('en-NG')}.
+                    {formatDateTime(consent.expiresAt)
+                      ? `Consent is active until ${formatDateTime(consent.expiresAt)}.`
+                      : 'Consent is active; its expiry date is unavailable.'}
                   </Text>
                   <Input
                     label={`${kind} number`}
                     value={identifier}
-                    onChangeText={setIdentifier}
+                    onChangeText={(value) => setIdentifier(value.replace(/\D/g, '').slice(0, 11))}
                     keyboardType="number-pad"
                     maxLength={11}
                     secureTextEntry
@@ -470,8 +494,13 @@ export const CustomerKycVerificationPanel: React.FC<Props> = ({
               )}
             </>
           ) : availability?.status === 'CONFIGURATION_INCOMPLETE' ? (
-            <Text style={styles.alert}>
+            <Text style={styles.alert} accessibilityRole="alert">
               Verification is not available under the current approved configuration.
+            </Text>
+          ) : availability ? (
+            <Text style={styles.alert} accessibilityRole="alert">
+              Verification is not available right now. No identity number will be collected or sent;
+              refresh the status or contact support.
             </Text>
           ) : null}
         </>
@@ -534,6 +563,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: theme.spacing.sm,
     marginVertical: theme.spacing.sm,
+  },
+  kindButton: {
+    minHeight: 44,
+    minWidth: 44,
   },
   notice: {
     backgroundColor: theme.colors.surface.cream,

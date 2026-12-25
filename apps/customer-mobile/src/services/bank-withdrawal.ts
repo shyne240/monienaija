@@ -29,6 +29,8 @@ export interface BankBeneficiary {
   receivingNumber: string | null;
   isVerified: boolean;
   isActive: boolean;
+  /** Saving preference only; false = transfer binding, not a saved recipient. */
+  saved?: boolean;
   status: string;
   beneficiaryType: string;
 }
@@ -60,8 +62,7 @@ export const BankWithdrawalApi = {
     );
     const items = Array.isArray(page?.items) ? page.items : [];
     return items.filter(
-      (item) =>
-        item.beneficiaryType === 'BANK_ACCOUNT' && item.isVerified && item.isActive,
+      (item) => item.beneficiaryType === 'BANK_ACCOUNT' && item.isVerified && item.isActive,
     );
   },
 

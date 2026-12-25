@@ -10,7 +10,9 @@ jest.mock('../src/services/api-client', () => ({
   ApiClient: { get: jest.fn(), post: jest.fn() },
 }));
 
-jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn().mockResolvedValue(true) }));
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn().mockResolvedValue(true),
+}));
 
 jest.mock('../src/store/auth-store', () => ({
   useAuthStore: () => ({ customerId: 'customer-1' }),
@@ -25,7 +27,12 @@ const dashboard = (overrides: Record<string, unknown> = {}) => ({
   profile: null,
   balance: {
     wallets: [{ id: 'w1', currency: 'NGN', status: 'ACTIVE', balanceMinor: '1000' }],
-    primary: { id: 'w1', currency: 'NGN', status: 'ACTIVE', balanceMinor: '1000' },
+    primary: {
+      id: 'w1',
+      currency: 'NGN',
+      status: 'ACTIVE',
+      balanceMinor: '1000',
+    },
   },
   receivingIdentity: '08031234567',
   recentTransactions: { items: [] },
@@ -82,13 +89,16 @@ describe('AddMoneyScreen — receiving number with Copy and Share', () => {
 
   test('explains a customer record with no wallet instead of offering to fund nothing', async () => {
     route({
-      dashboard: dashboard({ balance: { wallets: [], primary: null }, receivingIdentity: null }),
+      dashboard: dashboard({
+        balance: { wallets: [], primary: null },
+        receivingIdentity: null,
+      }),
     });
     const { getByText, queryByText } = render(<AddMoneyScreen />);
 
     await waitFor(() => expect(getByText('No wallet to fund yet')).toBeTruthy());
     expect(queryByText('Receiving number')).toBeNull();
-    expect(getByText(/Fund your wallet/)).toBeTruthy();
+    expect(getByText(/Your receiving number/)).toBeTruthy();
   });
 
   test('surfaces a plain error when the receiving number cannot be loaded', async () => {

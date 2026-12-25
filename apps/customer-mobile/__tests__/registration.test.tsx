@@ -51,6 +51,12 @@ test('allows phone entry when simulation is unavailable', async () => {
   post.mockResolvedValue({ available: false });
   const v = render(<RegistrationScreen />);
   expect(await v.findByPlaceholderText('e.g. 08012345678')).toBeTruthy();
+  expect(v.getByLabelText('Registration progress').props.accessibilityValue).toEqual({
+    min: 1,
+    max: 5,
+    now: 1,
+    text: 'Phone, step 1 of 5',
+  });
   fireEvent.press(v.getByText('Back to Sign In'));
   expect(mockNavigate).toHaveBeenCalledWith('Login');
 });
@@ -73,8 +79,14 @@ test.each(['BVN', 'NIN'])(
     fireEvent.changeText(await v.findByPlaceholderText('e.g. 08012345678'), '08012345678');
     fireEvent.press(v.getByText('Send Verification Code'));
     await waitFor(() => expect(v.getByText('Step 2 of 5: Phone verification')).toBeTruthy());
+    expect(v.getByText('Enter the 6-digit code')).toBeTruthy();
+    expect(
+      v.getByTestId('phone-verification-illustration', { includeHiddenElements: true }),
+    ).toBeTruthy();
     fireEvent.changeText(v.getByPlaceholderText('123456'), '123456');
-    fireEvent.press(v.getByText('Verify Code'));
+    expect(v.getByTestId('otp-digit-0', { includeHiddenElements: true }).props.children).toBe('1');
+    expect(v.getByTestId('otp-digit-5', { includeHiddenElements: true }).props.children).toBe('6');
+    fireEvent.press(v.getByText('Verify phone'));
     await waitFor(() => expect(v.getByText('Step 3 of 5: Details')).toBeTruthy());
     fireEvent.changeText(v.getByTestId('first-name'), 'Synthetic');
     fireEvent.changeText(v.getByTestId('last-name'), 'Person');
@@ -248,7 +260,7 @@ test.each(['BVN', 'NIN'])(
     fireEvent.changeText(await v.findByPlaceholderText('e.g. 08012345678'), '08012345678');
     fireEvent.press(v.getByText('Send Verification Code'));
     fireEvent.changeText(await v.findByPlaceholderText('123456'), '123456');
-    fireEvent.press(v.getByText('Verify Code'));
+    fireEvent.press(v.getByText('Verify phone'));
     expect(
       await v.findByText('Existing account found. Enter a previously verified identifier.'),
     ).toBeTruthy();
@@ -264,7 +276,7 @@ test.each(['BVN', 'NIN'])(
     fireEvent.changeText(v.getByTestId('test-passcode-confirm'), '112233');
     fireEvent.changeText(v.getByTestId('test-pin'), '4488');
     fireEvent.changeText(v.getByTestId('test-pin-confirm'), '4488');
-    fireEvent.press(v.getByText('Save credentials'));
+    fireEvent.press(v.getByText('Save and continue'));
     fireEvent.press(await v.findByText('Continue to onboarding sign in'));
     fireEvent.changeText(await v.findByTestId('onboarding-passcode'), '112233');
     fireEvent.press(v.getByText('Sign in to onboarding'));
@@ -315,7 +327,7 @@ test('shows the saved, access-pending progress state after claiming without fina
   fireEvent.changeText(v.getByTestId('test-passcode-confirm'), '112233');
   fireEvent.changeText(v.getByTestId('test-pin'), '4488');
   fireEvent.changeText(v.getByTestId('test-pin-confirm'), '4488');
-  fireEvent.press(v.getByText('Save credentials'));
+  fireEvent.press(v.getByText('Save and continue'));
 
   expect(await v.findByTestId('registration-progress-saved')).toBeTruthy();
   // v8 p34 copy, verbatim.
@@ -654,14 +666,14 @@ test('shows approved post-claim status and signs into customer-api when claiming
   fireEvent.changeText(await v.findByPlaceholderText('e.g. 08012345678'), '08012345678');
   fireEvent.press(v.getByText('Send Verification Code'));
   fireEvent.changeText(await v.findByPlaceholderText('123456'), '123456');
-  fireEvent.press(v.getByText('Verify Code'));
+  fireEvent.press(v.getByText('Verify phone'));
   fireEvent.changeText(await v.findByTestId('claim-identifier'), '12345678901');
   fireEvent.press(v.getByText('Match verified identifier'));
   fireEvent.changeText(await v.findByTestId('test-passcode'), '112233');
   fireEvent.changeText(v.getByTestId('test-passcode-confirm'), '112233');
   fireEvent.changeText(v.getByTestId('test-pin'), '4488');
   fireEvent.changeText(v.getByTestId('test-pin-confirm'), '4488');
-  fireEvent.press(v.getByText('Save credentials'));
+  fireEvent.press(v.getByText('Save and continue'));
   expect(
     await v.findByText(
       'Credentials saved. Your account is approved — sign in to set up your NGN wallet.',

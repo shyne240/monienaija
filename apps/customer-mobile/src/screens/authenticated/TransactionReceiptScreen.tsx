@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   SafeAreaView,
   ScrollView,
@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { RouteProp, useRoute } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -28,11 +28,12 @@ import {
   transactionTypeLabel,
 } from '../../services/presentation';
 import { RootStackParamList } from '../../navigation/types';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 type ScreenRoute = RouteProp<RootStackParamList, 'TransactionReceipt'>;
+type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'TransactionReceipt'>;
 
 const SCALLOP_DOTS = Array.from({ length: 16 }, (_, index) => index);
-const SCALLOP_SIDE_DOTS = Array.from({ length: 8 }, (_, index) => index);
 
 /**
  * ARENA 20 — Board 02 receipt: official wordmark, scalloped ticket edge, recipient hero with the
@@ -42,6 +43,7 @@ const SCALLOP_SIDE_DOTS = Array.from({ length: 8 }, (_, index) => index);
  */
 export const TransactionReceiptScreen: React.FC = () => {
   const route = useRoute<ScreenRoute>();
+  const navigation = useNavigation<NavigationProp>();
   const { transactionId, preview } = route.params;
   const [detail, setDetail] = useState<TransactionDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -50,16 +52,19 @@ export const TransactionReceiptScreen: React.FC = () => {
   const [isDownloading, setIsDownloading] = useState(false);
   const [shareError, setShareError] = useState('');
   const [downloadError, setDownloadError] = useState('');
+  const [copyError, setCopyError] = useState('');
+  const detailRef = useRef<TransactionDetail | null>(null);
 
   const load = useCallback(async () => {
     setError('');
     setShareError('');
     setDownloadError('');
-    setIsLoading(true);
+    if (!detailRef.current) setIsLoading(true);
     try {
-      setDetail(await CustomerAccountApi.transaction(transactionId));
+      const next = await CustomerAccountApi.transaction(transactionId);
+      detailRef.current = next;
+      setDetail(next);
     } catch (caught) {
-      setDetail(null);
       setError(
         caught instanceof Error && caught.message
           ? caught.message
@@ -70,9 +75,11 @@ export const TransactionReceiptScreen: React.FC = () => {
     }
   }, [transactionId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const reference = detail?.paymentReference ?? detail?.reference ?? preview?.reference ?? null;
   const amountMinor = detail?.amountMinor ?? preview?.amountMinor ?? null;
@@ -102,7 +109,7 @@ export const TransactionReceiptScreen: React.FC = () => {
     maskedNumber,
     `Amount: ${amount}`,
     `Date: ${formatDateTime(createdAt)}`,
-    `Status: ${statusLabel(status)}`,
+    status ? `Status: ${statusLabel(status)}` : null,
     reference ? `Reference: ${reference}` : null,
   ]
     .filter(Boolean)
@@ -112,9 +119,12 @@ export const TransactionReceiptScreen: React.FC = () => {
     if (!detail) return;
     try {
       await Clipboard.setStringAsync(receiptText);
+      setCopyError('');
       setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      setCopyError('Copy did not work on this device.');
     }
   }, [detail, receiptText]);
 
@@ -162,6 +172,23 @@ export const TransactionReceiptScreen: React.FC = () => {
     return <LoadingState message="Loading receipt…" />;
   }
 
+  if (error && !detail && !preview) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.errorCard} accessibilityRole="alert">
+            <Text style={styles.errorTitle}>Receipt unavailable</Text>
+            <Text style={styles.errorBody}>
+              {error} The transaction history still shows the recorded status.
+            </Text>
+            <Button label="Try again" variant="outline" icon="refresh-cw" onPress={load} />
+            <Button label="Back" variant="outline" onPress={() => navigation.goBack()} />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -188,7 +215,7 @@ export const TransactionReceiptScreen: React.FC = () => {
                 )}
                 {maskedNumber ? <Text style={styles.maskedNumber}>{maskedNumber}</Text> : null}
               </View>
-              <StatusBadge status={statusTone(status)} />
+              {status ? <StatusBadge status={statusTone(status)} /> : null}
             </View>
 
             <View style={styles.rule} />
@@ -225,22 +252,12 @@ export const TransactionReceiptScreen: React.FC = () => {
           {/* Scalloped ticket edge: page-coloured dots straddle the mint outline. */}
           <View pointerEvents="none" style={[styles.edge, styles.edgeTop]}>
             {SCALLOP_DOTS.map((index) => (
-              <View key={`t${index}`} style={styles.scallopDot} />
+              <View key={`t${index}`} style={[styles.scallopDot, styles.scallopTop]} />
             ))}
           </View>
           <View pointerEvents="none" style={[styles.edge, styles.edgeBottom]}>
             {SCALLOP_DOTS.map((index) => (
-              <View key={`b${index}`} style={styles.scallopDot} />
-            ))}
-          </View>
-          <View pointerEvents="none" style={[styles.edge, styles.edgeLeft]}>
-            {SCALLOP_SIDE_DOTS.map((index) => (
-              <View key={`l${index}`} style={styles.scallopDot} />
-            ))}
-          </View>
-          <View pointerEvents="none" style={[styles.edge, styles.edgeRight]}>
-            {SCALLOP_SIDE_DOTS.map((index) => (
-              <View key={`r${index}`} style={styles.scallopDot} />
+              <View key={`b${index}`} style={[styles.scallopDot, styles.scallopBottom]} />
             ))}
           </View>
         </View>
@@ -254,8 +271,26 @@ export const TransactionReceiptScreen: React.FC = () => {
             <Button label="Try again" variant="outline" icon="refresh-cw" onPress={load} />
           </View>
         ) : null}
-        {shareError ? <Text style={styles.inlineError}>{shareError}</Text> : null}
-        {downloadError ? <Text style={styles.inlineError}>{downloadError}</Text> : null}
+        {shareError ? (
+          <Text style={styles.inlineError} accessibilityRole="alert">
+            {shareError}
+          </Text>
+        ) : null}
+        {downloadError ? (
+          <Text style={styles.inlineError} accessibilityRole="alert">
+            {downloadError}
+          </Text>
+        ) : null}
+        {copyError ? (
+          <Text style={styles.inlineError} accessibilityRole="alert">
+            {copyError}
+          </Text>
+        ) : null}
+        {copied && !copyError ? (
+          <Text style={styles.copyDone} accessibilityLiveRegion="polite">
+            Receipt copied.
+          </Text>
+        ) : null}
 
         <View style={styles.actions}>
           <Button
@@ -312,27 +347,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  edgeTop: { top: -8, left: -8, right: -8 },
-  edgeBottom: { bottom: -8, left: -8, right: -8 },
-  edgeLeft: {
-    left: -8,
-    top: 14,
-    bottom: 14,
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-  },
-  edgeRight: {
-    right: -8,
-    top: 14,
-    bottom: 14,
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-  },
+  edgeTop: { top: -8, left: 12, right: 12 },
+  edgeBottom: { bottom: -8, left: 12, right: 12 },
   scallopDot: {
     width: 16,
     height: 16,
     borderRadius: 8,
     backgroundColor: theme.colors.neutral.white,
+    borderWidth: 1,
+    borderColor: theme.colors.board.mintLine,
+  },
+  scallopTop: {
+    borderTopColor: 'transparent',
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+  },
+  scallopBottom: {
+    borderBottomColor: 'transparent',
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
   },
   brandRow: { alignItems: 'flex-start' },
   rule: {
@@ -379,29 +412,36 @@ const styles = StyleSheet.create({
   },
   rowLabel: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.sm },
   rowValue: {
+    flexShrink: 1,
+    textAlign: 'right',
     color: theme.colors.board.ink,
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.medium,
   },
   rowValueStrong: {
+    flexShrink: 1,
+    textAlign: 'right',
     color: theme.colors.board.ink,
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.bold,
   },
   referenceValueRow: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
   },
   referenceValue: {
+    flexShrink: 1,
+    textAlign: 'right',
     color: theme.colors.board.ink,
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.medium,
   },
   copyButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.board.mintSoft,
@@ -419,6 +459,11 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
   },
   errorBody: { color: theme.colors.neutral.charcoal, fontSize: theme.typography.sizes.sm },
+  copyDone: {
+    color: theme.colors.board.greenDeep,
+    textAlign: 'center',
+    fontSize: theme.typography.sizes.sm,
+  },
   inlineError: {
     color: theme.colors.feedback.error,
     textAlign: 'center',

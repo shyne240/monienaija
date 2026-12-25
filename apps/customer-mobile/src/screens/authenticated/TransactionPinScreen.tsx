@@ -120,11 +120,14 @@ export const TransactionPinScreen: React.FC = () => {
 
     setIsLoading(true);
     try {
-      await ApiClient.post('/customers/me/transaction-pin', { pin: newPin.trim() });
+      await ApiClient.post('/customers/me/transaction-pin', {
+        pin: newPin.trim(),
+      });
       setSuccess('Transaction PIN created successfully.');
       clearPinFields();
       await loadStatus();
     } catch (err) {
+      clearPinFields();
       setError(
         err instanceof ApiError
           ? err.message || 'Could not create Transaction PIN.'
@@ -162,7 +165,7 @@ export const TransactionPinScreen: React.FC = () => {
         currentPin: currentPin.trim(),
         newPin: newPin.trim(),
       });
-      setSuccess('Transaction PIN changed successfully.');
+      setSuccess('Your PIN is updated');
       clearPinFields();
       await loadStatus();
     } catch (err) {
@@ -174,10 +177,13 @@ export const TransactionPinScreen: React.FC = () => {
         await loadStatus();
         return;
       }
+      clearPinFields();
       setError(
-        err instanceof ApiError
-          ? err.message || 'Could not change Transaction PIN.'
-          : 'Could not change Transaction PIN.',
+        err instanceof ApiError && err.status === 401
+          ? "Your current PIN wasn't accepted. Check it before trying again."
+          : err instanceof ApiError
+            ? err.message || 'Could not change Transaction PIN.'
+            : 'Could not change Transaction PIN.',
       );
     } finally {
       setIsLoading(false);
@@ -198,7 +204,9 @@ export const TransactionPinScreen: React.FC = () => {
           <View style={styles.lockTile}>
             <Feather name="lock" size={26} color={theme.colors.board.orange} />
           </View>
-          <Text style={styles.title}>Transaction PIN</Text>
+          <Text style={styles.title}>
+            {status === 'NOT_SET' ? 'Create transaction PIN' : 'Change transaction PIN'}
+          </Text>
           <Text style={styles.subtitle}>
             Your Transaction PIN authorizes every Wallet-to-Wallet transfer you send. Keep it secret
             — MonieNaija staff will never ask you for it.
@@ -206,13 +214,13 @@ export const TransactionPinScreen: React.FC = () => {
         </View>
 
         {!!error && (
-          <View style={styles.errorBanner}>
+          <View style={styles.errorBanner} accessibilityRole="alert" testID="pin-error">
             <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
 
-        {!!success && (
-          <View style={styles.successBanner}>
+        {!!success && success !== 'Your PIN is updated' && (
+          <View style={styles.successBanner} accessibilityRole="alert" testID="pin-success">
             <Text style={styles.successText}>{success}</Text>
           </View>
         )}
@@ -265,6 +273,7 @@ export const TransactionPinScreen: React.FC = () => {
               keyboardType="number-pad"
               maxLength={4}
               label="New Transaction PIN"
+              testID="pin-new-input"
               placeholder="Enter new PIN"
               value={newPin}
               onChangeText={(text) => {
@@ -279,6 +288,7 @@ export const TransactionPinScreen: React.FC = () => {
               keyboardType="number-pad"
               maxLength={4}
               label="Confirm Transaction PIN"
+              testID="pin-confirm-input"
               placeholder="Confirm new PIN"
               value={confirmPin}
               onChangeText={(text) => {
@@ -290,13 +300,31 @@ export const TransactionPinScreen: React.FC = () => {
               loading={isLoading}
               disabled={isLoading}
               label="Create Transaction PIN"
+              testID="pin-submit-button"
               style={styles.button}
               onPress={handleCreate}
             />
           </View>
         )}
 
-        {status === 'ACTIVE' && (
+        {status === 'ACTIVE' && success === 'Your PIN is updated' && (
+          <View style={styles.form} testID="pin-updated">
+            <Text style={styles.title}>Your PIN is updated</Text>
+            <Text style={styles.subtitle}>Use your new transaction PIN for future payments.</Text>
+            <View style={styles.successBanner} accessibilityRole="alert">
+              <Text style={styles.successText}>
+                Change completed — your previous PIN can no longer authorise a transaction.
+              </Text>
+            </View>
+            <Button
+              label="Back to Profile"
+              style={styles.button}
+              onPress={() => navigation.navigate('Profile')}
+            />
+          </View>
+        )}
+
+        {status === 'ACTIVE' && success !== 'Your PIN is updated' && (
           <View style={styles.form}>
             <Text style={styles.activeNote}>
               {pinVersion
@@ -310,7 +338,8 @@ export const TransactionPinScreen: React.FC = () => {
               autoCorrect={false}
               keyboardType="number-pad"
               maxLength={12}
-              label="Current Transaction PIN"
+              label="Current PIN"
+              testID="pin-current-input"
               placeholder="Enter current PIN"
               value={currentPin}
               onChangeText={(text) => {
@@ -324,7 +353,8 @@ export const TransactionPinScreen: React.FC = () => {
               autoCorrect={false}
               keyboardType="number-pad"
               maxLength={4}
-              label="New Transaction PIN"
+              label="New transaction PIN"
+              testID="pin-new-input"
               placeholder="Enter new PIN"
               value={newPin}
               onChangeText={(text) => {
@@ -338,7 +368,8 @@ export const TransactionPinScreen: React.FC = () => {
               autoCorrect={false}
               keyboardType="number-pad"
               maxLength={4}
-              label="Confirm New Transaction PIN"
+              label="Confirm new PIN"
+              testID="pin-confirm-input"
               placeholder="Confirm new PIN"
               value={confirmPin}
               onChangeText={(text) => {
@@ -349,7 +380,8 @@ export const TransactionPinScreen: React.FC = () => {
             <Button
               loading={isLoading}
               disabled={isLoading}
-              label="Change Transaction PIN"
+              label="Change PIN"
+              testID="pin-submit-button"
               style={styles.button}
               onPress={handleChange}
             />

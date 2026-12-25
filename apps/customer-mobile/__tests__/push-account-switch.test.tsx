@@ -31,6 +31,7 @@ jest.mock('../src/services/push-notifications', () => ({
     register: jest.fn(async () => ({ outcome: 'REGISTERED' })),
     beforeCustomerSignOut: jest.fn(async () => ({ revoked: true, pending: false })),
     startTokenRefreshListener: jest.fn(async () => () => undefined),
+    subscribeToConsentChanges: jest.fn(() => () => undefined),
     redeemPendingRevocation: jest.fn(async () => ({ outcome: 'NONE' })),
     currentRegistrationLink: jest.fn(async () => 'LINK-FOR-CURRENT-LOGIN'),
   },
@@ -53,17 +54,19 @@ const CUSTOMER_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const register = pushNotifications.register as unknown as jest.Mock;
 
 function signIn(customerId: string) {
-  useAuthStore.setState({
-    isAuthenticated: true,
-    isLoading: false,
-    customerId,
-    session: {
-      accessToken: `token-${customerId.slice(0, 1)}`,
-      sessionId: `session-${customerId.slice(0, 1)}`,
-      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+  act(() => {
+    useAuthStore.setState({
+      isAuthenticated: true,
+      isLoading: false,
       customerId,
-      audience: 'customer-api',
-    },
+      session: {
+        accessToken: `token-${customerId.slice(0, 1)}`,
+        sessionId: `session-${customerId.slice(0, 1)}`,
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        customerId,
+        audience: 'customer-api',
+      },
+    });
   });
 }
 
@@ -79,18 +82,48 @@ describe('ARENA 22 — stale notification after an account switch', () => {
     signIn(CUSTOMER_A);
     view.rerender(undefined);
     await waitFor(() =>
-      expect(register).toHaveBeenCalledWith(CUSTOMER_A, { requestPermission: true }),
+      expect(register).toHaveBeenCalledWith(CUSTOMER_A, {
+        requestPermission: false,
+        isCurrent: expect.any(Function),
+        customerSession: { accessToken: 'token-a', isCurrent: expect.any(Function) },
+      }),
     );
 
     // Account switch on the same handset.
     signIn(CUSTOMER_B);
     view.rerender(undefined);
     await waitFor(() =>
-      expect(register).toHaveBeenCalledWith(CUSTOMER_B, { requestPermission: true }),
+      expect(register).toHaveBeenCalledWith(CUSTOMER_B, {
+        requestPermission: false,
+        isCurrent: expect.any(Function),
+        customerSession: { accessToken: 'token-b', isCurrent: expect.any(Function) },
+      }),
     );
 
     // Both registrations happened, in order, each with the customer that was signed in at the time.
     expect(register.mock.calls.map((call) => call[0])).toEqual([CUSTOMER_A, CUSTOMER_B]);
+  });
+
+  it('removes a listener that finishes starting after logout', async () => {
+    let finish!: (stop: () => void) => void;
+    const stop = jest.fn();
+    const start = pushNotifications.startTokenRefreshListener as jest.Mock;
+    start.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    signIn(CUSTOMER_A);
+    const view = renderHook(() => usePushNotifications());
+    await waitFor(() => expect(start).toHaveBeenCalled());
+    act(() => useAuthStore.setState({ isAuthenticated: false, customerId: null }));
+    view.rerender(undefined);
+    await act(async () => {
+      finish(stop);
+      await Promise.resolve();
+    });
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 
   it('does not register at all while signed out', async () => {

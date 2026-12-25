@@ -4,7 +4,7 @@ import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 
-import { ApiClient } from './api-client';
+import { ApiClient, type CustomerSessionRequest } from './api-client';
 import { clearDisplayedNotifications, PUSH_REGISTRATION_LINK_KEY } from './push-identity';
 import { SecureStorage } from './secure-storage';
 
@@ -40,6 +40,9 @@ export type PushSetupOutcome =
   | 'NOT_SUPPORTED_ON_PLATFORM'
   | 'TOKEN_UNAVAILABLE'
   | 'NOT_AUTHENTICATED'
+  | 'DISABLED_BY_BUILD'
+  | 'CONSENT_REQUIRED'
+  | 'CONSENT_UNAVAILABLE'
   | 'BACKEND_REJECTED'
   | 'NETWORK_FAILED'
   /**
@@ -101,6 +104,10 @@ export type PushRevocationReason = 'USER_LOGOUT' | 'ACCOUNT_SWITCH' | 'SESSION_E
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function isPushDisabledByBuild(): boolean {
+  return process.env.EXPO_PUBLIC_PUSH_DISABLED === '1';
+}
+
 /**
  * Injectable seams. Production wiring uses expo-notifications / expo-device; tests inject fakes so
  * no native module is loaded in the Jest environment and no result is fabricated in production.
@@ -116,6 +123,7 @@ export interface PushPlatformGateway {
 }
 
 export type PushTokenListener = (token: string) => void;
+export type PushConsentListener = (customerId: string, enabled: boolean) => void;
 
 export interface PushClientOptions {
   gateway?: PushPlatformGateway;
@@ -195,7 +203,8 @@ export class PushNotificationClient {
   private readonly injectedGateway: PushPlatformGateway | null;
   private readonly mintInstallationId: () => Promise<string>;
   private tokenListener: PushTokenListener | null = null;
-  private tokenSubscription: { remove: () => void } | null = null;
+  private readonly consentListeners = new Set<PushConsentListener>();
+  private consentEpoch = 0;
 
   constructor(options: PushClientOptions = {}) {
     this.injectedGateway = options.gateway ?? null;
@@ -210,6 +219,31 @@ export class PushNotificationClient {
     return this.gateway;
   }
 
+  private async hasSavedConsent(
+    customerId: string,
+    customerSession?: CustomerSessionRequest,
+  ): Promise<boolean | null> {
+    try {
+      const preferences = await ApiClient.get<{ notifications?: { push?: boolean } }>(
+        `/customers/${encodeURIComponent(customerId)}/preferences`,
+        ...(customerSession ? [{ customerSession }] : []),
+      );
+      return preferences.notifications?.push === true;
+    } catch {
+      return null;
+    }
+  }
+
+  subscribeToConsentChanges(listener: PushConsentListener): () => void {
+    this.consentListeners.add(listener);
+    return () => this.consentListeners.delete(listener);
+  }
+
+  notifyConsentChanged(customerId: string, enabled: boolean): void {
+    this.consentEpoch += 1;
+    for (const listener of this.consentListeners) listener(customerId, enabled);
+  }
+
   /**
    * Ensures this installation has a registered destination for `customerId`.
    *
@@ -219,12 +253,42 @@ export class PushNotificationClient {
    */
   async register(
     customerId: string,
-    options: { requestPermission?: boolean } = {},
+    options: {
+      requestPermission?: boolean;
+      isCurrent?: () => boolean;
+      customerSession?: CustomerSessionRequest;
+    } = {},
   ): Promise<PushSetupResult> {
+    if (isPushDisabledByBuild()) {
+      return { outcome: 'DISABLED_BY_BUILD', detail: 'Push is disabled for this build.' };
+    }
+
     // Platform gate FIRST: on iOS (and in the Jest/web environments) nothing native is loaded and
     // no permission is requested, so an out-of-scope platform is inert rather than half-wired.
     if (!isAndroid()) {
       return { outcome: 'NOT_SUPPORTED_ON_PLATFORM' };
+    }
+
+    const startEpoch = this.consentEpoch;
+    const stillCurrent = () =>
+      startEpoch === this.consentEpoch &&
+      (options.isCurrent?.() ?? true) &&
+      (options.customerSession?.isCurrent() ?? true);
+    const stale = (): PushSetupResult => ({
+      outcome: 'NOT_AUTHENTICATED',
+      detail: 'Session or preference changed.',
+    });
+    const consent = await this.hasSavedConsent(customerId, options.customerSession);
+    if (!stillCurrent()) return stale();
+    if (consent !== true) {
+      return this.record('register', {
+        outcome: consent === false ? 'CONSENT_REQUIRED' : 'CONSENT_UNAVAILABLE',
+        detail:
+          consent === false
+            ? 'Enable push notifications in your account preferences before registering this device.'
+            : 'Could not confirm your saved notification preference. Try again when you are online.',
+        retryable: consent === null,
+      });
     }
 
     const gateway = this.resolveGateway();
@@ -245,6 +309,7 @@ export class PushNotificationClient {
     }
 
     let permission = await gateway.getPermissions();
+    if (!stillCurrent()) return stale();
     if (!permission.granted) {
       if (!options.requestPermission || !permission.canAskAgain) {
         return this.record('register', {
@@ -255,6 +320,7 @@ export class PushNotificationClient {
       // Android 13+ runtime permission. Asked at the point the customer can make sense of it
       // (signed in, on a screen that explains it), never at cold start.
       permission = await gateway.requestPermissions();
+      if (!stillCurrent()) return stale();
       if (!permission.granted) {
         return this.record('register', {
           outcome: 'PERMISSION_DENIED',
@@ -271,6 +337,7 @@ export class PushNotificationClient {
       });
     }
 
+    if (!stillCurrent()) return stale();
     let token: string | null;
     try {
       token = await gateway.getDeviceToken();
@@ -292,27 +359,40 @@ export class PushNotificationClient {
     const previousCustomer = await SecureStorage.get(PUSH_REGISTERED_FOR_CUSTOMER_KEY);
     const previousSuffix = await SecureStorage.get(PUSH_REGISTERED_TOKEN_SUFFIX_KEY);
 
+    const customerSession = options.customerSession;
     // Only presented on a same-owner reset, or on a real handover. Absent on an ordinary refresh:
     // sending a secret you were not asked for is how it ends up in a proxy log.
     const attempt = async (options: {
       bindingSecret?: string;
       resetBinding?: boolean;
     }): Promise<RegistrationResponse> =>
-      ApiClient.post<RegistrationResponse>('/customers/me/push-tokens', {
-        installationId: resolvedInstallationId,
-        token,
-        appVersion: gateway.getAppVersion() ?? undefined,
-        deviceModel: gateway.getDeviceModel() ?? undefined,
-        locale: 'en-NG',
-        ...(options.bindingSecret ? { bindingSecret: options.bindingSecret } : {}),
-        ...(options.resetBinding ? { resetBinding: true } : {}),
-      });
+      ApiClient.post<RegistrationResponse>(
+        '/customers/me/push-tokens',
+        {
+          installationId: resolvedInstallationId,
+          token,
+          appVersion: gateway.getAppVersion() ?? undefined,
+          deviceModel: gateway.getDeviceModel() ?? undefined,
+          locale: 'en-NG',
+          ...(options.bindingSecret ? { bindingSecret: options.bindingSecret } : {}),
+          ...(options.resetBinding ? { resetBinding: true } : {}),
+        },
+        ...(customerSession ? [{ customerSession }] : []),
+      );
 
     // The secret belongs to the INSTALLATION, not to the account signed in on it. That is what
     // makes a legitimate handover possible: when a different customer signs in on this device, the
     // app presents the installation's secret as proof, and the server rotates it in the same
     // transaction. Omitting it here would leave handover impossible and logout the only route.
     const storedSecret = await SecureStorage.get(PUSH_INSTALLATION_BINDING_KEY);
+    if (!stillCurrent()) return stale();
+    const consentBeforeWrite = await this.hasSavedConsent(customerId, options.customerSession);
+    if (!stillCurrent()) return stale();
+    if (consentBeforeWrite !== true)
+      return {
+        outcome: consentBeforeWrite === false ? 'CONSENT_REQUIRED' : 'CONSENT_UNAVAILABLE',
+        retryable: consentBeforeWrite === null,
+      };
     let response: RegistrationResponse;
     try {
       response = await attempt(storedSecret ? { bindingSecret: storedSecret } : {});
@@ -348,6 +428,10 @@ export class PushNotificationClient {
       return this.record('register', { outcome: 'BACKEND_REJECTED', detail });
     }
 
+    // A late response must not overwrite a later account's installation material.
+    // This cannot undo a backend write; logout/opt-out still need server-side ordering.
+    if (!stillCurrent()) return stale();
+
     // ── RECOVERY: the server holds a verifier we cannot present ────────────────────────────────
     //
     // `bindingSecretIssued: null` on a row we have no secret for is the server telling us, without
@@ -357,6 +441,7 @@ export class PushNotificationClient {
     // failed after a secret was issued. They are indistinguishable from here, and they do not need
     // to be distinguished — the reset is the correct action for each.
     if (!response.bindingSecretIssued && !storedSecret) {
+      if (!stillCurrent()) return stale();
       try {
         response = await attempt({ resetBinding: true });
       } catch (error) {
@@ -376,6 +461,8 @@ export class PushNotificationClient {
         });
       }
     }
+
+    if (!stillCurrent()) return stale();
 
     // Persist before reporting success. `setDurable` throws instead of silently falling back to
     // process memory, so a failure here is a real failure and is reported as one.
@@ -539,20 +626,48 @@ export class PushNotificationClient {
   async startTokenRefreshListener(
     getCurrentCustomerId: () => string | null,
     onResult?: (result: PushSetupResult) => void,
+    customerSession?: CustomerSessionRequest,
   ): Promise<() => void> {
     // An async function returning Promise<void> is assignable to a void-returning listener type;
     // no cast is needed (a type assertion directly after an arrow body is a syntax error).
-    this.tokenListener = async (freshToken: string) => {
+    let active = true;
+    const listener: PushTokenListener = async (freshToken: string) => {
       const customerId = getCurrentCustomerId();
-      if (!customerId) return;
+      const startEpoch = this.consentEpoch;
+      if (
+        !active ||
+        !customerId ||
+        isPushDisabledByBuild() ||
+        (customerSession && !customerSession.isCurrent())
+      )
+        return;
       const installationId = await SecureStorage.get(PUSH_INSTALLATION_ID_KEY);
       if (!installationId) return;
+      if ((await this.hasSavedConsent(customerId, customerSession)) !== true) return;
+      if (
+        !active ||
+        (customerSession && !customerSession.isCurrent()) ||
+        startEpoch !== this.consentEpoch ||
+        getCurrentCustomerId() !== customerId
+      )
+        return;
       try {
-        await ApiClient.post('/customers/me/push-tokens', {
-          installationId,
-          token: freshToken,
-          locale: 'en-NG',
-        });
+        await ApiClient.post(
+          '/customers/me/push-tokens',
+          {
+            installationId,
+            token: freshToken,
+            locale: 'en-NG',
+          },
+          ...(customerSession ? [{ customerSession }] : []),
+        );
+        if (
+          !active ||
+          (customerSession && !customerSession.isCurrent()) ||
+          startEpoch !== this.consentEpoch ||
+          getCurrentCustomerId() !== customerId
+        )
+          return;
         await SecureStorage.set(PUSH_REGISTERED_FOR_CUSTOMER_KEY, customerId);
         await SecureStorage.set(PUSH_REGISTERED_TOKEN_SUFFIX_KEY, suffixOf(freshToken));
         onResult?.({ outcome: 'REGISTERED', tokenSuffix: suffixOf(freshToken) });
@@ -565,33 +680,37 @@ export class PushNotificationClient {
       }
     };
 
-    if (this.injectedGateway) {
-      // Injected (test) gateways drive the listener directly via `handleTokenRefresh`.
-      return () => {
-        this.tokenListener = null;
-      };
+    this.tokenListener = listener;
+    let subscription: { remove: () => void } | null = null;
+    if (!this.injectedGateway) {
+      try {
+        subscription = Notifications.addPushTokenListener(({ data }) => {
+          if (active && typeof data === 'string' && data.length >= 20) void listener(data);
+        });
+      } catch {
+        // Token refresh is an optimisation; sign-in registration remains authoritative.
+      }
     }
-
-    try {
-      this.tokenSubscription = Notifications.addPushTokenListener(({ data }) => {
-        if (typeof data === 'string' && data.length >= 20) void this.tokenListener?.(data);
-      });
-    } catch {
-      // Token refresh is an optimisation; sign-in registration remains authoritative.
-    }
-
     return () => {
-      this.tokenSubscription?.remove();
-      this.tokenSubscription = null;
-      this.tokenListener = null;
+      active = false;
+      subscription?.remove();
+      if (this.tokenListener === listener) this.tokenListener = null;
     };
   }
 
   /** Test seam + internal dispatch used by the token-refresh listener. */
   async handleTokenRefresh(customerId: string | null, token: string): Promise<PushSetupResult> {
+    if (isPushDisabledByBuild()) return { outcome: 'DISABLED_BY_BUILD' };
     const installationId = await SecureStorage.get(PUSH_INSTALLATION_ID_KEY);
     if (!customerId || !installationId) {
       return { outcome: 'NOT_AUTHENTICATED', retryable: true };
+    }
+    const consent = await this.hasSavedConsent(customerId);
+    if (consent !== true) {
+      return {
+        outcome: consent === false ? 'CONSENT_REQUIRED' : 'CONSENT_UNAVAILABLE',
+        retryable: consent === null,
+      };
     }
     try {
       await ApiClient.post('/customers/me/push-tokens', {

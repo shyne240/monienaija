@@ -110,7 +110,7 @@ describe('KycStatusScreen (real backend policy projection)', () => {
     route(kycProjection(), limitsFixture);
     const { getByText, queryByText } = render(<KycStatusScreen />);
 
-    await waitFor(() => expect(getByText('Tier 1 · Verified')).toBeTruthy());
+    await waitFor(() => expect(getByText('Current level: Tier 1 · Verified')).toBeTruthy());
     expect(getByText('Approved')).toBeTruthy();
     expect(
       getByText('Your tier follows the requirements MonieNaija currently applies to your account.'),
@@ -202,7 +202,7 @@ describe('KycStatusScreen (real backend policy projection)', () => {
     );
     const { getByText, queryByText } = render(<KycStatusScreen />);
 
-    await waitFor(() => expect(getByText('Tier 0 · Unverified')).toBeTruthy());
+    await waitFor(() => expect(getByText('Current level: Tier 0 · Unverified')).toBeTruthy());
     expect(getByText(/We have not published upgrade requirements/)).toBeTruthy();
     expect(getByText('No spending limits apply to your account right now.')).toBeTruthy();
     expect(queryByText(/What Tier/)).toBeNull();
@@ -211,9 +211,10 @@ describe('KycStatusScreen (real backend policy projection)', () => {
   // ARENA 20 — N26 (v8 p51): a failed status read shows the dedicated honest state.
   test('shows the dedicated status-couldnt-load state when the KYC read fails', async () => {
     route(new Error('Verification status is temporarily unavailable.'), new Error('down'));
-    const { getByText, queryByText } = render(<KycStatusScreen />);
+    const { getByText, queryByText, getByTestId } = render(<KycStatusScreen />);
 
     await waitFor(() => expect(getByText("Your status couldn't load")).toBeTruthy());
+    expect(getByTestId('unavailable-illustration', { includeHiddenElements: true })).toBeTruthy();
     expect(getByText('Try again before submitting more information.')).toBeTruthy();
     expect(getByText("We haven't changed your access")).toBeTruthy();
     expect(getByText('Your existing account eligibility still applies.')).toBeTruthy();

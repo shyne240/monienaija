@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 
 import { theme } from '../theme';
 
@@ -7,17 +8,24 @@ interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
   helperText?: string;
+  leadingIcon?: keyof typeof Feather.glyphMap;
 }
 
-export const Input: React.FC<InputProps> = ({
-  label,
-  error,
-  helperText,
-  style,
-  onFocus,
-  onBlur,
-  ...props
-}) => {
+export const Input = React.forwardRef<TextInput, InputProps>(function Input(
+  {
+    label,
+    error,
+    helperText,
+    leadingIcon,
+    style,
+    onFocus,
+    onBlur,
+    accessibilityLabel,
+    accessibilityHint,
+    ...props
+  },
+  ref,
+) {
   const [isFocused, setIsFocused] = React.useState(false);
 
   const handleFocus = (e: any) => {
@@ -45,22 +53,36 @@ export const Input: React.FC<InputProps> = ({
           !!props.multiline && styles.inputContainerMultiline,
         ]}
       >
+        {leadingIcon ? (
+          <Feather
+            name={leadingIcon}
+            size={18}
+            color={theme.colors.board.green}
+            style={styles.leadingIcon}
+            accessible={false}
+          />
+        ) : null}
         <TextInput
+          ref={ref}
           placeholderTextColor={theme.colors.neutral.gray}
           style={[styles.input, style]}
+          accessibilityLabel={accessibilityLabel ?? label}
+          accessibilityHint={accessibilityHint ?? error ?? helperText}
           onFocus={handleFocus}
           onBlur={handleBlur}
           {...props}
         />
       </View>
       {error ? (
-        <Text style={styles.errorText}>{error}</Text>
+        <Text style={styles.errorText} accessibilityRole="alert">
+          {error}
+        </Text>
       ) : helperText ? (
         <Text style={styles.helperText}>{helperText}</Text>
       ) : null}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -91,6 +113,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     paddingVertical: theme.spacing.sm,
   },
+  leadingIcon: { marginRight: theme.spacing.sm },
   input: {
     flex: 1,
     height: '100%',

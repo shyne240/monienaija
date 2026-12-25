@@ -16,7 +16,10 @@
       "env": {
         "EXPO_PUSH_TEST_DISABLED": "1",
         "EXPO_PUBLIC_PUSH_DISABLED": "1",
-        "EXPO_PUBLIC_PHONE_READ_ONLY": "1"
+        "EXPO_PUBLIC_PHONE_READ_ONLY": "1",
+        "EXPO_PUBLIC_API_URL": "https://192-168-0-125.sslip.io:8443",
+        "EXPO_PUBLIC_PHONE_OTP_TEST": "1",
+        "EXPO_PUBLIC_PHONE_REGISTRATION_TEST": "1"
       }
     },
     "production": {
@@ -25,6 +28,16 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://REPLACE_WITH_PRODUCTION_API_URL.example.invalid"
+      }
+    },
+    "staging": {
+      "distribution": "internal",
+      "environment": "staging",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://REPLACE_WITH_APPROVED_STAGING_API_HOST"
       }
     }
   }

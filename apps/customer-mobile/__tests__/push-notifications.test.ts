@@ -4,6 +4,7 @@ import { ApiClient, ApiError, NetworkError } from '../src/services/api-client';
 import { SecureStorage } from '../src/services/secure-storage';
 import {
   PUSH_INSTALLATION_ID_KEY,
+  PUSH_INSTALLATION_BINDING_KEY,
   PUSH_REGISTERED_FOR_CUSTOMER_KEY,
   PUSH_REGISTERED_TOKEN_SUFFIX_KEY,
   PushNotificationClient,
@@ -85,22 +86,146 @@ describe('ARENA 22 push client — device token lifecycle', () => {
     storage.__store.clear();
     jest.clearAllMocks();
     (Platform as { OS: string }).OS = 'android';
+    jest.spyOn(ApiClient, 'get').mockResolvedValue({ notifications: { push: true } } as never);
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
+  it.failing(
+    'KNOWN GAP: a late secure write must not overwrite a new account binding',
+    async () => {
+      const originalSetDurable = storage.setDurable.getMockImplementation()!;
+      let finish!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      let writing = false;
+      storage.setDurable.mockImplementationOnce(async (key: string, value: string) => {
+        writing = true;
+        await gate;
+        return originalSetDurable(key, value);
+      });
+      jest
+        .spyOn(ApiClient, 'post')
+        .mockResolvedValue({ bindingSecretIssued: 'old-account-binding' } as never);
+      let current = true;
+      const pending = client().register(CUSTOMER_A, { isCurrent: () => current });
+      while (!writing) await Promise.resolve();
+      current = false;
+      storage.__store.set(PUSH_INSTALLATION_BINDING_KEY, 'new-account-binding');
+      finish();
+      await pending;
+      expect(storage.__store.get(PUSH_INSTALLATION_BINDING_KEY)).toBe('new-account-binding');
+    },
+  );
+
+  it.each(['logout', 'account switch', 'opt-out'])(
+    'does not persist a late binding response after %s',
+    async (transition) => {
+      let finish!: (value: { bindingSecretIssued: string }) => void;
+      const response = new Promise<{ bindingSecretIssued: string }>((resolve) => {
+        finish = resolve;
+      });
+      const post = jest.spyOn(ApiClient, 'post').mockReturnValue(response as never);
+      const push = client();
+      let current = true;
+      const pending = push.register(CUSTOMER_A, { isCurrent: () => current });
+      while (!post.mock.calls.length) await Promise.resolve();
+      if (transition === 'opt-out') push.notifyConsentChanged(CUSTOMER_A, false);
+      else current = false;
+      storage.__store.set(PUSH_INSTALLATION_BINDING_KEY, 'new-account-binding');
+      storage.__store.set(PUSH_REGISTERED_FOR_CUSTOMER_KEY, 'new-account');
+      finish({ bindingSecretIssued: 'old-account-binding' });
+      await pending;
+      expect(storage.__store.get(PUSH_INSTALLATION_BINDING_KEY)).toBe('new-account-binding');
+      expect(storage.__store.get(PUSH_REGISTERED_FOR_CUSTOMER_KEY)).toBe('new-account');
+    },
+  );
+
+  it('cancels registration before token access if the account changes during permission', async () => {
+    let finish!: (value: { granted: boolean; canAskAgain: boolean }) => void;
+    let current = true;
+    const pending = new Promise<{ granted: boolean; canAskAgain: boolean }>((resolve) => {
+      finish = resolve;
+    });
+    const getPermissions = jest.fn(() => pending);
+    const getDeviceToken = jest.fn(async () => TOKEN_V1);
+    const post = jest.spyOn(ApiClient, 'post');
+    const result = client({ getPermissions, getDeviceToken }).register(CUSTOMER_A, {
+      isCurrent: () => current,
+    });
+    while (!getPermissions.mock.calls.length) await Promise.resolve();
+    current = false;
+    finish({ granted: true, canAskAgain: true });
+    expect((await result).outcome).toBe('NOT_AUTHENTICATED');
+    expect(getDeviceToken).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('cancels registration when opt-out is notified during token acquisition', async () => {
+    let finish!: (value: string) => void;
+    const pending = new Promise<string>((resolve) => {
+      finish = resolve;
+    });
+    const getDeviceToken = jest.fn(() => pending);
+    const push = client({ getDeviceToken });
+    const post = jest.spyOn(ApiClient, 'post');
+    const result = push.register(CUSTOMER_A);
+    while (!getDeviceToken.mock.calls.length) await Promise.resolve();
+    push.notifyConsentChanged(CUSTOMER_A, false);
+    finish(TOKEN_V1);
+    expect((await result).outcome).toBe('NOT_AUTHENTICATED');
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('does not load permission or a device token until server-saved push consent is true', async () => {
+    jest.spyOn(ApiClient, 'get').mockResolvedValue({ notifications: { push: false } } as never);
+    const getPermissions = jest.fn(async () => ({ granted: true, canAskAgain: true }));
+    const getDeviceToken = jest.fn(async () => TOKEN_V1);
+    const post = jest.spyOn(ApiClient, 'post').mockResolvedValue({} as never);
+    const result = await client({ getPermissions, getDeviceToken }).register(CUSTOMER_A, {
+      requestPermission: true,
+    });
+
+    expect(result.outcome).toBe('CONSENT_REQUIRED');
+    expect(getPermissions).not.toHaveBeenCalled();
+    expect(getDeviceToken).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the saved-consent read is unavailable', async () => {
+    jest.spyOn(ApiClient, 'get').mockRejectedValue(new NetworkError('offline'));
+    const getPermissions = jest.fn(async () => ({ granted: true, canAskAgain: true }));
+    const result = await client({ getPermissions }).register(CUSTOMER_A);
+
+    expect(result).toMatchObject({ outcome: 'CONSENT_UNAVAILABLE', retryable: true });
+    expect(getPermissions).not.toHaveBeenCalled();
+  });
+
+  it('does not re-register a refreshed token after saved consent is withdrawn', async () => {
+    jest
+      .spyOn(ApiClient, 'post')
+      .mockResolvedValue({ id: 'row-1', bindingSecretIssued: null } as never);
+    const instance = client();
+    await instance.register(CUSTOMER_A);
+    const post = jest.spyOn(ApiClient, 'post').mockClear();
+    jest.spyOn(ApiClient, 'get').mockResolvedValue({ notifications: { push: false } } as never);
+
+    const refreshed = await instance.handleTokenRefresh(CUSTOMER_A, TOKEN_V2);
+    expect(refreshed.outcome).toBe('CONSENT_REQUIRED');
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('registers a stable installation id and the device token for the signed-in customer', async () => {
     // A FIRST registration always returns a freshly issued secret. Returning null here would make
     // the client perform a recovery reset, which is correct behaviour but not what this test is
     // about — the binding contract has its own suite (push-binding-contract.test.ts).
-    const post = jest
-      .spyOn(ApiClient, 'post')
-      .mockResolvedValue({
-        id: 'row-1',
-        bindingSecretIssued: 'secret-on-first-issue-0001',
-      } as never);
+    const post = jest.spyOn(ApiClient, 'post').mockResolvedValue({
+      id: 'row-1',
+      bindingSecretIssued: 'secret-on-first-issue-0001',
+    } as never);
     const result = await client().register(CUSTOMER_A);
 
     expect(result.outcome).toBe('REGISTERED');
@@ -328,6 +453,7 @@ describe('ARENA 22 push client — offline logout and revocation failure', () =>
     storage.__store.clear();
     jest.clearAllMocks();
     (Platform as { OS: string }).OS = 'android';
+    jest.spyOn(ApiClient, 'get').mockResolvedValue({ notifications: { push: true } } as never);
   });
 
   afterEach(() => {

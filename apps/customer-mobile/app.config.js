@@ -20,6 +20,49 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
+function validateStagingEnvironment(config) {
+  if (process.env.EAS_BUILD_PROFILE !== 'staging') return false;
+  if ((process.env.EXPO_PUBLIC_API_BASE_URL || '').trim()) {
+    throw new Error('EAS staging must not set EXPO_PUBLIC_API_BASE_URL; use EXPO_PUBLIC_API_URL.');
+  }
+  if (
+    process.env.EXPO_PUSH_TEST_DISABLED === '1' ||
+    process.env.EXPO_PUBLIC_PUSH_DISABLED === '1'
+  ) {
+    throw new Error('EAS staging push configuration conflicts with push-disabled flags.');
+  }
+
+  const raw = (process.env.EXPO_PUBLIC_API_URL || '').trim();
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error('EAS staging requires an approved isolated HTTPS API origin.');
+  }
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.pathname !== '/' && url.pathname !== '') ||
+    !host.includes('.') ||
+    net.isIP(host) ||
+    /(^|\.)(localhost|invalid|example|test)$/.test(host) ||
+    /(^|\.)example\.(com|net|org)$/.test(host)
+  ) {
+    throw new Error('EAS staging requires an approved non-placeholder HTTPS API origin.');
+  }
+
+  const file = (process.env.GOOGLE_SERVICES_JSON || '').trim();
+  if (!file || !fs.existsSync(path.resolve(file)) || !fs.statSync(path.resolve(file)).isFile()) {
+    throw new Error('EAS staging requires the protected GOOGLE_SERVICES_JSON file variable.');
+  }
+  config.android = { ...(config.android || {}), googleServicesFile: file };
+  return true;
+}
+
 function validatePreviewEnvironment() {
   if (process.env.EAS_BUILD_PROFILE !== 'preview') return;
   if (
@@ -63,6 +106,24 @@ function validatePreviewEnvironment() {
 }
 
 module.exports = ({ config }) => {
+  if (
+    process.env.EXPO_PUBLIC_PHONE_REGISTRATION_TEST === '1' &&
+    (process.env.EAS_BUILD_PROFILE !== 'preview' ||
+      process.env.EXPO_PUBLIC_API_URL !== 'https://192-168-0-125.sslip.io:8443')
+  ) {
+    throw new Error('Full test registration is restricted to the isolated PC preview origin.');
+  }
+  if (process.env.EAS_BUILD_PROFILE === 'preview') {
+    config.plugins = [
+      ...(config.plugins || []),
+      ['expo-build-properties', { android: { kotlinVersion: '1.9.25' } }],
+      [
+        './plugins/with-local-test-tls.cjs',
+        { hostname: '192-168-0-125.sslip.io', certificate: './test-certs/MonieNaija-Test-CA.crt' },
+      ],
+    ];
+  }
+  if (validateStagingEnvironment(config)) return config;
   validatePreviewEnvironment();
   const PUSH_DISABLED = process.env.EXPO_PUSH_TEST_DISABLED === '1';
   const declared = config.android && config.android.googleServicesFile;

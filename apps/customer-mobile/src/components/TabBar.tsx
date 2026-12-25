@@ -26,7 +26,12 @@ const TABS: Array<{
   route: 'Home' | 'TransferChooser' | 'Transactions' | 'Profile';
 }> = [
   { key: 'Home', label: 'Home', icon: 'home', route: 'Home' },
-  { key: 'Transfer', label: 'Transfer', icon: 'send', route: 'TransferChooser' },
+  {
+    key: 'Transfer',
+    label: 'Transfer',
+    icon: 'send',
+    route: 'TransferChooser',
+  },
   { key: 'History', label: 'History', icon: 'clock', route: 'Transactions' },
   { key: 'Profile', label: 'Profile', icon: 'user', route: 'Profile' },
 ];
@@ -77,6 +82,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     paddingVertical: 4,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   label: {
     fontSize: 11,

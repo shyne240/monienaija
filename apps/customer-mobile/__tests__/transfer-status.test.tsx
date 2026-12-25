@@ -73,9 +73,11 @@ describe('TransferStatusScreen — recovery without repeating a payment', () => 
 
   test('explains a rejection without implying funds moved', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(statusResponse({ state: 'REJECTED' }));
-    const { getByText } = render(<TransferStatusScreen {...screenProps()} />);
+    const { getByText, queryByText } = render(<TransferStatusScreen {...screenProps()} />);
     await waitFor(() => expect(getByText('Transfer failed')).toBeTruthy());
-    expect(getByText(/did not complete this transfer/i)).toBeTruthy();
+    expect(getByText(/Check its status or contact support/)).toBeTruthy();
+    expect(queryByText(/couldn't be verified/i)).toBeNull();
+    expect(queryByText(/nothing was debited/i)).toBeNull();
   });
 
   test('an unreadable status is not reported as a failure', async () => {
@@ -89,9 +91,9 @@ describe('TransferStatusScreen — recovery without repeating a payment', () => 
 
   test('re-checks on request without resubmitting', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(statusResponse({ state: 'PROCESSING' }));
-    const { getByText } = render(<TransferStatusScreen {...screenProps()} />);
-    await waitFor(() => expect(getByText('Check again')).toBeTruthy());
-    fireEvent.press(getByText('Check again'));
+    const { getByLabelText } = render(<TransferStatusScreen {...screenProps()} />);
+    await waitFor(() => expect(getByLabelText('Check again')).toBeTruthy());
+    fireEvent.press(getByLabelText('Check again'));
     await waitFor(() => expect(ApiClient.get).toHaveBeenCalledTimes(2));
     expect(ApiClient.get).toHaveBeenCalledWith('/customers/me/banking/transfers/op-ref-1');
     expect(ApiClient.post).not.toHaveBeenCalled();
@@ -102,10 +104,11 @@ describe('TransferStatusScreen — recovery without repeating a payment', () => 
     (ApiClient.get as jest.Mock).mockResolvedValue(
       statusResponse({ state: 'PROCESSING', bankCode: 'Access Bank' }),
     );
-    const { getByText } = render(<TransferStatusScreen {...screenProps()} />);
-    await waitFor(() => expect(getByText('Track transfer')).toBeTruthy());
+    const { getByText, getAllByText } = render(<TransferStatusScreen {...screenProps()} />);
+    await waitFor(() => expect(getByText('Your transfer is being processed.')).toBeTruthy());
     expect(getByText('Transfer initiated')).toBeTruthy();
-    expect(getByText('Processing')).toBeTruthy();
+    expect(getAllByText('Processing')).toHaveLength(2);
+    expect(getByText('Your transfer is being processed.')).toBeTruthy();
     expect(getByText("We're sending the money to the bank.")).toBeTruthy();
     expect(getByText("At the recipient's bank")).toBeTruthy();
     expect(getByText('Awaiting confirmation from Access Bank.')).toBeTruthy();

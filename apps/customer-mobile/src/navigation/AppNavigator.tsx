@@ -52,15 +52,22 @@ export const AppNavigator: React.FC = () => {
   return (
     <Stack.Navigator
       screenOptions={{
+        // Approved v8 header pattern (pp.5-73): green back arrow, centred bold
+        // title, no shadow. Welcome/Home/Profile/Splash opt out below; Login,
+        // Registration and CredentialRecovery start back-only (title '') and
+        // set their step titles dynamically, matching pp.5-8.
         headerStyle: {
           backgroundColor: theme.colors.neutral.white,
         },
-        headerTintColor: theme.colors.board.ink,
+        headerTintColor: theme.colors.board.green,
         headerTitleStyle: {
+          fontSize: 15,
           fontWeight: theme.typography.weights.bold,
           color: theme.colors.board.ink,
         },
-        headerTitleAlign: 'left',
+        headerTitleAlign: 'center',
+        headerShadowVisible: false,
+        headerBackTitle: '',
         contentStyle: {
           backgroundColor: theme.colors.neutral.white,
         },
@@ -84,7 +91,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="CredentialRotation"
             component={CredentialRotationScreen}
-            options={{ title: '' }}
+            options={{ title: 'Set login passcode' }}
           />
         </>
       ) : (
@@ -100,7 +107,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="TransferChooser"
             component={TransferChooserScreen}
-            options={{ title: 'Transfer', headerTitleAlign: 'center' }}
+            options={{ title: 'Transfer' }}
           />
           <Stack.Screen
             name="BankTransfer"
@@ -115,27 +122,27 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="Transactions"
             component={TransactionsScreen}
-            options={{ title: 'Transaction history', headerTitleAlign: 'center' }}
+            options={{ title: 'Transaction history' }}
           />
           <Stack.Screen
             name="TransactionDetail"
             component={TransactionDetailScreen}
-            options={{ title: 'Transaction details', headerTitleAlign: 'center' }}
+            options={{ title: 'Transaction details' }}
           />
           <Stack.Screen
             name="TransactionReceipt"
             component={TransactionReceiptScreen}
-            options={{ title: 'Receipt', headerTitleAlign: 'center' }}
+            options={{ title: 'Receipt' }}
           />
           <Stack.Screen
             name="KycStatus"
             component={KycStatusScreen}
-            options={{ title: 'Verification' }}
+            options={{ title: 'Verify identity' }}
           />
           <Stack.Screen
             name="AddMoney"
             component={AddMoneyScreen}
-            options={{ title: 'Add Money' }}
+            options={{ title: 'Add money' }}
           />
           <Stack.Screen
             name="BankWithdrawal"
@@ -147,22 +154,26 @@ export const AppNavigator: React.FC = () => {
             component={TransferStatusScreen}
             options={{ title: 'Transfer status' }}
           />
-          <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
+          <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
           <Stack.Screen
             name="TransactionPin"
             component={TransactionPinScreen}
             options={{ title: 'Transaction PIN' }}
           />
-          <Stack.Screen name="Support" component={SupportScreen} options={{ title: 'Support' }} />
+          <Stack.Screen
+            name="Support"
+            component={SupportScreen}
+            options={{ title: 'Help and support' }}
+          />
           <Stack.Screen
             name="CreateSupportTicket"
             component={CreateSupportTicketScreen}
-            options={{ title: 'New Ticket' }}
+            options={{ title: 'Report a problem' }}
           />
           <Stack.Screen
             name="SupportTicketDetail"
             component={SupportTicketDetailScreen}
-            options={{ title: 'Ticket' }}
+            options={{ title: 'Case details' }}
           />
           <Stack.Screen
             name="Notifications"

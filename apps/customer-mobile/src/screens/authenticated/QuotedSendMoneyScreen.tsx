@@ -1,11 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -15,6 +17,12 @@ import { ApiClient, ApiError } from '../../services/api-client';
 import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
 import { Button } from '../../components/Button';
+
+// Decorative crops from the owner-approved v8 recovery references.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const recoveryClock = require('../../../assets/arena20/recovery-clock.png');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const recoveryLock = require('../../../assets/arena20/recovery-lock.png');
 
 interface Recipient {
   ownerType: 'CUSTOMER' | 'AGENT';
@@ -29,6 +37,8 @@ interface SavedBeneficiary {
   nickname: string;
   receivingNumber: string | null;
   isActive: boolean;
+  beneficiaryType?: string;
+  saved?: boolean;
   recipientType?: 'CUSTOMER' | 'AGENT' | null;
   recipientId?: string | null;
 }
@@ -86,7 +96,8 @@ function minor(value: string): string | null {
 }
 function money(value: string): string {
   const v = value.padStart(3, '0');
-  return `₦${v.slice(0, -2)}.${v.slice(-2)}`;
+  const groupedWhole = v.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `₦${groupedWhole}.${v.slice(-2)}`;
 }
 /** Board-approved masking: first four and last four only, never the full number. */
 function maskNumber(value: string): string {
@@ -108,6 +119,8 @@ function validPending(value: unknown, ownerId: string): value is Pending {
     typeof p.quote.vatMinor === 'string' &&
     !!p.recipient &&
     typeof p.recipient.display === 'string' &&
+    typeof p.recipient.receivingNumber === 'string' &&
+    (p.recipient.ownerType === 'CUSTOMER' || p.recipient.ownerType === 'AGENT') &&
     (p.definitiveRejection === undefined || p.definitiveRejection === 'INSUFFICIENT_FUNDS')
   );
 }
@@ -156,11 +169,17 @@ export const QuotedSendMoneyScreen: React.FC = () => {
   );
 };
 
-const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> = ({ ownerId }) => {
+const QuotedSendMoneyForOwner: React.FC<{
+  ownerId: string | null | undefined;
+}> = ({ ownerId }) => {
   const navigation = useNavigation<any>();
+  const { width, height } = useWindowDimensions();
+  const compactRecovery = width <= 340 && height <= 640;
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
+  // Only a confirmed 422 insufficient-funds outcome can populate this terminal view.
+  const [terminalRejection, setTerminalRejection] = useState<Pending | null>(null);
   const [recipient, setRecipient] = useState<Recipient | null>(null);
   const [identifier, setIdentifier] = useState('');
   const [amount, setAmount] = useState('');
@@ -168,6 +187,25 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const [quote, setQuote] = useState<Quote | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [canRetry, setCanRetry] = useState(true);
+  const [recoverySessionChanged, setRecoverySessionChanged] = useState(false);
+  const [recoveryPinStep, setRecoveryPinStep] = useState(false);
+  useLayoutEffect(() => {
+    // v8: p67-p69/p73 entry 'To MonieNaija'; p14/p43/p45 review (incl.
+    // expired quote) 'Review transfer'; p18 PIN 'Transaction PIN';
+    // p44/p46/p47 uncertain/session/insufficient 'Transfer status'.
+    navigation.setOptions?.({
+      title:
+        terminalRejection || (pending && !canRetry)
+          ? 'Transfer status'
+          : pending && canRetry
+            ? recoveryPinStep
+              ? 'Transaction PIN'
+              : 'Review transfer'
+            : quote
+              ? 'Review transfer'
+              : 'To MonieNaija',
+    });
+  }, [navigation, terminalRejection, pending, canRetry, recoveryPinStep, quote]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // ARENA 20 — N18 (v8 p43): an expired quote is never silently confirmable. The state flips
@@ -180,6 +218,8 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const [walletId, setWalletId] = useState('');
   const [beneficiaries, setBeneficiaries] = useState<SavedBeneficiary[]>([]);
   const [recent, setRecent] = useState<RecentRecipient[]>([]);
+  const [savedReadFailed, setSavedReadFailed] = useState(false);
+  const [recentReadFailed, setRecentReadFailed] = useState(false);
   const [selectedSaved, setSelectedSaved] = useState<SavedBeneficiary | null>(null);
   const [search, setSearch] = useState('');
   /**
@@ -194,6 +234,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const [selected, setSelected] = useState(false);
   // Monotonic token + issued key: responses bound to a different identifier (or an older
   // request for the same one) are discarded — stale/out-of-order results never render.
+  const [lookupRetry, setLookupRetry] = useState(0);
   const lookupSeq = useRef(0);
   const lookupKey = useRef<string | null>(null);
   const storageKey = `p2p.confirm.${ownerId ?? 'missing'}`;
@@ -234,11 +275,14 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         }
         try {
           const list = await ApiClient.get<{ items: SavedBeneficiary[] }>(
-            '/customers/me/beneficiaries',
+            '/customers/me/beneficiaries?limit=100',
           );
-          if (alive) setBeneficiaries(list.items ?? []);
+          if (alive) {
+            setBeneficiaries(list.items ?? []);
+            setSavedReadFailed(false);
+          }
         } catch {
-          /* Optional saved recipients; direct lookup remains available. */
+          if (alive) setSavedReadFailed(true); // Do not present a failed read as an empty list.
         }
         try {
           // Recent recipients: sent wallet transfers from the customer's own history.
@@ -264,9 +308,12 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               display: item.counterparty?.displayName || 'MonieNaija recipient',
             });
           }
-          if (alive) setRecent(recents);
+          if (alive) {
+            setRecent(recents);
+            setRecentReadFailed(false);
+          }
         } catch {
-          /* Recents are optional; the account-number field always works. */
+          if (alive) setRecentReadFailed(true); // Direct lookup remains available.
         }
       } catch {
         if (alive)
@@ -323,6 +370,10 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         if (seq !== lookupSeq.current) return; // stale / out-of-order response
         if (r.status !== 'ACTIVE' || !r.walletId || !r.ownerId)
           throw new Error('Recipient unavailable');
+        // Recipient binding: the resolved holder must be the exact number entered,
+        // never a different account substituted by a stale/aliased response.
+        if (r.receivingNumber.replace(/\D/g, '') !== candidate)
+          throw new Error('Recipient number mismatch');
         if (
           selectedSaved?.recipientId &&
           (selectedSaved.recipientId !== r.ownerId || selectedSaved.recipientType !== r.ownerType)
@@ -336,16 +387,16 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         if (status === 404) {
           // F03 — definitive no-match from the resolver: not a MonieNaija account.
           setLookup('noMatch');
-          setError('No MonieNaija account found');
+          setError('Not a MonieNaija account');
         } else {
           // F07-class: could not check — never presented as a no-match.
           setLookup('unavailable');
-          setError('Could not verify this recipient. Check the number and try again.');
+          setError('We couldn’t check this account. Please try again before continuing.');
         }
       }
     })();
     // selectedSaved is in the dependency list so clearing it re-verifies the same number.
-  }, [identifier, selectedSaved, pending, receipt, storageError]);
+  }, [identifier, selectedSaved, pending, receipt, storageError, lookupRetry]);
   const saveRecipient = async () => {
     if (inFlight.current || pending || !recipient) return;
     inFlight.current = true;
@@ -390,16 +441,27 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           amountMinor,
           currency: 'NGN',
         },
-        { idempotencyKey: `quote-${Date.now()}-${Math.random().toString(36).slice(2)}` },
+        {
+          idempotencyKey: `quote-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        },
       );
+      const minorString = (v: unknown): v is string => typeof v === 'string' && /^\d+$/.test(v);
       if (
+        q.sourceWalletId !== walletId ||
         q.destinationWalletId !== recipient.walletId ||
         q.recipientId !== recipient.ownerId ||
         q.recipientType !== recipient.ownerType ||
         q.amountMinor !== amountMinor ||
-        q.currency !== 'NGN'
+        q.currency !== 'NGN' ||
+        q.status !== 'ACTIVE' ||
+        !minorString(q.feeMinor) ||
+        !minorString(q.vatMinor) ||
+        !minorString(q.totalDebitMinor) ||
+        BigInt(q.amountMinor) + BigInt(q.feeMinor) + BigInt(q.vatMinor) !==
+          BigInt(q.totalDebitMinor) ||
+        !Number.isFinite(new Date(q.expiresAt).getTime())
       )
-        throw new Error('Recipient mismatch');
+        throw new Error('Quote binding mismatch');
       setQuote(q);
       setQuoteExpired(false);
     } catch {
@@ -430,7 +492,10 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
    */
   const recordInsufficientFundsRejection = async (record: Pending) => {
     retryAuthorizedSessionId.current = null;
-    const rejectedRecord: Pending = { ...record, definitiveRejection: 'INSUFFICIENT_FUNDS' };
+    const rejectedRecord: Pending = {
+      ...record,
+      definitiveRejection: 'INSUFFICIENT_FUNDS',
+    };
     setPending(rejectedRecord);
     setQuote(rejectedRecord.quote);
     setRecipient(rejectedRecord.recipient);
@@ -449,8 +514,9 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       await SecureStorage.removeDurable(storageKey);
       setPending(null);
       setQuote(null);
-      setCanRetry(true);
-      setError(INSUFFICIENT_FUNDS_MESSAGE);
+      setTerminalRejection(rejectedRecord);
+      setCanRetry(false);
+      setError('');
     } catch {
       if (!rejectionSaved) {
         try {
@@ -491,6 +557,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     ) {
       retryAuthorizedSessionId.current = null;
       setCanRetry(false);
+      setRecoverySessionChanged(true);
       setPin('');
       setError(
         'Your session changed after status was checked. Check status again before retrying this confirmation.',
@@ -550,6 +617,8 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const check = async () => {
     if (inFlight.current || !pending) return;
     const sessionIdAtCheck = currentCustomerSessionId();
+    setRecoverySessionChanged(false);
+    setRecoveryPinStep(false);
     retryAuthorizedSessionId.current = null;
     inFlight.current = true;
     setBusy(true);
@@ -585,8 +654,9 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           }
           setPending(null);
           setQuote(null);
-          setCanRetry(true);
-          setError(INSUFFICIENT_FUNDS_MESSAGE);
+          setTerminalRejection(pending);
+          setCanRetry(false);
+          setError('');
           return;
         }
 
@@ -608,14 +678,14 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           if (sessionStillMatches) {
             retryAuthorizedSessionId.current = sessionIdAtCheck;
             setCanRetry(true);
-            setError(
-              'Not completed yet. The server has no recorded result for this key; you may retry this same confirmation with your PIN.',
-            );
+            setError('');
           } else if (!status.sessionMatches) {
+            setRecoverySessionChanged(true);
             setError(
               'This quote belongs to an earlier session. Confirmation cannot move to a new session.',
             );
           } else {
+            setRecoverySessionChanged(true);
             setError(
               'Your session changed while checking status. PIN retry remains locked; check status again in the current session.',
             );
@@ -674,11 +744,366 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     setSelected(false);
     lookupKey.current = null;
   };
+  if (terminalRejection) {
+    const { quote: rejectedQuote, recipient: rejectedRecipient } = terminalRejection;
+    return (
+      <ScrollView
+        key="terminal-rejection"
+        contentContainerStyle={styles.recoveryContent}
+        testID="rejected-confirmation"
+      >
+        <View style={styles.rejectionHero}>
+          <View style={styles.rejectionIcon}>
+            <Feather name="x" size={28} color="#fa751d" />
+          </View>
+          <Text style={styles.recoveryHeroTitle}>Transfer not completed</Text>
+          <Text style={styles.recoveryDescription}>
+            Your available balance was too low for this payment.
+          </Text>
+        </View>
+        <View style={styles.recipientCard}>
+          <View style={styles.initialAvatar}>
+            <Text style={styles.initialText}>
+              {rejectedRecipient.display
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join('')
+                .toUpperCase()}
+            </Text>
+          </View>
+          <View style={styles.recipientCopy}>
+            <Text style={styles.recipientText}>{rejectedRecipient.display}</Text>
+            <Text style={styles.recipientNumber}>
+              {rejectedRecipient.ownerType === 'CUSTOMER' ? 'MonieNaija' : 'Agent'} · ••••{' '}
+              {rejectedRecipient.receivingNumber.slice(-4)}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.rejectionBreakdown}>
+          <View style={[styles.reviewRow, styles.rejectionRow]}>
+            <Text style={styles.reviewLabel}>Attempted amount</Text>
+            <Text style={styles.reviewTotalValue}>{money(rejectedQuote.amountMinor)}</Text>
+          </View>
+          <View style={[styles.reviewRow, styles.rejectionRow]}>
+            <Text style={styles.reviewLabel}>Fee</Text>
+            <Text style={styles.reviewTotalValue}>₦0.00</Text>
+          </View>
+          <View style={[styles.reviewRow, styles.rejectionRow]}>
+            <Text style={styles.reviewLabel}>VAT</Text>
+            <Text style={styles.reviewTotalValue}>₦0.00</Text>
+          </View>
+          <View style={[styles.reviewRow, styles.rejectionTotal]}>
+            <Text style={styles.reviewTotalLabel}>Nothing debited</Text>
+            <Text style={styles.reviewTotalValue}>₦0.00</Text>
+          </View>
+        </View>
+        <Text style={styles.recoveryDescription}>Nothing was debited from your wallet.</Text>
+        <View style={styles.recoveryActions}>
+          <Button label="Back to Home" onPress={() => navigation.navigate('Home')} />
+          <Button
+            label="Get help"
+            variant="outline"
+            onPress={() => navigation.navigate('Support')}
+          />
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // Recovery is rendered independently from entry. This does not authorise a retry: the
+  // original key, explicit NOT_FOUND and current-session checks in check/confirm still gate it.
+  if (
+    pending &&
+    recipient &&
+    quote &&
+    !receipt &&
+    !storageError &&
+    !isDefinitivelyRejected(pending) &&
+    !quoteExpiredEffective
+  ) {
+    if (canRetry && recoveryPinStep) {
+      return (
+        <ScrollView
+          key="recovery-pin"
+          contentContainerStyle={styles.recoveryContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={styles.recoveryHeading}>Authorise this transfer</Text>
+          <Text style={styles.muted}>
+            Enter your transaction PIN to retry the same confirmation.
+          </Text>
+          <Text style={styles.fieldLabel}>Transaction PIN</Text>
+          <TextInput
+            testID="send-pin"
+            accessibilityLabel="Transaction PIN"
+            style={styles.input}
+            secureTextEntry
+            keyboardType="number-pad"
+            maxLength={12}
+            value={pin}
+            onChangeText={setPin}
+          />
+          {!!error && (
+            <Text style={styles.error} testID="send-error" accessibilityRole="alert">
+              {error}
+            </Text>
+          )}
+          <View style={styles.recoveryActions}>
+            <Button
+              label="Retry same confirmation"
+              onPress={confirm}
+              disabled={!canRetry}
+              loading={busy}
+            />
+            <Button
+              label="Back to review"
+              variant="outline"
+              onPress={() => {
+                setPin('');
+                setRecoveryPinStep(false);
+              }}
+              disabled={busy}
+            />
+          </View>
+        </ScrollView>
+      );
+    }
+    const pinnedRecovery = compactRecovery && !canRetry;
+    return (
+      <View style={styles.recoveryScreen}>
+        <ScrollView
+          key={
+            canRetry
+              ? 'recovery-review'
+              : recoverySessionChanged
+                ? 'recovery-session'
+                : 'recovery-locked'
+          }
+          contentContainerStyle={[
+            styles.recoveryContent,
+            canRetry && styles.recoveryReviewContent,
+            compactRecovery && styles.compactRecoveryContent,
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {canRetry ? (
+            <>
+              <Text
+                style={[styles.recoveryHeading, compactRecovery && styles.compactReviewHeading]}
+              >
+                Resume your transfer
+              </Text>
+              <Text style={styles.muted}>You can securely continue this same payment.</Text>
+            </>
+          ) : null}
+          {!recoverySessionChanged && (
+            <View
+              style={[styles.recipientCard, compactRecovery && styles.compactRecipientCard]}
+              testID="recipient-name"
+            >
+              <View style={[styles.initialAvatar, compactRecovery && styles.compactInitialAvatar]}>
+                <Text style={styles.initialText}>
+                  {recipient.display
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((part) => part[0])
+                    .join('')
+                    .toUpperCase()}
+                </Text>
+              </View>
+              <View style={styles.recipientCopy}>
+                <Text style={styles.recipientText}>{recipient.display}</Text>
+                <Text style={styles.recipientNumber}>{maskNumber(recipient.receivingNumber)}</Text>
+              </View>
+            </View>
+          )}
+          {!canRetry ? (
+            <>
+              <Image
+                source={recoverySessionChanged ? recoveryLock : recoveryClock}
+                style={[styles.recoveryArt, compactRecovery && styles.compactRecoveryArt]}
+                resizeMode="contain"
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+              <Text
+                style={[styles.recoveryHeroTitle, compactRecovery && styles.compactRecoveryTitle]}
+              >
+                {recoverySessionChanged
+                  ? 'Check your original payment'
+                  : 'We’re checking your transfer'}
+              </Text>
+              <Text style={styles.recoveryDescription}>
+                {recoverySessionChanged
+                  ? 'Your sign-in session has changed. Confirmation is locked until the payment is reconciled.'
+                  : 'We haven’t confirmed the outcome yet.'}
+              </Text>
+              {recoverySessionChanged && (
+                <View
+                  style={[styles.recipientCard, compactRecovery && styles.compactRecipientCard]}
+                  testID="recipient-name"
+                >
+                  <View
+                    style={[styles.initialAvatar, compactRecovery && styles.compactInitialAvatar]}
+                  >
+                    <Text style={styles.initialText}>
+                      {recipient.display
+                        .trim()
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((part) => part[0])
+                        .join('')
+                        .toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={styles.recipientCopy}>
+                    <Text style={styles.recipientText}>{recipient.display}</Text>
+                    <Text style={styles.recipientNumber}>
+                      {maskNumber(recipient.receivingNumber)}
+                    </Text>
+                  </View>
+                </View>
+              )}
+              <View
+                style={[styles.recoveryWarning, compactRecovery && styles.compactRecoveryWarning]}
+              >
+                <Text style={styles.recoveryWarningTitle}>Don’t send again</Text>
+                <Text
+                  testID="pending-notice"
+                  style={[styles.muted, compactRecovery && styles.compactWarningText]}
+                >
+                  A transfer needs recovery. Check its status before retrying a restored
+                  confirmation. Do not send it again as a new transfer.
+                </Text>
+                <Text
+                  testID="confirmation-blocked"
+                  style={[styles.muted, compactRecovery && styles.compactWarningText]}
+                >
+                  PIN retry is locked until the server confirms that no result is recorded for this
+                  confirmation key.
+                </Text>
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.rejectionBreakdown} testID="quote-summary">
+                <View
+                  style={[
+                    styles.reviewRow,
+                    styles.rejectionRow,
+                    compactRecovery && styles.compactReviewRow,
+                  ]}
+                >
+                  <Text style={styles.reviewLabel}>Amount</Text>
+                  <Text style={styles.reviewValue}>{money(quote.amountMinor)}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.reviewRow,
+                    styles.rejectionRow,
+                    compactRecovery && styles.compactReviewRow,
+                  ]}
+                >
+                  <Text style={styles.reviewLabel}>Fee</Text>
+                  <Text style={styles.reviewValue}>{money(quote.feeMinor)}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.reviewRow,
+                    styles.rejectionRow,
+                    compactRecovery && styles.compactReviewRow,
+                  ]}
+                >
+                  <Text style={styles.reviewLabel}>VAT</Text>
+                  <Text style={styles.reviewValue}>{money(quote.vatMinor)}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.reviewRow,
+                    styles.rejectionTotal,
+                    compactRecovery && styles.compactReviewRow,
+                  ]}
+                >
+                  <Text style={styles.reviewTotalLabel}>Total</Text>
+                  <Text style={styles.reviewTotalValue}>{money(quote.totalDebitMinor)}</Text>
+                </View>
+              </View>
+              <Text testID="pending-notice" style={styles.muted}>
+                At the last check, the server had no recorded result for this key. Retry the same
+                confirmation; do not send a new transfer.
+              </Text>
+              <Text style={styles.reviewExpiry}>
+                Quote expires: {new Date(quote.expiresAt).toLocaleString()}
+              </Text>
+            </>
+          )}
+          {!!error && (
+            <Text
+              style={canRetry ? styles.muted : styles.error}
+              testID="send-error"
+              accessibilityRole="alert"
+            >
+              {error}
+            </Text>
+          )}
+          {!pinnedRecovery && (
+            <View style={styles.recoveryActions}>
+              {canRetry && (
+                <Button
+                  label="Enter transaction PIN"
+                  onPress={() => {
+                    setError('');
+                    setRecoveryPinStep(true);
+                  }}
+                  disabled={!canRetry}
+                  loading={busy}
+                />
+              )}
+              <Button
+                label={
+                  !canRetry && !recoverySessionChanged ? 'Check status' : 'Check transfer status'
+                }
+                variant={canRetry ? 'outline' : 'primary'}
+                onPress={check}
+                loading={busy}
+              />
+              {!canRetry && (
+                <Button
+                  label="Get help"
+                  variant="outline"
+                  onPress={() => navigation.navigate('Support')}
+                />
+              )}
+            </View>
+          )}
+        </ScrollView>
+        {pinnedRecovery && (
+          <View style={styles.compactPinnedActions}>
+            <Button
+              label={recoverySessionChanged ? 'Check transfer status' : 'Check status'}
+              onPress={check}
+              loading={busy}
+            />
+            <Button
+              label="Get help"
+              variant="outline"
+              onPress={() => navigation.navigate('Support')}
+            />
+          </View>
+        )}
+      </View>
+    );
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Send money</Text>
+      {(pending || receipt || storageError) && <Text style={styles.title}>Send money</Text>}
       {!!storageError && <Text style={styles.error}>{storageError}</Text>}
-      {!!error && (
+      {!!error && lookup !== 'noMatch' && lookup !== 'unavailable' && (
         <Text style={styles.error} testID="send-error">
           {error}
         </Text>
@@ -697,17 +1122,19 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               <Text style={styles.fieldLabel}>MonieNaija account number</Text>
               <TextInput
                 testID="recipient-number"
+                accessibilityLabel="MonieNaija account number"
                 style={styles.input}
                 keyboardType="number-pad"
                 maxLength={10}
-                placeholder="0123456789"
+                placeholder="Enter MonieNaija account number"
                 value={identifier}
                 onChangeText={(v) => {
-                  setIdentifier(v);
+                  setIdentifier(v.replace(/\D/g, '').slice(0, 10));
                   setSelectedSaved(null);
                   setSelected(false);
                   setRecipient(null);
                   setQuote(null);
+                  setPin('');
                 }}
               />
               {lookup === 'checking' && (
@@ -721,75 +1148,159 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                 </View>
               )}
 
-              {/* Searchable Recent + Saved beneficiaries — launch scope is MonieNaija accounts. */}
-              <Text style={styles.fieldLabel}>Recipients</Text>
-              <TextInput
-                testID="beneficiary-search"
-                style={styles.input}
-                placeholder="Search recipients"
-                value={search}
-                onChangeText={setSearch}
-              />
-              {(() => {
-                const needle = search.trim().toLowerCase();
-                const savedRows = beneficiaries
-                  .filter((b) => b.isActive && b.receivingNumber)
-                  .map((b) => ({
-                    key: `saved-${b.id}`,
-                    label: `Saved: ${b.nickname}`,
-                    number: b.receivingNumber as string,
-                    saved: b,
-                  }));
-                const recentRows = recent
-                  .filter((r) => !savedRows.some((s) => s.number === r.receivingNumber))
-                  .map((r) => ({
-                    key: `recent-${r.receivingNumber}`,
-                    label: r.display,
-                    number: r.receivingNumber,
-                    saved: null,
-                  }));
-                const rows = [...savedRows, ...recentRows].filter(
-                  (row) =>
-                    !needle ||
-                    row.label.toLowerCase().includes(needle) ||
-                    row.number.replace(/\D/g, '').includes(needle),
-                );
-                if (rows.length === 0) {
-                  return (
-                    <Text style={styles.muted}>
-                      {needle
-                        ? 'No recipients match your search.'
-                        : 'No saved or recent recipients yet. Enter an account number above.'}
-                    </Text>
-                  );
-                }
-                return rows.map((row) => (
-                  <TouchableOpacity
-                    key={row.key}
-                    accessibilityRole="button"
-                    testID={`beneficiary-${row.key}`}
-                    style={styles.beneficiaryRow}
-                    onPress={() => {
-                      setIdentifier(row.number);
-                      setSelectedSaved(row.saved);
-                      setRecipient(null);
-                      setQuote(null);
-                    }}
-                  >
-                    <View style={styles.beneficiaryIcon}>
-                      <Feather name="user" size={16} color={theme.colors.board.green} />
-                    </View>
-                    <View style={styles.beneficiaryCopy}>
-                      <Text style={styles.beneficiaryName} numberOfLines={1}>
-                        {row.label}
-                      </Text>
-                      <Text style={styles.beneficiaryNumber}>{maskNumber(row.number)}</Text>
-                    </View>
-                    <Feather name="chevron-right" size={16} color={theme.colors.neutral.slate} />
-                  </TouchableOpacity>
-                ));
-              })()}
+              {(lookup === 'noMatch' || lookup === 'unavailable') && (
+                <View
+                  style={[styles.lookupNotice, lookup === 'noMatch' && styles.lookupNoticeMiss]}
+                  accessibilityRole="alert"
+                >
+                  <Text style={styles.matchTitle} testID="send-error">
+                    {error}
+                  </Text>
+                  <Text style={styles.muted}>
+                    {lookup === 'noMatch'
+                      ? 'Check the account number and try again.'
+                      : 'No recipient has been confirmed. This does not mean the account is unregistered.'}
+                  </Text>
+                </View>
+              )}
+              {lookup !== 'verified' && lookup !== 'noMatch' && lookup !== 'unavailable' && (
+                <>
+                  <Text style={styles.muted}>
+                    Enter an account number, search, or choose a recipient below.
+                  </Text>
+                  {/* Searchable Recent + Saved beneficiaries — launch scope is MonieNaija accounts. */}
+                  <TextInput
+                    testID="beneficiary-search"
+                    style={styles.input}
+                    placeholder="Search name or account number"
+                    accessibilityLabel="Search recipients"
+                    value={search}
+                    onChangeText={setSearch}
+                  />
+                  {(() => {
+                    const needle = search.trim().toLowerCase();
+                    const savedRows = beneficiaries
+                      .filter(
+                        (b) =>
+                          b.isActive &&
+                          b.receivingNumber &&
+                          b.beneficiaryType !== 'BANK_ACCOUNT' &&
+                          b.saved !== false,
+                      )
+                      .map((b) => ({
+                        key: `saved-${b.id}`,
+                        label: `Saved: ${b.nickname}`,
+                        number: b.receivingNumber as string,
+                        saved: b,
+                      }));
+                    const recentRows = recent
+                      .filter((r) => !savedRows.some((s) => s.number === r.receivingNumber))
+                      .map((r) => ({
+                        key: `recent-${r.receivingNumber}`,
+                        label: r.display,
+                        number: r.receivingNumber,
+                        saved: null,
+                      }));
+                    const matches = (row: { label: string; number: string }) =>
+                      !needle ||
+                      row.label.toLowerCase().includes(needle) ||
+                      row.number.replace(/\D/g, '').includes(needle);
+                    const sections = [
+                      {
+                        title: 'Recent',
+                        rows: recentRows.filter(matches),
+                        failed: recentReadFailed,
+                      },
+                      {
+                        title: 'Saved',
+                        rows: savedRows.filter(matches),
+                        failed: savedReadFailed,
+                      },
+                    ];
+                    return sections.map((section) => (
+                      <View key={section.title} style={styles.recipientSection}>
+                        <Text style={styles.sectionTitle}>{section.title}</Text>
+                        {section.rows.map((row) => (
+                          <TouchableOpacity
+                            key={row.key}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${row.label}, account ending ${row.number.slice(-4)}`}
+                            testID={`beneficiary-${row.key}`}
+                            style={styles.beneficiaryRow}
+                            onPress={() => {
+                              setIdentifier(row.number);
+                              setSelectedSaved(row.saved);
+                              setRecipient(null);
+                              setQuote(null);
+                              setPin('');
+                            }}
+                          >
+                            <View style={styles.beneficiaryIcon}>
+                              <Feather name="user" size={16} color={theme.colors.board.green} />
+                            </View>
+                            <View style={styles.beneficiaryCopy}>
+                              <Text style={styles.beneficiaryName} numberOfLines={1}>
+                                {row.label}
+                              </Text>
+                              <Text style={styles.beneficiaryNumber}>{maskNumber(row.number)}</Text>
+                            </View>
+                            <Feather
+                              name="chevron-right"
+                              size={16}
+                              color={theme.colors.neutral.slate}
+                            />
+                          </TouchableOpacity>
+                        ))}
+                        {section.failed ? (
+                          <Text style={styles.muted}>
+                            {section.title} recipients couldn’t be loaded.
+                          </Text>
+                        ) : section.rows.length === 0 ? (
+                          <Text style={styles.muted}>
+                            {needle
+                              ? 'No matching recipients.'
+                              : `No ${section.title.toLowerCase()} recipients yet.`}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ));
+                  })()}
+                </>
+              )}
             </>
+          )}
+          {!pending && (lookup === 'noMatch' || lookup === 'unavailable') && (
+            <View style={styles.lookupActions}>
+              <Button
+                label={lookup === 'noMatch' ? 'Check another number' : 'Try again'}
+                onPress={() => {
+                  if (lookup === 'noMatch') setIdentifier('');
+                  else {
+                    lookupKey.current = null;
+                    setLookupRetry((value) => value + 1);
+                  }
+                }}
+              />
+              <Button
+                label="Back to Home"
+                variant="outline"
+                onPress={() => navigation.navigate('Home')}
+              />
+            </View>
+          )}
+          {!pending && !recipient && lookup !== 'noMatch' && lookup !== 'unavailable' && (
+            <Button
+              testID="recipient-continue-disabled"
+              label="Continue"
+              disabled
+              style={styles.entryContinue}
+            />
+          )}
+          {recipient && !selected && !pending && (
+            <View style={styles.matchNotice}>
+              <Text style={styles.matchTitle}>MonieNaija account found</Text>
+              <Text style={styles.muted}>Select this match if it is your recipient.</Text>
+            </View>
           )}
           {recipient && (
             <View style={styles.recipientCard} testID="recipient-name">
@@ -806,7 +1317,8 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           {recipient && !selected && !pending && (
             <Button
               testID="select-recipient"
-              label="Use this recipient"
+              label="Select recipient"
+              style={styles.entryContinue}
               onPress={() => setSelected(true)}
             />
           )}
@@ -821,12 +1333,14 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               <Text style={styles.fieldLabel}>Amount in NGN</Text>
               <TextInput
                 testID="send-amount"
+                accessibilityLabel="Amount in NGN"
                 style={styles.input}
                 keyboardType="decimal-pad"
                 value={amount}
                 onChangeText={(v) => {
-                  setAmount(v);
+                  setAmount(v.replace(/[,\s]/g, ''));
                   setQuote(null);
+                  setPin('');
                 }}
               />
               {/* Board 06 quick-amount chips. */}
@@ -835,10 +1349,13 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                   <TouchableOpacity
                     key={preset}
                     accessibilityRole="button"
+                    accessibilityLabel={`Set amount ${preset} naira`}
+                    accessibilityState={{ selected: amount === preset }}
                     style={[styles.chip, amount === preset && styles.chipActive]}
                     onPress={() => {
                       setAmount(preset);
                       setQuote(null);
+                      setPin('');
                     }}
                   >
                     <Text style={[styles.chipText, amount === preset && styles.chipTextActive]}>
@@ -853,19 +1370,19 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           {quote && (
             <View style={styles.reviewCard} testID="quote-summary">
               <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>Amount:</Text>
+                <Text style={styles.reviewLabel}>Amount</Text>
                 <Text style={styles.reviewValue}>{money(quote.amountMinor)}</Text>
               </View>
               <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>Fee:</Text>
+                <Text style={styles.reviewLabel}>Fee</Text>
                 <Text style={styles.reviewValue}>{money(quote.feeMinor)}</Text>
               </View>
               <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>VAT:</Text>
+                <Text style={styles.reviewLabel}>VAT</Text>
                 <Text style={styles.reviewValue}>{money(quote.vatMinor)}</Text>
               </View>
               <View style={[styles.reviewRow, styles.reviewTotalRow]}>
-                <Text style={styles.reviewTotalLabel}>Total debit:</Text>
+                <Text style={styles.reviewTotalLabel}>Total</Text>
                 <Text style={styles.reviewTotalValue}>{money(quote.totalDebitMinor)}</Text>
               </View>
               <Text style={styles.reviewExpiry}>
@@ -904,6 +1421,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                   <Text style={styles.fieldLabel}>Transaction PIN</Text>
                   <TextInput
                     testID="send-pin"
+                    accessibilityLabel="Transaction PIN"
                     style={styles.input}
                     secureTextEntry
                     keyboardType="number-pad"
@@ -960,6 +1478,106 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   );
 };
 const styles = StyleSheet.create({
+  rejectionBreakdown: {
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  rejectionRow: {
+    marginHorizontal: 14,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.board.hairline,
+  },
+  rejectionTotal: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    backgroundColor: theme.colors.board.cream,
+  },
+  rejectionHero: {
+    backgroundColor: '#ffebdd',
+    borderRadius: 20,
+    alignItems: 'center',
+    padding: 22,
+    gap: 12,
+  },
+  rejectionIcon: {
+    width: 54,
+    height: 54,
+    borderWidth: 2,
+    borderColor: '#fa751d',
+    borderRadius: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  initialAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: theme.colors.board.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  initialText: {
+    color: theme.colors.board.ink,
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  recoveryContent: {
+    flexGrow: 1,
+    backgroundColor: theme.colors.neutral.white,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
+  },
+  recoveryReviewContent: { gap: 12 },
+  compactReviewHeading: { fontSize: 22 },
+  compactReviewRow: { paddingVertical: 8 },
+  recoveryScreen: { flex: 1, backgroundColor: theme.colors.neutral.white },
+  compactPinnedActions: {
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    paddingTop: 6,
+    gap: 6,
+    backgroundColor: theme.colors.neutral.white,
+  },
+  compactRecoveryContent: { padding: 12, gap: 8 },
+  compactRecoveryArt: { width: 84, height: 55, marginTop: 0 },
+  compactRecipientCard: { padding: 8 },
+  compactInitialAvatar: { width: 42, height: 42 },
+  compactWarningText: { fontSize: 12, lineHeight: 14 },
+  compactRecoveryTitle: { fontSize: 20 },
+  compactRecoveryWarning: { padding: 10, gap: 3 },
+  recoveryHeading: {
+    fontSize: 25,
+    fontWeight: '700',
+    color: theme.colors.board.ink,
+  },
+  recoveryArt: { width: 200, height: 165, alignSelf: 'center', marginTop: 12 },
+  recoveryHeroTitle: {
+    fontSize: 23,
+    fontWeight: '700',
+    textAlign: 'center',
+    color: theme.colors.board.ink,
+  },
+  recoveryDescription: {
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    color: theme.colors.neutral.slate,
+  },
+  recoveryWarning: {
+    backgroundColor: theme.colors.board.cream,
+    borderRadius: 14,
+    padding: theme.spacing.md,
+    gap: 6,
+  },
+  recoveryWarningTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: theme.colors.board.ink,
+  },
+  recoveryActions: { marginTop: 'auto', gap: 8, paddingTop: 12 },
   container: {
     padding: theme.spacing.lg,
     gap: theme.spacing.md,
@@ -971,7 +1589,10 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.board.ink,
   },
-  muted: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.sm },
+  muted: {
+    color: theme.colors.neutral.slate,
+    fontSize: theme.typography.sizes.sm,
+  },
   fieldLabel: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
@@ -991,6 +1612,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   input: {
+    minHeight: 44,
     borderWidth: 1,
     borderColor: theme.colors.board.hairline,
     borderRadius: 12,
@@ -998,6 +1620,25 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.base,
     color: theme.colors.board.ink,
     backgroundColor: theme.colors.neutral.white,
+  },
+  lookupNotice: {
+    backgroundColor: theme.colors.board.mintChip,
+    borderRadius: 14,
+    padding: theme.spacing.lg,
+    gap: 8,
+  },
+  lookupNoticeMiss: { backgroundColor: theme.colors.board.peach },
+  lookupActions: { marginTop: 'auto', gap: theme.spacing.sm },
+  matchNotice: {
+    backgroundColor: theme.colors.board.mint,
+    borderRadius: 14,
+    padding: theme.spacing.md,
+    gap: 4,
+  },
+  matchTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: theme.colors.board.ink,
   },
   recipientCard: {
     flexDirection: 'row',
@@ -1027,6 +1668,13 @@ const styles = StyleSheet.create({
     marginTop: 2,
     letterSpacing: 0.5,
   },
+  recipientSection: { gap: 8 },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: theme.colors.board.ink,
+  },
+  entryContinue: { marginTop: 'auto' },
   beneficiaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1062,6 +1710,8 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   chip: {
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 999,
     borderWidth: 1,
     borderColor: theme.colors.board.hairline,
@@ -1135,7 +1785,10 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.board.hairline,
     borderRadius: 14,
   },
-  error: { color: theme.colors.feedback.error, fontSize: theme.typography.sizes.sm },
+  error: {
+    color: theme.colors.feedback.error,
+    fontSize: theme.typography.sizes.sm,
+  },
   checkingRow: {
     flexDirection: 'row',
     alignItems: 'center',

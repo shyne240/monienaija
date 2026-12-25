@@ -1,12 +1,15 @@
 import React from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Image, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { RootStackParamList } from '../../navigation/types';
+
+// Decorative artwork cropped from approved Customer v8 N13.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const cardsArt = require('../../../assets/cards-empty-approved-v8.png');
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Cards'>;
 
@@ -23,10 +26,18 @@ export const CardsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.iconTile}>
-          <Feather name="credit-card" size={30} color={theme.colors.board.green} />
-        </View>
-        <Text style={styles.title}>No cards yet</Text>
+        <Image
+          source={cardsArt}
+          style={styles.art}
+          resizeMode="contain"
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID="cards-empty-illustration"
+        />
+        <Text style={styles.title} accessibilityRole="header">
+          No cards yet
+        </Text>
         <Text style={styles.body}>
           When a card is available for your account, you’ll find it here.
         </Text>
@@ -36,12 +47,12 @@ export const CardsScreen: React.FC = () => {
         <View style={styles.actions}>
           <Button
             label="Contact support"
-            icon="headphones"
-            variant="mint"
+            testID="cards-contact-support"
             onPress={() => navigation.navigate('Support')}
           />
           <Button
             label="Back to Home"
+            testID="cards-back-home"
             variant="outline"
             onPress={() => navigation.navigate('Home')}
           />
@@ -56,20 +67,15 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    padding: theme.spacing.xl,
+    paddingHorizontal: theme.spacing.xl,
+    paddingTop: theme.spacing.xl,
+    paddingBottom: theme.spacing.xl,
     gap: theme.spacing.md,
   },
-  iconTile: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: theme.colors.board.creamTile,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  art: { width: 190, height: 160 },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: 24,
+    textAlign: 'center',
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.board.ink,
   },
@@ -85,5 +91,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
   },
-  actions: { alignSelf: 'stretch', gap: theme.spacing.sm, marginTop: theme.spacing.md },
+  actions: {
+    alignSelf: 'stretch',
+    gap: theme.spacing.sm,
+    marginTop: 'auto',
+    paddingTop: theme.spacing.xl,
+  },
 });

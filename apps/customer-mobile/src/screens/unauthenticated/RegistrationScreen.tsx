@@ -1,5 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Crypto from 'expo-crypto';
@@ -18,6 +28,7 @@ import {
   type MobileOnboardingState,
 } from '../../services/mobile-onboarding-state';
 import { SecureStorage } from '../../services/secure-storage';
+import { isPlausibleRecoveryPhone } from '../../services/credential-recovery';
 import { theme } from '../../theme';
 import { useAuthStore } from '../../store/auth-store';
 
@@ -50,9 +61,13 @@ type Session = {
   draftCreated?: boolean;
   claimMatched?: boolean;
 };
+// Decorative artwork cropped from approved Customer v8 O20.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const phoneVerificationArt = require('../../../assets/verification-phone-approved-v8.png');
 const STORAGE_KEY = 'synthetic_registration_session_v1';
 const ONBOARDING_TOKEN_KEY = 'synthetic_onboarding_token_v1';
 const base = '/customers/registration-sessions/';
+const localPhoneTest = process.env.EXPO_PUBLIC_PHONE_REGISTRATION_TEST === '1';
 async function uuid(): Promise<string> {
   const b = await Crypto.getRandomBytesAsync(16);
   b[6] = (b[6]! & 15) | 64;
@@ -132,7 +147,11 @@ async function resolveWithFallback(options: {
 }> {
   try {
     const state = await options.readState();
-    return { stage: resolveStage(state, options.simulate), state, degraded: false };
+    return {
+      stage: resolveStage(state, options.simulate),
+      state,
+      degraded: false,
+    };
   } catch {
     const route = await options.readRoute();
     const stage =
@@ -156,25 +175,34 @@ async function resolveWithFallback(options: {
  * phone → OTP verification → details → identity → set password. The indicator must always
  * agree with the real number of steps (5).
  */
-const REGISTRATION_STEPS = ['Phone', 'Verify', 'Details', 'Identity', 'Set password'];
+const REGISTRATION_STEPS = ['Phone', 'Verify', 'Details', 'Identity', 'Set passcode'];
 
 const RegistrationStepper: React.FC<{ active: number }> = ({ active }) => (
-  <View style={styles.stepper} accessibilityRole="progressbar">
-    {REGISTRATION_STEPS.map((label, index) => (
-      <React.Fragment key={label}>
-        {index > 0 ? <View style={styles.stepperLine} /> : null}
-        <View style={styles.stepperItem}>
+  <View
+    accessibilityRole="progressbar"
+    accessibilityLabel="Registration progress"
+    accessibilityValue={{
+      min: 1,
+      max: REGISTRATION_STEPS.length,
+      now: active + 1,
+      text: `${REGISTRATION_STEPS[active]}, step ${active + 1} of ${REGISTRATION_STEPS.length}`,
+    }}
+  >
+    <View style={styles.stepper}>
+      {REGISTRATION_STEPS.map((label, index) => (
+        <React.Fragment key={label}>
+          {index > 0 ? <View style={styles.stepperLine} /> : null}
           <View style={[styles.stepperDot, index <= active && styles.stepperDotActive]}>
             <Text style={[styles.stepperNumber, index <= active && styles.stepperNumberActive]}>
               {index + 1}
             </Text>
           </View>
-          <Text style={[styles.stepperLabel, index <= active && styles.stepperLabelActive]}>
-            {label}
-          </Text>
-        </View>
-      </React.Fragment>
-    ))}
+        </React.Fragment>
+      ))}
+    </View>
+    <Text style={styles.stepperLabel}>
+      {REGISTRATION_STEPS[active]} · Step {active + 1} of {REGISTRATION_STEPS.length}
+    </Text>
   </View>
 );
 
@@ -208,6 +236,19 @@ const RemainingRequirements: React.FC<RemainingRequirementsProps> = ({ rows }) =
 export const RegistrationScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'Registration'>>();
   const [step, setStep] = useState<Step>('LOADING');
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  useLayoutEffect(() => {
+    // v8: p6 phone step is back-only; p24/p36 OTP is 'Verify phone';
+    // p28-p35 details/identity/credentials/pending carry 'Create account'.
+    navigation.setOptions?.({
+      title:
+        step === 'OTP'
+          ? 'Verify phone'
+          : step === 'LOADING' || step === 'PHONE'
+            ? ''
+            : 'Create account',
+    });
+  }, [navigation, step]);
   const [session, setSession] = useState<Session | null>(null);
   const [simulation, setSimulation] = useState(false);
   const [claimFlow, setClaimFlow] = useState(false);
@@ -264,6 +305,16 @@ export const RegistrationScreen: React.FC = () => {
     setAccepted(false);
     setError('');
     setVerification(null);
+    // Start again must not leave the previous person's details on screen.
+    setPhone('');
+    setFirstName('');
+    setLastName('');
+    setDob('');
+    setEmail('');
+    setResult('');
+    setOnboardingState(null);
+    setOnboardingStateError('');
+    setResendAt(0);
     setStep('PHONE');
   };
   const refreshOnboardingKyc = useCallback(async () => {
@@ -316,6 +367,12 @@ export const RegistrationScreen: React.FC = () => {
   useEffect(() => {
     let live = true;
     let availabilityConfirmed = false;
+    if (localPhoneTest) {
+      setStep('PHONE');
+      return () => {
+        live = false;
+      };
+    }
     (async () => {
       try {
         const a = await post<{ available: boolean }>('simulation-availability', {});
@@ -382,11 +439,10 @@ export const RegistrationScreen: React.FC = () => {
           new Date(saved.expiresAt).getTime() <= Date.now()
         )
           throw new Error('expired');
-        const status = await post<{ status: 'PENDING' | 'VERIFIED'; expiresAt: string }>(
-          'status',
-          { sessionId: saved.id },
-          saved.token,
-        );
+        const status = await post<{
+          status: 'PENDING' | 'VERIFIED';
+          expiresAt: string;
+        }>('status', { sessionId: saved.id }, saved.token);
         if (status.status !== saved.phase) throw new Error('session changed');
         if (!live) return;
         setSession(saved);
@@ -503,7 +559,7 @@ export const RegistrationScreen: React.FC = () => {
     return () => {
       live = false;
     };
-  }, []);
+  }, [loadAttempt]);
   const withError = async (work: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -522,7 +578,10 @@ export const RegistrationScreen: React.FC = () => {
         setVerification({ state: 'ADDITIONAL_INFO', detail: 'VALIDATION' });
         setError('Check the details you entered; something is missing or malformed.');
       } else if (e instanceof ApiError && e.status === 503) {
-        setVerification({ state: 'UNAVAILABLE', detail: 'SERVICE_UNAVAILABLE' });
+        setVerification({
+          state: 'UNAVAILABLE',
+          detail: 'SERVICE_UNAVAILABLE',
+        });
         setError('Verification is unavailable. Nothing was verified. Please try again later.');
       } else if (e instanceof ApiError && e.status >= 500) {
         setVerification({ state: 'UNAVAILABLE', detail: 'UPSTREAM_ERROR' });
@@ -532,25 +591,38 @@ export const RegistrationScreen: React.FC = () => {
       setBusy(false);
     }
   };
-  const start = () =>
-    withError(async () => {
-      if (!phone.trim()) throw new Error('phone required');
-      const s = await post<{ id: string; token: string }>('start', { phone: phone.trim() });
+  const start = () => {
+    if (!isPlausibleRecoveryPhone(phone)) {
+      setError('Enter a valid Nigerian phone number, e.g. 08012345678');
+      return;
+    }
+    void withError(async () => {
+      const s = await post<{ id: string; token: string }>('start', {
+        phone: phone.trim(),
+      });
       const status = await post<{ expiresAt: string }>('status', { sessionId: s.id }, s.token);
       await save({ ...s, expiresAt: status.expiresAt, phase: 'PENDING' });
       setStep('OTP');
       setResendAt(Date.now() + 60_000);
       await post('otp', { sessionId: s.id, requestId: await uuid() }, s.token);
     });
+  };
   const resend = () =>
     withError(async () => {
       if (!session || now < resendAt) return;
       setResendAt(Date.now() + 60_000);
       await post('otp', { sessionId: session.id, requestId: await uuid() }, session.token);
     });
-  const verifyPhone = () =>
-    withError(async () => {
-      if (!session || !/^\d{6}$/.test(code)) throw new Error('code');
+  const verifyPhone = () => {
+    if (!/^\d{6}$/.test(code)) {
+      setError('Enter the six-digit verification code');
+      return;
+    }
+    if (!session) {
+      setError('Your registration session is no longer available. Start again.');
+      return;
+    }
+    void withError(async () => {
       const r = await post<{ authorization: string }>(
         'otp/verify',
         { sessionId: session.id, code },
@@ -558,6 +630,10 @@ export const RegistrationScreen: React.FC = () => {
       );
       setCode('');
       await save({ ...session, token: r.authorization, phase: 'VERIFIED' });
+      if (localPhoneTest) {
+        setStep('PROFILE');
+        return;
+      }
       const outcome = await resolveWithFallback({
         sessionId: session.id,
         bearer: r.authorization,
@@ -579,9 +655,35 @@ export const RegistrationScreen: React.FC = () => {
       setClaimFlow(resolved === 'CLAIM' || resolved === 'CREDENTIALS');
       setStep(resolved);
     });
-  const saveProfile = () =>
-    withError(async () => {
-      if (!session) return;
+  };
+  const saveProfile = () => {
+    const dobDate = new Date(`${dob.trim()}T00:00:00Z`);
+    if (!firstName.trim() || !lastName.trim()) {
+      setError('Enter your first and last name');
+      return;
+    }
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(dob.trim()) ||
+      Number.isNaN(dobDate.getTime()) ||
+      dobDate.toISOString().slice(0, 10) !== dob.trim() ||
+      dobDate.getTime() > Date.now()
+    ) {
+      setError('Enter your date of birth as YYYY-MM-DD');
+      return;
+    }
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Enter a valid email address, or leave it blank');
+      return;
+    }
+    if (!session) {
+      setError('Your registration session is no longer available. Start again.');
+      return;
+    }
+    void withError(async () => {
+      if (localPhoneTest) {
+        setStep('CREDENTIALS');
+        return;
+      }
       await post(
         'synthetic-profile',
         {
@@ -595,6 +697,7 @@ export const RegistrationScreen: React.FC = () => {
       );
       setStep('IDENTITY');
     });
+  };
   const completeDraft = () =>
     withError(async () => {
       if (!session?.matchedAttemptId) return;
@@ -606,25 +709,55 @@ export const RegistrationScreen: React.FC = () => {
       await save({ ...session, draftCreated: true });
       setStep('CREDENTIALS');
     });
-  const setupCredentials = () =>
-    withError(async () => {
-      if (
-        !session ||
-        !/^\d{6}$/.test(passcode) ||
-        passcode !== passcodeConfirmation ||
-        // ARENA 20: the transaction PIN is exactly four numeric digits (issuance).
-        !/^\d{4}$/.test(pin) ||
-        pin !== pinConfirmation ||
-        pin === passcode
-      ) {
-        throw new Error('invalid credentials');
-      }
+  const setupCredentials = () => {
+    if (!session) {
+      setError('Your registration session is no longer available. Start again.');
+      return;
+    }
+    if (!/^\d{6}$/.test(passcode)) {
+      setError('Choose a six-digit login passcode');
+      return;
+    }
+    if (passcode !== passcodeConfirmation) {
+      setError('The two login passcode entries do not match');
+      return;
+    }
+    // ARENA 20: the transaction PIN is exactly four numeric digits (issuance).
+    if (!/^\d{4}$/.test(pin)) {
+      setError('Choose a four-digit transaction PIN');
+      return;
+    }
+    if (pin !== pinConfirmation) {
+      setError('The two transaction PIN entries do not match');
+      return;
+    }
+    void withError(async () => {
       try {
         await post(
-          claimFlow ? 'claim-credentials' : 'synthetic-credentials',
-          { sessionId: session.id, passcode, passcodeConfirmation, pin, pinConfirmation },
+          localPhoneTest
+            ? 'test-complete'
+            : claimFlow
+              ? 'claim-credentials'
+              : 'synthetic-credentials',
+          {
+            sessionId: session.id,
+            passcode,
+            passcodeConfirmation,
+            pin,
+            pinConfirmation,
+            ...(localPhoneTest
+              ? { firstName: firstName.trim(), lastName: lastName.trim(), dateOfBirth: dob.trim() }
+              : {}),
+          },
           session.token,
         );
+        if (localPhoneTest) {
+          // Phone is the test sign-in identifier; the local adapter resolves only test accounts.
+          await useAuthStore.getState().login(phone.trim(), passcode);
+          if (!useAuthStore.getState().isAuthenticated) throw new Error('Test sign-in failed');
+          await SecureStorage.remove(STORAGE_KEY);
+          return;
+        }
         let latestState = onboardingState;
         if (claimFlow) {
           try {
@@ -652,15 +785,21 @@ export const RegistrationScreen: React.FC = () => {
         setPinConfirmation('');
       }
     });
-  const claimIdentity = () =>
-    withError(async () => {
-      if (!session || !/^\d{11}$/.test(identifier)) throw new Error('identifier');
+  };
+  const claimIdentity = () => {
+    if (!/^\d{11}$/.test(identifier)) {
+      setError(`Enter your eleven-digit ${kind} identifier`);
+      return;
+    }
+    if (!session) {
+      setError('Your registration session is no longer available. Start again.');
+      return;
+    }
+    void withError(async () => {
       try {
-        const response = await post<{ status: 'MATCH' | 'MISMATCH' | 'PENDING' | 'LOCKED' }>(
-          'claim-match',
-          { sessionId: session.id, kind, identifier },
-          session.token,
-        );
+        const response = await post<{
+          status: 'MATCH' | 'MISMATCH' | 'PENDING' | 'LOCKED';
+        }>('claim-match', { sessionId: session.id, kind, identifier }, session.token);
         if (response.status === 'MATCH') {
           setVerification({ state: 'SUCCESS', detail: 'CLAIM_MATCH' });
           await save({ ...session, claimMatched: true });
@@ -670,7 +809,10 @@ export const RegistrationScreen: React.FC = () => {
           setVerification({ state: 'MISMATCH', detail: 'CLAIM_MISMATCH' });
           setError('The identifier did not match. Check it and try again.');
         } else if (response.status === 'LOCKED') {
-          setVerification({ state: 'MANUAL_REVIEW', detail: 'CLAIM_ATTEMPTS_LOCKED' });
+          setVerification({
+            state: 'MANUAL_REVIEW',
+            detail: 'CLAIM_ATTEMPTS_LOCKED',
+          });
           setError('Too many attempts. Wait before trying again.');
         } else {
           setVerification({ state: 'PENDING', detail: 'CLAIM_PENDING' });
@@ -680,9 +822,17 @@ export const RegistrationScreen: React.FC = () => {
         setIdentifier('');
       }
     });
-  const onboardingLogin = () =>
-    withError(async () => {
-      if (!session || !/^\d{6}$/.test(passcode)) throw new Error('passcode');
+  };
+  const onboardingLogin = () => {
+    if (!/^\d{6}$/.test(passcode)) {
+      setError('Enter your six-digit login passcode');
+      return;
+    }
+    if (!session) {
+      setError('Your registration session is no longer available. Start again.');
+      return;
+    }
+    void withError(async () => {
       try {
         const login = await post<{
           accessToken: string;
@@ -716,6 +866,7 @@ export const RegistrationScreen: React.FC = () => {
         setPasscode('');
       }
     });
+  };
   const onboardingLogout = () =>
     withError(async () => {
       if (!onboardingToken) return;
@@ -724,10 +875,20 @@ export const RegistrationScreen: React.FC = () => {
       setOnboardingToken(null);
       await reset();
     });
-  const verifyIdentity = () =>
-    withError(async () => {
-      if (!session || !accepted || !/^0000000000[0-9]$/.test(identifier))
-        throw new Error('fixture or consent');
+  const verifyIdentity = () => {
+    if (!accepted) {
+      setError('Accept the synthetic test consent to continue');
+      return;
+    }
+    if (!/^0000000000[0-9]$/.test(identifier)) {
+      setError('Enter a synthetic test identifier from 00000000000 to 00000000009');
+      return;
+    }
+    if (!session) {
+      setError('Your registration session is no longer available. Start again.');
+      return;
+    }
+    void withError(async () => {
       let next = session;
       if (next.kind && next.kind !== kind) throw new Error('kind cannot change');
       if (!next.consentId) {
@@ -775,524 +936,670 @@ export const RegistrationScreen: React.FC = () => {
       }
       setStep('RESULT');
     });
+  };
   const cooldown = Math.max(0, Math.ceil((resendAt - now) / 1000));
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Create account</Text>
-      <Text style={styles.subtitle}>
-        Use your phone number to create your account and keep it secure.
-      </Text>
-      {step === 'LOADING' && <Text>Checking registration availability…</Text>}
-      {step === 'UNAVAILABLE' && (
-        <>
-          <Text style={styles.message}>Registration is temporarily unavailable.</Text>
-          <Text style={styles.message}>
-            Identity verification must be available before a new account can be activated. Please
-            try again later.
-          </Text>
-        </>
-      )}
-      {simulation && ['PROFILE', 'IDENTITY', 'RESULT'].includes(step) && !claimFlow && (
-        <Text style={styles.message}>
-          Development simulation only. Use test data; never enter a real BVN or NIN. No account or
-          wallet will be activated.
-        </Text>
-      )}
-      {!!error && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
-      {/* Shown on every step: if the authoritative projection could not be read, the customer must
-          know that what they see is a weaker answer, not a decision the platform made. */}
-      {!!onboardingStateError && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {onboardingStateError}
-        </Text>
-      )}
-      {!!verification && !['CREDENTIALS', 'ONBOARDING_LOGIN'].includes(step) && (
-        <VerificationNotice state={verification.state} detail={verification.detail} />
-      )}
-      {step === 'PHONE' && (
-        <View>
-          <RegistrationStepper active={0} />
-          <Text style={styles.sectionTitle}>Add your phone number</Text>
-          <Text style={styles.sectionHelper}>
-            We&apos;ll use it to create your account and keep it secure.
-          </Text>
-          <Input
-            label="Phone number"
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-            placeholder="e.g. 08012345678"
-          />
-          <Button label="Send Verification Code" loading={busy} onPress={start} />
-        </View>
-      )}
-      {step === 'OTP' && (
-        <View>
-          <Text>Step 2 of 5: Phone verification</Text>
-          <Text style={styles.message}>
-            Enter the six-digit code. Codes expire after five minutes; the session expires after 15
-            minutes.
-          </Text>
-          <Input
-            label="Verification Code"
-            value={code}
-            onChangeText={setCode}
-            keyboardType="number-pad"
-            maxLength={6}
-            placeholder="123456"
-          />
-          <Button label="Verify Code" loading={busy} onPress={verifyPhone} />
-          <Button
-            label={cooldown ? `Resend in ${cooldown}s` : 'Resend Code'}
-            disabled={cooldown > 0 || busy}
-            variant="text"
-            onPress={resend}
-          />
-          <Button label="Start again" variant="text" onPress={() => void reset()} />
-        </View>
-      )}
-      {step === 'PROFILE' && (
-        <View>
-          <Text>Step 3 of 5: Details</Text>
-          <Input
-            testID="first-name"
-            label="First name"
-            value={firstName}
-            onChangeText={setFirstName}
-          />
-          <Input testID="last-name" label="Last name" value={lastName} onChangeText={setLastName} />
-          <Input
-            testID="date-of-birth"
-            label="Date of birth"
-            placeholder="YYYY-MM-DD"
-            value={dob}
-            onChangeText={setDob}
-          />
-          <Input
-            testID="email"
-            label="Email (optional)"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-          <Button label="Continue" loading={busy} onPress={saveProfile} />
-        </View>
-      )}
-      {step === 'IDENTITY' && (
-        <View>
-          <Text>Step 4 of 5: Synthetic identity</Text>
-          <Text style={styles.message}>
-            For a match use Synthetic Person, born 2000-01-01 and a test identifier from 00000000000
-            to 00000000009. Each test identifier can be claimed only once per type.
-          </Text>
-          <Button
-            label={`Selected: ${kind} (tap to change)`}
-            variant="outline"
-            disabled={!!session?.kind}
-            onPress={() => setKind(kind === 'BVN' ? 'NIN' : 'BVN')}
-          />
-          <Input
-            testID="test-identifier"
-            label={`${kind} test identifier`}
-            value={identifier}
-            onChangeText={setIdentifier}
-            keyboardType="number-pad"
-            maxLength={11}
-          />
-          <Button
-            label={accepted ? 'Consent accepted' : 'Accept synthetic test consent'}
-            variant="outline"
-            onPress={() => setAccepted(!accepted)}
-          />
-          <Text style={styles.message}>
-            I consent to simulated identity verification for this test session. This is not a
-            production consent notice.
-          </Text>
-          <Button label="Verify test identity" loading={busy} onPress={verifyIdentity} />
-          <Button label="Start again" variant="text" onPress={() => void reset()} />
-        </View>
-      )}
-      {step === 'CREDENTIALS' && (
-        <View>
-          <Text>Step 5 of 5: Secure account</Text>
-          <Text style={styles.message}>
-            {claimFlow
-              ? 'Account matched. Choose a six-digit passcode and a separate four-digit transaction PIN.'
-              : 'Synthetic DRAFT created. Choose a six-digit test passcode and a separate four-digit PIN. Financial services remain unavailable.'}
-          </Text>
-          <Input
-            testID="test-passcode"
-            label={claimFlow ? 'Login passcode' : 'Test login passcode'}
-            secureTextEntry
-            keyboardType="number-pad"
-            maxLength={6}
-            value={passcode}
-            onChangeText={setPasscode}
-          />
-          <Input
-            testID="test-passcode-confirm"
-            label={claimFlow ? 'Confirm login passcode' : 'Confirm test login passcode'}
-            secureTextEntry
-            keyboardType="number-pad"
-            maxLength={6}
-            value={passcodeConfirmation}
-            onChangeText={setPasscodeConfirmation}
-          />
-          <Input
-            testID="test-pin"
-            label={claimFlow ? 'Transaction PIN' : 'Test transaction PIN'}
-            secureTextEntry
-            keyboardType="number-pad"
-            maxLength={4}
-            value={pin}
-            onChangeText={setPin}
-          />
-          <Input
-            testID="test-pin-confirm"
-            label={claimFlow ? 'Confirm transaction PIN' : 'Confirm test transaction PIN'}
-            secureTextEntry
-            keyboardType="number-pad"
-            maxLength={4}
-            value={pinConfirmation}
-            onChangeText={setPinConfirmation}
-          />
-          <Button
-            label={claimFlow ? 'Save credentials' : 'Save test credentials'}
-            loading={busy}
-            onPress={setupCredentials}
-          />
-        </View>
-      )}
-      {step === 'CLAIM' && (
-        <View>
-          <Text>Existing account found. Enter a previously verified identifier.</Text>
-          <Button
-            label={`Selected: ${kind} (tap to change)`}
-            variant="outline"
-            onPress={() => setKind(kind === 'BVN' ? 'NIN' : 'BVN')}
-          />
-          <Input
-            testID="claim-identifier"
-            label={`${kind} identifier`}
-            value={identifier}
-            onChangeText={setIdentifier}
-            keyboardType="number-pad"
-            maxLength={11}
-            secureTextEntry
-          />
-          <Button label="Match verified identifier" loading={busy} onPress={claimIdentity} />
-          <Button label="Start again" variant="text" onPress={() => void reset()} />
-        </View>
-      )}
-      {step === 'ONBOARDING_PENDING' && (
-        <View>
-          <Text style={styles.message}>
-            Your registration is not yet activated. Nothing financial has been enabled and no
-            duplicate customer record was created.
-          </Text>
-          <RemainingRequirements
-            rows={[
-              { label: 'Phone verified', done: !!session?.phase && session.phase === 'VERIFIED' },
-              { label: 'Identity (BVN/NIN) verified', done: false },
-              { label: 'Verification consent recorded', done: !!session?.consentId },
-              { label: 'KYC assessment approved', done: false },
-              { label: 'Login passcode set', done: false },
-              { label: 'Transaction PIN set', done: false },
-            ]}
-          />
-          <Button label="Start again" onPress={() => void reset()} />
-        </View>
-      )}
-      {step === 'PENDING_REVIEW' && (
-        <View>
-          <Text style={styles.message}>
-            Your identity is still under review. Nothing financial has been enabled, and no wallet
-            can be created until review is complete.
-          </Text>
-          <RemainingRequirements
-            rows={
-              onboardingState
-                ? onboardingState.requirements.map((requirement) => ({
-                    label: requirement.label,
-                    done: requirement.state === 'MET',
-                  }))
-                : [
-                    { label: 'Phone verified', done: true },
-                    { label: 'Identity (BVN/NIN) verified', done: false },
-                    { label: 'KYC assessment approved', done: false },
-                  ]
-            }
-          />
-          {onboardingState?.customer ? (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.keyboardAvoiding}
+    >
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        {(step === 'PHONE' || step === 'LOADING') && (
+          <Text style={styles.title}>Create account</Text>
+        )}
+        {step === 'LOADING' && (
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel="Checking registration availability"
+          >
+            <ActivityIndicator color={theme.colors.board.green} />
+            <Text style={styles.message}>Checking registration availability…</Text>
+          </View>
+        )}
+        {step === 'UNAVAILABLE' && (
+          <>
+            <Text style={styles.sectionTitle}>Try verification again</Text>
+            <Text style={styles.message}>The verification service is unavailable right now.</Text>
             <Text style={styles.message}>
-              Reference {onboardingState.customer.referenceMasked} · KYC{' '}
-              {onboardingState.customer.kycStatus} {onboardingState.customer.kycLevel}
+              Your check isn&apos;t complete — no successful identity result has been recorded.
+              Identity verification must be available before a new account can be activated.
             </Text>
-          ) : null}
-          {onboardingStateError ? <Text style={styles.error}>{onboardingStateError}</Text> : null}
-          <Button
-            label="Check again"
-            loading={busy}
-            onPress={() => void refreshOnboardingState()}
-          />
-          <Button label="Start again" variant="text" onPress={() => void reset()} />
-        </View>
-      )}
-      {step === 'REJECTED' && (
-        <View>
-          <Text style={styles.error}>
-            Your registration could not be approved because the identity check did not pass. No
-            financial service has been enabled for this phone number.
-          </Text>
-          {onboardingState?.outstanding?.length ? (
-            <RemainingRequirements
-              rows={onboardingState.requirements
-                .filter((requirement) => requirement.state !== 'MET')
-                .map((requirement) => ({ label: requirement.label, done: false }))}
+            <Button
+              label="Try again"
+              onPress={() => {
+                setError('');
+                setStep('LOADING');
+                setLoadAttempt((attempt) => attempt + 1);
+              }}
             />
-          ) : null}
+          </>
+        )}
+        {simulation && ['PROFILE', 'IDENTITY', 'RESULT'].includes(step) && !claimFlow && (
           <Text style={styles.message}>
-            If you believe this is wrong, contact support with the reference shown in the app. Do
-            not create a second registration for the same phone number.
+            Development simulation only. Use test data; never enter a real BVN or NIN. No account or
+            wallet will be activated.
           </Text>
-          <Button label="Start again" variant="text" onPress={() => void reset()} />
-        </View>
-      )}
-      {step === 'ACTIVATED' && (
-        <View>
-          {onboardingState?.credentials?.mobileOtpRequired ? (
-            <>
-              <Text style={styles.message}>
-                {onboardingState.nextAction ||
-                  'Your account is activated. Enter your passcode to sign in.'}
-              </Text>
-              <Text>Enter your passcode</Text>
-              <Input
-                testID="onboarding-passcode"
-                label="Login passcode"
-                secureTextEntry
-                keyboardType="number-pad"
-                maxLength={6}
-                value={passcode}
-                onChangeText={setPasscode}
-              />
-              <Button label="Sign in" loading={busy} onPress={onboardingLogin} />
-              <Button label="Start again" variant="text" onPress={() => void reset()} />
-            </>
-          ) : (
-            <>
-              <Text style={styles.message}>
-                Your account is activated. Sign in with your passcode to use financial services.
-              </Text>
-              <Button label="Go to sign in" onPress={() => navigation.navigate('Login')} />
-            </>
-          )}
-        </View>
-      )}
-      {step === 'ONBOARDING_LOGIN' && (
-        <View>
-          {onboardingState?.credentials?.rotationRequired ? (
-            <>
-              <Text style={styles.message}>{onboardingState.nextAction}</Text>
-              <Button
-                label="Sign in with temporary password"
-                onPress={() => navigation.navigate('Login')}
-              />
-            </>
-          ) : (
-            <>
-              {onboardingState?.customer?.status === 'ACTIVE' ? (
-                <Text style={styles.message}>{onboardingState.nextAction}</Text>
-              ) : null}
-              <Text>Enter your passcode</Text>
-              <Input
-                testID="onboarding-passcode"
-                label="Login passcode"
-                secureTextEntry
-                keyboardType="number-pad"
-                maxLength={6}
-                value={passcode}
-                onChangeText={setPasscode}
-              />
-              <Button
-                label={
-                  onboardingState?.customer?.status === 'ACTIVE'
-                    ? 'Sign in'
-                    : 'Sign in to onboarding'
-                }
-                loading={busy}
-                onPress={onboardingLogin}
-              />
-            </>
-          )}
-          <Button label="Start again" variant="text" onPress={() => void reset()} />
-        </View>
-      )}
-      {step === 'ONBOARDING_AUTHENTICATED' && (
-        <View>
-          <Text style={styles.message}>
-            You are signed in to onboarding only. Financial services remain unavailable because
-            onboarding eligibility is separate from financial eligibility.
+        )}
+        {!!error && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
           </Text>
-          <RemainingRequirements
-            rows={[
-              { label: 'Phone verified', done: true },
-              { label: 'Login passcode set', done: true },
-              { label: 'Transaction PIN set', done: true },
-              {
-                label: 'KYC assessment approved (financial access)',
-                done: false,
-              },
-            ]}
-          />
-          {onboardingKycLoading ? <Text>Loading verification status…</Text> : null}
-          {onboardingKycError ? <Text style={styles.error}>{onboardingKycError}</Text> : null}
-          {onboardingToken ? (
-            <CustomerKycVerificationPanel
-              api={customerOnboardingKycWorkflowApi(onboardingToken)}
-              workflow={onboardingKyc}
-              onRefresh={refreshOnboardingKyc}
+        )}
+        {/* Shown on every step: if the authoritative projection could not be read, the customer must
+          know that what they see is a weaker answer, not a decision the platform made. */}
+        {!!onboardingStateError && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {onboardingStateError}
+          </Text>
+        )}
+        {!!verification && !['CREDENTIALS', 'ONBOARDING_LOGIN'].includes(step) && (
+          <VerificationNotice state={verification.state} />
+        )}
+        {step === 'PHONE' && (
+          <View style={styles.phoneContent}>
+            <RegistrationStepper active={0} />
+            <Text style={styles.sectionTitle}>Add your phone number</Text>
+            <Text style={styles.sectionHelper}>
+              We&apos;ll use it to create your account and keep it secure.
+            </Text>
+            <Input
+              label="Phone number"
+              leadingIcon="user"
+              accessibilityLabel="Phone number"
+              value={phone}
+              onChangeText={(text) => {
+                setPhone(text);
+                if (error) setError('');
+              }}
+              autoComplete="tel"
+              textContentType="telephoneNumber"
+              returnKeyType="done"
+              onSubmitEditing={start}
+              keyboardType="phone-pad"
+              placeholder="e.g. 08012345678"
             />
-          ) : null}
-          <Button label="Sign out of onboarding" loading={busy} onPress={onboardingLogout} />
-        </View>
-      )}
-      {step === 'RESULT' && (
-        <View>
-          <Text style={styles.message}>{result}</Text>
-          {(result.startsWith('Test credentials saved') ||
-            result.startsWith('Credentials saved')) && (
-            <>
-              {claimFlow &&
-              result.startsWith('Credentials saved') &&
-              onboardingState?.customer?.status !== 'ACTIVE' ? (
-                // ARENA 20 — N07 (v8 p34): the saved / access-pending registration state, mapped
-                // onto this registration result. Credentials are already created; only the
-                // account-review (financial access) step remains, exactly as the design shows.
-                <View testID="registration-progress-saved">
-                  <Text style={styles.progressTitle}>Your progress is saved</Text>
-                  <Text style={styles.message}>
-                    There's one more account review before you can transact.
-                  </Text>
-                  <View style={styles.progressList}>
-                    <View style={styles.progressRow}>
-                      <View style={styles.progressRowText}>
-                        <Text style={styles.message}>Phone verified</Text>
-                        <Text style={styles.progressStatus}>Completed</Text>
-                      </View>
-                      <Text style={styles.progressChipDone}>Done</Text>
-                    </View>
-                    <View style={styles.progressRow}>
-                      <View style={styles.progressRowText}>
-                        <Text style={styles.message}>Credentials created</Text>
-                        <Text style={styles.progressStatus}>Completed</Text>
-                      </View>
-                      <Text style={styles.progressChipDone}>Done</Text>
-                    </View>
-                    <View style={styles.progressRow}>
-                      <View style={styles.progressRowText}>
-                        <Text style={styles.message}>Financial access</Text>
-                        <Text style={styles.progressStatus}>Account eligibility pending</Text>
-                      </View>
-                      <Text style={styles.progressChipPending}>Pending</Text>
-                    </View>
-                  </View>
-                  {onboardingState?.customer ? (
-                    <Text style={styles.message}>
-                      Reference {onboardingState.customer.referenceMasked} · KYC{' '}
-                      {onboardingState.customer.kycStatus} {onboardingState.customer.kycLevel}
+            <View style={styles.phoneAction}>
+              <Button label="Send Verification Code" loading={busy} onPress={start} />
+            </View>
+          </View>
+        )}
+        {step === 'OTP' && (
+          <View style={styles.otpContent}>
+            <Text style={styles.otpStep}>Step 2 of 5: Phone verification</Text>
+            <Image
+              source={phoneVerificationArt}
+              testID="phone-verification-illustration"
+              style={styles.otpArt}
+              resizeMode="contain"
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            />
+            <Text style={styles.otpTitle}>Enter the 6-digit code</Text>
+            <Text style={styles.otpDescription}>
+              Enter the code from your verification message. Codes expire after five minutes; the
+              session expires after 15 minutes.
+            </Text>
+            <View style={styles.otpCodeWrap}>
+              <View
+                style={styles.otpCodeRow}
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                {Array.from({ length: 6 }, (_, index) => (
+                  <View key={index} style={styles.otpCodeBox}>
+                    <Text testID={`otp-digit-${index}`} style={styles.otpCodeDigit}>
+                      {code[index] ?? ''}
                     </Text>
-                  ) : null}
-                  {onboardingStateError ? (
-                    <Text style={styles.error}>{onboardingStateError}</Text>
-                  ) : null}
-                  {/* Existing journey action, kept: the pending claim must still reach onboarding
-                      sign-in (the approved Phase C path); v8's actions are added, not substituted. */}
-                  <Button
-                    label="Continue to onboarding sign in"
-                    onPress={() => setStep('ONBOARDING_LOGIN')}
-                  />
-                  <Button
-                    label="Check verification status"
-                    variant="outline"
-                    loading={busy}
-                    onPress={() => void refreshOnboardingState()}
-                  />
-                  <Button
-                    label="Sign out"
-                    variant="text"
-                    onPress={() => {
-                      void reset().then(() => navigation.navigate('Login'));
-                    }}
-                  />
-                </View>
-              ) : (
-                <>
-                  <RemainingRequirements
-                    rows={
-                      claimFlow && onboardingState?.customer?.status === 'ACTIVE'
-                        ? [
-                            { label: 'Login passcode set', done: true },
-                            { label: 'Transaction PIN set', done: true },
-                            ...onboardingState.requirements.map((requirement) => ({
-                              label: requirement.label,
-                              done: requirement.state === 'MET',
-                            })),
-                          ]
-                        : [
-                            { label: 'Phone verified', done: true },
-                            {
-                              label: 'Identity (BVN/NIN) verified',
-                              done: claimFlow || !!session?.matchedAttemptId,
-                            },
-                            { label: 'Verification consent recorded', done: true },
-                            { label: 'Login passcode set', done: true },
-                            { label: 'Transaction PIN set', done: true },
-                            {
-                              label: 'KYC assessment approved (financial access)',
-                              done: false,
-                            },
-                          ]
-                    }
-                  />
-                  <Button
-                    label={
-                      claimFlow && onboardingState?.customer?.status === 'ACTIVE'
-                        ? 'Continue to sign in'
-                        : 'Continue to onboarding sign in'
-                    }
-                    onPress={() => setStep('ONBOARDING_LOGIN')}
-                  />
-                </>
-              )}
-            </>
-          )}
-          {result.startsWith('Synthetic identity matched') && (
-            <Button label="Create test draft" loading={busy} onPress={completeDraft} />
-          )}
-          {!result.startsWith('Synthetic identity matched') &&
-            !result.startsWith('Synthetic DRAFT created') &&
-            !result.startsWith('Test credentials saved') &&
-            !result.startsWith('Credentials saved') && (
-              <Button
-                label="Return to verification"
-                variant="outline"
-                onPress={() => setStep('IDENTITY')}
+                  </View>
+                ))}
+              </View>
+              <TextInput
+                accessibilityLabel="Verification Code"
+                testID="verification-code"
+                style={styles.otpCodeInput}
+                value={code}
+                onChangeText={(text) => {
+                  setCode(text.replace(/\D/g, '').slice(0, 6));
+                  if (error) setError('');
+                }}
+                textContentType="oneTimeCode"
+                keyboardType="number-pad"
+                maxLength={6}
+                placeholder="123456"
+                placeholderTextColor="transparent"
+                caretHidden
+                selectionColor="transparent"
+                autoComplete="one-time-code"
               />
+            </View>
+            <Button
+              label={cooldown ? `Resend in ${cooldown}s` : 'Resend code'}
+              disabled={cooldown > 0 || busy}
+              variant="text"
+              onPress={resend}
+            />
+            <View style={styles.phoneAction}>
+              <Button label="Verify phone" loading={busy} onPress={verifyPhone} />
+              <Button label="Start again" variant="text" onPress={() => void reset()} />
+            </View>
+          </View>
+        )}
+        {step === 'PROFILE' && (
+          <View>
+            <RegistrationStepper active={2} />
+            <Text style={styles.sectionTitle}>Your details</Text>
+            <Text style={styles.sectionHelper}>Use the details on your identity record.</Text>
+            <Text>Step 3 of 5: Details</Text>
+            <Input
+              testID="first-name"
+              label="First name"
+              accessibilityLabel="First name"
+              autoComplete="given-name"
+              textContentType="givenName"
+              value={firstName}
+              onChangeText={setFirstName}
+            />
+            <Input
+              testID="last-name"
+              label="Last name"
+              accessibilityLabel="Last name"
+              autoComplete="family-name"
+              textContentType="familyName"
+              value={lastName}
+              onChangeText={setLastName}
+            />
+            <Input
+              testID="date-of-birth"
+              label="Date of birth"
+              accessibilityLabel="Date of birth, year month day"
+              keyboardType="numbers-and-punctuation"
+              placeholder="YYYY-MM-DD"
+              value={dob}
+              onChangeText={setDob}
+            />
+            <Input
+              testID="email"
+              label="Email address (optional)"
+              accessibilityLabel="Email address (optional)"
+              autoComplete="email"
+              textContentType="emailAddress"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+            <Button label="Continue" loading={busy} onPress={saveProfile} />
+          </View>
+        )}
+        {step === 'IDENTITY' && (
+          <View>
+            <RegistrationStepper active={3} />
+            <Text style={styles.sectionTitle}>Verify your identity</Text>
+            <Text style={styles.sectionHelper}>Choose a record to verify your details.</Text>
+            <Text>Step 4 of 5: Synthetic identity</Text>
+            <Text style={styles.message}>
+              For a match use Synthetic Person, born 2000-01-01 and a test identifier from
+              00000000000 to 00000000009. Each test identifier can be claimed only once per type.
+            </Text>
+            <Button
+              label={`Selected: ${kind} (tap to change)`}
+              variant="outline"
+              accessibilityRole="radio"
+              accessibilityState={{ selected: true }}
+              accessibilityLabel={`Identity record type, ${kind} selected. Activate to use ${kind === 'BVN' ? 'NIN' : 'BVN'}`}
+              disabled={!!session?.kind}
+              onPress={() => setKind(kind === 'BVN' ? 'NIN' : 'BVN')}
+            />
+            <Input
+              testID="test-identifier"
+              label={`${kind} test identifier`}
+              value={identifier}
+              onChangeText={(text) => setIdentifier(text.replace(/\D/g, ''))}
+              keyboardType="number-pad"
+              maxLength={11}
+            />
+            <Button
+              label={accepted ? 'Consent accepted' : 'Accept synthetic test consent'}
+              variant="outline"
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: accepted }}
+              onPress={() => setAccepted(!accepted)}
+            />
+            <Text style={styles.message}>
+              I consent to simulated identity verification for this test session. This is not a
+              production consent notice.
+            </Text>
+            <Button label="Verify test identity" loading={busy} onPress={verifyIdentity} />
+            <Button label="Start again" variant="text" onPress={() => void reset()} />
+          </View>
+        )}
+        {step === 'CREDENTIALS' && (
+          <View>
+            <RegistrationStepper active={4} />
+            <Text style={styles.sectionTitle}>Secure your account</Text>
+            <Text style={styles.sectionHelper}>
+              Choose separate sign-in and transaction credentials.
+            </Text>
+            <Text>Step 5 of 5: Secure account</Text>
+            <Text style={styles.message}>
+              {claimFlow
+                ? 'Account matched. Choose a six-digit passcode and a separate four-digit transaction PIN.'
+                : localPhoneTest
+                  ? 'Choose a six-digit login passcode and a separate four-digit transaction PIN.'
+                  : 'Synthetic DRAFT created. Choose a six-digit test passcode and a separate four-digit PIN. Financial services remain unavailable.'}
+            </Text>
+            <Input
+              testID="test-passcode"
+              label={claimFlow || localPhoneTest ? 'Login passcode' : 'Test login passcode'}
+              secureTextEntry
+              keyboardType="number-pad"
+              maxLength={6}
+              value={passcode}
+              onChangeText={(text) => setPasscode(text.replace(/\D/g, ''))}
+            />
+            <Input
+              testID="test-passcode-confirm"
+              label={
+                claimFlow || localPhoneTest
+                  ? 'Confirm login passcode'
+                  : 'Confirm test login passcode'
+              }
+              secureTextEntry
+              keyboardType="number-pad"
+              maxLength={6}
+              value={passcodeConfirmation}
+              onChangeText={(text) => setPasscodeConfirmation(text.replace(/\D/g, ''))}
+            />
+            <Input
+              testID="test-pin"
+              label={claimFlow || localPhoneTest ? 'Transaction PIN' : 'Test transaction PIN'}
+              secureTextEntry
+              keyboardType="number-pad"
+              maxLength={4}
+              value={pin}
+              onChangeText={(text) => setPin(text.replace(/\D/g, ''))}
+            />
+            <Input
+              testID="test-pin-confirm"
+              label={
+                claimFlow || localPhoneTest
+                  ? 'Confirm transaction PIN'
+                  : 'Confirm test transaction PIN'
+              }
+              secureTextEntry
+              keyboardType="number-pad"
+              maxLength={4}
+              value={pinConfirmation}
+              onChangeText={(text) => setPinConfirmation(text.replace(/\D/g, ''))}
+            />
+            <Button
+              label={claimFlow || localPhoneTest ? 'Save and continue' : 'Save test credentials'}
+              loading={busy}
+              onPress={setupCredentials}
+            />
+          </View>
+        )}
+        {step === 'CLAIM' && (
+          <View>
+            <RegistrationStepper active={3} />
+            <Text style={styles.sectionTitle}>Verify your identity</Text>
+            <Text style={styles.sectionHelper}>Choose a record to verify your details.</Text>
+            <Text>Existing account found. Enter a previously verified identifier.</Text>
+            <Button
+              label={`Selected: ${kind} (tap to change)`}
+              variant="outline"
+              accessibilityRole="radio"
+              accessibilityState={{ selected: true }}
+              accessibilityLabel={`Identity record type, ${kind} selected. Activate to use ${kind === 'BVN' ? 'NIN' : 'BVN'}`}
+              onPress={() => setKind(kind === 'BVN' ? 'NIN' : 'BVN')}
+            />
+            <Input
+              testID="claim-identifier"
+              label={`${kind} identifier`}
+              value={identifier}
+              onChangeText={(text) => setIdentifier(text.replace(/\D/g, ''))}
+              keyboardType="number-pad"
+              maxLength={11}
+              secureTextEntry
+            />
+            <Button label="Match verified identifier" loading={busy} onPress={claimIdentity} />
+            <Button label="Start again" variant="text" onPress={() => void reset()} />
+          </View>
+        )}
+        {step === 'ONBOARDING_PENDING' && (
+          <View>
+            <Text style={styles.message}>
+              Your registration is not yet activated. Nothing financial has been enabled and no
+              duplicate customer record was created.
+            </Text>
+            <RemainingRequirements
+              rows={[
+                {
+                  label: 'Phone verified',
+                  done: !!session?.phase && session.phase === 'VERIFIED',
+                },
+                { label: 'Identity (BVN/NIN) verified', done: false },
+                {
+                  label: 'Verification consent recorded',
+                  done: !!session?.consentId,
+                },
+                { label: 'KYC assessment approved', done: false },
+                { label: 'Login passcode set', done: false },
+                { label: 'Transaction PIN set', done: false },
+              ]}
+            />
+            <Button label="Start again" onPress={() => void reset()} />
+          </View>
+        )}
+        {step === 'PENDING_REVIEW' && (
+          <View>
+            <Text style={styles.sectionTitle}>We&apos;re checking your details</Text>
+            <Text style={styles.message}>
+              Your identity check is in progress. Your identity is still under review. Nothing
+              financial has been enabled, and no wallet can be created until review is complete.
+            </Text>
+            <RemainingRequirements
+              rows={
+                onboardingState
+                  ? onboardingState.requirements.map((requirement) => ({
+                      label: requirement.label,
+                      done: requirement.state === 'MET',
+                    }))
+                  : [
+                      { label: 'Phone verified', done: true },
+                      { label: 'Identity (BVN/NIN) verified', done: false },
+                      { label: 'KYC assessment approved', done: false },
+                    ]
+              }
+            />
+            {onboardingState?.customer ? (
+              <Text style={styles.message}>
+                Reference {onboardingState.customer.referenceMasked} · KYC{' '}
+                {onboardingState.customer.kycStatus} {onboardingState.customer.kycLevel}
+              </Text>
+            ) : null}
+            <Button
+              label="Check status"
+              loading={busy}
+              onPress={() => void refreshOnboardingState()}
+            />
+            <Button label="Start again" variant="text" onPress={() => void reset()} />
+          </View>
+        )}
+        {step === 'REJECTED' && (
+          <View>
+            <Text style={styles.sectionTitle}>Let&apos;s check your details</Text>
+            <Text style={styles.message}>
+              We couldn&apos;t match the information provided. Check your identity record — make
+              sure your name, date of birth and identity number match.
+            </Text>
+            <Text style={styles.error}>
+              Your registration could not be approved because the identity check did not pass. No
+              financial service has been enabled for this phone number.
+            </Text>
+            {onboardingState?.outstanding?.length ? (
+              <RemainingRequirements
+                rows={onboardingState.requirements
+                  .filter((requirement) => requirement.state !== 'MET')
+                  .map((requirement) => ({
+                    label: requirement.label,
+                    done: false,
+                  }))}
+              />
+            ) : null}
+            {onboardingState?.customer ? (
+              <Text style={styles.message}>
+                Reference {onboardingState.customer.referenceMasked}
+              </Text>
+            ) : null}
+            <Text style={styles.message}>
+              If you believe this is wrong, contact support
+              {onboardingState?.customer ? ' with the reference above' : ''}. Do not create a second
+              registration for the same phone number.
+            </Text>
+            <Button label="Start again" variant="text" onPress={() => void reset()} />
+          </View>
+        )}
+        {step === 'ACTIVATED' && (
+          <View>
+            {onboardingState?.credentials?.mobileOtpRequired ? (
+              <>
+                <Text style={styles.message}>
+                  {onboardingState.nextAction ||
+                    'Your account is activated. Enter your passcode to sign in.'}
+                </Text>
+                <Text>Enter your passcode</Text>
+                <Input
+                  testID="onboarding-passcode"
+                  label="Login passcode"
+                  secureTextEntry
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  value={passcode}
+                  onChangeText={(text) => setPasscode(text.replace(/\D/g, ''))}
+                />
+                <Button label="Sign in" loading={busy} onPress={onboardingLogin} />
+                <Button label="Start again" variant="text" onPress={() => void reset()} />
+              </>
+            ) : (
+              <>
+                <Text style={styles.message}>
+                  Your account is activated. Sign in with your passcode to use financial services.
+                </Text>
+                <Button label="Go to sign in" onPress={() => navigation.navigate('Login')} />
+              </>
             )}
-          <Button label="Start again" variant="text" onPress={() => void reset()} />
-        </View>
-      )}
-      <Button label="Back to Sign In" variant="text" onPress={() => navigation.navigate('Login')} />
-    </ScrollView>
+          </View>
+        )}
+        {step === 'ONBOARDING_LOGIN' && (
+          <View>
+            {onboardingState?.credentials?.rotationRequired ? (
+              <>
+                <Text style={styles.message}>{onboardingState.nextAction}</Text>
+                <Button
+                  label="Sign in with temporary password"
+                  onPress={() => navigation.navigate('Login')}
+                />
+              </>
+            ) : (
+              <>
+                {onboardingState?.customer?.status === 'ACTIVE' ? (
+                  <Text style={styles.message}>{onboardingState.nextAction}</Text>
+                ) : null}
+                <Text>Enter your passcode</Text>
+                <Input
+                  testID="onboarding-passcode"
+                  label="Login passcode"
+                  secureTextEntry
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  value={passcode}
+                  onChangeText={(text) => setPasscode(text.replace(/\D/g, ''))}
+                />
+                <Button
+                  label={
+                    onboardingState?.customer?.status === 'ACTIVE'
+                      ? 'Sign in'
+                      : 'Sign in to onboarding'
+                  }
+                  loading={busy}
+                  onPress={onboardingLogin}
+                />
+              </>
+            )}
+            <Button label="Start again" variant="text" onPress={() => void reset()} />
+          </View>
+        )}
+        {step === 'ONBOARDING_AUTHENTICATED' && (
+          <View>
+            <Text style={styles.message}>
+              You are signed in to onboarding only. Financial services remain unavailable because
+              onboarding eligibility is separate from financial eligibility.
+            </Text>
+            <RemainingRequirements
+              rows={[
+                { label: 'Phone verified', done: true },
+                { label: 'Login passcode set', done: true },
+                { label: 'Transaction PIN set', done: true },
+                {
+                  label: 'KYC assessment approved (financial access)',
+                  done: false,
+                },
+              ]}
+            />
+            {onboardingKycLoading ? <Text>Loading verification status…</Text> : null}
+            {onboardingKycError ? <Text style={styles.error}>{onboardingKycError}</Text> : null}
+            {onboardingToken ? (
+              <CustomerKycVerificationPanel
+                api={customerOnboardingKycWorkflowApi(onboardingToken)}
+                workflow={onboardingKyc}
+                onRefresh={refreshOnboardingKyc}
+              />
+            ) : null}
+            <Button label="Sign out of onboarding" loading={busy} onPress={onboardingLogout} />
+          </View>
+        )}
+        {step === 'RESULT' && (
+          <View>
+            <Text style={styles.message}>{result}</Text>
+            {(result.startsWith('Test credentials saved') ||
+              result.startsWith('Credentials saved')) && (
+              <>
+                {claimFlow &&
+                result.startsWith('Credentials saved') &&
+                onboardingState?.customer?.status !== 'ACTIVE' ? (
+                  // ARENA 20 — N07 (v8 p34): the saved / access-pending registration state, mapped
+                  // onto this registration result. Credentials are already created; only the
+                  // account-review (financial access) step remains, exactly as the design shows.
+                  <View testID="registration-progress-saved">
+                    <Text style={styles.progressTitle}>Your progress is saved</Text>
+                    <Text style={styles.message}>
+                      There's one more account review before you can transact.
+                    </Text>
+                    <View style={styles.progressList}>
+                      <View style={styles.progressRow}>
+                        <View style={styles.progressRowText}>
+                          <Text style={styles.message}>Phone verified</Text>
+                          <Text style={styles.progressStatus}>Completed</Text>
+                        </View>
+                        <Text style={styles.progressChipDone}>Done</Text>
+                      </View>
+                      <View style={styles.progressRow}>
+                        <View style={styles.progressRowText}>
+                          <Text style={styles.message}>Credentials created</Text>
+                          <Text style={styles.progressStatus}>Completed</Text>
+                        </View>
+                        <Text style={styles.progressChipDone}>Done</Text>
+                      </View>
+                      <View style={styles.progressRow}>
+                        <View style={styles.progressRowText}>
+                          <Text style={styles.message}>Financial access</Text>
+                          <Text style={styles.progressStatus}>Account eligibility pending</Text>
+                        </View>
+                        <Text style={styles.progressChipPending}>Pending</Text>
+                      </View>
+                    </View>
+                    {onboardingState?.customer ? (
+                      <Text style={styles.message}>
+                        Reference {onboardingState.customer.referenceMasked} · KYC{' '}
+                        {onboardingState.customer.kycStatus} {onboardingState.customer.kycLevel}
+                      </Text>
+                    ) : null}
+                    {/* Existing journey action, kept: the pending claim must still reach onboarding
+                      sign-in (the approved Phase C path); v8's actions are added, not substituted. */}
+                    <Button
+                      label="Continue to onboarding sign in"
+                      onPress={() => setStep('ONBOARDING_LOGIN')}
+                    />
+                    <Button
+                      label="Check verification status"
+                      variant="outline"
+                      loading={busy}
+                      onPress={() => void refreshOnboardingState()}
+                    />
+                    <Button
+                      label="Sign out"
+                      variant="text"
+                      onPress={() => {
+                        void reset().then(() => navigation.navigate('Login'));
+                      }}
+                    />
+                  </View>
+                ) : (
+                  <>
+                    <RemainingRequirements
+                      rows={
+                        claimFlow && onboardingState?.customer?.status === 'ACTIVE'
+                          ? [
+                              { label: 'Login passcode set', done: true },
+                              { label: 'Transaction PIN set', done: true },
+                              ...onboardingState.requirements.map((requirement) => ({
+                                label: requirement.label,
+                                done: requirement.state === 'MET',
+                              })),
+                            ]
+                          : [
+                              { label: 'Phone verified', done: true },
+                              {
+                                label: 'Identity (BVN/NIN) verified',
+                                done: claimFlow || !!session?.matchedAttemptId,
+                              },
+                              {
+                                label: 'Verification consent recorded',
+                                done: true,
+                              },
+                              { label: 'Login passcode set', done: true },
+                              { label: 'Transaction PIN set', done: true },
+                              {
+                                label: 'KYC assessment approved (financial access)',
+                                done: false,
+                              },
+                            ]
+                      }
+                    />
+                    <Button
+                      label={
+                        claimFlow && onboardingState?.customer?.status === 'ACTIVE'
+                          ? 'Continue to sign in'
+                          : 'Continue to onboarding sign in'
+                      }
+                      onPress={() => setStep('ONBOARDING_LOGIN')}
+                    />
+                  </>
+                )}
+              </>
+            )}
+            {result.startsWith('Synthetic identity matched') && (
+              <Button label="Create test draft" loading={busy} onPress={completeDraft} />
+            )}
+            {!result.startsWith('Synthetic identity matched') &&
+              !result.startsWith('Synthetic DRAFT created') &&
+              !result.startsWith('Test credentials saved') &&
+              !result.startsWith('Credentials saved') && (
+                <Button
+                  label="Return to verification"
+                  variant="outline"
+                  onPress={() => setStep('IDENTITY')}
+                />
+              )}
+            <Button label="Start again" variant="text" onPress={() => void reset()} />
+          </View>
+        )}
+        {step !== 'ONBOARDING_AUTHENTICATED' ? (
+          <Button
+            label="Back to Sign In"
+            variant="text"
+            onPress={() => navigation.navigate('Login')}
+          />
+        ) : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 const styles = StyleSheet.create({
+  keyboardAvoiding: { flex: 1 },
   container: {
     flexGrow: 1,
     padding: theme.spacing.lg,
@@ -1323,19 +1630,71 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: theme.spacing.md,
   },
+  otpContent: { flexGrow: 1, alignItems: 'center' },
+  otpStep: {
+    alignSelf: 'flex-start',
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+  },
+  otpArt: { width: 205, height: 145, marginTop: theme.spacing.lg },
+  otpTitle: {
+    fontSize: 23,
+    fontWeight: '700',
+    textAlign: 'center',
+    color: theme.colors.board.ink,
+    marginTop: theme.spacing.md,
+  },
+  otpCodeWrap: {
+    width: '100%',
+    position: 'relative',
+    marginVertical: theme.spacing.md,
+  },
+  otpCodeRow: { flexDirection: 'row', gap: 8 },
+  otpCodeBox: {
+    flex: 1,
+    height: 50,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  otpCodeDigit: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: theme.colors.board.ink,
+  },
+  otpCodeInput: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    color: 'transparent',
+  },
+  otpDescription: {
+    fontSize: theme.typography.sizes.sm,
+    lineHeight: 20,
+    textAlign: 'center',
+    color: theme.colors.neutral.slate,
+    marginVertical: theme.spacing.md,
+  },
+  phoneContent: { flexGrow: 1 },
+  phoneAction: {
+    alignSelf: 'stretch',
+    marginTop: 'auto',
+    paddingTop: theme.spacing.xl,
+  },
   stepper: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'center',
+    alignItems: 'center',
     paddingVertical: theme.spacing.md,
-    gap: theme.spacing.xs,
   },
-  stepperItem: { alignItems: 'center', width: 84, gap: theme.spacing.xs },
   stepperDot: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1.5,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
     borderColor: theme.colors.board.mintLine,
     backgroundColor: theme.colors.neutral.white,
     alignItems: 'center',
@@ -1346,24 +1705,19 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.board.green,
   },
   stepperNumber: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.bold,
+    fontSize: theme.typography.sizes.xs,
     color: theme.colors.board.greenDeep,
   },
   stepperNumberActive: { color: theme.colors.neutral.white },
   stepperLine: {
-    height: 1.5,
+    height: 1,
     backgroundColor: theme.colors.board.mintLine,
-    marginTop: 14.5,
     flex: 1,
-    maxWidth: 40,
   },
   stepperLabel: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
-    fontWeight: theme.typography.weights.medium,
+    color: theme.colors.neutral.slate,
   },
-  stepperLabelActive: { color: theme.colors.board.ink },
   message: {
     fontSize: theme.typography.sizes.base,
     color: theme.colors.neutral.slate,
@@ -1404,7 +1758,10 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.feedback.warning,
   },
-  error: { color: theme.colors.feedback.error, marginVertical: theme.spacing.md },
+  error: {
+    color: theme.colors.feedback.error,
+    marginVertical: theme.spacing.md,
+  },
   checklist: {
     backgroundColor: theme.colors.surface.cream,
     borderRadius: 10,

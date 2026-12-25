@@ -1,3 +1,4 @@
+import { formatDateTime } from '../src/services/presentation';
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Share } from 'react-native';
@@ -34,8 +35,13 @@ jest.mock('expo-sharing', () => ({
 const mockNavigate = jest.fn();
 let mockParams: Record<string, unknown> = {};
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
   useRoute: () => ({ params: mockParams }),
+  // Lane B: screens reload on focus; run the effect once like a first focus.
+  useFocusEffect: (effect: () => void) => {
+    const ReactLocal = require('react');
+    ReactLocal.useEffect(() => effect(), [effect]);
+  },
 }));
 
 const shareSpy = jest.spyOn(Share, 'share');
@@ -111,6 +117,16 @@ describe('TransactionReceiptScreen', () => {
     expect(copiedText).not.toContain('08030000001');
   });
 
+  test('masks a formatted receiving number using only its last four digits', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue({
+      ...receipt,
+      counterparty: { displayName: 'Sample Recipient', receivingNumber: '+234 803-000-0001' },
+    });
+    const { findByText, queryByText } = render(<TransactionReceiptScreen />);
+    expect(await findByText('•••• 0001')).toBeTruthy();
+    expect(queryByText('+234 803-000-0001')).toBeNull();
+  });
+
   test('downloads the exact receipt as a local file and opens the save/share sheet', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(receipt);
     const { getByTestId } = render(<TransactionReceiptScreen />);
@@ -182,7 +198,7 @@ describe('TransactionReceiptScreen', () => {
         'Transfer to Chidi Okeke',
         '•••• 0001',
         'Amount: ₦1,250.00',
-        'Date: 12 Nov 2026, 08:00',
+        `Date: ${formatDateTime(receipt.createdAt)}`,
         'Status: Completed',
         'Reference: MNJ-RECEIPT-1',
       ].join('\n'),

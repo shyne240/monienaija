@@ -1,5 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -26,13 +35,13 @@ type RouteType = RouteProp<RootStackParamList, 'CredentialRecovery'>;
 const PURPOSE_COPY: Record<RecoveryPurpose, { title: string; secretLabel: string; done: string }> =
   {
     LOGIN_PASSCODE: {
-      title: 'Reset your login passcode',
-      secretLabel: 'New six-digit login passcode',
+      title: 'Set new passcode',
+      secretLabel: 'New login passcode',
       done: 'Your login passcode was replaced. Sign in with the new passcode.',
     },
     TRANSACTION_PIN: {
-      title: 'Reset your transaction PIN',
-      secretLabel: 'New four-digit transaction PIN',
+      title: 'Set your transaction PIN',
+      secretLabel: 'New transaction PIN',
       done: 'Your transaction PIN was replaced. Sign in again — recovery closed every open session, so the app will ask you to log in.',
     },
   };
@@ -59,6 +68,13 @@ export const CredentialRecoveryScreen: React.FC = () => {
   const secretWord = secretLength === 4 ? 'four' : 'six';
 
   const [policy, setPolicy] = useState<RecoveryPolicyView | null>(null);
+  const [policyLoading, setPolicyLoading] = useState(true);
+  const [resendAtMs, setResendAtMs] = useState(0);
+  const [nowMs, setNowMs] = useState(Date.now());
+  const phoneRef = useRef<TextInput>(null);
+  const codeRef = useRef<TextInput>(null);
+  const secretRef = useRef<TextInput>(null);
+  const confirmationRef = useRef<TextInput>(null);
   const [policyError, setPolicyError] = useState<string>('');
   const [step, setStep] = useState<RecoveryStep>('PHONE');
   const [phone, setPhone] = useState(route.params?.phone ?? '');
@@ -78,6 +94,7 @@ export const CredentialRecoveryScreen: React.FC = () => {
   const [tokenExpiresInSeconds, setTokenExpiresInSeconds] = useState(0);
 
   const loadPolicy = useCallback(async () => {
+    setPolicyLoading(true);
     setPolicyError('');
     try {
       const view = await CredentialRecoveryApi.policy();
@@ -85,12 +102,21 @@ export const CredentialRecoveryScreen: React.FC = () => {
     } catch (error) {
       setPolicy(null);
       setPolicyError(describeRecoveryFailure(error, 'PHONE').body);
+    } finally {
+      setPolicyLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadPolicy();
   }, [loadPolicy]);
+
+  useEffect(() => {
+    if (resendAtMs <= Date.now()) return undefined;
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [resendAtMs]);
+  const resendCooldown = Math.max(0, Math.ceil((resendAtMs - nowMs) / 1000));
 
   const fail = (error: unknown, atStep: RecoveryStep) => {
     setFeedback(describeRecoveryFailure(error, atStep));
@@ -99,6 +125,7 @@ export const CredentialRecoveryScreen: React.FC = () => {
   const handleRequestChallenge = async () => {
     if (!isPlausibleRecoveryPhone(phone)) {
       setValidationError('Enter the Nigerian phone number on your account, e.g. 08012345678');
+      phoneRef.current?.focus();
       return;
     }
     setValidationError('');
@@ -109,6 +136,8 @@ export const CredentialRecoveryScreen: React.FC = () => {
       // ACCEPTED is deliberately identical whether or not the number is recoverable: never state
       // that an account exists — only what happens next if it does.
       setChallengeId(response.challengeId);
+      setResendAtMs(Date.now() + Math.max(0, response.resendAfterSeconds) * 1000);
+      setNowMs(Date.now());
       setChallengeIssuedAtMs(Date.now());
       setChallengeExpiresInSeconds(response.expiresInSeconds);
       setCode('');
@@ -123,6 +152,7 @@ export const CredentialRecoveryScreen: React.FC = () => {
   const handleVerify = async () => {
     if (!/^\d{6}$/.test(code)) {
       setValidationError('Enter the six-digit code from the SMS');
+      codeRef.current?.focus();
       return;
     }
     setValidationError('');
@@ -162,10 +192,12 @@ export const CredentialRecoveryScreen: React.FC = () => {
       setValidationError(
         `Enter exactly ${secretLength} digits for the ${copy.secretLabel.toLowerCase()}`,
       );
+      secretRef.current?.focus();
       return;
     }
     if (secret !== confirmation) {
       setValidationError('The two entries do not match');
+      confirmationRef.current?.focus();
       return;
     }
     setValidationError('');
@@ -203,6 +235,20 @@ export const CredentialRecoveryScreen: React.FC = () => {
   const policyBlocked =
     policyError !== '' ||
     (policy !== null && (!policy.enabled || !policy.purposes.includes(purpose)));
+
+  // v8: p7/p8 login-passcode recovery is back-only; p60/p61/p63 terminal
+  // states carry 'Recover account'; p62/p66 PIN recovery carries
+  // 'Recover transaction PIN'.
+  useLayoutEffect(() => {
+    navigation.setOptions?.({
+      title:
+        purpose === 'TRANSACTION_PIN'
+          ? 'Recover transaction PIN'
+          : step === 'DONE' || step === 'EXPIRED' || feedback?.supportRequired || policyBlocked
+            ? 'Recover account'
+            : '',
+    });
+  }, [navigation, purpose, step, feedback?.supportRequired, policyBlocked]);
 
   const renderPolicyState = () => (
     <View style={styles.form}>
@@ -253,8 +299,9 @@ export const CredentialRecoveryScreen: React.FC = () => {
     if (step === 'DONE') {
       return (
         <View style={styles.form}>
+          <Text style={styles.title}>You&apos;re ready to sign in</Text>
           <View style={[styles.banner, styles.bannerSuccess]}>
-            <Text style={styles.bannerTitle}>Credential replaced</Text>
+            <Text style={styles.bannerTitle}>Sign in again</Text>
             <Text style={styles.bannerBody}>{copy.done}</Text>
           </View>
           <Button
@@ -271,7 +318,7 @@ export const CredentialRecoveryScreen: React.FC = () => {
     if (step === 'EXPIRED') {
       return (
         <View style={styles.form}>
-          <Text style={styles.helperText}>Let's send a new code</Text>
+          <Text style={styles.title}>Let&apos;s send a new code</Text>
           <Text style={styles.helperText}>
             Your recovery code has expired. Request a fresh code to continue.
           </Text>
@@ -298,6 +345,39 @@ export const CredentialRecoveryScreen: React.FC = () => {
       );
     }
 
+    // N36: a support-required outcome is terminal in-app. The form must not stay
+    // retryable behind the banner (the service contract states this explicitly).
+    if (feedback?.supportRequired) {
+      return (
+        <View style={styles.form}>
+          <Text style={styles.title}>We need a little more help</Text>
+          <Text style={styles.helperText}>
+            We couldn&apos;t complete the identity checks for account recovery. Your account stays
+            protected — your credential hasn&apos;t changed. Contact Support through an approved
+            channel to finish, or return to sign in.
+          </Text>
+          <Button
+            label="Back to sign in"
+            style={styles.button}
+            onPress={() => navigation.navigate('Login')}
+          />
+        </View>
+      );
+    }
+
+    if (policyLoading && !policy && !policyError) {
+      return (
+        <View
+          style={styles.form}
+          accessibilityRole="progressbar"
+          accessibilityLabel="Checking recovery availability"
+        >
+          <ActivityIndicator color={theme.colors.board.green} />
+          <Text style={styles.helperText}>Checking recovery availability…</Text>
+        </View>
+      );
+    }
+
     if (policyBlocked) return renderPolicyState();
 
     if (step === 'PHONE') {
@@ -309,15 +389,22 @@ export const CredentialRecoveryScreen: React.FC = () => {
             already holds for you.
           </Text>
           <Input
+            ref={phoneRef}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="phone-pad"
             label="Phone Number"
+            accessibilityLabel="Phone Number"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+            returnKeyType="done"
+            onSubmitEditing={() => void handleRequestChallenge()}
             placeholder="e.g. 08012345678"
             value={phone}
             onChangeText={(text) => {
               setPhone(text);
               if (validationError) setValidationError('');
+              if (feedback) setFeedback(null);
             }}
           />
           <Button
@@ -338,10 +425,16 @@ export const CredentialRecoveryScreen: React.FC = () => {
             way. It expires shortly and can be used once.
           </Text>
           <Input
+            ref={codeRef}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="number-pad"
             label="Six-digit code"
+            accessibilityLabel="Six-digit code"
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            returnKeyType="done"
+            onSubmitEditing={() => void handleVerify()}
             maxLength={6}
             placeholder="123456"
             value={code}
@@ -358,9 +451,9 @@ export const CredentialRecoveryScreen: React.FC = () => {
             onPress={handleVerify}
           />
           <Button
-            label="Send a new code"
+            label={resendCooldown > 0 ? `Send a new code in ${resendCooldown}s` : 'Send a new code'}
             variant="text"
-            disabled={submitting}
+            disabled={submitting || resendCooldown > 0}
             onPress={handleRequestChallenge}
           />
         </View>
@@ -369,15 +462,25 @@ export const CredentialRecoveryScreen: React.FC = () => {
 
     return (
       <View style={styles.form}>
+        <Text style={styles.title}>{copy.title}</Text>
         <Text style={styles.helperText}>
+          {purpose === 'TRANSACTION_PIN'
+            ? 'Choose a new four-digit PIN after your recovery checks are approved. For payments only — your six-digit login passcode remains separate.'
+            : 'Choose a six-digit login passcode for your account. Exactly six numeric digits.'}{' '}
           Choose a new value only you know. MonieNaija never shows it back to you and never stores
           it in readable form.
         </Text>
         <Input
+          ref={secretRef}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="number-pad"
           label={copy.secretLabel}
+          accessibilityLabel={copy.secretLabel}
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="next"
+          onSubmitEditing={() => confirmationRef.current?.focus()}
           maxLength={secretLength}
           placeholder={`Enter ${secretWord} digits`}
           secureTextEntry
@@ -388,10 +491,20 @@ export const CredentialRecoveryScreen: React.FC = () => {
           }}
         />
         <Input
+          ref={confirmationRef}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="number-pad"
-          label="Confirm new value"
+          label={
+            purpose === 'TRANSACTION_PIN' ? 'Confirm transaction PIN' : 'Confirm login passcode'
+          }
+          accessibilityLabel={
+            purpose === 'TRANSACTION_PIN' ? 'Confirm transaction PIN' : 'Confirm login passcode'
+          }
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="done"
+          onSubmitEditing={() => void handleComplete()}
           maxLength={secretLength}
           placeholder={`Repeat ${secretWord} digits`}
           secureTextEntry
@@ -403,7 +516,7 @@ export const CredentialRecoveryScreen: React.FC = () => {
         />
         <Button
           loading={submitting}
-          label="Replace credential"
+          label={purpose === 'TRANSACTION_PIN' ? 'Save transaction PIN' : 'Save passcode'}
           style={styles.button}
           onPress={handleComplete}
         />
@@ -420,18 +533,27 @@ export const CredentialRecoveryScreen: React.FC = () => {
       style={styles.container}
     >
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Text style={styles.eyebrow}>Account recovery</Text>
-          <Text style={styles.title}>Recover account</Text>
-          <Text style={styles.subtitle}>
-            Get a code to recover your account and set a new password.
-          </Text>
-          <Text style={styles.purposeTitle}>{copy.title}</Text>
-          <Text style={styles.purposeNote}>
-            Recovery is a separate, evidence-based process. It never grants financial access and
-            never overrides a compliance hold or session restriction.
-          </Text>
-        </View>
+        {step !== 'SECRET' &&
+          step !== 'DONE' &&
+          step !== 'EXPIRED' &&
+          !feedback?.supportRequired && (
+            <View style={styles.header}>
+              <Text style={styles.eyebrow}>Account recovery</Text>
+              <Text style={styles.title}>
+                {purpose === 'TRANSACTION_PIN' ? 'Recover transaction PIN' : 'Recover account'}
+              </Text>
+              <Text style={styles.subtitle}>
+                {purpose === 'TRANSACTION_PIN'
+                  ? 'Get a code to recover your account and set a new transaction PIN.'
+                  : 'Get a code to recover your account and set a new login passcode.'}
+              </Text>
+              <Text style={styles.purposeTitle}>{copy.title}</Text>
+              <Text style={styles.purposeNote}>
+                Recovery is a separate, evidence-based process. It never grants financial access and
+                never overrides a compliance hold or session restriction.
+              </Text>
+            </View>
+          )}
 
         {!!validationError && (
           <View accessibilityRole="alert" style={styles.banner}>

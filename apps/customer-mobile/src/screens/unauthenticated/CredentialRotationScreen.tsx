@@ -190,6 +190,10 @@ export const CredentialRotationScreen: React.FC = () => {
             autoCapitalize="none"
             autoCorrect={false}
             label="Temporary access credential"
+            accessibilityLabel="Temporary access credential"
+            autoComplete="current-password"
+            textContentType="password"
+            editable={!!rotationCustomerId}
             placeholder="From your MonieNaija message"
             secureTextEntry
             value={currentPassword}
@@ -202,41 +206,62 @@ export const CredentialRotationScreen: React.FC = () => {
             autoCapitalize="none"
             autoCorrect={false}
             label="New login passcode"
+            accessibilityLabel="New login passcode"
             placeholder="6-digit login passcode"
             secureTextEntry
+            keyboardType="number-pad"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            editable={!!rotationCustomerId}
             maxLength={6}
             value={newPassword}
             onChangeText={(text) => {
-              setNewPassword(text);
+              setNewPassword(text.replace(/\D/g, ''));
               if (validationError) setValidationError('');
+              if (feedback) setFeedback(null);
             }}
           />
           {/* Board 01's rules card — every rule here is enforced by the rotation contract. */}
           <View style={styles.rulesCard}>
-            <View style={styles.ruleRow}>
-              <Text style={styles.ruleCheck}>✓</Text>
-              <Text style={styles.ruleText}>Exactly six numeric digits</Text>
-            </View>
-            <View style={styles.ruleRow}>
-              <Text style={styles.ruleCheck}>✓</Text>
-              <Text style={styles.ruleText}>Different from your temporary password</Text>
-            </View>
-            <View style={styles.ruleRow}>
-              <Text style={styles.ruleCheck}>✓</Text>
-              <Text style={styles.ruleText}>Both entries match</Text>
-            </View>
+            {[
+              { met: /^\d{6}$/.test(newPassword), text: 'Exactly six numeric digits' },
+              {
+                met: newPassword.length > 0 && newPassword !== currentPassword,
+                text: 'Different from your temporary password',
+              },
+              {
+                met: newPassword.length > 0 && newPassword === confirmation,
+                text: 'Both entries match',
+              },
+            ].map((rule) => (
+              <View key={rule.text} style={styles.ruleRow}>
+                <Text
+                  style={styles.ruleCheck}
+                  accessibilityLabel={rule.met ? 'Met' : 'Not yet met'}
+                >
+                  {rule.met ? '✓' : '○'}
+                </Text>
+                <Text style={styles.ruleText}>{rule.text}</Text>
+              </View>
+            ))}
           </View>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             label="Confirm new login passcode"
+            accessibilityLabel="Confirm new login passcode"
             placeholder="Repeat the passcode"
             secureTextEntry
+            keyboardType="number-pad"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            editable={!!rotationCustomerId}
             maxLength={6}
             value={confirmation}
             onChangeText={(text) => {
-              setConfirmation(text);
+              setConfirmation(text.replace(/\D/g, ''));
               if (validationError) setValidationError('');
+              if (feedback) setFeedback(null);
             }}
           />
           <Button

@@ -162,10 +162,33 @@ function resolveBadgeStatus(item: TransferListItem): BadgeStatus {
       }
     case 'CASH_IN':
     case 'CASH_OUT':
-      // Only ever surfaced from already-posted ledger journals.
+      // Only ever surfaced from already-posted ledger journals, unless the
+      // backend explicitly recorded a terminal failure for the row.
+      if (item.status === 'FAILED' || item.status === 'REJECTED') return 'FAILED';
+      if (item.status === 'CANCELLED') return 'CANCELLED';
+      if (item.status === 'EXPIRED') return 'EXPIRED';
+      if (item.status === 'REVERSED') return 'REVERSED';
       return 'SUCCESS';
     default:
-      return 'PENDING';
+      // Bank and other unified types share the terminal status vocabulary:
+      // a FAILED bank transfer must never badge as "Pending".
+      switch (item.status) {
+        case 'COMPLETED':
+        case 'APPROVED':
+        case 'CLAIMED':
+          return 'SUCCESS';
+        case 'FAILED':
+        case 'REJECTED':
+          return 'FAILED';
+        case 'CANCELLED':
+          return 'CANCELLED';
+        case 'EXPIRED':
+          return 'EXPIRED';
+        case 'REVERSED':
+          return 'REVERSED';
+        default:
+          return 'PENDING';
+      }
   }
 }
 
@@ -231,6 +254,10 @@ function resolveSign(item: TransferListItem): TransactionSign {
     case 'CASH_OUT':
       return 'OUT';
     default:
+      // Only sign bank/other rows once the backend recorded completion.
+      if (!['COMPLETED', 'APPROVED', 'CLAIMED'].includes(item.status)) return 'NEUTRAL';
+      if (item.direction === 'SENT' || item.direction === 'DEBIT') return 'OUT';
+      if (item.direction === 'RECEIVED' || item.direction === 'CREDIT') return 'IN';
       return 'NEUTRAL';
   }
 }

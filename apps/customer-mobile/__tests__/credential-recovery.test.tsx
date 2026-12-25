@@ -163,7 +163,7 @@ describe('CredentialRecoveryScreen', () => {
     fireEvent.changeText(getByPlaceholderText('123456'), '482913');
     fireEvent.press(getByText('Verify code'));
 
-    await waitFor(() => expect(getByText('Replace credential')).toBeTruthy());
+    await waitFor(() => expect(getByText('Save passcode')).toBeTruthy());
     expect(api.verifyChallenge).toHaveBeenCalledWith(
       '11111111-1111-4111-8111-111111111111',
       '482913',
@@ -171,9 +171,9 @@ describe('CredentialRecoveryScreen', () => {
 
     fireEvent.changeText(getByPlaceholderText('Enter six digits'), '246810');
     fireEvent.changeText(getByPlaceholderText('Repeat six digits'), '246810');
-    fireEvent.press(getByText('Replace credential'));
+    fireEvent.press(getByText('Save passcode'));
 
-    await waitFor(() => expect(getByText('Credential replaced')).toBeTruthy());
+    await waitFor(() => expect(getByText('Sign in again')).toBeTruthy());
     expect(api.complete).toHaveBeenCalledWith('A'.repeat(43), '246810', '246810');
   });
 
@@ -261,7 +261,7 @@ describe('CredentialRecoveryScreen', () => {
     expect(getByText('Send a new code')).toBeTruthy();
     expect(getByText('Back to sign in')).toBeTruthy();
     // A fresh code restarts the challenge; no credential step was ever reachable from EXPIRED.
-    expect(queryByText('Replace credential')).toBeNull();
+    expect(queryByText('Save passcode')).toBeNull();
     expect(api.complete).not.toHaveBeenCalled();
 
     now.mockRestore();
@@ -298,17 +298,17 @@ describe('CredentialRecoveryScreen', () => {
     await waitFor(() => expect(getByText('Verify code')).toBeTruthy());
     fireEvent.changeText(getByPlaceholderText('123456'), '482913');
     fireEvent.press(getByText('Verify code'));
-    await waitFor(() => expect(getByText('Replace credential')).toBeTruthy());
+    await waitFor(() => expect(getByText('Save passcode')).toBeTruthy());
 
     // The token's server-issued 600s lifetime elapses before completion.
     clock += 601_000;
     fireEvent.changeText(getByPlaceholderText('Enter six digits'), '246810');
     fireEvent.changeText(getByPlaceholderText('Repeat six digits'), '246810');
-    fireEvent.press(getByText('Replace credential'));
+    fireEvent.press(getByText('Save passcode'));
 
     await waitFor(() => expect(getByText("Let's send a new code")).toBeTruthy());
     expect(getByText('Your credential has not been changed.')).toBeTruthy();
-    expect(queryByText('Credential replaced')).toBeNull();
+    expect(queryByText('Sign in again')).toBeNull();
 
     now.mockRestore();
   });

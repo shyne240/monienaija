@@ -22,8 +22,9 @@ describe('CardsScreen — approved empty state (N13)', () => {
   });
 
   test('renders the approved design copy verbatim', () => {
-    const { getByText } = render(<CardsScreen />);
+    const { getByText, getByTestId } = render(<CardsScreen />);
 
+    expect(getByTestId('cards-empty-illustration', { includeHiddenElements: true })).toBeTruthy();
     expect(getByText('No cards yet')).toBeTruthy();
     expect(
       getByText('When a card is available for your account, you’ll find it here.'),

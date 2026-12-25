@@ -1,5 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -32,6 +41,26 @@ function isKnownCategory(value: unknown): value is Category {
   return typeof value === 'string' && (CATEGORIES as readonly string[]).includes(value);
 }
 
+// Presentation labels only; submitted values remain the backend categories.
+// "Transfer issue" matches approved v8 p21.
+const CATEGORY_LABELS: Record<Category, string> = {
+  TRANSFER: 'Transfer issue',
+  WALLET: 'Wallet',
+  PIN: 'PIN',
+  AUTHENTICATION: 'Authentication',
+  PROFILE: 'Profile',
+  CASH_IN: 'Cash in',
+  CASH_OUT: 'Cash out',
+  CASH_TO_CASH: 'Cash to cash',
+  FUNDING: 'Funding',
+  OTHER: 'Other',
+};
+
+// Verified real maximum: mobile validation/maxLength and backend
+// CreateSupportTicketDto @MaxLength(4000) on description. Approved p21's
+// illustrative 90/500 is not imposed, as it would falsely restrict cases.
+const DESCRIPTION_MAX_LENGTH = 4000;
+
 /**
  * V1-CUSTOMER-02 / V1-CUSTOMER-09 — Create a support ticket against the real,
  * authenticated `POST /customers/me/support/tickets` route. No financial
@@ -62,7 +91,12 @@ export const CreateSupportTicketScreen: React.FC = () => {
   );
   const [description, setDescription] = useState(params?.description ?? '');
   const [isLoading, setIsLoading] = useState(false);
+  const [categoryOpen, setCategoryOpen] = useState(false);
   const [error, setError] = useState('');
+  const [subjectError, setSubjectError] = useState('');
+  const [descriptionError, setDescriptionError] = useState('');
+  const subjectRef = useRef<TextInput>(null);
+  const descriptionRef = useRef<TextInput>(null);
 
   // Idempotency key, fresh per submission attempt session (regenerated after any
   // non-retryable outcome) so a double-tap or a network retry of THIS submit never
@@ -81,12 +115,28 @@ export const CreateSupportTicketScreen: React.FC = () => {
 
   const handleSubmit = async () => {
     setError('');
-    if (subject.trim().length < 3) {
-      setError('Subject must be at least 3 characters.');
+    // Validate every field, show each error beside its field, and move focus
+    // to the first invalid field (Subject before Description, in screen order).
+    const nextSubjectError =
+      subject.trim().length < 3
+        ? 'Subject must be at least 3 characters.'
+        : subject.trim().length > 200
+          ? 'Subject cannot exceed 200 characters.'
+          : '';
+    const nextDescriptionError =
+      description.trim().length < 3
+        ? 'Please describe your issue (at least 3 characters).'
+        : description.trim().length > DESCRIPTION_MAX_LENGTH
+          ? `Description cannot exceed ${DESCRIPTION_MAX_LENGTH} characters.`
+          : '';
+    setSubjectError(nextSubjectError);
+    setDescriptionError(nextDescriptionError);
+    if (nextSubjectError) {
+      subjectRef.current?.focus();
       return;
     }
-    if (description.trim().length < 3) {
-      setError('Please describe your issue (at least 3 characters).');
+    if (nextDescriptionError) {
+      descriptionRef.current?.focus();
       return;
     }
 
@@ -106,9 +156,8 @@ export const CreateSupportTicketScreen: React.FC = () => {
       navigation.goBack();
     } catch (err: any) {
       setError(
-        err instanceof ApiError
-          ? err.message || 'Failed to submit ticket.'
-          : 'Failed to submit ticket.',
+        "Your case wasn't saved. Your message is still here. Try submitting it again." +
+          (err instanceof ApiError && err.message ? ` (${err.message})` : ''),
       );
       // A genuinely failed attempt should still be retryable under the same key (safe
       // replay); only move to a fresh key once the user successfully leaves this screen.
@@ -117,14 +166,22 @@ export const CreateSupportTicketScreen: React.FC = () => {
     }
   };
 
-  const hasTransactionContext = !!(params?.relatedTransferId || params?.fundingRequestId);
+  // A linked transfer is shown only when a real relatedTransferId was supplied
+  // by the originating screen; a funding link is labelled as funding, never
+  // presented as a transfer, and neither shows invented amounts/references.
+  const hasLinkedTransfer = !!params?.relatedTransferId;
+  const hasLinkedFunding = !hasLinkedTransfer && !!params?.fundingRequestId;
 
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        testID="support-create-scroll"
+      >
         <View style={styles.header}>
           <Text style={styles.title}>Report a problem</Text>
           <Text style={styles.subtitle}>
@@ -133,61 +190,118 @@ export const CreateSupportTicketScreen: React.FC = () => {
           </Text>
         </View>
 
-        {hasTransactionContext && (
+        {(hasLinkedTransfer || hasLinkedFunding) && (
           <View style={styles.contextBanner} testID="support-transaction-context-banner">
             <View style={styles.contextHead}>
-              <Feather name="link" size={16} color={theme.colors.board.green} />
-              <Text style={styles.contextTitle}>Linked transfer</Text>
+              <View style={styles.contextIcon}>
+                <Feather
+                  name={hasLinkedTransfer ? 'repeat' : 'link'}
+                  size={18}
+                  color={theme.colors.board.green}
+                />
+              </View>
+              <Text style={styles.contextTitle}>
+                {hasLinkedTransfer ? 'Linked transfer' : 'Linked funding'}
+              </Text>
             </View>
             <Text style={styles.contextText}>
-              This ticket will be linked to the transaction you selected, so Support can look it up
-              without you needing to share any extra reference.
+              This ticket will be linked to the {hasLinkedTransfer ? 'transfer' : 'funding'} you
+              selected, so Support can look it up without you needing to share any extra reference.
             </Text>
-          </View>
-        )}
-
-        {!!error && (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
 
         <View style={styles.form}>
           <Input
-            label="Subject"
+            ref={subjectRef}
+            label="Subject (required)"
+            accessibilityLabel="Subject, required"
             placeholder="Brief summary of the issue"
             value={subject}
-            onChangeText={setSubject}
+            maxLength={200}
+            error={subjectError || undefined}
+            testID="support-subject-input"
+            onChangeText={(text) => {
+              setSubject(text);
+              if (subjectError) setSubjectError('');
+            }}
           />
 
           <Text style={styles.label}>Category</Text>
-          <View style={styles.chipRow}>
-            {CATEGORIES.map((cat) => (
-              <Button
-                key={cat}
-                label={cat.replace(/_/g, ' ')}
-                size="small"
-                style={styles.chip}
-                variant={category === cat ? 'primary' : 'outline'}
-                onPress={() => setCategory(cat)}
-                testID={`support-category-${cat}`}
-              />
-            ))}
-          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Category: ${CATEGORY_LABELS[category]}`}
+            accessibilityState={{ expanded: categoryOpen }}
+            testID={`support-category-${category}`}
+            style={styles.categorySelector}
+            onPress={() => setCategoryOpen((open) => !open)}
+          >
+            <Text style={styles.categoryText}>{CATEGORY_LABELS[category]}</Text>
+            <Feather
+              name={categoryOpen ? 'chevron-up' : 'chevron-down'}
+              size={20}
+              color={theme.colors.neutral.slate}
+            />
+          </TouchableOpacity>
+          {categoryOpen ? (
+            <View style={styles.categoryList}>
+              {CATEGORIES.filter((cat) => cat !== category).map((cat) => (
+                <TouchableOpacity
+                  key={cat}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: false }}
+                  testID={`support-category-${cat}`}
+                  style={styles.categoryOption}
+                  onPress={() => {
+                    setCategory(cat);
+                    setCategoryOpen(false);
+                  }}
+                >
+                  <Text style={styles.categoryText}>{CATEGORY_LABELS[cat]}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
 
           <Input
+            ref={descriptionRef}
             multiline
             numberOfLines={5}
             style={styles.textArea}
-            label="Description"
+            label="Description (required)"
+            accessibilityLabel="Description, required"
             placeholder="Describe what happened, including dates/amounts if relevant"
             value={description}
-            onChangeText={setDescription}
+            maxLength={DESCRIPTION_MAX_LENGTH}
+            error={descriptionError || undefined}
+            testID="support-description-input"
+            onChangeText={(text) => {
+              setDescription(text);
+              if (descriptionError) setDescriptionError('');
+            }}
           />
+
+          <Text
+            style={styles.counter}
+            testID="support-description-counter"
+            accessibilityLabel={`${description.length} of ${DESCRIPTION_MAX_LENGTH} characters used`}
+          >
+            {description.length}/{DESCRIPTION_MAX_LENGTH}
+          </Text>
+
+          {!!error && (
+            <View
+              style={styles.errorBanner}
+              accessibilityRole="alert"
+              testID="support-submit-error"
+            >
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
 
           <Button
             loading={isLoading}
-            label="Submit"
+            label={error ? 'Try again' : 'Submit'}
             style={styles.button}
             onPress={handleSubmit}
             testID="support-submit-button"
@@ -208,7 +322,7 @@ const styles = StyleSheet.create({
     padding: theme.spacing.xl,
   },
   header: {
-    marginBottom: theme.spacing.xl,
+    marginBottom: theme.spacing.md,
   },
   title: {
     fontSize: theme.typography.sizes.xxl,
@@ -230,7 +344,22 @@ const styles = StyleSheet.create({
   contextHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.xs,
+    gap: theme.spacing.sm,
+  },
+  contextIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.board.mintStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  counter: {
+    alignSelf: 'flex-end',
+    marginTop: -theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
   },
   contextTitle: {
     fontSize: theme.typography.sizes.sm,
@@ -250,6 +379,32 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.medium,
     color: theme.colors.neutral.charcoal,
     marginBottom: theme.spacing.xs,
+  },
+  categorySelector: {
+    minHeight: 50,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 12,
+    paddingHorizontal: theme.spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: theme.spacing.md,
+  },
+  categoryList: {
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 12,
+    marginBottom: theme.spacing.md,
+  },
+  categoryOption: {
+    minHeight: 44,
+    paddingHorizontal: theme.spacing.md,
+    justifyContent: 'center',
+  },
+  categoryText: {
+    color: theme.colors.board.ink,
+    fontSize: theme.typography.sizes.sm,
   },
   chipRow: {
     flexDirection: 'row',

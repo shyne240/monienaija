@@ -44,6 +44,8 @@ interface TransactionRowProps {
   onPress?: () => void;
   /** Board 02: Home's compact recent-activity rows omit the status pill; history keeps it. */
   showStatus?: boolean;
+  /** Compact Home layout leaves more room for the recipient and keeps long names readable. */
+  compact?: boolean;
   /**
    * ARENA 20 review finding — definitive rejections never debited anything: the amount is
    * shown unsigned and this caption makes "Nothing debited" explicit on the row.
@@ -65,6 +67,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
   onGetHelp,
   onPress,
   showStatus = true,
+  compact = false,
   nothingDebited = false,
 }) => {
   const displayAmount = (amountMinor / 100).toLocaleString('en-NG', {
@@ -96,29 +99,29 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
 
   return (
     <Container
-      style={styles.container}
+      style={[styles.container, compact && styles.compactContainer]}
       {...(onPress
         ? {
             onPress,
             accessibilityRole: 'button' as const,
-            accessibilityLabel: `${narration} · ${statusLabel(status)} · ${formattedDate}`,
+            accessibilityLabel: `${narration} · ${amountPrefix}₦${displayAmount} · ${statusLabel(status)}${nothingDebited ? ' · Nothing debited' : ''} · ${formattedDate}`,
             activeOpacity: 0.7,
           }
         : {})}
     >
-      <View style={styles.tile}>
-        <Feather name={icon} size={20} color={theme.colors.board.green} />
+      <View style={[styles.tile, compact && styles.compactTile]}>
+        <Feather name={icon} size={compact ? 18 : 20} color={theme.colors.board.green} />
       </View>
 
       <View style={styles.leftContainer}>
-        <Text numberOfLines={1} style={styles.narration}>
+        <Text numberOfLines={2} style={[styles.narration, compact && styles.compactNarration]}>
           {narration}
         </Text>
         <Text style={styles.date}>{formattedDate}</Text>
       </View>
 
       <View style={styles.rightContainer}>
-        <Text style={[styles.amount, amountStyle]}>
+        <Text style={[styles.amount, compact && styles.compactAmount, amountStyle]}>
           {amountPrefix}₦{displayAmount}
         </Text>
         {nothingDebited ? (
@@ -138,6 +141,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Get help with this transaction"
+            style={styles.helpButton}
           >
             <Text style={styles.helpLink}>Get help</Text>
           </TouchableOpacity>
@@ -158,6 +162,10 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.neutral.white,
     gap: theme.spacing.md,
   },
+  compactContainer: { paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
+  compactTile: { width: 38, height: 38, borderRadius: 19 },
+  compactNarration: { fontSize: 13 },
+  compactAmount: { fontSize: 14, marginBottom: 0 },
   tile: {
     width: 44,
     height: 44,
@@ -168,9 +176,11 @@ const styles = StyleSheet.create({
   },
   leftContainer: {
     flex: 1,
+    flexShrink: 1,
   },
   rightContainer: {
     alignItems: 'flex-end',
+    flexShrink: 1,
   },
   narration: {
     fontSize: theme.typography.sizes.base,
@@ -183,6 +193,8 @@ const styles = StyleSheet.create({
     color: theme.colors.neutral.gray,
   },
   amount: {
+    flexShrink: 1,
+    textAlign: 'right',
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.bold,
     marginBottom: theme.spacing.xs,
@@ -204,6 +216,10 @@ const styles = StyleSheet.create({
   },
   badgeWrapper: {
     marginBottom: 2,
+  },
+  helpButton: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   helpLink: {
     fontSize: theme.typography.sizes.xs,

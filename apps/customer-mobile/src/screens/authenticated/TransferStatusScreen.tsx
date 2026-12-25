@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -55,9 +55,11 @@ function buildTimeline(
     case 'SUCCESSFUL':
       return steps.map((step) => ({ ...step, state: 'done' as StepState }));
     case 'REVERSED':
+      // The contract does not say the money reached the recipient's bank before reversal.
       return steps.map((step, index) => ({
         ...step,
-        state: (index < 3 ? 'done' : 'failed') as StepState,
+        state: (index === 0 ? 'done' : index === 3 ? 'failed' : 'pending') as StepState,
+        ...(index === 3 ? { title: 'Reversed', body: 'This transfer was reversed.' } : {}),
       }));
     case 'REJECTED':
     case 'CANCELLED':
@@ -97,17 +99,34 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  useLayoutEffect(() => {
+    navigation.setOptions?.({
+      title: status?.state === 'PROCESSING' ? 'Track transfer' : 'Transfer status',
+      headerTitleAlign: 'center',
+      headerTintColor: theme.colors.board.green,
+      headerTitleStyle: { color: theme.colors.board.ink },
+      headerShadowVisible: false,
+    });
+  }, [navigation, status?.state]);
 
+  const refreshingRef = useRef(false);
   const load = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    setRefreshing(true);
     setError('');
     try {
       setStatus(await BankingApi.transferStatus(operationReference));
     } catch {
-      setStatus(null);
+      // Keep the last authoritative status on screen; a failed refresh must not
+      // erase a known PROCESSING/CONFIRMING state into an apparent unknown.
       setError(
         'We could not check this transfer right now. This does not mean it failed — check again before doing anything else.',
       );
     } finally {
+      refreshingRef.current = false;
+      setRefreshing(false);
       setIsLoading(false);
     }
   }, [operationReference]);
@@ -125,26 +144,28 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[styles.content, state === 'PROCESSING' && styles.processingContent]}
+      >
         {/* ARENA 20 — O11 (v8 p15): the approved artwork header for this screen. */}
-        <Text style={styles.eyebrow}>Track transfer</Text>
-        <Text style={styles.title}>
-          {state === 'SUCCESSFUL'
-            ? 'Transfer completed'
-            : state === 'REJECTED'
-              ? 'Transfer failed'
-              : state === 'REVERSED'
-                ? 'Transfer reversed'
-                : state === 'CANCELLED'
-                  ? 'Transfer cancelled'
-                  : state === 'CONFIRMING'
-                    ? 'Still confirming'
-                    : state === 'PROCESSING'
-                      ? 'Sending'
+        {state !== 'PROCESSING' && <Text style={styles.eyebrow}>Track transfer</Text>}
+        {state !== 'PROCESSING' && (
+          <Text style={styles.title}>
+            {state === 'SUCCESSFUL'
+              ? 'Transfer completed'
+              : state === 'REJECTED'
+                ? 'Transfer failed'
+                : state === 'REVERSED'
+                  ? 'Transfer reversed'
+                  : state === 'CANCELLED'
+                    ? 'Transfer cancelled'
+                    : state === 'CONFIRMING'
+                      ? 'Still confirming'
                       : state === 'AUTHORIZED'
                         ? 'Authorised, awaiting the bank'
                         : 'Pending'}
-        </Text>
+          </Text>
+        )}
 
         {!!error && (
           <View style={styles.banner} accessibilityRole="alert">
@@ -163,9 +184,27 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
                 <Text style={styles.warningTitle}>Do not send this again</Text>
                 <Text style={styles.warningBody}>
                   We sent your transfer to the bank but have not received a final answer yet.
-                  Sending it again could pay the recipient twice. This screen updates automatically
-                  when the bank confirms.
+                  Sending it again could pay the recipient twice. Check again for an updated status.
                 </Text>
+              </View>
+            ) : null}
+
+            {state === 'PROCESSING' ? (
+              <View style={styles.processingCard} accessibilityLiveRegion="polite">
+                <View style={styles.processingIcon} />
+                <View style={styles.processingCopy}>
+                  <Text style={styles.processingTitle}>Processing</Text>
+                  <Text style={styles.warningBody}>Your transfer is being processed.</Text>
+                </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Check again"
+                  onPress={() => void load()}
+                  hitSlop={8}
+                  style={styles.processingRefresh}
+                >
+                  <Feather name="refresh-cw" size={20} color={theme.colors.board.greenDeep} />
+                </TouchableOpacity>
               </View>
             ) : null}
 
@@ -176,8 +215,8 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
                   <Feather name="x" size={30} color={theme.colors.feedback.error} />
                 </View>
                 <Text style={styles.failedBody}>
-                  We couldn't complete your transfer because the recipient's account details
-                  couldn't be verified.
+                  The bank did not complete this transfer. Check its status or contact support for
+                  more information.
                 </Text>
                 <View style={styles.failedRefRow}>
                   <Text style={styles.failedRefLabel}>Reference</Text>
@@ -187,6 +226,7 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel="Copy transfer reference"
+                    style={styles.failedCopyButton}
                     hitSlop={8}
                     onPress={() => {
                       void Clipboard.setStringAsync(status.operationReference).then(() => {
@@ -210,13 +250,24 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
             ) : null}
 
             {/* Board 03 track timeline — every step state comes from the server's state. */}
-            <View style={[styles.timelineCard, state === 'REJECTED' && styles.hidden]}>
+            <View
+              style={[
+                styles.timelineCard,
+                state === 'PROCESSING' && styles.processingTimeline,
+                state === 'REJECTED' && styles.hidden,
+              ]}
+            >
               {timeline.map((step, index) => (
                 <View
                   key={step.title}
+                  accessible
+                  accessibilityLabel={`${step.title}: ${step.state}. ${step.body}`}
                   style={[
                     styles.timelineRow,
-                    index < timeline.length - 1 && styles.timelineRowSpaced,
+                    index < timeline.length - 1 &&
+                      (state === 'PROCESSING'
+                        ? styles.processingTimelineRow
+                        : styles.timelineRowSpaced),
                   ]}
                 >
                   <View style={styles.timelineRail}>
@@ -244,73 +295,88 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
               ))}
             </View>
 
-            <View style={styles.card}>
-              <View style={styles.row}>
-                <Text style={styles.rowLabel}>Amount</Text>
-                <Text style={styles.rowValue}>{formatMinor(status.amountMinor)}</Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.rowLabel}>Status</Text>
-                {/*
+            {state !== 'PROCESSING' && (
+              <View style={styles.card}>
+                <View style={styles.row}>
+                  <Text style={styles.rowLabel}>Amount</Text>
+                  <Text style={styles.rowValue}>{formatMinor(status.amountMinor)}</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text style={styles.rowLabel}>Status</Text>
+                  {/*
                 StatusBadge only accepts its known vocabulary; AUTHORIZED and CONFIRMING are real states that
                 it cannot render, and forcing them into PENDING would misstate what is happening. The
                 heading and the warning card carry those states instead.
               */}
-                {status.state === 'SUCCESSFUL' ||
-                status.state === 'REJECTED' ||
-                status.state === 'REVERSED' ||
-                status.state === 'CANCELLED' ? (
-                  <StatusBadge
-                    status={
-                      status.state === 'SUCCESSFUL'
-                        ? 'SUCCESS'
-                        : status.state === 'REJECTED'
-                          ? 'FAILED'
-                          : status.state === 'REVERSED'
-                            ? 'EXPIRED'
-                            : 'CANCELLED'
-                    }
-                  />
-                ) : (
-                  <Text style={styles.rowValue}>{statusLabel(status.state)}</Text>
-                )}
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.rowLabel}>Sent to</Text>
-                <Text style={styles.rowValue} selectable>
-                  {status.bankCode} · •••• {status.accountNumberLast4}
-                </Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.rowLabel}>Started</Text>
-                <Text style={styles.rowValue}>{formatDateTime(status.createdAt)}</Text>
-              </View>
+                  {status.state === 'SUCCESSFUL' ||
+                  status.state === 'REJECTED' ||
+                  status.state === 'REVERSED' ||
+                  status.state === 'CANCELLED' ? (
+                    <StatusBadge
+                      status={
+                        status.state === 'SUCCESSFUL'
+                          ? 'SUCCESS'
+                          : status.state === 'REJECTED'
+                            ? 'FAILED'
+                            : status.state === 'REVERSED'
+                              ? 'EXPIRED'
+                              : 'CANCELLED'
+                      }
+                    />
+                  ) : (
+                    <Text style={styles.rowValue}>{statusLabel(status.state)}</Text>
+                  )}
+                </View>
+                <View style={styles.row}>
+                  <Text style={styles.rowLabel}>Sent to</Text>
+                  <Text style={styles.rowValue} selectable>
+                    {status.bankCode} · •••• {status.accountNumberLast4}
+                  </Text>
+                </View>
+                <View style={styles.row}>
+                  <Text style={styles.rowLabel}>Started</Text>
+                  <Text style={styles.rowValue}>{formatDateTime(status.createdAt)}</Text>
+                </View>
 
-              {state === 'REJECTED' ? (
-                <Text style={styles.hint}>
-                  The bank did not complete this transfer. If your balance changed, contact support
-                  with the reference above.
-                </Text>
-              ) : null}
-              {state === 'REVERSED' ? (
-                <Text style={styles.hint}>
-                  The bank reversed this transfer. Any debit is returned to your wallet; contact
-                  support with the reference above if you do not see it.
-                </Text>
-              ) : null}
-            </View>
+                {state === 'REJECTED' ? (
+                  <Text style={styles.hint}>
+                    The bank did not complete this transfer. If your balance changed, contact
+                    support with the reference above.
+                  </Text>
+                ) : null}
+                {state === 'REVERSED' ? (
+                  <Text style={styles.hint}>
+                    This transfer was reversed. Check your wallet and history; contact support with
+                    the reference above if anything looks wrong.
+                  </Text>
+                ) : null}
+              </View>
+            )}
 
-            <View style={styles.referenceCard}>
+            <View
+              style={[styles.referenceCard, state === 'PROCESSING' && styles.processingReference]}
+            >
               <Text style={styles.referenceLabel}>Transaction reference</Text>
-              <View style={styles.referenceValueRow}>
-                <Text style={styles.referenceValue} selectable>
+              <View
+                style={[
+                  styles.referenceValueRow,
+                  state === 'PROCESSING' && styles.processingReferenceValueRow,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.referenceValue,
+                    state === 'PROCESSING' && styles.processingReferenceText,
+                  ]}
+                  selectable
+                >
                   {status.operationReference}
                 </Text>
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Copy transfer reference"
                   hitSlop={8}
-                  style={styles.copyButton}
+                  style={[styles.copyButton, state === 'PROCESSING' && styles.processingCopyButton]}
                   onPress={() => {
                     void Clipboard.setStringAsync(status.operationReference).then(() => {
                       setCopied(true);
@@ -330,13 +396,22 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
         ) : null}
 
         {/* Refresh is the only action. There is deliberately no "try again" control. */}
-        <Button label="Check again" onPress={() => void load()} />
-        <Button
-          label="Get help"
-          icon="headphones"
-          variant="mint"
-          onPress={() => navigation.navigate('Support')}
-        />
+        <View style={state === 'PROCESSING' ? styles.processingActions : styles.actions}>
+          {state !== 'PROCESSING' && (
+            <Button
+              label="Check again"
+              onPress={() => void load()}
+              loading={refreshing}
+              disabled={refreshing}
+            />
+          )}
+          <Button
+            label="Get help"
+            icon="headphones"
+            variant="mint"
+            onPress={() => navigation.navigate('Support')}
+          />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -357,6 +432,33 @@ const styles = StyleSheet.create({
     color: theme.colors.board.ink,
   },
   hidden: { display: 'none' },
+  processingContent: { flexGrow: 1 },
+  actions: { gap: theme.spacing.md },
+  processingActions: { gap: theme.spacing.sm, marginTop: 'auto' },
+  processingTimeline: {
+    borderWidth: 0,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  processingTimelineRow: { minHeight: 53 },
+  processingReference: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: theme.spacing.md,
+  },
+  processingReferenceValueRow: { flex: 1, justifyContent: 'flex-end' },
+  processingReferenceText: { textAlign: 'right' },
+  processingCopyButton: {
+    backgroundColor: 'transparent',
+    width: 44,
+    height: 44,
+  },
+  processingRefresh: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   failedCard: {
     backgroundColor: theme.colors.board.tileWarm,
     borderRadius: 16,
@@ -490,12 +592,40 @@ const styles = StyleSheet.create({
     color: theme.colors.board.ink,
   },
   copyButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.board.mintSoft,
+  },
+  failedCopyButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  processingCard: {
+    backgroundColor: '#ffebdd',
+    borderRadius: 14,
+    padding: theme.spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  processingIcon: {
+    width: 38,
+    height: 38,
+    borderWidth: 4,
+    borderColor: theme.colors.board.orange,
+    borderBottomColor: '#ffc39b',
+    borderRadius: 19,
+  },
+  processingCopy: { flex: 1, gap: 4 },
+  processingTitle: {
+    fontSize: theme.typography.sizes.base,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
   },
   warningCard: {
     backgroundColor: theme.colors.feedback.warningLight,
@@ -513,8 +643,16 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: theme.colors.neutral.slate,
   },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  rowLabel: { fontSize: theme.typography.sizes.xs, color: theme.colors.neutral.slate },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
+  rowLabel: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+  },
   rowValue: {
     flexShrink: 1,
     textAlign: 'right',
@@ -522,11 +660,18 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.semibold,
     color: theme.colors.board.ink,
   },
-  hint: { fontSize: theme.typography.sizes.xs, lineHeight: 18, color: theme.colors.neutral.slate },
+  hint: {
+    fontSize: theme.typography.sizes.xs,
+    lineHeight: 18,
+    color: theme.colors.neutral.slate,
+  },
   banner: {
     backgroundColor: theme.colors.feedback.errorLight,
     borderRadius: 10,
     padding: theme.spacing.md,
   },
-  bannerText: { fontSize: theme.typography.sizes.sm, color: theme.colors.feedback.error },
+  bannerText: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.feedback.error,
+  },
 });
