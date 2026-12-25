@@ -19,6 +19,10 @@ export interface AuditInspectionQuery {
   /** Institution scope, derived from the audited payload's institutionId (see service notes). */
   institutionId?: string;
   outcome?: AuditOutcome;
+  /** Phone number, customer name or staff name; matched against who acted and who it was about. */
+  person?: string;
+  /** Leaves out routine allowed permission checks, which record page views rather than actions. */
+  actionsOnly?: boolean;
   /** Inclusive lower bound on occurred_at. */
   from?: Date;
   /** Inclusive upper bound on occurred_at. */
@@ -30,6 +34,10 @@ export interface AuditInspectionQuery {
 export interface AuditInspectionRow {
   id: string;
   actor: string;
+  /** Name of who acted, when the reader may see customer names. */
+  actorName?: string | null;
+  /** Name of the customer the event is about, under the same rule. */
+  aboutName?: string | null;
   action: string;
   entityType: string;
   entityId: string;

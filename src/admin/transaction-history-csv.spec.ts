@@ -24,6 +24,8 @@ describe('Transaction history CSV serialisation', () => {
       'fee',
       'fee_recorded',
       'business_transaction_id',
+      'from',
+      'to',
     ]);
   });
 
@@ -96,6 +98,24 @@ describe('Transaction history CSV serialisation', () => {
     expect(lines[1]).not.toMatch(/(^|,)\+/);
   });
 
+  test('names who paid whom, and a name can never run as a formula', () => {
+    const csv = renderCsv([
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        type: 'WALLET_TRANSFER',
+        status: 'COMPLETED',
+        reference: 'MN000108',
+        createdAt: '2026-11-24T12:00:00Z',
+        amountMinor: '100',
+        feeMinor: '0',
+        currency: 'NGN',
+        from: { name: 'Ada Tester', detail: 'Phone ending 2030' },
+        to: { name: '=1+1', detail: null },
+      },
+    ]);
+    expect(csv.endsWith(",Ada Tester · Phone ending 2030,'=1+1")).toBe(true);
+  });
+
   test('distinguishes an unrecorded fee from a recorded zero fee', () => {
     const base = {
       id: '11111111-1111-4111-8111-111111111111',
@@ -115,7 +135,7 @@ describe('Transaction history CSV serialisation', () => {
     // fee cell empty, fee_recorded=false
     expect(unrecorded.split(',')).toContain('');
     expect(unrecorded).toContain('SYN-1,WALLET_TRANSFER,Wallet transfer,COMPLETED,');
-    expect(unrecorded.endsWith(',false,11111111-1111-4111-8111-111111111111')).toBe(true);
+    expect(unrecorded.endsWith(',false,11111111-1111-4111-8111-111111111111,,')).toBe(true);
     expect(zero).toContain('2500.00,NGN,0.00,true,');
   });
 

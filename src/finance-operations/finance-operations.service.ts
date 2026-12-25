@@ -227,7 +227,7 @@ export class FinanceOperationsService {
         OR j.reference ILIKE ${like} ESCAPE '\\'
         OR j.idempotency_key ILIKE ${like} ESCAPE '\\'
         OR j.correlation_id ILIKE ${like} ESCAPE '\\'
-        OR EXISTS (SELECT 1 FROM transfers t WHERE t.journal_id = j.id AND (t.reference ILIKE ${like} ESCAPE '\\' OR t.id::text = ${exactId}))
+        OR EXISTS (SELECT 1 FROM transfers t WHERE t.journal_id = j.id AND (t.reference ILIKE ${like} ESCAPE '\\' OR t.payment_reference ILIKE ${like} ESCAPE '\\' OR t.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM deposits d WHERE d.journal_id = j.id AND (d.reference ILIKE ${like} ESCAPE '\\' OR d.payment_reference ILIKE ${like} ESCAPE '\\' OR d.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM withdrawals w WHERE w.journal_id = j.id AND (w.reference ILIKE ${like} ESCAPE '\\' OR w.payment_reference ILIKE ${like} ESCAPE '\\' OR w.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM customer_funding_requests c WHERE c.journal_id = j.id AND (c.reference ILIKE ${like} ESCAPE '\\' OR c.external_reference ILIKE ${like} ESCAPE '\\' OR c.id::text = ${exactId}))
@@ -898,19 +898,19 @@ export class FinanceOperationsService {
       }>
     >(
       `SELECT * FROM (
-          SELECT 'TRANSFER' AS type, t.id, t.reference, t.status, t.created_at
+          SELECT 'TRANSFER' AS type, t.id, COALESCE(t.payment_reference,t.reference) AS reference, t.status, t.created_at
             FROM transfers t
            WHERE t.status='COMPLETED'
              AND (t.journal_id IS NULL OR NOT EXISTS (SELECT 1 FROM ledger_journals j WHERE j.id=t.journal_id))
              AND EXISTS (SELECT 1 FROM wallet_accounts w WHERE w.id IN (t.source_wallet_id, t.destination_wallet_id) AND w.institution_id=$1)
           UNION ALL
-          SELECT 'DEPOSIT', d.id, d.reference, d.status, d.created_at
+          SELECT 'DEPOSIT', d.id, COALESCE(d.payment_reference,d.reference), d.status, d.created_at
             FROM deposits d
             JOIN wallet_accounts w ON w.id=d.wallet_id
            WHERE d.status='COMPLETED' AND w.institution_id=$1
              AND (d.journal_id IS NULL OR NOT EXISTS (SELECT 1 FROM ledger_journals j WHERE j.id=d.journal_id))
           UNION ALL
-          SELECT 'WITHDRAWAL', wd.id, wd.reference, wd.status, wd.created_at
+          SELECT 'WITHDRAWAL', wd.id, COALESCE(wd.payment_reference,wd.reference), wd.status, wd.created_at
             FROM withdrawals wd
             JOIN wallet_accounts w ON w.id=wd.wallet_id
            WHERE wd.status='COMPLETED' AND w.institution_id=$1
@@ -1798,14 +1798,14 @@ export class FinanceOperationsService {
     if (walletToBank) return walletToBank;
     const rows = await this.dataSource.query<SourceRow[]>(
       `SELECT * FROM (
-          SELECT 'TRANSFER'::text AS source_type, t.id::text AS id, t.reference, t.status,
+          SELECT 'TRANSFER'::text AS source_type, t.id::text AS id, COALESCE(t.payment_reference,t.reference) AS reference, t.status,
                  'JOURNAL_ID'::text AS linked_by, t.created_at
             FROM transfers t WHERE t.journal_id = $1
           UNION ALL
-          SELECT 'DEPOSIT', d.id::text, d.reference, d.status, 'JOURNAL_ID', d.created_at
+          SELECT 'DEPOSIT', d.id::text, COALESCE(d.payment_reference,d.reference), d.status, 'JOURNAL_ID', d.created_at
             FROM deposits d WHERE d.journal_id = $1
           UNION ALL
-          SELECT 'WITHDRAWAL', w.id::text, w.reference, w.status, 'JOURNAL_ID', w.created_at
+          SELECT 'WITHDRAWAL', w.id::text, COALESCE(w.payment_reference,w.reference), w.status, 'JOURNAL_ID', w.created_at
             FROM withdrawals w WHERE w.journal_id = $1
           UNION ALL
           SELECT 'CUSTOMER_FUNDING', c.id::text, c.reference, c.status, 'JOURNAL_ID', c.created_at

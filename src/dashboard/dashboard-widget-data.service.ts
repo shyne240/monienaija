@@ -350,7 +350,10 @@ export class DashboardWidgetDataService {
     const safeLimit = Number.isFinite(limit) ? Math.min(50, Math.max(1, Math.trunc(limit))) : 20;
     const queries = TRANSACTION_TABLES.map((t) => {
       const feeSelect = t.feeColumn ? t.feeColumn : 'NULL';
-      return `(SELECT '${t.type}' AS type, id::text AS id, ${t.amountColumn} AS amount_minor, ${feeSelect} AS fee_minor, currency, status, created_at, ${t.completedAtColumn} AS completed_at
+      // The customer-facing MN reference; cash-to-cash records keep their own reference.
+      const reference =
+        t.table === 'cash_to_cash_transfers' ? 'reference' : 'COALESCE(payment_reference, reference)';
+      return `(SELECT '${t.type}' AS type, id::text AS id, ${reference} AS reference, ${t.amountColumn} AS amount_minor, ${feeSelect} AS fee_minor, currency, status, created_at, ${t.completedAtColumn} AS completed_at
                  FROM ${t.table}
                 ORDER BY created_at DESC
                 LIMIT ${safeLimit})`;
@@ -360,7 +363,8 @@ export class DashboardWidgetDataService {
     );
     return rows.map((r) => ({
       type: r.type,
-      reference: r.id,
+      id: r.id,
+      reference: r.reference ?? r.id,
       amountMinor: String((r.amount_minor as string | null | undefined) ?? '0'),
       feeMinor: r.fee_minor !== null ? String(r.fee_minor as string | undefined) : null,
       currency: r.currency,

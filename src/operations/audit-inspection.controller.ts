@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Controller,
+  ForbiddenException,
   Get,
   NotFoundException,
   Param,
@@ -59,6 +60,8 @@ export class AuditInspectionController {
     @Query('to') toRaw?: string,
     @Query('page') pageRaw?: string,
     @Query('limit') limitRaw?: string,
+    @Query('person') personRaw?: string,
+    @Query('actionsOnly') actionsOnlyRaw?: string,
   ) {
     await this.authorize(req);
     const actor = this.text(actorRaw, 'actor', 160);
@@ -70,7 +73,14 @@ export class AuditInspectionController {
     const outcome = this.outcome(outcomeRaw);
     const from = this.timestamp(fromRaw, 'from');
     const to = this.timestamp(toRaw, 'to');
+    const showNames = req.authorizationPrincipal!.scopes.includes('customer.view');
+    const person = this.text(personRaw, 'person', 120);
+    if (person && !showNames) {
+      throw new ForbiddenException('Searching by person needs permission to view customers');
+    }
     const query: AuditInspectionQuery = {
+      ...(person ? { person } : {}),
+      ...(actionsOnlyRaw === 'true' ? { actionsOnly: true } : {}),
       ...(actor ? { actor } : {}),
       ...(action ? { action } : {}),
       ...(entityType ? { entityType } : {}),
@@ -86,7 +96,7 @@ export class AuditInspectionController {
     if (query.from && query.to && query.from.getTime() > query.to.getTime()) {
       throw new BadRequestException('from must not be after to');
     }
-    return this.auditService.inspect(query);
+    return this.auditService.inspect(query, { showNames });
   }
 
   @Get('audit/inspection/:id')

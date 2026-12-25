@@ -34,7 +34,7 @@ const REWARD_PROPOSAL_LINKS = 'RewardRuleProposalLinks1785753601100';
 const AUDIT_DELETE_REVOCATION = 'RevokeRuntimeAuditEventDelete1785753601200';
 const SHARED_DAILY_OUTBOUND = 'SharedCustomerDailyOutboundAllowance1785753601300';
 const CUSTOMER_NOTIFICATIONS = 'CustomerOneToOneNotifications1785753601301';
-const COMBINED_HEAD = 'ScheduledTransfers1785753601500';
+const COMBINED_HEAD = 'SupportCaseNumbers1785753601600';
 /** Everything added after the shared daily allowance, in order. */
 const AFTER_1300 = [
   CUSTOMER_NOTIFICATIONS,
@@ -62,7 +62,7 @@ const PRE_50_APPENDED = [...TIER_DEFAULTS, ...AFTER_0813] as const;
 
 const LIVE_INTEGRATION_SCHEMA_SIZE = 183;
 const PRE_50_SCHEMA_SIZE = 173;
-const COMBINED_SCHEMA_SIZE = 189;
+const COMBINED_SCHEMA_SIZE = 190;
 
 interface MigrationFile {
   timestamp: number;
@@ -181,7 +181,7 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
     expect(onDisk.at(-14)!.name).toBe(PLATFORM_FUNDS);
   });
 
-  it('fresh PostgreSQL applies all 189 identities in order, including the notification migration at 1301; replay is a no-op', async () => {
+  it('fresh PostgreSQL applies all 190 identities in order, including the notification migration at 1301; replay is a no-op', async () => {
     const onDisk = filesystemMigrations();
     const ds = await createEmptyIntegrationDataSource('bankreconfresh');
     try {
@@ -199,7 +199,7 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
       expect(applied.at(-6)!.name).toBe(AUDIT_DELETE_REVOCATION);
       expect(applied.at(-5)!.timestamp).toBe(1785753601300);
       expect(applied.at(-5)!.name).toBe(SHARED_DAILY_OUTBOUND);
-      expect(applied.at(-1)!.timestamp).toBe(1785753601500);
+      expect(applied.at(-1)!.timestamp).toBe(1785753601600);
       expect(applied.at(-1)!.name).toBe(COMBINED_HEAD);
 
       const tables = await ds.query<Array<{ table_name: string }>>(
@@ -264,7 +264,7 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
         name: SHARED_DAILY_OUTBOUND,
       });
       expect(after.at(-1)).toEqual({
-        timestamp: 1785753601500,
+        timestamp: 1785753601600,
         name: COMBINED_HEAD,
       });
       await expectSharedDailyOutboundSchema(ds);

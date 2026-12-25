@@ -20,6 +20,7 @@ import {
   type AuditInspectionRow,
   type AuditOutcome,
 } from './audit-inspection.types';
+import { findPeople, namePeople } from './audit-people';
 
 // Older authorization decisions used the generic `customer` resource type and stored the raw
 // request path. Fastify accepts percent-encoded static segments, so match either spelling when
@@ -104,12 +105,25 @@ export class AuditService {
    */
   async inspect(
     input: AuditInspectionQuery,
-    options: { includeComplianceCaseRecords?: boolean; includePreferenceRecords?: boolean } = {},
+    options: {
+      includeComplianceCaseRecords?: boolean;
+      includePreferenceRecords?: boolean;
+      showNames?: boolean;
+    } = {},
   ): Promise<AuditInspectionPage> {
     const limit = Math.min(Math.max(Math.trunc(input.limit) || 25, 1), 100);
     const page = Math.max(Math.trunc(input.page) || 1, 1);
     const builder = this.restrictedQuery(options);
     this.applyInspectionFilters(builder, input);
+    if (input.person) {
+      const people = await findPeople(
+        (sql, values) => this.repository.query(sql, values),
+        input.person,
+      );
+      builder.andWhere('(audit.actor = ANY(:people) OR audit.entity_id::text = ANY(:people))', {
+        people,
+      });
+    }
     const total = await builder.clone().getCount();
     // Measured defect (2026-11-29): `take(limit)` alone returned the whole filtered set
     // (1,081 rows for limit=25) while `total` stayed correct, so the console rejected an
@@ -125,8 +139,22 @@ export class AuditService {
       .getMany();
     const pageEvents = events.slice(0, limit);
     const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+    const names = options.showNames
+      ? await namePeople(
+          (sql, values) => this.repository.query(sql, values),
+          pageEvents.flatMap((event) => [event.actor, event.entityId, this.customerOf(event)]),
+        )
+      : new Map<string, string>();
     return {
-      data: pageEvents.map((event) => this.toInspectionRow(event)),
+      data: pageEvents.map((event) => ({
+        ...this.toInspectionRow(event),
+        ...(options.showNames
+          ? {
+              actorName: names.get(event.actor) ?? null,
+              aboutName: names.get(this.customerOf(event)) ?? names.get(event.entityId) ?? null,
+            }
+          : {}),
+      })),
       total,
       page,
       limit,
@@ -389,6 +417,11 @@ export class AuditService {
         `NOT (audit.entity_type = 'AUTHORIZATION_DECISION' AND audit.new_values->>'allowed' IN ('true','false'))`,
       );
     }
+    if (input.actionsOnly) {
+      builder.andWhere(
+        `NOT (audit.entity_type = 'AUTHORIZATION_DECISION' AND audit.new_values->>'allowed' = 'true')`,
+      );
+    }
     if (input.from) builder.andWhere('audit.occurred_at >= :from', { from: input.from });
     if (input.to) builder.andWhere('audit.occurred_at <= :to', { to: input.to });
   }
@@ -411,6 +444,11 @@ export class AuditService {
       newValues: sanitizeNotificationProviderAuditPayload(event.entityType, event.newValues),
       occurredAt: event.occurredAt,
     };
+  }
+
+  private customerOf(event: AuditEvent): string {
+    const value = event.newValues?.['customerId'] ?? event.previousValues?.['customerId'];
+    return typeof value === 'string' ? value : '';
   }
 
   private toInspectionRow(event: AuditEvent): AuditInspectionRow {

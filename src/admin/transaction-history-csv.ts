@@ -30,6 +30,8 @@ export const CSV_COLUMNS = [
   'fee',
   'fee_recorded',
   'business_transaction_id',
+  'from',
+  'to',
 ] as const;
 
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
@@ -44,6 +46,14 @@ export interface HistoryExportRow {
   readonly amountMinor: string;
   readonly feeMinor: string | null;
   readonly currency: string;
+  /** Names shown in the list; absent when the operator may not see customer names. */
+  readonly from?: HistoryExportParty | null;
+  readonly to?: HistoryExportParty | null;
+}
+
+export interface HistoryExportParty {
+  readonly name: string | null;
+  readonly detail?: string | null;
 }
 
 export interface CsvValueRow {
@@ -60,6 +70,9 @@ export interface CsvValueRow {
   /** `true`/`false`: distinguishes "no fee recorded" from "recorded as zero". */
   readonly fee_recorded: string;
   readonly business_transaction_id: string;
+  /** Who the money came from and went to, exactly as the list shows them. */
+  readonly from: string;
+  readonly to: string;
 }
 
 /**
@@ -147,6 +160,10 @@ export function utcTimestamp(iso: string): string {
  * that serves the list); this function only decides representation. Fields the operator cannot
  * read in the list are not in `HistoryExportRow` at all, so the export cannot widen the surface.
  */
+function partyText(party: HistoryExportParty | null | undefined): string {
+  return [party?.name, party?.detail].filter(Boolean).join(' · ');
+}
+
 export function toCsvValues(row: HistoryExportRow): CsvValueRow {
   return {
     transaction_reference: row.reference,
@@ -161,6 +178,8 @@ export function toCsvValues(row: HistoryExportRow): CsvValueRow {
     fee: row.feeMinor === null ? '' : minorUnitsToDecimal(row.feeMinor),
     fee_recorded: row.feeMinor === null ? 'false' : 'true',
     business_transaction_id: row.id,
+    from: partyText(row.from),
+    to: partyText(row.to),
   };
 }
 
@@ -172,6 +191,8 @@ export function toCsvValues(row: HistoryExportRow): CsvValueRow {
  * - No trailing blank line: a trailing CRLF is read as one extra empty row by some importers, and
  *   "exactly once" row accounting is the acceptance criterion here.
  */
+const UNTRUSTED_COLUMNS: ReadonlySet<CsvColumn> = new Set(['transaction_reference', 'from', 'to']);
+
 export function renderCsv(rows: readonly HistoryExportRow[]): string {
   const lines = [CSV_COLUMNS.join(',')];
   for (const row of rows) {
@@ -181,7 +202,7 @@ export function renderCsv(rows: readonly HistoryExportRow[]): string {
         const value = values[column];
         // Only free-text identity columns are untrusted; the rest are constrained vocabulary,
         // numeric strings or ISO timestamps. Escape everything, neutralise only untrusted text.
-        return column === 'transaction_reference' ? csvText(value) : csvCell(value);
+        return UNTRUSTED_COLUMNS.has(column) ? csvText(value) : csvCell(value);
       }).join(','),
     );
   }

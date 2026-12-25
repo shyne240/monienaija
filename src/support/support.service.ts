@@ -8,7 +8,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
 
 import { AuditService } from '../operations/audit.service';
 import { IdempotencyService } from '../operations/idempotency.service';
@@ -111,6 +111,7 @@ export interface SupportTicketView {
   assignedToName: string | null;
   /** Who raised it, by name, so staff need not read record codes. Staff views only. */
   customerName?: string | null;
+  agentName?: string | null;
   /**
    * KNOWN = the assignee resolves to a current workforce principal; UNRESOLVED = the ticket points
    * at a principal with no workforce evidence (older tickets, removed staff); UNASSIGNED = null.
@@ -306,7 +307,7 @@ export class SupportService {
             }
 
             const id = randomUUID();
-            const reference = `SUP-${id}`;
+            const reference = await this.nextCaseNumber(manager);
             const now = new Date();
             await manager.query(
               `INSERT INTO support_tickets
@@ -392,7 +393,7 @@ export class SupportService {
       try {
         const view = await this.dataSource.transaction(async (manager) => {
           const id = randomUUID();
-          const reference = `SUP-${id}`;
+          const reference = await this.nextCaseNumber(manager);
           const now = new Date();
           await manager.query(
             `INSERT INTO support_tickets
@@ -1157,6 +1158,16 @@ export class SupportService {
     state: 'UNASSIGNED',
   };
 
+  /** The next short case number: SUP-000001, SUP-000002 … */
+  private async nextCaseNumber(manager: EntityManager): Promise<string> {
+    const rows: Array<{ number: string }> = await manager.query(
+      `SELECT nextval('support_case_number_sequence')::text AS number`,
+    );
+    const number = rows?.[0]?.number;
+    if (!number) throw new ConflictException('A case number could not be issued');
+    return `SUP-${number.padStart(6, '0')}`;
+  }
+
   /** SQL predicate: the principal column resolves to a known workforce principal. */
   private knownPrincipalPredicate(column: string): string {
     return `EXISTS (
@@ -1182,10 +1193,23 @@ export class SupportService {
           [customerIds],
         )
       : [];
+    const agentIds = [
+      ...new Set(rows.map((row) => row.agent_id).filter((id): id is string => !!id)),
+    ];
+    const agents: Array<{ id: string; business_name: string | null }> = agentIds.length
+      ? await this.dataSource.query(
+          `SELECT agent.id, origin.business_name FROM agents agent
+             JOIN agent_applications origin ON origin.id = agent.origin_application_id
+            WHERE agent.id = ANY($1::uuid[])`,
+          [agentIds],
+        )
+      : [];
+    const agentNames = new Map(agents?.map((agent) => [agent.id, agent.business_name]));
     const names = new Map(people?.map((person) => [person.customer_id, person.display_name]));
     return rows.map((row) => ({
       ...this.buildView(row, this.descriptorFor(row, descriptors)),
       customerName: (row.customer_id && names.get(row.customer_id)) || null,
+      agentName: (row.agent_id && agentNames.get(row.agent_id)) || null,
     }));
   }
 

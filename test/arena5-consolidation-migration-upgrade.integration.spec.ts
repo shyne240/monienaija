@@ -102,7 +102,10 @@ const ARENA15_ONLY = ['RewardRuleProposalLinks1785753601100'] as const;
 // PR #88 owns 1200; this feature's shared daily outbound allowance follows it at 1300.
 const A81_ONLY = ['RevokeRuntimeAuditEventDelete1785753601200'] as const;
 const SHARED_DAILY_OUTBOUND = ['SharedCustomerDailyOutboundAllowance1785753601300'] as const;
-const CUSTOMER_NOTIFICATIONS = ['ScheduledTransfers1785753601500'] as const;
+const CUSTOMER_NOTIFICATIONS = [
+  'ScheduledTransfers1785753601500',
+  'SupportCaseNumbers1785753601600',
+] as const;
 
 // Arena 9 appended the Monnify Bank→Wallet journey (0900) and its governed return refunds (0901).
 // Published identities; never renumber.
@@ -113,8 +116,8 @@ const MONNIFY_ONLY = [
 
 // Arena 10 appended the settlement-report reconciliation (0910) after both Banking
 // identities. The combined head is the newest published identity.
-const COMBINED_HEAD_TIMESTAMP = 1785753601500;
-const COMBINED_HEAD_NAME = 'ScheduledTransfers1785753601500';
+const COMBINED_HEAD_TIMESTAMP = 1785753601600;
+const COMBINED_HEAD_NAME = 'SupportCaseNumbers1785753601600';
 
 interface MigrationFile {
   timestamp: number;
@@ -142,7 +145,7 @@ async function appliedLedger(ds: DataSource): Promise<Array<{ timestamp: number;
 
 async function expectLedgerMatchesFilesystem(ds: DataSource): Promise<void> {
   const onDisk = filesystemMigrations();
-  expect(onDisk).toHaveLength(189);
+  expect(onDisk).toHaveLength(190);
   const applied = await appliedLedger(ds);
   expect(applied).toHaveLength(onDisk.length);
   expect(applied).toEqual([...onDisk].sort((a, b) => a.timestamp - b.timestamp));
@@ -158,7 +161,7 @@ async function migrationNames(ds: DataSource): Promise<string[]> {
 }
 
 describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
-  it('contains the 189 identities from both frozen predecessors and later migration additions', () => {
+  it('contains the 190 identities from both frozen predecessors and later migration additions', () => {
     // 152 common + 9 Arena 3D + 3 Arena 2C + 2 Arena 5 + 0506 + 0507 + 0805 + 0806 + 0807
     // + 0809 (Agent submitter attribution) + 0810-0812 (tier defaults) + 0813 (Platform Funds)
     // + 0814 (proposed Nigeria MMO reference) + 0900-0901 (Banking) + 0910 (reconciliation)
@@ -166,7 +169,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
     // + 1200 (#88 audit-delete revocation) + 1300 (shared daily outbound allowance)
     // + 1301 (Customer 360 one-to-one notifications) = 186.
     const onDisk = filesystemMigrations();
-    expect(onDisk).toHaveLength(189);
+    expect(onDisk).toHaveLength(190);
     const names = onDisk.map((m) => m.name);
     for (const name of [
       FEE_TARGETING,
@@ -410,12 +413,12 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
     }
   }, 180_000);
 
-  it('fresh install from an empty database applies the full 189-identity chain exactly once; replay applies nothing', async () => {
+  it('fresh install from an empty database applies the full 190-identity chain exactly once; replay applies nothing', async () => {
     const ds = await createEmptyIntegrationDataSource('ar5fresh');
     try {
       await ds.initialize();
       const executed = await ds.runMigrations({ transaction: 'all' });
-      expect(executed).toHaveLength(189);
+      expect(executed).toHaveLength(190);
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);
       await expectLedgerMatchesFilesystem(ds);
