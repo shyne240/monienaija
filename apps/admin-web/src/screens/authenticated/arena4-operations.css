@@ -154,3 +154,26 @@
   display: flex;
   gap: 8px;
 }
+
+.a4-ops__temporary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.a4-ops__temporary code {
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: #eef3f0;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+.mn-shell__content .a4-ops__new-staff {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+.mn-shell__content .a4-ops__new-staff > * {
+  margin: 0;
+}

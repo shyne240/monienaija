@@ -8,6 +8,10 @@ import './login.css';
 export const LoginScreen: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  /** Set when the password is a temporary one: the person has to choose their own to go on. */
+  const [mustChoose, setMustChoose] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [repeatPassword, setRepeatPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
@@ -16,12 +20,13 @@ export const LoginScreen: React.FC = () => {
   const [valError, setValError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [invalidField, setInvalidField] = useState<
-    'email' | 'password' | 'oidc' | 'bootstrap' | null
+    'email' | 'password' | 'newPassword' | 'oidc' | 'bootstrap' | null
   >(null);
   const [activeAction, setActiveAction] = useState<'password' | 'oidc' | 'bootstrap' | null>(null);
   const busyRef = useRef(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const newPasswordRef = useRef<HTMLInputElement>(null);
   const oidcRef = useRef<HTMLTextAreaElement>(null);
   const bootstrapRef = useRef<HTMLTextAreaElement>(null);
 
@@ -34,14 +39,21 @@ export const LoginScreen: React.FC = () => {
     setSuccessMsg('');
     clearError();
   };
-  const failValidation = (field: 'email' | 'password' | 'oidc' | 'bootstrap', message: string) => {
+  const failValidation = (
+    field: 'email' | 'password' | 'newPassword' | 'oidc' | 'bootstrap',
+    message: string,
+  ) => {
     setValError(message);
     setInvalidField(field);
     setSuccessMsg('');
     clearError();
-    ({ email: emailRef, password: passwordRef, oidc: oidcRef, bootstrap: bootstrapRef })[
-      field
-    ].current?.focus();
+    ({
+      email: emailRef,
+      password: passwordRef,
+      newPassword: newPasswordRef,
+      oidc: oidcRef,
+      bootstrap: bootstrapRef,
+    })[field].current?.focus();
   };
 
   const handleSignIn = async (e: React.FormEvent) => {
@@ -54,15 +66,41 @@ export const LoginScreen: React.FC = () => {
       );
       return;
     }
+    if (mustChoose) {
+      const issue =
+        newPassword.length < 8
+          ? 'Your new password needs at least 8 characters'
+          : newPassword === password
+            ? 'Choose a password different from the temporary one'
+            : newPassword !== repeatPassword
+              ? 'The two new passwords are not the same'
+              : '';
+      if (issue) {
+        failValidation('newPassword', issue);
+        return;
+      }
+    }
     resetFeedback();
     busyRef.current = true;
     setActiveAction('password');
 
     try {
-      await loginWithPassword(email, password);
+      if (mustChoose) await loginWithPassword(email, password, newPassword);
+      else await loginWithPassword(email, password);
       setPassword('');
-    } catch {
-      // Handled by store
+      setNewPassword('');
+      setRepeatPassword('');
+    } catch (problem) {
+      const status = (problem as { status?: number })?.status;
+      if (status === 428) setMustChoose(true);
+      // 403 means the new password was saved but there is no role yet: start again with it.
+      if (status === 403 && mustChoose) {
+        setMustChoose(false);
+        setPassword('');
+        setNewPassword('');
+        setRepeatPassword('');
+      }
+      // Everything else is handled by the store
     } finally {
       busyRef.current = false;
       setActiveAction(null);
@@ -188,6 +226,7 @@ export const LoginScreen: React.FC = () => {
                   field: {
                     email: 'Email or username',
                     password: 'Password',
+                    newPassword: 'New password',
                     oidc: 'Sign-in token',
                     bootstrap: 'Bootstrap Statement JWS',
                   }[invalidField],
@@ -195,6 +234,7 @@ export const LoginScreen: React.FC = () => {
                   fieldId: {
                     email: 'admin-login-email',
                     password: 'admin-login-password',
+                    newPassword: 'admin-login-new-password',
                     oidc: 'admin-oidc-token',
                     bootstrap: 'admin-bootstrap-token',
                   }[invalidField],
@@ -232,6 +272,7 @@ export const LoginScreen: React.FC = () => {
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
+                  setMustChoose(false);
                   if (invalidField === 'email') {
                     setInvalidField(null);
                     setValError('');
@@ -258,6 +299,7 @@ export const LoginScreen: React.FC = () => {
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
+                    setMustChoose(false);
                     if (invalidField === 'password') {
                       setInvalidField(null);
                       setValError('');
@@ -287,12 +329,56 @@ export const LoginScreen: React.FC = () => {
               </div>
             </div>
 
+            {mustChoose && (
+              <>
+                <p role="status">
+                  That was a temporary password. Choose your own now, and use it from here on.
+                </p>
+                <div className="mn-login__input-group">
+                  <label className="mn-login__label" htmlFor="admin-login-new-password">
+                    New password
+                  </label>
+                  <input
+                    ref={newPasswordRef}
+                    id="admin-login-new-password"
+                    aria-invalid={invalidField === 'newPassword' || undefined}
+                    aria-describedby={
+                      invalidField === 'newPassword' ? 'admin-login-error' : undefined
+                    }
+                    className="mn-login__input"
+                    type={passwordVisible ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="At least 8 characters"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    disabled={isLoading}
+                  />
+                </div>
+                <div className="mn-login__input-group">
+                  <label className="mn-login__label" htmlFor="admin-login-repeat-password">
+                    New password again
+                  </label>
+                  <input
+                    id="admin-login-repeat-password"
+                    className="mn-login__input"
+                    type={passwordVisible ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={repeatPassword}
+                    onChange={(e) => setRepeatPassword(e.target.value)}
+                    disabled={isLoading}
+                  />
+                </div>
+              </>
+            )}
+
             <button type="submit" disabled={isLoading} className="mn-login__submit-btn">
               {isLoading
                 ? activeAction === 'password'
                   ? 'Signing in...'
                   : 'Please wait...'
-                : 'Sign In'}{' '}
+                : mustChoose
+                  ? 'Save and sign in'
+                  : 'Sign In'}{' '}
               <span aria-hidden="true">→</span>
             </button>
           </form>

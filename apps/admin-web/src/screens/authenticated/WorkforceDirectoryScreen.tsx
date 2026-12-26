@@ -1,3 +1,4 @@
+import { AddStaffMember } from '../../components/AddStaffMember';
 import { RecordNumber } from '../../components/RecordNumber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -29,6 +30,7 @@ import { plainWords } from '../../utils/plain-words';
  *
  * Shows workforce users, role assignments, effective catalogue permissions, institution
  * restrictions, session/account status and the administrative authorizations already granted.
+ * Staff who may give roles can also add a login here; it starts with no role at all.
  * It offers no grant, revoke or elevation control: those stay on the maker/checker and
  * ADMINISTRATOR direct-execute routes in the existing Workforce and Role Governance workspaces.
  */
@@ -90,7 +92,9 @@ const DIRECTORY_COLUMNS: StructuredColumn[] = [
       if (!scope) return '—';
       return scope.mode === 'INSTITUTIONS'
         ? `${scope.active.length} institution${scope.active.length === 1 ? '' : 's'}`
-        : 'All of MonieNaija';
+        : scope.platformFunctionGranted
+          ? 'All of MonieNaija'
+          : 'None';
     },
   },
   {
@@ -126,9 +130,19 @@ export const WorkforceDirectoryScreen: React.FC<{
 }> = ({ onGovernAccess }) => {
   const scopes = useAuthStore((state) => state.principal?.scopes);
   const canView = scopes?.includes('workforce.role.view') ?? false;
+  const readOnly = useAuthStore((state) => state.principal?.readOnlyPrincipal === true);
+  const canAdd =
+    !readOnly &&
+    ['workforce.role.assign', 'workforce.role.assign_operational'].some((code) =>
+      scopes?.includes(code),
+    );
   const canGovern = GOVERN_FUNCTIONS.some((functionCode) => scopes?.includes(functionCode));
   return canView ? (
-    <WorkforceDirectoryWorkspace canGovern={canGovern} onGovernAccess={onGovernAccess} />
+    <WorkforceDirectoryWorkspace
+      canAdd={canAdd}
+      canGovern={canGovern}
+      onGovernAccess={onGovernAccess}
+    />
   ) : (
     <DeniedState
       title="The staff list is not available"
@@ -139,9 +153,10 @@ export const WorkforceDirectoryScreen: React.FC<{
 };
 
 const WorkforceDirectoryWorkspace: React.FC<{
+  canAdd: boolean;
   canGovern: boolean;
   onGovernAccess?: (principalId: string) => void;
-}> = ({ canGovern, onGovernAccess }) => {
+}> = ({ canAdd, canGovern, onGovernAccess }) => {
   const [page, setPage] = useState<WorkforceDirectoryPage | null>(null);
   const [detail, setDetail] = useState<WorkforcePrincipalDetail | null>(null);
   const [search, setSearch] = useState('');
@@ -258,6 +273,10 @@ const WorkforceDirectoryWorkspace: React.FC<{
           ? ' You can also pick someone below and change their role.'
           : ''}
       </p>
+
+      {canAdd ? (
+        <AddStaffMember onAdded={() => void load(appliedRef.current)} onGiveRole={onGovernAccess} />
+      ) : null}
 
       <form
         className="a4-ops__filters"

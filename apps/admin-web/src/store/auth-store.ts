@@ -31,7 +31,8 @@ interface AuthState {
   error: string | null;
   /** U02: true only when an established session ended (401 expiry), not on voluntary logout or a failed sign-in. No expiry reason is claimed: the 401 path carries no reason code. */
   sessionEnded: boolean;
-  loginWithPassword: (email: string, password: string) => Promise<void>;
+  /** `newPassword` replaces a temporary password; the server asks for it with status 428. */
+  loginWithPassword: (email: string, password: string, newPassword?: string) => Promise<void>;
   login: (idToken: string) => Promise<void>;
   bootstrap: (statement: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -70,18 +71,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   // NODE_ENV=development/test (see LocalAdminAuthenticationService). This establishes the
   // same real A2 workforce session every other workforce login path produces; there is no
   // client-side session fabrication anywhere in this store.
-  loginWithPassword: async (email: string, password: string) => {
+  loginWithPassword: async (email: string, password: string, newPassword?: string) => {
     set({ isLoading: true, error: null });
     try {
       const sessionData = await ApiClient.post<WorkforceSession>(
         '/internal/a2/workforce/local-admin-sessions',
-        { email: email.trim(), password },
+        { email: email.trim(), password, ...(newPassword === undefined ? {} : { newPassword }) },
       );
       persistSession(set, sessionData);
     } catch (err: any) {
       set({
         isLoading: false,
-        error: err?.message || 'Sign-in failed',
+        // Not a failure: the next step is choosing a password.
+        error: err?.status === 428 ? null : err?.message || 'Sign-in failed',
         isAuthenticated: false,
         token: null,
         sessionId: null,
