@@ -338,7 +338,7 @@ export class AgentDeskOtpService {
         channel: 'SMS',
         destination: destinationPhone,
         message:
-          `MoneyNaija: your verification code is ${code}. It expires in ${minutes} minutes. ` +
+          `MonieNaija: your verification code is ${code}. It expires in ${minutes} minutes. ` +
           `Only share it with the agent serving you. If you did not expect this, contact support.`,
         payload: {},
         correlationId: sanitizeDiagnosticIdentifier(command.correlationId) ?? null,

@@ -215,7 +215,7 @@ export class KycRegistrationSessionService {
           otp: { code: issued.code, ttlSeconds: REGISTRATION_OTP_TTL_SECONDS },
           channel: 'SMS',
           destination: `+234${issued.phone}`,
-          message: `MoneyNaija: your registration verification code is ${issued.code}. It expires in 5 minutes. If you did not request this, ignore this message.`,
+          message: `MonieNaija: your registration verification code is ${issued.code}. It expires in 5 minutes. If you did not request this, ignore this message.`,
           payload: {},
           eventType: REGISTRATION_PHONE_VERIFICATION_EVENT_TYPE,
           eventKey: `kyc-registration:${issued.challengeId}`,

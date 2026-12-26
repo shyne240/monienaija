@@ -228,6 +228,7 @@ export class FinanceOperationsService {
         OR j.reference ILIKE ${like} ESCAPE '\\'
         OR j.idempotency_key ILIKE ${like} ESCAPE '\\'
         OR j.correlation_id ILIKE ${like} ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM agent_payment_numbers n WHERE n.journal_id = j.id AND n.number ILIKE ${like} ESCAPE '\\')
         OR EXISTS (SELECT 1 FROM transfers t WHERE t.journal_id = j.id AND (t.reference ILIKE ${like} ESCAPE '\\' OR t.payment_reference ILIKE ${like} ESCAPE '\\' OR t.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM deposits d WHERE d.journal_id = j.id AND (d.reference ILIKE ${like} ESCAPE '\\' OR d.payment_reference ILIKE ${like} ESCAPE '\\' OR d.id::text = ${exactId}))
         OR EXISTS (SELECT 1 FROM withdrawals w WHERE w.journal_id = j.id AND (w.reference ILIKE ${like} ESCAPE '\\' OR w.payment_reference ILIKE ${like} ESCAPE '\\' OR w.id::text = ${exactId}))
@@ -1826,8 +1827,16 @@ export class FinanceOperationsService {
           -- transaction for both directions. A DEFUND request keeps its own AGENT_DEFUNDING TYPE
           -- so the return link reopens the same instruction instead of a same-shaped sibling.
           SELECT CASE a.direction WHEN 'DEFUND' THEN 'AGENT_DEFUNDING' ELSE 'AGENT_FUNDING' END,
-                 a.id::text, a.reference, a.status, 'JOURNAL_ID', a.created_at
+                 a.id::text,
+                 COALESCE((SELECT n.number FROM agent_payment_numbers n WHERE n.journal_id = a.journal_id),
+                          a.reference),
+                 a.status, 'JOURNAL_ID', a.created_at
             FROM agent_funding_requests a WHERE a.journal_id = $1
+          UNION ALL
+          SELECT split_part(j.reference, '-', 1), j.id::text, n.number, j.status, 'JOURNAL_ID', j.created_at
+            FROM ledger_journals j
+            JOIN agent_payment_numbers n ON n.journal_id = j.id
+           WHERE j.id = $1 AND split_part(j.reference, '-', 1) IN ('CASH_IN', 'CASH_OUT')
           UNION ALL
           SELECT 'CASH_TO_CASH', cc.id::text, cc.reference, cc.status, 'JOURNAL_ID', cc.created_at
             FROM cash_to_cash_transfers cc WHERE cc.journal_id = $1

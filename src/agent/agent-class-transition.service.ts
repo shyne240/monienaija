@@ -172,9 +172,19 @@ interface AgentServiceImpact {
  *    column. The basis is reported verbatim so the UI can label it honestly, and an operator may
  *    always override it explicitly.
  */
-/** `CASH_TO_WALLET` as staff read it: "cash to wallet". */
+const SERVICE_WORDS: Readonly<Record<string, string>> = {
+  WALLET_TRANSFER: 'send money',
+  CASH_TO_WALLET: 'cash-in',
+  WALLET_TO_CASH: 'cash-out',
+  CASH_TO_CASH: 'send cash',
+  WALLET_TO_BANK: 'transfer to bank',
+};
+
+/** `CASH_TO_WALLET` as staff read it: "cash-in". */
 function serviceNames(codes: readonly string[]): string {
-  return codes.map((code) => code.toLowerCase().replace(/_/g, ' ')).join(', ');
+  return codes
+    .map((code) => SERVICE_WORDS[code] ?? code.toLowerCase().replace(/_/g, ' '))
+    .join(', ');
 }
 
 @Injectable()
@@ -230,7 +240,13 @@ export class AgentClassTransitionService {
       missingConfiguration: await this.detectMissingConfiguration(
         agent,
         currentClass,
-        allowedServices,
+        // An agent who has not been started has every service refused for that reason alone; the
+        // missing settings are then read from what the class itself allows.
+        agent.status === AgentStatus.ACTIVE || !Array.isArray(currentClass?.applicableServices)
+          ? allowedServices
+          : currentClass.applicableServices
+              .map((entry) => normalizeAgentService(entry))
+              .filter((entry): entry is AgentService => entry !== null),
       ),
       evaluatedAt: new Date().toISOString(),
     };

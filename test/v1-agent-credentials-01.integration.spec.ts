@@ -177,12 +177,12 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
     const agentId = await activeAgent();
     const issued = await issueHttp(agentId).expect(200);
     const temp = issued.body.temporaryPassword as string;
-    const newPassword = `Agent-Own-${randomUUID().slice(0, 8)}-pw`;
+    const newPasscode = '482915';
     const rotated = await request(app.getHttpServer())
       .post('/api/v1/agents/credentials/rotate')
-      .send({ agentId, currentPassword: temp, newPassword })
+      .send({ agentId, currentPassword: temp, newPasscode })
       .expect(200);
-    return { agentId, password: newPassword, token: rotated.body.accessToken as string };
+    return { agentId, password: newPasscode, token: rotated.body.accessToken as string };
   }
 
   // ── 1-6: issuance, login, rotation core ───────────────────────────────────
@@ -246,7 +246,7 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
     const temp = issued.body.temporaryPassword as string;
     await request(app.getHttpServer())
       .post('/api/v1/agents/credentials/rotate')
-      .send({ agentId, currentPassword: 'wrong-wrong-wrong', newPassword: 'New-pass-12345' })
+      .send({ agentId, currentPassword: 'wrong-wrong-wrong', newPasscode: '482916' })
       .expect(401);
     const fails = await dataSource.query(
       `SELECT failed_authentication_count FROM agent_authentication_credentials WHERE agent_id=$1`,
@@ -255,7 +255,7 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
     expect(fails[0].failed_authentication_count).toBe(1);
     const rotated = await request(app.getHttpServer())
       .post('/api/v1/agents/credentials/rotate')
-      .send({ agentId, currentPassword: temp, newPassword: 'New-pass-12345' })
+      .send({ agentId, currentPassword: temp, newPasscode: '482916' })
       .expect(200);
     expect(rotated.body.accessToken).toBeTruthy();
     const cred = await dataSource.query(
@@ -270,14 +270,14 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
   it('5. after rotation, the NEW credential works through the normal login', async () => {
     const agentId = await activeAgent();
     const issued = await issueHttp(agentId).expect(200);
-    const newPassword = 'Agent-Set-Password-9';
+    const newPasscode = '482917';
     await request(app.getHttpServer())
       .post('/api/v1/agents/credentials/rotate')
-      .send({ agentId, currentPassword: issued.body.temporaryPassword, newPassword })
+      .send({ agentId, currentPassword: issued.body.temporaryPassword, newPasscode })
       .expect(200);
     const login = await request(app.getHttpServer())
       .post('/api/v1/agents/sessions')
-      .send({ agentId, password: newPassword })
+      .send({ agentId, password: newPasscode })
       .expect(200);
     expect(login.body.accessToken).toBeTruthy();
     expect(login.body.rotationRequired).toBeUndefined();
@@ -296,7 +296,7 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
       .send({
         agentId,
         currentPassword: issued.body.temporaryPassword,
-        newPassword: 'Strong-First-88',
+        newPasscode: '482918',
       })
       .expect(200);
     await request(app.getHttpServer())
@@ -453,7 +453,7 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
       .send({
         agentId,
         currentPassword: reissue.body.temporaryPassword,
-        newPassword: 'Second-Final-55',
+        newPasscode: '482919',
       })
       .expect(200);
     // PIN row identical, still verifies in the new session
@@ -500,7 +500,7 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
       .send({
         agentId,
         currentPassword: issued.body.temporaryPassword,
-        newPassword: 'Final-pass-77',
+        newPasscode: '482920',
       })
       .expect(200);
     expect({

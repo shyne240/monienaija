@@ -3,8 +3,10 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  Get,
   HttpCode,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -23,6 +25,15 @@ const STAFF = ['SUPPORT', 'OPERATOR', 'PRIVILEGED'];
 export class StaffNamesController {
   constructor(private readonly dataSource: DataSource) {}
 
+  /** The same question for staff whose role may only read (an auditor cannot send a POST). */
+  @Get()
+  async read(
+    @Req() req: { authorizationPrincipal?: AuthorizationPrincipal },
+    @Query('ids') ids?: string,
+  ): Promise<Record<string, string>> {
+    return this.names(req, { ids: (ids ?? '').split(',').filter(Boolean) });
+  }
+
   @Post()
   @HttpCode(200)
   async names(
@@ -40,7 +51,7 @@ export class StaffNamesController {
     )
       throw new BadRequestException(`ids must be a list of 1 to ${MOST} staff keys`);
     return Object.fromEntries(
-      await nameStaff((sql, parameters) => this.dataSource.query(sql, parameters), ids),
+      await nameStaff((sql, parameters) => this.dataSource.query(sql, parameters), ids as string[]),
     );
   }
 }

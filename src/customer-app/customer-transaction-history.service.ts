@@ -396,7 +396,7 @@ export class CustomerTransactionHistoryService {
                 lj.currency::text as currency,
                 lj.created_at as created_at,
                 lj.created_at as completed_at,
-                lj.reference::text as reference,
+                COALESCE((SELECT n.number FROM agent_payment_numbers n WHERE n.journal_id = lj.id), lj.reference)::text as reference,
                 lj.description::text as narration,
                 null::text as source_wallet_id,
                 null::text as destination_wallet_id,

@@ -223,11 +223,14 @@ describe('NOTIFICATION-MIGRATION-UPGRADE-01 baseline upgrade (real PostgreSQL)',
     const inheritedSmsDefaults = NOTIFICATION_ADDITIONAL_DEFAULTS_V2.filter(
       (item) => item.eventType === 'transfer.unknown',
     ).length;
-    const expectedTemplates = ordinaryChannelEvents * 2 + staffMessageTemplateChannels.length;
+    // Migration 2400 adds the customer welcome email: its EVENT and EMAIL rows (on) and one template.
+    const welcomeEmailChannels = ['EVENT', 'EMAIL'] as const;
+    const expectedTemplates = ordinaryChannelEvents * 2 + staffMessageTemplateChannels.length + 1;
     expect(counts[0]).toEqual({
       configs: String(
         ordinaryChannelEvents * 3 +
           staffMessageConfigurationChannels.length +
+          welcomeEmailChannels.length +
           NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2,
       ),
       sms_enabled: String(
@@ -236,7 +239,7 @@ describe('NOTIFICATION-MIGRATION-UPGRADE-01 baseline upgrade (real PostgreSQL)',
           inheritedSmsDefaults +
           staffMessageConfigurationChannels.filter((channel) => channel === 'SMS').length,
       ),
-      email_enabled: '0',
+      email_enabled: '1',
       locked_security: String(NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2),
       templates: String(expectedTemplates),
       active_templates: String(expectedTemplates),

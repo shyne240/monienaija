@@ -867,7 +867,7 @@ describe('Phase 1 ordinary Agent security (real PostgreSQL and HTTP)', () => {
         .send({
           agentId: a.id,
           currentPassword: 'temporary-password',
-          newPassword: 'replacement-password',
+          newPasscode: '482921',
         })
         .then((r) => r);
       await waitUntilBlocked(rows[0]!.pid);

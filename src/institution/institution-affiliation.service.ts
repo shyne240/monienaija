@@ -365,25 +365,52 @@ export class InstitutionAffiliationService {
     Array<{
       affiliationId: string;
       agentId: string;
+      agentReference: string | null;
+      agentName: string | null;
       status: string;
       institutionId: string;
       effectiveFrom: string;
       effectiveTo: string | null;
+      changeKind: string | null;
+      evidenceType: string | null;
+      evidenceReference: string | null;
     }>
   > {
-    const rows: AffiliationRow[] = await this.dataSource.query(
-      `SELECT * FROM institution_agent_affiliations
-        WHERE institution_id = $1 AND status <> 'TERMINATED'
-        ORDER BY effective_from ASC`,
+    const rows: Array<
+      AffiliationRow & {
+        agent_reference: string | null;
+        agent_name: string | null;
+        change_kind: string | null;
+        evidence_type: string | null;
+        evidence_reference: string | null;
+      }
+    > = await this.dataSource.query(
+      `SELECT af.*, a.reference AS agent_reference, ap.business_name AS agent_name,
+              g.change_kind, g.evidence_type, g.evidence_reference
+         FROM institution_agent_affiliations af
+         LEFT JOIN agents a ON a.id = af.agent_id
+         LEFT JOIN agent_applications ap ON ap.id = a.origin_application_id
+         LEFT JOIN LATERAL (
+           SELECT change_kind, evidence_type, evidence_reference
+             FROM governed_institution_affiliations
+            WHERE affiliation_id = af.id ORDER BY executed_at DESC LIMIT 1
+         ) g ON TRUE
+        WHERE af.institution_id = $1 AND af.status <> 'TERMINATED'
+        ORDER BY af.effective_from ASC`,
       [this.uuid(institutionId, 'institutionId')],
     );
     return rows.map((row) => ({
       affiliationId: row.id,
       agentId: row.agent_id,
+      agentReference: row.agent_reference ?? null,
+      agentName: row.agent_name ?? null,
       status: row.status as unknown as string,
       institutionId: row.institution_id,
       effectiveFrom: row.effective_from.toISOString(),
       effectiveTo: row.effective_to?.toISOString() ?? null,
+      changeKind: row.change_kind ?? null,
+      evidenceType: row.evidence_type ?? null,
+      evidenceReference: row.evidence_reference ?? null,
     }));
   }
 

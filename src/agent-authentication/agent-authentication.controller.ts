@@ -10,7 +10,7 @@ import {
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
-import { pbkdf2Sync, randomBytes } from 'node:crypto';
+import { pbkdf2Sync, randomBytes, randomUUID } from 'node:crypto';
 
 import { Agent } from '../agent/agent.entity';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -31,6 +31,8 @@ import { ChangeTransactionPinDto } from './dto/change-transaction-pin.dto';
 import { AgentPasswordHashAlgorithm } from './agent-authentication.enums';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 interface AuthenticatedRequest {
   headers: Record<string, string | string[] | undefined>;
   authorizationPrincipal?: AuthorizationPrincipal;
@@ -50,10 +52,11 @@ export class AgentAuthenticationController {
   @Post('sessions')
   @HttpCode(200)
   async login(@Body() dto: AgentLoginDto) {
+    const agentId = await this.findAgentId(dto.agentId);
     const result = await this.executionService.authenticate({
-      agentId: dto.agentId,
+      agentId,
       password: dto.password,
-      actor: dto.agentId,
+      actor: agentId,
     });
     if (!result.authenticated) {
       throw new UnauthorizedException('Invalid credentials');
@@ -129,10 +132,11 @@ export class AgentAuthenticationController {
     // Unauthenticated rotate surface (registry: AGENT_LOGIN mode — the Agent holds no session
     // yet). Step 1: prove the current (temporary) password through the REAL authentication
     // execution path (lockout/failed-attempt accounting intact).
+    const agentId = await this.findAgentId(dto.agentId);
     const auth = await this.executionService.authenticate({
-      agentId: dto.agentId,
+      agentId: agentId,
       password: dto.currentPassword,
-      actor: dto.agentId,
+      actor: agentId,
     });
     if (!auth.authenticated || !auth.credentialId) {
       throw new UnauthorizedException('Invalid credentials');
@@ -142,33 +146,33 @@ export class AgentAuthenticationController {
       // are not rotated through this surface (no second password-management path invented).
       throw new ForbiddenException('Credential rotation is not pending');
     }
-    if (dto.newPassword === dto.currentPassword) {
-      throw new BadRequestException('newPassword must differ from currentPassword');
+    if (dto.newPasscode === dto.currentPassword) {
+      throw new BadRequestException('The new passcode must differ from the current credential');
     }
     // Hash server-side with the module's established PBKDF2 convention (same as PIN setter).
     const salt = randomBytes(16);
     const iterations = 10000;
-    const derived = this.pbkdf2Hash(dto.newPassword, salt, iterations);
+    const derived = this.pbkdf2Hash(dto.newPasscode, salt, iterations);
     const newHash = `PBKDF2$sha256$${iterations}$${salt.toString('base64url')}$${derived.toString('base64url')}`;
     const credential = await this.agentAuthenticationService.rotateInitialPassword(
-      dto.agentId,
+      agentId,
       auth.credentialId,
       {
         expectedPasswordVersion: auth.passwordVersion,
         passwordHash: newHash,
         hashAlgorithm: AgentPasswordHashAlgorithm.PBKDF2,
-        actor: dto.agentId,
+        actor: agentId,
       },
     );
     // Post-rotation, issue the Agent's first real session (login completes here).
     const session = await this.sessionService.issue({
       authentication: {
         authenticated: true,
-        agentId: dto.agentId,
+        agentId: agentId,
         credentialId: credential.id,
         passwordVersion: credential.passwordVersion,
       },
-      actor: dto.agentId,
+      actor: agentId,
       audience: DEFAULT_AGENT_SESSION_AUDIENCE,
     });
     return {
@@ -356,6 +360,27 @@ export class AgentAuthenticationController {
     if (typeof header !== 'string') return undefined;
     const match = /^Bearer\s+(\S+)$/i.exec(header);
     return match?.[1];
+  }
+
+  /**
+   * Agents sign in with their agent number (953339 or AGT953339) or the phone number they have
+   * confirmed. Anything that matches nobody becomes an id nobody has, so a wrong number and a wrong
+   * passcode are answered in exactly the same way.
+   */
+  private async findAgentId(typed: string): Promise<string> {
+    const value = typed.trim();
+    if (UUID.test(value)) return value.toLowerCase();
+    const digits = value.replace(/[\s-]/g, '');
+    const phone = /^(?:\+?234|0)([789]\d{9})$/.exec(digits);
+    const rows = await this.agentRepository.manager.query<Array<{ id: string }>>(
+      phone
+        ? `SELECT DISTINCT a.id FROM agent_verified_phone_contacts p JOIN agents a ON a.id=p.agent_id
+            WHERE p.canonical_phone=$1 AND p.revoked_at IS NULL AND a.deleted_at IS NULL LIMIT 2`
+        : `SELECT a.id FROM agents a
+            WHERE upper(a.reference)=$1 AND a.deleted_at IS NULL LIMIT 2`,
+      [phone ? phone[1] : /^\d+$/.test(digits) ? `AGT${digits}` : digits.toUpperCase()],
+    );
+    return rows.length === 1 ? rows[0]!.id : randomUUID();
   }
 
   private pbkdf2Hash(pin: string, salt: Buffer, iterations: number): Buffer {

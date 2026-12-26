@@ -91,6 +91,32 @@ export class FeeProposalTargetsService {
     return id;
   }
 
+  /** Agent classes by name only, so limits, fees and commissions can be set for one. */
+  async agentClasses(p: AuthorizationPrincipal | undefined) {
+    await this.requireMaker(p);
+    const rows = await this.db.query<Array<{ id: string; name: string; code: string | null }>>(
+      `SELECT c.id, c.name, (SELECT a.limit_profile_code FROM limit_assignments a
+          WHERE a.subject_type='AGENT_CLASS' AND a.subject_id=c.id AND a.deleted_at IS NULL
+            AND a.limit_profile_code LIKE 'AGENTS\\_%' ORDER BY a.created_at LIMIT 1) AS code
+       FROM agent_classes c WHERE c.is_active IS TRUE AND c.deleted_at IS NULL
+       ORDER BY c.name, c.id LIMIT 200`,
+    );
+    const taken = new Set(rows.map((row) => row.code));
+    // A class keeps its limits in one set, named after the class the first time limits are given.
+    const items = rows.map((row) => {
+      const word = row.name
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '_')
+        .replace(/^_|_$/g, '');
+      let code = row.code ?? `AGENTS_${word.slice(0, 60)}_LIMITS`;
+      for (let next = 2; !row.code && taken.has(code); next += 1)
+        code = `AGENTS_${word.slice(0, 60)}_${next}_LIMITS`;
+      taken.add(code);
+      return { id: row.id, name: row.name, limitsCode: code };
+    });
+    return { items };
+  }
+
   async list(p: AuthorizationPrincipal | undefined, institutionId: unknown, search: unknown) {
     await this.requireMaker(p);
     await this.requireInstitution(p, institutionId);

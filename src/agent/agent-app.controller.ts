@@ -3,17 +3,19 @@ import {
   Get,
   NotFoundException,
   Param,
+  BadRequestException,
   Query,
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 
 import { Agent } from './agent.entity';
 import { AgentClass } from './agent-class.entity';
 import { AgentReceivingNumberService } from './agent-receiving-number.service';
+import { IdentityEligibilityService } from './identity-eligibility.service';
 import { RecipientResolutionService } from './recipient-resolution.service';
 import { AgentServiceCapabilityService } from './agent-service-capability.service';
 import { OutletService } from '../outlet/outlet.service';
@@ -44,6 +46,8 @@ export class AgentAppController {
     private readonly transactionHistoryService: AgentTransactionHistoryService,
     private readonly recipientResolution: RecipientResolutionService,
     private readonly limitViewService: AgentLimitViewService,
+    private readonly identityEligibility: IdentityEligibilityService,
+    private readonly dataSource: DataSource,
   ) {}
 
   @Get('transfer-recipient')
@@ -54,6 +58,63 @@ export class AgentAppController {
   ) {
     this.requireAgentPrincipal(req);
     return this.recipientResolution.resolveForWalletTransfer(identifier, currency);
+  }
+
+  /**
+   * A086 — advisory identity-eligibility preflight on the SAME authorized beneficiary-resolution
+   * path. It adds no new route family and no new lookup surface: entitlement, recipient binding and
+   * service scope are enforced exactly as they already are for `transfer-recipient`.
+   *
+   * What it adds is a tri-state answer the Agent can act on before spending an OTP:
+   *   ELIGIBLE · INELIGIBLE · UNABLE_TO_DETERMINE
+   *
+   * It is ADVISORY. It never authorizes anything: settlement re-runs the very same predicate inside
+   * its own transaction under row locks, so a preflight answer that is stale by submission time is
+   * caught there. In particular this response must never be treated as permission to hand over
+   * cash.
+   */
+  @Get('transfer-recipient/identity-eligibility')
+  async resolveIdentityEligibility(
+    @Req() req: AuthenticatedRequest,
+    @Query('identifier') identifier: string,
+    @Query('redemptionMethod') redemptionMethod: string,
+  ) {
+    // Entitlement assertion: throws 401 for a non-Agent principal before anything is resolved.
+    this.requireAgentPrincipal(req);
+
+    if (redemptionMethod !== 'CUSTOMER_WALLET' && redemptionMethod !== 'AGENT_CASH') {
+      throw new BadRequestException('redemptionMethod must be CUSTOMER_WALLET or AGENT_CASH');
+    }
+
+    // Entitlement + recipient binding + scope, all reuse: this resolves the identifier through the
+    // same authoritative resolver the transfer path uses. It cannot be pointed at an arbitrary
+    // customer id, so an Agent cannot probe identities that are not registered recipients.
+    const recipient = await this.recipientResolution.resolveForWalletTransfer(identifier, 'NGN');
+    if (recipient.ownerType !== 'CUSTOMER') {
+      throw new BadRequestException('Identity eligibility applies to Customer beneficiaries only');
+    }
+
+    const eligibility = await this.identityEligibility.evaluate(
+      this.dataSource.manager,
+      recipient.ownerId,
+      redemptionMethod,
+      'PREFLIGHT',
+    );
+
+    // Minimum disclosure: a verdict, a coarse rule code, and the recipient the caller already
+    // resolved. No assessment, assessor, status enum, timestamp, document, BVN or NIN.
+    return {
+      ownerType: recipient.ownerType,
+      receivingNumber: recipient.receivingNumber,
+      display: recipient.display,
+      redemptionMethod,
+      eligibility: {
+        verdict: eligibility.verdict,
+        reason: eligibility.reason,
+        checkedAt: new Date().toISOString(),
+        advisory: true as const,
+      },
+    };
   }
 
   // V1-AGENT-HISTORY-01 — unified read-only agent transaction history (customer-history contract).
@@ -81,9 +142,16 @@ export class AgentAppController {
     const agentClass = agent.agentClassId
       ? await this.agentClassRepository.findOne({ where: { id: agent.agentClassId } })
       : null;
+    const named = agent.originApplicationId
+      ? await this.dataSource.query<Array<{ name: string | null }>>(
+          `SELECT business_name AS name FROM agent_applications WHERE id=$1`,
+          [agent.originApplicationId],
+        )
+      : [];
     return {
       id: agent.id,
       reference: agent.reference,
+      name: named[0]?.name?.trim() || null,
       status: agent.status,
       agentClassId: agent.agentClassId,
       agentClass: agentClass

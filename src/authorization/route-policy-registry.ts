@@ -2104,7 +2104,7 @@ export class RoutePolicyRegistry {
     }
 
     // Names behind staff login keys. Staff only; it never names a customer.
-    if (method === 'POST' && path === '/api/v1/internal/staff-names') {
+    if ((method === 'POST' || method === 'GET') && path === '/api/v1/internal/staff-names') {
       return {
         public: false,
         authenticationMode: 'WORKFORCE_SESSION',

@@ -18,6 +18,7 @@ import { DataSource, EntityManager } from 'typeorm';
 
 import { sanitizeDiagnosticIdentifier } from '../common/sensitive-data-redaction';
 import { AGENT_DESK_OTP_PURPOSE_CASH_TO_CASH_CLAIM } from './agent-desk-otp.constants';
+import { IdentityEligibilityService } from './identity-eligibility.service';
 import {
   CashToCashClaimFinancialContext,
   requireClaimChallenge,
@@ -93,6 +94,7 @@ export class AgentCashToCashClaimService {
     private readonly agentAuthorizationService: AgentTransactionAuthorizationService,
     private readonly mfaExecutionService: MfaExecutionService,
     private readonly financialEligibility: CustomerFinancialEligibilityService,
+    private readonly identityEligibility: IdentityEligibilityService,
     @Optional()
     private readonly limitEnforcementService?: LimitEnforcementService,
     // V1-COMMERCIAL-DECISION-03C — CASH_TO_CASH CLAIM commercial snapshot wiring.
@@ -471,7 +473,13 @@ export class AgentCashToCashClaimService {
         if (customer.status !== 'ACTIVE')
           throw new NotFoundException(`Customer ${customerId} not found`);
         if (customer.kyc_status !== 'APPROVED') {
-          throw new ForbiddenException('Claimant identity not verified (KYC not APPROVED)');
+          // Machine-readable, matching the Agent-side precondition convention: the Agent App must be
+          // able to tell "identity not approved" from "agent suspended" / "code locked" without
+          // parsing prose. States the boolean fact only — never the customer's full assessment.
+          throw this.preconditionFailure(
+            'CUSTOMER_IDENTITY_NOT_APPROVED',
+            'Claimant identity not verified (KYC not APPROVED)',
+          );
         }
         await this.assertWalletAssessmentUnexpired(this.dataSource, customerId);
       }
@@ -648,7 +656,10 @@ export class AgentCashToCashClaimService {
           } else if (customer2.kyc_status !== 'APPROVED') {
             // Re-check the authoritative status inside the settlement transaction; an identity
             // document row alone has no review state and is not proof of verified identity.
-            throw new ForbiddenException('Claimant identity not verified (KYC not APPROVED)');
+            throw this.preconditionFailure(
+              'CUSTOMER_IDENTITY_NOT_APPROVED',
+              'Claimant identity not verified (KYC not APPROVED)',
+            );
           }
 
           if (redemptionMethod === 'CUSTOMER_WALLET') {
@@ -1607,12 +1618,16 @@ export class AgentCashToCashClaimService {
     queryable: { query: (sql: string, params?: unknown[]) => Promise<any[]> },
     customerId: string,
   ): Promise<void> {
-    const rows = await queryable.query(
-      `SELECT (kyc_status='APPROVED' AND (expires_at IS NULL OR expires_at > clock_timestamp())) AS eligible
-       FROM customer_kyc_assessments WHERE customer_id=$1 AND is_current=TRUE`,
-      [customerId],
+    // Same predicate as the A086 preflight (IdentityEligibilityService), evaluated in SETTLEMENT
+    // context so an unreadable dependency propagates and rolls the transaction back rather than
+    // being answered. The machine code is preserved for existing clients.
+    const result = await this.identityEligibility.evaluate(
+      queryable,
+      customerId,
+      'CUSTOMER_WALLET',
+      'SETTLEMENT',
     );
-    if (rows.some((row) => row.eligible !== true)) {
+    if (result.verdict !== 'ELIGIBLE') {
       throw this.preconditionFailure(
         'CUSTOMER_KYC_ASSESSMENT_NOT_VALID',
         'Wallet redemption KYC assessment is not approved or has expired',
@@ -1627,51 +1642,45 @@ export class AgentCashToCashClaimService {
    * identity-document table has no review state, so a bare document row is not verification evidence.
    * Respect explicit `expires_at` when present; no new age/freshness window is added.
    */
+  /**
+   * Cash payout requires a current approved Customer KYC assessment. The predicate lives in
+   * `IdentityEligibilityService` so the advisory preflight and this binding gate cannot drift; the
+   * assessment identifiers are still read here because settlement records them as audit provenance.
+   */
   private async assertCurrentApprovedKyc(
     queryable: { query: (sql: string, params?: unknown[]) => Promise<any[]> },
     customerId: string,
   ): Promise<{ assessmentId: string; assessedBy: string }> {
-    const rows: Array<{
-      customer_status: string;
-      customer_kyc_status: string;
-      deleted_at: string | null;
-      assessment_id: string | null;
-      assessment_kyc_status: string | null;
-      assessment_expires_at: Date | string | null;
-      assessment_unexpired: boolean | null;
-      assessed_by: string | null;
-    }> = await queryable.query(
-      `SELECT c.status AS customer_status,
-              c.kyc_status AS customer_kyc_status,
-              c.deleted_at,
-              a.id::text AS assessment_id,
-              a.kyc_status AS assessment_kyc_status,
-              a.expires_at AS assessment_expires_at,
-              (a.expires_at IS NULL OR a.expires_at > clock_timestamp()) AS assessment_unexpired,
-              a.assessed_by
-       FROM customers c
-       LEFT JOIN customer_kyc_assessments a
-         ON a.customer_id=c.id AND a.is_current=TRUE
-       WHERE c.id=$1
-       LIMIT 1`,
-      [customerId],
+    const result = await this.identityEligibility.evaluate(
+      queryable,
+      customerId,
+      'AGENT_CASH',
+      'SETTLEMENT',
     );
-    const row = rows[0];
-    if (!row || row.deleted_at !== null || row.customer_status !== 'ACTIVE') {
-      throw new NotFoundException(`Customer ${customerId} not found`);
-    }
-    if (
-      row.customer_kyc_status !== 'APPROVED' ||
-      row.assessment_kyc_status !== 'APPROVED' ||
-      !row.assessment_id ||
-      row.assessment_unexpired !== true ||
-      !row.assessed_by?.trim()
-    ) {
-      throw new ForbiddenException(
+    if (result.verdict !== 'ELIGIBLE') {
+      // A missing/inactive customer is a 404 rather than a 403, matching prior behaviour.
+      const rows: Array<{ customer_status: string; deleted_at: string | null }> =
+        await queryable.query(
+          'SELECT c.status AS customer_status, c.deleted_at FROM customers c WHERE c.id=$1 LIMIT 1',
+          [customerId],
+        );
+      const row = rows[0];
+      if (!row || row.deleted_at !== null || row.customer_status !== 'ACTIVE') {
+        throw new NotFoundException(`Customer ${customerId} not found`);
+      }
+      throw this.preconditionFailure(
+        'CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT',
         'Cash payout requires a current approved Customer KYC assessment',
       );
     }
-    return { assessmentId: row.assessment_id, assessedBy: row.assessed_by };
+    const evidence: Array<{ assessment_id: string; assessed_by: string }> = await queryable.query(
+      `SELECT a.id::text AS assessment_id, a.assessed_by
+       FROM customer_kyc_assessments a
+       WHERE a.customer_id=$1 AND a.is_current=TRUE LIMIT 1`,
+      [customerId],
+    );
+    const current = evidence[0];
+    return { assessmentId: current!.assessment_id, assessedBy: current!.assessed_by };
   }
 
   /** One row-locked SQL increment: concurrent failures cannot lose updates or unlock a code. */

@@ -137,6 +137,12 @@ export class FeeRuleRegistryController {
     return this.targets.list(req.authorizationPrincipal, institutionId, q);
   }
 
+  @Get('fee-rules/target-options/agent-classes')
+  @Header('Cache-Control', 'private, no-store')
+  agentClassOptions(@Req() req: AuthenticatedRequest) {
+    return this.targets.agentClasses(req.authorizationPrincipal);
+  }
+
   @Get('fee-rules/changes/applied')
   @Header('Cache-Control', 'private, no-store')
   appliedProposals(@Req() req: AuthenticatedRequest, @Query() query: ListPrivilegedApprovalsDto) {

@@ -385,10 +385,11 @@ describe('Customer wallet statement PDF (real migrations, PostgreSQL, workforce 
      * `canonicalService: CASH_IN` and prints "Cash deposit"; the other 61 recorded nothing and print
      * "Type not recorded." even though 60 of them are narrated "Cash deposit via agent".
      */
-    const cashRow = preview.rows.find((row: any) => row.reference === 'STMT-CASH-IN');
-    expect(cashRow.transactionType).toBe('CASH_IN');
+    const cashRow = preview.rows.find((row: any) => row.transactionType === 'CASH_IN');
+    // Agent cash is named by its plain payment number.
+    expect(cashRow.reference).toMatch(/^\d{6}$/);
     expect(cashRow.transactionTypeLabel).toBe('Cash deposit');
-    const unrecorded = preview.rows.filter((row: any) => row.reference !== 'STMT-CASH-IN');
+    const unrecorded = preview.rows.filter((row: any) => row !== cashRow);
     expect(unrecorded).toHaveLength(61);
     for (const row of unrecorded) {
       expect(row.transactionType).toBeNull();

@@ -73,6 +73,10 @@ export interface AgentUnifiedHistoryItem {
   failureMessage: string | null;
 }
 
+/** The customer's own name, which the agent already saw when they looked the customer up. */
+const named = (row: { counterparty_name?: string | null }): { name?: string } =>
+  row.counterparty_name?.trim() ? { name: row.counterparty_name.trim() } : {};
+
 @Injectable()
 export class AgentTransactionHistoryService {
   constructor(private readonly dataSource: DataSource) {}
@@ -216,11 +220,16 @@ export class AgentTransactionHistoryService {
                 lj.currency::text AS currency,
                 lj.created_at AS created_at,
                 lj.created_at AS completed_at,
-                lj.reference::text AS reference,
+                COALESCE(n.number, lj.reference)::text AS reference,
                 lj.description::text AS narration,
-                '0'::text AS fee_minor
+                '0'::text AS fee_minor,
+                (SELECT p.display_name FROM customer_profiles p
+                  WHERE p.is_active AND p.customer_id::text =
+                        COALESCE(lj.metadata->>'recipientCustomerId', lj.metadata->>'customerId')
+                  LIMIT 1)::text AS counterparty_name
          FROM ledger_journals lj
          JOIN ledger_lines ll ON ll.journal_id = lj.id
+         LEFT JOIN agent_payment_numbers n ON n.journal_id = lj.id
          WHERE ll.ledger_account_id = ANY($1::uuid[])
            AND lj.metadata->>'canonicalService' = ANY($2)
          ORDER BY lj.id, lj.created_at DESC`,
@@ -237,13 +246,14 @@ export class AgentTransactionHistoryService {
                 lj.currency::text AS currency,
                 lj.created_at AS created_at,
                 lj.created_at AS completed_at,
-                lj.reference::text AS reference,
+                COALESCE(n.number, lj.reference)::text AS reference,
                 lj.description::text AS narration,
                 '0'::text AS fee_minor,
                 (lj.metadata->>'isAggregatorFunding')::text AS is_aggregator_funding,
                 (lj.metadata->>'aggregatorId')::text AS aggregator_id
          FROM ledger_journals lj
          JOIN ledger_lines ll ON ll.journal_id = lj.id
+         LEFT JOIN agent_payment_numbers n ON n.journal_id = lj.id
          WHERE ll.ledger_account_id = ANY($1::uuid[])
            AND lj.metadata->>'direction' = ANY($2)
            AND lj.metadata->>'agentId' = $3
@@ -265,7 +275,11 @@ export class AgentTransactionHistoryService {
                 t.destination_wallet_id::text AS destination_wallet_id,
                 CASE WHEN t.source_wallet_id = ANY($1::uuid[])
                      THEN CASE WHEN dst.owner_class = wallet_owner_class(dst.customer_id) THEN dst.owner_class END
-                     ELSE CASE WHEN src.owner_class = wallet_owner_class(src.customer_id) THEN src.owner_class END END AS counterparty_class
+                     ELSE CASE WHEN src.owner_class = wallet_owner_class(src.customer_id) THEN src.owner_class END END AS counterparty_class,
+                (SELECT p.display_name FROM customer_profiles p
+                  WHERE p.is_active AND p.customer_id::text =
+                        CASE WHEN t.source_wallet_id = ANY($1::uuid[]) THEN dst.customer_id ELSE src.customer_id END
+                  LIMIT 1)::text AS counterparty_name
          FROM transfers t
          JOIN wallet_accounts src ON src.id = t.source_wallet_id
          JOIN wallet_accounts dst ON dst.id = t.destination_wallet_id
@@ -281,7 +295,9 @@ export class AgentTransactionHistoryService {
         `SELECT id::text AS id, 'CASH_TO_CASH'::text AS type, status::text AS status,
                 principal_minor::text AS amount_minor, currency::text AS currency,
                 created_at, claimed_at, expired_at, expires_at,
-                reference::text AS reference, null::text AS narration,
+                COALESCE((SELECT l.transfer_number FROM cash_to_cash_locators l
+                           WHERE l.transfer_id=cash_to_cash_transfers.id LIMIT 1), reference)::text AS reference,
+                null::text AS narration,
                 fee_minor::text AS fee_minor,
                 beneficiary_phone::text AS beneficiary_phone,
                 journal_id::text AS journal_id
@@ -301,7 +317,9 @@ export class AgentTransactionHistoryService {
                 e.new_values->>'currency' AS currency,
                 e.occurred_at AS created_at,
                 e.occurred_at AS completed_at,
-                lj.reference::text AS reference,
+                COALESCE((SELECT l.transfer_number FROM cash_to_cash_transfers t
+                            JOIN cash_to_cash_locators l ON l.transfer_id=t.id
+                           WHERE t.claim_journal_id=e.entity_id LIMIT 1), lj.reference)::text AS reference,
                 CASE e.new_values->>'redemptionMethod'
                   WHEN 'AGENT_CASH' THEN 'Cash→Cash cash payout'
                   ELSE 'Cash→Cash wallet redemption'
@@ -435,16 +453,16 @@ export class AgentTransactionHistoryService {
               ? 'CREDIT'
               : 'UNKNOWN';
         if (r.counterparty_class === 'CUSTOMER' || r.counterparty_class === 'AGENT') {
-          counterparty = { type: r.counterparty_class };
+          counterparty = { type: r.counterparty_class, ...named(r) };
         }
       } else if (r.type === 'CASH_IN') {
         // Cash→Wallet: agent float debited in exchange for cash received from the customer.
         direction = 'DEBIT';
-        counterparty = { type: 'CUSTOMER' };
+        counterparty = { type: 'CUSTOMER', ...named(r) };
       } else if (r.type === 'CASH_OUT') {
         // Wallet→Cash: agent float credited; cash handed to the customer.
         direction = 'CREDIT';
-        counterparty = { type: 'CUSTOMER' };
+        counterparty = { type: 'CUSTOMER', ...named(r) };
       } else if (r.type === 'AGENT_FUNDING') {
         direction = 'CREDIT';
         counterparty =

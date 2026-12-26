@@ -487,7 +487,8 @@ describe('V1-AGENT-05 Agent Transaction PIN security (real PostgreSQL)', () => {
     await setPinViaHttp(token, '1234').expect(200);
     // non-digit but length-valid (4-32) → fails the controller's digit-only check (401)
     await changePinViaHttp(token, 'abcd', '5678').expect(401);
-    await changePinViaHttp(token, '1234', 'abcd').expect(401);
+    // a new PIN must be exactly 4 digits → refused before the controller runs (400)
+    await changePinViaHttp(token, '1234', 'abcd').expect(400);
     // below the DTO's length floor (4) → rejected by class-validator before the controller runs (400)
     await changePinViaHttp(token, '1234', 'ab').expect(400);
     const v = await verifyViaHttp(token, '1234').expect(200);

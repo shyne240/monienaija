@@ -423,7 +423,7 @@ export class CustomerRegistrationService {
         channel: 'SMS',
         destination: challenge.destinationPhone,
         message:
-          `MoneyNaija: your registration verification code is ${code}. ` +
+          `MonieNaija: your registration verification code is ${code}. ` +
           `It expires in ${minutes} minutes. If you did not request this, ignore this message.`,
         payload: {},
         correlationId,

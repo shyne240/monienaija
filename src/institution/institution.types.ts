@@ -400,6 +400,7 @@ export interface InstitutionPendingApprovalView {
 export interface AgentAffiliationDirectoryRow {
   agentId: string;
   agentReference: string;
+  agentName?: string | null;
   agentStatus: string;
   affiliationId: string | null;
   affiliationInstitutionId: string | null;

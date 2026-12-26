@@ -97,6 +97,7 @@ export class InstitutionConsoleService {
     const rows: Array<{
       agent_id: string;
       agent_reference: string;
+      agent_name: string | null;
       agent_status: string;
       affiliation_id: string | null;
       affiliation_institution_id: string | null;
@@ -122,6 +123,7 @@ export class InstitutionConsoleService {
        )
        SELECT ag.id AS agent_id,
               ag.reference AS agent_reference,
+              app.business_name AS agent_name,
               ag.status AS agent_status,
               aa.id AS affiliation_id,
               aa.institution_id AS affiliation_institution_id,
@@ -130,6 +132,7 @@ export class InstitutionConsoleService {
               ac.aggregator_id,
               ac.aggregator_reference
          FROM agents ag
+         LEFT JOIN agent_applications app ON app.id = ag.origin_application_id
          LEFT JOIN active_affiliation aa ON aa.agent_id = ag.id
          LEFT JOIN active_aggregator ac ON ac.agent_id = ag.id
         WHERE ag.deleted_at IS NULL
@@ -139,7 +142,8 @@ export class InstitutionConsoleService {
              OR ($2::text = 'AFFILIATED' AND aa.id IS NOT NULL)
              OR ($2::text = 'UNAFFILIATED' AND aa.id IS NULL)
           )
-          AND ($3::text = '' OR ag.reference ILIKE '%' || $3::text || '%')
+          AND ($3::text = '' OR ag.reference ILIKE '%' || $3::text || '%'
+               OR app.business_name ILIKE '%' || $3::text || '%')
         ORDER BY ag.reference ASC
         LIMIT $4`,
       [institutionId, affiliation, search, bounded],
@@ -148,6 +152,7 @@ export class InstitutionConsoleService {
     return rows.map((row) => ({
       agentId: row.agent_id,
       agentReference: row.agent_reference,
+      agentName: row.agent_name,
       agentStatus: row.agent_status,
       affiliationId: row.affiliation_id,
       affiliationInstitutionId: row.affiliation_institution_id,

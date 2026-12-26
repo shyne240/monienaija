@@ -32,7 +32,14 @@ SELECT w.journal_id::text, wd.payment_reference::text,
   LEFT JOIN customer_beneficiaries cb ON cb.id=d.beneficiary_id
 UNION ALL
 SELECT r.journal_id::text, COALESCE(r.short_reference,r.reference)::text, 'Money added', NULL, NULL
-  FROM customer_funding_requests r JOIN wanted w ON w.journal_id=r.journal_id`;
+  FROM customer_funding_requests r JOIN wanted w ON w.journal_id=r.journal_id
+UNION ALL
+SELECT n.journal_id::text, n.number::text,
+       CASE j.metadata->>'canonicalService' WHEN 'CASH_IN' THEN 'Cash paid in' WHEN 'CASH_OUT' THEN 'Cash taken out'
+            ELSE CASE j.metadata->>'direction' WHEN 'FUND' THEN 'Float added' ELSE 'Float returned' END END,
+       NULL, NULL
+  FROM agent_payment_numbers n JOIN wanted w ON w.journal_id=n.journal_id
+  JOIN ledger_journals j ON j.id=n.journal_id`;
 
 export async function statementEntryDetails(
   runner: StatementQueryRunner,
@@ -51,7 +58,7 @@ export async function statementEntryDetails(
   return new Map(
     rows.map((row) => {
       const who = row.name?.trim() ? `${row.way} ${row.name.trim()}` : null;
-      const text = who ?? (row.way === 'Money added' ? row.way : null);
+      const text = who ?? (/^(To|From|Returned)\b/.test(row.way) ? null : row.way);
       return [
         row.journal_id,
         {

@@ -54,7 +54,7 @@ function historySql(includeInvestigation: boolean) {
  ${includeInvestigation ? `jsonb_build_object('sourceWalletId',t.source_wallet_id,'destinationWalletId',t.destination_wallet_id,'failureCode',t.failure_code,'failureMessage',t.failure_message)` : 'NULL::jsonb'} AS investigation
  FROM transfers t JOIN wallet_accounts w ON w.id=t.source_wallet_id LEFT JOIN ledger_journals posted ON posted.id=t.journal_id
  UNION ALL
- SELECT t.id, 'CASH_TO_CASH', t.status, COALESCE(t.reference,t.id::text), t.created_at,
+ SELECT t.id, 'CASH_TO_CASH', t.status, COALESCE((SELECT l.transfer_number FROM cash_to_cash_locators l WHERE l.transfer_id=t.id LIMIT 1),t.reference,t.id::text), t.created_at,
  COALESCE(t.claimed_at,t.expired_at),t.principal_minor::text,t.fee_minor::text,t.vat_minor::text,t.currency,
  j.institution_id, ARRAY[t.journal_id,t.claim_journal_id]::uuid[],
  ${
@@ -67,10 +67,10 @@ function historySql(includeInvestigation: boolean) {
  }
  FROM cash_to_cash_transfers t JOIN ledger_journals j ON j.id=t.journal_id
  UNION ALL
- SELECT j.id,j.metadata->>'canonicalService',j.status::text,COALESCE(j.reference,j.id::text),j.created_at,j.posted_at,
+ SELECT j.id,j.metadata->>'canonicalService',j.status::text,COALESCE(n.number,j.reference,j.id::text),j.created_at,j.posted_at,
  j.metadata->>'amountMinor','0','0',j.currency,j.institution_id,ARRAY[j.id]::uuid[],
  ${includeInvestigation ? `jsonb_build_object('agentId',j.metadata->>'agentId','customerId',COALESCE(j.metadata->>'customerId',j.metadata->>'recipientCustomerId'))` : 'NULL::jsonb'}
- FROM ledger_journals j WHERE j.metadata->>'canonicalService' IN ('CASH_IN','CASH_OUT') AND j.reversal_of_journal_id IS NULL
+ FROM ledger_journals j LEFT JOIN agent_payment_numbers n ON n.journal_id=j.id WHERE j.metadata->>'canonicalService' IN ('CASH_IN','CASH_OUT') AND j.reversal_of_journal_id IS NULL
  UNION ALL
  SELECT fc.id,'WALLET_TO_BANK',fc.state,COALESCE(wd.payment_reference,bo.operation_reference,fc.id::text),fc.created_at,fc.resolved_at,
  COALESCE(fb.beneficiary_amount_minor,fa.amount_minor)::text,fb.service_fee_minor::text,fb.tax_minor::text,fa.currency,
@@ -125,9 +125,10 @@ function historySql(includeInvestigation: boolean) {
  FROM customer_funding_requests r LEFT JOIN ledger_journals j ON j.id=r.journal_id
  LEFT JOIN customer_funding_scope_evidence scope ON scope.request_id=r.id
  UNION ALL
- SELECT r.id,CASE r.direction WHEN 'FUND' THEN 'AGENT_FUNDING' ELSE 'AGENT_DEFUNDING' END,r.status,r.reference,r.created_at,COALESCE(r.executed_at,r.rejected_at),r.amount_minor::text,NULL::text,NULL::text,r.currency,j.institution_id,ARRAY[r.journal_id]::uuid[],
+ SELECT r.id,CASE r.direction WHEN 'FUND' THEN 'AGENT_FUNDING' ELSE 'AGENT_DEFUNDING' END,r.status,COALESCE(n.number,r.reference),r.created_at,COALESCE(r.executed_at,r.rejected_at),r.amount_minor::text,NULL::text,NULL::text,r.currency,j.institution_id,ARRAY[r.journal_id]::uuid[],
  ${includeInvestigation ? `jsonb_build_object('agentId',r.agent_id,'approvalId',r.approval_id,'makerId',r.maker_principal_id,'checkerId',r.checker_principal_id,'rejectionReason',r.rejection_reason)` : 'NULL::jsonb'}
  FROM agent_funding_requests r LEFT JOIN ledger_journals j ON j.id=r.journal_id
+ LEFT JOIN agent_payment_numbers n ON n.journal_id=r.journal_id
 ), scoped AS (SELECT * FROM history h WHERE ($1::boolean OR EXISTS (
  SELECT 1 FROM workforce_institution_assignments a WHERE a.principal_id=$2 AND a.status='ACTIVE' AND a.institution_id=h.institution_id
 )))`;

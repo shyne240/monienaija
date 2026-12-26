@@ -63,7 +63,8 @@ https
       }
       const allowed =
         !/%|\\|\.\./.test(route) &&
-        ((req.method === 'GET' && /^\/api\/v1\/(health(?:\/ready)?|customers\/)/.test(route)) ||
+        ((req.method === 'GET' &&
+          /^\/api\/v1\/(health(?:\/ready)?|customers\/|agents\/)/.test(route)) ||
           permittedCustomerJourney(req.method, route) ||
           (req.method === 'POST' &&
             (/^\/api\/v1\/customers\/registration-sessions\/(start|status|otp|otp\/verify|test-complete|onboarding-state)$/.test(

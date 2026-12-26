@@ -605,7 +605,8 @@ describe('V1-AGENT-HISTORY-01 (real PG)', () => {
     expect(res.body.items[0].direction).toBe('CREDIT');
     expect(res.body.items[0].amountMinor).toBe('30000');
     expect(res.body.items[0].status).toBe('COMPLETED');
-    expect(res.body.items[0].counterparty).toEqual({ type: 'CUSTOMER' });
+    // The agent sees who was served, by name.
+    expect(res.body.items[0].counterparty).toEqual({ type: 'CUSTOMER', name: 'Customer AH01' });
   });
 
   it('5. Cash→Wallet executed by the agent appears as CASH_IN (DEBIT)', async () => {

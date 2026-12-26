@@ -33,7 +33,36 @@ const CUSTOMER_JOURNEYS = [
   route('POST', 'credential-recovery/challenges/verify'),
   route('POST', 'credential-recovery/complete'),
 ];
+// Everything an agent does in the Agent app. The money is the test copy's own.
+const AGENT_JOURNEYS = [
+  'sessions',
+  'sessions/logout',
+  'credentials/rotate',
+  'cash-in',
+  'cash-out',
+  'cash-out/(?:cancel-pending|reconciliation-handoff|recover|replacement-status)',
+  'cash-to-cash',
+  'cash-to-cash/(?:claim|claim-by-number|claims/recover-by-number|operation-handoff|recover-funding)',
+  'me/transaction-pin(?:/change|/verify)?',
+  'me/mfa-challenges',
+  'me/push-tokens',
+  'me/contact/phone',
+  'me/transfer-quotes',
+  `me/transfer-quotes/${UUID}/confirm`,
+  'me/beneficiaries',
+  'me/banking/(?:account-enquiry|bank-transfers|beneficiaries/bank-accounts|funding-account)',
+  `me/support/tickets(?:/${UUID}/messages)?`,
+].map((path) => new RegExp('^/api/v1/agents/' + path + '$'));
+const AGENT_CHANGES = [
+  'me/contact/notification-preferences',
+  `me/beneficiaries/${UUID}(?:/saved)?`,
+].map((path) => new RegExp('^/api/v1/agents/' + path + '$'));
+const permittedAgentJourney = (method, path) =>
+  (method === 'POST' ? AGENT_JOURNEYS : method === 'PATCH' ? AGENT_CHANGES : []).some((pattern) =>
+    pattern.test(path),
+  );
 const permittedCustomerJourney = (method, path) =>
+  permittedAgentJourney(method, path) ||
   CUSTOMER_JOURNEYS.some(([verb, pattern]) => verb === method && pattern.test(path));
 // The Admin Web answers only on this computer and works on test money, so staff can run their whole
 // day here. Each action still needs its own permission, reason and second person where the
@@ -62,6 +91,7 @@ const STAFF_WORK = {
     new RegExp(`^/api/v1/ledger/journals/${UUID}/(?:reversal|reversal-request)$`).test(path) ||
     new RegExp(`^/api/v1/wallets/${UUID}/ownership-resolution(?:/request)?$`).test(path) ||
     path === '/api/v1/wallets' ||
+    new RegExp(`^/api/v1/agents/applications(?:/${UUID}(?:/submit)?)?$`).test(path) ||
     new RegExp(
       `^/api/v1/customers/${UUID}/(?:compliance-cases(?:/${UUID}(?:/(?:assignment|comment|evidence))?)?|wallets|restriction|configuration-recovery/recheck)$`,
     ).test(path),
@@ -112,6 +142,10 @@ const RECOVERY_MESSAGE =
 const STAFF_CODE_MESSAGE =
   /^MonieNaija: your Admin Web sign-in code is \d{6}\. It expires in 10 minutes\. Do not share it\.$/;
 
+// The code an agent asks a customer for at the desk.
+const DESK_CODE_MESSAGE =
+  /^MonieNaija: your verification code is \d{6}\. It expires in \d{1,2} minutes\. Only share it with the agent serving you\. If you did not expect this, contact support\.$/;
+
 // The "Send a test SMS" button, word for word.
 const TEST_MESSAGE = 'MonieNaija: this is a test. SMS is working. You do not need to do anything.';
 
@@ -142,6 +176,8 @@ function permittedSmsRequest(url, init) {
   } catch {
     return false;
   }
+  if (recovery && typeof body.message === 'string' && DESK_CODE_MESSAGE.test(body.message))
+    return NIGERIAN_MOBILE.test(body.phone_number);
   if (recovery && body.message === TEST_MESSAGE) return NIGERIAN_MOBILE.test(body.phone_number);
   if (recovery && body.metadata?.event_type === 'staff.sign_in_code')
     return (

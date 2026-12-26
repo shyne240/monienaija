@@ -117,6 +117,8 @@ export interface LimitAssignmentUpdateInput {
 }
 
 export interface LimitAssignmentSafeProjection {
+  /** Name of the agent or agent class, on lists only. */
+  subjectName?: string;
   id: string;
   limitProfileCode: string;
   subjectType: string;

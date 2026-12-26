@@ -109,8 +109,8 @@ describe('Stage 8 consolidated financial-engine migration acceptance (real Postg
     // The published tail is Rewards (1100), #88 audit-delete revocation (1200), shared outbound
     // allowance (1300), then Customer 360 notifications (1301). Earlier identities remain unchanged.
     expect(rows[0]).toEqual({
-      timestamp: '1785753602400',
-      name: 'WelcomeEmail1785753602400',
+      timestamp: '1785753602500',
+      name: 'AgentPaymentNumbers1785753602500',
     });
   });
 
@@ -217,17 +217,17 @@ describe('Stage 8 consolidated financial-engine migration acceptance (real Postg
       expect(appliedNames).toContain('CreateGovernedLedgerReversalExecutions1785753600117');
       expect(appliedNames).toContain('CreateFinancialCommitments1785753600140');
       expect(appliedNames).toContain('LinkA7InboundExecution1785753600146');
-      expect(appliedNames.at(-23)).toBe('CreatePlatformFundsBankComparisons1785753600813');
-      expect(appliedNames.at(-22)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
-      expect(appliedNames.at(-21)).toBe('BankToWalletMonnifyJourney1785753600900');
-      expect(appliedNames.at(-20)).toBe('BankToWalletReturnRefunds1785753600901');
-      expect(appliedNames.at(-19)).toBe('SettlementReportReconciliation1785753600910');
-      expect(appliedNames.at(-18)).toBe('BankingCredentialProfiles1785753600920');
-      expect(appliedNames.at(-17)).toBe('KycAddressEvidenceAndLifetime1785753601000');
-      expect(appliedNames.at(-16)).toBe('RewardRuleProposalLinks1785753601100');
-      expect(appliedNames.at(-15)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
-      expect(appliedNames.at(-1)).toBe('WelcomeEmail1785753602400');
-      expect(appliedNames.at(-14)).toBe('SharedCustomerDailyOutboundAllowance1785753601300');
+      expect(appliedNames.at(-24)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+      expect(appliedNames.at(-23)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
+      expect(appliedNames.at(-22)).toBe('BankToWalletMonnifyJourney1785753600900');
+      expect(appliedNames.at(-21)).toBe('BankToWalletReturnRefunds1785753600901');
+      expect(appliedNames.at(-20)).toBe('SettlementReportReconciliation1785753600910');
+      expect(appliedNames.at(-19)).toBe('BankingCredentialProfiles1785753600920');
+      expect(appliedNames.at(-18)).toBe('KycAddressEvidenceAndLifetime1785753601000');
+      expect(appliedNames.at(-17)).toBe('RewardRuleProposalLinks1785753601100');
+      expect(appliedNames.at(-16)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
+      expect(appliedNames.at(-1)).toBe('AgentPaymentNumbers1785753602500');
+      expect(appliedNames.at(-15)).toBe('SharedCustomerDailyOutboundAllowance1785753601300');
       expect(await upgrade.showMigrations()).toBe(false);
     } finally {
       await destroyIntegrationDataSource(upgrade);
@@ -377,7 +377,7 @@ describe('Stage 8 readiness detection of a missing earlier migration (real Postg
     // The readiness service's expected head is the current migration head. This assertion tracks it
     // rather than re-deriving it, so a stale expectation fails loudly instead of quietly accepting a
     // tree the service does not consider compatible.
-    expect(result.migrations.latestTimestamp).toBe('1785753602400');
+    expect(result.migrations.latestTimestamp).toBe('1785753602500');
     // Financial dependency gates are unverified by design, so overall readiness still refuses.
     expect(result.status).toBe('error');
     expect(result.reason).toBe('financial_dependencies_not_ready');

@@ -235,9 +235,33 @@ export class LimitAssignmentService {
       take: limit,
       withDeleted: false,
     });
-    const data = (rows as unknown as LimitAssignment[]).map((r) => this.toSafe(r));
+    const names = await this.agentNames(rows as unknown as LimitAssignment[]);
+    const data = (rows as unknown as LimitAssignment[]).map((r) => {
+      const subjectName = r.subjectId ? names.get(r.subjectId) : undefined;
+      return subjectName ? { ...this.toSafe(r), subjectName } : this.toSafe(r);
+    });
     const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
     return { data, total, page, limit, totalPages, hasNextPage: page < totalPages };
+  }
+
+  /**
+   * Names of the agents and agent classes on this page, so staff read "Standard agent" and not a
+   * number. Customers are left out: their names need their own permission.
+   */
+  private async agentNames(rows: LimitAssignment[]): Promise<Map<string, string>> {
+    const ids = rows
+      .filter((r) => ['AGENT', 'AGENT_CLASS'].includes(r.subjectType) && r.subjectId)
+      .map((r) => r.subjectId as string);
+    if (ids.length === 0 || !this.assignmentRepo.manager?.query) return new Map();
+    const found = await this.assignmentRepo.manager.query<Array<{ id: string; name: string }>>(
+      `SELECT id::text AS id, name FROM agent_classes WHERE id::text = ANY($1)
+       UNION ALL
+       SELECT a.id::text, p.business_name FROM agents a
+         JOIN agent_applications p ON p.id = a.origin_application_id
+        WHERE a.id::text = ANY($1) AND p.business_name IS NOT NULL`,
+      [ids],
+    );
+    return new Map(found.map((row) => [row.id, row.name]));
   }
 
   async listByProfile(

@@ -341,7 +341,7 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
         amountMinor: '10000',
         currency: 'NGN',
         direction: 'DEBIT',
-        reference: 'S3-CASHIN',
+        reference: expect.stringMatching(/^\d{6}$/), // the plain payment number
         narration: 'Sprint 3 cash-in',
         feeMinor: '0',
         commission: null,
@@ -357,7 +357,7 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
       expect(funding).toMatchObject({
         amountMinor: '250000',
         direction: 'CREDIT',
-        reference: 'S3-FUND',
+        reference: expect.stringMatching(/^\d{6}$/), // the plain payment number
         status: 'COMPLETED',
       });
       expect(funding.counterparty).toEqual({ type: 'WORKFORCE' });
@@ -365,7 +365,7 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
       expect(defunding).toMatchObject({
         amountMinor: '50000',
         direction: 'DEBIT',
-        reference: 'S3-DEFUND',
+        reference: expect.stringMatching(/^\d{6}$/), // the plain payment number
       });
 
       const c2c = body.items.find((i: any) => i.type === 'CASH_TO_CASH');
@@ -418,7 +418,7 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
       const token = await workforceToken('FINANCE_AUDITOR');
       for (const [type, reference] of [
         ['CASH_TO_CASH', 'S3-C2C-REF'],
-        ['AGENT_FUNDING', 'S3-FUND'],
+        ['AGENT_FUNDING', /^\d{6}$/],
         ['CASH_TO_CASH_CLAIM', 'S3-C2C-CLAIM'],
       ] as const) {
         const res = await app.inject({
@@ -431,7 +431,9 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
         expect(body.pagination.total).toBe(1);
         expect(body.items).toHaveLength(1);
         expect(body.items[0].type).toBe(type);
-        expect(body.items[0].reference).toBe(reference);
+        expect(body.items[0].reference).toEqual(
+          typeof reference === 'string' ? reference : expect.stringMatching(reference),
+        );
       }
       const invalid = await app.inject({
         method: 'GET',

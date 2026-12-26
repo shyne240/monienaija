@@ -128,7 +128,6 @@ test('identity, eligibility, credential and funding writes stay blocked', () => 
     `customers/${id}/kyc-assessment`,
     `customers/${id}/authentication-credentials/${id}/password-rotate`,
     `customers/me/support/tickets/not-a-ticket/messages`,
-    'agents/me/transfer-quotes',
     'deposits',
     'withdrawals',
     'internal/kyc/providers/proposals',
@@ -208,4 +207,26 @@ test('Brevo may be checked and may send one email to one address; staff code tex
     'MonieNaija: your Admin Web sign-in code is 123456. It expires in 10 minutes. Do not share it.';
   assert.equal(permittedSmsRequest(sms, text(code)), true);
   assert.equal(permittedSmsRequest(sms, text('Anything else 123456')), false);
+});
+test('an agent can do the whole day in the Agent app, and staff can register agents', () => {
+  const id = '10234567-89ab-4def-8333-123456789abc';
+  for (const path of [
+    'sessions',
+    'credentials/rotate',
+    'cash-in',
+    'cash-out',
+    'cash-out/recover',
+    'cash-to-cash',
+    'cash-to-cash/claim-by-number',
+    'me/transaction-pin',
+    'me/mfa-challenges',
+    'me/support/tickets',
+    `me/support/tickets/${id}/messages`,
+    'me/banking/bank-transfers',
+    'applications',
+    `applications/${id}/submit`,
+  ])
+    assert.equal(permittedRequest('POST', '/api/v1/agents/' + path), true, path);
+  for (const path of ['cash-in/x', `${id}`, 'me/limits', '../internal'])
+    assert.equal(permittedRequest('POST', '/api/v1/agents/' + path), false, path);
 });

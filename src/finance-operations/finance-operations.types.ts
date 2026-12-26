@@ -46,6 +46,9 @@ export type JournalSourceType =
   | 'AGENT_FUNDING'
   | 'AGENT_DEFUNDING'
   | 'CASH_TO_CASH'
+  /** Cash paid in or out at an agent; named by its plain six-digit payment number. */
+  | 'CASH_IN'
+  | 'CASH_OUT'
   | 'BANK_TO_WALLET'
   /**
    * Arena 3 / B11 — a wallet→bank commitment. The authoritative business record is

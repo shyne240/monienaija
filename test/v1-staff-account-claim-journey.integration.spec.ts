@@ -987,7 +987,7 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
     await request(app.getHttpServer())
       .post('/api/v1/customers/me/transaction-pin')
       .set('Authorization', `Bearer ${accessToken}`)
-      .send({ pin: '482915' })
+      .send({ pin: '4829' })
       .expect(200);
 
     const walletRes = await request(app.getHttpServer())

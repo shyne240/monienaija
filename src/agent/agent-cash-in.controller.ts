@@ -1,6 +1,9 @@
 import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
 
+import { DataSource } from 'typeorm';
+
 import { AgentCashInService } from './agent-cash-in.service';
+import { agentPaymentNumber } from './agent-payment-number';
 import { CashInDto } from './dto/cash-in.dto';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 
@@ -11,7 +14,10 @@ interface AuthenticatedRequest {
 
 @Controller('agents')
 export class AgentCashInController {
-  constructor(private readonly cashInService: AgentCashInService) {}
+  constructor(
+    private readonly cashInService: AgentCashInService,
+    private readonly db: DataSource,
+  ) {}
 
   @Post('cash-in')
   @HttpCode(201)
@@ -34,6 +40,6 @@ export class AgentCashInController {
       correlationId: dto.correlationId,
       metadata: dto.metadata,
     });
-    return result;
+    return { ...result, number: await agentPaymentNumber(this.db, result.journalId) };
   }
 }

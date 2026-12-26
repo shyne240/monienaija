@@ -1,6 +1,9 @@
 import { Body, Controller, HttpCode, Post, Req, UnauthorizedException } from '@nestjs/common';
 
+import { DataSource } from 'typeorm';
+
 import { AgentCashOutService } from './agent-cash-out.service';
+import { agentPaymentNumber } from './agent-payment-number';
 import { RecoverCashOutDto } from './dto/recover-cash-out.dto';
 import { CashOutReplacementStatusDto } from './dto/cash-out-replacement-status.dto';
 import { CashOutDto } from './dto/cash-out.dto';
@@ -13,7 +16,10 @@ interface AuthenticatedRequest {
 
 @Controller('agents')
 export class AgentCashOutController {
-  constructor(private readonly cashOutService: AgentCashOutService) {}
+  constructor(
+    private readonly cashOutService: AgentCashOutService,
+    private readonly db: DataSource,
+  ) {}
 
   @Post('cash-out/replacement-status')
   @HttpCode(200)
@@ -46,7 +52,11 @@ export class AgentCashOutController {
     const principal = req.authorizationPrincipal;
     if (!principal || principal.type !== 'AGENT' || !principal.agentId)
       throw new UnauthorizedException('Agent authentication required');
-    return this.cashOutService.recoverReceipt(principal, dto.idempotencyKey);
+    const receipt = await this.cashOutService.recoverReceipt(principal, dto.idempotencyKey);
+    const journalId = 'journalId' in receipt ? receipt.journalId : null;
+    return journalId
+      ? { ...receipt, number: await agentPaymentNumber(this.db, journalId) }
+      : receipt;
   }
 
   @Post('cash-out')
@@ -72,6 +82,6 @@ export class AgentCashOutController {
       correlationId: dto.correlationId,
       metadata: dto.metadata,
     });
-    return result;
+    return { ...result, number: await agentPaymentNumber(this.db, result.journalId) };
   }
 }

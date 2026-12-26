@@ -86,8 +86,9 @@ describe('migration chain (real PostgreSQL)', () => {
                  ON c.event_type=t.event_type AND c.channel=t.channel WHERE c.delivery_class='SECURITY') AS security_templates`);
     const ordinary = NOTIFICATION_DEFAULTS_V1.length + NOTIFICATION_ADDITIONAL_DEFAULTS_V2.length;
     expect(counts[0]).toEqual({
-      templates: ordinary * 2 + 1,
-      configurations: ordinary * 3 + NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2 + 2,
+      // The welcome email (2400) adds one template and two settings.
+      templates: ordinary * 2 + 1 + 1,
+      configurations: ordinary * 3 + NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2 + 2 + 2,
       security_locked: NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2,
       security_templates: 0,
     });
@@ -433,6 +434,7 @@ describe('institution 0400 historical upgrade (real PostgreSQL)', () => {
         'CustomerMessages1785753602200',
         'StaffSignInCodes1785753602300',
         'WelcomeEmail1785753602400',
+        'AgentPaymentNumbers1785753602500',
       ]);
       const boundary = await db.query<
         Array<{ decisions: string | null; consumptions: string | null; guarded: boolean }>

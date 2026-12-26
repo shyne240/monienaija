@@ -186,7 +186,7 @@ export class AdminCustomerCredentialsController {
     }
     const hours = Math.round(TEMPORARY_PASSWORD_TTL_MS / (60 * 60 * 1000));
     const message =
-      `MoneyNaija: your login password is ${params.temporaryPassword}. ` +
+      `MonieNaija: your login password is ${params.temporaryPassword}. ` +
       `It expires in ${hours} hours and must be changed at your first login. ` +
       `If you did not expect this message, contact support.`;
     let success = false;
