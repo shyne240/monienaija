@@ -1,3 +1,4 @@
+import { lagosDateTime } from '../utils/display-time';
 import { plainWords } from '../utils/plain-words';
 import { shortReference } from '../utils/short-reference';
 import { RecordNumber } from './RecordNumber';
@@ -56,7 +57,7 @@ function lifecycleBadgeVisual(state: ProviderLifecycleState): {
       };
     case 'ENABLED':
       return {
-        label: 'ENABLED · Awaiting Live Test-Send',
+        label: 'Switched on · not tested yet',
         bg: '#dbeafe',
         fg: '#1e40af',
         border: '#93c5fd',
@@ -64,7 +65,7 @@ function lifecycleBadgeVisual(state: ProviderLifecycleState): {
       };
     case 'VERIFIED':
       return {
-        label: 'VERIFIED · Disabled (Staged)',
+        label: 'Checked · switched off',
         bg: '#e0e7ff',
         fg: '#3730a3',
         border: '#a5b4fc',
@@ -161,12 +162,39 @@ function matchesProposalReceipt(
 }
 
 const GATE_LABELS: Array<{ key: keyof ProviderChannelSnapshot['gates']; label: string }> = [
-  { key: 'configured', label: 'CONFIGURED' },
-  { key: 'verified', label: 'VERIFIED' },
-  { key: 'enabled', label: 'ENABLED' },
-  { key: 'deliveryTested', label: 'DELIVERY_TESTED' },
-  { key: 'productionReady', label: 'PRODUCTION_READY' },
+  { key: 'configured', label: 'Set up' },
+  { key: 'verified', label: 'Checked' },
+  { key: 'enabled', label: 'Switched on' },
+  { key: 'deliveryTested', label: 'Test sent' },
+  { key: 'productionReady', label: 'Ready for real use' },
 ];
+
+const companyName = (provider: string) =>
+  ({
+    robase: 'Robase',
+    brevo: 'Brevo',
+    resend: 'Resend',
+    console: 'Practice only',
+    none: 'None',
+  })[provider] ?? plainWords(provider);
+const KEY_WORDS: Record<string, string> = {
+  SET_ENCRYPTED: 'A new key',
+  KEEP_EXISTING: 'The same key as now',
+  USE_ENV_SECRET: 'The key on the server',
+  CLEAR: 'The key is removed',
+};
+/** What a failed check means and what to do about it. */
+const checkProblem = (code: string | null | undefined): string => {
+  const value = code ?? '';
+  if (/SMTP_KEY/.test(value)) return 'This is the SMTP password. Use an API key (xkeysib-).';
+  if (/KEY|_401|UNAUTHORI[SZ]ED|CREDENTIAL/.test(value))
+    return 'The key was not accepted. Check the key. In Brevo, also open Security, then Authorised IPs, and allow this computer.';
+  if (/SENDER/.test(value)) return 'This sender address is not confirmed in the company’s account.';
+  if (/TIMEOUT|NETWORK|EGRESS|DNS/.test(value)) return 'The company could not be reached.';
+  if (/_403/.test(value)) return 'The account refused it. Check its security and IP settings.';
+  if (/_429/.test(value)) return 'Too many messages. Try again later.';
+  return plainWords(value) || 'No reason was given.';
+};
 
 /**
  * Neutral recorded-actor attribution. The raw principal identifier is kept for audit traceability
@@ -174,19 +202,19 @@ const GATE_LABELS: Array<{ key: keyof ProviderChannelSnapshot['gates']; label: s
  * authority is implied: the label states only whether the record matches the current session.
  */
 const RecordedActor: React.FC<{
-  role: 'Requested' | 'Decided' | 'Activated';
+  role: 'Requested' | 'Decided' | 'Put into use';
   principalId: string;
   currentPrincipalId: string | null;
 }> = ({ role, principalId, currentPrincipalId }) => {
   const isCurrent = Boolean(currentPrincipalId && currentPrincipalId === principalId);
   return (
-    <div data-testid="recorded-actor" style={{ color: '#475569', fontSize: 11 }}>
+    <div data-testid="recorded-actor" style={{ color: '#475569', fontSize: 14 }}>
       <span>
-        {plainWords(role)} by: {isCurrent ? 'this was done by you' : 'recorded actor (other)'}
+        {role === 'Requested' ? 'Asked for' : role} by {isCurrent ? 'you' : 'someone else'}
       </span>
       <details data-testid="recorded-actor-diagnostics" style={{ marginTop: 2 }}>
         <summary style={{ cursor: 'pointer' }}>More details</summary>
-        <div style={{ fontSize: 11 }}>
+        <div style={{ fontSize: 14 }}>
           Done by: <code>{<RecordNumber value={principalId} />}</code>
         </div>
       </details>
@@ -215,19 +243,17 @@ const ProviderProposalReviewCard: React.FC<{
   const when = (value: string | null | undefined): string | null => {
     if (!value) return null;
     const date = new Date(value);
-    return Number.isNaN(date.getTime())
-      ? value
-      : `${date.toISOString().replace('T', ' ').slice(0, 16)} UTC`;
+    return Number.isNaN(date.getTime()) ? value : lagosDateTime(date);
   };
   const statusLabel =
     selected.status === 'REQUESTED'
-      ? 'Awaiting decision'
+      ? 'Waiting for approval'
       : selected.status === 'APPROVED'
-        ? 'Approved, not activated'
+        ? 'Approved, not in use yet'
         : selected.status === 'REJECTED'
-          ? 'Rejected'
-          : 'Activated';
-  const rowStyle = { padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: 12 } as const;
+          ? 'Refused'
+          : 'In use';
+  const rowStyle = { padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: 14 } as const;
   const labelStyle = {
     display: 'inline-block',
     width: 170,
@@ -246,14 +272,14 @@ const ProviderProposalReviewCard: React.FC<{
         marginBottom: 16,
       }}
     >
-      <p style={{ fontSize: 11, letterSpacing: '0.08em', color: '#475569', margin: 0 }}>
+      <p style={{ fontSize: 14, letterSpacing: '0.08em', color: '#475569', margin: 0 }}>
         WAITING FOR APPROVAL
       </p>
       <h3 style={{ margin: '4px 0 8px', fontSize: 16 }}>
         {plainWords(selected.channel)} request ·{' '}
         <span data-testid="provider-review-status">{statusLabel}</span>
       </h3>
-      <label htmlFor="provider-review-select" style={{ fontSize: 12, color: '#475569' }}>
+      <label htmlFor="provider-review-select" style={{ fontSize: 14, color: '#475569' }}>
         Request{' '}
       </label>
       <select
@@ -261,35 +287,31 @@ const ProviderProposalReviewCard: React.FC<{
         data-testid="provider-review-select"
         value={selected.id}
         onChange={(event) => setSelectedId(event.target.value)}
-        style={{ fontSize: 12, marginBottom: 8 }}
+        style={{ fontSize: 14, marginBottom: 8 }}
       >
         {ordered.map((item) => (
           <option key={item.id} value={item.id}>
-            {plainWords(item.channel)} · {plainWords(item.status)} · {when(item.createdAt)}
+            {plainWords(item.channel)} ·{' '}
+            {item.status === 'ACTIVATED' ? 'In use' : plainWords(item.status)} ·{' '}
+            {when(item.createdAt)}
           </option>
         ))}
       </select>
       <div style={{ marginTop: 8 }}>
         <div style={rowStyle}>
           <span style={labelStyle}>What will change</span>
-          {selected.proposedProvider} · {selected.proposedEnabled ? 'ENABLED' : 'DISABLED'} ·
-          changes version {selected.expectedVersion}
+          {companyName(selected.proposedProvider)}, switched{' '}
+          {selected.proposedEnabled ? 'on' : 'off'}
         </div>
         <div style={rowStyle}>
           <span style={labelStyle}>Sender / from</span>
           {selected.channel === 'SMS'
-            ? shortReference(selected.proposedSenderId) || 'Workspace default'
+            ? selected.proposedSenderId || 'The company’s usual name'
             : selected.proposedFromEmail || '—'}
         </div>
         <div style={rowStyle}>
           <span style={labelStyle}>Key</span>
-          {plainWords(selected.credentialAction)}
-          {selected.proposedKeyFingerprint ? (
-            <span>
-              {' '}
-              · key <code>{<RecordNumber value={selected.proposedKeyFingerprint} />}</code>
-            </span>
-          ) : null}
+          {KEY_WORDS[selected.credentialAction] ?? plainWords(selected.credentialAction)}
         </div>
         <div style={rowStyle}>
           <span style={labelStyle}>Requested</span>
@@ -304,8 +326,7 @@ const ProviderProposalReviewCard: React.FC<{
           <span style={labelStyle}>Decision</span>
           {selected.decidedAt ? (
             <>
-              {selected.status === 'REJECTED' ? 'Rejected' : 'Approved'} at{' '}
-              {when(selected.decidedAt)}
+              {selected.status === 'REJECTED' ? 'Refused' : 'Approved'}, {when(selected.decidedAt)}
               {selected.decidedBy ? (
                 <RecordedActor
                   role="Decided"
@@ -319,25 +340,25 @@ const ProviderProposalReviewCard: React.FC<{
           )}
         </div>
         <div style={rowStyle}>
-          <span style={labelStyle}>Activation</span>
+          <span style={labelStyle}>Put into use</span>
           {selected.activatedAt ? (
             <>
-              Activated at {when(selected.activatedAt)}
+              {when(selected.activatedAt)}
               {selected.activatedBy ? (
                 <RecordedActor
-                  role="Activated"
+                  role="Put into use"
                   principalId={selected.activatedBy}
                   currentPrincipalId={currentPrincipalId}
                 />
               ) : null}
             </>
           ) : (
-            'Not activated. Approval does not activate the provider.'
+            'Not yet. After approval, someone still has to press Put into use.'
           )}
         </div>
         <div style={rowStyle} data-testid="provider-review-applied">
           <span style={labelStyle}>In use</span>
-          {applied ? `Yes, version ${selected.resultingVersion}` : 'No'}
+          {applied ? 'Yes' : 'No'}
         </div>
         <div style={rowStyle} data-testid="provider-review-message-sent">
           <span style={labelStyle}>Message sent</span>
@@ -351,21 +372,18 @@ const ProviderProposalReviewCard: React.FC<{
           ) : null}
         </div>
       </div>
-      <p style={{ fontSize: 12, marginTop: 8 }}>
+      <p style={{ fontSize: 14, marginTop: 8 }}>
         <a href="#provider-proposals" data-testid="provider-review-reopen">
           Open in the list
         </a>
       </p>
-      <details data-testid="provider-review-diagnostics" style={{ fontSize: 11, color: '#475569' }}>
+      <details data-testid="provider-review-diagnostics" style={{ fontSize: 14, color: '#475569' }}>
         <summary style={{ cursor: 'pointer' }}>More details</summary>
         <div>
           Request number: <code>{<RecordNumber value={selected.id} />}</code>
         </div>
         <div>
-          Approval reference: <code>{<RecordNumber value={selected.approvalId} />}</code>
-        </div>
-        <div>
-          Internal check code: <code>{<RecordNumber value={selected.actionFingerprint} />}</code>
+          Approval number: <code>{<RecordNumber value={selected.approvalId} />}</code>
         </div>
       </details>
     </section>
@@ -513,7 +531,10 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
     setQueueBanner(null);
   }, [principalId, permissions.canViewProviderConfig]);
 
+  // Forms nobody typed in simply follow the latest settings.
+  const typed = useRef({ sms: false, email: false });
   const hydrateSms = useCallback((sms: ProviderChannelSnapshot) => {
+    typed.current.sms = false;
     setSmsDraftVersion(sms.version);
     setSmsApiKey('');
     setSmsReason('');
@@ -526,6 +547,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
   }, []);
 
   const hydrateEmail = useCallback((email: ProviderChannelSnapshot) => {
+    typed.current.email = false;
     setEmailDraftVersion(email.version);
     setEmailApiKey('');
     setEmailReason('');
@@ -623,6 +645,9 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           setOverview(cfgRes.data);
           if (rehydrateDrafts) {
             hydrateFormsFromSnapshot(cfgRes.data);
+          } else {
+            if (!typed.current.sms) hydrateSms(cfgRes.data.sms);
+            if (!typed.current.email) hydrateEmail(cfgRes.data.email);
           }
         }
       } catch (err) {
@@ -631,7 +656,13 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
         if (valid()) setLoading(false);
       }
     },
-    [permissions.canViewProviderConfig, principalId, hydrateFormsFromSnapshot],
+    [
+      permissions.canViewProviderConfig,
+      principalId,
+      hydrateFormsFromSnapshot,
+      hydrateSms,
+      hydrateEmail,
+    ],
   );
 
   useEffect(() => {
@@ -685,7 +716,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
 
     if (
       !window.confirm(
-        `Ask to change SMS to ${payload.provider} (${payload.enabled ? 'enabled' : 'disabled'})? This changes version ${payload.expectedVersion}. Someone else has to approve it.`,
+        `Ask for SMS to use ${companyName(payload.provider)}, switched ${payload.enabled ? 'on' : 'off'}? Someone else has to approve it.`,
       )
     )
       return;
@@ -696,11 +727,12 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
       if (!mounted.current) return;
       if (!matchesProposalReceipt(created, payload, principalId))
         throw new Error('We could not confirm that request');
+      typed.current.sms = false;
       setSmsApiKey('');
       setSmsReason('');
       setSmsFeedback({
         kind: 'ok',
-        text: `SMS change sent (${plainWords(created.status)}). A finance controller must approve it.`,
+        text: 'Sent. A finance controller must approve it, then it is put into use.',
       });
       await loadWorkspace(false);
     } catch (err) {
@@ -768,7 +800,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
 
     if (
       !window.confirm(
-        `Ask to change email to ${payload.provider} (${payload.enabled ? 'enabled' : 'disabled'})? This changes version ${payload.expectedVersion}. Someone else has to approve it.`,
+        `Ask for email to use ${companyName(payload.provider)}, switched ${payload.enabled ? 'on' : 'off'}? Someone else has to approve it.`,
       )
     )
       return;
@@ -779,11 +811,12 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
       if (!mounted.current) return;
       if (!matchesProposalReceipt(created, payload, principalId))
         throw new Error('We could not confirm that request');
+      typed.current.email = false;
       setEmailApiKey('');
       setEmailReason('');
       setEmailFeedback({
         kind: 'ok',
-        text: `Email change sent (${plainWords(created.status)}). A finance controller must approve it.`,
+        text: 'Sent. A finance controller must approve it, then it is put into use.',
       });
       await loadWorkspace(false);
     } catch (err) {
@@ -840,12 +873,12 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
       if (res.verified) {
         setFeedback({
           kind: 'ok',
-          text: `${plainWords(channel)} verification succeeded (${res.verificationMethod ?? 'VERIFIED'}).${res.liveEndpointNote ? ` ${res.liveEndpointNote}` : ''}`,
+          text: 'The connection works.',
         });
       } else {
         setFeedback({
           kind: 'err',
-          text: `${plainWords(channel)} check failed: ${plainWords(res.errorCode) ?? 'VERIFY_FAILED'}. Check the key and the sender name.`,
+          text: `It did not work. ${checkProblem(res.errorCode)}`,
         });
       }
       await loadWorkspace(false);
@@ -929,17 +962,17 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
       } else if (outcome.data.status === 'SENT' && outcome.data.provider === 'console') {
         setMsg({
           kind: 'ok',
-          text: `${plainWords(channel)} console test was simulated. No live provider delivery was confirmed.`,
+          text: 'Practice only. Nothing was really sent.',
         });
       } else if (outcome.data.status === 'SENT') {
         setMsg({
           kind: 'ok',
-          text: `${plainWords(channel)} controlled test-send accepted by provider (ref: ${outcome.data.providerRef ?? 'n/a'}).`,
+          text: `Test ${channel === 'SMS' ? 'SMS' : 'email'} sent. Check that it arrived.`,
         });
       } else {
         setMsg({
           kind: 'err',
-          text: `${plainWords(channel)} provider reported failure: ${outcome.data.lastError ?? 'PROVIDER_FAILURE'}. Non-delivery is not proven; independent review is required.`,
+          text: `It was not accepted. ${checkProblem(outcome.data.lastError)} It may still have arrived, so check before you send another.`,
         });
       }
       await loadWorkspace(false);
@@ -980,7 +1013,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
       return;
     if (
       !window.confirm(
-        `${action.toUpperCase()} ${plainWords(proposal.channel)} request ${shortReference(proposal.id)} for ${proposal.proposedProvider} (changes version ${proposal.expectedVersion})?`,
+        `${action === 'approve' ? 'Approve' : action === 'reject' ? 'Refuse' : 'Put into use'}: ${plainWords(proposal.channel)} by ${companyName(proposal.proposedProvider)}, switched ${proposal.proposedEnabled ? 'on' : 'off'}?`,
       ) ||
       !beginProviderAction()
     )
@@ -1026,7 +1059,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           throw new Error('We could not confirm that refusal');
         setQueueBanner({
           kind: 'ok',
-          text: `Request ${proposal.id.slice(0, 8)} (${plainWords(proposal.channel)}) refused.`,
+          text: `${plainWords(proposal.channel)} change refused.`,
         });
       } else {
         const res = await NotificationManagementApi.activateProviderConfigProposal(proposal.id);
@@ -1046,7 +1079,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           throw new Error('We could not confirm that it is in use');
         setQueueBanner({
           kind: 'ok',
-          text: `Activated ${plainWords(res.configuration.channel)} provider "${res.configuration.provider}" (v${res.configuration.version}, state: ${plainWords(res.configuration.lifecycleState)}).`,
+          text: `${companyName(res.configuration.provider)} is now in use for ${plainWords(res.configuration.channel)}.`,
         });
       }
       await loadWorkspace(false);
@@ -1138,7 +1171,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           color: '#991b1b',
         }}
       >
-        <strong>Access Restricted:</strong> Your role cannot see this page .
+        Your role cannot see this page.
       </div>
     );
   }
@@ -1189,12 +1222,6 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
       style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
     >
       <header className="mn-provider-intro">
-        <p className="mn-provider-kicker">PROVIDER GOVERNANCE</p>
-        <h2>SMS and email companies</h2>
-        <p>
-          See how SMS and email are set up, ask for a change, and see what is waiting. Opening this
-          page sends nothing.
-        </p>
         <nav aria-label="Sections">
           <a href="#provider-sms">SMS</a>
           <a href="#provider-email">Email</a>
@@ -1213,7 +1240,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 discardProviderDrafts();
             }}
           >
-            Discard provider drafts
+            Clear what I typed
           </button>
         </p>
       )}
@@ -1241,10 +1268,10 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
             }}
           >
             {overview.encryption.available
-              ? `Keys are locked safely (${plainWords(overview.encryption.mode)}, key version “${overview.encryption.activeKeyVersion}”)`
+              ? 'Keys are locked safely'
               : 'Keys cannot be saved safely yet'}
           </div>
-          <div style={{ fontSize: 12, color: 'var(--mn-text-primary, #132b25)', marginTop: 4 }}>
+          <div style={{ fontSize: 14, color: 'var(--mn-text-primary, #132b25)', marginTop: 4 }}>
             {overview.encryption.available
               ? 'Keys are locked away as soon as you save them and are never shown again. You will only see whether there is one.'
               : 'Ask your developer to finish the security setup on the server before you enter a key.'}
@@ -1260,7 +1287,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
             border: '1px solid #cbd5e1',
             background: '#ffffff',
             fontWeight: 600,
-            fontSize: 12,
+            fontSize: 14,
             cursor: 'pointer',
           }}
         >
@@ -1303,19 +1330,15 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
             }}
           >
             <div>
-              <p className="mn-provider-kicker">1 · SMS</p>
+              <p className="mn-provider-kicker">SMS</p>
               <h3 style={{ margin: 0, fontSize: 16, color: '#0f172a' }}>SMS (Robase)</h3>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                Source: <strong>{overview.sms.source}</strong> · Version:{' '}
-                <strong>v{overview.sms.version}</strong>
-              </div>
             </div>
             <span
               data-testid="sms-lifecycle-badge"
               style={{
                 padding: '4px 10px',
                 borderRadius: 999,
-                fontSize: 11,
+                fontSize: 14,
                 fontWeight: 700,
                 background: smsVisual.bg,
                 color: smsVisual.fg,
@@ -1326,7 +1349,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
             </span>
           </div>
 
-          <div style={{ fontSize: 12, color: 'var(--mn-text-secondary, #52655f)' }}>
+          <div style={{ fontSize: 14, color: 'var(--mn-text-secondary, #52655f)' }}>
             {smsVisual.summary}
           </div>
 
@@ -1344,7 +1367,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   style={{
                     padding: '3px 8px',
                     borderRadius: 6,
-                    fontSize: 11,
+                    fontSize: 14,
                     fontWeight: 600,
                     background: passed ? '#dcfce7' : '#f1f5f9',
                     color: passed ? '#166534' : '#64748b',
@@ -1366,37 +1389,34 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               borderRadius: 8,
               background: '#f8fafc',
               border: '1px solid #e2e8f0',
-              fontSize: 12,
+              fontSize: 14,
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
               gap: 8,
             }}
           >
             <div>
-              <strong>Active Provider:</strong> <code>{overview.sms.provider}</code>
+              <strong>Company:</strong> {companyName(overview.sms.provider)}
             </div>
             <div>
-              <strong>Dispatch Enabled:</strong>{' '}
+              <strong>Switched on:</strong>{' '}
               <strong style={{ color: overview.sms.enabled ? '#166534' : '#991b1b' }}>
-                {overview.sms.enabled ? 'YES' : 'NO (Fail-Closed)'}
+                {overview.sms.enabled ? 'Yes' : 'No, nothing is sent'}
               </strong>
-            </div>
-            <div>
-              <strong>Address:</strong> <code>{overview.sms.baseUrl || 'n/a (console)'}</code>
             </div>
             <div>
               <strong>Key:</strong>{' '}
               <code data-testid="sms-key-fingerprint">
-                {shortReference(overview.sms.keyFingerprint) || 'Not set up'}
+                {overview.sms.keyFingerprint ? 'Saved' : 'Not set up'}
               </code>
             </div>
             <div>
               <strong>Sender name:</strong>{' '}
-              <code>{shortReference(overview.sms.senderId) || 'Default (Robase workspace)'}</code>
+              <span>{overview.sms.senderId || 'The company’s usual name'}</span>
             </div>
             <div>
-              <strong>Background Worker:</strong>{' '}
-              <span>{overview.worker.enabled ? 'ENABLED' : 'DISABLED (env)'}</span>
+              <strong>Automatic messages:</strong>{' '}
+              <span>{overview.worker.enabled ? 'On' : 'Off on this server'}</span>
             </div>
           </div>
 
@@ -1408,28 +1428,13 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 background: '#fef2f2',
                 border: '1px solid #fecaca',
                 color: '#991b1b',
-                fontSize: 12,
+                fontSize: 14,
               }}
             >
-              <strong>Fail-Closed Reason:</strong>{' '}
-              <code>{plainWords(overview.sms.misconfigurationCode)}</code>
+              <strong>What is wrong:</strong>{' '}
+              <span>{plainWords(overview.sms.misconfigurationCode)}</span>
             </div>
           )}
-
-          {/* Robase Verified Contract Note */}
-          <div
-            style={{
-              padding: 10,
-              borderRadius: 6,
-              background: '#eff6ff',
-              border: '1px solid #bfdbfe',
-              color: '#1e3a8a',
-              fontSize: 12,
-            }}
-          >
-            <strong>Robase Contract Note:</strong> {overview.contracts.robase.verifiedEndpoint}.{' '}
-            {overview.contracts.robase.senderIdBehaviour}
-          </div>
 
           {/* Last Verification & Test-Send Result */}
           <div
@@ -1439,21 +1444,21 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               borderRadius: 6,
               background: '#f8fafc',
               border: '1px solid #e2e8f0',
-              fontSize: 12,
+              fontSize: 14,
             }}
           >
             <div>
-              <strong>Verification:</strong>{' '}
+              <strong>Connection check:</strong>{' '}
               {overview.sms.verification.verifiedAt
-                ? `Verified at ${overview.sms.verification.verifiedAt} (${overview.sms.verification.verificationMethod ?? 'OK'})`
+                ? `Worked, ${lagosDateTime(overview.sms.verification.verifiedAt)}`
                 : overview.sms.verification.lastVerificationError
-                  ? `Failed (${overview.sms.verification.lastVerificationError})`
-                  : 'Not yet verified'}
+                  ? `Did not work: ${checkProblem(overview.sms.verification.lastVerificationError)}`
+                  : 'Not checked yet'}
             </div>
             <div style={{ marginTop: 4 }}>
-              <strong>Last Test-Send:</strong>{' '}
+              <strong>Last test:</strong>{' '}
               {overview.sms.lastTest.testedAt
-                ? `${plainWords(overview.sms.lastTest.status)} to ${overview.sms.lastTest.destinationMasked ?? '***'} at ${overview.sms.lastTest.testedAt}${overview.sms.lastTest.providerRef ? ` (ref: ${overview.sms.lastTest.providerRef})` : ''}${overview.sms.lastTest.errorCode ? ` [error: ${overview.sms.lastTest.errorCode}]` : ''}`
+                ? `${plainWords(overview.sms.lastTest.status)} to ${overview.sms.lastTest.destinationMasked ?? 'a staff member'}, ${lagosDateTime(overview.sms.lastTest.testedAt)}${overview.sms.lastTest.errorCode ? `. ${checkProblem(overview.sms.lastTest.errorCode)}` : ''}`
                 : 'No test sent yet'}
             </div>
           </div>
@@ -1479,9 +1484,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   flexWrap: 'wrap',
                 }}
               >
-                <strong style={{ fontSize: 12 }}>
-                  Connection Check & Controlled SMS Test-Send
-                </strong>
+                <strong style={{ fontSize: 14 }}>Check it and send a test</strong>
                 <button
                   type="button"
                   data-testid="verify-sms-provider-btn"
@@ -1501,12 +1504,12 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     border: '1px solid #2563eb',
                     background: '#eff6ff',
                     color: 'var(--mn-text-primary, #132b25)',
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
-                  Verify SMS Config
+                  Check the connection
                 </button>
               </div>
               <label htmlFor="sms-provider-test-destination" className="mn-provider-field-label">
@@ -1527,10 +1530,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   style={{
                     flex: 1,
                     minWidth: 190,
-                    padding: '6px 8px',
+                    padding: '10px 12px',
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid #cbd5e1',
-                    fontSize: 12,
+                    fontSize: 14,
                   }}
                 />
                 <button
@@ -1550,17 +1554,17 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     border: 'none',
                     background: '#0f172a',
                     color: '#ffffff',
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
-                  {smsTestBusy ? 'Sending…' : 'Send Test SMS'}
+                  {smsTestBusy ? 'Sending…' : 'Send a test SMS'}
                 </button>
               </div>
               <label
                 style={{
-                  fontSize: 11,
+                  fontSize: 14,
                   color: 'var(--mn-text-secondary, #52655f)',
                   display: 'flex',
                   alignItems: 'center',
@@ -1580,7 +1584,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 <div
                   data-testid="sms-quick-test-feedback"
                   style={{
-                    fontSize: 12,
+                    fontSize: 14,
                     color: smsTestMsg.kind === 'ok' ? '#166534' : '#991b1b',
                   }}
                 >
@@ -1594,6 +1598,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           <form
             className="mn-provider-proposal-form"
             aria-label="SMS change"
+            onChange={() => (typed.current.sms = true)}
             onSubmit={(e) => void handleSubmitSmsProposal(e)}
             style={{
               display: 'flex',
@@ -1607,7 +1612,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               disabled={providerActionBusy || probeBusy}
               style={{ border: 0, padding: 0, margin: 0 }}
             >
-              <div style={{ fontWeight: 700, fontSize: 13, color: '#0f172a' }}>
+              <div style={{ fontWeight: 700, fontSize: 15, color: '#0f172a' }}>
                 Change the SMS settings
               </div>
               <p className="mn-provider-form-hint">
@@ -1618,20 +1623,20 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               {!permissions.canProposeProviderConfig && (
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: 14,
                     color: '#64748b',
                     background: '#f8fafc',
                     padding: 8,
                     borderRadius: 6,
                   }}
                 >
-                  You can only look here. Changing it needs <code>the owner</code> with to sign in.
+                  You can only look here. Only the owner can ask for a change.
                 </div>
               )}
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span>SMS Provider</span>
+                <label style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span>SMS company</span>
                   <select
                     data-testid="sms-provider-select"
                     value={smsProvider}
@@ -1645,18 +1650,19 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                       }
                     }}
                     style={{
-                      padding: '6px 8px',
+                      padding: '10px 12px',
+                      minHeight: 44,
                       borderRadius: 6,
                       border: '1px solid #cbd5e1',
-                      fontSize: 12,
+                      fontSize: 14,
                     }}
                   >
-                    <option value="robase">Robase (SMS)</option>
-                    <option value="console">console (Dev/Test Simulation Only)</option>
+                    <option value="robase">Robase</option>
+                    <option value="console">Practice only, nothing is really sent</option>
                   </select>
                 </label>
 
-                <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <span>Sender name</span>
                   <input
                     type="text"
@@ -1667,10 +1673,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     onChange={(e) => setSmsSenderId(e.target.value)}
                     placeholder="MonieNaija"
                     style={{
-                      padding: '6px 8px',
+                      padding: '10px 12px',
+                      minHeight: 44,
                       borderRadius: 6,
                       border: '1px solid #cbd5e1',
-                      fontSize: 12,
+                      fontSize: 14,
                     }}
                   />
                 </label>
@@ -1680,9 +1687,9 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 <>
                   <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
                     <label
-                      style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}
+                      style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}
                     >
-                      <span>Robase Base URL (Pinned HTTPS Origin)</span>
+                      <span>Robase address (cannot be changed)</span>
                       <input
                         type="url"
                         data-testid="sms-base-url-input"
@@ -1690,36 +1697,38 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         readOnly
                         disabled={!permissions.canProposeProviderConfig}
                         style={{
-                          padding: '6px 8px',
+                          padding: '10px 12px',
+                          minHeight: 44,
                           borderRadius: 6,
                           border: '1px solid #cbd5e1',
                           background: '#f8fafc',
-                          fontSize: 12,
+                          fontSize: 14,
                         }}
                       />
                     </label>
                     <label
-                      style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}
+                      style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}
                     >
-                      <span>Timeout (ms)</span>
+                      <span>Seconds to wait for an answer</span>
                       <input
                         type="number"
-                        min={1000}
-                        max={60000}
-                        value={smsTimeoutMs}
+                        min={1}
+                        max={60}
+                        value={smsTimeoutMs / 1000}
                         disabled={!permissions.canProposeProviderConfig}
-                        onChange={(e) => setSmsTimeoutMs(Number(e.target.value))}
+                        onChange={(e) => setSmsTimeoutMs(Number(e.target.value) * 1000)}
                         style={{
-                          padding: '6px 8px',
+                          padding: '10px 12px',
+                          minHeight: 44,
                           borderRadius: 6,
                           border: '1px solid #cbd5e1',
-                          fontSize: 12,
+                          fontSize: 14,
                         }}
                       />
                     </label>
                   </div>
 
-                  <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <span>The key</span>
                     <select
                       data-testid="sms-credential-action-select"
@@ -1730,22 +1739,25 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         setSmsCredAction(e.target.value as ProviderCredentialAction);
                       }}
                       style={{
-                        padding: '6px 8px',
+                        padding: '10px 12px',
+                        minHeight: 44,
                         borderRadius: 6,
                         border: '1px solid #cbd5e1',
-                        fontSize: 12,
+                        fontSize: 14,
                       }}
                     >
                       <option value="SET_ENCRYPTED">Add a new key</option>
                       <option value="KEEP_EXISTING">Keep the key we have</option>
-                      <option value="USE_ENV_SECRET">Use the key already on the server</option>
+                      <option value="USE_ENV_SECRET">
+                        Use the key your developer put on the server
+                      </option>
                       <option value="CLEAR">Remove the key (switch it off first)</option>
                     </select>
                   </label>
 
                   {smsCredAction === 'SET_ENCRYPTED' && (
                     <label
-                      style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}
+                      style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}
                     >
                       <span>Robase key (never shown again after you save)</span>
                       <input
@@ -1757,10 +1769,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         onChange={(e) => setSmsApiKey(e.target.value)}
                         placeholder="Paste the Robase key (starts with robe_)"
                         style={{
-                          padding: '6px 8px',
+                          padding: '10px 12px',
+                          minHeight: 44,
                           borderRadius: 6,
                           border: '1px solid #cbd5e1',
-                          fontSize: 12,
+                          fontSize: 14,
                         }}
                       />
                     </label>
@@ -1768,7 +1781,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 </>
               )}
 
-              <label style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <input
                   type="checkbox"
                   data-testid="sms-enabled-checkbox"
@@ -1779,7 +1792,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 <span>Switch SMS on</span>
               </label>
 
-              <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <label style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <span>Reason (10 to 500 letters)</span>
                 <input
                   type="text"
@@ -1789,10 +1802,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   onChange={(e) => setSmsReason(e.target.value)}
                   placeholder="e.g. Set up the live Robase key"
                   style={{
-                    padding: '6px 8px',
+                    padding: '10px 12px',
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid #cbd5e1',
-                    fontSize: 12,
+                    fontSize: 14,
                   }}
                 />
               </label>
@@ -1806,7 +1820,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     background: '#fef2f2',
                     border: '1px solid #fecaca',
                     color: '#991b1b',
-                    fontSize: 12,
+                    fontSize: 14,
                   }}
                 >
                   {smsFormErrors.map((err, i) => (
@@ -1824,7 +1838,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     background: smsFeedback.kind === 'ok' ? '#f0fdf4' : '#fef2f2',
                     border: `1px solid ${smsFeedback.kind === 'ok' ? '#86efac' : '#fecaca'}`,
                     color: smsFeedback.kind === 'ok' ? '#166534' : '#991b1b',
-                    fontSize: 12,
+                    fontSize: 14,
                   }}
                 >
                   {smsFeedback.text}
@@ -1860,8 +1874,8 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   smsDraftVersion !== overview.sms.version
                 }
                 style={{
-                  padding: '8px 14px',
-                  borderRadius: 6,
+                  padding: '10px 18px',
+                  borderRadius: 8,
                   border: 'none',
                   background:
                     permissions.canProposeProviderConfig && permissions.hasMfaAssurance
@@ -1869,7 +1883,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                       : '#94a3b8',
                   color: '#ffffff',
                   fontWeight: 600,
-                  fontSize: 12,
+                  fontSize: 14,
                   cursor:
                     permissions.canProposeProviderConfig && permissions.hasMfaAssurance
                       ? 'pointer'
@@ -1913,19 +1927,15 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
             }}
           >
             <div>
-              <p className="mn-provider-kicker">2 · EMAIL</p>
+              <p className="mn-provider-kicker">EMAIL</p>
               <h3 style={{ margin: 0, fontSize: 16, color: '#0f172a' }}>Email (Brevo)</h3>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                Source: <strong>{overview.email.source}</strong> · Version:{' '}
-                <strong>v{overview.email.version}</strong>
-              </div>
             </div>
             <span
               data-testid="email-lifecycle-badge"
               style={{
                 padding: '4px 10px',
                 borderRadius: 999,
-                fontSize: 11,
+                fontSize: 14,
                 fontWeight: 700,
                 background: emailVisual.bg,
                 color: emailVisual.fg,
@@ -1936,7 +1946,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
             </span>
           </div>
 
-          <div style={{ fontSize: 12, color: 'var(--mn-text-secondary, #52655f)' }}>
+          <div style={{ fontSize: 14, color: 'var(--mn-text-secondary, #52655f)' }}>
             {emailVisual.summary}
           </div>
 
@@ -1954,7 +1964,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   style={{
                     padding: '3px 8px',
                     borderRadius: 6,
-                    fontSize: 11,
+                    fontSize: 14,
                     fontWeight: 600,
                     background: passed ? '#dcfce7' : '#f1f5f9',
                     color: passed ? '#166534' : '#64748b',
@@ -1976,32 +1986,29 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               borderRadius: 8,
               background: '#f8fafc',
               border: '1px solid #e2e8f0',
-              fontSize: 12,
+              fontSize: 14,
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
               gap: 8,
             }}
           >
             <div>
-              <strong>Active Provider:</strong> <code>{overview.email.provider}</code>
+              <strong>Company:</strong> {companyName(overview.email.provider)}
             </div>
             <div>
-              <strong>Dispatch Enabled:</strong>{' '}
+              <strong>Switched on:</strong>{' '}
               <strong style={{ color: overview.email.enabled ? '#166534' : '#991b1b' }}>
-                {overview.email.enabled ? 'YES' : 'NO (Dark / Fail-Closed)'}
+                {overview.email.enabled ? 'Yes' : 'No, nothing is sent'}
               </strong>
-            </div>
-            <div>
-              <strong>Address:</strong> <code>{overview.email.baseUrl || 'n/a'}</code>
             </div>
             <div>
               <strong>Key:</strong>{' '}
               <code data-testid="email-key-fingerprint">
-                {overview.email.keyFingerprint || 'Not set up'}
+                {overview.email.keyFingerprint ? 'Saved' : 'Not set up'}
               </code>
             </div>
             <div>
-              <strong>Verified Sender:</strong>{' '}
+              <strong>Sent from:</strong>{' '}
               <code>
                 {overview.email.fromEmail
                   ? overview.email.fromName
@@ -2011,11 +2018,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               </code>
             </div>
             <div>
-              <strong>DNS Auth (SPF/DKIM/DMARC):</strong>{' '}
+              <strong>Email domain set up:</strong>{' '}
               <span>
                 {overview.email.domainAuthentication?.allConfigured
-                  ? '✓ All Confirmed'
-                  : `SPF:${overview.email.domainAuthentication?.spfConfigured ? '✓' : '✗'} DKIM:${overview.email.domainAuthentication?.dkimConfigured ? '✓' : '✗'} DMARC:${overview.email.domainAuthentication?.dmarcConfigured ? '✓' : '✗'}`}
+                  ? 'Yes'
+                  : 'Not confirmed. Emails may land in spam.'}
               </span>
             </div>
           </div>
@@ -2028,11 +2035,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 background: '#fef2f2',
                 border: '1px solid #fecaca',
                 color: '#991b1b',
-                fontSize: 12,
+                fontSize: 14,
               }}
             >
-              <strong>Fail-Closed Reason:</strong>{' '}
-              <code>{overview.email.misconfigurationCode}</code>
+              <strong>What is wrong:</strong>{' '}
+              <span>{plainWords(overview.email.misconfigurationCode)}</span>
             </div>
           )}
 
@@ -2045,17 +2052,12 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               background: '#eff6ff',
               border: '1px solid #bfdbfe',
               color: '#1e3a8a',
-              fontSize: 12,
+              fontSize: 14,
             }}
           >
-            <strong>How to set up your email domain:</strong>
-            <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
-              {overview.contracts.brevo.domainAuthRequirements.map((item, idx) => (
-                <li key={idx} style={{ marginBottom: 2 }}>
-                  {item}
-                </li>
-              ))}
-            </ul>
+            <strong>To keep emails out of spam:</strong> in Brevo, open Senders, then Domains, and
+            add your own domain. Brevo shows three records (SPF, DKIM and DMARC) to copy to whoever
+            looks after your website address.
           </div>
 
           {/* Last Verification & Test-Send Result */}
@@ -2066,21 +2068,21 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               borderRadius: 6,
               background: '#f8fafc',
               border: '1px solid #e2e8f0',
-              fontSize: 12,
+              fontSize: 14,
             }}
           >
             <div>
-              <strong>Connection & Sender Check:</strong>{' '}
+              <strong>Connection check:</strong>{' '}
               {overview.email.verification.verifiedAt
-                ? `Verified at ${overview.email.verification.verifiedAt} (${overview.email.verification.verificationMethod ?? 'OK'})`
+                ? `Worked, ${lagosDateTime(overview.email.verification.verifiedAt)}`
                 : overview.email.verification.lastVerificationError
-                  ? `Failed (${overview.email.verification.lastVerificationError})`
-                  : 'Not yet verified'}
+                  ? `Did not work: ${checkProblem(overview.email.verification.lastVerificationError)}`
+                  : 'Not checked yet'}
             </div>
             <div style={{ marginTop: 4 }}>
-              <strong>Last Test-Send:</strong>{' '}
+              <strong>Last test:</strong>{' '}
               {overview.email.lastTest.testedAt
-                ? `${overview.email.lastTest.status} to ${overview.email.lastTest.destinationMasked ?? '***'} at ${overview.email.lastTest.testedAt}${overview.email.lastTest.providerRef ? ` (ref: ${overview.email.lastTest.providerRef})` : ''}${overview.email.lastTest.errorCode ? ` [error: ${overview.email.lastTest.errorCode}]` : ''}`
+                ? `${plainWords(overview.email.lastTest.status)} to ${overview.email.lastTest.destinationMasked ?? 'a staff member'}, ${lagosDateTime(overview.email.lastTest.testedAt)}${overview.email.lastTest.errorCode ? `. ${checkProblem(overview.email.lastTest.errorCode)}` : ''}`
                 : 'No test sent yet'}
             </div>
           </div>
@@ -2106,9 +2108,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   flexWrap: 'wrap',
                 }}
               >
-                <strong style={{ fontSize: 12 }}>
-                  Brevo Connection Check & Controlled Email Test-Send
-                </strong>
+                <strong style={{ fontSize: 14 }}>Check it and send a test</strong>
                 <button
                   type="button"
                   data-testid="verify-email-provider-btn"
@@ -2129,12 +2129,12 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     border: '1px solid #2563eb',
                     background: '#eff6ff',
                     color: 'var(--mn-text-primary, #132b25)',
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
-                  Verify Brevo Connection & Sender
+                  Check the connection
                 </button>
               </div>
               <label htmlFor="email-provider-test-destination" className="mn-provider-field-label">
@@ -2155,10 +2155,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   style={{
                     flex: 1,
                     minWidth: 190,
-                    padding: '6px 8px',
+                    padding: '10px 12px',
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid #cbd5e1',
-                    fontSize: 12,
+                    fontSize: 14,
                   }}
                 />
                 <button
@@ -2178,17 +2179,17 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     border: 'none',
                     background: '#0f172a',
                     color: '#ffffff',
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
-                  {emailTestBusy ? 'Sending…' : 'Send Test Email'}
+                  {emailTestBusy ? 'Sending…' : 'Send a test email'}
                 </button>
               </div>
               <label
                 style={{
-                  fontSize: 11,
+                  fontSize: 14,
                   color: 'var(--mn-text-secondary, #52655f)',
                   display: 'flex',
                   alignItems: 'center',
@@ -2208,7 +2209,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                 <div
                   data-testid="email-quick-test-feedback"
                   style={{
-                    fontSize: 12,
+                    fontSize: 14,
                     color: emailTestMsg.kind === 'ok' ? '#166534' : '#991b1b',
                   }}
                 >
@@ -2222,6 +2223,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           <form
             className="mn-provider-proposal-form"
             aria-label="Email change"
+            onChange={() => (typed.current.email = true)}
             onSubmit={(e) => void handleSubmitEmailProposal(e)}
             style={{
               display: 'flex',
@@ -2235,7 +2237,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               disabled={providerActionBusy || probeBusy}
               style={{ border: 0, padding: 0, margin: 0 }}
             >
-              <div style={{ fontWeight: 700, fontSize: 13, color: '#0f172a' }}>
+              <div style={{ fontWeight: 700, fontSize: 15, color: '#0f172a' }}>
                 Change the email settings
               </div>
               <p className="mn-provider-form-hint">
@@ -2246,20 +2248,20 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               {!permissions.canProposeProviderConfig && (
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: 14,
                     color: '#64748b',
                     background: '#f8fafc',
                     padding: 8,
                     borderRadius: 6,
                   }}
                 >
-                  You can only look here. Changing it needs <code>the owner</code> with to sign in.
+                  You can only look here. Only the owner can ask for a change.
                 </div>
               )}
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span>Email Provider</span>
+                <label style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span>Email company</span>
                   <select
                     data-testid="email-provider-select"
                     value={emailProvider}
@@ -2278,33 +2280,35 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                       }
                     }}
                     style={{
-                      padding: '6px 8px',
+                      padding: '10px 12px',
+                      minHeight: 44,
                       borderRadius: 6,
                       border: '1px solid #cbd5e1',
-                      fontSize: 12,
+                      fontSize: 14,
                     }}
                   >
-                    <option value="brevo">Brevo (email)</option>
-                    <option value="resend">Resend (email)</option>
-                    <option value="none">none (Email Channel Dark / Disabled)</option>
-                    <option value="console">console (Dev/Test Simulation Only)</option>
+                    <option value="brevo">Brevo</option>
+                    <option value="resend">Resend</option>
+                    <option value="none">No email at all</option>
+                    <option value="console">Practice only, nothing is really sent</option>
                   </select>
                 </label>
 
-                <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span>Timeout (ms)</span>
+                <label style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span>Seconds to wait for an answer</span>
                   <input
                     type="number"
-                    min={1000}
-                    max={60000}
-                    value={emailTimeoutMs}
+                    min={1}
+                    max={60}
+                    value={emailTimeoutMs / 1000}
                     disabled={!permissions.canProposeProviderConfig}
-                    onChange={(e) => setEmailTimeoutMs(Number(e.target.value))}
+                    onChange={(e) => setEmailTimeoutMs(Number(e.target.value) * 1000)}
                     style={{
-                      padding: '6px 8px',
+                      padding: '10px 12px',
+                      minHeight: 44,
                       borderRadius: 6,
                       border: '1px solid #cbd5e1',
-                      fontSize: 12,
+                      fontSize: 14,
                     }}
                   />
                 </label>
@@ -2312,8 +2316,8 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
 
               {(emailProvider === 'brevo' || emailProvider === 'resend') && (
                 <>
-                  <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span>Address</span>
+                  <label style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span>Company address (cannot be changed)</span>
                     <input
                       type="url"
                       data-testid="email-base-url-input"
@@ -2321,20 +2325,21 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                       readOnly
                       disabled={!permissions.canProposeProviderConfig}
                       style={{
-                        padding: '6px 8px',
+                        padding: '10px 12px',
+                        minHeight: 44,
                         borderRadius: 6,
                         border: '1px solid #cbd5e1',
                         background: '#f8fafc',
-                        fontSize: 12,
+                        fontSize: 14,
                       }}
                     />
                   </label>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                     <label
-                      style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}
+                      style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}
                     >
-                      <span>Verified Sender Email</span>
+                      <span>Send from this email (confirmed in Brevo)</span>
                       <input
                         type="email"
                         data-testid="email-from-address-input"
@@ -2343,17 +2348,18 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         onChange={(e) => setEmailFromAddress(e.target.value)}
                         placeholder="notifications@monienaija.ng"
                         style={{
-                          padding: '6px 8px',
+                          padding: '10px 12px',
+                          minHeight: 44,
                           borderRadius: 6,
                           border: '1px solid #cbd5e1',
-                          fontSize: 12,
+                          fontSize: 14,
                         }}
                       />
                     </label>
                     <label
-                      style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}
+                      style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}
                     >
-                      <span>Sender Display Name</span>
+                      <span>Name customers see</span>
                       <input
                         type="text"
                         data-testid="email-from-name-input"
@@ -2362,17 +2368,18 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         onChange={(e) => setEmailFromName(e.target.value)}
                         placeholder="MonieNaija"
                         style={{
-                          padding: '6px 8px',
+                          padding: '10px 12px',
+                          minHeight: 44,
                           borderRadius: 6,
                           border: '1px solid #cbd5e1',
-                          fontSize: 12,
+                          fontSize: 14,
                         }}
                       />
                     </label>
                   </div>
 
-                  <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span>Reply-To Email (Optional)</span>
+                  <label style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span>Where replies go (optional)</span>
                     <input
                       type="email"
                       data-testid="email-reply-to-input"
@@ -2381,15 +2388,16 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                       onChange={(e) => setEmailReplyTo(e.target.value)}
                       placeholder="support@monienaija.ng"
                       style={{
-                        padding: '6px 8px',
+                        padding: '10px 12px',
+                        minHeight: 44,
                         borderRadius: 6,
                         border: '1px solid #cbd5e1',
-                        fontSize: 12,
+                        fontSize: 14,
                       }}
                     />
                   </label>
 
-                  <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <span>The key</span>
                     <select
                       data-testid="email-credential-action-select"
@@ -2400,22 +2408,25 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         setEmailCredAction(e.target.value as ProviderCredentialAction);
                       }}
                       style={{
-                        padding: '6px 8px',
+                        padding: '10px 12px',
+                        minHeight: 44,
                         borderRadius: 6,
                         border: '1px solid #cbd5e1',
-                        fontSize: 12,
+                        fontSize: 14,
                       }}
                     >
                       <option value="SET_ENCRYPTED">Add a new key</option>
                       <option value="KEEP_EXISTING">Keep the key we have</option>
-                      <option value="USE_ENV_SECRET">Use the key already on the server</option>
+                      <option value="USE_ENV_SECRET">
+                        Use the key your developer put on the server
+                      </option>
                       <option value="CLEAR">Remove the key (switch it off first)</option>
                     </select>
                   </label>
 
                   {emailCredAction === 'SET_ENCRYPTED' && (
                     <label
-                      style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}
+                      style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}
                     >
                       <span>
                         {emailProvider === 'brevo'
@@ -2435,16 +2446,17 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                             : 'Paste the Resend key (starts with re_)'
                         }
                         style={{
-                          padding: '6px 8px',
+                          padding: '10px 12px',
+                          minHeight: 44,
                           borderRadius: 6,
                           border: '1px solid #cbd5e1',
-                          fontSize: 12,
+                          fontSize: 14,
                         }}
                       />
                     </label>
                   )}
 
-                  <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12 }}>
+                  <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 14 }}>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                       <input
                         type="checkbox"
@@ -2453,7 +2465,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         disabled={!permissions.canProposeProviderConfig}
                         onChange={(e) => setEmailSpf(e.target.checked)}
                       />
-                      SPF DNS Confirmed
+                      SPF record added
                     </label>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                       <input
@@ -2463,7 +2475,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         disabled={!permissions.canProposeProviderConfig}
                         onChange={(e) => setEmailDkim(e.target.checked)}
                       />
-                      DKIM DNS Confirmed
+                      DKIM record added
                     </label>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                       <input
@@ -2473,14 +2485,14 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         disabled={!permissions.canProposeProviderConfig}
                         onChange={(e) => setEmailDmarc(e.target.checked)}
                       />
-                      DMARC DNS Confirmed
+                      DMARC record added
                     </label>
                   </div>
                 </>
               )}
 
               {emailProvider !== 'none' && (
-                <label style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <label style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
                   <input
                     type="checkbox"
                     data-testid="email-enabled-checkbox"
@@ -2488,11 +2500,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     disabled={!permissions.canProposeProviderConfig}
                     onChange={(e) => setEmailEnabled(e.target.checked)}
                   />
-                  <span>Enable Email Provider for Customer Outbox & Transactional Dispatch</span>
+                  <span>Switch email on</span>
                 </label>
               )}
 
-              <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <label style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <span>Reason (10 to 500 letters)</span>
                 <input
                   type="text"
@@ -2502,10 +2514,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   onChange={(e) => setEmailReason(e.target.value)}
                   placeholder="e.g. Set up the Brevo key and sender"
                   style={{
-                    padding: '6px 8px',
+                    padding: '10px 12px',
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid #cbd5e1',
-                    fontSize: 12,
+                    fontSize: 14,
                   }}
                 />
               </label>
@@ -2519,7 +2532,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     background: '#fef2f2',
                     border: '1px solid #fecaca',
                     color: '#991b1b',
-                    fontSize: 12,
+                    fontSize: 14,
                   }}
                 >
                   {emailFormErrors.map((err, i) => (
@@ -2537,7 +2550,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     background: emailFeedback.kind === 'ok' ? '#f0fdf4' : '#fef2f2',
                     border: `1px solid ${emailFeedback.kind === 'ok' ? '#86efac' : '#fecaca'}`,
                     color: emailFeedback.kind === 'ok' ? '#166534' : '#991b1b',
-                    fontSize: 12,
+                    fontSize: 14,
                   }}
                 >
                   {emailFeedback.text}
@@ -2573,8 +2586,8 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                   emailDraftVersion !== overview.email.version
                 }
                 style={{
-                  padding: '8px 14px',
-                  borderRadius: 6,
+                  padding: '10px 18px',
+                  borderRadius: 8,
                   border: 'none',
                   background:
                     permissions.canProposeProviderConfig && permissions.hasMfaAssurance
@@ -2582,7 +2595,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                       : '#94a3b8',
                   color: '#ffffff',
                   fontWeight: 600,
-                  fontSize: 12,
+                  fontSize: 14,
                   cursor:
                     permissions.canProposeProviderConfig && permissions.hasMfaAssurance
                       ? 'pointer'
@@ -2627,13 +2640,12 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           }}
         >
           <div>
-            <p className="mn-provider-kicker">3 · APPROVALS</p>
+            <p className="mn-provider-kicker">APPROVALS</p>
             <h3 style={{ margin: 0, fontSize: 15, color: '#0f172a' }}>
               Changes to SMS and email settings
             </h3>
-            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-              The latest 25. You cannot approve your own request. A <code>finance controller</code>{' '}
-              has to approve it first.
+            <div style={{ fontSize: 14, color: '#64748b', marginTop: 2 }}>
+              The latest 25. A finance controller has to approve each one. Then press Put into use.
             </div>
           </div>
         </div>
@@ -2648,7 +2660,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               background: queueBanner.kind === 'ok' ? '#f0fdf4' : '#fef2f2',
               border: `1px solid ${queueBanner.kind === 'ok' ? '#86efac' : '#fecaca'}`,
               color: queueBanner.kind === 'ok' ? '#166534' : '#991b1b',
-              fontSize: 12,
+              fontSize: 14,
             }}
           >
             {queueBanner.text}
@@ -2663,7 +2675,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
               onChange={setQueueChannel}
               disabled={queueFilteringLocked}
               options={[
-                { value: 'ALL', label: 'All channels' },
+                { value: 'ALL', label: 'Both' },
                 { value: 'SMS', label: 'SMS' },
                 { value: 'EMAIL', label: 'Email' },
               ]}
@@ -2671,7 +2683,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
             <p role="status">
               Showing {visibleProposals.length} of {proposals.length} requests.{' '}
               {queueFilteringLocked
-                ? 'Filtering is unavailable while a decision comment, action or independent review is held.'
+                ? 'Finish the one you started before you change this.'
                 : 'This only filters what is already on the page.'}
             </p>
           </div>
@@ -2679,7 +2691,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
         {proposalsError ? (
           <div role="alert">The requests could not be loaded: {proposalsError}</div>
         ) : proposals.length === 0 ? (
-          <div style={{ fontSize: 12, color: '#64748b', padding: 12 }}>
+          <div style={{ fontSize: 14, color: '#64748b', padding: 12 }}>
             Nothing has been requested yet.
           </div>
         ) : visibleProposals.length === 0 ? (
@@ -2688,7 +2700,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           <div style={{ overflowX: 'auto' }} role="region" aria-label="Requests" tabIndex={0}>
             <table
               data-testid="provider-proposals-table"
-              style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}
+              style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}
             >
               <thead>
                 <tr
@@ -2698,13 +2710,13 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     borderBottom: '1px solid #e2e8f0',
                   }}
                 >
-                  <th style={{ padding: 8 }}>Channel</th>
+                  <th style={{ padding: 8 }}>For</th>
                   <th style={{ padding: 8 }}>Change</th>
                   <th style={{ padding: 8 }}>Key</th>
-                  <th style={{ padding: 8 }}>Sender / DNS</th>
+                  <th style={{ padding: 8 }}>Sent from</th>
                   <th style={{ padding: 8 }}>Who asked, and why</th>
                   <th style={{ padding: 8 }}>Status</th>
-                  <th style={{ padding: 8 }}>Governance Action</th>
+                  <th style={{ padding: 8 }}>What you can do</th>
                 </tr>
               </thead>
               <tbody>
@@ -2734,19 +2746,15 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                     >
                       <td style={{ padding: 8, fontWeight: 700 }}>{plainWords(prop.channel)}</td>
                       <td style={{ padding: 8 }}>
-                        <code>{prop.proposedProvider}</code> ·{' '}
-                        {prop.proposedEnabled ? 'ENABLED' : 'DISABLED'} (base v
-                        {prop.expectedVersion})
+                        {companyName(prop.proposedProvider)}, switched{' '}
+                        {prop.proposedEnabled ? 'on' : 'off'}
                       </td>
                       <td style={{ padding: 8 }}>
-                        <div>{plainWords(prop.credentialAction)}</div>
-                        {prop.proposedKeyFingerprint && (
-                          <code>{<RecordNumber value={prop.proposedKeyFingerprint} />}</code>
-                        )}
+                        {KEY_WORDS[prop.credentialAction] ?? plainWords(prop.credentialAction)}
                       </td>
                       <td style={{ padding: 8 }}>
                         {prop.channel === 'SMS'
-                          ? shortReference(prop.proposedSenderId) || 'Workspace default'
+                          ? prop.proposedSenderId || 'The company’s usual name'
                           : prop.proposedFromEmail
                             ? `${prop.proposedFromName ? `${prop.proposedFromName} ` : ''}<${prop.proposedFromEmail}>`
                             : '—'}
@@ -2762,18 +2770,15 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                         </div>
                       </td>
                       <td style={{ padding: 8 }}>
-                        <span style={{ fontWeight: 700 }}>{plainWords(prop.status)}</span>
+                        <span style={{ fontWeight: 700 }}>
+                          {prop.status === 'ACTIVATED' ? 'In use' : plainWords(prop.status)}
+                        </span>
                         {prop.decidedBy && (
                           <RecordedActor
                             role="Decided"
                             principalId={prop.decidedBy}
                             currentPrincipalId={principalId}
                           />
-                        )}
-                        {prop.resultingVersion && (
-                          <div style={{ color: '#166534', fontSize: 11 }}>
-                            activated v{prop.resultingVersion}
-                          </div>
                         )}
                       </td>
                       <td style={{ padding: 8 }}>
@@ -2786,11 +2791,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                               borderRadius: 6,
                               background: '#fef3c7',
                               color: '#92400e',
-                              fontSize: 11,
+                              fontSize: 14,
                               fontWeight: 600,
                             }}
                           >
-                            Self-Approval Prohibited
+                            You asked for this, so someone else must approve it
                           </span>
                         )}
                         {prop.status === 'REQUESTED' &&
@@ -2820,7 +2825,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                                   padding: '4px 6px',
                                   borderRadius: 4,
                                   border: '1px solid #cbd5e1',
-                                  fontSize: 11,
+                                  fontSize: 14,
                                 }}
                               />
                               <div style={{ display: 'flex', gap: 6 }}>
@@ -2831,13 +2836,13 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                                   disabled={!canApproveThis || busy}
                                   onClick={() => void handleProposalAction(prop, 'approve')}
                                   style={{
-                                    padding: '4px 10px',
-                                    borderRadius: 4,
+                                    padding: '8px 14px',
+                                    borderRadius: 8,
                                     border: 'none',
                                     background: canApproveThis ? '#16a34a' : '#94a3b8',
                                     color: '#ffffff',
                                     fontWeight: 600,
-                                    fontSize: 11,
+                                    fontSize: 14,
                                     cursor: canApproveThis ? 'pointer' : 'not-allowed',
                                   }}
                                 >
@@ -2850,17 +2855,17 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                                   disabled={!canApproveThis || busy}
                                   onClick={() => void handleProposalAction(prop, 'reject')}
                                   style={{
-                                    padding: '4px 10px',
-                                    borderRadius: 4,
+                                    padding: '8px 14px',
+                                    borderRadius: 8,
                                     border: '1px solid #dc2626',
                                     background: '#ffffff',
                                     color: '#dc2626',
                                     fontWeight: 600,
-                                    fontSize: 11,
+                                    fontSize: 14,
                                     cursor: canApproveThis ? 'pointer' : 'not-allowed',
                                   }}
                                 >
-                                  Reject
+                                  Refuse
                                 </button>
                               </div>
                             </div>
@@ -2881,11 +2886,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                                 : '#94a3b8',
                               color: '#ffffff',
                               fontWeight: 700,
-                              fontSize: 11,
+                              fontSize: 14,
                               cursor: canActivateThis ? 'pointer' : 'not-allowed',
                             }}
                           >
-                            {busy ? 'Activating…' : 'Put into use'}
+                            {busy ? 'Saving…' : 'Put into use'}
                           </button>
                         )}
                       </td>

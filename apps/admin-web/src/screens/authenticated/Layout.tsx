@@ -1,3 +1,4 @@
+import { functionWords } from '../../utils/function-words';
 import { plainWords } from '../../utils/plain-words';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -30,6 +31,7 @@ import { RiskFraudScreen } from './RiskFraudScreen';
 import { WorkforceAdminScreen } from './WorkforceAdminScreen';
 import { SystemHealthScreen } from './SystemHealthScreen';
 import { CustomerMessagesScreen } from './CustomerMessagesScreen';
+import { MyLoginScreen } from './MyLoginScreen';
 import { NotificationManagementScreen } from './NotificationManagementScreen';
 import { CommercialRulesScreen } from './CommercialRulesScreen';
 import { SuperAdminRecoveryScreen } from './SuperAdminRecoveryScreen';
@@ -1152,6 +1154,8 @@ export const Layout: React.FC = () => {
         );
       case 'superAdminRecovery':
         return <SuperAdminRecoveryScreen onRecoveryGuardChange={reportRecoveryGuard} />;
+      case 'myLogin':
+        return <MyLoginScreen />;
       case 'customerMessages':
         return <CustomerMessagesScreen />;
       case 'notifications':
@@ -1238,7 +1242,6 @@ export const Layout: React.FC = () => {
     .split('_')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
-  const principalHandle = principal.principalId.split(':').pop() || principal.principalId;
   const principalInitial = roleName
     .split(' ')
     .map((word) => word.charAt(0))
@@ -1441,21 +1444,23 @@ export const Layout: React.FC = () => {
             <div className="one-account__menu" id="one-account-menu">
               <div className="one-account__details">
                 <strong>{roleName}</strong>
-                <span title={principal.principalId}>{principalHandle}</span>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountOpen(false);
+                  handleNav('myLogin');
+                }}
+              >
+                My login
+              </button>
               <details>
-                <summary>Your sign-in</summary>
-                <p>
-                  {principal.audience} · {plainWords(principal.assuranceLevel)}
-                </p>
-                <details>
-                  <summary>Where you can work ({principal.scopes.length})</summary>
-                  <ul>
-                    {principal.scopes.map((scope) => (
-                      <li key={scope}>{plainWords(scope)}</li>
-                    ))}
-                  </ul>
-                </details>
+                <summary>What you can do ({principal.scopes.length})</summary>
+                <ul>
+                  {principal.scopes.map((scope) => (
+                    <li key={scope}>{functionWords(scope, plainWords(scope))}</li>
+                  ))}
+                </ul>
               </details>
               <button
                 type="button"

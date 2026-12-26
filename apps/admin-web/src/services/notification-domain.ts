@@ -1097,10 +1097,10 @@ export function validateProviderConfigProposalDraft(
     return ['The change could not be checked.'];
   }
   if (draft.channel !== 'SMS' && draft.channel !== 'EMAIL') {
-    errors.push('Provider channel must be SMS or EMAIL.');
+    errors.push('Choose SMS or email.');
   }
   if (typeof draft.enabled !== 'boolean') {
-    errors.push('Provider enabled state must be explicitly true or false.');
+    errors.push('Choose on or off.');
   }
   // Version 0 is the verified current version of a channel with no stored
   // configuration row yet (the backend accepts a non-negative integer and
@@ -1119,12 +1119,12 @@ export function validateProviderConfigProposalDraft(
   }
   const provider = typeof draft.provider === 'string' ? draft.provider.trim() : '';
   if (!provider) {
-    errors.push('Select a provider.');
+    errors.push('Choose a company.');
   }
   const isExternal = provider === 'robase' || provider === 'brevo' || provider === 'resend';
 
   if (draft.channel === 'SMS' && provider !== 'console' && provider !== 'robase') {
-    errors.push('SMS provider must be "robase" or "console".');
+    errors.push('Choose Robase or practice only.');
   }
   if (
     draft.channel === 'EMAIL' &&
@@ -1133,10 +1133,10 @@ export function validateProviderConfigProposalDraft(
     provider !== 'brevo' &&
     provider !== 'resend'
   ) {
-    errors.push('Email provider must be "brevo", "resend", "none", or "console".');
+    errors.push('Choose Brevo, Resend, practice only or no email.');
   }
   if (provider === 'none' && draft.enabled) {
-    errors.push('Provider "none" cannot be enabled.');
+    errors.push('Choose a company before you switch email on.');
   }
 
   if (isExternal) {
@@ -1150,11 +1150,9 @@ export function validateProviderConfigProposalDraft(
           ? 'https://api.brevo.com'
           : 'https://api.resend.com';
     if (!rawUrl || !rawUrl.startsWith('https://')) {
-      errors.push('External provider Base URL must begin with https://.');
+      errors.push('The company address is wrong. Press Refresh first.');
     } else if (rawUrl.toLowerCase() !== pinnedOrigin) {
-      errors.push(
-        `Untrusted Base URL for ${provider}: must match pinned vendor origin ${pinnedOrigin}.`,
-      );
+      errors.push(`The company address must be ${pinnedOrigin}.`);
     }
   }
 
@@ -1174,9 +1172,7 @@ export function validateProviderConfigProposalDraft(
       !fromEmail ||
       !/^[^@\s,;"'<>()\\]+@[^@\s,;"'<>()\\]+\.[^@\s,;"'<>()\\]{2,63}$/.test(fromEmail)
     ) {
-      errors.push(
-        'Enter a valid verified sender email address (e.g. notifications@monienaija.ng).',
-      );
+      errors.push('Enter the email address to send from.');
     }
     if (typeof draft.replyToEmail === 'string' && draft.replyToEmail.trim().length > 0) {
       if (
@@ -1184,7 +1180,7 @@ export function validateProviderConfigProposalDraft(
           draft.replyToEmail.trim(),
         )
       ) {
-        errors.push('Reply-To address must be a valid email address when specified.');
+        errors.push('The address for replies is not correct.');
       }
     }
   }
@@ -1192,7 +1188,7 @@ export function validateProviderConfigProposalDraft(
   if (draft.channel === 'EMAIL' && provider === 'brevo') {
     for (const field of ['spfConfigured', 'dkimConfigured', 'dmarcConfigured'] as const) {
       if (typeof draft[field] !== 'boolean') {
-        errors.push(`Say yes or no for ${field}.`);
+        errors.push('Say yes or no for each email domain record.');
       }
     }
   }
@@ -1223,7 +1219,7 @@ export function validateProviderConfigProposalDraft(
     isExternal &&
     hasExistingStoredCredential !== true
   ) {
-    errors.push('There is no key saved yet. Choose to set one.');
+    errors.push('There is no key saved yet. Choose Add a new key.');
   } else if (draft.credentialAction === 'CLEAR' && isExternal && draft.enabled) {
     errors.push('Switch it off before you remove the key.');
   }
@@ -1235,12 +1231,12 @@ export function validateProviderConfigProposalDraft(
       draft.fromName.trim().length > 100 ||
       /[\r\n]/.test(draft.fromName))
   ) {
-    errors.push('Sender name must be a single line of at most 100 characters.');
+    errors.push('The name customers see can have at most 100 letters.');
   }
 
   const timeout = draft.requestTimeoutMs ?? 10000;
   if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 60000) {
-    errors.push('Request timeout must be an integer between 1,000 ms and 60,000 ms.');
+    errors.push('The seconds to wait must be from 1 to 60.');
   }
 
   const trimmedReason = typeof draft.reason === 'string' ? draft.reason.trim() : '';

@@ -12,6 +12,7 @@ export interface SecuritySettings {
   staffIdleMinutes: number;
   firstDayCapEnabled: boolean;
   firstDayCapMinor: string;
+  staffCodeBy: 'EMAIL' | 'SMS' | 'BOTH';
   version: number;
 }
 interface Form {
@@ -20,6 +21,7 @@ interface Form {
   staffIdle: string;
   cap: boolean;
   capAmount: string;
+  codeBy: SecuritySettings['staffCodeBy'];
   reason: string;
 }
 
@@ -59,6 +61,7 @@ export function securityChange(
     staffIdleMinutes: staff.value,
     firstDayCapEnabled: form.cap,
     firstDayCapMinor: amount!.toString(),
+    staffCodeBy: form.codeBy,
     version: now.version,
     reason: form.reason.trim(),
   };
@@ -93,6 +96,7 @@ export const SecuritySettingsScreen: React.FC = () => {
         staffIdle: String(value.staffIdleMinutes),
         cap: value.firstDayCapEnabled,
         capAmount: naira(BigInt(value.firstDayCapMinor)).slice(1),
+        codeBy: value.staffCodeBy ?? 'EMAIL',
         reason: '',
       });
     } catch {
@@ -152,7 +156,7 @@ export const SecuritySettingsScreen: React.FC = () => {
       <PageHeader
         breadcrumb={['Staff', 'Security settings']}
         title="Security settings"
-        description="When people are signed out. A finance controller approves every change."
+        description="How staff sign in and when people are signed out. A finance controller approves every change."
       />
       {failed ? (
         <ErrorState
@@ -172,6 +176,24 @@ export const SecuritySettingsScreen: React.FC = () => {
           <fieldset disabled={busy}>
             <legend>Admin Web</legend>
             {number('staffIdle', 'Sign staff out when they do nothing for', 'minutes')}
+            <label className="security-settings__line">
+              <span>Send staff their sign-in code by</span>
+              <span>
+                <select
+                  value={form.codeBy}
+                  disabled={!canChange}
+                  onChange={(event) => edit({ codeBy: event.target.value as Form['codeBy'] })}
+                >
+                  <option value="EMAIL">Email</option>
+                  <option value="SMS">SMS</option>
+                  <option value="BOTH">Email and SMS</option>
+                </select>
+              </span>
+            </label>
+            <p>
+              Staff type this code after their password. SMS costs money and needs a phone on My
+              login.
+            </p>
           </fieldset>
           <fieldset disabled={busy}>
             <legend>New accounts, first 24 hours</legend>

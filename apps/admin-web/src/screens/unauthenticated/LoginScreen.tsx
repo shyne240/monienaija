@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '../../store/auth-store';
 import { DEV_AUTH_MOCK } from '../../config';
 import '../../design-system/tokens.css';
@@ -12,6 +12,9 @@ export const LoginScreen: React.FC = () => {
   const [mustChoose, setMustChoose] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [repeatPassword, setRepeatPassword] = useState('');
+  /** Set when a code has been sent: the person types it to finish signing in. */
+  const [codeSent, setCodeSent] = useState<{ codeId: string; sentTo: string[] } | null>(null);
+  const [code, setCode] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
@@ -20,13 +23,14 @@ export const LoginScreen: React.FC = () => {
   const [valError, setValError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [invalidField, setInvalidField] = useState<
-    'email' | 'password' | 'newPassword' | 'oidc' | 'bootstrap' | null
+    'email' | 'password' | 'newPassword' | 'code' | 'oidc' | 'bootstrap' | null
   >(null);
   const [activeAction, setActiveAction] = useState<'password' | 'oidc' | 'bootstrap' | null>(null);
   const busyRef = useRef(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const newPasswordRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
   const oidcRef = useRef<HTMLTextAreaElement>(null);
   const bootstrapRef = useRef<HTMLTextAreaElement>(null);
 
@@ -40,7 +44,7 @@ export const LoginScreen: React.FC = () => {
     clearError();
   };
   const failValidation = (
-    field: 'email' | 'password' | 'newPassword' | 'oidc' | 'bootstrap',
+    field: 'email' | 'password' | 'newPassword' | 'code' | 'oidc' | 'bootstrap',
     message: string,
   ) => {
     setValError(message);
@@ -51,10 +55,15 @@ export const LoginScreen: React.FC = () => {
       email: emailRef,
       password: passwordRef,
       newPassword: newPasswordRef,
+      code: codeRef,
       oidc: oidcRef,
       bootstrap: bootstrapRef,
     })[field].current?.focus();
   };
+
+  useEffect(() => {
+    if (codeSent) codeRef.current?.focus();
+  }, [codeSent]);
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,19 +89,44 @@ export const LoginScreen: React.FC = () => {
         return;
       }
     }
+    if (codeSent && !/^\d{6}$/.test(code.trim())) {
+      failValidation('code', 'Enter the 6 numbers we sent you');
+      return;
+    }
     resetFeedback();
     busyRef.current = true;
     setActiveAction('password');
 
     try {
-      if (mustChoose) await loginWithPassword(email, password, newPassword);
+      if (codeSent)
+        await loginWithPassword(email, password, undefined, {
+          codeId: codeSent.codeId,
+          code: code.trim(),
+        });
+      else if (mustChoose) await loginWithPassword(email, password, newPassword);
       else await loginWithPassword(email, password);
       setPassword('');
       setNewPassword('');
       setRepeatPassword('');
     } catch (problem) {
-      const status = (problem as { status?: number })?.status;
-      if (status === 428) setMustChoose(true);
+      const { status, signInCode, message } = (problem ?? {}) as {
+        status?: number;
+        message?: string;
+        signInCode?: { codeId: string; sentTo: string[] };
+      };
+      if (signInCode) {
+        // The new password was just saved, so the code goes in with that one.
+        if (mustChoose) setPassword(newPassword);
+        setMustChoose(false);
+        setNewPassword('');
+        setRepeatPassword('');
+        setCode('');
+        setCodeSent(signInCode);
+      } else if (status === 428) setMustChoose(true);
+      else if (codeSent && /no longer works/.test(message ?? '')) {
+        setCodeSent(null);
+        setCode('');
+      }
       // 403 means the new password was saved but there is no role yet: start again with it.
       if (status === 403 && mustChoose) {
         setMustChoose(false);
@@ -227,6 +261,7 @@ export const LoginScreen: React.FC = () => {
                     email: 'Email or username',
                     password: 'Password',
                     newPassword: 'New password',
+                    code: 'Sign-in code',
                     oidc: 'Sign-in token',
                     bootstrap: 'Bootstrap Statement JWS',
                   }[invalidField],
@@ -235,6 +270,7 @@ export const LoginScreen: React.FC = () => {
                     email: 'admin-login-email',
                     password: 'admin-login-password',
                     newPassword: 'admin-login-new-password',
+                    code: 'admin-login-code',
                     oidc: 'admin-oidc-token',
                     bootstrap: 'admin-bootstrap-token',
                   }[invalidField],
@@ -273,6 +309,7 @@ export const LoginScreen: React.FC = () => {
                 onChange={(e) => {
                   setEmail(e.target.value);
                   setMustChoose(false);
+                  setCodeSent(null);
                   if (invalidField === 'email') {
                     setInvalidField(null);
                     setValError('');
@@ -300,6 +337,7 @@ export const LoginScreen: React.FC = () => {
                   onChange={(e) => {
                     setPassword(e.target.value);
                     setMustChoose(false);
+                    setCodeSent(null);
                     if (invalidField === 'password') {
                       setInvalidField(null);
                       setValError('');
@@ -329,6 +367,44 @@ export const LoginScreen: React.FC = () => {
               </div>
             </div>
 
+            {codeSent && (
+              <div className="mn-login__input-group">
+                <p role="status">
+                  We sent a code to {codeSent.sentTo.join(' and ')}. It works for 10 minutes. If you
+                  do not see it, look in your spam folder.
+                </p>
+                <label className="mn-login__label" htmlFor="admin-login-code">
+                  Sign-in code
+                </label>
+                <input
+                  ref={codeRef}
+                  id="admin-login-code"
+                  aria-invalid={invalidField === 'code' || undefined}
+                  aria-describedby={invalidField === 'code' ? 'admin-login-error' : undefined}
+                  className="mn-login__input"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="6 numbers"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                  disabled={isLoading}
+                />
+                <button
+                  type="button"
+                  className="mn-login__advanced-toggle"
+                  disabled={isLoading}
+                  onClick={() => {
+                    setCodeSent(null);
+                    setCode('');
+                    resetFeedback();
+                  }}
+                >
+                  Start again to get a new code
+                </button>
+              </div>
+            )}
             {mustChoose && (
               <>
                 <p role="status">
@@ -376,9 +452,11 @@ export const LoginScreen: React.FC = () => {
                 ? activeAction === 'password'
                   ? 'Signing in...'
                   : 'Please wait...'
-                : mustChoose
-                  ? 'Save and sign in'
-                  : 'Sign In'}{' '}
+                : codeSent
+                  ? 'Finish signing in'
+                  : mustChoose
+                    ? 'Save and sign in'
+                    : 'Sign In'}{' '}
               <span aria-hidden="true">→</span>
             </button>
           </form>

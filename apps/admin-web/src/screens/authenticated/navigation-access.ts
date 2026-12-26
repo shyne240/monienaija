@@ -34,6 +34,7 @@ export type AdminView =
   | 'approvalsInbox'
   | 'superAdminRecovery'
   | 'notifications'
+  | 'myLogin'
   | 'customerMessages'
   | 'systemHealth'
   | 'auditEvents'
@@ -225,6 +226,8 @@ export function canAccessAdminView(
       return roles.includes('FINANCE_CONTROLLER') && has('privileged:approve');
     case 'superAdminRecovery':
       return has('workforce.super_admin.recover');
+    case 'myLogin':
+      return true;
     case 'customerMessages':
       return hasAny('notification.message_customers', 'notification.approve_messages');
     case 'notifications':

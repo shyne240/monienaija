@@ -248,6 +248,16 @@ export function approvalWords(
         ['App signs out after', `${String(details.appIdleMinutes)} minutes without use`],
         ['App always signs out after', `${String(details.appSessionHours)} hours`],
         ['Admin Web signs out after', `${String(details.staffIdleMinutes)} minutes without use`],
+        ...(details.staffCodeBy
+          ? ([
+              [
+                'Staff sign-in code goes by',
+                { EMAIL: 'Email', SMS: 'SMS', BOTH: 'Email and SMS' }[
+                  String(details.staffCodeBy)
+                ] ?? words(details.staffCodeBy),
+              ],
+            ] as Array<[string, string]>)
+          : []),
         [
           'New accounts, first 24 hours',
           details.firstDayCapEnabled === true

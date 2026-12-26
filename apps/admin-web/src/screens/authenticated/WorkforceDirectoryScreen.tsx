@@ -1,3 +1,4 @@
+import { ChangeStaffLogin } from '../../components/ChangeStaffLogin';
 import { AddStaffMember } from '../../components/AddStaffMember';
 import { RecordNumber } from '../../components/RecordNumber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -472,6 +473,17 @@ const WorkforceDirectoryWorkspace: React.FC<{
             >
               Refresh details
             </Button>
+            {canGovern && detail.principalId.includes(':local-admin-credential:') ? (
+              <ChangeStaffLogin
+                key={detail.principalId}
+                principalId={detail.principalId}
+                email={detail.displayName ?? 'not shown'}
+                onChanged={() => {
+                  void openDetail({ principalId: detail.principalId });
+                  void load(applied);
+                }}
+              />
+            ) : null}
           </div>
           {!canGovern || !onGovernAccess ? (
             <p className="a4-ops__muted">Only the owner can change roles.</p>

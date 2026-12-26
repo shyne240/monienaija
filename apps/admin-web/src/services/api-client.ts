@@ -30,6 +30,8 @@ export class ApiError extends Error {
      * generic conflict message.
      */
     public readonly missing?: Record<string, unknown>,
+    /** The password was right; the sign-in finishes with the code that was just sent. */
+    public readonly signInCode?: { codeId: string; sentTo: string[]; minutes: number },
   ) {
     super(message);
     this.name = 'ApiError';
@@ -106,6 +108,9 @@ function apiErrorFrom(response: Response, data: any): ApiError {
     validationErrors,
     issues,
     missing,
+    data?.step === 'CODE' && typeof data.codeId === 'string'
+      ? { codeId: data.codeId, sentTo: data.sentTo ?? [], minutes: Number(data.minutes) || 10 }
+      : undefined,
   );
 }
 

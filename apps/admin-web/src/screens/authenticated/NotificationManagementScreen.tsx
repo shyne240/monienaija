@@ -1763,29 +1763,28 @@ const NotificationManagementWorkspace: React.FC<{
           {(visitedProvider || activeTab === 'providerConfig') && (
             <div style={styles.sectionStack} data-testid="notif-panel-providerConfig">
               <aside aria-label="Steps" data-testid="provider-stage-card" style={styles.card}>
-                <h3 style={styles.cardTitle}>Steps</h3>
+                <h3 style={styles.cardTitle}>How to connect a company, like Brevo</h3>
                 <ol style={styles.cardDesc}>
                   <li>
-                    <strong>Ask for:</strong> you ask for the change. Nothing happens yet.
+                    <strong>Get the key:</strong> in Brevo, open SMTP & API, then API keys, and make
+                    a new key. It starts with xkeysib-.
                   </li>
                   <li>
-                    <strong>Approve:</strong> someone else approves it.
+                    <strong>Ask for:</strong> the owner fills in the email form below, pastes the
+                    key, ticks Switch email on and sends it for approval.
                   </li>
                   <li>
-                    <strong>Use:</strong> it is put into use.
+                    <strong>Approve:</strong> a finance controller approves it at the bottom of this
+                    page.
                   </li>
                   <li>
-                    <strong>Check:</strong> check the result below.
+                    <strong>Use:</strong> the owner presses Put into use, then Check the connection,
+                    then sends a test email.
                   </li>
                 </ol>
-                <div data-testid="provider-saved-result-contract">
-                  <h4 style={styles.cardTitle}>Saved result</h4>
-                  <p style={styles.cardDesc}>Putting it into use does not send any message.</p>
-                  <p style={styles.cardDesc} data-testid="provider-credential-handling">
-                    For safety, the key is never shown again after you save it. You will only see
-                    whether there is one.
-                  </p>
-                </div>
+                <p style={styles.cardDesc} data-testid="provider-credential-handling">
+                  For safety, the key is never shown again after you save it.
+                </p>
               </aside>
               <ProviderConfigurationWorkspace
                 principalId={currentPrincipalId || null}
