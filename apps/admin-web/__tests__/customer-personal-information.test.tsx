@@ -1259,7 +1259,7 @@ test('C04 Before and after lists only changed fields and states the effect befor
   );
   await view.findByText('Synthetic Customer');
   fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
-  const review = view.getByRole('region', { name: "NOW AND NEW" });
+  const review = view.getByRole('region', { name: "Now and new" });
   expect(review.textContent).toMatch(/No changes to save yet/);
   fireEvent.change(view.getByLabelText(/Middle name/), { target: { value: 'Ngozi' } });
   const table = review.querySelector('table')!;

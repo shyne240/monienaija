@@ -34,7 +34,7 @@ test('audit widget renders only approved summary fields', async () => {
     },
   ]);
   render(<AuditTrailWidget />);
-  expect(await screen.findByText('UPDATED')).toBeTruthy();
+  expect(await screen.findByText("Updated")).toBeTruthy();
   expect(screen.getByText('operator')).toBeTruthy();
   expect(screen.queryByText('should-not-render')).toBeNull();
   expect(ApiClient.get).toHaveBeenCalledWith(
@@ -131,7 +131,7 @@ test('support widget interprets paginated items, declares all statuses and hides
     />,
   );
   expect(await screen.findByText('SYN-TICKET')).toBeTruthy();
-  expect(screen.getByText('CLOSED')).toBeTruthy();
+  expect(screen.getByText("Closed")).toBeTruthy();
   expect(screen.getByText(/all statuses.*1 of 21/)).toBeTruthy();
   expect(screen.queryByText('sensitive description')).toBeNull();
 });

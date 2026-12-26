@@ -67,7 +67,7 @@ async function openRecord() {
   principal();
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
-  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
   return screen.getByLabelText("Services this agent can offer");
 }
 
@@ -82,7 +82,7 @@ test('configured services mirror the assigned class capability, with each servic
   const rows = within(table).getAllByRole('row').slice(1);
   const byService = (label: string) =>
     rows.find((r) => r.querySelector('td')?.textContent === label)!;
-  expect(within(byService('Cash-In (Cash → Customer Wallet)')).getByText("Switched on")).toBeTruthy();
+  expect(within(byService('Cash-In (Cash → Customer Wallet)')).getByText("Enabled")).toBeTruthy();
   expect(within(byService('Wallet Transfer (Wallet → Wallet)')).getByText("Switched on")).toBeTruthy();
   expect(within(byService('Agent Float Funding')).getByText("None")).toBeTruthy();
   expect(within(section).getByText('Class assignment is separate')).toBeTruthy();
@@ -109,7 +109,7 @@ test('G03 six-tab Agent workspace: approved tab order, each block in its panel, 
   principal();
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
-  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
   const tablist = await screen.findByRole('tablist', { name: 'Agent record sections' });
   const tabs = within(tablist).getAllByRole('tab');
   expect(tabs.map((t) => t.textContent)).toEqual([
@@ -139,7 +139,7 @@ test('G03 tabs follow the WAI-ARIA keyboard pattern: Arrow keys, Home and End mo
   principal();
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
-  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
   const tablist = await screen.findByRole('tablist', { name: 'Agent record sections' });
   const overview = screen.getByTestId('agent-record-tab-overview');
   expect(overview.getAttribute('tabindex')).toBe('0');

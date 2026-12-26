@@ -158,7 +158,7 @@ test('normalizes the role filter and sends it server-side', async () => {
 test('detail shows effective permissions and the no-elevation boundary', async () => {
   render(<WorkforceDirectoryScreen />);
   await screen.findByText('workforce-principal-a');
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
 
   expect(await screen.findByText('Effective permissions (2)')).toBeTruthy();
   expect(screen.getAllByText(/Only the owner can change roles\./i).length).toBeGreaterThan(0);
@@ -174,7 +174,7 @@ test('an authorized operator hands the inspected identity to the governed role w
   const onGovernAccess = jest.fn();
   render(<WorkforceDirectoryScreen onGovernAccess={onGovernAccess} />);
   await screen.findByText('workforce-principal-a');
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
   const govern = await screen.findByTestId('a4-govern-access');
   fireEvent.click(govern);
   expect(onGovernAccess).toHaveBeenCalledWith('workforce-principal-a');
@@ -187,7 +187,7 @@ test('an authorized operator hands the inspected identity to the governed role w
 test('a view-only operator sees the identity but is told governing needs a role function', async () => {
   render(<WorkforceDirectoryScreen onGovernAccess={jest.fn()} />);
   await screen.findByText('workforce-principal-a');
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
   await screen.findByText('Effective permissions (2)');
   expect(screen.queryByTestId('a4-govern-access')).toBeNull();
   expect(document.body.textContent).toContain(
@@ -247,7 +247,7 @@ test('shows distinct states for failed read, empty directory and search with no 
   expect(screen.queryByTestId('a4-workforce-empty-directory')).toBeNull();
 
   // Clearing filters removes active search and re-fetches
-  fireEvent.click(screen.getAllByRole('button', { name: 'Clear' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Clear filters" })[0]);
   expect(await screen.findByTestId('a4-workforce-empty-directory')).toBeTruthy();
 });
 
@@ -328,7 +328,7 @@ test('clears open detail and explains next steps when scope is revoked (404)', a
 
   render(<WorkforceDirectoryScreen />);
   await screen.findByText('workforce-principal-a');
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
   expect(await screen.findByText('ada.okafor@monienaija.local')).toBeTruthy();
 
   (ApiClient.get as jest.Mock).mockImplementation((path: string) => {

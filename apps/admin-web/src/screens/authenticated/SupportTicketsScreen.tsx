@@ -387,7 +387,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       ) {
         throw new Error('We could not confirm the new case.');
       }
-      setCreateTicketMsg(`Case ${created.reference || shortReference(created.id)} is open.`);
+      setCreateTicketMsg(`Case ${caseNumber(created)} is open.`);
       setNewSubject('');
       setNewDescription('');
       setAgentTarget(contextualTarget(initialAgentId));
@@ -1705,7 +1705,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               <div data-testid="support-message-uncertain">
                 <UncertainWriteState
                   requestReference={messageAttempt.key}
-                  attemptedAction={`${messageAttempt.isInternal ? 'Internal note' : `${recipientVisibleLabel} message`} on case ${selected.reference || shortReference(selected.id)}`}
+                  attemptedAction={`${messageAttempt.isInternal ? 'Internal note' : `${recipientVisibleLabel} message`} on case ${caseNumber(selected)}`}
                   onReconcile={
                     detailLoading || messagesLoading || pendingExit
                       ? undefined

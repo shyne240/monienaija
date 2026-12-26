@@ -159,7 +159,7 @@ describe('ARENA 4 institutional console — directory', () => {
     (ApiClient.post as jest.Mock).mockResolvedValue({ ...INSTITUTION, reference: 'INST-002' });
     render(<InstitutionDirectoryScreen onOpenInstitution={jest.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Register institution' }));
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: 'INST-002' } });
+    fireEvent.change(screen.getByLabelText("Reference"), { target: { value: 'INST-002' } });
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'mmo2' } });
     fireEvent.change(screen.getByLabelText('Legal name'), {
       target: { value: 'Second Example MMO' },
@@ -197,7 +197,7 @@ describe('I05 registration review step', () => {
   test('back to edit preserves entered values and posts nothing', async () => {
     render(<InstitutionDirectoryScreen onOpenInstitution={jest.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Register institution' }));
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: 'INST-009' } });
+    fireEvent.change(screen.getByLabelText("Reference"), { target: { value: 'INST-009' } });
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'psp9' } });
     fireEvent.change(screen.getByLabelText('Legal name'), {
       target: { value: 'Ninth Example PSP' },
@@ -232,7 +232,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
     });
     render(<InstitutionDirectoryScreen onOpenInstitution={jest.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Register institution' }));
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: 'INST-003' } });
+    fireEvent.change(screen.getByLabelText("Reference"), { target: { value: 'INST-003' } });
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'psp3' } });
     fireEvent.change(screen.getByLabelText('Legal name'), {
       target: { value: 'Third Example PSP' },
@@ -361,7 +361,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
     // The maker SEES the control but it is disabled with the reason — hiding it outright would
     // leave the requester wondering why nothing happens.
     const makerApprove = (await screen.findByRole('button', {
-      name: /^Approve “$/i,
+      name: /^Approve$/,
     })) as HTMLButtonElement;
     expect(makerApprove.disabled).toBe(true);
     expect(makerApprove.getAttribute('title')).toMatch(/Someone else has to approve this/i);
@@ -382,7 +382,7 @@ describe('ARENA 4 institutional console — registration → evidence → approv
     );
     await screen.findByRole('heading', { name: 'Example MMO' });
     fireEvent.click(screen.getByRole('tab', { name: 'Status and approval' }));
-    const approve = await screen.findByRole('button', { name: /^Approve “$/i });
+    const approve = await screen.findByRole('button', { name: /^Approve$/ });
     fireEvent.click(approve);
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
@@ -505,7 +505,7 @@ describe('ARENA 4 institutional console — workspace', () => {
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     fireEvent.click(await screen.findByRole('tab', { name: 'Status and approval' }));
-    const approve = await screen.findByRole('button', { name: "Approve “" });
+    const approve = await screen.findByRole('button', { name: "Approve" });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(approve);
     expect(ApiClient.post).not.toHaveBeenCalledWith(
@@ -542,7 +542,7 @@ describe('ARENA 4 institutional console — workspace', () => {
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     fireEvent.click(await screen.findByRole('tab', { name: 'Status and approval' }));
-    const approve = await screen.findByRole('button', { name: "Approve “" });
+    const approve = await screen.findByRole('button', { name: "Approve" });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
@@ -579,7 +579,7 @@ describe('ARENA 4 institutional console — workspace', () => {
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     fireEvent.click(await screen.findByRole('tab', { name: 'Status and approval' }));
-    const approve = await screen.findByRole('button', { name: "Approve “" });
+    const approve = await screen.findByRole('button', { name: "Approve" });
     expect((approve as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(approve);
     await waitFor(() =>

@@ -36,7 +36,7 @@ test('failed or malformed refresh never shows a stale workforce overview as curr
     })
     .mockResolvedValueOnce({ activeWorkforceHeadcount: 9, roleDistribution: {} });
   render(<WorkforceAdminScreen />);
-  await screen.findByText('SYNTHETIC');
+  await screen.findByText("Synthetic");
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(await screen.findByText("The staff figures could not be read.")).toBeTruthy();
   expect(screen.queryByText('SYNTHETIC')).toBeNull();
@@ -52,7 +52,7 @@ test('late one-time credential never crosses principal or scope changes', async 
     target: { value: 'synthetic' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create login' }));
-  expect((screen.getByRole('button', { name: "Saving…" }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: "Creating…" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   act(() => principal('two', ['workforce.user.create']));
@@ -293,7 +293,7 @@ test('filters only returned role totals without changing support drafts or makin
     ],
   });
   render(<WorkforceAdminScreen />);
-  await screen.findByText('OPERATIONS');
+  await screen.findByText("Operations");
   fireEvent.change(screen.getByLabelText("Login name"), {
     target: { value: 'local-draft' },
   });
@@ -302,7 +302,7 @@ test('filters only returned role totals without changing support drafts or makin
     target: { value: 'support' },
   });
   expect(screen.queryByText('OPERATIONS')).toBeNull();
-  expect(screen.getByText('SUPPORT')).toBeTruthy();
+  expect(screen.getByText("Support")).toBeTruthy();
   expect(screen.getByText('1 of 2 shown')).toBeTruthy();
   expect(screen.getByLabelText('Their email')).toHaveProperty('value', 'local-draft');
   expect((ApiClient.get as jest.Mock).mock.calls.length).toBe(calls);

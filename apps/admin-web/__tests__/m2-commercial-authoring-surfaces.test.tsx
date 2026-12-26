@@ -362,10 +362,10 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Service/i), {
+    fireEvent.change(screen.getByLabelText(/Product code/), {
       target: { value: 'wallet_transfer' },
     });
-    fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: 'NGN' } });
+    fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: '50.00' } });
     fireEvent.change(screen.getByLabelText("Time zone"), { target: { value: 'UTC' } });
     fireEvent.change(screen.getByLabelText(/Who pays it/i), {
@@ -725,8 +725,8 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Service/i), { target: { value: 'TRANSFER' } });
-    fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: '0.00' } });
+    fireEvent.change(screen.getByLabelText(/Product code/), { target: { value: 'TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/Flat fee/), { target: { value: '0.00' } });
     fireEvent.change(screen.getByLabelText(/Fee/i), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Who pays it/i), {
       target: { value: '2026-03-01T00:00' },

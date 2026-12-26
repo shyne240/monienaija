@@ -103,7 +103,7 @@ test('the record drawer shows the class name, and the Agent ID and class code on
   session();
   render(<AgentNetworkScreen />);
   const row = (await screen.findByTestId(`agent-business-name-${agentRow.id}`)).closest('tr')!;
-  fireEvent.click(within(row).getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(within(row).getByRole('button', { name: "Open agent" }));
   const diag = await screen.findByTestId('agent-record-diagnostics');
   expect(diag.hasAttribute('open')).toBe(false);
   expect(within(diag).getByTestId('agent-record-id').textContent).toBe(agentRow.id);

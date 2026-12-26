@@ -289,7 +289,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
       `${rootPath}/${documentRecord().id}/history?page=1&limit=20`,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: "Test a payment" }));
+    fireEvent.click(screen.getByRole('button', { name: "Preview" }));
     const previewFrame = await screen.findByTitle('Preview of utility-bill.pdf');
     expect(previewFrame.getAttribute('sandbox')).toBe('');
     expect(ApiClient.getBlob).toHaveBeenCalledWith(
@@ -514,7 +514,7 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     );
     render(<CustomerProofOfAddressPanel customerId={customerId} />);
     await screen.findByRole('heading', { name: 'Utility bill · revision 1' });
-    const trigger = screen.getByRole('button', { name: "Test a payment" });
+    const trigger = screen.getByRole('button', { name: "Preview" });
     trigger.focus();
     fireEvent.click(trigger);
     expect(trigger).toHaveProperty('disabled', true);
@@ -729,8 +729,8 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Tier 3 readiness factors' })).toBeTruthy();
-    expect(screen.getByText("Drafts")).toBeTruthy();
-    expect(screen.getByText("No")).toBeTruthy();
+    expect(screen.getByText("DRAFT")).toBeTruthy();
+    expect(screen.getByText("Not verified")).toBeTruthy();
     expect(screen.getByText('Not separately recorded')).toBeTruthy();
     expect(screen.getAllByText("None").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('LEVEL_1 · PENDING')).toBeTruthy();
@@ -941,7 +941,7 @@ test('upload draft cannot be silently replaced or discarded', async () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Discard upload draft' }));
   fireEvent.click(
-    within(screen.getByRole('dialog')).getByRole('button', { name: "Undo changes" }),
+    within(screen.getByRole('dialog')).getByRole('button', { name: "Discard draft" }),
   );
   expect((screen.getByLabelText('Issuer (optional)') as HTMLInputElement).value).toBe('');
   expect((screen.getByRole('button', { name: 'Withdraw' }) as HTMLButtonElement).disabled).toBe(

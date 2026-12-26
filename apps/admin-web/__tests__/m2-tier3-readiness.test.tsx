@@ -16,7 +16,7 @@ test('separates recorded account context from policy-dependent review and expose
   );
   const signals = screen.getByRole('region', { name: 'Recorded signals' });
   const workflows = screen.getByRole('region', { name: 'Review and tier workflows' });
-  expect(within(signals).getByText("Yes")).toBeTruthy();
+  expect(within(signals).getByText("Verified primary phone")).toBeTruthy();
   expect(within(signals).getByText('LEVEL_1 · PENDING')).toBeTruthy();
   expect(within(signals).getByText('ELIGIBLE')).toBeTruthy();
   expect(within(workflows).getByText('Not separately recorded')).toBeTruthy();

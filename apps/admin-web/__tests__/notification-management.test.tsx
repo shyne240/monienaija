@@ -656,7 +656,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     const view = render(<NotificationManagementScreen />);
     await waitFor(() => expect(view.getByTestId('notification-global-load-errors')).toBeTruthy());
     const sms = within(view.getByRole('region', { name: "SMS" }));
-    expect(sms.getByText("Not known")).toBeTruthy();
+    expect(sms.getByText("NOT KNOWN")).toBeTruthy();
     expect(sms.queryByText('PIPELINE ACTIVE')).toBeNull();
     const health = view.getByRole('region', { name: 'When we send and outbox health' });
     expect(health.textContent).toMatch(/Pending Shared Outbox:\s*Unavailable/);
@@ -1124,7 +1124,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     fireEvent.click(view.getByTestId('inspect-delivery-deliv-failed-2'));
     const inspector = view.getByTestId('delivery-inspector-panel');
     // SPRINT1-P0-02: the API returns only the sanitized errorCode — never raw provider errors.
-    expect(within(inspector).getByText(/UNCLASSIFIED/)).toBeTruthy();
+    expect(within(inspector).getByText("Unclassified")).toBeTruthy();
     expect(inspector.textContent).toMatch(/3 attempt\(s\)/);
 
     // No manual retry route or policy exists: the control must not issue any POST.
@@ -2018,7 +2018,7 @@ test('catalogue jumps to another event ask before replacing an existing channel 
     target: { value: 'Protected local draft' },
   });
   fireEvent.click(view.getByTestId('notif-tab-events'));
-  fireEvent.click(view.getByRole('button', { name: 'SMS wording for customer.funding.approved' }));
+  fireEvent.click(view.getByRole('button', { name: "SMS wording for Customer funding approved" }));
   expect(within(workspace).getByTestId('template-event-switch-prompt')).toBeTruthy();
   expect((within(workspace).getByTestId('template-event-select') as HTMLSelectElement).value).toBe(
     'transfer.completed',

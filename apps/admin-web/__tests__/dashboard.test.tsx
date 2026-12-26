@@ -271,8 +271,8 @@ describe('Admin Web Portal — Dashboard settings (role → template assignment)
 
     fireEvent.click(getByText('Dashboard settings'));
 
-    expect((await findAllByText('EXECUTIVE_GOVERNANCE')).length).toBeGreaterThan(0);
-    expect(getByText('TREASURY')).toBeTruthy();
+    expect((await findAllByText("Executive & Governance")).length).toBeGreaterThan(0);
+    expect(getByText("Treasury")).toBeTruthy();
 
     const select = getByDisplayValue('RECONCILIATION_VISIBILITY') as HTMLSelectElement;
     fireEvent.change(select, { target: { value: 'EXECUTIVE_GOVERNANCE' } });

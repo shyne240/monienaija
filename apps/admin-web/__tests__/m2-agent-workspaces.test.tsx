@@ -286,11 +286,11 @@ test('late financial position from another Agent never replaces the selected Age
   });
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-old');
-  const views = screen.getAllByRole('button', { name: 'Open Agent' });
+  const views = screen.getAllByRole('button', { name: "Open agent" });
   fireEvent.click(views[0]);
   if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: "All agents" }));
-  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[1]);
   expect((await screen.findAllByText('USD 12,345 minor units')).length).toBeGreaterThan(0);
   await act(async () => {
     old.resolve({
@@ -380,7 +380,7 @@ test('Cash-to-Cash list discards an older search response', async () => {
       : Promise.reject(new Error('synthetic unavailable')),
   );
   render(<CashToCashOperationsScreen />);
-  fireEvent.change(screen.getByLabelText("Business name, phone number or agent code"), { target: { value: 'current' } });
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: 'current' } });
   fireEvent.submit(screen.getByRole('form', { name: 'Cash-to-Cash filters' }));
   const row = (id: string) => ({
     id,
@@ -494,7 +494,7 @@ test('read-only Agent detail keeps permitted reads and hides lifecycle and crede
   );
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-READ');
-  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
   expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
   expect(screen.queryByRole('button', { name: "Make a password" })).toBeNull();
@@ -624,7 +624,7 @@ test('uncertain Agent access action warns before changing the selected Agent or 
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
-  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[0]);
   fireEvent.click(screen.getByRole('button', { name: "Make a password" }));
   await screen.findByText(/We could not confirm it\. Check the agent before you try again\./i);
   // The full-page workspace has no directory row to open while a record is open: leaving it is the
@@ -674,7 +674,7 @@ test('unconfirmed Agent lifecycle receipt locks actions until a matching fresh s
   const report = jest.fn();
   render(<AgentNetworkScreen onAgentGuardChange={report} />);
   await screen.findByText('AG-life');
-  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
   fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
   await screen.findByText(/We could not confirm the last change to this agent\. Refresh and check before you try again\./i);
   expect((screen.getByRole('button', { name: 'Suspend' }) as HTMLButtonElement).disabled).toBe(
@@ -734,7 +734,7 @@ test('Agent lifecycle conflict locks until review; rejected termination confirma
   );
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-conflict');
-  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
   fireEvent.click(screen.getByRole('button', { name: 'Terminate' }));
   expect(ApiClient.post).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
@@ -776,7 +776,7 @@ test('Agent detail drawer closes with Back to directory and restores focus witho
   );
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-DRAWER');
-  const trigger = screen.getByRole('button', { name: 'Open Agent' });
+  const trigger = screen.getByRole('button', { name: "Open agent" });
   trigger.focus();
   fireEvent.click(trigger);
   expect(screen.getByRole('region', { name: "An agent" })).toBeTruthy();

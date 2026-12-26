@@ -59,7 +59,7 @@ beforeEach(() => {
 async function open() {
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
-  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[0]);
   return screen.getByLabelText('Agent transaction and Cash-to-Cash visibility');
 }
 

@@ -441,9 +441,9 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     }
 
     fireEvent.change(view.getByLabelText('Account'), { target: { value: 'ACTIVE' } });
-    expect(view.getByRole('button', { name: 'Clear' })).toBeTruthy();
+    expect(view.getByRole('button', { name: "Clear filters" })).toBeTruthy();
 
-    fireEvent.click(view.getByRole('button', { name: 'Clear' }));
+    fireEvent.click(view.getByRole('button', { name: "Clear filters" }));
     await waitFor(() => {
       expect((view.getByLabelText('Account') as HTMLSelectElement).value).toBe('');
     });

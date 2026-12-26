@@ -69,7 +69,7 @@ test('the record is a full-page workspace; Back returns to the directory with it
     expect((ApiClient.get as jest.Mock).mock.calls.some((c) => String(c[0]).includes('search=AG-two'))).toBe(true),
   );
 
-  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[0]);
   const workspace = await screen.findByRole('region', { name: "An agent" });
   expect(workspace).toBeTruthy();
   // The directory is not rendered while a record is open.
@@ -91,7 +91,7 @@ test('the record offers the six permitted tabs in a tablist', async () => {
   mockAgents();
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
-  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[0]);
   const tabs = await screen.findAllByRole('tab');
   expect(tabs.map((t) => t.textContent)).toEqual([
     "Open",
@@ -108,7 +108,7 @@ test('Activity is restricted without transaction.view: no unified stream is offe
   mockAgents();
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
-  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[0]);
   await screen.findByRole('region', { name: "An agent" });
   fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
   const restricted = await screen.findByTestId('agent-unified-history-restricted');

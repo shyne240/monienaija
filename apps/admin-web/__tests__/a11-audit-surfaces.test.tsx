@@ -139,7 +139,7 @@ describe('audit inspection paging (Group 2.2)', () => {
       expect(screen.getByTestId('a4-audit-results').getAttribute('data-row-count')).toBe('1'),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    fireEvent.click(screen.getByRole('button', { name: "View details" }));
     expect(await screen.findByTestId('a4-audit-detail')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Request number"), { target: { value: 'A11-NOTHING' } });
@@ -161,11 +161,11 @@ describe('audit inspection paging (Group 2.2)', () => {
     });
     render(<AuditInspectionScreen />);
     await screen.findByTestId('a4-audit-results');
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    fireEvent.click(screen.getByRole('button', { name: "View details" }));
     expect(await screen.findByTestId('a4-audit-detail')).toBeTruthy();
 
     fail = true;
-    fireEvent.change(screen.getByLabelText('institution'), { target: { value: 'not-a-uuid' } });
+    fireEvent.change(screen.getByLabelText("Institution"), { target: { value: 'not-a-uuid' } });
     fireEvent.click(screen.getByRole('button', { name: "Search" }));
 
     await waitFor(() => expect(screen.queryByTestId('a4-audit-results')).toBeNull());
@@ -224,7 +224,7 @@ describe('audit events entity id validation (Group 2.3)', () => {
     fireEvent.change(screen.getByLabelText("Record number (optional)"), {
       target: { value: 'A11-CORRECTION-001' },
     });
-    fireEvent.click(screen.getByRole('button', { name: "This has to be a long system number. For any other reference, use Reference." }));
+    fireEvent.click(screen.getByRole('button', { name: "Search" }));
     const alert = await screen.findByTestId('audit-events-error');
     expect(alert.textContent).toContain("This has to be a long system number. For any other reference, use Reference.");
     expect(alert.textContent).toContain("Request number");

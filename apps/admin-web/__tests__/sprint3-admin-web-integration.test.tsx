@@ -423,7 +423,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     const view = render(<AgentNetworkScreen />);
     expect(await view.findByText('AG-RECV-001')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(view.getByRole('button', { name: "Open agent" }));
     await view.findByText('wallet-recv-1');
 
     fireEvent.click(view.getByRole('button', { name: 'Load receiving number' }));
@@ -728,7 +728,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     const view = render(<AgentNetworkScreen />);
     expect(await view.findByText('AG-UH-01')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(view.getByRole('button', { name: "Open agent" }));
     await view.findByText('wallet-uh-1');
 
     // With transaction.view held, both the transaction section and unified history are offered.
@@ -941,7 +941,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     // Masked beneficiary phone + backend ownerType surface (no raw phone, no undefined fields).
     expect(view.getAllByText('803***6543 \u00b7 CUSTOMER').length).toBeGreaterThanOrEqual(1);
     // Commission maps commissionMinor/treatment into the rendered minor-unit amount + status.
-    expect(view.getByText(/Commission: NGN 25\.00 \(POSTED\)/)).toBeTruthy();
+    expect(view.getByText("Commission: NGN 25.00 ( Posted )")).toBeTruthy();
     // payable-without-treatment maps to an honest PAYABLE status, never 'undefined'.
     expect(view.getByText(/Commission: NGN 1\.00 \(PAYABLE\)/)).toBeTruthy();
     // WORKFORCE counterparty renders its owner type with no identifier.
@@ -988,7 +988,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     });
     const view = render(<AgentNetworkScreen />);
     expect(await view.findByText('AG-UH-RESTRICTED')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(view.getByRole('button', { name: "Open agent" }));
     const restricted = await view.findByTestId('agent-unified-history-restricted');
     expect(restricted.textContent).toContain("Your role cannot see this agent’s transactions.");
     expect(restricted.textContent).toContain("Your role cannot see this agent’s transactions.");

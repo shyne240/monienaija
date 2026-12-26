@@ -290,7 +290,7 @@ test('write-only principals must acknowledge independent review after an uncerta
   fireEvent.change(screen.getByLabelText("Set of limits"), {
     target: { value: 'STANDARD' },
   });
-  fireEvent.click(screen.getByRole('button', { name: "Give a role" }));
+  fireEvent.click(screen.getByRole('button', { name: "Assign" }));
   await screen.findByText(/Assignment outcome not confirmed/);
   expect(report).toHaveBeenLastCalledWith(true, false);
   expect((screen.getByRole('button', { name: "Give a role" }) as HTMLButtonElement).disabled).toBe(true);

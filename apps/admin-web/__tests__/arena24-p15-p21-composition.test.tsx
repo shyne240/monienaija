@@ -155,7 +155,7 @@ test('P20 commission and P21 reward detail pages render two columns with No esti
   const { unmount } = render(<CommercialRulesScreen initialTab="commissions" />);
 
   expect(await screen.findByText("Transfer")).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
 
   const commDetail = await screen.findByRole('region', { name: "Commission" });
   expect(within(commDetail).getByRole('heading', { level: 1, name: "Commission" })).toBeTruthy();
@@ -221,7 +221,7 @@ test('P18 reward editor page omits tabs, proposal panel and apply panel, places 
   render(<CommercialRulesScreen initialTab="rewards" />);
 
   expect(await screen.findByText("Bill pay")).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
   fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
 
   const page = await screen.findByRole('region', { name: "Reward" });
@@ -281,7 +281,7 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
     String(u).startsWith('/internal/products'),
   ).length;
 
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
   fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
 
   const page = await screen.findByRole('region', { name: "Change a product" });
@@ -477,7 +477,7 @@ test('P19 Back to products reports honestly when change-history re-verification 
 
   render(<CommercialRulesScreen initialTab="products" />);
   expect(await screen.findByText('Transfer')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
   fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
   const page = await screen.findByRole('region', { name: "Change a product" });
   fireEvent.change(within(page).getByLabelText(/What is it for\?/i), {
@@ -550,7 +550,7 @@ test('P17 commission editor page keeps maker receipt open and shows persisted pe
     String(u).startsWith('/internal/commission-rules'),
   ).length;
 
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
   fireEvent.click(await screen.findByRole('button', { name: /Change this/i }));
   const page = await screen.findByRole('region', { name: "Commission" });
   fireEvent.change(within(page).getByLabelText(/Priority/i), { target: { value: '11' } });

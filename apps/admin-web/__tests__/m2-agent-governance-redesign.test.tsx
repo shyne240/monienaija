@@ -52,7 +52,7 @@ test('injected status-only workflow makes lack of unlock action explicit', async
   expect(screen.getByText(/Check the PIN first\./i)).toBeTruthy();
   expect(screen.getByText(/You cannot unlock the PIN from here\./i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: "Check the PIN" }));
-  expect(await screen.findByText('LOCKED')).toBeTruthy();
+  expect(await screen.findByText("Locked")).toBeTruthy();
   expect(screen.queryByRole('button', { name: "Unlock the PIN" })).toBeNull();
 });
 
@@ -93,7 +93,7 @@ test('G15 unlock success with a failed refresh is not reported as a failed unloc
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: "Check the PIN" }));
-  expect(await screen.findByText('LOCKED')).toBeTruthy();
+  expect(await screen.findByText("Locked")).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Why you are unlocking it"), {
     target: { value: 'Verified identity on SUP-1' },
   });

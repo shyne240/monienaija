@@ -202,7 +202,7 @@ describe('Admin Web shared-screen improvements', () => {
     expect(await view.findByText('Staff')).toBeTruthy();
     expect(view.getByText('7')).toBeTruthy();
     expect(view.getByText('2')).toBeTruthy();
-    expect(view.getByText('OPERATIONS')).toBeTruthy();
+    expect(view.getByText("Operations")).toBeTruthy();
     expect(view.container.querySelector('pre')).toBeNull();
 
     fireEvent.change(view.getByPlaceholderText("Support person"), {

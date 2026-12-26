@@ -474,7 +474,7 @@ const AgentClassesWorkspace: React.FC<{
   };
 
   const loadClassLimitAssignments = async (agentClassId: string, page = 1) => {
-    if (!canViewLimits || classLimitsLoading) return;
+    if (!canViewLimits) return;
     const request = ++limitGeneration.current;
     setClassLimitsLoading(true);
     setClassLimitsLoaded(false);
@@ -527,6 +527,14 @@ const AgentClassesWorkspace: React.FC<{
       if (request === limitGeneration.current) setClassLimitsLoading(false);
     }
   };
+
+  // Opening a class shows the limits it already has.
+  const loadLimitsRef = useRef(loadClassLimitAssignments);
+  loadLimitsRef.current = loadClassLimitAssignments;
+  const openClassId = selected?.id;
+  useEffect(() => {
+    if (openClassId) void loadLimitsRef.current(openClassId);
+  }, [openClassId]);
 
   const matchesLimitReceipt = (
     row: any,
@@ -583,8 +591,8 @@ const AgentClassesWorkspace: React.FC<{
       setClassLimitProfileCode('');
       setClassLimitsMsg(
         canViewLimits
-          ? `${plainWords(code)} now applies to class ${selected.reference}.`
-          : `${plainWords(code)} now applies to class ${selected.reference}. Your role cannot see limits already given.`,
+          ? `${plainWords(code)} now applies to ${selected.name}.`
+          : `${plainWords(code)} now applies to ${selected.name}. Your role cannot see limits already given.`,
       );
       if (canViewLimits) {
         await loadClassLimitAssignments(selected.id);
@@ -647,7 +655,7 @@ const AgentClassesWorkspace: React.FC<{
       )
         throw new Error('We could not confirm it. Refresh and check.');
       setClassLimitsMsg(
-        `${plainWords(assignment.limitProfileCode)}: ${assignment.isActive ? 'deactivated' : 'activated'}.`,
+        `${plainWords(assignment.limitProfileCode)}: ${assignment.isActive ? 'switched off' : 'switched on'}.`,
       );
       if (canViewLimits) {
         await loadClassLimitAssignments(selected.id, classLimitsPage?.page ?? 1);
@@ -1290,6 +1298,20 @@ const AgentClassesWorkspace: React.FC<{
                 </div>
               )}
 
+              {canViewLimits && classLimitsLoading && (
+                <p role="status" style={styles.versionNote}>
+                  Loading limits…
+                </p>
+              )}
+              {canViewLimits && !classLimitsLoaded && !classLimitsLoading && !classLimitsBusy && (
+                <button
+                  type="button"
+                  style={styles.smallButton}
+                  onClick={() => void loadClassLimitAssignments(selected.id)}
+                >
+                  Load the limits again
+                </button>
+              )}
               {canViewLimits && classLimitsLoaded && (
                 <div style={{ marginTop: 8 }}>
                   {classLimits.length === 0 ? (

@@ -79,7 +79,7 @@ test('commercial tabs reject out-of-order responses', async () => {
     commissions.resolve([{ id: 'c1', productCode: 'COMMISSION' }]);
     await commissions.promise;
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
   expect(screen.getAllByText('COMMISSION').length).toBeGreaterThan(0);
   await act(async () => {
     fees.resolve([{ id: 'f1', productCode: 'OLD FEE' }]);

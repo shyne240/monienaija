@@ -1002,11 +1002,11 @@ test('personal draft requires explicit confirmation before tab change or return 
   );
   fireEvent.click(view.getByRole('tab', { name: "Details and contact" }));
   fireEvent.click(await view.findByRole('button', { name: 'Edit profile' }));
-  fireEvent.change(view.getByLabelText(/Name of the role/), { target: { value: 'Unfinished name' } });
+  fireEvent.change(view.getByLabelText(/Display name/), { target: { value: 'Unfinished name' } });
   fireEvent.click(view.getByRole('tab', { name: 'Overview' }));
   expect(view.getByRole('dialog', { name: 'Leave personal information?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
-  expect((view.getByLabelText(/Name of the role/) as HTMLInputElement).value).toBe('Unfinished name');
+  expect((view.getByLabelText(/Display name/) as HTMLInputElement).value).toBe('Unfinished name');
   fireEvent.click(view.getByRole('button', { name: /← All customers/i }));
   expect(onBack).not.toHaveBeenCalled();
   fireEvent.click(view.getByRole('button', { name: 'Discard and leave' }));
@@ -1657,7 +1657,7 @@ describe('Operating decision — recorded decision vs admission gate', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     const card = await view.findByTestId('c360-operating-decision');
-    await waitFor(() => expect(within(card).getByText("ALLOWED")).toBeTruthy());
+    await waitFor(() => expect(within(card).getByText("Allowed")).toBeTruthy());
     expect(within(card).getByTestId('c360-operating-decision-source').textContent).toMatch(
       /Decided by staff\. Each transaction is still checked when it is made\./i,
     );

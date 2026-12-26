@@ -25,7 +25,7 @@ describe('RewardTerms', () => {
     expect(screen.getByText('0.5%')).toBeTruthy();
     expect(screen.getByText('Maximum per reward')).toBeTruthy();
     expect(screen.getByText('₦200.00')).toBeTruthy();
-    expect(screen.getByText("A customer")).toBeTruthy();
+    expect(screen.getByText("Customer")).toBeTruthy();
     expect(screen.getByText('Cashback')).toBeTruthy();
   });
 

@@ -119,7 +119,7 @@ test('an unresolved class shows "Class details unavailable" and keeps the techni
   // The raw id is present only inside the diagnostics disclosure, not as the class name.
   const diag = within(row).getByTestId(`agent-class-id-${agentRow.id}`);
   expect(diag.closest('details')).not.toBeNull();
-  expect(within(row).getByRole('button', { name: 'Open Agent' })).toBeTruthy();
+  expect(within(row).getByRole('button', { name: "Open agent" })).toBeTruthy();
 });
 
 test('the directory reads the class catalogue on mount for agent.view, not only when a drawer opens', async () => {

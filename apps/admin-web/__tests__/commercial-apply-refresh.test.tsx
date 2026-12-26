@@ -226,7 +226,7 @@ it('a reward approval lands on the approved-not-applied view so its execute cont
     />,
   );
 
-  fireEvent.click(await screen.findByRole('button', { name: "Put" }));
+  fireEvent.click(await screen.findByRole('button', { name: "Approve" }));
 
   await screen.findByText(/Approved — not applied\. Choose Execute approved change/i);
   // The re-read must have been requested against the approved view, not the stale pending one.

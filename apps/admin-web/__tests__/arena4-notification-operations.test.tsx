@@ -173,7 +173,7 @@ test('applies server-side filters including bounded search', async () => {
 test('delivery detail exposes retry history but no retry control', async () => {
   render(<NotificationOperationsScreen />);
   await screen.findByText("Payment received");
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
 
   expect(await screen.findByText("Did our SMS, emails and app messages arrive?")).toBeTruthy();
   expect(screen.getAllByText('PROVIDER_REJECTED_RETRYABLE').length).toBeGreaterThan(0);
@@ -373,7 +373,7 @@ test('N10 detail for a different delivery is not displayed', async () => {
   });
   render(<NotificationOperationsScreen />);
   await screen.findByText("Payment received");
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: "View details" }));
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toContain('did not match the selected record');
   expect(screen.queryByText("Did our SMS, emails and app messages arrive?")).toBeNull();

@@ -84,7 +84,7 @@ test('closing with unsaved edits asks before discarding them', async () => {
   fireEvent.click(await screen.findByText('View details'));
   fireEvent.click(screen.getByRole('button', { name: "Change this set of limits" }));
   fireEvent.change(screen.getByLabelText("Name of the limits"), { target: { value: 'Renamed' } });
-  const closes = screen.getAllByRole('button', { name: "Back to classes" });
+  const closes = screen.getAllByRole('button', { name: "Close" });
   fireEvent.click(closes[closes.length - 1]);
   expect(screen.getByText('You have unsaved changes. Discard them?')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
@@ -135,7 +135,7 @@ test('a saved edit shows its version and reopens the saved profile from the serv
   fireEvent.click(await screen.findByText('View details'));
   fireEvent.click(screen.getByRole('button', { name: "Change this set of limits" }));
   fireEvent.change(screen.getByLabelText("Name of the limits"), { target: { value: 'Renamed' } });
-  fireEvent.click(screen.getByRole('button', { name: "Save" }));
+  fireEvent.click(screen.getByRole('button', { name: "Save profile" }));
 
   const banner = await screen.findByRole('status', { name: "Limits saved" });
   expect(banner.textContent).toContain('Saved limit profile CUSTOMER_STD (version 4)');

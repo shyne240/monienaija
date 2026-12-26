@@ -99,7 +99,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
         email: 'admin@monienaija.local',
         password: 'MonieNaijaAdmin123!',
       });
-      expect(getByText(/^Welcome back, /)).toBeTruthy();
+      expect(getByText("Welcome back")).toBeTruthy();
     });
   });
 
@@ -184,7 +184,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
 
     const { getByText, queryByText, getAllByText } = render(<App />);
 
-    expect(getByText(/^Welcome back, /)).toBeTruthy();
+    expect(getByText("Welcome back")).toBeTruthy();
     expect(getAllByText('Super Admin').length).toBeGreaterThan(0);
 
     // Admin links must be present for SUPER_ADMIN
@@ -221,7 +221,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
 
     const { getByText, queryByText, getAllByText } = render(<App />);
 
-    expect(getByText(/^Welcome back, /)).toBeTruthy();
+    expect(getByText("Welcome back")).toBeTruthy();
     expect(getAllByText('Finance Controller').length).toBeGreaterThan(0);
 
     // Controller links must be present via catalogue functions
@@ -252,7 +252,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
 
     const { getByText, queryByText, getAllByText } = render(<App />);
 
-    expect(getByText(/^Welcome back, /)).toBeTruthy();
+    expect(getByText("Welcome back")).toBeTruthy();
     expect(getAllByText('Finance Auditor').length).toBeGreaterThan(0);
 
     // Admin & Controller controls must NOT be present for auditor (read-only)
@@ -300,7 +300,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     });
 
     // Submit
-    fireEvent.click(getByText("Approve “"));
+    fireEvent.click(getByText("Approve"));
     fireEvent.click(getByText('Yes, go ahead'));
 
     await waitFor(() => {

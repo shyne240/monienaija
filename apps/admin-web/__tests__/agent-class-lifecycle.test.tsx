@@ -188,7 +188,7 @@ test('drawer shows live readiness, previews withdrawn services, and submits the 
   // name only once it is verified; the raw id sits in diagnostics, never in the class column.
   expect(await screen.findByTestId(`agent-class-name-${AGENT_ID}`)).toBeTruthy();
   expect(screen.queryByTestId(`agent-class-id-${AGENT_ID}`)).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
 
   // Readiness is the live gate, service by service.
   const readinessPanel = await screen.findByTestId('agent-class-readiness');
@@ -247,7 +247,7 @@ test('an unreadable readiness projection says so instead of implying full permis
 
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-200');
-  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
 
   const alert = await screen.findByTestId('agent-class-readiness-error');
   expect(alert.textContent).toContain('Capability gate unavailable');
@@ -276,7 +276,7 @@ test('a blocked target class disables the switch and names every blocking reason
 
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-300');
-  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
   fireEvent.change(await screen.findByLabelText("Class"), {
     target: { value: NO_FUNDING_CLASS },
   });
@@ -323,13 +323,13 @@ test('a late class projection for the previous Agent never lands in the new draw
 
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-400');
-  const views = screen.getAllByRole('button', { name: 'Open Agent' });
+  const views = screen.getAllByRole('button', { name: "Open agent" });
   fireEvent.click(views[0]);
   if (screen.queryByRole('button', { name: "All agents" }))
     fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   if (screen.queryByRole('button', { name: "All agents" }))
     fireEvent.click(screen.getByRole('button', { name: "All agents" }));
-  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
+  fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[1]);
 
   const panel = await screen.findByTestId('agent-class-readiness');
   expect(within(panel).getByTestId('agent-class-allowed-CASH_IN')).toBeTruthy();
@@ -357,7 +357,7 @@ test('without agent.manage_classes the console never offers the switch form', as
 
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-500');
-  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
   // Reads stay available (SUPPORT/agent.view may investigate)…
   expect(await screen.findByTestId('agent-class-readiness')).toBeTruthy();
   // …but no write surface is rendered.

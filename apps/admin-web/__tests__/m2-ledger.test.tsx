@@ -455,7 +455,7 @@ test('account search and drawer use returned values without inventing a balance'
     },
   ]);
   render(<LedgerOperationsScreen />);
-  const trigger = await screen.findByRole('button', { name: 'View account CASH' });
+  const trigger = await screen.findByRole('button', { name: "View account Cash" });
   trigger.focus();
   fireEvent.click(trigger);
   const dialog = screen.getByRole('dialog', { name: "Account details" });

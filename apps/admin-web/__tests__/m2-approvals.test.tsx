@@ -31,7 +31,7 @@ test('a denied checker decision returned with HTTP success is not called approve
   fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
-  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
   expect(await screen.findByText(/Decision not confirmed: SELF_APPROVAL_FORBIDDEN/)).toBeTruthy();
   expect(screen.queryByText(/Approved, but we could not confirm that it is in use:/i)).toBeNull();
@@ -59,7 +59,7 @@ test('late approval result is not presented to a different checker', async () =>
   fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
-  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
   act(() => principal('two'));
   await act(async () => {
@@ -118,7 +118,7 @@ test('review is single flight and focuses the matching receipt after success', a
   fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
-  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   expect(document.activeElement).toBe(screen.getByRole('dialog'));
@@ -141,7 +141,7 @@ test('a session change closes a pending review before submission', () => {
   fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
-  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve" }));
   act(() => principal('two'));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -162,12 +162,12 @@ test('read-only checker can inspect the workspace but cannot submit a decision, 
     target: { value: 'synthetic-id' },
   });
   expect(
-    (screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Approve" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(
     (screen.getByRole('button', { name: 'Refuse' }) as HTMLButtonElement).disabled,
   ).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve" }));
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -177,13 +177,13 @@ test('unconfirmed generic decisions lock that approval until an explicit externa
   fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: 'synthetic-id' },
   });
-  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
   expect(
     await screen.findByText(/We could not confirm your decision\. Check it again/i),
   ).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Approve" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(
     (screen.getByRole('button', { name: 'Refuse' }) as HTMLButtonElement).disabled,
@@ -470,8 +470,8 @@ test('stale, rejected, approved-not-applied and applied requests each say what h
   fireEvent.click(await screen.findByRole('button', { name: /All visible/ }));
   const inbox = within(screen.getByTestId('approval-evaluation-inbox'));
   expect(inbox.getByText("Expired")).toBeTruthy();
-  expect(inbox.getByText("Refused")).toBeTruthy();
-  expect(inbox.getByText('Approved, not in use yet')).toBeTruthy();
+  expect(inbox.getByText("Rejected")).toBeTruthy();
+  expect(inbox.getByText("Approved — not yet applied")).toBeTruthy();
   expect(inbox.getByText('Approved — applied')).toBeTruthy();
   expect(inbox.getByText(/already in effect/)).toBeTruthy();
   expect(inbox.getByText(/, but not in use yet\. Someone has to put it into use\./i)).toBeTruthy();
@@ -506,7 +506,7 @@ test("re-checking an unconfirmed decision releases the lock only when the server
   fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: INBOX_ID },
   });
-  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
   await screen.findByText(/We could not confirm your decision\. Check it again/i);
   fireEvent.click(screen.getByRole('button', { name: 'Re-check approval state' }));
@@ -543,12 +543,12 @@ test("an approval outside this session's visibility is reported as unconfirmed, 
   fireEvent.change(screen.getByLabelText("Request number"), {
     target: { value: INBOX_ID },
   });
-  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
+  fireEvent.click(screen.getByRole('button', { name: "Approve" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
   await screen.findByText(/We could not confirm your decision\. Check it again/i);
   fireEvent.click(screen.getByRole('button', { name: 'Re-check approval state' }));
   expect(await screen.findByText(/You cannot see this request\. We could not confirm your decision\./i)).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Approve" }) as HTMLButtonElement).disabled,
   ).toBe(true);
 });

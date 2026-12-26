@@ -353,7 +353,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     });
 
     const view = render(<AgentNetworkScreen />);
-    fireEvent.click(await view.findByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(await view.findByRole('button', { name: "Open agent" }));
     fireEvent.click(await view.findByRole('button', { name: 'Load outlets & terminals' }));
     expect(await view.findByText(/12 Tafawa Balewa Way/)).toBeTruthy();
 

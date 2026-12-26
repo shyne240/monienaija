@@ -47,7 +47,7 @@ test('K05 a failed comments read is not an empty comment history and retry recov
   expect(await screen.findByText(/The notes could not be loaded/i)).toBeTruthy();
   expect(screen.queryByText(/No investigation comments recorded yet/i)).toBeNull();
   // The other sections still show their own truthful empty states.
-  expect(await screen.findByText(/No documents yet/i)).toBeTruthy();
+  expect(await screen.findByText("No documents yet.")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: "Try again" }));
   expect(await screen.findByText(/No investigation comments recorded yet/i)).toBeTruthy();
 });

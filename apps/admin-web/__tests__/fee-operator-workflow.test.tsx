@@ -197,7 +197,7 @@ test('a 2xx declined decision on the referenced fee cannot become approved or ap
   });
   render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
   await screen.findByText('Wallet Transfer');
-  fireEvent.click(await screen.findByRole('button', { name: "Approve “" }));
+  fireEvent.click(await screen.findByRole('button', { name: "Approve" }));
   expect((await screen.findByRole('alert')).textContent).toContain('Decision not confirmed');
   expect(screen.queryByText(/Approved — not applied/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Apply approved fee' })).toBeNull();

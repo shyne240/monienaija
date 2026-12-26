@@ -101,7 +101,7 @@ test('approving moves the proposal out of "Awaiting decision" with no manual ref
     expect(screen.getByRole('button', { name: /Awaiting decision \(1\)/i })).toBeTruthy();
   });
 
-  const approve = await screen.findByRole('button', { name: "Approve “" });
+  const approve = await screen.findByRole('button', { name: "Approve" });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
 
@@ -126,7 +126,7 @@ test('the approved proposal stays available for Apply, and only application file
   mockService();
   render(<ApprovalsScreen />);
 
-  const approve = await screen.findByRole('button', { name: "Approve “" });
+  const approve = await screen.findByRole('button', { name: "Approve" });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
   await screen.findByText(/Approved — not applied/i);
@@ -157,7 +157,7 @@ test('a refused approval leaves the proposal and the counts unchanged', async ()
   });
   render(<ApprovalsScreen />);
 
-  const approve = await screen.findByRole('button', { name: "Approve “" });
+  const approve = await screen.findByRole('button', { name: "Approve" });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
 

@@ -139,7 +139,7 @@ describe('C08 Customer institution relationships', () => {
     render(<CustomerInstitutionPanel customerId={customerId} />);
     expect(await screen.findByText('Institution name not loaded')).toBeTruthy();
     expect(screen.getByText('irewole-mfb')).toBeTruthy();
-    expect(screen.getByText("In use")).toBeTruthy();
+    expect(screen.getByText("Active")).toBeTruthy();
     expect(screen.getByText('Eligible')).toBeTruthy();
     // No navigation handler → no dead Manage enrolment button.
     expect(screen.queryByRole('button', { name: "you" })).toBeNull();

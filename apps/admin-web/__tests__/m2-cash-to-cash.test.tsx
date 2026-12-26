@@ -125,7 +125,7 @@ test('receipt focus returns to its trigger after closing', async () => {
   expect(document.activeElement).toBe(
     screen.getByRole('heading', { name: "This transfer" }),
   );
-  fireEvent.click(screen.getByRole('button', { name: "Back to classes" }));
+  fireEvent.click(screen.getByRole('button', { name: "Close" }));
   expect(document.activeElement).toBe(trigger);
 });
 test('response that does not match applied filters is unavailable rather than a misleading result', async () => {
@@ -173,7 +173,7 @@ test('journal inspection is invalidated if a refresh changes its journal referen
   render(<CashToCashOperationsScreen />);
   fireEvent.click(await screen.findByRole('button', { name: "See details" }));
   fireEvent.click(screen.getByRole('button', { name: "See it" }));
-  expect(await screen.findByText("Match")).toBeTruthy();
+  expect(await screen.findByText("BALANCED")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await waitFor(() => expect(listReads).toBe(2));
   await act(async () => {

@@ -295,7 +295,7 @@ test('read-only KYC principals retain reads but cannot submit decisions', () => 
     })),
   );
   render(<ComplianceScreen mode="kyc" />);
-  expect(screen.getByRole('button', { name: "Choose a customer above." })).toBeTruthy();
+  expect(screen.getByRole('button', { name: "Search" })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Save decision' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

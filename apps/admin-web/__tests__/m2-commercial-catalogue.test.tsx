@@ -315,7 +315,7 @@ test('fee record details open the read-only rule page and Back returns to the re
     ]),
   );
   render(<CommercialRulesScreen initialTab="fees" />);
-  const trigger = await screen.findByRole('button', { name: 'Open' });
+  const trigger = await screen.findByRole('button', { name: "View details" });
   fireEvent.click(trigger);
   // Approved P15 composition: rule page, not a drawer. Registry is the entry point; Back returns to it.
   const ruleSection = screen.getByRole('region', { name: "Details" });
@@ -345,7 +345,7 @@ test('fee rule page keeps the active flag separate from the effective window', a
     ]),
   );
   render(<CommercialRulesScreen initialTab="fees" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
+  fireEvent.click(await screen.findByRole('button', { name: "View details" }));
   const ruleSection = screen.getByRole('region', { name: "Details" });
   const activeRow = within(ruleSection).getByText("Starts").parentElement as HTMLElement;
   expect(activeRow.textContent).toContain('Not active');
