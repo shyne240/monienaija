@@ -248,12 +248,14 @@ export class A2WorkforceAdministrationController {
     const names = await this.approvals.requesterNames(
       result.items.map((item) => item.requesterPrincipalId),
     );
+    const changing = await this.approvals.rulesBeingChanged(result.items);
     return {
       ...result,
       items: await Promise.all(
         result.items.map(async (item) => ({
           ...(await this.withAuthority(item)),
           requesterName: names.get(item.requesterPrincipalId) ?? null,
+          changing: changing.get(`${item.actionType}:${item.resourceId ?? ''}`) ?? null,
         })),
       ),
     };

@@ -44,6 +44,38 @@ const MAX_APPROVAL_TTL_SECONDS = 86_400;
 const MIN_EMERGENCY_TTL_SECONDS = 60;
 const MAX_EMERGENCY_TTL_SECONDS = 900;
 
+const PRICE_COLUMNS = (part: string) =>
+  `r.id::text AS id, r.product_code AS "productCode", r.flat_${part}_minor::text AS "flat${part[0]!.toUpperCase()}${part.slice(1)}Minor",
+   r.percentage_bps AS "percentageBps", r.agent_class_id::text AS "agentClassId"`;
+/** Reads that name the rule behind a change request. Terms only: no customer record is read. */
+const RULES_BEING_CHANGED: ReadonlyArray<[string, string]> = [
+  [
+    'LIMIT_RULE_UPDATE',
+    `SELECT id::text AS id, limit_profile_code AS "limitProfileCode", product, dimension,
+            limit_value_minor::text AS "limitValueMinor", limit_value_count AS "limitValueCount"
+       FROM limit_rules WHERE id::text = ANY($1)`,
+  ],
+  [
+    'FEE_RULE_MODIFY',
+    `SELECT ${PRICE_COLUMNS('fee')}, r.customer_class_code AS "customerClassCode",
+            r.amount_bands AS "amountBands", ac.name AS "agentClassName"
+       FROM fee_rules r LEFT JOIN agent_classes ac ON ac.id = r.agent_class_id
+      WHERE r.id::text = ANY($1)`,
+  ],
+  [
+    'COMMISSION_RULE_MODIFY',
+    `SELECT ${PRICE_COLUMNS('commission')}, r.recipient_type AS "recipientType", ac.name AS "agentClassName"
+       FROM commission_rules r LEFT JOIN agent_classes ac ON ac.id = r.agent_class_id
+      WHERE r.id::text = ANY($1)`,
+  ],
+  [
+    'REWARD_RULE_MODIFY',
+    `SELECT ${PRICE_COLUMNS('reward')}, ac.name AS "agentClassName"
+       FROM reward_rules r LEFT JOIN agent_classes ac ON ac.id = r.agent_class_id
+      WHERE r.id::text = ANY($1)`,
+  ],
+];
+
 @Injectable()
 export class PrivilegedActionApprovalService {
   constructor(
@@ -116,6 +148,25 @@ export class PrivilegedActionApprovalService {
   /** Names of the staff who asked, so the approver sees a person instead of a login key. */
   requesterNames(ids: string[]): Promise<Map<string, string>> {
     return namePeople((sql, parameters) => this.approvalRepository.query(sql, parameters), ids);
+  }
+
+  /**
+   * What a change request is changing. The request itself holds only the new values, so without this
+   * an approver would read "Change limit: ₦250,000" and not know which service or whose limit.
+   */
+  async rulesBeingChanged(
+    items: ReadonlyArray<{ actionType: string; resourceId: string | null }>,
+  ): Promise<Map<string, Record<string, unknown>>> {
+    const found = new Map<string, Record<string, unknown>>();
+    for (const [action, sql] of RULES_BEING_CHANGED) {
+      const ids = items
+        .filter((item) => item.actionType === action && item.resourceId)
+        .map((item) => item.resourceId as string);
+      if (ids.length === 0) continue;
+      const rows = await this.approvalRepository.query<Array<Record<string, unknown>>>(sql, [ids]);
+      for (const { id, ...row } of rows) found.set(`${action}:${String(id)}`, row);
+    }
+    return found;
   }
 
   async listApprovals(query: ListPrivilegedApprovalsQuery): Promise<ListPrivilegedApprovalsResult> {
