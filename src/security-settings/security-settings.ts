@@ -15,6 +15,8 @@ export interface SecuritySettings {
   /** When on, a new customer can send at most `firstDayCapMinor` in the first 24 hours. */
   firstDayCapEnabled: boolean;
   firstDayCapMinor: string;
+  /** How staff get the code that finishes their sign-in. */
+  staffCodeBy: 'EMAIL' | 'SMS' | 'BOTH';
   version: number;
 }
 
@@ -25,6 +27,7 @@ const WITHOUT_TABLE: SecuritySettings = {
   staffIdleMinutes: null,
   firstDayCapEnabled: false,
   firstDayCapMinor: '2000000',
+  staffCodeBy: 'EMAIL',
   version: 0,
 };
 
@@ -37,6 +40,7 @@ interface Row {
   staff_idle_minutes: number;
   first_day_cap_enabled: boolean;
   first_day_cap_minor: string;
+  staff_code_by: 'EMAIL' | 'SMS' | 'BOTH';
   version: number;
 }
 
@@ -54,7 +58,7 @@ export async function readSecuritySettings(
   try {
     const rows = (await (source as { query: (sql: string) => Promise<Row[]> }).query(
       `SELECT app_idle_minutes, app_session_hours, staff_idle_minutes, first_day_cap_enabled,
-              first_day_cap_minor::text AS first_day_cap_minor, version
+              first_day_cap_minor::text AS first_day_cap_minor, staff_code_by, version
          FROM security_settings WHERE id = 1`,
     )) as Row[] | undefined;
     const row = Array.isArray(rows) ? rows[0] : undefined;
@@ -65,6 +69,7 @@ export async function readSecuritySettings(
         staffIdleMinutes: row.staff_idle_minutes,
         firstDayCapEnabled: row.first_day_cap_enabled,
         firstDayCapMinor: row.first_day_cap_minor,
+        staffCodeBy: row.staff_code_by,
         version: row.version,
       };
   } catch (error) {

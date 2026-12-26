@@ -1,5 +1,16 @@
-import { Body, Controller, Header, Inject, Post, Req, UnauthorizedException } from '@nestjs/common';
-import { IsString, MaxLength } from 'class-validator';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Header,
+  Inject,
+  Patch,
+  Post,
+  Req,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import type { FastifyRequest } from 'fastify';
 
 import { AuthorizationService } from '../authorization/authorization.service';
@@ -16,6 +27,42 @@ export class AddStaffLoginDto {
   @IsString()
   @MaxLength(255)
   email!: string;
+}
+
+export class ChangeOwnLoginDto {
+  @IsString()
+  @MaxLength(200)
+  password!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  email?: string;
+
+  @ValidateIf((body: ChangeOwnLoginDto) => body.phone !== null && body.phone !== undefined)
+  @IsString()
+  @MaxLength(20)
+  phone?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  newPassword?: string;
+}
+export class ChangeStaffLoginDto {
+  @IsString()
+  @MaxLength(255)
+  principalId!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  email?: string;
+
+  @ValidateIf((body: ChangeStaffLoginDto) => body.phone !== null && body.phone !== undefined)
+  @IsString()
+  @MaxLength(20)
+  phone?: string | null;
 }
 
 /**
@@ -66,9 +113,60 @@ export class LocalAdminAuthenticationController {
     return this.localAdminAuthentication.addStaffLogin(body, actor);
   }
 
+  /** The signed-in person's own email and phone, and how their sign-in code is sent. */
+  @Get('staff-logins/me')
+  @Header('Cache-Control', 'no-store')
+  async ownLogin(@Req() request: RequestWithContext) {
+    return { login: await this.localAdminAuthentication.ownLogin(this.staff(request)) };
+  }
+
+  @Patch('staff-logins/me')
+  @Header('Cache-Control', 'no-store')
+  async changeOwnLogin(@Body() body: ChangeOwnLoginDto, @Req() request: RequestWithContext) {
+    const actor = this.staff(request);
+    await this.limit(request, actor, 'STAFF_LOGIN_CHANGE');
+    return this.localAdminAuthentication.changeOwnLogin(actor, body);
+  }
+
+  /** Only for whoever may give out the highest roles: a new address is where sign-in codes go. */
+  @Patch('staff-logins')
+  @Header('Cache-Control', 'no-store')
+  async changeStaffLogin(@Body() body: ChangeStaffLoginDto, @Req() request: RequestWithContext) {
+    const actor = await this.auth.requireFunction(
+      request.authorizationPrincipal,
+      'workforce.role.assign',
+      'LOCAL_ADMIN_CREDENTIAL',
+      ['OPERATOR', 'PRIVILEGED'],
+    );
+    await this.limit(request, actor, 'STAFF_LOGIN_CHANGE');
+    return this.localAdminAuthentication.changeStaffLogin(body.principalId, body, actor);
+  }
+
+  private staff(request: RequestWithContext): string {
+    const principal = request.authorizationPrincipal;
+    if (!principal || principal.type === 'CUSTOMER')
+      throw new ForbiddenException('Staff sign-in required');
+    return principal.principalId;
+  }
+
+  private limit(request: RequestWithContext, actor: string, action: string) {
+    return this.rateLimit.consume(
+      this.localAdminAuthentication.rateLimitRule('finance-role-administration'),
+      [actor, request.authorizationPrincipal?.sessionId ?? 'none', action],
+      request.requestContext?.correlationId ?? 'unknown',
+    );
+  }
+
   @Post('local-admin-sessions')
   async login(
-    @Body() body: { email?: string; password?: string; newPassword?: string },
+    @Body()
+    body: {
+      email?: string;
+      password?: string;
+      newPassword?: string;
+      codeId?: string;
+      code?: string;
+    },
     @Req() request: RequestWithContext,
   ) {
     if (!body?.email || !body?.password) {
@@ -79,6 +177,9 @@ export class LocalAdminAuthenticationController {
       [request.ip, body.email.trim().toLowerCase()],
       request.requestContext?.correlationId ?? 'unknown',
     );
-    return this.localAdminAuthentication.login(body.email, body.password, body.newPassword);
+    return this.localAdminAuthentication.login(body.email, body.password, body.newPassword, {
+      codeId: body.codeId,
+      code: body.code,
+    });
   }
 }

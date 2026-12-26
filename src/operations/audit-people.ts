@@ -4,7 +4,7 @@ type Query = <T>(sql: string, parameters?: unknown[]) => Promise<T>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCAL_ADMIN = ':local-admin-credential:';
-const LOCAL_ADMIN_KEY = `'local-admin-credential:' || substr(encode(sha256(convert_to(email, 'UTF8')), 'hex'), 1, 32)`;
+const LOCAL_ADMIN_KEY = `'local-admin-credential:' || substr(encode(sha256(convert_to(identity_email, 'UTF8')), 'hex'), 1, 32)`;
 
 /** Names for the customers and staff behind a page of activity. Unknown ids are left out. */
 export async function namePeople(query: Query, ids: string[]): Promise<Map<string, string>> {
@@ -71,7 +71,7 @@ export async function findPeople(query: Query, term: string): Promise<string[]> 
       UNION ALL
      SELECT DISTINCT a.principal_id FROM a2_finance_role_assignments a
        JOIN local_admin_credentials l
-         ON a.principal_id LIKE '%:' || ${LOCAL_ADMIN_KEY.replace('email', 'l.email')}
+         ON a.principal_id LIKE '%:' || ${LOCAL_ADMIN_KEY.replace('identity_email', 'l.identity_email')}
       WHERE l.email ILIKE $1 ESCAPE '\\'
       LIMIT 50`,
     [like],

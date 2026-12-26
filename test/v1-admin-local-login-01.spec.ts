@@ -46,7 +46,10 @@ describe('V1-ADMIN-LOCAL-LOGIN-01 / V1-ADMIN-UAT-IDENTITY-01 — LocalAdminAuthe
     opts: { workforceEnabled?: boolean } = {},
   ) {
     const repository: any = {
-      findOne: jest.fn(async ({ where }: any) => rows.find((r) => r.email === where.email) ?? null),
+      findOne: jest.fn(async ({ where }: any) => {
+        const row = rows.find((r) => r.email === where.email);
+        return row ? { identityEmail: row.email, ...row } : null;
+      }),
       create: jest.fn((row: any) => row),
       save: jest.fn(async (row: any) => {
         rows.push(row);
@@ -100,6 +103,7 @@ describe('V1-ADMIN-LOCAL-LOGIN-01 / V1-ADMIN-UAT-IDENTITY-01 — LocalAdminAuthe
       financeRoles,
       auditService,
       workforceConfig,
+      { check: jest.fn(async () => undefined), chosenWay: jest.fn(async () => 'EMAIL') } as any,
     );
     return { service, repository, sessions, financeRoles, auditService, workforceConfig };
   }

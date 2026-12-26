@@ -2,6 +2,7 @@ import type { EntityManager, QueryRunner } from 'typeorm';
 
 import { NOTIFICATION_DEFAULTS_V1 } from './notification-defaults-v1';
 import { NOTIFICATION_STAFF_MESSAGE_DEFAULT } from './notification-defaults-v3';
+import { NOTIFICATION_WELCOME_DEFAULT } from './notification-defaults-v4';
 
 /**
  * Migration-0103's additive snapshot. The 0098 defaults remain frozen.
@@ -74,6 +75,7 @@ export const NOTIFICATION_ORDINARY_DEFAULTS_AT_0103 = [
 export const NOTIFICATION_ORDINARY_DEFAULTS = [
   ...NOTIFICATION_ORDINARY_DEFAULTS_AT_0103,
   NOTIFICATION_STAFF_MESSAGE_DEFAULT,
+  NOTIFICATION_WELCOME_DEFAULT,
 ] as const;
 
 /** Only financial outcomes are affected by the owner-approved removal of legacy locks. */

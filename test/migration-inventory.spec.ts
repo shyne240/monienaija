@@ -81,118 +81,126 @@ describe('migration inventory', () => {
     // identity (1400, 1401) and customers' scheduled transfers (1500).
     // The head is pinned exactly — a head-only allowance would let a skipped earlier identity pass.
     expect(migrations.at(-1)).toMatchObject({
+      timestamp: '1785753602400',
+      name: 'WelcomeEmail1785753602400',
+    });
+    expect(migrations.at(-2)).toMatchObject({
+      timestamp: '1785753602300',
+      name: 'StaffSignInCodes1785753602300',
+    });
+    expect(migrations.at(-3)).toMatchObject({
       timestamp: '1785753602200',
       name: 'CustomerMessages1785753602200',
     });
-    expect(migrations.at(-2)).toMatchObject({
+    expect(migrations.at(-4)).toMatchObject({
       timestamp: '1785753602100',
       name: 'StaffLogins1785753602100',
     });
-    expect(migrations.at(-3)).toMatchObject({
+    expect(migrations.at(-5)).toMatchObject({
       timestamp: '1785753602000',
       name: 'OldFundingNumbers1785753602000',
     });
-    expect(migrations.at(-4)).toMatchObject({
+    expect(migrations.at(-6)).toMatchObject({
       timestamp: '1785753601900',
       name: 'AgentFundingMakerByFunction1785753601900',
     });
-    expect(migrations.at(-5)).toMatchObject({
+    expect(migrations.at(-7)).toMatchObject({
       timestamp: '1785753601800',
       name: 'SecuritySettings1785753601800',
     });
-    expect(migrations.at(-6)).toMatchObject({
+    expect(migrations.at(-8)).toMatchObject({
       timestamp: '1785753601700',
       name: 'FeeAmountRanges1785753601700',
     });
-    expect(migrations.at(-7)).toMatchObject({
+    expect(migrations.at(-9)).toMatchObject({
       timestamp: '1785753601600',
       name: 'SupportCaseNumbers1785753601600',
     });
-    expect(migrations.at(-8)).toMatchObject({
+    expect(migrations.at(-10)).toMatchObject({
       timestamp: '1785753601500',
       name: 'ScheduledTransfers1785753601500',
     });
-    expect(migrations.at(-9)).toMatchObject({
+    expect(migrations.at(-11)).toMatchObject({
       timestamp: '1785753601401',
       name: 'ValidateBankRecipientIdentity1785753601401',
     });
-    expect(migrations.at(-10)).toMatchObject({
+    expect(migrations.at(-12)).toMatchObject({
       timestamp: '1785753601400',
       name: 'BankRecipientIdentityAndSavingPreference1785753601400',
     });
-    expect(migrations.at(-11)).toMatchObject({
+    expect(migrations.at(-13)).toMatchObject({
       timestamp: '1785753601301',
       name: 'CustomerOneToOneNotifications1785753601301',
     });
-    expect(migrations.at(-12)).toMatchObject({
+    expect(migrations.at(-14)).toMatchObject({
       timestamp: '1785753601300',
       name: 'SharedCustomerDailyOutboundAllowance1785753601300',
     });
-    expect(migrations.at(-13)).toMatchObject({
+    expect(migrations.at(-15)).toMatchObject({
       timestamp: '1785753601200',
       name: 'RevokeRuntimeAuditEventDelete1785753601200',
     });
-    expect(migrations.at(-14)).toMatchObject({
+    expect(migrations.at(-16)).toMatchObject({
       timestamp: '1785753601100',
       name: 'RewardRuleProposalLinks1785753601100',
     });
-    expect(migrations.at(-15)).toMatchObject({
+    expect(migrations.at(-17)).toMatchObject({
       timestamp: '1785753601000',
       name: 'KycAddressEvidenceAndLifetime1785753601000',
     });
-    expect(migrations.at(-16)).toMatchObject({
+    expect(migrations.at(-18)).toMatchObject({
       timestamp: '1785753600920',
       name: 'BankingCredentialProfiles1785753600920',
     });
-    expect(migrations.at(-17)).toMatchObject({
+    expect(migrations.at(-19)).toMatchObject({
       timestamp: '1785753600910',
       name: 'SettlementReportReconciliation1785753600910',
     });
-    expect(migrations.at(-18)).toMatchObject({
+    expect(migrations.at(-20)).toMatchObject({
       timestamp: '1785753600901',
       name: 'BankToWalletReturnRefunds1785753600901',
     });
-    expect(migrations.at(-19)).toMatchObject({
+    expect(migrations.at(-21)).toMatchObject({
       timestamp: '1785753600900',
       name: 'BankToWalletMonnifyJourney1785753600900',
     });
-    expect(migrations.at(-20)).toMatchObject({
+    expect(migrations.at(-22)).toMatchObject({
       timestamp: '1785753600814',
       name: 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814',
     });
-    expect(migrations.at(-21)).toMatchObject({
+    expect(migrations.at(-23)).toMatchObject({
       timestamp: '1785753600813',
       name: 'CreatePlatformFundsBankComparisons1785753600813',
     });
-    expect(migrations.at(-22)).toMatchObject({
+    expect(migrations.at(-24)).toMatchObject({
       timestamp: '1785753600812',
       name: 'CustomerRestrictionConfigurationReview1785753600812',
     });
-    expect(migrations.at(-23)).toMatchObject({
+    expect(migrations.at(-25)).toMatchObject({
       timestamp: '1785753600811',
       name: 'LimitRuleUnlimited1785753600811',
     });
-    expect(migrations.at(-24)).toMatchObject({
+    expect(migrations.at(-26)).toMatchObject({
       timestamp: '1785753600810',
       name: 'CustomerTierDefaultClassMappings1785753600810',
     });
-    expect(migrations.at(-25)).toMatchObject({
+    expect(migrations.at(-27)).toMatchObject({
       timestamp: '1785753600809',
       name: 'AgentApplicationSubmitterAttribution1785753600809',
     });
-    expect(migrations.at(-26)).toMatchObject({
+    expect(migrations.at(-28)).toMatchObject({
       timestamp: '1785753600807',
       name: 'CaptureCustomerFundingScope1785753600807',
     });
-    expect(migrations.at(-27)).toMatchObject({
+    expect(migrations.at(-29)).toMatchObject({
       timestamp: '1785753600806',
       name: 'DurableInboundIdentity1785753600806',
     });
-    expect(migrations.at(-28)).toMatchObject({
+    expect(migrations.at(-30)).toMatchObject({
       timestamp: '1785753600805',
       name: 'CreateCustomerClasses1785753600805',
     });
-    expect(migrations.at(-29)).toMatchObject({
+    expect(migrations.at(-31)).toMatchObject({
       timestamp: '1785753600804',
       name: 'GeneralizeExternalOperationsForAgents1785753600804',
     });
@@ -395,22 +403,22 @@ describe('migration inventory', () => {
       name: 'BankRecipientIdentityAndSavingPreference1785753601400',
       file: '1785753601400-BankRecipientIdentityAndSavingPreference.ts',
     });
-    expect(migrations.at(-7)).toEqual({
+    expect(migrations.at(-9)).toEqual({
       timestamp: '1785753601600',
       name: 'SupportCaseNumbers1785753601600',
       file: '1785753601600-SupportCaseNumbers.ts',
     });
-    expect(migrations.at(-6)).toEqual({
+    expect(migrations.at(-8)).toEqual({
       timestamp: '1785753601700',
       name: 'FeeAmountRanges1785753601700',
       file: '1785753601700-FeeAmountRanges.ts',
     });
     expect(migrations.at(-1)).toEqual({
-      timestamp: '1785753602200',
-      name: 'CustomerMessages1785753602200',
-      file: '1785753602200-CustomerMessages.ts',
+      timestamp: '1785753602400',
+      name: 'WelcomeEmail1785753602400',
+      file: '1785753602400-WelcomeEmail.ts',
     });
-    expect(migrations.length).toBe(196);
+    expect(migrations.length).toBe(198);
   });
 
   it('orders the adopted Arena 2 evidence migrations before the institutional chain', () => {

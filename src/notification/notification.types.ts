@@ -97,6 +97,7 @@ export type NotificationTemplateKey =
   | 'customer.funding.requested'
   | 'transfer.completed'
   | 'transfer.failed'
+  | 'customer.welcome'
   | 'transfer.unknown'
   | 'deposit.completed'
   | 'deposit.failed'

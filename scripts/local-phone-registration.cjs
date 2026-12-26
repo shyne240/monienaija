@@ -128,7 +128,11 @@ async function installLocalPhoneRegistration(app, db, evidence) {
       !/^\d{6}$/.test(b.passcode || '') ||
       b.passcode !== b.passcodeConfirmation ||
       !/^\d{4}$/.test(b.pin || '') ||
-      b.pin !== b.pinConfirmation
+      b.pin !== b.pinConfirmation ||
+      (b.email !== undefined &&
+        (typeof b.email !== 'string' ||
+          b.email.length > 254 ||
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email.trim())))
     )
       return reply.code(400).send({ message: 'Check the test registration details.' });
     const birthday = new Date(b.dateOfBirth + 'T00:00:00Z');
@@ -184,6 +188,16 @@ async function installLocalPhoneRegistration(app, db, evidence) {
             "INSERT INTO customer_contact_methods(customer_id,type,value,normalized_value,is_primary,verified_at) VALUES($1,'PHONE',$2,$2,true,now())",
             [customerId, sessions[0].phone],
           );
+          // Kept as given and not yet confirmed. An address another account has is left out, so
+          // joining never fails because of an optional field.
+          if (b.email)
+            await runner.query(
+              `INSERT INTO customer_contact_methods(customer_id,type,value,normalized_value,is_primary)
+               SELECT $1,'EMAIL',$2::varchar,$2::varchar,true
+                WHERE NOT EXISTS (SELECT 1 FROM customer_contact_methods
+                       WHERE type='EMAIL' AND normalized_value=$2::varchar AND deleted_at IS NULL)`,
+              [customerId, b.email.trim().toLowerCase()],
+            );
           await runner.query(
             "INSERT INTO customer_authentication_credentials(id,customer_id,password_hash,hash_algorithm,password_version,status,mobile_otp_required) VALUES($1,$2,$3,'PBKDF2',1,'ACTIVE',false)",
             [randomUUID(), customerId, passwordHash(b.passcode)],

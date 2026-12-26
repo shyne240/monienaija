@@ -76,6 +76,10 @@ for (const key of Object.keys(process.env)) {
   )
     delete process.env[key];
 }
+// The way back in if emails stop: an empty file with this name, then start again.
+delete process.env.MONIENAIJA_STAFF_CODE_OFF;
+if (fs.existsSync(path.join(ROOT, 'sign-in-code.off')))
+  process.env.MONIENAIJA_STAFF_CODE_OFF = 'true';
 Object.assign(process.env, REQUIRED, {
   NODE_ENV: 'test',
   // Real recovery rules: a code to the verified phone plus identity evidence on file.
@@ -366,7 +370,7 @@ async function main() {
     ds.transaction(async (manager) => {
       const principal = principalFor(checkerEmail, config);
       const credentials = await manager.query(
-        'SELECT id FROM local_admin_credentials WHERE email=$1',
+        'SELECT id FROM local_admin_credentials WHERE identity_email=$1',
         [checkerEmail],
       );
       if (!credentials.length) {

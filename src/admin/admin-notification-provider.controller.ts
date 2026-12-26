@@ -325,9 +325,9 @@ export class AdminNotificationProviderController {
     // FIXED safe content — never template-driven, never financial, no event data.
     const text =
       channel === 'EMAIL'
-        ? `MonieNaija notification test (EMAIL).\nReference ${correlationId}.\nThis is a controlled connectivity test with no financial content. No action is required.`
-        : `MonieNaija notification test (SMS). Reference ${correlationId}. This is a controlled connectivity test with no financial content. No action is required.`;
-    const subject = 'MonieNaija notification test';
+        ? 'This is a test from MonieNaija.\nEmail is working. You do not need to do anything.'
+        : 'MonieNaija: this is a test. SMS is working. You do not need to do anything.';
+    const subject = 'MonieNaija test email';
 
     let result: NotificationSendResult;
     try {

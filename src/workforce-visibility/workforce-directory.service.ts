@@ -293,7 +293,7 @@ export class WorkforceDirectoryService {
         OR EXISTS (
           SELECT 1 FROM local_admin_credentials c
            WHERE c.email ILIKE ${searchParam} ESCAPE '\\'
-             AND p.principal_id LIKE '%:local-admin-credential:' || substr(encode(sha256(convert_to(c.email, 'UTF8')), 'hex'), 1, 32)
+             AND p.principal_id LIKE '%:local-admin-credential:' || substr(encode(sha256(convert_to(c.identity_email, 'UTF8')), 'hex'), 1, 32)
         )
       )`);
     }
@@ -565,7 +565,7 @@ export class WorkforceDirectoryService {
           Array<{ email: string; subject_key: string; principal_id: string | null }>
         >(
           `SELECT email, principal_id,
-                  'local-admin-credential:' || substr(encode(sha256(convert_to(email, 'UTF8')), 'hex'), 1, 32) AS subject_key
+                  'local-admin-credential:' || substr(encode(sha256(convert_to(identity_email, 'UTF8')), 'hex'), 1, 32) AS subject_key
              FROM local_admin_credentials`,
         )
       : [];

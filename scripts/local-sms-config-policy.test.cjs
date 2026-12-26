@@ -135,7 +135,9 @@ test('identity, eligibility, credential and funding writes stay blocked', () => 
     'internal/banking/credential-profiles/proposals',
     'internal/a2/workforce/super-admin/recovery',
     'internal/a2/workforce/bootstrap',
-    'internal/wallets',
+    'internal/banking/governance/x/proposals',
+    'internal/maintenance/execute',
+    'internal/partner-callbacks/nibss-nip',
   ])
     assert.equal(permittedRequest('POST', '/api/v1/' + path), false, path);
 });
@@ -152,6 +154,16 @@ test('staff can do their work on this computer, and none of it reaches the phone
     ['POST', 'internal/institutions'],
     ['POST', 'internal/limit-assignments'],
     ['POST', 'internal/a2/workforce/role-definitions/proposals'],
+    ['POST', 'internal/a2/workforce/staff-logins'],
+    ['PATCH', 'internal/a2/workforce/staff-logins/me'],
+    ['POST', 'internal/staff-names'],
+    ['POST', 'internal/customer-messages'],
+    ['PUT', `internal/customer-messages/templates/${id}`],
+    ['POST', `internal/outlets/${id}/suspend`],
+    ['POST', `internal/customer-funding-requests/${id}/approve`],
+    ['POST', `ledger/journals/${id}/reversal-request`],
+    ['POST', `customers/${id}/compliance-cases/${id}/comment`],
+    ['POST', `customers/${id}/wallets`],
   ]) {
     assert.equal(permittedRequest(method, '/api/v1/' + path), true, path);
     assert.equal(permittedCustomerJourney(method, '/api/v1/' + path), false, path);
@@ -174,4 +186,26 @@ test('recovery SMS is limited to its exact text and to Nigerian mobiles', () => 
   assert.equal(permittedSmsRequest(url, send(message)), true);
   assert.equal(permittedSmsRequest(url, send(message + ' Call me.')), false);
   assert.equal(permittedSmsRequest(url, send(message, 'payment.completed')), false);
+});
+
+test('Brevo may be checked and may send one email to one address; staff code texts are exact', () => {
+  const url = 'https://api.brevo.com/v3/smtp/email';
+  const mail = (body) => ({ method: 'POST', body: JSON.stringify(body) });
+  const one = { to: [{ email: 'ada@example.com' }], subject: 'Hello' };
+  assert.equal(permittedSmsRequest(url, mail(one)), true);
+  assert.equal(permittedSmsRequest(url, mail({ ...one, to: [...one.to, ...one.to] })), false);
+  assert.equal(permittedSmsRequest(url, mail({ ...one, bcc: one.to })), false);
+  assert.equal(permittedSmsRequest('https://api.brevo.com/v3/senders', { method: 'GET' }), true);
+  assert.equal(permittedSmsRequest('https://api.brevo.com/v3/contacts', mail(one)), false);
+  const text = (message) =>
+    mail({
+      phone_number: '+2348000000000',
+      message,
+      metadata: { event_type: 'staff.sign_in_code' },
+    });
+  const sms = 'https://api.robase.dev/v1/sms/send';
+  const code =
+    'MonieNaija: your Admin Web sign-in code is 123456. It expires in 10 minutes. Do not share it.';
+  assert.equal(permittedSmsRequest(sms, text(code)), true);
+  assert.equal(permittedSmsRequest(sms, text('Anything else 123456')), false);
 });

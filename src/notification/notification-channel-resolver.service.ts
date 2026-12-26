@@ -90,6 +90,8 @@ export class NotificationChannelResolverService {
         [customerId],
       );
       if (rows[0]?.enabled === false) return `${channel}_OPT_OUT`;
+      // A brand-new customer has not chosen anything yet; the one welcome email still goes out.
+      if (!rows.length && eventType === 'customer.welcome') return null;
       if (rows[0]?.enabled !== true) return `${channel}_PREFERENCE_UNAVAILABLE`;
       return null;
     };
@@ -100,9 +102,11 @@ export class NotificationChannelResolverService {
       const type = channel === 'SMS' ? 'PHONE' : 'EMAIL';
       const contacts = await query<{ id: string; normalized_value: string | null }>(
         `SELECT id, normalized_value FROM customer_contact_methods
-          WHERE customer_id=$1 AND type=$2 AND deleted_at IS NULL AND verified_at IS NOT NULL
-          ORDER BY is_primary DESC, verified_at DESC, created_at ASC LIMIT 1`,
-        [recipientId, type],
+          WHERE customer_id=$1 AND type=$2 AND deleted_at IS NULL AND (verified_at IS NOT NULL OR $3)
+          ORDER BY is_primary DESC, verified_at DESC NULLS LAST, created_at ASC LIMIT 1`,
+        // The welcome is the one message sent to an address nobody has confirmed yet. It holds no
+        // name, amount or account detail.
+        [recipientId, type, type === 'EMAIL' && eventType === 'customer.welcome'],
       );
       const destination = contacts[0]?.normalized_value;
       if (!destination) return missing(`CUSTOMER_${type}_VERIFIED_MISSING`);

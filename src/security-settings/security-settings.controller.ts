@@ -101,8 +101,8 @@ export class SecuritySettingsController {
     const result = await manager.query<[unknown[], number]>(
       `UPDATE security_settings
           SET app_idle_minutes=$1, app_session_hours=$2, staff_idle_minutes=$3,
-              first_day_cap_enabled=$4, first_day_cap_minor=$5, version=version+1,
-              updated_by=$6, updated_at=now()
+              first_day_cap_enabled=$4, first_day_cap_minor=$5, staff_code_by=$8,
+              version=version+1, updated_by=$6, updated_at=now()
         WHERE id=1 AND version=$7`,
       [
         next.appIdleMinutes,
@@ -112,6 +112,7 @@ export class SecuritySettingsController {
         next.firstDayCapMinor,
         actor,
         next.version,
+        next.staffCodeBy,
       ],
     );
     if (result[1] !== 1)
@@ -136,12 +137,16 @@ export class SecuritySettingsController {
     // CBN allows a lower cap, never a higher one.
     if (!/^\d{1,10}$/.test(cap) || BigInt(cap) < 1n || BigInt(cap) > 2_000_000n)
       throw new BadRequestException('The first-day amount must be between ₦0.01 and ₦20,000');
+    const staffCodeBy = body.staffCodeBy;
+    if (staffCodeBy !== 'EMAIL' && staffCodeBy !== 'SMS' && staffCodeBy !== 'BOTH')
+      throw new BadRequestException('Choose email, SMS or both for the staff sign-in code');
     return {
       appIdleMinutes: whole(body.appIdleMinutes, 'appIdleMinutes', 1, 60),
       appSessionHours: whole(body.appSessionHours, 'appSessionHours', 1, 24),
       staffIdleMinutes: whole(body.staffIdleMinutes, 'staffIdleMinutes', 5, 60),
       firstDayCapEnabled: body.firstDayCapEnabled,
       firstDayCapMinor: BigInt(cap).toString(),
+      staffCodeBy,
       version: whole(body.version, 'version', 1, 2_000_000_000),
       reason,
     };

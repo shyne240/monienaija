@@ -340,7 +340,7 @@ export class SupportAssigneeDirectoryService {
   private async localAdminEmails(): Promise<Map<string, string>> {
     const rows = await this.dataSource.query<Array<{ email: string; subject_key: string }>>(
       `SELECT email,
-              'local-admin-credential:' || substr(encode(sha256(convert_to(email, 'UTF8')), 'hex'), 1, 32) AS subject_key
+              'local-admin-credential:' || substr(encode(sha256(convert_to(identity_email, 'UTF8')), 'hex'), 1, 32) AS subject_key
          FROM local_admin_credentials`,
     );
     return new Map(rows.map((row) => [row.subject_key, row.email]));

@@ -110,7 +110,7 @@ async function seedLocalRoles(ds, config, audit, { leaveExisting = false } = {})
     }));
     // The original single-account seed created this separate identity, not an alias. Preserve it
     // when present; do not create an extra account on fresh installs.
-    const legacy = await manager.query('SELECT email FROM local_admin_credentials WHERE email=$1', [
+    const legacy = await manager.query('SELECT email FROM local_admin_credentials WHERE identity_email=$1', [
       'admin@monienaija.local',
     ]);
     if (legacy.length)
@@ -127,7 +127,7 @@ async function seedLocalRoles(ds, config, audit, { leaveExisting = false } = {})
       if (principal.length > 160)
         throw new Error('Workforce issuer is too long for local principal IDs');
       const credentials = await manager.query(
-        'SELECT id, password_hash FROM local_admin_credentials WHERE email=$1 FOR UPDATE',
+        'SELECT id, password_hash FROM local_admin_credentials WHERE identity_email=$1 FOR UPDATE',
         [email],
       );
       const existing = credentials[0];

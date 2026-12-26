@@ -25,7 +25,9 @@ import type {
   A2WorkforceConfigurationV1,
   A2WorkforceSessionTokenV1,
 } from '../authorization/workforce-authentication.types';
+import { normalizeNigerianPhone } from '../customer-registration/phone-normalization';
 import { LocalAdminCredential } from './local-admin-credential.entity';
+import { StaffSignInCodeService } from './staff-sign-in-code.service';
 
 const PBKDF2_ITERATIONS = 10_000;
 const MINIMUM_PASSWORD_LENGTH = 8;
@@ -103,6 +105,7 @@ export class LocalAdminAuthenticationService {
     private readonly financeRoles: A2FinanceRoleAdministrationService,
     private readonly auditService: AuditService,
     @Inject(A2_WORKFORCE_CONFIG) private readonly workforceConfig: A2WorkforceConfigurationV1,
+    private readonly codes: StaffSignInCodeService,
     @Optional() private readonly protectedAuthority?: ProtectedAuthorityService,
   ) {}
 
@@ -182,6 +185,7 @@ export class LocalAdminAuthenticationService {
           this.credentials.create({
             id: randomUUID(),
             email,
+            identityEmail: email,
             passwordHash,
             hashAlgorithm: 'PBKDF2',
           }),
@@ -255,7 +259,13 @@ export class LocalAdminAuthenticationService {
           throw taken();
         const saved = await repository.save(
           repository.create({
-            ...(existing ?? { id: randomUUID(), email, principalId, createdBy: actor }),
+            ...(existing ?? {
+              id: randomUUID(),
+              email,
+              identityEmail: email,
+              principalId,
+              createdBy: actor,
+            }),
             passwordHash: this.hashPassword(temporaryPassword),
             hashAlgorithm: 'PBKDF2',
             mustChangePassword: true,
@@ -274,6 +284,123 @@ export class LocalAdminAuthenticationService {
       throw error;
     }
     return { principalId, email, temporaryPassword };
+  }
+
+  /** The signed-in person's own login. Null for staff who sign in some other way. */
+  async ownLogin(principalId: string) {
+    const row = await this.loginOf(principalId);
+    return row
+      ? { email: row.email, phone: row.phone, codeBy: await this.codes.chosenWay() }
+      : null;
+  }
+
+  /**
+   * Changes the address, phone or password of the signed-in person's own login. The present password
+   * is asked for again, so a computer left open cannot be used to take the login away.
+   */
+  async changeOwnLogin(
+    principalId: string,
+    input: { password: string; email?: string; phone?: string | null; newPassword?: string },
+  ) {
+    const row = await this.loginOf(principalId);
+    if (!row) throw new NotFoundException('Your login is managed by your company sign-in');
+    if (
+      typeof input.password !== 'string' ||
+      !input.password ||
+      !this.verifyPassword(input.password, row.passwordHash)
+    )
+      throw new BadRequestException('Your present password is not right');
+    let passwordHash: string | undefined;
+    if (input.newPassword !== undefined) {
+      if (
+        typeof input.newPassword !== 'string' ||
+        input.newPassword.length < MINIMUM_PASSWORD_LENGTH ||
+        input.newPassword.length > 200
+      )
+        throw new BadRequestException(
+          `Your new password needs at least ${MINIMUM_PASSWORD_LENGTH} characters`,
+        );
+      if (input.newPassword === input.password)
+        throw new BadRequestException('Choose a password different from the present one');
+      passwordHash = this.hashPassword(input.newPassword);
+    }
+    return this.saveLogin(row, input, principalId, passwordHash);
+  }
+
+  /** Lets the owner move someone's login to another address or phone, for example a real one. */
+  async changeStaffLogin(
+    principalId: string,
+    input: { email?: string; phone?: string | null },
+    actor: string,
+  ) {
+    const row = await this.loginOf(principalId);
+    if (!row) throw new NotFoundException('This person has no login that can be changed here');
+    return this.saveLogin(row, input, actor);
+  }
+
+  private async loginOf(principalId: string): Promise<LocalAdminCredential | null> {
+    if (!isLocalDevelopmentEnvironment()) throw new NotFoundException('Not found');
+    const rows = await this.credentials.find();
+    return (
+      rows.find((row) => this.localAdminPrincipalId(row.identityEmail) === principalId) ?? null
+    );
+  }
+
+  private async saveLogin(
+    row: LocalAdminCredential,
+    input: { email?: string; phone?: string | null },
+    actor: string,
+    passwordHash?: string,
+  ) {
+    const next: Partial<LocalAdminCredential> = {};
+    if (input.email !== undefined) {
+      let email: string;
+      try {
+        email = this.normalizeEmail(input.email);
+      } catch {
+        throw new BadRequestException('Enter a full email address, like ada@monienaija.com');
+      }
+      if (email !== row.email) {
+        // An old address stays with the login it began with, so it can never lead to someone else.
+        const clash = await this.credentials.findOne({
+          where: [{ email }, { identityEmail: email }],
+        });
+        if (clash && clash.id !== row.id)
+          throw new ConflictException('This email already has a login');
+        next.email = email;
+      }
+    }
+    if (input.phone !== undefined) {
+      const phone = input.phone?.trim() ? normalizeNigerianPhone(input.phone.trim()).e164 : null;
+      if (phone !== row.phone) next.phone = phone;
+    }
+    if (passwordHash) next.passwordHash = passwordHash;
+    if (Object.keys(next).length === 0) throw new BadRequestException('Nothing has changed');
+    try {
+      await this.credentials.manager.transaction(async (manager) => {
+        await manager.getRepository(LocalAdminCredential).update({ id: row.id }, next);
+        await this.auditService.record(manager, {
+          entityType: 'LOCAL_ADMIN_CREDENTIAL',
+          entityId: row.id,
+          action: 'STAFF_LOGIN_CHANGED',
+          actor,
+          previousValues: { email: row.email },
+          newValues: {
+            email: next.email ?? row.email,
+            phoneChanged: next.phone !== undefined,
+            passwordChanged: Boolean(passwordHash),
+          },
+        });
+      });
+    } catch (error) {
+      if (this.isUniqueViolation(error))
+        throw new ConflictException('This email already has a login');
+      throw error;
+    }
+    return {
+      email: next.email ?? row.email,
+      phone: next.phone === undefined ? row.phone : next.phone,
+    };
   }
 
   /** Replaces a temporary password with the person's own, once. */
@@ -313,6 +440,7 @@ export class LocalAdminAuthenticationService {
     email: string,
     password: string,
     newPassword?: string,
+    given?: { codeId?: string; code?: string },
   ): Promise<A2WorkforceSessionTokenV1> {
     if (!isLocalDevelopmentEnvironment()) {
       // Hide this endpoint's existence entirely outside development/test — a production or
@@ -371,11 +499,12 @@ export class LocalAdminAuthenticationService {
         throw new HttpException('Choose your own password to continue', PASSWORD_CHANGE_NEEDED);
       await this.chooseOwnPassword(row, password, newPassword);
     }
+    await this.codes.check(row, given);
     const now = new Date();
     const evidence: A2WorkforceAssertionEvidenceV1 = {
       issuer: this.workforceConfig.oidcIssuer || 'https://identity.issuer.invalid',
-      subject: this.localAdminSubject(row.email),
-      principalId: this.localAdminPrincipalId(row.email),
+      subject: this.localAdminSubject(row.identityEmail),
+      principalId: this.localAdminPrincipalId(row.identityEmail),
       audience: [this.workforceConfig.oidcAudience || 'workforce-admin'],
       issuedAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + 3_600_000).toISOString(),

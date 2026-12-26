@@ -85,81 +85,81 @@ describe('Migration 0804 owner authority (real PostgreSQL)', () => {
 
   it('migration 0804 remains beneath the shared allowance and the published migration tail', async () => {
     const rows: Array<{ timestamp: string; name: string }> = await dataSource.query(
-      `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 29`,
+      `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 31`,
     );
     expect(rows[0]).toEqual({
-      timestamp: '1785753602200',
-      name: 'CustomerMessages1785753602200',
+      timestamp: '1785753602400',
+      name: 'WelcomeEmail1785753602400',
     });
-    expect(rows[11]).toEqual({
+    expect(rows[13]).toEqual({
       timestamp: '1785753601300',
       name: 'SharedCustomerDailyOutboundAllowance1785753601300',
     });
-    expect(rows[12]).toEqual({
+    expect(rows[14]).toEqual({
       timestamp: '1785753601200',
       name: 'RevokeRuntimeAuditEventDelete1785753601200',
     });
-    expect(rows[13]).toEqual({
+    expect(rows[15]).toEqual({
       timestamp: '1785753601100',
       name: 'RewardRuleProposalLinks1785753601100',
     });
-    expect(rows[14]).toEqual({
+    expect(rows[16]).toEqual({
       timestamp: '1785753601000',
       name: 'KycAddressEvidenceAndLifetime1785753601000',
     });
-    expect(rows[15]).toEqual({
+    expect(rows[17]).toEqual({
       timestamp: '1785753600920',
       name: 'BankingCredentialProfiles1785753600920',
     });
-    expect(rows[16]).toEqual({
+    expect(rows[18]).toEqual({
       timestamp: '1785753600910',
       name: 'SettlementReportReconciliation1785753600910',
     });
-    expect(rows[17]).toEqual({
+    expect(rows[19]).toEqual({
       timestamp: '1785753600901',
       name: 'BankToWalletReturnRefunds1785753600901',
     });
-    expect(rows[18]).toEqual({
+    expect(rows[20]).toEqual({
       timestamp: '1785753600900',
       name: 'BankToWalletMonnifyJourney1785753600900',
     });
-    expect(rows[19]).toEqual({
+    expect(rows[21]).toEqual({
       timestamp: '1785753600814',
       name: 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814',
     });
-    expect(rows[20]).toEqual({
+    expect(rows[22]).toEqual({
       timestamp: '1785753600813',
       name: 'CreatePlatformFundsBankComparisons1785753600813',
     });
-    expect(rows[21]).toEqual({
+    expect(rows[23]).toEqual({
       timestamp: '1785753600812',
       name: 'CustomerRestrictionConfigurationReview1785753600812',
     });
-    expect(rows[22]).toEqual({
+    expect(rows[24]).toEqual({
       timestamp: '1785753600811',
       name: 'LimitRuleUnlimited1785753600811',
     });
-    expect(rows[23]).toEqual({
+    expect(rows[25]).toEqual({
       timestamp: '1785753600810',
       name: 'CustomerTierDefaultClassMappings1785753600810',
     });
-    expect(rows[24]).toEqual({
+    expect(rows[26]).toEqual({
       timestamp: '1785753600809',
       name: 'AgentApplicationSubmitterAttribution1785753600809',
     });
-    expect(rows[25]).toEqual({
+    expect(rows[27]).toEqual({
       timestamp: '1785753600807',
       name: 'CaptureCustomerFundingScope1785753600807',
     });
-    expect(rows[26]).toEqual({
+    expect(rows[28]).toEqual({
       timestamp: '1785753600806',
       name: 'DurableInboundIdentity1785753600806',
     });
-    expect(rows[27]).toEqual({
+    expect(rows[29]).toEqual({
       timestamp: '1785753600805',
       name: 'CreateCustomerClasses1785753600805',
     });
-    expect(rows[28]).toEqual({
+    expect(rows[30]).toEqual({
       timestamp: '1785753600804',
       name: 'GeneralizeExternalOperationsForAgents1785753600804',
     });

@@ -24,6 +24,7 @@ import { AuditService } from '../operations/audit.service';
 import { NOTIFICATION_SECURITY_DEFAULTS_V1 } from './notification-defaults-v1';
 import { NOTIFICATION_ORDINARY_DEFAULTS } from './notification-defaults-v2';
 import { NOTIFICATION_STAFF_MESSAGE_DEFAULT } from './notification-defaults-v3';
+import { NOTIFICATION_WELCOME_DEFAULT } from './notification-defaults-v4';
 import {
   NotificationTemplateService,
   type TemplateChannel,
@@ -143,7 +144,9 @@ export class NotificationRegistryService {
         const supportedChannels =
           definition.eventType === NOTIFICATION_STAFF_MESSAGE_DEFAULT.eventType
             ? (['SMS'] as const)
-            : (['SMS', 'EMAIL'] as const);
+            : definition.eventType === NOTIFICATION_WELCOME_DEFAULT.eventType
+              ? (['EMAIL'] as const)
+              : (['SMS', 'EMAIL'] as const);
         const channels = Object.fromEntries(
           supportedChannels.map((channel) => {
             const row = rows.find(
@@ -667,6 +670,8 @@ export class NotificationRegistryService {
       throw new BadRequestException('channel must be SMS or EMAIL');
     if (channel === 'EMAIL' && eventType === NOTIFICATION_STAFF_MESSAGE_DEFAULT.eventType)
       throw new BadRequestException('channel EMAIL is not available for this event');
+    if (channel === 'SMS' && eventType === NOTIFICATION_WELCOME_DEFAULT.eventType)
+      throw new BadRequestException('channel SMS is not available for this event');
     if (locale !== undefined && locale !== 'en-NG')
       throw new BadRequestException('Only locale en-NG is supported');
     return { eventType, channel, locale: 'en-NG' };

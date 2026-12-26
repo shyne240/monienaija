@@ -216,6 +216,7 @@ const ALLOWED_COMMERCIAL_REQUEST_DETAIL_KEYS = new Set([
   'staffIdleMinutes',
   'firstDayCapEnabled',
   'firstDayCapMinor',
+  'staffCodeBy',
 ]);
 
 /**

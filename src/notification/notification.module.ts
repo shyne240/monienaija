@@ -8,6 +8,7 @@ import {
   NOTIFICATION_EMAIL_TEMPLATE_TOKEN,
   NOTIFICATION_PROVIDER_TOKEN,
 } from './notification.constants';
+import { CustomerWelcomeService } from './customer-welcome.service';
 import { NotificationChannelResolverService } from './notification-channel-resolver.service';
 import { NotificationReceiptService } from './notification-receipt.service';
 import { NotificationDelivery } from './notification-delivery.entity';
@@ -72,6 +73,7 @@ import { NormalizingSmsNotificationProvider } from './normalizing-sms-notificati
     NotificationDispatcherService,
     StaffCustomerNotificationService,
     NotificationInboxService,
+    CustomerWelcomeService,
     NotificationWorkerService,
     NotificationRegistryService,
     /*

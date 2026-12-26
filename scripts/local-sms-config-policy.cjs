@@ -36,21 +36,36 @@ const CUSTOMER_JOURNEYS = [
 const permittedCustomerJourney = (method, path) =>
   CUSTOMER_JOURNEYS.some(([verb, pattern]) => verb === method && pattern.test(path));
 // The Admin Web answers only on this computer and works on test money, so staff can run their whole
-// day: agents, institutions, classes, limits, pricing, cases, roles and approvals. Each action
-// still needs its own permission, reason and second person where the application asks for one.
-// Real identity checks, provider passwords and owner recovery stay shut.
-const STAFF_WORK = new RegExp(
-  '^/api/v1/(?:' +
+// day here. Each action still needs its own permission, reason and second person where the
+// application asks for one. A page must never offer something this test copy then refuses, so all
+// staff routes are open except the ones below: company keys and real identity or bank calls, the
+// owner's emergency routes, and callbacks that only an outside company may make.
+const STAFF_SHUT = new RegExp(
+  '^/api/v1/internal/(?:' +
     [
-      'internal/(?:agents|aggregators|admin/agents|admin/support|agent-affiliations|institutions|institution-enrolments)',
-      'internal/(?:customers|customer-classes|limits|limit-profiles|limit-assignments|limit-rules|product-governance)',
-      'internal/(?:products|fee-rules|commission-rules|reward-rules|security-settings)',
-      'internal/(?:compliance-cases|support|finance-operations|reconciliation|kyc/tier-policies)',
-      'internal/a2/workforce/(?:roles|role-definitions|approvals|dashboard|institution-assignments)',
-      'fees/calculate',
+      'a2/workforce/(?:bootstrap|super-admin)',
+      'a2/workforce/sessions$',
+      'kyc/providers',
+      'kyc/review-workspace/customers/[^/]+/verify-identity',
+      'banking/credential-profiles',
+      'banking/governance',
+      'maintenance',
+      'partner-callbacks',
+      'financial-context',
     ].join('|') +
-    ')(?:/|$)',
+    ')',
 );
+const STAFF_WORK = {
+  test: (path) =>
+    (/^\/api\/v1\/internal\//.test(path) && !STAFF_SHUT.test(path)) ||
+    path === '/api/v1/fees/calculate' ||
+    new RegExp(`^/api/v1/ledger/journals/${UUID}/(?:reversal|reversal-request)$`).test(path) ||
+    new RegExp(`^/api/v1/wallets/${UUID}/ownership-resolution(?:/request)?$`).test(path) ||
+    path === '/api/v1/wallets' ||
+    new RegExp(
+      `^/api/v1/customers/${UUID}/(?:compliance-cases(?:/${UUID}(?:/(?:assignment|comment|evidence))?)?|wallets|restriction|configuration-recovery/recheck)$`,
+    ).test(path),
+};
 const STAFF_CUSTOMER_RECORD = new RegExp(
   `^/api/v1/customers(?:/registration/otp(?:/verify)?|/${UUID}/(?:profile|registration-profile|address|addresses|contact-method|contact-methods|identity-document|identity-documents|preferences)(?:/${UUID})?(?:/verify)?)?$`,
 );
@@ -60,7 +75,8 @@ const permittedStaffWork = (method, path) =>
 
 function permittedRequest(method, rawUrl) {
   const path = rawUrl.split('?')[0];
-  if (/%|\\|\.\./.test(path)) return false;
+  // Staff ids carry an address, so ":", "/" and "@" may arrive escaped. No other escape is accepted.
+  if (/%(?!3a|2f|40|2b)|\\|\.\./i.test(path)) return false;
   if (method === 'GET' || method === 'HEAD') return true;
   if (
     method === 'POST' &&
@@ -93,9 +109,30 @@ function permittedRequest(method, rawUrl) {
 const RECOVERY_MESSAGE =
   /^MonieNaija: your recovery code to reset your (login passcode|transaction PIN) is \d{6}\. It expires in \d{1,2} minutes\. If you did not request this, contact support immediately\.$/;
 
-// Any Nigerian mobile may receive its own registration or recovery code. Nothing else is sent.
+const STAFF_CODE_MESSAGE =
+  /^MonieNaija: your Admin Web sign-in code is \d{6}\. It expires in 10 minutes\. Do not share it\.$/;
+
+// The "Send a test SMS" button, word for word.
+const TEST_MESSAGE = 'MonieNaija: this is a test. SMS is working. You do not need to do anything.';
+
+// Any Nigerian mobile may receive its own registration, recovery or staff sign-in code.
 const NIGERIAN_MOBILE = /^\+234[789]\d{9}$/;
+// Brevo, the email company the owner connected himself in Admin Web. Checking the account and the
+// sender, and sending one email to one address, are the only calls let through.
+function permittedEmailRequest(url, init) {
+  if (init.method === 'GET')
+    return url === 'https://api.brevo.com/v3/account' || url === 'https://api.brevo.com/v3/senders';
+  if (url !== 'https://api.brevo.com/v3/smtp/email' || init.method !== 'POST') return false;
+  try {
+    const body = JSON.parse(init.body);
+    return Array.isArray(body.to) && body.to.length === 1 && !body.cc && !body.bcc;
+  } catch {
+    return false;
+  }
+}
+
 function permittedSmsRequest(url, init) {
+  if (url.startsWith('https://api.brevo.com/')) return permittedEmailRequest(url, init);
   const otp = url === 'https://api.robase.dev/v1/otp/send';
   const recovery = url === 'https://api.robase.dev/v1/sms/send';
   if ((!otp && !recovery) || init.method !== 'POST') return false;
@@ -105,6 +142,13 @@ function permittedSmsRequest(url, init) {
   } catch {
     return false;
   }
+  if (recovery && body.message === TEST_MESSAGE) return NIGERIAN_MOBILE.test(body.phone_number);
+  if (recovery && body.metadata?.event_type === 'staff.sign_in_code')
+    return (
+      NIGERIAN_MOBILE.test(body.phone_number) &&
+      typeof body.message === 'string' &&
+      STAFF_CODE_MESSAGE.test(body.message)
+    );
   if (recovery)
     return (
       body.metadata?.event_type === 'customer.credentials.recovery_otp' &&

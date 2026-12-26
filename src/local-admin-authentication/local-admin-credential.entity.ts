@@ -37,6 +37,14 @@ export class LocalAdminCredential {
   @Column({ type: 'varchar', length: 255, unique: true })
   email!: string;
 
+  /** The email the login was first made with. Roles and history hang on it, so it never changes. */
+  @Column({ name: 'identity_email', type: 'varchar', length: 255, unique: true })
+  identityEmail!: string;
+
+  /** Where a sign-in code may be texted, as +234… */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  phone!: string | null;
+
   @Column({ name: 'password_hash', type: 'varchar', length: 512 })
   passwordHash!: string;
 

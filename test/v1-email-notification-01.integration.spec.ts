@@ -1021,8 +1021,8 @@ describe('V1-EMAIL-NOTIFICATION-01 EMAIL delivery infrastructure (real PostgreSQ
     // Provider received fixed safe content — no financial data, no event templates
     expect(emailProvider.sent.length).toBe(1);
     const sent = emailProvider.sent[0]!;
-    expect(sent.subject).toBe('MonieNaija notification test');
-    expect(sent.message).toContain('controlled connectivity test');
+    expect(sent.subject).toBe('MonieNaija test email');
+    expect(sent.message).toContain('This is a test from MonieNaija');
     expect(sent.message.toLowerCase()).not.toContain('ngn');
     expect(sent.message.toLowerCase()).not.toContain('transfer');
     expect(sent.html).toContain('<!DOCTYPE html>');

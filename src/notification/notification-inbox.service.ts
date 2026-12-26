@@ -158,6 +158,7 @@ function toCategory(eventType: string): string {
 
 function toTitle(eventType: string): string {
   const map: Record<string, string> = {
+    'customer.welcome': 'Welcome to MonieNaija',
     'customer.funding.approved': 'Funding Approved',
     'customer.funding.rejected': 'Funding Rejected',
     'customer.funding.requested': 'Funding Request Received',

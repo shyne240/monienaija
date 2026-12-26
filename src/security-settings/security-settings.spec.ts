@@ -36,6 +36,7 @@ describe('security settings', () => {
     staffIdleMinutes: 15,
     firstDayCapEnabled: true,
     firstDayCapMinor: '2000000',
+    staffCodeBy: 'EMAIL' as const,
     version: 1,
     reason: 'CBN',
   };
@@ -51,6 +52,7 @@ describe('security settings', () => {
     ['no idle time', { appIdleMinutes: 0 }],
     ['a week long session', { appSessionHours: 168 }],
     ['a cap above the CBN maximum', { firstDayCapMinor: '2000001' }],
+    ['no way to send the sign-in code', { staffCodeBy: 'NONE' as never }],
     ['no reason', { reason: ' ' }],
   ])('refuses %s', async (_name, change) => {
     await expect(

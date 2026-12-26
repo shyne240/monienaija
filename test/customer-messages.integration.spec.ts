@@ -86,7 +86,11 @@ describe('Messages staff write to customers (real PostgreSQL)', () => {
     expect(one.status).toBe('SENT');
     expect((await seen(ada)).map((item) => item.title)).toEqual(['About your case']);
     expect(await seen(bola)).toHaveLength(0);
-    const no = await messages.write('writer', { title: 'Wrong one', body: 'Not this.', audience: 'ALL' });
+    const no = await messages.write('writer', {
+      title: 'Wrong one',
+      body: 'Not this.',
+      audience: 'ALL',
+    });
     expect(await messages.refuse('checker', no.id, 'Wrong facts')).toMatchObject({
       status: 'REFUSED',
       refusedBecause: 'Wrong facts',
@@ -116,12 +120,14 @@ describe('Messages staff write to customers (real PostgreSQL)', () => {
   });
 
   it('approved wording changes the automatic money message; saved wordings can be kept', async () => {
-    await db.query(
-      `INSERT INTO customer_funding_requests
+    await db
+      .query(
+        `INSERT INTO customer_funding_requests
          (id, customer_id, wallet_id, amount_minor, currency, reference, status, maker_id, approver_id, approved_at, created_at, updated_at)
        SELECT gen_random_uuid(), $1, gen_random_uuid(), 250000, 'NGN', 'cm-fund', 'APPROVED', 'm', 'c', now(), now(), now()`,
-      [ada],
-    ).catch(() => undefined);
+        [ada],
+      )
+      .catch(() => undefined);
     await expect(
       messages.writeWording('writer', {
         eventKey: 'money.funded',

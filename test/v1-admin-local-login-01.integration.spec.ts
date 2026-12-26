@@ -36,7 +36,14 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { DataSource } from 'typeorm';
 import * as request from 'supertest';
 
+import { randomUUID } from 'node:crypto';
+
 import { AppModule } from '../src/app.module';
+import { StaffSignInCodeService } from '../src/local-admin-authentication/staff-sign-in-code.service';
+import { CustomerWelcomeService } from '../src/notification/customer-welcome.service';
+import { seedNotificationDefaultsV4 } from '../src/notification/notification-defaults-v4';
+import { NotificationInboxService } from '../src/notification/notification-inbox.service';
+import { NotificationProviderConfigService } from '../src/notification/notification-provider-config.service';
 import { LocalAdminAuthenticationService } from '../src/local-admin-authentication/local-admin-authentication.service';
 import { A2WorkforceOidcService } from '../src/authorization/workforce-oidc.service';
 import {
@@ -453,5 +460,210 @@ describe('V1-ADMIN-LOCAL-LOGIN-01 (real PostgreSQL + real HTTP)', () => {
         process.env.NODE_ENV = 'test';
       }
     });
+  });
+
+  describe('sign-in code by email or text', () => {
+    const REAL = 'ada.owner@gmail.com';
+    const PASSWORD = 'MonieNaijaAdmin123!';
+    let senders: NotificationProviderConfigService;
+    let on = { email: true, sms: false };
+    const mail: Array<{ destination: string; message: string; eventKey: string }> = [];
+    const texts: Array<{ destination: string; message: string }> = [];
+    let answers = true;
+
+    beforeAll(() => {
+      senders = app.get(NotificationProviderConfigService);
+      const sender = (enabled: boolean, provider: string) => ({
+        enabled,
+        provider: enabled ? provider : 'none',
+        gates: { configured: enabled },
+        misconfigurationCode: null,
+      });
+      jest
+        .spyOn(senders, 'getOverview')
+        .mockImplementation(
+          async () =>
+            ({ email: sender(on.email, 'brevo'), sms: sender(on.sms, 'robase') }) as never,
+        );
+      jest.spyOn(senders, 'sendEmail').mockImplementation(async (sent) => {
+        mail.push(sent);
+        return { success: answers };
+      });
+      jest.spyOn(senders, 'sendSms').mockImplementation(async (sent) => {
+        texts.push(sent);
+        return { success: answers };
+      });
+    });
+    beforeEach(() => {
+      on = { email: true, sms: false };
+      answers = true;
+      mail.length = 0;
+      texts.length = 0;
+    });
+    afterAll(() => jest.restoreAllMocks());
+
+    const signIn = (email: string, password = PASSWORD, given: object = {}) =>
+      request(app.getHttpServer())
+        .post(LOGIN_PATH)
+        .send({ email, password, ...given });
+    const codeIn = (message: string) => /\b(\d{6})\b/.exec(message)![1]!;
+
+    it('a real address is asked for the code; a wrong, old or used code does not work', async () => {
+      await seed(REAL);
+      expect((await signIn(REAL, 'wrong')).status).toBe(401);
+      expect(mail).toHaveLength(0);
+      const first = await signIn(REAL);
+      expect(first.status).toBe(428);
+      expect(first.body).toMatchObject({ step: 'CODE', sentTo: ['ad•••@gmail.com'], minutes: 10 });
+      expect(first.body.accessToken).toBeUndefined();
+      expect(mail[0]).toMatchObject({ destination: REAL });
+      const old = { codeId: first.body.codeId, code: codeIn(mail[0]!.message) };
+
+      const second = await signIn(REAL);
+      expect((await signIn(REAL, PASSWORD, old)).status).toBe(400);
+      const right = { codeId: second.body.codeId, code: codeIn(mail[1]!.message) };
+      const wrong = { ...right, code: right.code === '000000' ? '000001' : '000000' };
+      expect((await signIn(REAL, PASSWORD, wrong)).status).toBe(400);
+      expect((await signIn(REAL, 'wrong', right)).status).toBe(401);
+      expect((await signIn(REAL, PASSWORD, right)).status).toBe(201);
+      expect((await signIn(REAL, PASSWORD, right)).status).toBe(400);
+
+      const saved = JSON.stringify([
+        await dataSource.query(`SELECT * FROM staff_sign_in_codes`),
+        await dataSource.query(`SELECT * FROM audit_events`),
+      ]);
+      expect(saved).not.toContain(`"${right.code}"`);
+    });
+
+    it('five wrong tries end a code, and codes cannot be asked for without end', async () => {
+      await seed(REAL);
+      const { body } = await signIn(REAL);
+      const right = codeIn(mail[0]!.message);
+      const wrong = right === '000000' ? '000001' : '000000';
+      const service = localAdminService;
+      for (let i = 0; i < 5; i += 1)
+        await expect(
+          service.login(REAL, PASSWORD, undefined, { codeId: body.codeId, code: wrong }),
+        ).rejects.toThrow('code');
+      await expect(
+        service.login(REAL, PASSWORD, undefined, { codeId: body.codeId, code: right }),
+      ).rejects.toThrow('no longer works');
+      for (let i = 0; i < 4; i += 1) await service.login(REAL, PASSWORD).catch(() => undefined);
+      await expect(service.login(REAL, PASSWORD)).rejects.toMatchObject({ status: 429 });
+      expect(mail).toHaveLength(5);
+    });
+
+    it('a made-up address still works, and a broken sender never lets anyone past the code', async () => {
+      await seed('admin@monienaija.local');
+      expect((await signIn('admin@monienaija.local')).status).toBe(201);
+      expect(
+        await dataSource.query(
+          `SELECT 1 FROM audit_events WHERE action='STAFF_SIGN_IN_WITHOUT_CODE'`,
+        ),
+      ).toHaveLength(1);
+      await seed(REAL);
+      answers = false;
+      const refused = await signIn(REAL);
+      expect(refused.status).toBe(503);
+      expect(refused.body.accessToken).toBeUndefined();
+    });
+
+    it('moving a login to a real address keeps its roles, and the old address is never given out', async () => {
+      await seed('admin@monienaija.local');
+      const { body } = await signIn('admin@monienaija.local');
+      const token = body.accessToken as string;
+      const me = (input: object) =>
+        request(app.getHttpServer())
+          .patch('/api/v1/internal/a2/workforce/staff-logins/me')
+          .set('Authorization', `Bearer ${token}`)
+          .send(input);
+      expect((await me({ password: 'wrong', email: REAL })).status).toBe(400);
+      expect((await me({ password: PASSWORD, email: REAL, phone: '0803 123 4567' })).body).toEqual({
+        email: REAL,
+        phone: '+2348031234567',
+      });
+      expect((await signIn('admin@monienaija.local')).status).toBe(401);
+      await signIn(REAL);
+      const session = await signIn(REAL, PASSWORD, await lastCode());
+      expect(session.body.principal).toMatchObject({
+        principalId: body.principal.principalId,
+        roles: ['SUPER_ADMIN'],
+      });
+      // The old address cannot be used to make a second person with the same identity.
+      const again = await request(app.getHttpServer())
+        .post('/api/v1/internal/a2/workforce/staff-logins')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ email: 'admin@monienaija.local' });
+      expect(again.status).toBe(409);
+      const names = await request(app.getHttpServer())
+        .get('/api/v1/internal/workforce/directory?search=ada.owner')
+        .set('Authorization', `Bearer ${token}`);
+      expect(names.body.data[0]).toMatchObject({ displayName: REAL });
+    });
+
+    it('sends by text or both when that is chosen, and the owner can fix someone’s address', async () => {
+      await seed(REAL);
+      const service = app.get(StaffSignInCodeService);
+      const way = jest.spyOn(service, 'chosenWay').mockResolvedValue('BOTH');
+      on = { email: true, sms: true };
+      await signIn(REAL);
+      expect([mail.length, texts.length]).toEqual([1, 0]);
+      const session = await signIn(REAL, PASSWORD, await lastCode());
+      const token = session.body.accessToken as string;
+      const change = (input: object) =>
+        request(app.getHttpServer())
+          .patch('/api/v1/internal/a2/workforce/staff-logins')
+          .set('Authorization', `Bearer ${token}`)
+          .send(input);
+      const id = session.body.principal.principalId as string;
+      expect((await change({ principalId: id, phone: '08031234567' })).status).toBe(200);
+      const both = await signIn(REAL);
+      expect(both.body.sentTo).toHaveLength(2);
+      expect(codeIn(texts[0]!.message)).toBe(codeIn(mail[1]!.message));
+      way.mockResolvedValue('SMS');
+      await signIn(REAL);
+      expect([mail.length, texts.length]).toEqual([2, 2]);
+      expect((await change({ principalId: 'nobody', email: 'x@gmail.com' })).status).toBe(404);
+      way.mockRestore();
+    });
+
+    /** The newest code and the sign-in it belongs to, as the person reads them. */
+    async function lastCode() {
+      const last = mail[mail.length - 1]!;
+      return { codeId: last.eventKey.split(':')[1], code: codeIn(last.message) };
+    }
+  });
+
+  it('the welcome email goes once to a new customer, even to an address not confirmed yet', async () => {
+    const id = randomUUID();
+    await dataSource.query(
+      `INSERT INTO customers (id, reference, customer_type, status, kyc_status, kyc_level)
+       VALUES ($1,'welcome-1','INDIVIDUAL','ACTIVE','APPROVED','LEVEL_1')`,
+      [id],
+    );
+    await dataSource.query(
+      `INSERT INTO customer_contact_methods (customer_id,type,value,normalized_value,is_primary)
+       VALUES ($1,'EMAIL','ada@gmail.com','ada@gmail.com',true)`,
+      [id],
+    );
+    await seedNotificationDefaultsV4(dataSource.manager);
+    const senders = app.get(NotificationProviderConfigService);
+    const welcome = app.get(CustomerWelcomeService);
+    const overview = jest.spyOn(senders, 'getOverview');
+    overview.mockResolvedValue({ email: { enabled: false, provider: 'none' } } as never);
+    expect(await welcome.sendWaiting()).toBe(0);
+    overview.mockResolvedValue({
+      email: { enabled: true, provider: 'brevo', gates: { configured: true }, version: 1 },
+    } as never);
+    const send = jest.spyOn(senders, 'sendEmail').mockResolvedValue({ success: true });
+    expect(await welcome.sendWaiting()).toBe(1);
+    expect(send.mock.calls[0]![0]).toMatchObject({
+      destination: 'ada@gmail.com',
+      subject: 'Welcome to MonieNaija',
+    });
+    expect(await welcome.sendWaiting()).toBe(0);
+    const inbox = await app.get(NotificationInboxService).listForCustomer(id);
+    expect(inbox.items[0]).toMatchObject({ title: 'Welcome to MonieNaija' });
+    jest.restoreAllMocks();
   });
 });
