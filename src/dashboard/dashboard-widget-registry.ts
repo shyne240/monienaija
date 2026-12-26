@@ -97,7 +97,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     kind: 'kpi-summary',
     drilldown: {
       view: 'transfers',
-      label: 'Open transaction detail →',
+      label: 'Open transactions →',
     },
   },
   {
@@ -118,7 +118,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     kind: 'table',
     drilldown: {
       view: 'transfers',
-      label: 'Open transaction detail →',
+      label: 'Open transactions →',
     },
   },
   {
@@ -142,7 +142,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     kind: 'status-breakdown',
     drilldown: {
       view: 'reconciliation',
-      label: 'Open reconciliation workspace →',
+      label: 'Open Money checks →',
     },
   },
   {
@@ -156,7 +156,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     // (`audit.search`), which is exactly why the console gates the affordance and not the numbers.
     drilldown: {
       view: 'auditEvents',
-      label: 'Search audit events →',
+      label: 'Open activity log →',
     },
   },
   {
@@ -181,7 +181,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     kind: 'kpi-summary',
     drilldown: {
       view: 'workforceDirectory',
-      label: 'Open workforce directory →',
+      label: 'Open all staff →',
     },
   },
   {
@@ -206,7 +206,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     kind: 'status-breakdown',
     drilldown: {
       view: 'agents',
-      label: 'Open agent network →',
+      label: 'Open agents →',
     },
   },
   {
@@ -219,7 +219,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     kind: 'table',
     drilldown: {
       view: 'agents',
-      label: 'Open onboarding queue →',
+      label: 'Open agent applications →',
       preset: 'openAgentApplications',
     },
   },
@@ -269,7 +269,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     kind: 'table',
     drilldown: {
       view: 'support',
-      label: 'Open support tickets →',
+      label: 'Open support cases →',
     },
   },
   {
@@ -282,7 +282,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     kind: 'status-breakdown',
     drilldown: {
       view: 'notificationOperations',
-      label: 'Open notification operations →',
+      label: 'Open message delivery →',
     },
   },
   {
@@ -294,7 +294,7 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetDefinition[] = [
     kind: 'link',
     drilldown: {
       view: 'customers',
-      label: 'Open customer directory →',
+      label: 'Open customers →',
     },
   },
 ];
