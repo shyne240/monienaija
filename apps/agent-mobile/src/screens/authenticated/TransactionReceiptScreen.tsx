@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useRoute } from '@react-navigation/native';
+import type { RouteProp} from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+
+const { brand } = theme;
 import { Button } from '../../components/Button';
 import { AgentReceipt, receiptFromHistoryItem } from '../../components/AgentReceipt';
 import {
@@ -75,9 +78,12 @@ export const TransactionReceiptScreen: React.FC = () => {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       {cached ? (
-        <AgentReceipt receipt={receiptFromHistoryItem(cached)} testID="history-receipt" />
+        <AgentReceipt receipt={shareSafeReceipt(cached)} testID="history-receipt" />
       ) : (
         <View style={styles.missingContainer}>
+          <Text style={styles.missingTitle} accessibilityRole="header">
+            Receipt not loaded
+          </Text>
           <Text style={styles.missing} testID="history-receipt-missing">
             This receipt is not loaded. Open it from your transaction history.
           </Text>
@@ -101,6 +107,33 @@ export const TransactionReceiptScreen: React.FC = () => {
   );
 };
 
+/**
+ * Share safety (board 07 / archive READ-ME): a shareable receipt must not carry
+ * PINs, OTPs or unmasked private data. The shared receipt model includes the
+ * beneficiary phone verbatim (and narration may repeat it), so this screen —
+ * the history-receipt entry point — masks phone-length digit runs in every
+ * displayed line AND in the share text before rendering. References, amounts,
+ * status and dates are untouched; short digit runs (amounts already formatted
+ * with separators, years) are not phone numbers and are left alone.
+ */
+export function maskPhoneLikeDigits(text: string): string {
+  return text.replace(/\+?\d[\d\s-]{7,}\d/g, (match) => {
+    const digits = match.replace(/\D/g, '');
+    if (digits.length < 9) return match;
+    return `${digits.slice(0, 3)} *** ${digits.slice(-4)}`;
+  });
+}
+
+function shareSafeReceipt(item: AgentHistoryItem) {
+  const receipt = receiptFromHistoryItem(item);
+  return {
+    ...receipt,
+    lines: receipt.lines.map((line) => ({ ...line, value: maskPhoneLikeDigits(line.value) })),
+    shareText: maskPhoneLikeDigits(receipt.shareText),
+    footerNote: receipt.footerNote ? maskPhoneLikeDigits(receipt.footerNote) : receipt.footerNote,
+  };
+}
+
 function findCachedHistoryItem(
   queryClient: ReturnType<typeof useQueryClient>,
   agentId: string | null,
@@ -119,17 +152,23 @@ function findCachedHistoryItem(
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    padding: theme.spacing.xl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    padding: theme.spacing.lg,
+    backgroundColor: brand.surface.page,
   },
   missingContainer: {
     alignItems: 'center',
     gap: theme.spacing.md,
     marginTop: theme.spacing.xxl,
   },
+  missingTitle: {
+    fontSize: theme.typography.sizes.md,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+    textAlign: 'center',
+  },
   missing: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 20,
   },

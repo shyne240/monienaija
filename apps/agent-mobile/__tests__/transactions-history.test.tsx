@@ -1,6 +1,8 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Share } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { TransactionsScreen } from '../src/screens/authenticated/TransactionsScreen';
 import { TransactionReceiptScreen } from '../src/screens/authenticated/TransactionReceiptScreen';
@@ -114,13 +116,24 @@ function wrap(ui: React.ReactElement) {
       mutations: { retry: false, gcTime: 0 },
     },
   });
-  return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
+  return { client, ...render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+      </SafeAreaProvider>,
+    ) };
 }
 
 describe('TransactionsScreen (unified Agent history)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ agentId: 'agent-uuid-1' });
+  });
+
+  test('shows the history heading below the branded navigator', async () => {
+    mockApi.getAgentTransactions.mockResolvedValue(pageOf([]));
+    const { findByTestId, getByText } = wrap(<TransactionsScreen />);
+    await findByTestId('history-empty');
+    expect(getByText('Transaction History')).toBeTruthy();
   });
 
   test('B.loading state renders while fetching', () => {
@@ -154,7 +167,7 @@ describe('TransactionsScreen (unified Agent history)', () => {
     expect(getByText('UNCLAIMED')).toBeTruthy();
     // Reference + counterparty safe fields:
     expect(getByText('Ref: CASH_IN-c2w-abc')).toBeTruthy();
-    expect(getByText('Customer · beneficiary 08030000099')).toBeTruthy();
+    expect(getByText('Customer · beneficiary 080 *** 0099')).toBeTruthy(); // row masks phone
     expect(getByText('Aggregator')).toBeTruthy();
     // Fee/commission rendered where authoritative:
     expect(getByText('Fee ₦50.00')).toBeTruthy();
@@ -162,6 +175,20 @@ describe('TransactionsScreen (unified Agent history)', () => {
     // NEVER internal ids:
     expect(queryByText(/journal-internal|transfer-internal/)).toBeNull();
     expect(queryByText(/internal-aggregator-uuid-77/)).toBeNull();
+  });
+
+  test('history filter rail exposes its selected state and retains all service filters', async () => {
+    mockApi.getAgentTransactions.mockResolvedValue(pageOf([]));
+    const { getByTestId, getByLabelText } = wrap(<TransactionsScreen />);
+    await waitFor(() => expect(getByTestId('history-empty')).toBeTruthy());
+    expect(getByLabelText('Transaction type filters; scroll to see more')).toBeTruthy();
+    expect(getByTestId('filter-all').props.accessibilityState.selected).toBe(true);
+    expect(getByTestId('filter-agent_defunding')).toBeTruthy();
+    fireEvent.press(getByTestId('filter-cash_in'));
+    await waitFor(() =>
+      expect(getByTestId('filter-cash_in').props.accessibilityState.selected).toBe(true),
+    );
+    expect(getByTestId('filter-all').props.accessibilityState.selected).toBe(false);
   });
 
   test('B.filter chips issue server-side type filters including Cash-to-Cash claims', async () => {
@@ -185,7 +212,7 @@ describe('TransactionsScreen (unified Agent history)', () => {
 
   test('B.wallet claim history uses an unsigned amount and safe Customer counterparty', async () => {
     mockApi.getAgentTransactions.mockResolvedValue(pageOf([c2cClaimRow]));
-    const { getAllByText, getByTestId, getByText, queryByText } = wrap(<TransactionsScreen />);
+    const { getByTestId, getByText, queryByText } = wrap(<TransactionsScreen />);
 
     await waitFor(() =>
       expect(getByTestId('transaction-row-claim-journal-internal-uuid-4')).toBeTruthy(),
@@ -194,7 +221,7 @@ describe('TransactionsScreen (unified Agent history)', () => {
     expect(getByText('Cash→Cash wallet claim')).toBeTruthy(); // wallet-specific row label
     expect(getByText('₦4,500.00')).toBeTruthy();
     expect(queryByText(/[+−]₦4,500\.00/)).toBeNull();
-    expect(getByText('Customer · beneficiary 08030000123')).toBeTruthy();
+    expect(getByText('Customer · beneficiary 080 *** 0123')).toBeTruthy(); // row masks phone
     expect(getByText('Ref: CASH_TO_CASH_CLAIM-claim-44')).toBeTruthy();
   });
 
@@ -306,6 +333,73 @@ describe('TransactionsScreen (unified Agent history)', () => {
     mockApi.getAgentTransactions.mockResolvedValueOnce(pageOf([{ ...c2cRow, id: 'not-cached' }]));
     fireEvent.press(missingView.getByTestId('history-receipt-reload'));
     await waitFor(() => expect(missingView.getByTestId('history-receipt')).toBeTruthy());
+  });
+
+  test('T13 search filters loaded rows by reference and states its loaded-only scope', async () => {
+    mockApi.getAgentTransactions.mockResolvedValue(pageOf([cashInRow, c2cRow]));
+    const { getByTestId, getByText, getAllByText, queryByTestId } = wrap(<TransactionsScreen />);
+    await waitFor(() => expect(getByTestId('transaction-row-journal-internal-uuid-1')).toBeTruthy());
+    // Date-group headings (board 07) are present for populated history.
+    expect(getAllByText(/Jun 2026/).length).toBeGreaterThan(0);
+    fireEvent.changeText(getByTestId('history-search'), 'C2C-x1');
+    await waitFor(() => expect(getByTestId('history-search-scope')).toBeTruthy());
+    expect(getByText(/1 of 2 loaded transactions match/)).toBeTruthy();
+    expect(queryByTestId('transaction-row-journal-internal-uuid-1')).toBeNull();
+    expect(getByTestId('transaction-row-transfer-internal-uuid-2')).toBeTruthy();
+    fireEvent.press(getByTestId('history-search-clear'));
+    await waitFor(() =>
+      expect(getByTestId('transaction-row-journal-internal-uuid-1')).toBeTruthy(),
+    );
+  });
+
+  test('T11/T13 empty search and empty filter both offer a way back to All', async () => {
+    mockApi.getAgentTransactions.mockResolvedValue(pageOf([cashInRow]));
+    const view = wrap(<TransactionsScreen />);
+    await waitFor(() => expect(view.getByTestId('history-search')).toBeTruthy());
+    fireEvent.changeText(view.getByTestId('history-search'), 'no-such-reference');
+    await waitFor(() => expect(view.getByTestId('history-empty-clear-search')).toBeTruthy());
+    fireEvent.press(view.getByTestId('history-empty-clear-search'));
+    await waitFor(() =>
+      expect(view.getByTestId('transaction-row-journal-internal-uuid-1')).toBeTruthy(),
+    );
+
+    mockApi.getAgentTransactions.mockResolvedValue(pageOf([]));
+    fireEvent.press(view.getByTestId('filter-cash_out'));
+    await waitFor(() => expect(view.getByTestId('history-empty-clear-filter')).toBeTruthy());
+    fireEvent.press(view.getByTestId('history-empty-clear-filter'));
+    await waitFor(() =>
+      expect(view.getByTestId('filter-all').props.accessibilityState.selected).toBe(true),
+    );
+  });
+
+  test('T12 receipt masks beneficiary phone on screen and in share text', async () => {
+    mockApi.getAgentTransactions.mockResolvedValue(pageOf([c2cRow]));
+    const { client } = wrap(<TransactionsScreen />);
+    await waitFor(() =>
+      expect(client.getQueryData(['agent-transactions', 'agent-uuid-1', 'ALL', 20])).toBeTruthy(),
+    );
+    mockRoute = {
+      key: 'k',
+      name: 'TransactionReceipt',
+      params: { itemId: 'transfer-internal-uuid-2' },
+    };
+    const shareSpy = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: Share.sharedAction } as never);
+    const receiptView = render(
+      <QueryClientProvider client={client}>
+        <TransactionReceiptScreen />
+      </QueryClientProvider>,
+    );
+    expect(receiptView.queryByText(/08030000099/)).toBeNull();
+    expect(receiptView.getAllByText(/080 \*\*\* 0099/).length).toBeGreaterThan(0);
+    fireEvent.press(receiptView.getByTestId('receipt-share'));
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+    const message = (shareSpy.mock.calls[0]?.[0] as { message: string }).message;
+    expect(message).not.toContain('08030000099');
+    expect(message).toContain('080 *** 0099');
+    expect(message).toContain('C2C-x1');
+    shareSpy.mockRestore();
   });
 
   test('B.load-more paginates cleanly past 100 rows using page=2, limit=100 without triggering backend reset', async () => {

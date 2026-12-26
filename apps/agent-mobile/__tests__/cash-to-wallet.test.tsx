@@ -23,6 +23,7 @@ import type { ResolvedRecipientView } from '../src/services/agent-api';
 jest.mock('../src/services/agent-api', () => ({
   resolveAgentRecipient: jest.fn(),
   agentCashIn: jest.fn(),
+  getAgentFinancialPosition: jest.fn(),
   describeApiError: jest.requireActual('../src/services/agent-api').describeApiError,
   isAmbiguousOperationOutcome: jest.requireActual('../src/services/agent-api')
     .isAmbiguousOperationOutcome,
@@ -31,6 +32,7 @@ jest.mock('../src/services/agent-api', () => ({
 const mockApi = jest.requireMock('../src/services/agent-api') as {
   resolveAgentRecipient: jest.Mock;
   agentCashIn: jest.Mock;
+  getAgentFinancialPosition: jest.Mock;
 };
 
 const mockNavigate = jest.fn();
@@ -81,7 +83,20 @@ function wrap(ui: React.ReactElement) {
   return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
 }
 
+/** Board 03 confirm-received gate: tick only when not already ticked (retries stay ticked). */
+function confirmCashReceived(getByTestId: (id: string) => any) {
+  const box = getByTestId('confirm-cash-received-checkbox');
+  if (!box.props.accessibilityState?.checked) fireEvent.press(box);
+}
+
 describe('Cash→Wallet — recipient step', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   beforeEach(() => jest.clearAllMocks());
 
   test('1+2. recipient entry + resolution success shows backend identity', async () => {
@@ -98,6 +113,26 @@ describe('Cash→Wallet — recipient step', () => {
     expect(mockApi.resolveAgentRecipient).toHaveBeenCalledWith('8000000001');
   });
 
+  test('an older lookup cannot restore a recipient after the identifier changes', async () => {
+    let complete!: (recipient: ResolvedRecipientView) => void;
+    mockApi.resolveAgentRecipient.mockReturnValueOnce(
+      new Promise<ResolvedRecipientView>((resolve) => {
+        complete = resolve;
+      }),
+    );
+    const { getByTestId, queryByTestId } = wrap(<CashToWalletRecipientScreen />);
+    fireEvent.changeText(getByTestId('recipient-input'), '8000000001');
+    fireEvent.press(getByTestId('recipient-verify-button'));
+    await waitFor(() => expect(mockApi.resolveAgentRecipient).toHaveBeenCalledTimes(1));
+    fireEvent.changeText(getByTestId('recipient-input'), '8000000002');
+    await act(async () => {
+      complete(customerRecipient);
+    });
+    expect(queryByTestId('recipient-identity-card')).toBeNull();
+    expect(queryByTestId('recipient-continue')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('3. resolution failure (404) shows sanitized error, no identity', async () => {
     mockApi.resolveAgentRecipient.mockRejectedValue(
       apiError('Recipient 8000000009 not found', 404),
@@ -105,7 +140,7 @@ describe('Cash→Wallet — recipient step', () => {
     const { getByTestId, getByText, queryByTestId } = wrap(<CashToWalletRecipientScreen />);
     fireEvent.changeText(getByTestId('recipient-input'), '8000000009');
     fireEvent.press(getByTestId('recipient-verify-button'));
-    await waitFor(() => expect(getByText('Recipient 8000000009 not found')).toBeTruthy());
+    await waitFor(() => expect(getByText(/Customer not found/)).toBeTruthy());
     expect(queryByTestId('recipient-identity-card')).toBeNull();
   });
 
@@ -156,6 +191,12 @@ describe('Cash→Wallet — amount step', () => {
     };
   });
 
+  test('amount heading does not imply cash was already collected', () => {
+    const { getByText, queryByText } = wrap(<CashToWalletAmountScreen />);
+    expect(getByText('Enter cash-in amount')).toBeTruthy();
+    expect(queryByText('How much cash did you receive?')).toBeNull();
+  });
+
   test('5. amount validation: zero/negative/3dp/bad input blocked client-side', () => {
     const { getByTestId, getByText } = wrap(<CashToWalletAmountScreen />);
     fireEvent.changeText(getByTestId('amount-input'), '0');
@@ -181,6 +222,19 @@ describe('Cash→Wallet — amount step', () => {
     expect(formatNairaFromMinor('250000')).toBe('₦2,500.00');
   });
 
+  test('formats valid amounts on blur without repairing invalid input', () => {
+    const { getByTestId } = wrap(<CashToWalletAmountScreen />);
+    const input = getByTestId('amount-input');
+    fireEvent.changeText(input, '2500.5');
+    fireEvent(input, 'blur');
+    expect(getByTestId('amount-input').props.value).toBe('2,500.50');
+    fireEvent.changeText(input, '1.555');
+    fireEvent(input, 'blur');
+    expect(getByTestId('amount-input').props.value).toBe('1.555');
+    fireEvent.press(getByTestId('amount-continue'));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('valid amount navigates to confirm with ONE idempotency key for attempt', async () => {
     const { getByTestId } = wrap(<CashToWalletAmountScreen />);
     fireEvent.changeText(getByTestId('amount-input'), '2500');
@@ -195,6 +249,13 @@ describe('Cash→Wallet — amount step', () => {
 });
 
 describe('Cash→Wallet — confirmation & submission', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   const params = {
     recipient: customerRecipient,
     amountMinor: '250000',
@@ -210,7 +271,9 @@ describe('Cash→Wallet — confirmation & submission', () => {
     const { getByText, getByTestId } = wrap(<CashToWalletConfirmScreen />);
     expect(getByText('Ada Nnaji')).toBeTruthy();
     expect(getByText('8000000001')).toBeTruthy();
-    expect(getByText('₦2,500.00 NGN')).toBeTruthy();
+    expect(getByTestId('confirm-cash-received').props.children).toBe('₦2,500.00 NGN');
+    expect(getByTestId('confirm-amount').props.children).toBe('₦2,500.00 NGN');
+    expect(getByTestId('confirm-float-debit').props.children).toBe('₦2,500.00 NGN');
     // No fee/commission presentation anywhere (backend provides none for preview).
     expect(getByTestId('confirm-summary-card')).toBeTruthy();
   });
@@ -219,6 +282,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockResolvedValue(cashInResult);
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(mockApi.agentCashIn).toHaveBeenCalledWith({
@@ -241,8 +305,10 @@ describe('Cash→Wallet — confirmation & submission', () => {
     );
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() => expect(mockApi.agentCashIn).toHaveBeenCalledTimes(1));
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit')); // button is loading-disabled → no second call
     expect(mockApi.agentCashIn).toHaveBeenCalledTimes(1);
     await act(async () => resolveIt(cashInResult));
@@ -253,6 +319,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockResolvedValue(cashInResult);
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() => expect(mockReset).toHaveBeenCalled());
 
@@ -270,7 +337,9 @@ describe('Cash→Wallet — confirmation & submission', () => {
     expect(view.getByTestId('receipt-heading').props.children).toBe('Cash→Wallet Receipt');
     expect(view.getByTestId('receipt-status').props.children).toBe('COMPLETED');
     expect(view.getByText('CASH_IN-c2w-abc')).toBeTruthy();
-    expect(view.getByText('₦2,500.00 NGN')).toBeTruthy();
+    expect(view.getByTestId('success-amount').props.children).toBe('₦2,500.00 NGN');
+    expect(view.getByTestId('success-stepper')).toBeTruthy();
+    expect(view.getByText('Cash-in completed')).toBeTruthy();
     // Internal identifiers never rendered:
     expect(view.queryByText(/internal-journal-9/)).toBeNull();
     expect(view.queryByText(/internal-customer-1/)).toBeNull();
@@ -282,6 +351,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockRejectedValue(apiError('Insufficient available balance', 409));
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toContain(
@@ -294,6 +364,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockRejectedValue(apiError('Per-transaction limit exceeded', 400));
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toContain(
@@ -306,6 +377,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockRejectedValue(apiError('Agent not permitted: AGENT_SUSPENDED', 403));
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toBe(
@@ -318,6 +390,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockRejectedValue(apiError('Transaction PIN invalid: PIN_INVALID', 401));
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toBe(
@@ -328,6 +401,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockRejectedValue(apiError('Transaction PIN is locked', 401));
     const second = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(second.getByTestId('pin-input'), '1234');
+    confirmCashReceived(second.getByTestId);
     fireEvent.press(second.getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(second.getByTestId('confirm-error').props.children).toBe(
@@ -340,6 +414,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockRejectedValue(apiError('ledger constraint stack trace internal', 500));
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toBe(
@@ -354,6 +429,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockRejectedValue(e);
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toBe(
@@ -374,18 +450,21 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockRejectedValueOnce(networkErr);
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() => expect(mockApi.agentCashIn).toHaveBeenCalledTimes(1));
     expect(mockApi.agentCashIn.mock.calls[0][0].idempotencyKey).toBe('c2w-abc');
 
     mockApi.agentCashIn.mockRejectedValueOnce(apiError('Internal error', 500));
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() => expect(mockApi.agentCashIn).toHaveBeenCalledTimes(2));
     expect(mockApi.agentCashIn.mock.calls[1][0].idempotencyKey).toBe('c2w-abc');
 
     mockApi.agentCashIn.mockResolvedValueOnce(cashInResult);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() => expect(mockReset).toHaveBeenCalled());
     expect(mockApi.agentCashIn.mock.calls[2][0].idempotencyKey).toBe('c2w-abc');
@@ -397,6 +476,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     const { client, getByTestId } = wrap(<CashToWalletConfirmScreen />);
     const spy = jest.spyOn(client, 'invalidateQueries');
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() => expect(mockReset).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledWith({ queryKey: ['agent-financial-position', 'agent-uuid-1'] });
@@ -413,6 +493,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     const pinInput = getByTestId('pin-input');
     fireEvent.changeText(pinInput, '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() => expect(mockReset).toHaveBeenCalled());
 
@@ -432,6 +513,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockRejectedValue(apiError('Transaction PIN invalid: PIN_INVALID', 401));
     const second = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(second.getByTestId('pin-input'), '1234');
+    confirmCashReceived(second.getByTestId);
     fireEvent.press(second.getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(second.getByText('Incorrect transaction PIN. Try again.')).toBeTruthy(),
@@ -443,6 +525,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     mockApi.agentCashIn.mockResolvedValue({ ...cashInResult, status: 'REPLAYED', replayed: true });
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() => expect(mockReset).toHaveBeenCalled());
     const resultParam = (mockReset.mock.calls[0]?.[0] as any).routes[0].params.result;
@@ -472,6 +555,13 @@ describe('Cash→Wallet — confirmation & submission', () => {
 // the durable SecureStorage-backed pending-operation record is what actually governs which key
 // reaches the network, not the fresh one in the new route params.
 describe('Cash→Wallet — Idempotency-Key durability across a simulated process kill', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   const agentId = 'agent-persist-c2w';
   const recipient = customerRecipient; // receivingNumber '8000000001'
 
@@ -493,6 +583,7 @@ describe('Cash→Wallet — Idempotency-Key durability across a simulated proces
 
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() => expect(mockApi.agentCashIn).toHaveBeenCalledTimes(1));
 
@@ -531,6 +622,7 @@ describe('Cash→Wallet — Idempotency-Key durability across a simulated proces
     };
     const second = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(second.getByTestId('pin-input'), '1234');
+    confirmCashReceived(second.getByTestId);
     fireEvent.press(second.getByTestId('confirm-submit'));
     await waitFor(() => expect(mockApi.agentCashIn).toHaveBeenCalledTimes(1));
 
@@ -548,6 +640,7 @@ describe('Cash→Wallet — Idempotency-Key durability across a simulated proces
     mockApi.agentCashIn.mockResolvedValueOnce(cashInResult);
     const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(getByTestId('pin-input'), '1234');
+    confirmCashReceived(getByTestId);
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() => expect(mockReset).toHaveBeenCalled());
     await waitFor(async () =>
@@ -566,6 +659,7 @@ describe('Cash→Wallet — Idempotency-Key durability across a simulated proces
     );
     const first = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(first.getByTestId('pin-input'), '1234');
+    confirmCashReceived(first.getByTestId);
     fireEvent.press(first.getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(first.getByTestId('confirm-error').props.children).toBe(
@@ -586,6 +680,7 @@ describe('Cash→Wallet — Idempotency-Key durability across a simulated proces
     };
     const second = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(second.getByTestId('pin-input'), '1234');
+    confirmCashReceived(second.getByTestId);
     fireEvent.press(second.getByTestId('confirm-submit'));
     await waitFor(() => expect(mockApi.agentCashIn).toHaveBeenCalledTimes(2));
     expect(mockApi.agentCashIn.mock.calls[1][0].idempotencyKey).toBe('c2w-clean-retry-key');
@@ -615,8 +710,115 @@ describe('Cash→Wallet — Idempotency-Key durability across a simulated proces
     };
     const second = wrap(<CashToWalletConfirmScreen />);
     fireEvent.changeText(second.getByTestId('pin-input'), '1234');
+    confirmCashReceived(second.getByTestId);
     fireEvent.press(second.getByTestId('confirm-submit'));
     await waitFor(() => expect(mockApi.agentCashIn).toHaveBeenCalledTimes(1));
     expect(mockApi.agentCashIn.mock.calls[0][0].idempotencyKey).toBe('c2w-amount-b-own-key');
+  });
+});
+
+describe('Cash-in board 03 — Journey Wave 2 states', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useAuthStore.setState({ agentId: 'agent-wave2' });
+  });
+
+  test('B4 verified card and B1/B2 accessible recipient entry', async () => {
+    mockApi.resolveAgentRecipient.mockResolvedValue(customerRecipient);
+    const { getByTestId, getByText } = wrap(<CashToWalletRecipientScreen />);
+    expect(getByTestId('recipient-input').props.accessibilityLabel).toBe(
+      'Customer receiving number',
+    );
+    fireEvent.changeText(getByTestId('recipient-input'), '8000000001');
+    fireEvent(getByTestId('recipient-input'), 'submitEditing');
+    await waitFor(() => expect(getByText('✓ Customer verified')).toBeTruthy());
+  });
+
+  test('B5-B8 amount preview, server float tile, over-limit amount is not client-capped', async () => {
+    mockApi.getAgentFinancialPosition.mockResolvedValue({
+      agentId: 'agent-wave2',
+      currency: 'NGN',
+      balanceMinor: '25000000',
+      availableBalanceMinor: '25000000',
+      walletExists: true,
+    });
+    mockRoute = {
+      key: 'k',
+      name: 'CashToWalletAmount',
+      params: { recipient: customerRecipient },
+    };
+    const { getByTestId, getByText } = wrap(<CashToWalletAmountScreen />);
+    await waitFor(() => expect(getByText('₦250,000.00 NGN')).toBeTruthy());
+    expect(getByText('Available agent float')).toBeTruthy();
+    fireEvent.changeText(getByTestId('amount-input'), '999999');
+    expect(getByTestId('amount-preview').props.children.join('')).toContain('₦999,999.00');
+    fireEvent.press(getByTestId('amount-continue'));
+    // No fabricated client limit: the server decides at authorization (B8/B11).
+    expect(mockNavigate).toHaveBeenCalledWith(
+      'CashToWalletConfirm',
+      expect.objectContaining({ amountMinor: '99999900' }),
+    );
+  });
+
+  test('B9/B10 confirm-received checkbox gates submission before PIN authorization', async () => {
+    mockRoute = {
+      key: 'k',
+      name: 'CashToWalletConfirm',
+      params: { recipient: customerRecipient, amountMinor: '250000', idempotencyKey: 'c2w-wave2' },
+    };
+    const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
+    const box = getByTestId('confirm-cash-received-checkbox');
+    expect(box.props.accessibilityRole).toBe('checkbox');
+    expect(box.props.accessibilityState.checked).toBe(false);
+    fireEvent.changeText(getByTestId('pin-input'), '12a34');
+    expect(getByTestId('pin-input').props.value).toBe('1234');
+    fireEvent.press(getByTestId('confirm-submit'));
+    await waitFor(() =>
+      expect(getByTestId('confirm-error').props.children).toMatch(/Confirm that you have received/),
+    );
+    expect(mockApi.agentCashIn).not.toHaveBeenCalled();
+  });
+
+  test('confirm-received checkbox toggles with Space key (web keyboard pattern)', () => {
+    mockRoute = {
+      key: 'k',
+      name: 'CashToWalletConfirm',
+      params: { recipient: customerRecipient, amountMinor: '250000', idempotencyKey: 'c2w-kbd' },
+    };
+    const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
+    const box = getByTestId('confirm-cash-received-checkbox');
+    expect(box.props.accessibilityState.checked).toBe(false);
+    // RN Web Pressable does not Space-activate role="checkbox"; the screen handles it.
+    fireEvent(box, 'keyDown', { key: ' ', preventDefault: jest.fn() });
+    expect(getByTestId('confirm-cash-received-checkbox').props.accessibilityState.checked).toBe(true);
+    fireEvent(getByTestId('confirm-cash-received-checkbox'), 'keyDown', {
+      key: ' ',
+      preventDefault: jest.fn(),
+    });
+    expect(getByTestId('confirm-cash-received-checkbox').props.accessibilityState.checked).toBe(false);
+    expect(mockApi.agentCashIn).not.toHaveBeenCalled();
+  });
+
+  test('storage guard fails closed and does not submit (mocked storage failure)', async () => {
+    await clearPendingAgentOperation('agent-wave2', 'CASH_IN');
+    mockRoute = {
+      key: 'k',
+      name: 'CashToWalletConfirm',
+      params: { recipient: customerRecipient, amountMinor: '250000', idempotencyKey: 'c2w-store' },
+    };
+    const screen = wrap(<CashToWalletConfirmScreen />);
+    const storage = jest
+      .spyOn(SecureStorage, 'set')
+      .mockRejectedValueOnce(new Error('disk unavailable'));
+    fireEvent.changeText(screen.getByTestId('pin-input'), '1234');
+    confirmCashReceived(screen.getByTestId);
+    fireEvent.press(screen.getByTestId('confirm-submit'));
+    await waitFor(() =>
+      expect(screen.getByTestId('confirm-error').props.children).toMatch(
+        /Secure storage unavailable\. Cash-in was not submitted/,
+      ),
+    );
+    expect(mockApi.agentCashIn).not.toHaveBeenCalled();
+    storage.mockRestore();
   });
 });

@@ -168,34 +168,6 @@ export async function clearPendingAgentOperation(
 const ALL_OPERATION_TYPES: AgentOperationType[] = ['CASH_IN', 'CASH_OUT', 'CASH_TO_CASH_SEND'];
 
 /**
- * ARENA 3 — A088: does THIS Agent have any interrupted operation on this device?
- *
- * Used once, at sign-in, to decide whether the app must land on the pending-operation
- * recovery check instead of Home ("sign in to check the interrupted operation").
- *
- * Fail-closed towards TRUE: a record that exists but cannot be read (invalid/unreadable
- * durable state) still counts as present — the recovery screen must surface it as an
- * honest unreadable-state boundary rather than silently proceeding as if nothing were
- * pending. Absence of every record is the only FALSE answer; nothing is ever discarded
- * by this check.
- */
-export async function hasPendingAgentOperationFor(agentId: string): Promise<boolean> {
-  for (const type of ALL_OPERATION_TYPES) {
-    try {
-      if (await loadPendingAgentOperation(agentId, type)) return true;
-    } catch {
-      return true; // present-but-unreadable still requires the recovery check
-    }
-  }
-  try {
-    if (await loadPendingCashToCashLocatorClaim(agentId)) return true;
-  } catch {
-    return true;
-  }
-  return false;
-}
-
-/**
  * ARENA 1 Six-Digit Redemption (`POST /api/v1/agents/cash-to-cash/claims/recover-by-number`)
  * requires the SAME claiming Agent session AND the ORIGINAL financial `idempotencyKey` alongside
  * `(senderPhone, transferNumber)`. Persisting ONLY those non-secret locator & idempotency fields

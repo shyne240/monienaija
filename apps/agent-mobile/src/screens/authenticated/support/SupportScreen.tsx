@@ -1,11 +1,25 @@
 import React, { useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useQuery } from '@tanstack/react-query';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { AgentTabBar } from '../../../components/AgentTabBar';
 import { Button } from '../../../components/Button';
 import { LoadingState } from '../../../components/LoadingState';
 import { ErrorState } from '../../../components/ErrorState';
@@ -34,6 +48,7 @@ export const SupportScreen: React.FC = () => {
     queryFn: () => getAgentSupportTickets(page, 20),
     enabled: !!agentId,
     staleTime: 15_000,
+    placeholderData: keepPreviousData,
   });
 
   const tickets = ticketsQuery.data?.items ?? [];
@@ -45,8 +60,8 @@ export const SupportScreen: React.FC = () => {
   };
 
   const renderStatusBadge = (status: string) => {
-    let badgeStyle = styles.badgeOpen;
-    let textStyle = styles.badgeTextOpen;
+    let badgeStyle: StyleProp<ViewStyle> = styles.badgeOpen;
+    let textStyle: StyleProp<TextStyle> = styles.badgeTextOpen;
 
     if (status === 'IN_PROGRESS') {
       badgeStyle = styles.badgeInProgress;
@@ -61,7 +76,7 @@ export const SupportScreen: React.FC = () => {
 
     return (
       <View style={[styles.badge, badgeStyle]}>
-        <Text style={[styles.badgeText, textStyle]}>{status.replace('_', ' ')}</Text>
+        <Text style={[styles.badgeText, textStyle]}>{status.replace(/_/g, ' ')}</Text>
       </View>
     );
   };
@@ -69,30 +84,36 @@ export const SupportScreen: React.FC = () => {
   const renderTicketItem = ({ item }: { item: AgentSupportTicket }) => (
     <TouchableOpacity
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.subject}. Reference ${item.reference}. Status ${item.status.replace(/_/g, ' ')}. Category ${formatCategory(item.category)}.`}
+      accessibilityHint="Opens case details"
       onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: item.id })}
       testID={`support-ticket-item-${item.id}`}
     >
       <Card style={styles.ticketCard}>
-        <View style={styles.ticketHeader}>
-          <Text style={styles.ticketReference} testID={`support-ticket-ref-${item.id}`}>
-            {item.reference}
-          </Text>
-          {renderStatusBadge(item.status)}
-        </View>
-
-        <Text style={styles.ticketSubject} numberOfLines={1}>
-          {item.subject}
-        </Text>
-
-        <Text style={styles.ticketDescription} numberOfLines={2}>
-          {item.description}
-        </Text>
-
-        <View style={styles.ticketFooter}>
-          <View style={styles.categoryBadge}>
-            <Text style={styles.categoryBadgeText}>{formatCategory(item.category)}</Text>
+        <MaterialCommunityIcons
+          name="clipboard-text-outline"
+          size={26}
+          color={brand.green.main}
+        />
+        <View style={styles.ticketContent}>
+          <View style={styles.ticketHeader}>
+            <Text style={styles.ticketReference} testID={`support-ticket-ref-${item.id}`}>
+              {item.reference}
+            </Text>
+            {renderStatusBadge(item.status)}
           </View>
-          <Text style={styles.ticketDate}>{formatDate(item.createdAt)}</Text>
+
+          <Text style={styles.ticketSubject} numberOfLines={2}>
+            {item.subject}
+          </Text>
+
+          <View style={styles.ticketFooter}>
+            <View style={styles.categoryBadge}>
+              <Text style={styles.categoryBadgeText}>{formatCategory(item.category)}</Text>
+            </View>
+            <Text style={styles.ticketDate}>{formatDate(item.createdAt)}</Text>
+          </View>
         </View>
       </Card>
     </TouchableOpacity>
@@ -100,25 +121,40 @@ export const SupportScreen: React.FC = () => {
 
   const renderHeader = () => (
     <View style={styles.headerContainer}>
-      <Card style={styles.introCard} testID="support-intro-card">
-        <Text style={styles.title}>Agent Support</Text>
-        <Text style={styles.description}>
-          Need help with your account, transaction authorizations, terminal devices, or wallet
-          funding? Create a support request below and our operations team will assist you.
-        </Text>
-        <Button
-          label="New Support Request"
-          onPress={() => navigation.navigate('CreateSupportTicket')}
-          testID="support-new-ticket-button"
-          style={styles.newTicketButton}
-        />
-      </Card>
+      <TouchableOpacity
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel="Report a problem. Having an issue with a transaction or your account? Tell us what happened."
+        accessibilityHint="Opens the new support request form"
+        onPress={() => navigation.navigate('CreateSupportTicket')}
+        testID="support-new-ticket-button"
+      >
+        <Card style={styles.introCard} testID="support-intro-card">
+          <MaterialCommunityIcons name="headset" size={34} color={brand.green.main} />
+          <View style={styles.introText}>
+            <Text style={styles.title}>Report a problem</Text>
+            <Text style={styles.description}>
+              Having an issue with a transaction or your account? Tell us what happened.
+            </Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={24} color={brand.green.main} />
+        </Card>
+      </TouchableOpacity>
+
+      {ticketsQuery.isError && tickets.length > 0 && (
+        <Card style={styles.refreshErrorCard} testID="support-refresh-error">
+          <Text style={styles.refreshErrorText}>
+            Could not refresh. Showing your last loaded cases.
+          </Text>
+          <Button label="Retry" variant="outline" size="small" onPress={handleRefresh} />
+        </Card>
+      )}
 
       <View style={styles.sectionTitleRow}>
-        <Text style={styles.sectionTitle}>Your Support Requests</Text>
+        <Text style={styles.sectionTitle} accessibilityRole="header">My cases</Text>
         {pagination && pagination.total > 0 && (
           <Text style={styles.ticketCountText} testID="support-ticket-count">
-            {pagination.total} {pagination.total === 1 ? 'request' : 'requests'}
+            {pagination.total} {pagination.total === 1 ? 'case' : 'cases'}
           </Text>
         )}
       </View>
@@ -156,43 +192,54 @@ export const SupportScreen: React.FC = () => {
 
     return (
       <Card style={styles.emptyCard} testID="support-empty-card">
-        <Text style={styles.emptyIcon}>💬</Text>
-        <Text style={styles.emptyTitle}>No Support Requests</Text>
+        <MaterialCommunityIcons name="message-text-outline" size={36} color={brand.ink.muted} />
+        <Text style={styles.emptyTitle}>No cases yet</Text>
         <Text style={styles.emptyText}>
-          You have not submitted any support requests yet. If you encounter any issues, tap
-          &quot;New Support Request&quot; above to reach out.
+          You have not reported a problem yet. Tap &quot;Report a problem&quot; above if you need
+          help.
         </Text>
       </Card>
     );
   };
 
-  if (ticketsQuery.isLoading && !ticketsQuery.isRefetching) {
-    return <LoadingState message="Loading support requests…" testID="support-loading" />;
+  if ((!agentId || ticketsQuery.isLoading) && !ticketsQuery.isRefetching) {
+    return (
+      <View style={styles.screen}>
+        <LoadingState message="Loading support requests…" testID="support-loading" />
+        <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
+      </View>
+    );
   }
 
   if (ticketsQuery.isError && !tickets.length) {
     return (
-      <ErrorState
-        title="Could Not Load Support"
-        message={describeSupportError(ticketsQuery.error)}
-        onRetry={handleRefresh}
-        retryLabel="Retry"
-      />
+      <View style={styles.screen}>
+        <ErrorState
+          title="Could Not Load Support"
+          message={describeSupportError(ticketsQuery.error)}
+          onRetry={handleRefresh}
+          retryLabel="Retry"
+        />
+        <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
+      </View>
     );
   }
 
   return (
+    <View style={styles.screen}>
     <FlatList
       data={tickets}
       keyExtractor={(item) => item.id}
       renderItem={renderTicketItem}
-      ListHeaderComponent={renderHeader}
-      ListFooterComponent={renderFooter}
-      ListEmptyComponent={renderEmpty}
+      ListHeaderComponent={renderHeader()}
+      ListFooterComponent={renderFooter()}
+      ListEmptyComponent={renderEmpty()}
       contentContainerStyle={styles.container}
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
       testID="support-ticket-list"
     />
+      <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
+    </View>
   );
 };
 
@@ -209,11 +256,11 @@ function formatCategory(category: string): string {
     case 'OUTLET':
       return 'Outlet';
     case 'TERMINAL':
-      return 'Terminal';
+      return 'Terminal / POS';
     case 'PIN':
       return 'Transaction PIN';
     case 'AUTHENTICATION':
-      return 'Auth & Login';
+      return 'Login & Access';
     case 'FUNDING':
       return 'Funding';
     case 'TRANSFER':
@@ -222,6 +269,8 @@ function formatCategory(category: string): string {
       return 'Wallet';
     case 'PROFILE':
       return 'Profile';
+    case 'OTHER':
+      return 'Other Issue';
     default:
       return 'General';
   }
@@ -241,11 +290,13 @@ function formatDate(iso?: string): string {
 }
 
 const styles = StyleSheet.create({
+  /** Column so the tab bar sits below the list. */
+  screen: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.md,
   },
   headerContainer: {
@@ -253,24 +304,42 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xs,
   },
   introCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    backgroundColor: brand.green.wash,
+    borderColor: brand.green.hairline,
+    minHeight: 88,
+  },
+  introText: {
+    flex: 1,
+    minWidth: 0,
+    gap: theme.spacing.xs,
+  },
+  refreshErrorCard: {
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.alert.amberWash,
+    borderColor: brand.alert.amberWash,
+  },
+  refreshErrorText: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.alert.amberInk,
+    lineHeight: 20,
   },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   description: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
-  },
-  newTicketButton: {
-    marginTop: theme.spacing.xs,
   },
   sectionTitleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: theme.spacing.xs,
@@ -279,124 +348,132 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   ticketCountText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   ticketCard: {
-    gap: theme.spacing.xs,
-    backgroundColor: theme.colors.neutral.white,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.md,
+    backgroundColor: brand.surface.page,
     marginBottom: theme.spacing.sm,
+  },
+  ticketContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: theme.spacing.xs,
   },
   ticketHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: theme.spacing.sm,
   },
   ticketReference: {
-    fontSize: theme.typography.sizes.xs,
-    fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.light,
+    flexShrink: 1,
+    fontSize: theme.typography.sizes.base,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
   },
   badge: {
+    flexShrink: 0,
     borderRadius: 10,
     paddingVertical: 2,
     paddingHorizontal: theme.spacing.sm,
   },
   badgeOpen: {
-    backgroundColor: theme.colors.feedback.warningLight,
+    backgroundColor: brand.wash.cream,
   },
   badgeInProgress: {
-    backgroundColor: '#EBF5FF',
+    backgroundColor: brand.wash.cream,
   },
   badgeResolved: {
-    backgroundColor: theme.colors.feedback.successLight,
+    backgroundColor: brand.wash.mint,
   },
   badgeClosed: {
-    backgroundColor: theme.colors.neutral.lightGray,
+    backgroundColor: brand.wash.peach,
   },
   badgeText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: theme.typography.weights.bold,
   },
   badgeTextOpen: {
-    color: theme.colors.feedback.warning,
+    color: brand.alert.amberInk,
   },
   badgeTextInProgress: {
-    color: theme.colors.primary.light,
+    color: brand.alert.amberInk,
   },
   badgeTextResolved: {
-    color: theme.colors.feedback.success,
+    color: brand.green.dark,
   },
   badgeTextClosed: {
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   ticketSubject: {
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
-  },
-  ticketDescription: {
-    fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
-    lineHeight: 18,
+    color: brand.ink.body,
+    lineHeight: 19,
   },
   ticketFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: theme.spacing.xs,
   },
   categoryBadge: {
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     borderRadius: 6,
     paddingVertical: 2,
     paddingHorizontal: theme.spacing.xs,
   },
   categoryBadgeText: {
     fontSize: 10,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontWeight: theme.typography.weights.medium,
   },
   ticketDate: {
     fontSize: 10,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   emptyCard: {
     alignItems: 'center',
     paddingVertical: theme.spacing.xl,
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.neutral.white,
-  },
-  emptyIcon: {
-    fontSize: 36,
-    marginBottom: theme.spacing.xs,
+    backgroundColor: brand.surface.page,
   },
   emptyTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   emptyText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 18,
     paddingHorizontal: theme.spacing.lg,
   },
   paginationRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: theme.spacing.md,
   },
   pageButton: {
-    minWidth: 100,
+    flex: 1,
+    minWidth: 88,
   },
   pageIndicator: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
 });

@@ -1,9 +1,13 @@
 import React from 'react';
-import { StyleSheet, Text, TextInput } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
+import { Input } from '../../components/Input';
 import { ApiClient } from '../../services/api-client';
 import { theme } from '../../theme';
+import { toPressHandler } from '../../utils/press-handler';
+
+const { brand } = theme;
 
 type Contact = { registeredPhone: string | null; verifiedAt: string | null; smsEnabled: boolean };
 
@@ -16,20 +20,31 @@ export const AgentContactCard: React.FC = () => {
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState('');
   const inFlight = React.useRef(false);
+  const [contactLoading, setContactLoading] = React.useState(true);
+  const [contactError, setContactError] = React.useState(false);
+  const [readAttempt, setReadAttempt] = React.useState(0);
   React.useEffect(() => {
     let alive = true;
+    setContactLoading(true);
+    setContactError(false);
     ApiClient.get<Contact>('api/v1/agents/me/contact').then(
       (result) => {
-        if (alive) setContact(result);
+        if (alive) {
+          setContact(result);
+          setContactLoading(false);
+        }
       },
       () => {
-        if (alive) setMessage('Contact information is unavailable. Try again later.');
+        if (alive) {
+          setContactError(true);
+          setContactLoading(false);
+        }
       },
     );
     return () => {
       alive = false;
     };
-  }, []);
+  }, [readAttempt]);
   const requestCode = async () => {
     if (inFlight.current || !phone.trim()) return;
     inFlight.current = true;
@@ -98,16 +113,33 @@ export const AgentContactCard: React.FC = () => {
   return (
     <Card style={styles.card} testID="agent-contact-card">
       <Text style={styles.title}>Registered phone</Text>
-      <Text>
-        {contact?.registeredPhone
-          ? `Verified: ${contact.registeredPhone}`
-          : 'No verified registered phone.'}
-      </Text>
-      <Text>
+      {contactLoading ? (
+        <Text style={styles.body}>Loading contact information…</Text>
+      ) : contactError ? (
+        <>
+          <Text style={styles.body} accessibilityRole="alert">
+            Contact information is unavailable.
+          </Text>
+          <Button
+            label="Retry contact information"
+            variant="outline"
+            onPress={() => setReadAttempt((n) => n + 1)}
+          />
+        </>
+      ) : (
+        <Text style={styles.body}>
+          {contact?.registeredPhone
+            ? `Verified: ${contact.registeredPhone}`
+            : 'No verified registered phone.'}
+        </Text>
+      )}
+      <Text style={styles.helper}>
         A receiving number is not a verified phone. Verify a phone you control to receive eligible
         notifications.
       </Text>
-      <TextInput
+      <Input
+        label="Phone number"
+        accessibilityLabel="Phone number"
         testID="agent-contact-phone"
         value={phone}
         keyboardType="phone-pad"
@@ -118,13 +150,18 @@ export const AgentContactCard: React.FC = () => {
           setRequestedPhone('');
           setCode('');
         }}
-        style={styles.input}
       />
-      <Button label="Request verification code" onPress={requestCode} loading={busy} />
+      <Button
+        label="Request verification code"
+        onPress={toPressHandler(requestCode)}
+        loading={busy}
+      />
       {!!requestedPhone && (
         <>
-          <Text>Enter the code for {requestedPhone}.</Text>
-          <TextInput
+          <Text style={styles.body}>Enter the code for {requestedPhone}.</Text>
+          <Input
+            label="Verification code"
+            accessibilityLabel="Verification code"
             testID="agent-contact-code"
             value={code}
             keyboardType="number-pad"
@@ -133,9 +170,8 @@ export const AgentContactCard: React.FC = () => {
             maxLength={6}
             placeholder="Six-digit code"
             onChangeText={setCode}
-            style={styles.input}
           />
-          <Button label="Verify phone" onPress={verifyCode} loading={busy} />
+          <Button label="Verify phone" onPress={toPressHandler(verifyCode)} loading={busy} />
         </>
       )}
       {contact?.registeredPhone && (
@@ -144,7 +180,7 @@ export const AgentContactCard: React.FC = () => {
           <Button
             variant="outline"
             label={contact.smsEnabled ? 'Disable SMS notifications' : 'Enable SMS notifications'}
-            onPress={() => preference(!contact.smsEnabled)}
+            onPress={() => void preference(!contact.smsEnabled)}
             loading={busy}
           />
         </>
@@ -155,7 +191,8 @@ export const AgentContactCard: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  card: { marginBottom: 16 },
-  title: { fontSize: 18, fontWeight: '600', color: theme.colors.neutral.charcoal },
-  input: { borderWidth: 1, borderColor: '#aaa', borderRadius: 8, padding: 10, marginVertical: 8 },
+  card: { marginBottom: 16, gap: theme.spacing.sm },
+  title: { fontSize: 18, fontWeight: '600', color: brand.ink.body },
+  body: { color: brand.ink.body, fontSize: theme.typography.sizes.sm, lineHeight: 20 },
+  helper: { color: brand.ink.muted, fontSize: theme.typography.sizes.sm, lineHeight: 20 },
 });

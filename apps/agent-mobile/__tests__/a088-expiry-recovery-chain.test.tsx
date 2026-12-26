@@ -1,641 +1,265 @@
-/**
- * ARENA 3 — A088 verification chain: expiry → sign-in → same-Agent reconciliation.
- *
- * Every step below runs the REAL production module for that step:
- *   - expiry          → real ApiClient.request + real purge + real onSessionPurged listener
- *   - sign-in         → real auth-store.login + real agent-api.login (fetch is the only seam)
- *   - landing         → real pendingRecoveryLanding decision from Agent-scoped storage
- *   - reconciliation  → real PendingOperationRecoveryScreen + real recover endpoints
- *   - outcomes        → completed / pending / uncertain / different-Agent refusal
- *
- * What is asserted throughout: no automatic submission or replay of money movement,
- * original Idempotency-Key preservation, no expired bearer retained, and the honest
- * status boundary (exact missing contract) where the API cannot establish an outcome.
- *
- * Native-only durable-storage acceptance is deliberately NOT claimed here: in tests
- * SecureStorage runs its in-memory test path (see secure-storage.ts). Native proof
- * stays a separate, open, device-only item; no storage safeguard was weakened.
- */
+import { waitFor, render, fireEvent } from '@testing-library/react-native';
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { PendingOperationRecoveryScreen } from '../src/screens/authenticated/PendingOperationRecoveryScreen';
-import { LoginScreen } from '../src/screens/unauthenticated/LoginScreen';
-import { CashToWalletConfirmScreen } from '../src/screens/authenticated/cash-in/CashToWalletConfirmScreen';
-import { useAuthStore } from '../src/store/auth-store';
+import { CashToCashClaimConfirmScreen } from '../src/screens/authenticated/cash-to-cash/CashToCashClaimConfirmScreen';
+import { CashToCashClaimRecipientScreen } from '../src/screens/authenticated/cash-to-cash/CashToCashClaimRecipientScreen';
 import {
-  ApiClient,
-  AGENT_SESSION_KEYS,
-  ApiError,
-  onSessionPurged,
-} from '../src/services/api-client';
-import { SecureStorage } from '../src/services/secure-storage';
-import {
-  loadPendingAgentOperation,
-  savePendingAgentOperation,
-  savePendingCashToCashLocatorClaim,
   clearPendingCashToCashLocatorClaim,
-  type PendingAgentOperation,
+  loadPendingCashToCashLocatorClaim,
+  savePendingCashToCashLocatorClaim,
+  type PendingCashToCashLocatorClaim,
 } from '../src/services/pending-operation';
-import { isSessionExpiryError, isSessionExpiryNotice } from '../src/utils/session-expiry';
+import { useAuthStore } from '../src/store/auth-store';
+import type * as AgentApi from '../src/services/agent-api';
+
+/**
+ * A088 — end-to-end proof of the expired-session recovery chain.
+ *
+ * The unit tests elsewhere assert individual links. This suite walks the WHOLE chain in one place,
+ * because the requirement is a property of the chain, not of any link:
+ *
+ *   1. An authorized claim leaves a pending record holding the ORIGINAL idempotency key.
+ *   2. The session expires on the money call (401 with the bearer-expiry message).
+ *   3. The screen does NOT clear the pending record — the key survives the purge.
+ *   4. After re-authentication the Agent is stopped at the claim entry point, cannot open the claim
+ *      form, and gets an explicit recovery affordance instead.
+ *   5. Recovery resubmits the SAME key, and nothing submits automatically.
+ *
+ * Step 5 is the one that cannot be established by copy alone: "do not start a replacement" is a
+ * claim about behaviour, so it is asserted by counting calls to the money endpoint.
+ */
+
+jest.mock('../src/services/agent-api', () => ({
+  resolveCustomerRecipient: jest.fn(),
+  requestAgentMfaChallenge: jest.fn(),
+  agentCashToCashClaim: jest.fn(),
+  agentCashToCashClaimByNumber: jest.fn(),
+  getAgentCashToCashClaim: jest.fn(),
+  recoverAgentCashToCashClaimByNumber: jest.fn(),
+  // Real implementations: these are pure formatters, not spies, and the screens call them.
+  describeApiError: jest.requireActual<typeof AgentApi>(
+    '../src/services/agent-api',
+  ).describeApiError,
+  describeCashToCashClaimError: jest.requireActual<typeof AgentApi>(
+    '../src/services/agent-api',
+  ).describeCashToCashClaimError,
+}));
+
+type ApiMock = {
+  resolveCustomerRecipient: jest.Mock;
+  requestAgentMfaChallenge: jest.Mock;
+  agentCashToCashClaim: jest.Mock;
+  agentCashToCashClaimByNumber: jest.Mock;
+  getAgentCashToCashClaim: jest.Mock;
+  recoverAgentCashToCashClaimByNumber: jest.Mock;
+};
+const mockApi = jest.requireMock<ApiMock>('../src/services/agent-api');
 
 const mockNavigate = jest.fn();
 const mockReset = jest.fn();
-let mockRoute: any = { key: 'k', name: 'route', params: {} };
-
+let mockRoute: { key: string; name: string; params: Record<string, unknown> } = {
+  key: 'k',
+  name: 'route',
+  params: {},
+};
+// A STABLE navigation object, not a fresh literal per call. The confirm screen's recovery effect
+// lists `navigation` in its dependency array; returning a new object each render makes the effect
+// re-run on every render, which resets recoveryStatus to CHECKING and unmounts the MFA card. Real
+// react-navigation returns a stable object, so this mirrors production rather than papering over it.
+const mockNavigation = { navigate: mockNavigate, reset: mockReset };
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate, reset: mockReset }),
+  useNavigation: () => mockNavigation,
   useRoute: () => mockRoute,
 }));
 
-/* ------------------------------------------------------------------ *
- * fetch seam — the only replaced edge. Everything else is real.
- * ------------------------------------------------------------------ */
+const ORIGINAL_KEY = 'original-idempotency-key-0001';
 
-type FetchCall = { url: string; init: RequestInit & { headers: Record<string, string> } };
-const fetchCalls: FetchCall[] = [];
-let fetchRouter: (url: string, init: FetchCall['init']) => unknown;
-
-const jsonResponse = (status: number, body: unknown) => ({
-  ok: status >= 200 && status < 300,
-  status,
-  headers: {
-    get: (name: string) =>
-      name.toLowerCase() === 'content-type' ? 'application/json' : null,
-  },
-  json: async () => body,
-  text: async () => JSON.stringify(body),
-});
-
-const AGENT_A = '3f99fdc2-1111-4abc-9def-0aaabbbbcccc';
-const AGENT_B = '9b88eeee-2222-4cba-8def-0aaabbbbcccc';
-const SESSION_A = {
-  accessToken: 'fresh-token-a',
-  tokenType: 'Bearer',
-  expiresAt: new Date(Date.now() + 3600_000).toISOString(),
-  agentId: AGENT_A,
-  sessionId: 'session-a-2',
-};
-const SESSION_B = {
-  ...SESSION_A,
-  accessToken: 'fresh-token-b',
-  agentId: AGENT_B,
-  sessionId: 'session-b-1',
+const apiError = (message: string, status: number) => {
+  const e = new Error(message) as Error & { status: number };
+  e.name = 'ApiError';
+  e.status = status;
+  return e;
 };
 
-const cashOutRecord: PendingAgentOperation = {
-  agentId: AGENT_A,
-  operationType: 'CASH_OUT',
-  idempotencyKey: 'op-key-original-1',
-  counterpartyId: 'customer-uuid-1',
-  amountMinor: '250000',
-  currency: 'NGN',
-  createdAt: '2026-12-13T20:00:00.000Z',
-};
+/** The exact server sentence ApiClient classifies as a bearer-expiry 401. */
+const BEARER_EXPIRED = 'Invalid or expired session';
 
-const cashInRecord: PendingAgentOperation = {
-  ...cashOutRecord,
-  operationType: 'CASH_IN',
-  idempotencyKey: 'cashin-key-9',
-  counterpartyId: '08012345678',
-};
-
-const c2cRecord: PendingAgentOperation = {
-  ...cashOutRecord,
-  operationType: 'CASH_TO_CASH_SEND',
-  idempotencyKey: 'c2c-key-7',
+const seededClaim: PendingCashToCashLocatorClaim = {
+  agentId: '',
+  senderPhone: '08031234567',
+  transferNumber: '482913',
+  beneficiaryPhone: '08012345678',
+  customerId: 'cust-uuid-chain-1',
+  redemptionMethod: 'AGENT_CASH',
+  idempotencyKey: ORIGINAL_KEY,
+  createdAt: new Date().toISOString(),
 };
 
 function wrap(ui: React.ReactElement) {
   const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: 0, staleTime: 0 },
-      mutations: { retry: false, gcTime: 0 },
-    },
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } },
   });
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-async function clearStorage() {
-  for (const key of [
-    AGENT_SESSION_KEYS.token,
-    AGENT_SESSION_KEYS.agentId,
-    AGENT_SESSION_KEYS.sessionData,
-    `pending_agent_operation:${AGENT_A}:CASH_IN`,
-    `pending_agent_operation.${AGENT_A}.CASH_OUT`,
-    `pending_agent_operation.${AGENT_A}.CASH_TO_CASH_SEND`,
-    `pending_agent_operation:${AGENT_B}:CASH_IN`,
-    `pending_agent_operation.${AGENT_B}.CASH_OUT`,
-    `pending_agent_operation.${AGENT_B}.CASH_TO_CASH_SEND`,
-    `pending_c2c_locator_claim.${AGENT_A}`,
-  ]) {
-    await SecureStorage.remove(key);
-  }
-}
-
-function resetStore() {
-  useAuthStore.setState({
-    isAuthenticated: false,
-    isLoading: false,
-    session: null,
-    agentId: null,
-    pendingRotation: null,
-    error: null,
-    pendingRecoveryLanding: false,
-  });
-}
-
+let agent = '';
 beforeEach(async () => {
   jest.clearAllMocks();
-  fetchCalls.length = 0;
-  fetchRouter = () => jsonResponse(500, { message: 'unrouted fetch' });
-  (global as any).fetch = jest.fn(async (input: any, init: any) => {
-    const u = String(input);
-    fetchCalls.push({
-      url: u,
-      init: { ...init, headers: { ...(init?.headers ?? {}) } },
+  // A unique agent id per test: durable storage is keyed by agentId, so this guarantees each test
+  // starts from a genuinely empty record with no cross-test leakage.
+  agent = `agent-a088-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  useAuthStore.setState({ agentId: agent, isAuthenticated: true });
+  await clearPendingCashToCashLocatorClaim(agent).catch(() => undefined);
+});
+
+describe('A088 — expired session on a financial call: the full recovery chain', () => {
+  it('step 1-3: production code writes the pending key, and an expired bearer does not clear it', async () => {
+    // NOTE: nothing is seeded here. The pending record must be written by the screen itself —
+    // that is the only way to prove the production path creates it before the call goes out.
+    expect(await loadPendingCashToCashLocatorClaim(agent)).toBeNull();
+
+    mockApi.getAgentCashToCashClaim.mockRejectedValue(
+      apiError('Cash-to-Cash claim not found for this Agent', 404),
+    );
+    mockApi.requestAgentMfaChallenge.mockResolvedValue({
+      challengeId: 'ch-1',
+      customerId: seededClaim.customerId,
+      purpose: 'CASH_TO_CASH_CLAIM',
+      deliveryChannel: 'SMS',
+      destinationMasked: '*******5678',
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      ttlSeconds: 300,
+      issuedAt: new Date().toISOString(),
+      delivered: true,
     });
-    return fetchRouter(u, init ?? {});
-  });
-  await clearStorage();
-  resetStore();
-});
+    // The money call dies on an expired bearer.
+    mockApi.agentCashToCashClaimByNumber.mockRejectedValue(apiError(BEARER_EXPIRED, 401));
 
-afterAll(async () => {
-  await clearStorage();
-  resetStore();
-});
-
-/* ------------------------------------------------------------------ *
- * Step 1 — REAL expiry: purge session material, preserve the record.
- * ------------------------------------------------------------------ */
-
-describe('A088 chain step 1 — session expiry preserves the interrupted operation', () => {
-  test('expiry401 purges the bearer but keeps the pending record and original key', async () => {
-    await savePendingAgentOperation(cashOutRecord);
-    await SecureStorage.set(AGENT_SESSION_KEYS.token, 'stale-token');
-    await SecureStorage.set(AGENT_SESSION_KEYS.agentId, AGENT_A);
-    await SecureStorage.set(
-      AGENT_SESSION_KEYS.sessionData,
-      JSON.stringify({ ...SESSION_A, accessToken: 'stale-token' }),
-    );
-    useAuthStore.setState({
-      isAuthenticated: true,
-      session: { ...SESSION_A, accessToken: 'stale-token' },
-      agentId: AGENT_A,
-    });
-
-    const purged = jest.fn();
-    const off = onSessionPurged(purged);
-    fetchRouter = () => jsonResponse(401, { message: 'Session expired' });
-
-    await expect(ApiClient.get('api/v1/agents/me/transactions')).rejects.toBeTruthy();
-
-    // Expired bearer material is gone — never retained.
-    expect(await SecureStorage.get(AGENT_SESSION_KEYS.token)).toBeNull();
-    expect(await SecureStorage.get(AGENT_SESSION_KEYS.sessionData)).toBeNull();
-    expect(purged).toHaveBeenCalled();
-    expect(isSessionExpiryNotice(useAuthStore.getState().error)).toBe(true);
-
-    // The interrupted operation survives with its ORIGINAL Idempotency-Key.
-    const kept = await loadPendingAgentOperation(AGENT_A, 'CASH_OUT');
-    expect(kept?.idempotencyKey).toBe('op-key-original-1');
-    expect(useAuthStore.getState().pendingRecoveryLanding).toBe(false); // recomputed at sign-in
-
-    // The expired token was what the failing request carried (then purged).
-    expect(fetchCalls[0].init.headers['Authorization']).toBe('Bearer stale-token');
-    off();
-  });
-
-  test('classifier: expiry 401 is its own state; wrong-PIN 401 is not expiry', () => {
-    const pin401 = new ApiError('Incorrect transaction PIN. Try again.', 401);
-    const expiry401 = new ApiError('Session expired', 401);
-    expect(isSessionExpiryError(pin401)).toBe(false);
-    expect(isSessionExpiryError(expiry401)).toBe(true);
-    expect(isSessionExpiryError(new Error('network'))).toBe(false);
-  });
-});
-
-/* ------------------------------------------------------------------ *
- * Step 2 — REAL sign-in: same-Agent landing decision, fresh bearer only.
- * ------------------------------------------------------------------ */
-
-describe('A088 chain step 2 — sign-in decides the landing from the new identity only', () => {
-  test('same Agent: login lands on recovery and sends ONLY the fresh bearer', async () => {
-    await savePendingAgentOperation(cashOutRecord);
-    fetchRouter = (u, init) => {
-      if (u.endsWith('/agents/sessions') && init.method === 'POST')
-        return jsonResponse(201, SESSION_A);
-      return jsonResponse(500, { message: 'unexpected' });
-    };
-
-    await useAuthStore.getState().login(AGENT_A, 'password-123');
-
-    const state = useAuthStore.getState();
-    expect(state.isAuthenticated).toBe(true);
-    expect(state.pendingRecoveryLanding).toBe(true); // the landing decision
-    expect(await SecureStorage.get(AGENT_SESSION_KEYS.token)).toBe('fresh-token-a');
-    // No expired bearer retained anywhere.
-    expect(JSON.stringify(state.session)).not.toContain('stale-token');
-    // The login request itself carried no stale credential either.
-    for (const call of fetchCalls) {
-      expect(JSON.stringify(call.init.headers)).not.toContain('stale-token');
-    }
-  });
-
-  test('different Agent: no landing, foreign record untouched, zero reconcile calls', async () => {
-    await savePendingAgentOperation(cashOutRecord); // owned by AGENT_A
-    fetchRouter = (u, init) => {
-      if (u.endsWith('/agents/sessions') && init.method === 'POST')
-        return jsonResponse(201, SESSION_B);
-      return jsonResponse(500, { message: 'unexpected' });
-    };
-
-    await useAuthStore.getState().login(AGENT_B, 'password-123');
-
-    expect(useAuthStore.getState().pendingRecoveryLanding).toBe(false);
-    // Agent A's record still intact with its original key — never cleared, never resumed.
-    const foreign = await loadPendingAgentOperation(AGENT_A, 'CASH_OUT');
-    expect(foreign?.idempotencyKey).toBe('op-key-original-1');
-    // And nothing was reconciled on Agent B's behalf.
-    expect(
-      fetchCalls.filter((c) => c.url.includes('cash-out/recover') || c.url.includes('transactions')),
-    ).toHaveLength(0);
-  });
-
-  test('no interrupted record: plain sign-in lands normally (flag false)', async () => {
-    fetchRouter = (u, init) => {
-      if (u.endsWith('/agents/sessions') && init.method === 'POST')
-        return jsonResponse(201, SESSION_A);
-      return jsonResponse(500, { message: 'unexpected' });
-    };
-    await useAuthStore.getState().login(AGENT_A, 'password-123');
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(useAuthStore.getState().pendingRecoveryLanding).toBe(false);
-  });
-});
-
-/* ------------------------------------------------------------------ *
- * Step 3 — REAL recovery screen: reconcile before any further action.
- * ------------------------------------------------------------------ */
-
-describe('A088 chain step 3 — same-Agent reconciliation outcomes', () => {
-  beforeEach(async () => {
-    // The fresh post-sign-in bearer — the expired one was purged in step 1.
-    await SecureStorage.set(AGENT_SESSION_KEYS.token, SESSION_A.accessToken);
-    useAuthStore.setState({
-      isAuthenticated: true,
-      session: SESSION_A,
-      agentId: AGENT_A,
-      pendingRecoveryLanding: true,
-    });
-  });
-
-  test('completed (Cash→Cash-out): receipt shown, record retired, NO submit, NO auto-navigation', async () => {
-    await savePendingAgentOperation(cashOutRecord);
-    fetchRouter = (u, init) => {
-      if (u.endsWith('/agents/cash-out/recover') && init.method === 'POST')
-        return jsonResponse(200, {
-          status: 'REPLAYED',
-          journalId: 'journal-1',
-          agentId: AGENT_A,
-          customerId: 'customer-uuid-1',
-          amountMinor: '250000',
-          currency: 'NGN',
-          idempotencyKey: 'op-key-original-1',
-          requestHash: 'hash-1',
-          replayed: true,
-          reference: 'CASH_OUT-op-key-original-1',
-          createdAt: '2026-12-13T20:00:05.000Z',
-        });
-      return jsonResponse(500, { message: `unexpected ${u}` });
-    };
-
-    const { getByTestId, getByText } = wrap(<PendingOperationRecoveryScreen />);
-
-    await waitFor(() => expect(getByTestId('recovery-completed-CASH_OUT')).toBeTruthy());
-    // Existing result shown — the server-established receipt.
-    expect(getByText(/Completed — receipt recovered from the server/)).toBeTruthy();
-
-    // Definitive outcome → record retired, original key no longer pending.
-    await waitFor(async () =>
-      expect(await loadPendingAgentOperation(AGENT_A, 'CASH_OUT')).toBeNull(),
-    );
-
-    // NO money-movement submit: execute endpoints never called.
-    expect(fetchCalls.filter((c) => c.url.endsWith('/agents/cash-out'))).toHaveLength(0);
-    // NO automatic navigation anywhere.
-    expect(mockReset).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
-    // The reconcile call carried the FRESH bearer.
-    const reconcile = fetchCalls.find((c) => c.url.endsWith('/cash-out/recover'));
-    expect(reconcile?.init.headers['Authorization']).toBe('Bearer fresh-token-a');
-  });
-
-  test('uncertain (Cash→Cash-out 404): honest boundary, key preserved, nothing called', async () => {
-    await savePendingAgentOperation(cashOutRecord);
-    fetchRouter = (u) => {
-      if (u.endsWith('/agents/cash-out/recover'))
-        return jsonResponse(404, {
-          message: 'Cash-out receipt unavailable; reconciliation may be required',
-        });
-      return jsonResponse(500, { message: `unexpected ${u}` });
-    };
-
-    const { getByTestId, getByText } = wrap(<PendingOperationRecoveryScreen />);
-
-    await waitFor(() => expect(getByTestId('recovery-uncertain-CASH_OUT')).toBeTruthy());
-    expect(getByText(/server could not fully confirm what happened/i)).toBeTruthy();
-
-    // Original key preserved; record NOT cleared; NO cancel, NO submit, NO navigation.
-    const kept = await loadPendingAgentOperation(AGENT_A, 'CASH_OUT');
-    expect(kept?.idempotencyKey).toBe('op-key-original-1');
-    expect(fetchCalls.filter((c) => c.url.endsWith('/agents/cash-out'))).toHaveLength(0);
-    expect(fetchCalls.filter((c) => c.url.endsWith('/cancel-pending'))).toHaveLength(0);
-    expect(mockReset).not.toHaveBeenCalled();
-  });
-
-  test('cancel gate: resume only after the server refuses-completed contract answers CANCELLED', async () => {
-    await savePendingAgentOperation(cashOutRecord);
-    let cancelHits = 0;
-    fetchRouter = (u, init) => {
-      if (u.endsWith('/agents/cash-out/recover'))
-        return jsonResponse(404, { message: 'Cash-out receipt unavailable' });
-      if (u.endsWith('/agents/cash-out/cancel-pending') && init.method === 'POST') {
-        cancelHits += 1;
-        return jsonResponse(cancelHits === 1 ? 409 : 200, cancelHits === 1 ? { message: 'Cash-out unavailable; reconciliation required' } : { status: 'CANCELLED' });
-      }
-      return jsonResponse(500, { message: `unexpected ${u}` });
-    };
-
-    const { getByTestId } = wrap(<PendingOperationRecoveryScreen />);
-    await waitFor(() => expect(getByTestId('recovery-uncertain-CASH_OUT')).toBeTruthy());
-
-    // First attempt: server refuses → still uncertain, record kept, no navigation.
-    fireEvent.press(getByTestId('recovery-confirm-nothing'));
-    await waitFor(() => expect(cancelHits).toBe(1));
-    expect(await loadPendingAgentOperation(AGENT_A, 'CASH_OUT')).not.toBeNull();
-    expect(mockReset).not.toHaveBeenCalled();
-
-    // Second attempt: server answers CANCELLED → record retired → resume the
-    // EDITABLE flow entry (never an automatic submit).
-    fireEvent.press(getByTestId('recovery-confirm-nothing'));
-    await waitFor(() =>
-      expect(mockReset).toHaveBeenCalledWith({
-        index: 0,
-        routes: [{ name: 'WalletToCash' }],
-      }),
-    );
-    await waitFor(async () =>
-      expect(await loadPendingAgentOperation(AGENT_A, 'CASH_OUT')).toBeNull(),
-    );
-    // Still never called the execute endpoint.
-    expect(fetchCalls.filter((c) => c.url.endsWith('/agents/cash-out'))).toHaveLength(0);
-  });
-
-  test('completed (Cash→Wallet via history reference): shown and retired, NO execute call', async () => {
-    await savePendingAgentOperation(cashInRecord);
-    fetchRouter = (u) => {
-      if (u.includes('/agents/me/transactions'))
-        return jsonResponse(200, {
-          items: [
-            {
-              id: 'h1',
-              type: 'CASH_IN',
-              status: 'COMPLETED',
-              amountMinor: '250000',
-              currency: 'NGN',
-              direction: 'CREDIT',
-              createdAt: '2026-12-13T20:00:04.000Z',
-              completedAt: '2026-12-13T20:00:04.000Z',
-              reference: 'CASH_IN-cashin-key-9',
-              narration: null,
-              feeMinor: '0',
-              counterparty: null,
-              commission: null,
-              failureCode: null,
-              failureMessage: null,
-            },
-          ],
-          pagination: { page: 1, limit: 100, total: 1, totalPages: 1, hasNextPage: false },
-        });
-      return jsonResponse(500, { message: `unexpected ${u}` });
-    };
-
-    const { getByTestId } = wrap(<PendingOperationRecoveryScreen />);
-    await waitFor(() => expect(getByTestId('recovery-completed-CASH_IN')).toBeTruthy());
-    await waitFor(async () =>
-      expect(await loadPendingAgentOperation(AGENT_A, 'CASH_IN')).toBeNull(),
-    );
-    expect(fetchCalls.filter((c) => c.url.endsWith('/agents/cash-in'))).toHaveLength(0);
-    expect(mockReset).not.toHaveBeenCalled();
-  });
-
-  test('uncertain (Cash→Wallet): names the EXACT missing contract; key preserved; no execute', async () => {
-    await savePendingAgentOperation(cashInRecord);
-    fetchRouter = (u) => {
-      if (u.includes('/agents/me/transactions'))
-        return jsonResponse(200, {
-          items: [],
-          pagination: { page: 1, limit: 100, total: 0, totalPages: 1, hasNextPage: false },
-        });
-      return jsonResponse(500, { message: `unexpected ${u}` });
-    };
-
-    const { getByTestId, getByText } = wrap(<PendingOperationRecoveryScreen />);
-    await waitFor(() => expect(getByTestId('recovery-uncertain-CASH_IN')).toBeTruthy());
-
-    // Honest status boundary: the exact gap is named — no invented contract.
-    expect(getByText(/Missing server contract: the API has no endpoint/i)).toBeTruthy();
-    expect(getByText(/POST \/api\/v1\/agents\/cash-in only executes/i)).toBeTruthy();
-    expect(getByText(/cannot by itself prove the operation never executed/i)).toBeTruthy();
-
-    const kept = await loadPendingAgentOperation(AGENT_A, 'CASH_IN');
-    expect(kept?.idempotencyKey).toBe('cashin-key-9');
-    expect(fetchCalls.filter((c) => c.url.endsWith('/agents/cash-in'))).toHaveLength(0);
-    expect(mockReset).not.toHaveBeenCalled();
-  });
-
-  test('Cash→Cash send: FOUND is completed; UNKNOWN is uncertain with key kept', async () => {
-    await savePendingAgentOperation(c2cRecord);
-    fetchRouter = (u) => {
-      if (u.endsWith('/agents/cash-to-cash/recover-funding'))
-        return jsonResponse(200, {
-          status: 'FOUND',
-          transferId: 'transfer-1',
-          lifecycleStatus: 'UNCLAIMED',
-          principalMinor: '250000',
-          currency: 'NGN',
-          journalId: 'journal-9',
-          claimJournalId: null,
-          disposition: null,
-          senderPhone: '08012345678',
-          transferNumber: '000042',
-          createdAt: '2026-12-13T20:00:03.000Z',
-          expiresAt: '2026-12-20T20:00:03.000Z',
-          expiredAt: null,
-        });
-      return jsonResponse(500, { message: `unexpected ${u}` });
-    };
-
-    const { getByTestId } = wrap(<PendingOperationRecoveryScreen />);
-    await waitFor(() => expect(getByTestId('recovery-completed-CASH_TO_CASH_SEND')).toBeTruthy());
-    await waitFor(async () =>
-      expect(await loadPendingAgentOperation(AGENT_A, 'CASH_TO_CASH_SEND')).toBeNull(),
-    );
-    expect(fetchCalls.filter((c) => c.url.endsWith('/agents/cash-to-cash'))).toHaveLength(0);
-
-    // UNKNOWN outcome path
-    await savePendingAgentOperation(c2cRecord);
-    fetchRouter = (u) => {
-      if (u.endsWith('/agents/cash-to-cash/recover-funding'))
-        return jsonResponse(200, { status: 'UNKNOWN' });
-      return jsonResponse(500, { message: `unexpected ${u}` });
-    };
-    const second = wrap(<PendingOperationRecoveryScreen />);
-    await waitFor(() =>
-      expect(second.getByTestId('recovery-uncertain-CASH_TO_CASH_SEND')).toBeTruthy(),
-    );
-    const kept = await loadPendingAgentOperation(AGENT_A, 'CASH_TO_CASH_SEND');
-    expect(kept?.idempotencyKey).toBe('c2c-key-7');
-    expect(mockReset).not.toHaveBeenCalled();
-  });
-
-  test('locator claim: status check is ON-DEMAND only; never automatic, never re-claimed', async () => {
-    await savePendingCashToCashLocatorClaim({
-      agentId: AGENT_A,
-      senderPhone: '08012345678',
-      transferNumber: '000042',
-      beneficiaryPhone: '08066666666',
-      customerId: 'customer-uuid-1',
-      redemptionMethod: 'CUSTOMER_WALLET',
-      idempotencyKey: 'claim-key-3',
-      createdAt: '2026-12-13T20:00:01.000Z',
-    });
-    fetchRouter = (u) => {
-      if (u.endsWith('/agents/cash-to-cash/claims/recover-by-number'))
-        return jsonResponse(200, {
-          status: 'REPLAYED',
-          transferId: 'transfer-2',
-          journalId: 'journal-2',
-          beneficiaryPhone: '08066666666',
-          principalMinor: '250000',
-          currency: 'NGN',
-          amountMinor: '250000',
-          claimantCustomerId: 'customer-uuid-1',
-          redemptionMethod: 'CUSTOMER_WALLET',
-          idempotencyKey: 'claim-key-3',
-          requestHash: 'hash-2',
-          replayed: true,
-          claimedAt: '2026-12-13T20:00:02.000Z',
-        });
-      return jsonResponse(500, { message: `unexpected ${u}` });
-    };
-
-    const { getByTestId, getByText } = wrap(<PendingOperationRecoveryScreen />);
-    await waitFor(() => expect(getByTestId('recovery-section-claim')).toBeTruthy());
-
-    // Mounted: NO automatic claim recovery call (rate-budgeted endpoint waits for a tap).
-    expect(
-      fetchCalls.filter((c) => c.url.endsWith('/claims/recover-by-number')),
-    ).toHaveLength(0);
-    expect(getByText(/checked on demand/i)).toBeTruthy();
-
-    fireEvent.press(getByTestId('recovery-claim-check'));
-    await waitFor(() => expect(getByTestId('recovery-claim-completed')).toBeTruthy());
-    await waitFor(async () =>
-      expect(await SecureStorage.get(`pending_c2c_locator_claim.${AGENT_A}`)).toBeNull(),
-    );
-    // The claim EXECUTE endpoint was never called.
-    expect(
-      fetchCalls.filter(
-        (c) => c.url.endsWith('/agents/cash-to-cash/claim-by-number') && !c.url.includes('recover'),
-      ),
-    ).toHaveLength(0);
-  });
-
-  test('different Agent session on the recovery screen: foreign record refused and intact', async () => {
-    // Record belongs to A; the LIVE session is B (e.g. store state manipulated).
-    await savePendingAgentOperation(cashOutRecord);
-    useAuthStore.setState({ agentId: AGENT_B, session: SESSION_B });
-
-    const { getByTestId } = wrap(<PendingOperationRecoveryScreen />);
-    await waitFor(() => expect(getByTestId('recovery-nothing-pending')).toBeTruthy());
-
-    expect(fetchCalls.filter((c) => c.url.includes('cash-out/recover'))).toHaveLength(0);
-    const kept = await loadPendingAgentOperation(AGENT_A, 'CASH_OUT');
-    expect(kept?.idempotencyKey).toBe('op-key-original-1');
-  });
-});
-
-/* ------------------------------------------------------------------ *
- * Login copy — sign-in is required to CHECK the interrupted operation.
- * ------------------------------------------------------------------ */
-
-describe('A088 — LoginScreen explains the interrupted operation', () => {
-  test('expiry notice renders the dedicated recovery banner', async () => {
-    await savePendingAgentOperation(cashOutRecord);
-    await SecureStorage.set(AGENT_SESSION_KEYS.token, 'stale-token');
-    useAuthStore.setState({
-      isAuthenticated: true,
-      session: { ...SESSION_A, accessToken: 'stale-token' },
-      agentId: AGENT_A,
-    });
-    fetchRouter = () => jsonResponse(401, { message: 'Session expired' });
-    await expect(ApiClient.get('api/v1/agents/me/transactions')).rejects.toBeTruthy();
-
-    const { getByTestId, getByText } = render(<LoginScreen />);
-    expect(getByTestId('login-expiry-recovery')).toBeTruthy();
-    expect(getByText(/nothing will be submitted again automatically/i)).toBeTruthy();
-    expect(getByText(/original operation reference is preserved/i)).toBeTruthy();
-  });
-
-  test('a generic sign-in failure never shows recovery copy', async () => {
-    useAuthStore.setState({ error: 'Invalid credentials' });
-    const { queryByTestId, getByText } = render(<LoginScreen />);
-    expect(queryByTestId('login-expiry-recovery')).toBeNull();
-    expect(getByText('Invalid credentials')).toBeTruthy();
-  });
-});
-
-/* ------------------------------------------------------------------ *
- * Third state at the submit site — expiry during a submit keeps the key.
- * ------------------------------------------------------------------ */
-
-describe('A088 — confirm submit treats expiry as its own state', () => {
-  test('Cash→Wallet submit hitting session expiry keeps the pending record', async () => {
-    useAuthStore.setState({ isAuthenticated: true, session: SESSION_A, agentId: AGENT_A });
     mockRoute = {
       key: 'k',
-      name: 'CashToWalletConfirm',
+      name: 'CashToCashClaimConfirm',
       params: {
-        recipient: {
+        customer: {
           ownerType: 'CUSTOMER',
-          receivingNumber: '8000000001',
-          display: 'Ada Nnaji',
+          customerId: seededClaim.customerId,
+          receivingNumber: seededClaim.beneficiaryPhone,
+          display: 'Emeka Obi',
           status: 'ACTIVE',
         },
-        amountMinor: '250000',
-        idempotencyKey: 'fresh-key-not-yet-saved',
+        senderPhone: seededClaim.senderPhone,
+        transferNumber: seededClaim.transferNumber,
+        beneficiaryPhone: seededClaim.beneficiaryPhone,
       },
     };
-    fetchRouter = () => jsonResponse(401, { message: 'Session expired' });
 
-    const { getByTestId } = wrap(<CashToWalletConfirmScreen />);
-    fireEvent.changeText(getByTestId('pin-input'), '3344');
-    fireEvent.press(getByTestId('confirm-submit'));
+    const { getByTestId } = wrap(<CashToCashClaimConfirmScreen />);
+    await waitFor(() => expect(getByTestId('c2c-claim-mfa-card')).toBeTruthy());
+    // Plain fireEvent (no act wrapper): MfaChallengeCard holds a 1s countdown timer, and wrapping
+    // the press in act(async) waits on that timer instead of the mutation.
+    fireEvent.press(getByTestId('mfa-request-button'));
+    await waitFor(() => expect(getByTestId('mfa-ready-title')).toBeTruthy());
+    fireEvent.changeText(getByTestId('c2c-claim-code-input'), '87654321');
+    fireEvent.changeText(getByTestId('c2c-claim-otp-input'), '123456');
+    fireEvent.press(getByTestId('c2c-claim-submit'));
 
-    // The record was saved before send; expiry must NOT retire it.
-    await waitFor(async () => {
-      const kept = await loadPendingAgentOperation(AGENT_A, 'CASH_IN');
-      expect(kept).not.toBeNull();
-      expect(kept?.idempotencyKey).toBe('fresh-key-not-yet-saved');
+    await waitFor(() => expect(mockApi.agentCashToCashClaimByNumber).toHaveBeenCalledTimes(1));
+
+    // The key the screen actually transmitted, from the real call arguments.
+    const firstCall = mockApi.agentCashToCashClaimByNumber.mock.calls[0] as [
+      { idempotencyKey: string; redemptionMethod: string },
+    ];
+    const sent = firstCall[0];
+    expect(sent.idempotencyKey).toBeTruthy();
+
+    // THE ASSERTION THAT MATTERS: the durable record survived the 401, unchanged and unrotated.
+    const after = await loadPendingCashToCashLocatorClaim(agent);
+    expect(after).not.toBeNull();
+    expect(after?.idempotencyKey).toBe(sent.idempotencyKey);
+    expect(after?.transferNumber).toBe(seededClaim.transferNumber);
+    expect(after?.agentId).toBe(agent);
+  });
+
+  it('step 4-5: after re-auth the claim form is unreachable and recovery reuses the SAME key', async () => {
+    await savePendingCashToCashLocatorClaim({ ...seededClaim, agentId: agent });
+    mockApi.recoverAgentCashToCashClaimByNumber.mockResolvedValue({
+      status: 'COMPLETED',
+      transferId: 'c2c-transfer-uuid-recovered',
+      journalId: 'journal-recovered',
+      beneficiaryPhone: seededClaim.beneficiaryPhone,
+      principalMinor: '450000',
+      currency: 'NGN',
+      amountMinor: '450000',
+      claimantCustomerId: seededClaim.customerId,
+      redemptionMethod: 'AGENT_CASH',
+      idempotencyKey: ORIGINAL_KEY,
+      requestHash: 'hash-recovered',
+      replayed: true,
+      reference: `CASH_TO_CASH_CLAIM-${ORIGINAL_KEY}`,
+      claimedAt: new Date().toISOString(),
     });
-    // And the definitive-clear path never ran (expiry is not definitive).
-    await waitFor(() => expect(getByTestId('confirm-error')).toBeTruthy());
-    expect(isSessionExpiryNotice(useAuthStore.getState().error)).toBe(true);
-    mockRoute = { key: 'k', name: 'route', params: {} };
-    await clearPendingCashToCashLocatorClaim(AGENT_A);
+
+    const { getByTestId, queryByTestId } = wrap(<CashToCashClaimRecipientScreen />);
+
+    // (a) The Agent lands on recovery, not on a fresh claim form.
+    await waitFor(() => expect(getByTestId('c2c-pending-claim-notice')).toBeTruthy());
+    expect(getByTestId('c2c-recover-pending-claim')).toBeTruthy();
+    // The form inputs are NOT mounted while a pending claim exists — a replacement claim is
+    // structurally impossible, not merely discouraged by copy.
+    expect(queryByTestId('c2c-claim-phone-input')).toBeNull();
+    expect(queryByTestId('c2c-claim-sender-phone-input')).toBeNull();
+
+    // (b) Merely arriving submits nothing.
+    expect(mockApi.recoverAgentCashToCashClaimByNumber).not.toHaveBeenCalled();
+    expect(mockApi.agentCashToCashClaim).not.toHaveBeenCalled();
+
+    // (c) Recovery is explicit and reuses the ORIGINAL key — no new key is generated anywhere.
+    fireEvent.press(getByTestId('c2c-recover-pending-claim'));
+
+    await waitFor(() =>
+      expect(mockApi.recoverAgentCashToCashClaimByNumber).toHaveBeenCalledTimes(1),
+    );
+    expect(mockApi.recoverAgentCashToCashClaimByNumber).toHaveBeenCalledWith({
+      senderPhone: seededClaim.senderPhone,
+      transferNumber: seededClaim.transferNumber,
+      idempotencyKey: ORIGINAL_KEY,
+    });
+    // A first-time claim submission must never have fired: recovery is not a replacement.
+    expect(mockApi.agentCashToCashClaim).not.toHaveBeenCalled();
+    expect(mockApi.agentCashToCashClaimByNumber).not.toHaveBeenCalled();
+  });
+
+  it('nothing is submitted automatically on mount, even with a pending record present', async () => {
+    await savePendingCashToCashLocatorClaim({ ...seededClaim, agentId: agent });
+    wrap(<CashToCashClaimRecipientScreen />);
+
+    // Give any stray effect a chance to fire; a timer/effect-driven submit would surface here.
+    await new Promise((r) => setTimeout(r, 80));
+
+    expect(mockApi.recoverAgentCashToCashClaimByNumber).not.toHaveBeenCalled();
+    expect(mockApi.agentCashToCashClaim).not.toHaveBeenCalled();
+    expect(mockApi.agentCashToCashClaimByNumber).not.toHaveBeenCalled();
+    expect(mockApi.resolveCustomerRecipient).not.toHaveBeenCalled();
+  });
+
+  it('a failed recovery preserves the record and says the claim is still unresolved', async () => {
+    await savePendingCashToCashLocatorClaim({ ...seededClaim, agentId: agent });
+    mockApi.recoverAgentCashToCashClaimByNumber.mockRejectedValue(
+      apiError('Internal server error', 500),
+    );
+
+    const { getByTestId } = wrap(<CashToCashClaimRecipientScreen />);
+    await waitFor(() => expect(getByTestId('c2c-recover-pending-claim')).toBeTruthy());
+    fireEvent.press(getByTestId('c2c-recover-pending-claim'));
+
+    await waitFor(() => expect(getByTestId('c2c-pending-claim-error')).toBeTruthy());
+    const alert = getByTestId('c2c-pending-claim-error') as { props: { children?: unknown } };
+    expect(String(alert.props.children)).toMatch(
+      /remains unresolved|do not submit a replacement/i,
+    );
+
+    // Recovery failing must never discard the key — otherwise a real claim becomes untraceable.
+    const still = await loadPendingCashToCashLocatorClaim(agent);
+    expect(still?.idempotencyKey).toBe(ORIGINAL_KEY);
   });
 });

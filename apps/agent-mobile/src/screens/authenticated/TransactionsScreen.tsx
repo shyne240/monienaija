@@ -1,10 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  RefreshControl,
+  ScrollView,
+  SectionList,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+import { AgentTabBar } from '../../components/AgentTabBar';
+
+const { brand } = theme;
 import { Button } from '../../components/Button';
 import { LoadingState } from '../../components/LoadingState';
 import { ErrorState } from '../../components/ErrorState';
@@ -35,15 +47,17 @@ const FILTERS: ReadonlyArray<{ label: string; type: AgentHistoryType | undefined
   { label: 'Wallet→Cash', type: 'CASH_OUT' },
   { label: 'Cash→Cash sent', type: 'CASH_TO_CASH' },
   { label: 'Cash→Cash claim', type: 'CASH_TO_CASH_CLAIM' },
-  { label: 'Bank transfer', type: 'EXTERNAL_BANK_TRANSFER' },
+  { label: 'Transfer to bank', type: 'EXTERNAL_BANK_TRANSFER' },
   { label: 'Funding', type: 'AGENT_FUNDING' },
-  { label: 'Defunding', type: 'AGENT_DEFUNDING' },
+  { label: 'Float returned', type: 'AGENT_DEFUNDING' },
 ];
 
 export const TransactionsScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { agentId } = useAuthStore();
   const queryClient = useQueryClient();
+  const filterRail = useRef<ScrollView>(null);
+  const filterOffset = useRef(0);
   const [activeType, setActiveType] = useState<AgentHistoryType | undefined>(undefined);
   const [pageLimit, setPageLimit] = useState(PAGE_LIMIT);
   const [overflowPage, setOverflowPage] = useState(1);
@@ -51,6 +65,7 @@ export const TransactionsScreen: React.FC = () => {
   const [overflowHasNext, setOverflowHasNext] = useState<boolean | null>(null);
   const [loadingOverflow, setLoadingOverflow] = useState(false);
   const [overflowError, setOverflowError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const historyQuery = useQuery({
     queryKey: ['agent-transactions', agentId, activeType ?? 'ALL', pageLimit],
@@ -82,6 +97,36 @@ export const TransactionsScreen: React.FC = () => {
 
   const pagination = historyQuery.data?.pagination;
   const hasNextPage = overflowHasNext ?? pagination?.hasNextPage ?? false;
+
+  // T13: the history contract has no server search parameter (page/limit/type
+  // only), so search is honestly scoped to rows already loaded on this screen.
+  // It never implies older, unloaded history was searched; Load more stays
+  // available while a query is active so the Agent can widen the loaded set.
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const visibleItems = useMemo(() => {
+    if (!normalizedQuery) return items;
+    return items.filter((item) => {
+      const phone =
+        item.counterparty?.type === 'CUSTOMER' ? (item.counterparty.beneficiaryPhone ?? '') : '';
+      const haystack = [item.reference ?? '', item.type, item.status, item.narration ?? '', phone]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(normalizedQuery);
+    });
+  }, [items, normalizedQuery]);
+
+  // Board 07 groups rows under Today / Yesterday / date headings. Grouping is
+  // presentational only: server order is preserved within and across groups.
+  const sections = useMemo(() => {
+    const grouped: Array<{ title: string; data: AgentHistoryItem[] }> = [];
+    for (const item of visibleItems) {
+      const title = historyDayLabel(item.createdAt);
+      const last = grouped[grouped.length - 1];
+      if (last && last.title === title) last.data.push(item);
+      else grouped.push({ title, data: [item] });
+    }
+    return grouped;
+  }, [visibleItems]);
 
   const loadMore = async () => {
     if (!hasNextPage || loadingOverflow) return;
@@ -135,11 +180,60 @@ export const TransactionsScreen: React.FC = () => {
 
   const listHeader = (
     <View>
-      <Text style={styles.title}>Transaction History</Text>
+      <Text style={styles.title} accessibilityRole="header">
+        Transaction History
+      </Text>
       <Text style={styles.helper}>
         Server-recorded entries across all your Agent services. Pull to refresh.
       </Text>
-      <View style={styles.filters} testID="history-filters">
+      <View style={styles.searchRow}>
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search loaded by reference, phone or type"
+          placeholderTextColor={brand.ink.muted}
+          style={styles.searchInput}
+          accessibilityLabel="Search loaded transactions by reference, phone or type"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          testID="history-search"
+        />
+        {!!searchQuery && (
+          <TouchableOpacity
+            onPress={() => setSearchQuery('')}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            style={styles.clearSearch}
+            testID="history-search-clear"
+          >
+            <Text style={styles.clearSearchText}>Clear</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+      {!!normalizedQuery && (
+        <Text
+          style={styles.searchScope}
+          accessibilityLiveRegion="polite"
+          testID="history-search-scope"
+        >
+          {visibleItems.length} of {items.length} loaded transactions match. Load more to search
+          older entries.
+        </Text>
+      )}
+      <ScrollView
+        ref={filterRail}
+        horizontal
+        onScroll={(event) => {
+          filterOffset.current = event.nativeEvent.contentOffset.x;
+        }}
+        scrollEventThrottle={16}
+        onLayout={() => filterRail.current?.scrollTo({ x: filterOffset.current, animated: false })}
+        showsHorizontalScrollIndicator
+        contentContainerStyle={styles.filters}
+        testID="history-filters"
+        accessibilityLabel="Transaction type filters; scroll to see more"
+      >
         {FILTERS.map((filter) => {
           const active = activeType === filter.type;
           return (
@@ -148,6 +242,8 @@ export const TransactionsScreen: React.FC = () => {
               style={[styles.filterChip, active && styles.filterChipActive]}
               onPress={() => selectFilter(filter.type)}
               accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`Filter: ${filter.label}`}
               testID={`filter-${filter.type ?? 'ALL'}`.toLowerCase()}
             >
               <Text style={[styles.filterText, active && styles.filterTextActive]}>
@@ -156,43 +252,87 @@ export const TransactionsScreen: React.FC = () => {
             </TouchableOpacity>
           );
         })}
-      </View>
+      </ScrollView>
     </View>
   );
 
   if (historyQuery.isLoading) {
-    return <LoadingState message="Loading Agent transaction history..." />;
+    return (
+      <View style={styles.screen}>
+        <Text style={[styles.title, styles.stateTitle]} accessibilityRole="header">
+          Transaction History
+        </Text>
+        <LoadingState message="Loading Agent transaction history..." />
+        <AgentTabBar active="History" onNavigate={(key) => navigation.navigate(key)} />
+      </View>
+    );
   }
 
   if (historyQuery.isError) {
     return (
-      <ErrorState
-        title="Could not load transaction history"
-        message={describeApiError(historyQuery.error)}
-        onRetry={() => historyQuery.refetch()}
-      />
+      <View style={styles.screen}>
+        <Text style={[styles.title, styles.stateTitle]} accessibilityRole="header">
+          Transaction History
+        </Text>
+        <ErrorState
+          title="Could not load transaction history"
+          message={describeApiError(historyQuery.error)}
+          onRetry={() => void historyQuery.refetch()}
+        />
+        <AgentTabBar active="History" onNavigate={(key) => navigation.navigate(key)} />
+      </View>
     );
   }
 
   return (
     <View style={styles.screen}>
-      <FlatList<AgentHistoryItem>
-        data={items}
+      <SectionList<AgentHistoryItem>
+        sections={sections}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={listHeader}
         contentContainerStyle={styles.list}
+        stickySectionHeadersEnabled={false}
+        renderSectionHeader={({ section }) => (
+          <Text
+            style={styles.dayHeading}
+            accessibilityRole="header"
+            testID={`history-day-${section.title}`}
+          >
+            {section.title}
+          </Text>
+        )}
         renderItem={({ item }) => <TransactionRow item={item} onPress={() => openReceipt(item)} />}
         refreshControl={
           <RefreshControl refreshing={historyQuery.isRefetching} onRefresh={handleRefresh} />
         }
         ListEmptyComponent={
           <View style={styles.empty} testID="history-empty">
-            <Text style={styles.emptyTitle}>No transactions yet</Text>
-            <Text style={styles.emptyText}>
-              {activeType
-                ? 'No transactions of this type yet. Try a different filter.'
-                : 'Your executed Agent transactions will appear here.'}
+            <Text style={styles.emptyTitle}>
+              {normalizedQuery ? 'No loaded transactions match' : 'No transactions yet'}
             </Text>
+            <Text style={styles.emptyText}>
+              {normalizedQuery
+                ? 'No loaded transaction matches your search. Clear the search, or load more to search older entries.'
+                : activeType
+                  ? 'No transactions of this type yet. Try a different filter.'
+                  : 'Your executed Agent transactions will appear here.'}
+            </Text>
+            {!!normalizedQuery && (
+              <Button
+                label="Clear search"
+                variant="outline"
+                onPress={() => setSearchQuery('')}
+                testID="history-empty-clear-search"
+              />
+            )}
+            {!normalizedQuery && !!activeType && (
+              <Button
+                label="Show all transactions"
+                variant="outline"
+                onPress={() => selectFilter(undefined)}
+                testID="history-empty-clear-filter"
+              />
+            )}
           </View>
         }
         ListFooterComponent={
@@ -220,61 +360,126 @@ export const TransactionsScreen: React.FC = () => {
           ) : null
         }
       />
+      <AgentTabBar active="History" onNavigate={(key) => navigation.navigate(key)} />
     </View>
   );
 };
 
+function historyDayLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Earlier';
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const today = new Date();
+  const todayDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const diffDays = Math.round((todayDay.getTime() - day.getTime()) / 86_400_000);
+  const dateText = d.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  if (diffDays === 0) return `Today, ${dateText}`;
+  if (diffDays === 1) return `Yesterday, ${dateText}`;
+  return dateText;
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  screen: { flex: 1, backgroundColor: brand.surface.page },
   list: {
-    padding: theme.spacing.xl,
+    padding: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
   },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
+  stateTitle: { marginHorizontal: theme.spacing.lg, marginTop: theme.spacing.lg },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
     marginTop: 4,
     marginBottom: theme.spacing.md,
   },
   filters: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.md,
   },
-  filterChip: {
-    borderRadius: 14,
-    paddingVertical: 4,
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: brand.border.base,
+    borderRadius: theme.radius.md,
+    backgroundColor: brand.surface.page,
     paddingHorizontal: theme.spacing.md,
-    backgroundColor: theme.colors.neutral.lightGray,
+    color: brand.ink.strong,
+    fontSize: theme.typography.sizes.base,
+  },
+  clearSearch: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: theme.spacing.sm,
+  },
+  clearSearchText: {
+    color: brand.green.main,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+  },
+  searchScope: {
+    fontSize: theme.typography.sizes.xs,
+    color: brand.ink.muted,
+    lineHeight: 17,
+    marginBottom: theme.spacing.sm,
+  },
+  dayHeading: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.xs,
+  },
+  filterChip: {
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: brand.border.base,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    backgroundColor: brand.surface.page,
   },
   filterChipActive: {
-    backgroundColor: theme.colors.primary.main,
+    backgroundColor: brand.green.main,
+    borderColor: brand.green.main,
   },
   filterText: {
-    fontSize: theme.typography.sizes.xs,
+    fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   filterTextActive: {
     color: theme.colors.neutral.white,
   },
-  empty: { alignItems: 'center', marginTop: theme.spacing.xxl },
+  empty: { alignItems: 'center', marginTop: theme.spacing.xxl, gap: theme.spacing.md, paddingHorizontal: theme.spacing.md },
   emptyTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   emptyText: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 20,
   },

@@ -1,6 +1,7 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SupportScreen } from '../src/screens/authenticated/support/SupportScreen';
 import { CreateSupportTicketScreen } from '../src/screens/authenticated/support/CreateSupportTicketScreen';
@@ -135,10 +136,26 @@ function wrap(ui: React.ReactElement) {
       },
     },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+      </SafeAreaProvider>,
+    );
 }
 
 describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
+  // TouchableOpacity schedules animation frames after presses and disabled-state changes.
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockRouteParams = {};
@@ -169,13 +186,20 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByText, getByTestId } = wrap(<SupportScreen />);
 
       await waitFor(() => expect(getByTestId('support-intro-card')).toBeTruthy());
-      expect(getByText('Agent Support')).toBeTruthy();
+      expect(getByText('Report a problem')).toBeTruthy();
+      expect(getByText('My cases')).toBeTruthy();
       expect(getByText('POS Terminal printer failure')).toBeTruthy();
       expect(getByText('SUP-ticket-uuid-1')).toBeTruthy();
       expect(getByText('Cash-in authorization question')).toBeTruthy();
-      expect(getByText('2 requests')).toBeTruthy();
+      expect(getByText('2 cases')).toBeTruthy();
 
       // Tap ticket row -> navigates to SupportTicketDetail
+      expect(getByTestId('support-ticket-item-ticket-uuid-1').props.accessibilityRole).toBe(
+        'button',
+      );
+      expect(getByTestId('support-ticket-item-ticket-uuid-1').props.accessibilityLabel).toContain(
+        'POS Terminal printer failure',
+      );
       fireEvent.press(getByTestId('support-ticket-item-ticket-uuid-1'));
       expect(mockNavigate).toHaveBeenCalledWith('SupportTicketDetail', {
         ticketId: 'ticket-uuid-1',
@@ -192,7 +216,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByTestId, getByText } = wrap(<SupportScreen />);
 
       await waitFor(() => expect(getByTestId('support-empty-card')).toBeTruthy());
-      expect(getByText('No Support Requests')).toBeTruthy();
+      expect(getByText('No cases yet')).toBeTruthy();
     });
 
     test('renders error state and handles retry', async () => {
@@ -229,20 +253,73 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
   });
 
   describe('CreateSupportTicketScreen — Submission & Validation', () => {
+    test('does not repeat the navigator title in the form content', () => {
+      const { queryByText, getByTestId } = wrap(<CreateSupportTicketScreen />);
+      expect(queryByText('New Support Request')).toBeNull();
+      expect(getByTestId('support-input-subject')).toBeTruthy();
+      expect(getByTestId('support-input-subject').props.accessibilityLabel).toBe('Subject');
+      expect(getByTestId('support-input-description').props.accessibilityLabel).toBe('Description');
+      expect(getByTestId('support-input-transfer-id').props.accessibilityLabel).toBe('Related Transfer ID (Optional)');
+    });
+
+    test('category and priority choices expose their selected state', () => {
+      const { getByTestId } = wrap(<CreateSupportTicketScreen />);
+      expect(getByTestId('category-chip-CASH_IN').props.accessibilityState.checked).toBe(true);
+      expect(getByTestId('priority-chip-MEDIUM').props.accessibilityState.checked).toBe(true);
+      fireEvent.press(getByTestId('category-chip-TERMINAL'));
+      fireEvent.press(getByTestId('priority-chip-HIGH'));
+      expect(getByTestId('category-chip-TERMINAL').props.accessibilityState.checked).toBe(true);
+      expect(getByTestId('priority-chip-HIGH').props.accessibilityState.checked).toBe(true);
+      expect(getByTestId('category-chip-CASH_IN').props.accessibilityState.checked).toBe(false);
+    });
+
+    test('radio groups support Space and arrow-key selection', () => {
+      const { getByTestId } = wrap(<CreateSupportTicketScreen />);
+      const keyDown = (testID: string, key: string) =>
+        fireEvent(getByTestId(testID), 'keyDown', { key, preventDefault: jest.fn() });
+
+      // Space selects the focused category radio (RN Web Pressable does not do
+      // this for role="radio" on its own).
+      keyDown('category-chip-TERMINAL', ' ');
+      expect(getByTestId('category-chip-TERMINAL').props.accessibilityState.checked).toBe(true);
+
+      // Arrows move selection (and focus on web), wrapping at the ends.
+      keyDown('category-chip-TERMINAL', 'ArrowRight');
+      expect(getByTestId('category-chip-AGENT_FUNDING').props.accessibilityState.checked).toBe(true);
+      keyDown('category-chip-AGENT_FUNDING', 'ArrowLeft');
+      expect(getByTestId('category-chip-TERMINAL').props.accessibilityState.checked).toBe(true);
+      keyDown('category-chip-TERMINAL', 'End');
+      expect(getByTestId('category-chip-OTHER').props.accessibilityState.checked).toBe(true);
+      keyDown('category-chip-OTHER', 'ArrowRight');
+      expect(getByTestId('category-chip-CASH_IN').props.accessibilityState.checked).toBe(true);
+      keyDown('category-chip-CASH_IN', 'Home');
+      expect(getByTestId('category-chip-CASH_IN').props.accessibilityState.checked).toBe(true);
+
+      keyDown('priority-chip-HIGH', ' ');
+      expect(getByTestId('priority-chip-HIGH').props.accessibilityState.checked).toBe(true);
+      keyDown('priority-chip-HIGH', 'ArrowDown');
+      expect(getByTestId('priority-chip-CRITICAL').props.accessibilityState.checked).toBe(true);
+      keyDown('priority-chip-CRITICAL', 'ArrowUp');
+      expect(getByTestId('priority-chip-HIGH').props.accessibilityState.checked).toBe(true);
+    });
+
     test('validates minimum subject and description lengths client-side', async () => {
       const { getByTestId, getByText } = wrap(<CreateSupportTicketScreen />);
 
-      // Submit with empty inputs
+      // Submit with empty inputs: both field errors show together, beside their fields
       fireEvent.press(getByTestId('support-submit-button'));
       expect(getByText('Subject must be at least 3 characters.')).toBeTruthy();
+      expect(getByText('Description must be at least 3 characters.')).toBeTruthy();
+      expect(getByText('Check the highlighted fields and try again.')).toBeTruthy();
 
       // Enter short subject
       fireEvent.changeText(getByTestId('support-input-subject'), 'ab');
       fireEvent.press(getByTestId('support-submit-button'));
       expect(getByText('Subject must be at least 3 characters.')).toBeTruthy();
 
-      // Enter valid subject, missing description
+      // Enter valid subject: subject error clears, description error remains
       fireEvent.changeText(getByTestId('support-input-subject'), 'Valid Subject');
+      expect(getByText('Description must be at least 3 characters.')).toBeTruthy();
       fireEvent.press(getByTestId('support-submit-button'));
       expect(getByText('Description must be at least 3 characters.')).toBeTruthy();
 
@@ -276,7 +353,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       fireEvent.press(getByTestId('support-submit-button'));
 
       await waitFor(() => expect(getByTestId('support-success-card')).toBeTruthy());
-      expect(getByText('Support Request Submitted')).toBeTruthy();
+      expect(getByText('Request submitted')).toBeTruthy();
       expect(getByText('Reference: SUP-new-ticket-123')).toBeTruthy();
 
       expect(mockApi.createAgentSupportTicket).toHaveBeenCalledWith(
@@ -382,6 +459,53 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       expect(queryByText(/cannot exceed/i)).toBeNull();
     });
 
+    test('detail shows friendly category and priority labels', async () => {
+      mockRouteParams = { ticketId: 'ticket-uuid-2' };
+      mockApi.getAgentSupportTicket.mockResolvedValue(ticketFixture2);
+      mockApi.getAgentSupportTicketMessages.mockResolvedValue([]);
+
+      const { getByText, queryByText } = wrap(<SupportTicketDetailScreen />);
+
+      await waitFor(() => expect(getByText('Cash→Wallet')).toBeTruthy());
+      expect(getByText('Medium')).toBeTruthy();
+      expect(queryByText('CASH IN')).toBeNull();
+      expect(queryByText('MEDIUM')).toBeNull();
+    });
+
+    test('messages load failure shows retry instead of an empty conversation', async () => {
+      mockRouteParams = { ticketId: 'ticket-uuid-1' };
+      mockApi.getAgentSupportTicket.mockResolvedValue(ticketFixture1);
+      const error = new Error('Network error') as Error & { name: string };
+      error.name = 'NetworkError';
+      mockApi.getAgentSupportTicketMessages.mockRejectedValue(error);
+
+      const { getByTestId, getByText, queryByText } = wrap(<SupportTicketDetailScreen />);
+
+      await waitFor(() => expect(getByTestId('support-messages-error')).toBeTruthy());
+      expect(getByText(/Could not load messages/)).toBeTruthy();
+      expect(queryByText(/No additional messages yet/)).toBeNull();
+
+      mockApi.getAgentSupportTicketMessages.mockResolvedValue(messagesFixture);
+      fireEvent.press(getByTestId('support-messages-retry'));
+      await waitFor(() =>
+        expect(getByText('The terminal SN-9981 error code is PRN-404.')).toBeTruthy(),
+      );
+    });
+
+    test('empty reply is validated without sending a reply', async () => {
+      mockRouteParams = { ticketId: 'ticket-uuid-1' };
+      mockApi.getAgentSupportTicket.mockResolvedValue(ticketFixture1);
+      mockApi.getAgentSupportTicketMessages.mockResolvedValue(messagesFixture);
+
+      const { getByTestId, getByText } = wrap(<SupportTicketDetailScreen />);
+
+      await waitFor(() => expect(getByTestId('support-reply-input')).toBeTruthy());
+      expect(getByTestId('support-reply-input').props.accessibilityLabel).toBe('Reply to Support');
+      fireEvent.press(getByTestId('support-reply-button'));
+      expect(getByText('Enter a message to reply.')).toBeTruthy();
+      expect(mockApi.createAgentSupportTicketMessage).not.toHaveBeenCalled();
+    });
+
     test('closed ticket displays closed notice and hides reply form', async () => {
       mockRouteParams = { ticketId: 'ticket-uuid-3' };
       mockApi.getAgentSupportTicket.mockResolvedValue(ticketClosedFixture);
@@ -389,7 +513,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
 
       const { getByText, queryByTestId } = wrap(<SupportTicketDetailScreen />);
 
-      await waitFor(() => expect(getByText(/This support ticket is closed/i)).toBeTruthy());
+      await waitFor(() => expect(getByText(/This case is closed/i)).toBeTruthy());
       expect(queryByTestId('support-reply-input')).toBeNull();
       expect(queryByTestId('support-reply-button')).toBeNull();
     });
@@ -410,7 +534,8 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByText, getByTestId } = wrap(<SupportScreen />);
 
       await waitFor(() => expect(getByTestId('support-intro-card')).toBeTruthy());
-      expect(getByText('Agent Support')).toBeTruthy();
+      expect(getByText('Report a problem')).toBeTruthy();
+      expect(getByText('My cases')).toBeTruthy();
       expect(getByText('POS Terminal printer failure')).toBeTruthy();
     });
 

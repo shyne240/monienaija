@@ -9,6 +9,7 @@ import {
   receiptFromCashToCashResult,
   receiptFromCashToCashClaimResult,
   receiptFromHistoryItem,
+  sanitizeNarration,
 } from '../src/components/AgentReceipt';
 import type {
   AgentCashInResult,
@@ -16,6 +17,8 @@ import type {
   AgentCashToCashResult,
   AgentHistoryItem,
 } from '../src/services/agent-api';
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 const completedResult: AgentCashInResult = {
   status: 'COMPLETED',
@@ -124,7 +127,8 @@ describe('Shared Agent receipt renderer', () => {
     expect(getByTestId('receipt-status').props.children).toBe('COMPLETED');
     expect(getByText('₦2,500.00 NGN')).toBeTruthy();
     expect(getByText('Ada Nnaji')).toBeTruthy();
-    expect(getByText('8000000001')).toBeTruthy();
+    expect(getByText('800 *** 0001')).toBeTruthy(); // receiving number masked (board 07)
+    expect(receipt.shareText).not.toContain('8000000001');
     expect(getByText('CASH_IN-c2w-abc')).toBeTruthy();
     for (const marker of SECRET_MARKERS) {
       expect(queryByText(new RegExp(marker))).toBeNull();
@@ -139,7 +143,8 @@ describe('Shared Agent receipt renderer', () => {
     expect(getByTestId('receipt-heading').props.children).toBe('Cash→Cash Receipt');
     expect(getByTestId('receipt-status').props.children).toBe('COMPLETED');
     expect(getByText('₦5,000.00 NGN')).toBeTruthy();
-    expect(getByText('8098765000')).toBeTruthy();
+    expect(getByText('809 *** 5000')).toBeTruthy(); // beneficiary phone masked
+    expect(receipt.shareText).not.toContain('8098765000');
     expect(getByText('CASH_TO_CASH-c2c-xyz')).toBeTruthy();
     expect(
       getByText(
@@ -226,7 +231,108 @@ describe('Shared Agent receipt renderer', () => {
     expect(getByText('−₦5,000.00 NGN')).toBeTruthy();
     expect(getByText('₦50.00 NGN')).toBeTruthy(); // fee
     expect(getByText('₦25.00 NGN')).toBeTruthy(); // commission
-    expect(getByText('Cash→Cash for 08030000099')).toBeTruthy();
+    expect(getByText('Cash→Cash for 080 *** 0099')).toBeTruthy(); // narration phone masked
+    expect(receipt.shareText).not.toContain('08030000099');
+  });
+
+  test('C3a: receipt strips raw internal UUIDs from narration but keeps the readable reference', () => {
+    // Exact backend default narration for a Wallet→Cash write with no caller description.
+    const item: AgentHistoryItem = {
+      id: 'id-uuid-narration',
+      type: 'CASH_OUT',
+      status: 'COMPLETED',
+      amountMinor: '150000',
+      currency: 'NGN',
+      direction: 'CREDIT',
+      createdAt: '2026-12-10T23:32:51.000Z',
+      completedAt: '2026-12-10T23:32:51.000Z',
+      reference: 'CASH_OUT-w2c-mxi6ze6w-46810171',
+      narration:
+        'Wallet→Cash 150000 NGN from Customer 019201c4-4648-40c4-a1d9-5c75254550dc to Agent f6f8f072-e9be-4d57-a48d-88e8a244c9b9',
+      feeMinor: '0',
+      counterparty: { type: 'CUSTOMER' },
+      commission: null,
+      failureCode: null,
+      failureMessage: null,
+    };
+    const receipt = receiptFromHistoryItem(item);
+    const narrationLine = receipt.lines.find((l) => l.label === 'Narration');
+    expect(narrationLine).toBeTruthy();
+
+    // No raw internal identifier survives on the receipt or in the share payload.
+    const everything = JSON.stringify(receipt);
+    expect(everything).not.toMatch(UUID);
+    // The readable parts are preserved, and the human labels replace the ids.
+    // The narration's own "150000 NGN" fragment is gone: 150000 is a MINOR-unit amount, so
+    // labelling it "NGN" would claim ₦150,000 for a ₦1,500.00 transfer. Only the human labels
+    // from the id rewrite remain.
+    expect(narrationLine!.value).toBe('Wallet→Cash from Customer wallet to this Agent');
+    // And the narration cannot contradict the authoritative amount line.
+    expect(narrationLine!.value).not.toMatch(/150000|NGN/);
+    expect(receipt.lines.find((l) => l.label === 'Amount')?.value).toBe('+₦1,500.00 NGN');
+    // The resolvable business reference is still shown verbatim.
+    expect(receipt.lines.find((l) => l.label === 'Reference')?.value).toBe(
+      'CASH_OUT-w2c-mxi6ze6w-46810171',
+    );
+    expect(receipt.shareText).not.toMatch(UUID);
+    expect(receipt.shareText).toContain('CASH_OUT-w2c-mxi6ze6w-46810171');
+  });
+
+  test('C3a3: narration money is dropped so it can never contradict the authoritative amount', () => {
+    // Regression for the R23 capture, where the receipt showed Amount ₦1,500.00 next to
+    // "Narration: Wallet→Cash 150000 NGN …" — a 100x overstatement caused by the backend
+    // interpolating minor units while labelling them with the currency code.
+    const item: AgentHistoryItem = {
+      id: 'id-narration-money',
+      type: 'CASH_OUT',
+      status: 'COMPLETED',
+      amountMinor: '150000',
+      currency: 'NGN',
+      direction: 'CREDIT',
+      createdAt: '2026-12-10T23:32:51.000Z',
+      completedAt: '2026-12-10T23:32:51.000Z',
+      reference: 'CASH_OUT-w2c-mxi6ze6w-46810171',
+      narration: 'Wallet→Cash 150000 NGN',
+      feeMinor: '0',
+      counterparty: { type: 'CUSTOMER' },
+      commission: null,
+      failureCode: null,
+      failureMessage: null,
+    };
+
+    const receipt = receiptFromHistoryItem(item);
+    const narration = receipt.lines.find((l) => l.label === 'Narration');
+
+    // The authoritative line keeps the correct minor→major conversion.
+    expect(receipt.lines.find((l) => l.label === 'Amount')?.value).toBe('+₦1,500.00 NGN');
+    // The narration carries no money at all — no bare minor-unit integer, no currency claim.
+    expect(narration?.value).toBe('Wallet→Cash');
+    expect(narration?.value).not.toMatch(/150000|NGN|\u20a6/);
+    // Shared receipt text is held to the same rule, and still carries the reference.
+    expect(receipt.shareText).toContain('Amount: +₦1,500.00 NGN');
+    expect(receipt.shareText).toContain('Reference: CASH_OUT-w2c-mxi6ze6w-46810171');
+    expect(receipt.shareText).not.toMatch(/150000 NGN|Narration: Wallet→Cash 150000/);
+  });
+
+  test('C3a4: sanitizeNarration handles formatted/decimal minor amounts without eating other numbers', () => {
+    // Formatted and decimal amount fragments are removed together with their currency code.
+    expect(sanitizeNarration('Wallet→Cash 150,000 NGN from Customer wallet')).toBe(
+      'Wallet→Cash from Customer wallet',
+    );
+    expect(sanitizeNarration('Cash→Cash 500.00 NGN to beneficiary')).toBe(
+      'Cash→Cash to beneficiary',
+    );
+    expect(sanitizeNarration('Wallet→Cash 150000 USD')).toBe('Wallet→Cash');
+    // A phone number is not money, and a currency code with no amount is left alone.
+    expect(sanitizeNarration('Cash→Cash for 08030000099')).toBe('Cash→Cash for 08030000099');
+    expect(sanitizeNarration('Cash-to-Cash wallet claim')).toBe('Cash-to-Cash wallet claim');
+  });
+
+  test('C3a2: sanitizeNarration removes a bare UUID and leaves clean text untouched', () => {
+    expect(sanitizeNarration('Wallet→Cash for 019201c4-4648-40c4-a1d9-5c75254550dc')).toBe(
+      'Wallet→Cash for [internal id withheld]',
+    );
+    expect(sanitizeNarration('Cash→Cash for 08030000099')).toBe('Cash→Cash for 08030000099');
   });
 
   test('C3b: history-derived wallet claim receipt has claim-specific date and wallet-only note', () => {
@@ -258,7 +364,7 @@ describe('Shared Agent receipt renderer', () => {
     expect(getByText('Processed')).toBeTruthy();
     expect(getByText('Cash→Cash wallet redemption')).toBeTruthy();
     expect(getByText(/No physical cash payout is included in this settlement/)).toBeTruthy();
-    expect(getByText('Customer · beneficiary 08030000123')).toBeTruthy();
+    expect(getByText('Customer · beneficiary 080 *** 0123')).toBeTruthy();
   });
 
   test('C3c: history-derived Agent-cash receipt identifies float credit and separate handover', () => {
@@ -376,7 +482,8 @@ describe('Shared Agent receipt renderer', () => {
     const locatorText = buildPublicCashToCashLocatorShareText(withLocator);
     expect(locatorText).not.toBeNull();
     expect(locatorText).toContain('000042');
-    expect(locatorText).toContain('8039998877');
+    expect(locatorText).toContain('8039998877'); // sender phone is the public locator key
+    expect(locatorText).not.toContain('8098765000'); // beneficiary phone never shared
     expectSecretFree(locatorText!);
 
     expect(buildPublicCashToCashLocatorShareText(completedCashToCashResult)).toBeNull();
@@ -384,8 +491,19 @@ describe('Shared Agent receipt renderer', () => {
     const receipt = receiptFromCashToCashResult(withLocator);
     const { getByText } = render(<AgentReceipt receipt={receipt} />);
     expect(getByText('000042')).toBeTruthy();
-    expect(getByText('8039998877')).toBeTruthy();
+    expect(getByText('803 *** 8877')).toBeTruthy(); // sender phone masked on receipt
+    expect(receipt.shareText).not.toContain('8039998877');
     expectSecretFree(JSON.stringify(receipt));
     expectSecretFree(receipt.shareText);
+  });
+
+  test('G: operation id stays on-screen for support but never enters share text', () => {
+    const receipt = receiptFromCashInResult({
+      ...completedResult,
+      correlationId: 'corr-internal-42',
+    } as AgentCashInResult);
+    expect(receipt.lines.some((l) => l.label === 'Operation id')).toBe(true);
+    expect(receipt.shareText).not.toContain('corr-internal-42');
+    expect(receipt.shareText).not.toContain('Operation id');
   });
 });

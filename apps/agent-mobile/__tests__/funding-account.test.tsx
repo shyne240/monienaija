@@ -8,6 +8,7 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn().mockResolvedValue
 
 jest.mock('../src/services/agent-api', () => ({
   getAgentFinancialPosition: jest.fn(),
+  getAgentCapabilities: jest.fn(),
 }));
 
 jest.mock('../src/services/agent-banking', () => ({
@@ -20,7 +21,18 @@ jest.mock('../src/services/agent-banking', () => ({
 
 const agentApi = jest.requireMock('../src/services/agent-api') as {
   getAgentFinancialPosition: jest.Mock;
+  getAgentCapabilities: jest.Mock;
 };
+
+function capabilities(allowed: boolean) {
+  return {
+    agentId: 'agent-1',
+    permittedServices: allowed ? ['AGENT_FUNDING'] : [],
+    evaluations: [
+      { service: 'AGENT_FUNDING', canonicalService: 'AGENT_FUNDING', allowed, reason: null },
+    ],
+  };
+}
 const banking = jest.requireMock('../src/services/agent-banking') as {
   AgentBankingApi: {
     fundingAccount: jest.Mock;
@@ -42,7 +54,7 @@ function position(walletId: string | undefined) {
 
 function renderScreen() {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } },
   });
   return render(
     <QueryClientProvider client={client}>
@@ -62,6 +74,7 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
   beforeEach(() => {
     jest.clearAllMocks();
     banking.AgentBankingApi.deposits.mockResolvedValue([]);
+    agentApi.getAgentCapabilities.mockResolvedValue(capabilities(true));
   });
 
   test('shows no account and offers a request when none has been issued', async () => {
@@ -208,5 +221,33 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
     await waitFor(() =>
       expect(getByText(/Do not request another — it may create a duplicate account/)).toBeTruthy(),
     );
+  });
+  test('capability-denied: no account shown or requested (N1)', async () => {
+    agentApi.getAgentCapabilities.mockResolvedValue(capabilities(false));
+    agentApi.getAgentFinancialPosition.mockResolvedValue(position('wallet-1'));
+    const { getByTestId, queryByText } = renderScreen();
+    await waitFor(() => expect(getByTestId('funding-not-available')).toBeTruthy());
+    expect(queryByText('Get my funding account')).toBeNull();
+    expect(banking.AgentBankingApi.requestFundingAccount).not.toHaveBeenCalled();
+  });
+
+  test('position read failure is not reported as no wallet', async () => {
+    agentApi.getAgentFinancialPosition.mockRejectedValue(new Error('network'));
+    const { getByTestId, queryByText } = renderScreen();
+    await waitFor(() => expect(getByTestId('funding-position-error')).toBeTruthy());
+    expect(queryByText('No agent wallet yet')).toBeNull();
+  });
+
+  test('deposits read failure is not reported as no transfers', async () => {
+    agentApi.getAgentFinancialPosition.mockResolvedValue(position('wallet-1'));
+    banking.AgentBankingApi.fundingAccount.mockResolvedValue({
+      state: 'PENDING', accountNumber: null, bankName: null, accountName: null,
+      agentId: 'agent-1', institutionId: 'inst-1', walletId: 'wallet-1',
+      providerKey: 'monnify', currency: 'NGN', purpose: 'AGENT_FLOAT_FUNDING',
+    });
+    banking.AgentBankingApi.deposits.mockRejectedValue(new Error('network'));
+    const { getByTestId, queryByText } = renderScreen();
+    await waitFor(() => expect(getByTestId('funding-deposits-error')).toBeTruthy());
+    expect(queryByText('No transfers have arrived yet.')).toBeNull();
   });
 });

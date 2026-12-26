@@ -1,10 +1,12 @@
 import React from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import {
@@ -54,7 +56,7 @@ export const TransactionPinManageScreen: React.FC = () => {
       contentContainerStyle={styles.container}
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
     >
-      <Text style={styles.title}>Agent Transaction PIN</Text>
+      <Text style={styles.title} accessibilityRole="header">Agent Transaction PIN</Text>
       <Text style={styles.helper}>
         Your Transaction PIN is a dedicated financial authorization credential used to secure agent
         operations such as Cash→Wallet and Cash→Cash.
@@ -157,7 +159,6 @@ export const TransactionPinManageScreen: React.FC = () => {
           {pinStatus.status === 'ACTIVE' && (
             <Button
               label="Change Transaction PIN"
-              variant="outline"
               onPress={() => navigation.navigate('SetTransactionPin', { mode: 'ROTATE' })}
               testID="pin-action-rotate"
             />
@@ -194,17 +195,17 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: theme.spacing.xl,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.md,
   },
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
   card: {
@@ -212,6 +213,8 @@ const styles = StyleSheet.create({
   },
   statusRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.xs,
@@ -224,41 +227,41 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   value: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   badge: {
-    borderRadius: 12,
+    borderRadius: theme.radius.lg,
     paddingVertical: theme.spacing.xs,
     paddingHorizontal: theme.spacing.md,
   },
   badgeActive: {
-    backgroundColor: theme.colors.feedback.successLight,
+    backgroundColor: brand.wash.mint,
   },
   badgeNotSet: {
-    backgroundColor: theme.colors.feedback.warningLight,
+    backgroundColor: brand.wash.cream,
   },
   badgeLocked: {
-    backgroundColor: theme.colors.feedback.errorLight,
+    backgroundColor: brand.wash.peach,
   },
   badgeText: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   explanation: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     lineHeight: 20,
     marginTop: theme.spacing.xs,
   },
   lockedContainer: {
-    backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: 8,
+    backgroundColor: brand.wash.peach,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     gap: theme.spacing.xs,
   },
@@ -269,17 +272,17 @@ const styles = StyleSheet.create({
   },
   lockedNote: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     lineHeight: 18,
   },
   lockedInstruction: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 18,
   },
   muted: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   errorText: {
     fontSize: theme.typography.sizes.sm,

@@ -3,6 +3,15 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { theme } from '../theme';
 
+/**
+ * Shared amount field — board language: white fill, hairline brand border,
+ * 12px radius, brand-green ₦ and focus border, large semibold numerals.
+ * The visual label is programmatically associated (derived accessibilityLabel,
+ * labelledby/describedby ids, aria-invalid on web) and the ref forwards to the
+ * TextInput for focus-on-error / return-key chaining from screens.
+ */
+const { brand } = theme;
+
 interface AmountInputProps {
   label?: string;
   value: string; // The decimal value as a string (e.g. "1500.50")
@@ -11,17 +20,18 @@ interface AmountInputProps {
   currencySymbol?: string;
   /** Optional testID forwarded to the underlying text input (used by screen tests). */
   inputTestID?: string;
+  /** Overrides the accessibility label derived from `label`. */
+  accessibilityLabel?: string;
 }
 
-export const AmountInput: React.FC<AmountInputProps> = ({
-  label = 'Amount',
-  value,
-  onChangeValue,
-  error,
-  currencySymbol = '₦',
-  inputTestID,
-}) => {
+export const AmountInput = React.forwardRef<TextInput, AmountInputProps>(function AmountInput(
+  { label = 'Amount', value, onChangeValue, error, currencySymbol = '₦', inputTestID, accessibilityLabel },
+  ref,
+) {
   const [isFocused, setIsFocused] = React.useState(false);
+  const baseId = React.useId().replace(/[^A-Za-z0-9_-]/g, '');
+  const labelId = `${baseId}-label`;
+  const errorId = `${baseId}-error`;
 
   const handleChangeText = (text: string) => {
     // Only allow digits and a single decimal point
@@ -46,29 +56,54 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     onChangeValue(finalValue, amountMinor);
   };
 
+  // Web-only ARIA wiring (see Input): RN Web maps these to the DOM.
+  const webAriaProps = {
+    ...(label ? { 'aria-labelledby': labelId } : null),
+    ...(error ? { 'aria-describedby': errorId, 'aria-invalid': true } : null),
+  } as Record<string, unknown>;
+
   return (
     <View style={styles.container}>
-      {label && <Text style={styles.label}>{label}</Text>}
+      {label && (
+        <Text style={styles.label} nativeID={labelId}>
+          {label}
+        </Text>
+      )}
       <View
         style={[styles.inputContainer, isFocused && styles.focused, !!error && styles.errorInput]}
       >
-        <Text style={styles.currencySymbol}>{currencySymbol}</Text>
+        <Text
+          style={styles.currencySymbol}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        >
+          {currencySymbol}
+        </Text>
         <TextInput
+          ref={ref}
           keyboardType="decimal-pad"
           placeholder="0.00"
-          placeholderTextColor={theme.colors.neutral.gray}
+          placeholderTextColor={brand.ink.muted}
           style={styles.input}
           value={value}
           onChangeText={handleChangeText}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           testID={inputTestID}
+          accessibilityLabel={accessibilityLabel ?? label}
+          accessibilityLabelledBy={label ? labelId : undefined}
+          accessibilityHint={error}
+          {...webAriaProps}
         />
       </View>
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error && (
+        <Text style={styles.errorText} nativeID={errorId} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -77,36 +112,37 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
-    color: theme.colors.neutral.charcoal,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.body,
     marginBottom: theme.spacing.xs,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: theme.colors.neutral.lightGray,
-    borderRadius: 8,
-    backgroundColor: theme.colors.neutral.white,
+    borderColor: brand.border.base,
+    borderRadius: theme.radius.md,
+    backgroundColor: brand.surface.page,
     paddingHorizontal: theme.spacing.md,
     height: 56,
   },
   currencySymbol: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.green.main,
     marginRight: theme.spacing.sm,
   },
   input: {
     flex: 1,
     height: '100%',
-    color: theme.colors.neutral.black,
+    color: brand.ink.strong,
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.semibold,
     padding: 0,
   },
   focused: {
-    borderColor: theme.colors.primary.main,
+    borderColor: brand.green.main,
+    borderWidth: 1.5,
   },
   errorInput: {
     borderColor: theme.colors.feedback.error,

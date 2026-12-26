@@ -1,20 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { CustomerIdentityEvidenceNotice } from '../../../components/CustomerIdentityEvidenceNotice';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
   describeApiError,
+  describeIdentityEligibility,
+  preflightIdentityEligibility,
   recoverAgentCashToCashClaimByNumber,
   resolveCustomerRecipient,
+  type IdentityEligibilityView,
   type ResolvedCustomerRecipientView,
 } from '../../../services/agent-api';
-import { canonicalizePhoneNumber } from './CashToCashRecipientScreen';
+import { canonicalizePhoneNumber, maskPhoneNumber } from './CashToCashRecipientScreen';
 import {
   classifyCashToCashClaimIdentifier,
   validateSixDigitTransferNumber,
@@ -127,14 +133,14 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
   } | null => {
     const canonicalBeneficiary = canonicalizePhoneNumber(phoneInput);
     if (!canonicalBeneficiary) {
-      setClientError('Enter a valid 10-digit Nigerian phone number (e.g. 08012345678)');
+      setClientError('Enter a valid Nigerian phone number (e.g. 08012345678)');
       setCustomer(null);
       return null;
     }
 
     const canonicalSender = canonicalizePhoneNumber(senderPhoneInput);
     if (!canonicalSender) {
-      setClientError('Enter a valid 10-digit Nigerian sender phone number (e.g. 08031234567)');
+      setClientError('Enter a valid Nigerian sender phone number (e.g. 08031234567)');
       setCustomer(null);
       return null;
     }
@@ -170,6 +176,52 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
       transferNumber: validTransferNumber,
     };
   };
+
+  /**
+   * A086 advisory preflight. Runs AFTER the beneficiary resolves, purely to inform the Agent.
+   *
+   * Deliberately not wired into `handleProceed`: it must never block or authorize. If it fails or
+   * returns UNABLE_TO_DETERMINE, the Agent can still proceed — settlement revalidates and is the only
+   * thing that decides. Treating this as a gate would let a transient read failure stop a valid
+   * claim, and treating it as approval is exactly what the design forbids.
+   */
+  const [identityEligibility, setIdentityEligibility] = useState<IdentityEligibilityView | null>(
+    null,
+  );
+  const [eligibilityUnavailable, setEligibilityUnavailable] = useState(false);
+  useEffect(() => {
+    const phone = customer?.receivingNumber;
+    if (!customer || !phone) {
+      setIdentityEligibility(null);
+      setEligibilityUnavailable(false);
+      return;
+    }
+    let active = true;
+    setEligibilityUnavailable(false);
+    const fail = () => {
+      // A failed preflight is not a refusal. Surface it as "could not determine" so the Agent is
+      // never told a real customer is ineligible on the strength of a broken check.
+      if (active) {
+        setIdentityEligibility(null);
+        setEligibilityUnavailable(true);
+      }
+    };
+    try {
+      // An advisory call must never be able to take the claim screen down with it — that would
+      // turn a nice-to-have hint into an outage. Both the sync throw (transport missing) and the
+      // async rejection land in the same benign "could not determine" state.
+      void preflightIdentityEligibility(phone, 'AGENT_CASH')
+        .then((result) => {
+          if (active) setIdentityEligibility(result.eligibility);
+        })
+        .catch(fail);
+    } catch {
+      fail();
+    }
+    return () => {
+      active = false;
+    };
+  }, [customer]);
 
   const handleVerify = () => {
     if (!pendingChecked || pending) return;
@@ -208,19 +260,28 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.flex}
     >
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Cash→Cash Claim Assistance</Text>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <Text style={styles.title} accessibilityRole="header">
+          Find cash transfer
+        </Text>
         <Text style={styles.helper} testID="c2c-settlement-method-notice">
-          Assist the named Customer with a Cash→Cash claim using the sender&apos;s phone number and
-          the 6-digit transfer number. An eligible claim can credit the beneficiary&apos;s Customer
-          wallet or the claiming Agent&apos;s NGN float for cash payout. Physical cash handover is
-          separate from the ledger settlement.
+          Look up the transfer with the beneficiary phone, sender phone and 6-digit transfer
+          number. Find and verify the transfer before handing cash to a beneficiary — never pay
+          out before a confirmed authorization. An eligible claim can credit the
+          beneficiary&apos;s Customer wallet or the claiming Agent&apos;s NGN float for cash
+          payout; physical cash handover is separate from that ledger settlement.
         </Text>
 
         {pending && (
-          <Card style={styles.card}>
-            <Text testID="c2c-pending-claim-notice">
-              A previous claim needs receipt recovery before another claim can be started.
+          <Card style={[styles.card, styles.guardCard]}>
+            <Text
+              style={styles.guardText}
+              accessibilityRole="alert"
+              testID="c2c-pending-claim-notice"
+            >
+              A previous claim needs receipt recovery before another claim can be started. Do not
+              start another claim and do not hand over cash for it until recovery confirms the
+              outcome.
             </Text>
             <Button
               label="Recover claim receipt"
@@ -233,9 +294,11 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
           </Card>
         )}
         {!!pendingError && (
-          <Text accessibilityRole="alert" testID="c2c-pending-claim-error">
-            {pendingError}
-          </Text>
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorText} accessibilityRole="alert" testID="c2c-pending-claim-error">
+              {pendingError}
+            </Text>
+          </View>
         )}
         {pendingChecked && !pending && (
           <Card style={styles.card}>
@@ -243,7 +306,11 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="phone-pad"
-              label="Beneficiary Phone Number"
+              accessibilityLabel="Beneficiary phone number"
+              autoComplete="tel"
+              textContentType="telephoneNumber"
+              returnKeyType="next"
+              label="Beneficiary phone number"
               placeholder="e.g. 08012345678"
               value={phoneInput}
               maxLength={20}
@@ -260,7 +327,11 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="phone-pad"
-              label="Sender Phone Number"
+              accessibilityLabel="Sender phone number"
+              autoComplete="tel"
+              textContentType="telephoneNumber"
+              returnKeyType="next"
+              label="Sender phone number"
               placeholder="e.g. 08031234567"
               value={senderPhoneInput}
               maxLength={20}
@@ -277,7 +348,11 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="number-pad"
-              label="6-Digit Transfer Number"
+              accessibilityLabel="6-digit transfer number"
+              autoComplete="off"
+              returnKeyType="done"
+              onSubmitEditing={handleVerify}
+              label="6-digit transfer number"
               placeholder="e.g. 000042"
               value={transferNumberInput}
               maxLength={64}
@@ -300,31 +375,63 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
               onPress={handleVerify}
               testID="c2c-claim-verify-button"
             />
+
+            {/*
+              A086: the approved identity-evidence notice. The Agent App has no Agent-readable KYC
+              read, so this states the rule and explicitly declines to claim the customer is
+              verified — it never invents an approval.
+            */}
+            <CustomerIdentityEvidenceNotice requiresApprovedAssessment />
+            {identityEligibility && (
+              <Text style={styles.eligibilityText} testID="c2c-claim-identity-eligibility">
+                {describeIdentityEligibility(identityEligibility)}
+              </Text>
+            )}
+            {eligibilityUnavailable && (
+              <Text style={styles.eligibilityText} testID="c2c-claim-identity-eligibility-unknown">
+                {describeIdentityEligibility({
+                  verdict: 'UNABLE_TO_DETERMINE',
+                  reason: 'SYSTEM_UNAVAILABLE',
+                  checkedAt: '',
+                  advisory: true,
+                })}
+              </Text>
+            )}
           </Card>
         )}
 
         {(!!clientError || resolveMutation.isError) && (
           <View style={styles.errorBanner}>
-            <Text style={styles.errorText} testID="c2c-claim-recipient-error">
+            <Text
+              style={styles.errorText}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+              testID="c2c-claim-recipient-error"
+            >
               {clientError || describeApiError(resolveMutation.error)}
             </Text>
           </View>
         )}
 
         {resolveMutation.isPending && (
-          <Text style={styles.muted} testID="c2c-claim-resolving">
+          <Text style={styles.muted} accessibilityLiveRegion="polite" testID="c2c-claim-resolving">
             Verifying beneficiary…
           </Text>
         )}
 
         {customer && (
-          <Card style={styles.card} testID="c2c-claim-customer-card">
-            <Text style={styles.sectionTitle}>Beneficiary Customer</Text>
+          <Card
+            style={[styles.card, eligible ? styles.verifiedCard : styles.ineligibleCard]}
+            testID="c2c-claim-customer-card"
+          >
+            <Text style={styles.sectionTitle}>
+              {eligible ? 'Beneficiary verified' : 'Beneficiary customer'}
+            </Text>
             <Text style={styles.displayName} testID="c2c-claim-customer-display">
               {customer.display}
             </Text>
-            <Text selectable style={styles.receivingNumber} testID="c2c-claim-customer-number">
-              {customer.receivingNumber}
+            <Text style={styles.receivingNumber} testID="c2c-claim-customer-number">
+              {maskPhoneNumber(customer.receivingNumber)}
             </Text>
             <Text style={styles.muted} testID="c2c-claim-customer-status">
               Account status: {customer.status}
@@ -366,52 +473,68 @@ function describeBeneficiaryLookupError(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
+  // Advisory only — visually secondary to the outcome, never a success/error colour.
+  eligibilityText: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.muted,
+    lineHeight: 20,
+  },
   container: {
     flexGrow: 1,
-    padding: theme.spacing.xl,
+    padding: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
     gap: theme.spacing.md,
   },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
   card: {
     gap: theme.spacing.xs,
   },
+  // Cream guard = claim blocked pending recovery; mint = verified; peach = cannot claim.
+  guardCard: { backgroundColor: brand.wash.cream, borderColor: brand.wash.cream },
+  guardText: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.alert.amberInk,
+    fontWeight: theme.typography.weights.semibold,
+    lineHeight: 20,
+  },
+  verifiedCard: { backgroundColor: brand.wash.mint, borderColor: brand.green.hairline },
+  ineligibleCard: { backgroundColor: brand.wash.peach, borderColor: brand.wash.peach },
   sectionTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   displayName: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   receivingNumber: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
     letterSpacing: 1.5,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontVariant: ['tabular-nums'],
     marginVertical: theme.spacing.xs,
   },
   muted: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.md,
   },
   errorText: {

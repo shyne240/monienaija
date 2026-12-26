@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp} from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { AgentReceipt, receiptFromCashToCashClaimResult } from '../../../components/AgentReceipt';
@@ -60,7 +63,7 @@ export const CashToCashClaimSuccessScreen: React.FC = () => {
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.hero}>
         <Text style={styles.checkMark}>✓</Text>
-        <Text style={styles.heroTitle} testID="c2c-claim-success-title">
+        <Text style={styles.heroTitle} accessibilityRole="header" testID="c2c-claim-success-title">
           {cashPayout
             ? replayed
               ? 'Cash payout settlement already recorded'
@@ -80,8 +83,22 @@ export const CashToCashClaimSuccessScreen: React.FC = () => {
         </Text>
       </View>
 
+      {pendingLocatorClaim && (
+        <Card style={styles.recoveryCard} testID="c2c-claim-recovery-notice">
+          <Text style={styles.recoveryTitle}>Recovered claim receipt</Text>
+          <Text style={styles.recoveryText}>
+            This confirms the earlier claim from its saved recovery record — it is not a new
+            claim. Do not pay out again; first confirm whether any cash handover for this claim
+            already happened.
+          </Text>
+        </Card>
+      )}
+
       <Card
-        style={styles.walletCreditCard}
+        style={[
+          styles.walletCreditCard,
+          cashPayout ? styles.cashPayoutCard : styles.walletCard,
+        ]}
         testID={cashPayout ? 'c2c-claim-agent-float-card' : 'c2c-claim-wallet-credit-card'}
       >
         <Text style={styles.walletCreditTitle}>
@@ -95,14 +112,22 @@ export const CashToCashClaimSuccessScreen: React.FC = () => {
         </Text>
         <Text style={styles.walletCreditNote}>
           {cashPayout
-            ? 'Physical cash handover is separate from this ledger settlement.'
+            ? replayed || pendingLocatorClaim
+              ? 'Physical cash handover is separate from this ledger settlement and is not recorded here — confirm whether it already happened before handing over any cash.'
+              : 'Authorization is confirmed. Cash to hand over to the beneficiary is the amount above; the handover itself is separate from this ledger settlement.'
             : 'No physical cash handout is included in this wallet redemption.'}
         </Text>
       </Card>
 
-      <AgentReceipt receipt={receipt} testID="c2c-claim-receipt" />
+      {/* Text-share suppressed: the shared receipt share payload carries the full beneficiary
+          phone; re-enable once AgentReceipt masks identifiers centrally. */}
+      <AgentReceipt receipt={receipt} showShare={false} testID="c2c-claim-receipt" />
 
-      {!!storageError && <Text accessibilityRole="alert">{storageError}</Text>}
+      {!!storageError && (
+        <Text style={styles.storageError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+          {storageError}
+        </Text>
+      )}
       <Button
         label="View transaction history"
         variant="outline"
@@ -133,41 +158,62 @@ export const CashToCashClaimSuccessScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    padding: theme.spacing.xl,
+    padding: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.sm,
   },
   hero: { alignItems: 'center', marginBottom: theme.spacing.sm },
   checkMark: {
     fontSize: 48,
-    color: theme.colors.feedback.success,
+    color: brand.green.main,
     marginBottom: theme.spacing.xs,
   },
   heroTitle: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     textAlign: 'center',
   },
   heroSubtitle: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     marginTop: theme.spacing.xs,
     lineHeight: 20,
   },
+  recoveryCard: {
+    backgroundColor: brand.wash.cream,
+    borderColor: brand.wash.cream,
+    gap: theme.spacing.xs,
+  },
+  recoveryTitle: {
+    fontSize: theme.typography.sizes.base,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  recoveryText: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    lineHeight: 20,
+  },
+  storageError: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.feedback.error,
+    fontWeight: theme.typography.weights.medium,
+  },
   walletCreditCard: {
-    backgroundColor: '#ecfdf5',
-    borderColor: '#a7f3d0',
     borderWidth: 1.5,
     alignItems: 'center',
     paddingVertical: theme.spacing.lg,
   },
+  // Mint = wallet credit confirmed; cream = cash still to hand over after authorization.
+  walletCard: { backgroundColor: brand.wash.mint, borderColor: brand.green.hairline },
+  cashPayoutCard: { backgroundColor: brand.wash.cream, borderColor: brand.wash.cream },
   walletCreditTitle: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     textAlign: 'center',
@@ -175,12 +221,13 @@ const styles = StyleSheet.create({
   walletCreditAmount: {
     fontSize: 28,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.feedback.success,
+    color: brand.ink.strong,
     marginVertical: theme.spacing.xs,
+    fontVariant: ['tabular-nums'],
   },
   walletCreditNote: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
   },
 });

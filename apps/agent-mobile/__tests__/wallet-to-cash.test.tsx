@@ -10,8 +10,6 @@ import { WalletToCashSuccessScreen } from '../src/screens/authenticated/cash-out
 import { SecureStorage } from '../src/services/secure-storage';
 import { useAuthStore } from '../src/store/auth-store';
 import {
-  describeApiError,
-  describeCashOutError,
   type ResolvedCustomerRecipientView,
   type AgentCashOutResult,
   type AgentMfaChallenge,
@@ -107,6 +105,13 @@ function wrap(ui: React.ReactElement) {
 }
 
 describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -124,6 +129,45 @@ describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
     expect(getByText('Wallet status: ACTIVE')).toBeTruthy();
     // Internal customerId is not rendered:
     expect(queryByText('cust-uuid-12345')).toBeNull();
+  });
+
+  test('a delayed lookup cannot restore an identity after the number changes', async () => {
+    let complete!: (customer: ResolvedCustomerRecipientView) => void;
+    mockApi.resolveCustomerRecipient.mockReturnValueOnce(
+      new Promise<ResolvedCustomerRecipientView>((resolve) => {
+        complete = resolve;
+      }),
+    );
+    const { getByTestId, queryByTestId } = wrap(<WalletToCashRecipientScreen />);
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000001');
+    fireEvent.press(getByTestId('w2c-recipient-verify-button'));
+    await waitFor(() => expect(mockApi.resolveCustomerRecipient).toHaveBeenCalledTimes(1));
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000002');
+    await act(async () => {
+      complete(customerRecipient);
+    });
+    expect(queryByTestId('w2c-customer-identity-card')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test('a delayed lookup error does not overwrite a changed number', async () => {
+    let fail!: (error: Error) => void;
+    mockApi.resolveCustomerRecipient.mockReturnValueOnce(
+      new Promise<ResolvedCustomerRecipientView>((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const { getByTestId, queryByText } = wrap(<WalletToCashRecipientScreen />);
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000001');
+    fireEvent.press(getByTestId('w2c-recipient-verify-button'));
+    await waitFor(() => expect(mockApi.resolveCustomerRecipient).toHaveBeenCalledTimes(1));
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000002');
+    await act(async () => {
+      fail(apiError('Not found', 404));
+    });
+    expect(
+      queryByText('Customer not found. Wallet→Cash requires an active customer wallet.'),
+    ).toBeNull();
   });
 
   test('not found customer (404) shows sanitized user-friendly error', async () => {
@@ -231,11 +275,24 @@ describe('Wallet→Cash — Step 2: Amount Entry Screen', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  test('formats valid amounts on blur without repairing invalid input', () => {
+    const { getByTestId } = wrap(<WalletToCashAmountScreen />);
+    const input = getByTestId('w2c-amount-input');
+    fireEvent.changeText(input, '2500.5');
+    fireEvent(input, 'blur');
+    expect(getByTestId('w2c-amount-input').props.value).toBe('2,500.50');
+    fireEvent.changeText(input, '1.555');
+    fireEvent(input, 'blur');
+    expect(getByTestId('w2c-amount-input').props.value).toBe('1.555');
+    fireEvent.press(getByTestId('w2c-amount-continue'));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('valid amount navigates to confirm with idempotency key starting with w2c-', async () => {
     const { getByTestId, getByText } = wrap(<WalletToCashAmountScreen />);
 
     fireEvent.changeText(getByTestId('w2c-amount-input'), '3000');
-    expect(getByText(/Customer will withdraw ₦3,000.00 NGN/)).toBeTruthy();
+    expect(getByTestId('w2c-amount-preview').props.children.join('')).toContain('₦3,000.00 NGN');
 
     fireEvent.press(getByTestId('w2c-amount-continue'));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
@@ -249,6 +306,13 @@ describe('Wallet→Cash — Step 2: Amount Entry Screen', () => {
 });
 
 describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   const params = {
     customer: customerRecipient,
     amountMinor: '300000',
@@ -262,8 +326,11 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
     mockRoute = { key: 'k', name: 'WalletToCashConfirm', params };
   });
 
-  test('summary displays authoritative customer identity and amount without client-side fee math', () => {
+  test('summary displays authoritative customer identity and amount without client-side fee math', async () => {
     const { getByText, getByTestId } = wrap(<WalletToCashConfirmScreen />);
+    await waitFor(() =>
+      expect(getByTestId('w2c-confirm-submit').props.accessibilityState.disabled).toBe(false),
+    );
     expect(getByTestId('w2c-confirm-summary-card')).toBeTruthy();
     expect(getByText('Ada Nnaji')).toBeTruthy();
     expect(getByText('8000000001')).toBeTruthy();
@@ -281,7 +348,7 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
     fireEvent.changeText(getByTestId('w2c-agent-pin-input'), '2222');
     fireEvent.press(getByTestId('w2c-confirm-submit'));
 
-    expect(getByText('Send customer verification code first')).toBeTruthy();
+    expect(getByText('Send the customer approval code first')).toBeTruthy();
     expect(mockApi.agentCashOut).not.toHaveBeenCalled();
   });
 
@@ -298,7 +365,7 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
 
     // Submit with empty OTP
     fireEvent.press(getByTestId('w2c-confirm-submit'));
-    expect(getByText('Enter the customer one-time verification code')).toBeTruthy();
+    expect(getByText('Enter the customer approval code')).toBeTruthy();
     expect(mockApi.agentCashOut).not.toHaveBeenCalled();
 
     // Fill OTP, leave Customer PIN empty
@@ -651,12 +718,15 @@ describe('Wallet→Cash — Step 4: Success, Physical Cash Handover Guidance & R
 
     expect(getByTestId('w2c-handover-card')).toBeTruthy();
     expect(getByTestId('w2c-handover-amount').props.children).toBe('₦3,000.00 NGN');
-    expect(getByText('Wallet Debited — Hand Over Cash')).toBeTruthy();
-    expect(getByText(/Pay the customer the exact amount above in physical banknotes/)).toBeTruthy();
+    expect(getByText('Completed')).toBeTruthy();
+    expect(getByText('Cash to give')).toBeTruthy();
+    expect(getByText(/Hand the customer the exact amount above/)).toBeTruthy();
   });
 
   test('renders shared receipt with zero internal database UUIDs', () => {
-    const { getByTestId, getByText, queryByText } = wrap(<WalletToCashSuccessScreen />);
+    const { getByTestId, getByText, getAllByText, queryByText } = wrap(
+      <WalletToCashSuccessScreen />,
+    );
 
     const receipt = getByTestId('w2c-receipt');
     expect(receipt).toBeTruthy();
@@ -664,8 +734,11 @@ describe('Wallet→Cash — Step 4: Success, Physical Cash Handover Guidance & R
     expect(getByText('COMPLETED')).toBeTruthy();
     expect(getByText('CASH_OUT-w2c-test-idemp-1')).toBeTruthy();
     expect(within(receipt).getByText('₦3,000.00 NGN')).toBeTruthy();
-    expect(getByText('Ada Nnaji')).toBeTruthy();
-    expect(getByText('8000000001')).toBeTruthy();
+    // Verified-customer card (board 04) plus the shared receipt both name her.
+    expect(getAllByText('Ada Nnaji').length).toBeGreaterThanOrEqual(2);
+    // Verified card shows the number the agent entered; the shared receipt masks it.
+    expect(getAllByText('8000000001').length).toBeGreaterThanOrEqual(1);
+    expect(within(receipt).getByText('800 *** 0001')).toBeTruthy();
 
     // Internal UUIDs never rendered:
     expect(queryByText(/internal-journal-uuid-9/)).toBeNull();
@@ -687,8 +760,12 @@ describe('Wallet→Cash — Step 4: Success, Physical Cash Handover Guidance & R
       },
     };
 
-    const { getByText } = wrap(<WalletToCashSuccessScreen />);
+    const { getByText, queryByText } = wrap(<WalletToCashSuccessScreen />);
     expect(getByText('Already recorded')).toBeTruthy();
+    // Replay must never read as a fresh instruction to pay.
+    expect(getByText('Cash already given')).toBeTruthy();
+    expect(queryByText('Cash to give')).toBeNull();
+    expect(getByText(/Do not hand out cash again/)).toBeTruthy();
     expect(getByText('REPLAYED')).toBeTruthy();
     expect(getByText(/This cash-out was already completed/)).toBeTruthy();
   });
@@ -708,7 +785,8 @@ describe('Wallet→Cash — Step 4: Success, Physical Cash Handover Guidance & R
     expect(message).toContain('Amount cashed out: ₦3,000.00 NGN');
     expect(message).toContain('Transaction reference: CASH_OUT-w2c-test-idemp-1');
     expect(message).toContain('Ada Nnaji');
-    expect(message).toContain('8000000001');
+    expect(message).toContain('800 *** 0001'); // share text masks phone-length runs
+    expect(message).not.toContain('8000000001');
 
     // Internal UUIDs not present in share text:
     expect(message).not.toContain('internal-journal-uuid-9');
@@ -747,6 +825,13 @@ describe('Wallet→Cash — Step 4: Success, Physical Cash Handover Guidance & R
 // durable SecureStorage-backed pending-operation record (not a freshly-minted route-param key),
 // across the full multi-party OTP + customer PIN + agent PIN authorization flow.
 describe('Wallet→Cash — Idempotency-Key durability across a simulated process kill', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   const agentId = 'agent-persist-w2c';
   const customer = customerRecipient; // customerId 'cust-uuid-12345', receivingNumber '8000000001'
 
@@ -1090,5 +1175,51 @@ describe('Wallet→Cash — Idempotency-Key durability across a simulated proces
     await waitFor(() => expect(second.getByTestId('w2c-pending-mismatch')).toBeTruthy());
     expect(second.getByTestId('mfa-request-button').props.accessibilityState.disabled).toBe(true);
     expect(mockApi.agentCashOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('Cash-out board 04 — Journey Wave 2 states', () => {
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    useAuthStore.setState({ agentId: 'internal-agent-uuid-1' });
+    await clearPendingAgentOperation('internal-agent-uuid-1', 'CASH_OUT');
+  });
+
+  test('C4/C7 verified customer and cash-to-hand preview only after confirmation', () => {
+    mockRoute = {
+      key: 'k',
+      name: 'WalletToCashAmount',
+      params: { customer: customerRecipient },
+    };
+    const { getByTestId, getByText } = wrap(<WalletToCashAmountScreen />);
+    expect(getByText('Enter cash-out amount')).toBeTruthy();
+    expect(getByText('✓ Verified')).toBeTruthy();
+    fireEvent.changeText(getByTestId('w2c-amount-input'), '1500');
+    expect(getByTestId('w2c-amount-preview').props.children.join('')).toContain(
+      'Cash to hand to customer after confirmation',
+    );
+    expect(getByText(/Wait for confirmation before handing out cash/)).toBeTruthy();
+  });
+
+  test('C9 authorize screen: approval-code entry, wait warning, no example code', async () => {
+    mockRoute = {
+      key: 'k',
+      name: 'WalletToCashConfirm',
+      params: { customer: customerRecipient, amountMinor: '300000', idempotencyKey: 'w2c-wave2' },
+    };
+    const { getByTestId, getByText, queryByText } = wrap(<WalletToCashConfirmScreen />);
+    await waitFor(() =>
+      expect(getByTestId('w2c-confirm-submit').props.accessibilityState.disabled).toBe(false),
+    );
+    expect(getByText('Authorize cash-out')).toBeTruthy();
+    expect(getByText('Cash payout')).toBeTruthy();
+    expect(getByTestId('w2c-wait-warning')).toBeTruthy();
+    expect(getByText(/Wait for confirmation before handing out cash/)).toBeTruthy();
+    const otp = getByTestId('w2c-otp-input');
+    expect(otp.props.accessibilityLabel).toBe('Customer approval code');
+    expect(otp.props.placeholder).not.toMatch(/\d{6}/);
+    fireEvent.changeText(otp, '12a3456');
+    expect(getByTestId('w2c-otp-input').props.value).toBe('123456');
+    expect(queryByText(/cust-uuid-12345/)).toBeNull();
   });
 });

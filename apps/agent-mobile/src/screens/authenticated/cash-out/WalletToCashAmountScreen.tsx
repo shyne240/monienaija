@@ -1,10 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../../theme';
-import { Card } from '../../../components/Card';
+
+const { brand } = theme;
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -55,22 +58,35 @@ export const WalletToCashAmountScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.flex}
     >
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>How much cash does the customer want?</Text>
-        <Text style={styles.helper}>
-          Debiting customer wallet of <Text style={styles.strong}>{customer.display}</Text> (
-          {customer.receivingNumber}).
-        </Text>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <Text style={styles.title}>Enter cash-out amount</Text>
+        <View style={styles.customerBanner} testID="w2c-amount-customer">
+          <RecipientIdentityGlyph />
+          <View style={styles.customerContent}>
+            <Text style={styles.customerName}>{customer.display}</Text>
+            <Text style={styles.helper}>{customer.receivingNumber}</Text>
+          </View>
+          <Text style={styles.verifiedPill}>✓ Verified</Text>
+        </View>
 
-        <Card style={styles.card}>
+        <View>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="decimal-pad"
-            label="Amount (NGN)"
+            label="Cash-out amount"
+            accessibilityLabel="Cash-out amount in naira"
+            accessibilityHint="Enter the cash amount the customer wants to withdraw"
+            returnKeyType="done"
+            onSubmitEditing={handleContinue}
+            prefix="₦"
+            style={styles.amountInput}
             placeholder="0.00"
             value={nairaInput}
             testID="w2c-amount-input"
+            onBlur={() => {
+              if (amountMinor) setNairaInput(formatNairaFromMinor(amountMinor).slice(1));
+            }}
             onChangeText={(text) => {
               setNairaInput(text);
               setError('');
@@ -79,26 +95,33 @@ export const WalletToCashAmountScreen: React.FC = () => {
 
           {amountMinor && (
             <Text style={styles.preview} testID="w2c-amount-preview">
-              Customer will withdraw {formatNairaFromMinor(amountMinor)} NGN
+              Cash to hand to customer after confirmation:{' '}
+              {formatNairaFromMinor(amountMinor)} NGN
             </Text>
           )}
           {!!error && (
-            <Text style={styles.errorText} testID="w2c-amount-error">
+            <Text
+              style={styles.errorText}
+              testID="w2c-amount-error"
+              accessibilityLiveRegion="polite"
+              accessibilityRole="alert"
+            >
               {error}
             </Text>
           )}
 
           <Button
-            label="Continue"
+            label="Review"
             onPress={handleContinue}
             testID="w2c-amount-continue"
             style={styles.button}
           />
-        </Card>
+        </View>
 
         <Text style={styles.footerNote}>
-          Once authorized, the customer&apos;s wallet is debited and your agent float is credited.
-          You will then hand over the physical cash to the customer.
+          Wait for confirmation before handing out cash. Once authorized, the customer&apos;s
+          wallet is debited and your agent float is credited; only then hand over the physical
+          cash. Fees, limits and authorization are decided by the server.
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -106,7 +129,7 @@ export const WalletToCashAmountScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -116,19 +139,57 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
+    flex: 1,
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
-  strong: { fontWeight: theme.typography.weights.bold, color: theme.colors.neutral.charcoal },
-  card: {},
+  strong: { fontWeight: theme.typography.weights.bold, color: brand.ink.body },
+  customerContent: { flex: 1, minWidth: 0 },
+  customerName: {
+    fontSize: theme.typography.sizes.base,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+  },
+  verifiedPill: {
+    flexShrink: 0,
+    overflow: 'hidden',
+    backgroundColor: brand.surface.page,
+    borderColor: brand.green.hairline,
+    borderWidth: 1,
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+    color: brand.green.dark,
+    fontSize: theme.typography.sizes.xs,
+    fontWeight: theme.typography.weights.bold,
+  },
+  customerBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: brand.green.hairline,
+    backgroundColor: brand.green.wash,
+  },
+  amountInput: {
+    minWidth: 0,
+    fontSize: 26,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+  },
   preview: {
+    backgroundColor: brand.wash.cream,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   errorText: {
@@ -140,7 +201,7 @@ const styles = StyleSheet.create({
   button: { marginTop: theme.spacing.xs },
   footerNote: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
   },
 });

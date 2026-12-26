@@ -1,19 +1,26 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '../theme';
 import type { AgentHistoryItem } from '../services/agent-api';
 import { formatNairaFromMinor } from '../utils/format';
+import { maskPhoneLikeDigits } from '../utils/presentation';
+import { focusRingStyle } from './focus-ring';
+import type { FocusablePressableState } from './focus-ring';
 
 /**
  * Reusable transaction presentation (V1-AGENT-MOBILE-06).
  * Renders ONLY the backend's safe history projection:
  *  - type/direction per contract semantics (never inferred from strings)
- *  - status badge (server truth)
+ *  - status badge (server truth, board pill tones)
  *  - amount in NGN display (pure unit conversion, no client math)
- *  - safe reference + safe counterparty label
+ *  - safe reference + safe counterparty label (phone-length identifiers masked)
  * Never renders internal ids (row `id`, ledger/journal/workforce identifiers).
+ *
+ * DESIGN — board 07 history rows: direction icon circle (mint ↓ in / peach ↑ out),
+ * amount with Successful-mint / Pending-cream status pill underneath.
  */
+const { brand } = theme;
 
 const TYPE_LABEL: Record<string, string> = {
   WALLET_TRANSFER: 'Wallet Transfer',
@@ -21,8 +28,10 @@ const TYPE_LABEL: Record<string, string> = {
   CASH_OUT: 'Wallet→Cash',
   CASH_TO_CASH: 'Cash→Cash sent',
   AGENT_FUNDING: 'Agent Funding',
-  AGENT_DEFUNDING: 'Agent Defunding',
-  EXTERNAL_BANK_TRANSFER: 'Bank Transfer',
+  // Defunding returns float to the MonieNaija funding pool (governed,
+  // workforce-executed); it is not a transfer to the agent's bank account.
+  AGENT_DEFUNDING: 'Float returned',
+  EXTERNAL_BANK_TRANSFER: 'Transfer to bank',
 };
 
 function counterpartyLabel(item: AgentHistoryItem): string | null {
@@ -30,7 +39,7 @@ function counterpartyLabel(item: AgentHistoryItem): string | null {
   if (!cp) return null;
   if (cp.type === 'CUSTOMER') {
     return cp.beneficiaryPhone
-      ? `Customer · beneficiary ${cp.beneficiaryPhone}`
+      ? `Customer · beneficiary ${maskPhoneLikeDigits(cp.beneficiaryPhone)}`
       : 'Customer wallet';
   }
   if (cp.type === 'AGENT') return 'Agent wallet';
@@ -51,6 +60,30 @@ export function formatHistoryTimestamp(iso: string): string {
   return d.toLocaleString('en-NG');
 }
 
+/** Board pill tones by server status; unknown statuses stay neutral, never invented. */
+function statusTone(status: string): { pill: object; text: object } {
+  switch (status) {
+    case 'COMPLETED':
+    case 'CLAIMED':
+    case 'SUCCESSFUL':
+    case 'SUCCESS':
+      return { pill: styles.statusSuccess, text: styles.statusSuccessText };
+    case 'PENDING':
+    case 'UNCLAIMED':
+    case 'PROCESSING':
+    case 'IN_PROGRESS':
+      return { pill: styles.statusPending, text: styles.statusPendingText };
+    case 'FAILED':
+    case 'EXPIRED':
+    case 'REVERSED':
+    case 'CANCELLED':
+    case 'CANCELED':
+      return { pill: styles.statusFailed, text: styles.statusFailedText };
+    default:
+      return { pill: styles.statusNeutral, text: styles.statusNeutralText };
+  }
+}
+
 interface TransactionRowProps {
   item: AgentHistoryItem;
   onPress?: () => void;
@@ -68,9 +101,34 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({ item, onPress, t
   const amountText = `${sign}${formatNairaFromMinor(item.amountMinor)}`;
   const hasFee = item.feeMinor !== undefined && item.feeMinor !== null && item.feeMinor !== '0';
   const counterpartyText = counterpartyLabel(item);
+  const tone = statusTone(item.status);
+  const isCredit = item.direction === 'CREDIT';
+  const isDebit = item.direction === 'DEBIT';
 
   const body = (
     <View style={styles.row} testID={testID ?? `transaction-row-${item.id}`}>
+      <View
+        style={[
+          styles.directionCircle,
+          isCredit ? styles.directionIn : isDebit ? styles.directionOut : styles.directionNeutral,
+        ]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        testID="tx-direction-icon"
+      >
+        <Text
+          style={[
+            styles.directionGlyph,
+            isCredit
+              ? styles.directionInGlyph
+              : isDebit
+                ? styles.directionOutGlyph
+                : styles.directionNeutralGlyph,
+          ]}
+        >
+          {isCredit ? '↓' : isDebit ? '↑' : '•'}
+        </Text>
+      </View>
       <View style={styles.left}>
         <Text style={styles.type} testID="tx-type">
           {typeLabel}
@@ -84,7 +142,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({ item, onPress, t
           </Text>
         )}
         {item.reference && (
-          <Text style={styles.meta} numberOfLines={1} testID="tx-reference">
+          <Text style={styles.meta} testID="tx-reference">
             Ref: {item.reference}
           </Text>
         )}
@@ -93,18 +151,14 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({ item, onPress, t
         <Text
           style={[
             styles.amount,
-            item.direction === 'DEBIT'
-              ? styles.amountDebit
-              : item.direction === 'CREDIT'
-                ? styles.amountCredit
-                : styles.amountNeutral,
+            isDebit ? styles.amountDebit : isCredit ? styles.amountCredit : styles.amountNeutral,
           ]}
           testID="tx-amount"
         >
           {amountText}
         </Text>
-        <View style={styles.statusPill} testID="tx-status">
-          <Text style={styles.statusText}>{item.status}</Text>
+        <View style={[styles.statusPill, tone.pill]} testID="tx-status">
+          <Text style={[styles.statusText, tone.text]}>{item.status}</Text>
         </View>
         {hasFee && (
           <Text style={styles.fee} testID="tx-fee">
@@ -122,37 +176,66 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({ item, onPress, t
 
   if (onPress) {
     return (
-      <TouchableOpacity
+      <Pressable
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`${typeLabel} ${item.status}`}
+        style={(state: FocusablePressableState) => [
+          styles.pressable,
+          state.pressed && styles.pressed,
+          state.focused && focusRingStyle,
+        ]}
       >
         {body}
-      </TouchableOpacity>
+      </Pressable>
     );
   }
   return body;
 };
 
 const styles = StyleSheet.create({
+  pressable: {
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: theme.radius.md,
+  },
+  pressed: { opacity: 0.7 },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: theme.spacing.md,
     paddingVertical: theme.spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.neutral.lightGray,
+    borderBottomColor: brand.surface.tileBorder,
   },
+  directionCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  directionIn: { backgroundColor: brand.wash.mint },
+  directionOut: { backgroundColor: brand.wash.peach },
+  directionNeutral: { backgroundColor: brand.surface.tile },
+  directionGlyph: {
+    fontSize: theme.typography.sizes.md,
+    fontWeight: theme.typography.weights.bold,
+  },
+  directionInGlyph: { color: brand.green.dark },
+  directionOutGlyph: { color: brand.alert.peachInk },
+  directionNeutralGlyph: { color: brand.ink.muted },
   left: { flex: 1 },
   right: { alignItems: 'flex-end', flexShrink: 0 },
   type: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.strong,
   },
   meta: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     marginTop: 2,
   },
   amount: {
@@ -160,24 +243,30 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
     fontVariant: ['tabular-nums'],
   },
-  amountDebit: { color: theme.colors.secondary.dark },
-  amountCredit: { color: theme.colors.primary.main },
-  amountNeutral: { color: theme.colors.neutral.charcoal },
+  amountDebit: { color: brand.alert.peachInk },
+  amountCredit: { color: brand.green.dark },
+  amountNeutral: { color: brand.ink.strong },
   statusPill: {
     marginTop: 4,
-    borderRadius: 10,
+    borderRadius: theme.radius.pill,
     paddingVertical: 2,
     paddingHorizontal: theme.spacing.sm,
-    backgroundColor: theme.colors.feedback.infoLight,
   },
+  statusSuccess: { backgroundColor: brand.wash.mint },
+  statusPending: { backgroundColor: brand.wash.cream },
+  statusFailed: { backgroundColor: brand.wash.peach },
+  statusNeutral: { backgroundColor: brand.surface.tile },
   statusText: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
   },
+  statusSuccessText: { color: brand.green.dark },
+  statusPendingText: { color: brand.alert.amberInk },
+  statusFailedText: { color: brand.alert.peachInk },
+  statusNeutralText: { color: brand.ink.muted },
   fee: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     marginTop: 2,
   },
 });

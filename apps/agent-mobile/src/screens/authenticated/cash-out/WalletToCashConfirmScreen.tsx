@@ -1,14 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import { AGENT_TRANSACTION_PIN_LENGTH } from '../../../config/credential-format';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { ReviewAmountTile } from '../../../components/ReviewAmountTile';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { MfaChallengeCard } from '../../../components/MfaChallengeCard';
+import { toPressHandler } from '../../../utils/press-handler';
 import {
   agentCashOut,
   recoverAgentCashOut,
@@ -23,7 +30,10 @@ import {
 } from '../../../services/agent-api';
 import { isChallengeExpired } from '../../../services/mfa-challenge';
 import { formatNairaFromMinor } from '../../../utils/format';
-import { isSessionExpiryError } from '../../../utils/session-expiry';
+import {
+  mustPreservePendingOperation,
+  recordSessionExpiryRecovery,
+} from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import {
   clearPendingAgentOperation,
@@ -329,17 +339,14 @@ export const WalletToCashConfirmScreen: React.FC = () => {
         setChallenge(null);
         setMfaInvalidatedRevision((rev) => rev + 1);
       }
-      if (isSessionExpiryError(err)) {
-        // ARENA 3 — A088 third state: expiry is neither definitive nor ambiguous.
-        // Keep the record and its original Idempotency-Key untouched — the
-        // post-sign-in recovery screen must CHECK the interrupted operation with
-        // that key, never resubmit it.
-      } else if (isAmbiguousOperationOutcome(err)) {
+      await recordSessionExpiryRecovery(err, agentId, 'CASH_OUT');
+      if (mustPreservePendingOperation(err, isAmbiguousOperationOutcome)) {
         setPendingKey(effectiveKeyRef.current);
         setRecoveryPending(true);
       } else if (agentId) {
         await clearPendingAgentOperation(agentId, 'CASH_OUT');
       }
+      // A088: expiry blocks authorization; the key above is preserved for reconciliation.
     },
   });
 
@@ -359,15 +366,15 @@ export const WalletToCashConfirmScreen: React.FC = () => {
       return;
     }
     if (!challenge) {
-      setClientError('Send customer verification code first');
+      setClientError('Send the customer approval code first');
       return;
     }
     if (isChallengeExpired(challenge)) {
-      setClientError('Customer verification code has expired. Request a new code.');
+      setClientError('Customer approval code has expired. Request a new code.');
       return;
     }
     if (!otp.trim()) {
-      setClientError('Enter the customer one-time verification code');
+      setClientError('Enter the customer approval code');
       return;
     }
     if (!customerPin.trim()) {
@@ -429,35 +436,66 @@ export const WalletToCashConfirmScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.flex}
     >
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Confirm Wallet→Cash</Text>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <Text style={styles.title}>Authorize cash-out</Text>
+        <Text style={styles.reviewHelper}>
+          The customer approves the wallet debit before any cash changes hands.
+        </Text>
 
-        <Card style={styles.card} testID="w2c-confirm-summary-card">
-          <SummaryRow label="Customer" value={customer.display} testID="w2c-confirm-customer" />
-          <SummaryRow
-            label="Receiving number"
-            value={customer.receivingNumber}
-            testID="w2c-confirm-number"
-          />
-          <SummaryRow
-            label="Amount to cash out"
+        <Card style={styles.summaryCard} testID="w2c-confirm-summary-card">
+          <View style={styles.identityRow}>
+            <RecipientIdentityGlyph />
+            <View style={styles.identityContent}>
+              <SummaryRow label="Customer" value={customer.display} testID="w2c-confirm-customer" />
+              <SummaryRow
+                label="Receiving number"
+                value={customer.receivingNumber}
+                testID="w2c-confirm-number"
+              />
+            </View>
+            <Text style={styles.verifiedPill}>✓ Verified</Text>
+          </View>
+          <ReviewAmountTile
+            label="Cash payout"
+            tone="cream"
             value={`${formatNairaFromMinor(amountMinor)} NGN`}
             testID="w2c-confirm-amount"
           />
           <Text style={styles.note}>
-            The customer&apos;s wallet will be debited and your agent float credited. You will hand
-            over physical cash once authorized.
+            The customer&apos;s wallet will be debited and your agent float credited.
           </Text>
+          <View style={styles.waitWarning} testID="w2c-wait-warning">
+            <Text style={styles.waitWarningText}>
+              ⚠ Wait for confirmation before handing out cash.
+            </Text>
+          </View>
         </Card>
 
         {!!recoveryError && !recoveryPending && !pendingMismatch && (
-          <Text testID="w2c-storage-error">{recoveryError}</Text>
+          <View style={styles.storageBanner}>
+            <Text
+              style={styles.storageText}
+              testID="w2c-storage-error"
+              accessibilityLiveRegion="polite"
+              accessibilityRole="alert"
+            >
+              {recoveryError} Do not hand out cash.
+            </Text>
+          </View>
         )}
         {pendingMismatch && (
           <Card testID="w2c-pending-mismatch">
             <Text>
-              Previous cash-out: customer {pending?.counterpartyId}, amount {pending?.amountMinor}{' '}
-              minor units {pending?.currency}. Its outcome must be resolved before a new cash-out.
+              A previous cash-out
+              {pending
+                ? ` of ${
+                    pending.currency === 'NGN'
+                      ? `${formatNairaFromMinor(pending.amountMinor)} NGN`
+                      : `${pending.amountMinor} minor units ${pending.currency}`
+                  }`
+                : ''}{' '}
+              is unresolved. Its outcome must be resolved before a new cash-out, and no cash should
+              be handed out for it until it is confirmed.
             </Text>
             {pending &&
               !pending.replacement &&
@@ -581,18 +619,24 @@ export const WalletToCashConfirmScreen: React.FC = () => {
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="number-pad"
-            label="Customer verification code (OTP)"
-            placeholder="e.g. 123456"
+            label="Customer approval code"
+            accessibilityLabel="Customer approval code"
+            accessibilityHint="Ask the customer for the approval code sent to their registered phone number"
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            returnKeyType="next"
+            placeholder="Enter code"
             value={otp}
             maxLength={10}
             testID="w2c-otp-input"
             onChangeText={(text) => {
-              setOtp(text);
+              setOtp(text.replace(/\D/g, ''));
               setClientError('');
             }}
           />
           <Text style={styles.helper}>
-            Ask the customer for the verification code sent to their registered phone number.
+            Ask the customer for the approval code sent to their registered phone number. Do not
+            hand out cash until this cash-out is confirmed.
           </Text>
 
           <Input
@@ -601,12 +645,15 @@ export const WalletToCashConfirmScreen: React.FC = () => {
             keyboardType="number-pad"
             secureTextEntry
             label="Customer transaction PIN"
+            accessibilityLabel="Customer transaction PIN"
+            accessibilityHint="The customer enters their PIN to authorize debiting their wallet"
+            returnKeyType="next"
             placeholder="••••"
             value={customerPin}
             maxLength={32}
             testID="w2c-customer-pin-input"
             onChangeText={(text) => {
-              setCustomerPin(text);
+              setCustomerPin(text.replace(/\D/g, ''));
               setClientError('');
             }}
           />
@@ -619,13 +666,17 @@ export const WalletToCashConfirmScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            label="Agent transaction PIN"
+            label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
+            accessibilityLabel={`Agent transaction PIN, ${AGENT_TRANSACTION_PIN_LENGTH} digits`}
+            accessibilityHint="Authorizes accepting the float credit. Never stored on this device"
+            returnKeyType="done"
+            onSubmitEditing={() => void handleSubmit()}
             placeholder="••••"
             value={agentPin}
             maxLength={32}
             testID="w2c-agent-pin-input"
             onChangeText={(text) => {
-              setAgentPin(text);
+              setAgentPin(text.replace(/\D/g, ''));
               setClientError('');
             }}
           />
@@ -634,18 +685,27 @@ export const WalletToCashConfirmScreen: React.FC = () => {
           </Text>
 
           {!!failureText && (
-            <Text style={styles.errorText} testID="w2c-confirm-error">
-              {failureText}
-            </Text>
+            <View style={styles.errorBanner}>
+              <Text
+                style={styles.errorText}
+                testID="w2c-confirm-error"
+                accessibilityLiveRegion="polite"
+                accessibilityRole="alert"
+              >
+                {failureText}
+              </Text>
+            </View>
           )}
 
+          {/* A088: expiry is handled centrally — the session purge returns the operator to Sign
+              In before this banner could ever render. See session-expiry.ts. */}
           <Button
             loading={cashOutMutation.isPending}
             disabled={
               cashOutMutation.isPending || !operationKey || recoveryPending || pendingMismatch
             }
-            label={cashOutMutation.isPending ? 'Processing…' : 'Authorize cash-out'}
-            onPress={handleSubmit}
+            label={cashOutMutation.isPending ? 'Processing…' : 'Confirm cash-out'}
+            onPress={toPressHandler(handleSubmit)}
             testID="w2c-confirm-submit"
             style={styles.button}
           />
@@ -680,7 +740,7 @@ const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
 );
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -690,9 +750,63 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
+  reviewHelper: { fontSize: theme.typography.sizes.sm, color: brand.ink.muted, lineHeight: 20 },
+  verifiedPill: {
+    flexShrink: 0,
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
+    backgroundColor: brand.surface.page,
+    borderColor: brand.green.hairline,
+    borderWidth: 1,
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+    color: brand.green.dark,
+    fontSize: theme.typography.sizes.xs,
+    fontWeight: theme.typography.weights.bold,
+  },
+  waitWarning: {
+    backgroundColor: brand.wash.peach,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginTop: theme.spacing.sm,
+  },
+  waitWarningText: {
+    color: brand.ink.strong,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    lineHeight: 20,
+  },
+  storageBanner: {
+    backgroundColor: brand.wash.peach,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+  },
+  storageText: {
+    color: brand.ink.strong,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+    lineHeight: 20,
+  },
+  errorBanner: {
+    backgroundColor: theme.colors.feedback.errorLight,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+  },
+  identityRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    marginBottom: theme.spacing.md,
+    backgroundColor: brand.green.wash,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+  },
+  identityContent: { flex: 1, minWidth: 0 },
   card: {},
+  summaryCard: {},
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -701,32 +815,51 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
+    flexShrink: 1,
+    marginRight: theme.spacing.sm,
   },
   rowValue: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
-    flexShrink: 1,
+    color: brand.ink.body,
+    flex: 1,
+    minWidth: 0,
     textAlign: 'right',
   },
   note: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
   helper: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
+  },
+  expiredBanner: {
+    backgroundColor: brand.alert.amberWash,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
+  },
+  expiredTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  expiredBody: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    lineHeight: 20,
   },
   errorText: {
     color: theme.colors.feedback.error,
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.medium,
-    marginBottom: theme.spacing.sm,
   },
   button: { marginTop: theme.spacing.xs },
 });

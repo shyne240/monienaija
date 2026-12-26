@@ -1,19 +1,30 @@
 import React from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  TouchableOpacityProps,
-} from 'react-native';
+import type { PressableProps } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
 import { theme } from '../theme';
+import { focusRingStyle } from './focus-ring';
+import type { FocusablePressableState } from './focus-ring';
 
-interface ButtonProps extends TouchableOpacityProps {
+/**
+ * Shared primary/secondary action control.
+ *
+ * DESIGN — approved board language: pill radius, solid brand-green primary,
+ * outlined secondary with green text + green border (Open receipt / Share
+ * instructions / Sign out on the boards), mint-wash secondary, and neutral
+ * brand-tile disabled state. Pressable (not TouchableOpacity) so keyboard
+ * focus on web gets a visible ring via the `focused` style state; native
+ * touch feedback is pressed-opacity, as before. The `variant`/`size` API is
+ * unchanged so no caller breaks.
+ */
+const { brand } = theme;
+
+interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
   label: string;
   variant?: 'primary' | 'secondary' | 'outline' | 'text';
   size?: 'small' | 'medium' | 'large';
   loading?: boolean;
+  style?: PressableProps['style'];
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -26,14 +37,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const isButtonDisabled = disabled || loading;
-
-  const buttonStyles = [
-    styles.base,
-    styles[variant],
-    styles[size],
-    isButtonDisabled && styles.disabled,
-    style,
-  ];
+  const isFlat = variant === 'outline' || variant === 'text';
 
   const textStyles = [
     styles.textBase,
@@ -43,53 +47,62 @@ export const Button: React.FC<ButtonProps> = ({
   ];
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.7}
+    <Pressable
       disabled={isButtonDisabled}
-      style={buttonStyles}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isButtonDisabled, busy: loading }}
+      style={(state: FocusablePressableState) => [
+        styles.base,
+        styles[variant],
+        styles[size],
+        isButtonDisabled && (isFlat ? styles.disabledFlat : styles.disabled),
+        state.pressed && !isButtonDisabled && styles.pressed,
+        state.focused && !isButtonDisabled && focusRingStyle,
+        typeof style === 'function' ? style(state) : style,
+      ]}
       {...props}
     >
       {loading ? (
         <ActivityIndicator
           size="small"
-          color={
-            variant === 'outline' || variant === 'text'
-              ? theme.colors.primary.main
-              : theme.colors.neutral.white
-          }
+          color={isFlat || variant === 'secondary' ? brand.green.main : brand.surface.page}
         />
       ) : (
         <Text style={textStyles}>{label}</Text>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 8,
+    borderRadius: theme.radius.pill,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'transparent',
+    minHeight: 48,
   },
   primary: {
-    backgroundColor: theme.colors.primary.main,
+    backgroundColor: brand.green.main,
   },
   secondary: {
-    backgroundColor: theme.colors.secondary.main,
+    backgroundColor: brand.wash.mint,
+    borderColor: brand.green.hairline,
   },
   outline: {
     backgroundColor: 'transparent',
-    borderColor: theme.colors.primary.main,
+    borderColor: brand.green.main,
   },
   text: {
     backgroundColor: 'transparent',
+    borderColor: 'transparent',
   },
   small: {
     paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
+    minHeight: 40,
   },
   medium: {
     paddingVertical: theme.spacing.md,
@@ -99,26 +112,34 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.lg,
     paddingHorizontal: theme.spacing.xl,
   },
+  pressed: {
+    opacity: 0.7,
+  },
   disabled: {
-    backgroundColor: theme.colors.neutral.lightGray,
-    borderColor: 'transparent',
+    backgroundColor: brand.surface.tile,
+    borderColor: brand.surface.tileBorder,
+  },
+  disabledFlat: {
+    backgroundColor: 'transparent',
+    borderColor: brand.border.base,
   },
   textBase: {
     fontFamily: 'System',
-    fontWeight: theme.typography.weights.semibold,
+    fontWeight: theme.typography.weights.bold,
     textAlign: 'center',
+    letterSpacing: 0.2,
   },
   primaryText: {
-    color: theme.colors.neutral.white,
+    color: brand.surface.page,
   },
   secondaryText: {
-    color: theme.colors.primary.dark,
+    color: brand.green.dark,
   },
   outlineText: {
-    color: theme.colors.primary.main,
+    color: brand.green.main,
   },
   textText: {
-    color: theme.colors.primary.main,
+    color: brand.green.main,
   },
   smallText: {
     fontSize: theme.typography.sizes.sm,
@@ -130,6 +151,6 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.md,
   },
   disabledText: {
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
   },
 });

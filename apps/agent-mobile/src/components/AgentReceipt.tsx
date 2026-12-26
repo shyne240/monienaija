@@ -13,7 +13,10 @@ import type {
   SafeCashToCashResult,
 } from '../services/agent-api';
 import { formatNairaFromMinor } from '../utils/format';
+import { maskPhoneLikeDigits } from '../utils/presentation';
 import { historyDirectionSign, formatHistoryTimestamp } from './TransactionRow';
+
+const { brand } = theme;
 
 /**
  * Shared Agent receipt renderer (V1-AGENT-MOBILE-06, audit dependency RCP-1).
@@ -34,6 +37,49 @@ export interface AgentReceiptLine {
   label: string;
   value: string;
   selectable?: boolean;
+}
+
+/**
+ * Ledger narration is backend-derived free text. Two properties of it must not reach a
+ * customer/agent-facing receipt or its share text:
+ *
+ *  1. Raw internal identifiers. When an Agent App write carries no explicit description the
+ *     backend composes e.g.
+ *       "Wallet→Cash 150000 NGN from Customer 019201c4-…-5c75254550dc to Agent f6f8f072-…"
+ *
+ *  2. A WRONG money unit. That same narration interpolates the *minor-unit* amount but labels it
+ *     with the currency code, so "150000 NGN" describes a ₦1,500.00 transfer. Read at face value
+ *     it claims ₦150,000 — a 100× overstatement on a financial receipt.
+ *
+ * `sanitizeNarration` therefore drops both the identifier fragments and the narration's own
+ * amount/currency fragment. The receipt's `Amount` line already renders the authoritative
+ * `amountMinor` / `currency` fields through `formatNairaFromMinor` (correct minor→major
+ * conversion), so removing the duplicate narration figure can never lose information — it only
+ * removes a figure that could disagree with the server's own amounts.
+ *
+ * The authoritative `Reference` line is untouched, so the receipt still carries a resolvable,
+ * support-quotable transaction reference.
+ */
+const UUID_PATTERN =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * The backend's amount+currency fragment. The number is an unformatted integer (possibly with
+ * group separators or a decimal part) immediately followed by a 3-letter currency code, e.g.
+ * "150000 NGN" or "500.00 NGN". Anchored on a word boundary and a known currency so a stray
+ * integer elsewhere in free text (a phone number, a count) is not eaten.
+ */
+const NARRATION_AMOUNT_PATTERN = /\b\d[\d,]*(?:\.\d{1,2})?\s+(NGN|USD|GBP|EUR|GHS|KES|ZAR)\b/gi;
+
+export function sanitizeNarration(narration: string): string {
+  return narration
+    .replace(new RegExp(`\\bCustomer\\s+(${UUID_PATTERN.source})`, 'gi'), 'Customer wallet')
+    .replace(new RegExp(`\\bAgent\\s+(${UUID_PATTERN.source})`, 'gi'), 'this Agent')
+    .replace(UUID_PATTERN, '[internal id withheld]')
+    .replace(NARRATION_AMOUNT_PATTERN, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,.;:])/g, '$1')
+    .trim();
 }
 
 export interface AgentReceiptViewModel {
@@ -76,7 +122,7 @@ export function receiptFromCashInResult(
     ? 'Idempotent replay — this matched an earlier successful submission; a new credit was NOT created.'
     : 'The server has credited the recipient wallet. Keep physical cash receipts per MonieNaija policy.';
 
-  return {
+  return finalizeReceipt({
     heading: 'Cash→Wallet Receipt',
     stateLabel: replayed ? 'REPLAYED' : result.status,
     stateTone: replayed ? 'info' : 'success',
@@ -88,14 +134,17 @@ export function receiptFromCashInResult(
       lines,
       note,
     ),
-  };
+  });
 }
 
 /**
  * Builds the safe, secret-free public locator text for handing off / sharing a Cash→Cash
  * transfer locator (`senderPhone` + exact 6-digit `transferNumber`).
  * Returns `null` when legacy initiation responses omit `senderPhone` or `transferNumber`.
- * NEVER includes the secret one-time code or internal UUIDs/hashes.
+ * NEVER includes the secret one-time code or internal UUIDs/hashes. The beneficiary
+ * phone is deliberately omitted: locating the transfer does not need it, and private
+ * numbers stay out of shareable text (sender phone + transfer number are the public
+ * locator contract itself).
  */
 export function buildPublicCashToCashLocatorShareText(
   result: AgentCashToCashResult | SafeCashToCashResult,
@@ -113,7 +162,6 @@ export function buildPublicCashToCashLocatorShareText(
     'MonieNaija Cash→Cash Claim Locator',
     `6-digit transfer number: ${result.transferNumber}`,
     `Sender phone: ${result.senderPhone}`,
-    `Beneficiary phone: ${result.beneficiaryPhone}`,
     `Amount: ${amountFormatted}`,
     'Present this sender phone and 6-digit transfer number at a MonieNaija Agent along with the separate one-time secret code and beneficiary OTP verification.',
   ].join('\n');
@@ -169,7 +217,7 @@ export function receiptFromCashToCashResult(
     ? 'Idempotent replay — this matched an earlier successful submission; a new transfer was NOT created.'
     : 'Funds are reserved. An eligible claim can credit the beneficiary Customer wallet or the claiming Agent’s NGN float for cash payout; physical cash handover is separate from this ledger settlement.';
 
-  return {
+  return finalizeReceipt({
     heading: 'Cash→Cash Receipt',
     stateLabel: replayed ? 'REPLAYED' : result.status,
     stateTone: replayed ? 'info' : 'success',
@@ -181,7 +229,7 @@ export function receiptFromCashToCashResult(
       lines,
       note,
     ),
-  };
+  });
 }
 
 /** Wallet→Cash result → receipt (V1-AGENT-MOBILE-08 / W2C-8). PINs and OTP are NEVER included. */
@@ -215,7 +263,7 @@ export function receiptFromCashOutResult(
     ? 'Idempotent replay — this matched an earlier successful submission; no new debit was created.'
     : 'The customer wallet was debited and your Agent float credited. Physical cash was handed over outside the ledger.';
 
-  return {
+  return finalizeReceipt({
     heading: 'Wallet→Cash Receipt',
     stateLabel: replayed ? 'REPLAYED' : result.status,
     stateTone: replayed ? 'info' : 'success',
@@ -227,7 +275,7 @@ export function receiptFromCashOutResult(
       lines,
       note,
     ),
-  };
+  });
 }
 
 /** Cash→Cash Claim result → receipt (V1-AGENT-MOBILE-09 / CLM-6). transferCode and OTP are NEVER included. */
@@ -270,14 +318,14 @@ export function receiptFromCashToCashClaimResult(
       ? 'Idempotent replay — this matched an earlier successful claim; no new Customer wallet credit was created.'
       : 'The transfer principal was credited to the beneficiary Customer wallet. No physical cash payout is included in this transaction.';
 
-  return {
+  return finalizeReceipt({
     heading,
     stateLabel: replayed ? 'REPLAYED' : result.status,
     stateTone: replayed ? 'info' : 'success',
     lines,
     footerNote: note,
     shareText: buildShareText(heading, replayed ? 'REPLAYED' : result.status, lines, note),
-  };
+  });
 }
 
 /** History item → receipt (RCP-5: receipts re-renderable after restart). */
@@ -291,7 +339,9 @@ export function receiptFromHistoryItem(item: AgentHistoryItem): AgentReceiptView
       CASH_TO_CASH_CLAIM:
         item.direction === 'CREDIT' ? 'Cash→Cash cash payout' : 'Cash→Cash wallet redemption',
       AGENT_FUNDING: 'Agent Funding',
-      AGENT_DEFUNDING: 'Agent Defunding',
+      // Float returned to the MonieNaija funding pool, not to a bank account.
+      AGENT_DEFUNDING: 'Float returned',
+      EXTERNAL_BANK_TRANSFER: 'Transfer to bank',
     }[item.type] ?? item.type;
 
   const sign = historyDirectionSign(item.direction);
@@ -339,7 +389,11 @@ export function receiptFromHistoryItem(item: AgentHistoryItem): AgentReceiptView
     });
   }
   if (item.narration) {
-    lines.push({ label: 'Narration', value: item.narration });
+    // Money in a narration is never trusted: sanitizeNarration() strips both the internal ids and
+    // the narration's own (minor-unit-labelled-as-major) amount, so the only amounts on this
+    // receipt are the authoritative ones rendered above from server minor units.
+    const narration = sanitizeNarration(item.narration);
+    if (narration) lines.push({ label: 'Narration', value: narration });
   }
 
   const footerNote =
@@ -351,7 +405,7 @@ export function receiptFromHistoryItem(item: AgentHistoryItem): AgentReceiptView
         ? 'This Cash→Cash transfer expired before beneficiary redemption.'
         : 'Values are server-recorded entries from your Agent history.';
 
-  return {
+  return finalizeReceipt({
     heading: `${typeLabel} Receipt`,
     stateLabel: item.status,
     stateTone:
@@ -363,6 +417,23 @@ export function receiptFromHistoryItem(item: AgentHistoryItem): AgentReceiptView
     lines,
     footerNote,
     shareText: buildShareText(`${typeLabel} Receipt`, item.status, lines, footerNote),
+  });
+}
+
+
+/**
+ * Final share/display safety pass for every receipt model, whichever entry point
+ * built it (cash-in/out/send/claim success or history): phone-length digit runs in
+ * line values and the footer are masked (`080 *** 0099`), so no screen has to
+ * remember to mask before rendering. References, amounts, status and dates are
+ * untouched (see maskPhoneLikeDigits). The internal operation id stays visible
+ * on-screen for support, but buildShareText drops it from the share payload.
+ */
+function finalizeReceipt(model: AgentReceiptViewModel): AgentReceiptViewModel {
+  return {
+    ...model,
+    lines: model.lines.map((line) => ({ ...line, value: maskPhoneLikeDigits(line.value) })),
+    footerNote: model.footerNote ? maskPhoneLikeDigits(model.footerNote) : model.footerNote,
   };
 }
 
@@ -376,9 +447,14 @@ function buildShareText(
     `MonieNaija — Agent Receipt`,
     heading,
     `Status: ${status}`,
-    ...lines.map((l) => `${l.label}: ${l.value}`),
+    // The internal operation id (correlationId) is support-only on-screen data;
+    // it never leaves the device in a share payload. Phone-length digit runs
+    // are masked even if a caller built lines by hand.
+    ...lines
+      .filter((l) => l.label !== 'Operation id')
+      .map((l) => `${l.label}: ${maskPhoneLikeDigits(l.value)}`),
   ];
-  if (note) parts.push(note);
+  if (note) parts.push(maskPhoneLikeDigits(note));
   return parts.join('\n');
 }
 
@@ -405,17 +481,39 @@ export const AgentReceipt: React.FC<AgentReceiptProps> = ({
         <Text style={styles.heading} testID="receipt-heading">
           {receipt.heading}
         </Text>
+        {/* Board 07 status banner: full-width mint for success, cream while
+            pending/info, peach for warning. Status text stays server-verbatim. */}
         <View
           style={[
-            styles.statePill,
+            styles.stateBanner,
             receipt.stateTone === 'success'
               ? styles.stateSuccess
               : receipt.stateTone === 'warning'
                 ? styles.stateWarning
                 : styles.stateInfo,
           ]}
+          accessibilityLiveRegion="polite"
         >
-          <Text style={styles.stateText} testID="receipt-status">
+          {receipt.stateTone === 'success' && (
+            <Text
+              style={[styles.stateText, styles.stateSuccessText]}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            >
+              ✓
+            </Text>
+          )}
+          <Text
+            style={[
+              styles.stateText,
+              receipt.stateTone === 'success'
+                ? styles.stateSuccessText
+                : receipt.stateTone === 'warning'
+                  ? styles.stateWarningText
+                  : styles.stateInfoText,
+            ]}
+            testID="receipt-status"
+          >
             {receipt.stateLabel}
           </Text>
         </View>
@@ -442,8 +540,8 @@ export const AgentReceipt: React.FC<AgentReceiptProps> = ({
 
       {showShare && (
         <Button
-          label="Share receipt (text)"
-          variant="outline"
+          label="Share receipt"
+          variant="primary"
           onPress={handleShare}
           testID="receipt-share"
         />
@@ -458,7 +556,7 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
     letterSpacing: 2,
-    color: theme.colors.secondary.dark,
+    color: brand.green.dark,
     textTransform: 'uppercase',
     marginBottom: 4,
     textAlign: 'center',
@@ -466,25 +564,33 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     textAlign: 'center',
     marginBottom: theme.spacing.sm,
   },
-  statePill: {
-    alignSelf: 'center',
-    borderRadius: 12,
-    paddingVertical: 3,
+  stateBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+    alignSelf: 'stretch',
+    borderRadius: theme.radius.md,
+    paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.md,
     marginBottom: theme.spacing.md,
   },
-  stateSuccess: { backgroundColor: theme.colors.feedback.successLight },
-  stateWarning: { backgroundColor: theme.colors.feedback.warningLight },
-  stateInfo: { backgroundColor: theme.colors.feedback.infoLight },
+  stateSuccess: { backgroundColor: brand.wash.mint },
+  stateWarning: { backgroundColor: brand.wash.peach },
+  stateInfo: { backgroundColor: brand.wash.cream },
   stateText: {
-    fontSize: theme.typography.sizes.xs,
+    fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    textAlign: 'center',
+    flexShrink: 1,
   },
+  stateSuccessText: { color: brand.green.dark },
+  stateWarningText: { color: brand.alert.peachInk },
+  stateInfoText: { color: brand.alert.amberInk },
   line: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -493,20 +599,20 @@ const styles = StyleSheet.create({
   },
   lineLabel: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     flexShrink: 1,
   },
   lineValue: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.strong,
     flexShrink: 1,
     textAlign: 'right',
   },
   footer: {
     marginTop: theme.spacing.sm,
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
   },
 });

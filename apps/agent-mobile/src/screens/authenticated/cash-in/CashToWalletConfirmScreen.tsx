@@ -1,14 +1,36 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import type { RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import { toPressHandler } from '../../../utils/press-handler';
+import {
+  AGENT_TRANSACTION_PIN_LENGTH,
+  LEGACY_TRANSACTION_PIN_MAX_LENGTH,
+} from '../../../config/credential-format';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
+import { CashInProgress } from '../../../components/CashInProgress';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { isBearerSessionExpired401Message } from '../../../services/api-client';
+import {
+  mustPreservePendingOperation,
+  recordSessionExpiryRecovery,
+} from '../../../utils/session-expiry';
 import {
   agentCashIn,
   describeApiError,
@@ -16,7 +38,6 @@ import {
   type AgentCashInResult,
 } from '../../../services/agent-api';
 import { formatNairaFromMinor } from '../../../utils/format';
-import { isSessionExpiryError } from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import {
   clearPendingAgentOperation,
@@ -57,6 +78,7 @@ export const CashToWalletConfirmScreen: React.FC = () => {
   const queryClient = useQueryClient();
 
   const [pin, setPin] = useState('');
+  const [cashReceived, setCashReceived] = useState(false);
   const [clientError, setClientError] = useState('');
   // The key actually sent on the wire — may be overridden from a persisted pending
   // operation inside handleSubmit before the mutation fires (see V1-AGENT-MOBILE-
@@ -90,20 +112,16 @@ export const CashToWalletConfirmScreen: React.FC = () => {
     },
     onError: async (err) => {
       setPin('');
-      if (isSessionExpiryError(err)) {
-        // ARENA 3 — A088 third state: session expiry is NEITHER a definitive rejection
-        // NOR an ambiguous outcome. Nothing was executed (the request was refused at
-        // authentication), but the interrupted attempt's Idempotency-Key is the only
-        // handle the post-sign-in recovery check has on the original operation —
-        // retiring it here would force a fresh key and re-open the duplicate path.
-        // The record survives; the recovery screen CHECKS (never resubmits) it.
-      } else if (agentId && !isAmbiguousOperationOutcome(err)) {
-        // Definitive rejection: nothing was committed, safe to retire the pending record.
+      // A088: if the session lapsed, leave a durable hint so the Agent is offered reconciliation
+      // after signing back in, rather than being silently dropped on Home.
+      await recordSessionExpiryRecovery(err, agentId, 'CASH_IN');
+      if (agentId && !mustPreservePendingOperation(err, isAmbiguousOperationOutcome)) {
+        // Definitive business rejection: nothing was committed, safe to retire the record.
         await clearPendingAgentOperation(agentId, 'CASH_IN');
       }
-      // Ambiguous outcome: the pending record saved before the request was sent is
-      // deliberately left in place so a later retry (this session or after a restart)
-      // reuses the same key.
+      // Ambiguous outcome (may have committed) and session expiry (never evaluated) both leave
+      // the pending record saved before the request was sent, so a later retry — this session,
+      // after reauthentication, or after a restart — reuses the same idempotency key.
     },
   });
 
@@ -111,6 +129,12 @@ export const CashToWalletConfirmScreen: React.FC = () => {
   useEffect(() => () => setPin(''), []);
 
   const handleSubmit = async () => {
+    if (!cashReceived) {
+      setClientError(
+        `Confirm that you have received ${formatNairaFromMinor(amountMinor)} in cash from the customer`,
+      );
+      return;
+    }
     if (!pin.trim()) {
       setClientError('Enter your transaction PIN');
       return;
@@ -129,23 +153,31 @@ export const CashToWalletConfirmScreen: React.FC = () => {
     // previous attempt for this exact recipient+amount ended ambiguously), reuse its
     // Idempotency-Key instead of the freshly-minted one.
     let effectiveKey = idempotencyKey;
-    if (agentId) {
-      const existing = await loadPendingAgentOperation(agentId, 'CASH_IN');
-      if (existing && matchesPendingAgentOperation(existing, candidateParams)) {
-        effectiveKey = existing.idempotencyKey;
+    try {
+      if (agentId) {
+        const existing = await loadPendingAgentOperation(agentId, 'CASH_IN');
+        if (existing && matchesPendingAgentOperation(existing, candidateParams)) {
+          effectiveKey = existing.idempotencyKey;
+        }
       }
-    }
-    effectiveKeyRef.current = effectiveKey;
+      effectiveKeyRef.current = effectiveKey;
 
-    // Persisted BEFORE the network call so an app kill immediately after send is covered.
-    if (agentId) {
-      await savePendingAgentOperation({
-        agentId,
-        operationType: 'CASH_IN',
-        idempotencyKey: effectiveKey,
-        ...candidateParams,
-        createdAt: new Date().toISOString(),
-      });
+      // Persisted BEFORE the network call so an app kill immediately after send is covered.
+      if (agentId) {
+        await savePendingAgentOperation({
+          agentId,
+          operationType: 'CASH_IN',
+          idempotencyKey: effectiveKey,
+          ...candidateParams,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    } catch {
+      // Storage guard (fail closed, as on cash-out): without the durable pending
+      // record a retry could duplicate the credit, so nothing is submitted.
+      submitInFlightRef.current = false;
+      setClientError('Secure storage unavailable. Cash-in was not submitted.');
+      return;
     }
 
     cashInMutation.mutate(undefined, {
@@ -166,29 +198,84 @@ export const CashToWalletConfirmScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.flex}
     >
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Confirm Cash→Wallet</Text>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <CashInProgress step="review" />
+        <Text style={styles.title}>Review cash-in</Text>
+        <Text style={styles.reviewHelper}>Check the details before authorizing.</Text>
 
         <Card style={styles.card} testID="confirm-summary-card">
-          <SummaryRow
-            label="You credit wallet of"
-            value={recipient.display}
-            testID="confirm-recipient"
+          <View style={styles.identityRow}>
+            <RecipientIdentityGlyph />
+            <View style={styles.identityContent}>
+              <SummaryRow
+                label="You credit wallet of"
+                value={recipient.display}
+                testID="confirm-recipient"
+              />
+              <SummaryRow
+                label="Receiving number"
+                value={recipient.receivingNumber}
+                testID="confirm-number"
+              />
+            </View>
+          </View>
+          {/* Board 03 direction rows: one entered amount, three legs. No fee is
+              shown because the server provides no fee preview for this flow. */}
+          <DirectionRow
+            label="Cash received from customer"
+            tone="mint"
+            value={`${formatNairaFromMinor(amountMinor)} NGN`}
+            testID="confirm-cash-received"
           />
-          <SummaryRow
-            label="Receiving number"
-            value={recipient.receivingNumber}
-            testID="confirm-number"
-          />
-          <SummaryRow
-            label="Amount"
+          <DirectionRow
+            label={`Customer wallet credit (to ${recipient.display})`}
+            tone="cream"
             value={`${formatNairaFromMinor(amountMinor)} NGN`}
             testID="confirm-amount"
+          />
+          <DirectionRow
+            label="Agent float debit (reduces your float)"
+            tone="peach"
+            value={`${formatNairaFromMinor(amountMinor)} NGN`}
+            testID="confirm-float-debit"
           />
           <Text style={styles.note}>
             The server settles this against your Agent float. No fee preview is provided by the
             server for this flow, so none is shown.
           </Text>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: cashReceived }}
+            aria-checked={cashReceived}
+            {...({
+              // RN Web Pressable does not Space-activate non-button roles (reproduced in
+              // actual-app verification: Space left the box unchecked). Mirror the Support
+              // radio pattern: Space toggles, Enter keeps Pressable's own activation.
+              onKeyDown: (event: unknown) => {
+                const e = event as { key?: string; nativeEvent?: { key?: string }; preventDefault?: () => void };
+                const key = e.key ?? e.nativeEvent?.key;
+                if (key !== ' ' && key !== 'Spacebar') return;
+                e.preventDefault?.();
+                setCashReceived((value) => !value);
+                setClientError('');
+              },
+            } as Record<string, unknown>)}
+            accessibilityLabel={`I confirm that I have received ${formatNairaFromMinor(amountMinor)} in cash from the customer`}
+            onPress={() => {
+              setCashReceived((value) => !value);
+              setClientError('');
+            }}
+                        style={({ pressed }) => [styles.checkboxRow, pressed && styles.checkboxRowPressed]}
+            testID="confirm-cash-received-checkbox"
+          >
+            <View style={[styles.checkbox, cashReceived && styles.checkboxChecked]}>
+              {cashReceived ? <Text style={styles.checkboxMark}>✓</Text> : null}
+            </View>
+            <Text style={styles.checkboxLabel}>
+              I confirm that I have received {formatNairaFromMinor(amountMinor)} in cash from the
+              customer.
+            </Text>
+          </Pressable>
         </Card>
 
         <Card style={styles.card}>
@@ -197,30 +284,44 @@ export const CashToWalletConfirmScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            label="Agent transaction PIN"
+            label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
+            accessibilityLabel={`Agent transaction PIN, ${AGENT_TRANSACTION_PIN_LENGTH} digits`}
+            accessibilityHint="Authorizes this cash-in. Never stored on this device"
+            returnKeyType="done"
+            onSubmitEditing={() => void handleSubmit()}
             placeholder="••••"
             value={pin}
-            maxLength={32}
+            maxLength={LEGACY_TRANSACTION_PIN_MAX_LENGTH}
             testID="pin-input"
             onChangeText={(text) => {
-              setPin(text);
+              setPin(text.replace(/\D/g, ''));
               setClientError('');
             }}
           />
           <Text style={styles.helper}>
-            Your transaction PIN authorizes this credit. It is sent to the server and never stored.
+            Your 4-digit transaction PIN authorizes this credit. It is separate from your sign-in
+            passcode, is sent to the server and is never stored on this device.
           </Text>
 
           {!!failureText && (
-            <Text style={styles.errorText} testID="confirm-error">
-              {failureText}
-            </Text>
+            <View style={styles.errorBanner}>
+              <Text
+                style={styles.errorText}
+                testID="confirm-error"
+                accessibilityLiveRegion="polite"
+                accessibilityRole="alert"
+              >
+                {failureText}
+              </Text>
+            </View>
           )}
 
+          {/* A088: expiry is handled centrally — the session purge returns the operator to Sign
+              In before this banner could ever render. See session-expiry.ts. */}
           <Button
             loading={cashInMutation.isPending}
-            label={cashInMutation.isPending ? 'Processing…' : 'Credit wallet'}
-            onPress={handleSubmit}
+            label={cashInMutation.isPending ? 'Processing…' : 'Confirm cash-in'}
+            onPress={toPressHandler(handleSubmit)}
             testID="confirm-submit"
             style={styles.button}
           />
@@ -229,6 +330,20 @@ export const CashToWalletConfirmScreen: React.FC = () => {
     </KeyboardAvoidingView>
   );
 };
+
+const DirectionRow: React.FC<{
+  label: string;
+  value: string;
+  testID: string;
+  tone: 'mint' | 'cream' | 'peach';
+}> = ({ label, value, testID, tone }) => (
+  <View style={[styles.directionRow, styles[tone]]}>
+    <Text style={styles.directionLabel}>{label}</Text>
+    <Text style={styles.directionValue} testID={testID}>
+      {value}
+    </Text>
+  </View>
+);
 
 interface SummaryRowProps {
   label: string;
@@ -273,7 +388,7 @@ function describeCashInError(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -283,9 +398,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
+  reviewHelper: { fontSize: theme.typography.sizes.sm, color: brand.ink.muted, lineHeight: 20 },
   card: {},
+  identityRow: { flexDirection: 'row', alignItems: 'stretch', marginBottom: theme.spacing.md },
+  identityContent: { flex: 1, minWidth: 0 },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -294,32 +412,111 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
+    flexShrink: 1,
+    marginRight: theme.spacing.sm,
+  },
+  directionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginTop: theme.spacing.sm,
+  },
+  mint: { backgroundColor: brand.wash.mint },
+  cream: { backgroundColor: brand.wash.cream },
+  peach: { backgroundColor: brand.wash.peach },
+  directionLabel: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.strong,
+  },
+  directionValue: {
+    flexShrink: 1,
+    textAlign: 'right',
+    fontSize: theme.typography.sizes.base,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+    fontVariant: ['tabular-nums'],
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    minHeight: 48,
+    marginTop: theme.spacing.sm,
+  },
+  checkboxRowPressed: { opacity: 0.7 },
+  checkbox: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: brand.border.base,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: brand.surface.page,
+  },
+  checkboxChecked: { backgroundColor: brand.green.main, borderColor: brand.green.main },
+  checkboxMark: { color: '#FFFFFF', fontWeight: theme.typography.weights.bold, lineHeight: 18 },
+  checkboxLabel: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    lineHeight: 20,
+  },
+  errorBanner: {
+    backgroundColor: theme.colors.feedback.errorLight,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
   rowValue: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
-    flexShrink: 1,
+    color: brand.ink.body,
+    flex: 1,
+    minWidth: 0,
     textAlign: 'right',
   },
   note: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
   helper: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
+  },
+  expiredBanner: {
+    backgroundColor: brand.alert.amberWash,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
+  },
+  expiredTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  expiredBody: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    lineHeight: 20,
   },
   errorText: {
     color: theme.colors.feedback.error,
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.medium,
-    marginBottom: theme.spacing.sm,
   },
   button: { marginTop: theme.spacing.xs },
 });

@@ -1,7 +1,6 @@
 import React, { act } from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AgentBankWithdrawalScreen } from '../src/screens/authenticated/BankWithdrawalScreen';
-import { ApiError } from '../src/services/api-client';
 import { clearPendingAgentBankWithdrawalIntent, loadPendingAgentBankWithdrawalIntent, savePendingAgentBankWithdrawalIntent } from '../src/services/pending-bank-withdrawal';
 import { SecureStorage } from '../src/services/secure-storage';
 
@@ -27,6 +26,7 @@ async function renderScreen(){ const u=render(<AgentBankWithdrawalScreen />); aw
 function mockAgentGets(byIdempotencyResponse?: { state: string } | null) {
   const { ApiClient } = require('../src/services/api-client');
   ApiClient.get.mockImplementation((url: string) => {
+    if (url.includes('capabilities')) return Promise.resolve({ agentId: 'agent', permittedServices: ['EXTERNAL_BANK_TRANSFER'], evaluations: [{ service: 'EXTERNAL_BANK_TRANSFER', canonicalService: 'EXTERNAL_BANK_TRANSFER', allowed: true, reason: null }] });
     if (url.includes('/agents/me/wallets')) return Promise.resolve([{ id: 'wallet-1' }]);
     if (url.startsWith('/agents/me/transactions')) return Promise.resolve({ items: [] });
     if (url.startsWith('/agents/me/banking/bank-transfers/by-idempotency/')) {
@@ -113,6 +113,44 @@ describe('Agent BankWithdrawal recovery', () => {
     AgentBankWithdrawalApi.initiate.mockResolvedValue({ commitmentId: 'c2', operationReference: 'OP2', state: 'RESERVED' });
     fireEvent.press(getByTestId('bank-submit'));
     await waitFor(()=> expect(getByText(/previous withdrawal is still pending/i)).toBeTruthy());
+    expect(AgentBankWithdrawalApi.initiate).not.toHaveBeenCalled();
+  });
+  test('capability-denied: form hidden, no withdrawal sent (N3)', async () => {
+    const { ApiClient } = require('../src/services/api-client');
+    ApiClient.get.mockImplementation((url: string) => {
+      if (url.includes('capabilities')) return Promise.resolve({ agentId: 'agent', permittedServices: [], evaluations: [{ service: 'EXTERNAL_BANK_TRANSFER', canonicalService: 'EXTERNAL_BANK_TRANSFER', allowed: false, reason: null }] });
+      return Promise.resolve([]);
+    });
+    const { getByTestId, queryByTestId } = await renderScreen();
+    await waitFor(()=> expect(getByTestId('bank-not-available')).toBeTruthy());
+    expect(queryByTestId('bank-submit')).toBeNull();
+    const { AgentBankWithdrawalApi } = require('../src/services/bank-withdrawal');
+    expect(AgentBankWithdrawalApi.initiate).not.toHaveBeenCalled();
+  });
+  test('success shows authorised-not-settled and cleanup warning', async () => {
+    const spy=jest.spyOn(SecureStorage,'removeDurable').mockRejectedValueOnce(new Error('disk'));
+    const { getByTestId, getByText } = await renderScreen();
+    await waitFor(() => expect(getByTestId('beneficiary-b1')).toBeTruthy());
+    expect(getByTestId('beneficiary-b1').props.accessibilityRole).toBe('radio');
+    fireEvent.press(getByTestId('beneficiary-b1'));
+    expect(getByTestId('beneficiary-b1').props.accessibilityState.selected).toBe(true);
+    fireEvent.changeText(getByTestId('bank-amount'), '100');
+    await waitFor(()=> expect(getByTestId('bank-authorize-summary')).toBeTruthy());
+    fireEvent.changeText(getByTestId('bank-pin'), '1234');
+    fireEvent.press(getByTestId('bank-submit'));
+    await waitFor(()=> expect(getByTestId('agent-bank-withdrawal-success')).toBeTruthy());
+    expect(getByText(/not yet settled/i)).toBeTruthy();
+    await waitFor(()=> expect(getByTestId('bank-cleanup-warning')).toBeTruthy());
+    spy.mockRestore();
+  });
+  test('destination radio selects with Space key (web keyboard pattern, mock only)', async () => {
+    const { getByTestId } = await renderScreen();
+    await waitFor(() => expect(getByTestId('beneficiary-b1')).toBeTruthy());
+    expect(getByTestId('beneficiary-b1').props.accessibilityState.checked).toBe(false);
+    // RN Web Pressable does not Space-activate role="radio"; the screen handles it.
+    fireEvent(getByTestId('beneficiary-b1'), 'keyDown', { key: ' ', preventDefault: jest.fn() });
+    expect(getByTestId('beneficiary-b1').props.accessibilityState.checked).toBe(true);
+    const { AgentBankWithdrawalApi } = require('../src/services/bank-withdrawal');
     expect(AgentBankWithdrawalApi.initiate).not.toHaveBeenCalled();
   });
 });

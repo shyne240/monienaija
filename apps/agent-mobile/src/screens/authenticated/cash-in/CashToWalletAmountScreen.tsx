@@ -1,10 +1,14 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQuery } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
-import { Card } from '../../../components/Card';
+
+const { brand } = theme;
+import { CashInProgress } from '../../../components/CashInProgress';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -12,6 +16,8 @@ import {
   newIdempotencyKey,
   parseNairaInputToMinor,
 } from '../../../utils/format';
+import { getAgentFinancialPosition } from '../../../services/agent-api';
+import { useAuthStore } from '../../../store/auth-store';
 import type { RootStackParamList } from '../../../navigation/types';
 
 /**
@@ -27,6 +33,21 @@ export const CashToWalletAmountScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'CashToWalletAmount'>>();
   const recipient = route.params.recipient;
+
+  const { agentId } = useAuthStore();
+  // Board 03 cream tile: available float is a server read, never derived here.
+  // Same query key as Home/Confirm invalidation so the value stays coherent.
+  const floatQuery = useQuery({
+    queryKey: ['agent-financial-position', agentId],
+    queryFn: getAgentFinancialPosition,
+    enabled: !!agentId,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const availableFloatMinor =
+    floatQuery.data?.walletExists && floatQuery.data.currency === 'NGN'
+      ? floatQuery.data.availableBalanceMinor
+      : null;
 
   const [nairaInput, setNairaInput] = useState('');
   const [error, setError] = useState('');
@@ -56,22 +77,32 @@ export const CashToWalletAmountScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.flex}
     >
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>How much cash did you receive?</Text>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <CashInProgress step="amount" />
+        <Text style={styles.title}>Enter cash-in amount</Text>
         <Text style={styles.helper}>
-          Crediting wallet of <Text style={styles.strong}>{recipient.display}</Text> (
-          {recipient.receivingNumber}).
+          Amount of cash to receive from <Text style={styles.strong}>{recipient.display}</Text>{' '}
+          ({recipient.receivingNumber}) to credit their wallet.
         </Text>
 
-        <Card style={styles.card}>
+        <View>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="decimal-pad"
-            label="Amount (NGN)"
+            label="Amount"
+            accessibilityLabel="Cash-in amount in naira"
+            accessibilityHint="Enter the cash amount to receive from the customer"
+            returnKeyType="done"
+            onSubmitEditing={handleContinue}
+            prefix="₦"
+            style={styles.amountInput}
             placeholder="0.00"
             value={nairaInput}
             testID="amount-input"
+            onBlur={() => {
+              if (amountMinor) setNairaInput(formatNairaFromMinor(amountMinor).slice(1));
+            }}
             onChangeText={(text) => {
               setNairaInput(text);
               setError('');
@@ -80,14 +111,30 @@ export const CashToWalletAmountScreen: React.FC = () => {
 
           {amountMinor && (
             <Text style={styles.preview} testID="amount-preview">
-              You will credit {formatNairaFromMinor(amountMinor)} NGN
+              Customer wallet credit {formatNairaFromMinor(amountMinor)} NGN
             </Text>
           )}
           {!!error && (
-            <Text style={styles.errorText} testID="amount-error">
+            <Text
+              style={styles.errorText}
+              testID="amount-error"
+              accessibilityLiveRegion="polite"
+              accessibilityRole="alert"
+            >
               {error}
             </Text>
           )}
+
+          <View style={styles.floatTile} testID="amount-available-float">
+            <Text style={styles.floatLabel}>Available agent float</Text>
+            <Text style={styles.floatValue}>
+              {floatQuery.isPending && agentId
+                ? 'Checking…'
+                : availableFloatMinor !== null
+                  ? `${formatNairaFromMinor(availableFloatMinor)} NGN`
+                  : 'Unavailable right now'}
+            </Text>
+          </View>
 
           <Button
             label="Continue"
@@ -95,7 +142,7 @@ export const CashToWalletAmountScreen: React.FC = () => {
             testID="amount-continue"
             style={styles.button}
           />
-        </Card>
+        </View>
 
         <Text style={styles.footerNote}>
           The physical cash remains outside the electronic ledger — MonieNaija records only the
@@ -107,7 +154,7 @@ export const CashToWalletAmountScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -117,19 +164,27 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
-  strong: { fontWeight: theme.typography.weights.bold, color: theme.colors.neutral.charcoal },
-  card: {},
+  strong: { fontWeight: theme.typography.weights.bold, color: brand.ink.body },
+  amountInput: {
+    minWidth: 0,
+    fontSize: 26,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+  },
   preview: {
+    backgroundColor: brand.wash.cream,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   errorText: {
@@ -138,10 +193,23 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.medium,
     marginBottom: theme.spacing.xs,
   },
+  floatTile: {
+    backgroundColor: brand.wash.cream,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+  },
+  floatLabel: { fontSize: theme.typography.sizes.sm, color: brand.ink.muted },
+  floatValue: {
+    fontSize: theme.typography.sizes.lg,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+    flexShrink: 1,
+  },
   button: { marginTop: theme.spacing.xs },
   footerNote: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
   },
 });

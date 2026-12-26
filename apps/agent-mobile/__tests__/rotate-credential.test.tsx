@@ -4,7 +4,15 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { RotateCredentialScreen } from '../src/screens/unauthenticated/RotateCredentialScreen';
 import { useAuthStore } from '../src/store/auth-store';
 
+/**
+ * Mandatory first-login rotation under the owner-approved credential contract:
+ * the NEW sign-in credential is six numeric digits, while the CURRENT credential may be anything
+ * the platform issued (legacy password or the 16-char base64url temporary credential).
+ */
 describe('RotateCredentialScreen (mandatory first-login rotation)', () => {
+  /** The shape the admin issuance endpoint actually produces today. */
+  const TEMP = 'A1b2C3d4E5f6G7h8';
+
   beforeEach(() => {
     jest.restoreAllMocks();
     useAuthStore.setState({
@@ -17,43 +25,72 @@ describe('RotateCredentialScreen (mandatory first-login rotation)', () => {
     });
   });
 
-  test('renders temporary/new/confirm password inputs', () => {
+  test('renders current/new/confirm credential inputs', () => {
     const { getByTestId } = render(<RotateCredentialScreen />);
     expect(getByTestId('current-password-input')).toBeTruthy();
     expect(getByTestId('new-password-input')).toBeTruthy();
     expect(getByTestId('confirm-password-input')).toBeTruthy();
   });
 
-  test('validates minimum length, confirmation mismatch and same-as-temporary rules', () => {
-    const { getByTestId, getByText } = render(<RotateCredentialScreen />);
-
-    fireEvent.changeText(getByTestId('current-password-input'), 'temporary-1');
-    fireEvent.changeText(getByTestId('new-password-input'), 'short');
-    fireEvent.changeText(getByTestId('confirm-password-input'), 'short');
-    fireEvent.press(getByTestId('rotate-button'));
-    expect(getByText('New password must be at least 8 characters')).toBeTruthy();
-
-    fireEvent.changeText(getByTestId('new-password-input'), 'new-secret-9');
-    fireEvent.changeText(getByTestId('confirm-password-input'), 'different-9');
-    fireEvent.press(getByTestId('rotate-button'));
-    expect(getByText('New password and confirmation do not match')).toBeTruthy();
-
-    fireEvent.changeText(getByTestId('new-password-input'), 'temporary-1');
-    fireEvent.changeText(getByTestId('confirm-password-input'), 'temporary-1');
-    fireEvent.press(getByTestId('rotate-button'));
-    expect(getByText('New password must differ from the temporary password')).toBeTruthy();
+  test('navigator owns the title so the body does not repeat it', () => {
+    const { queryByText } = render(<RotateCredentialScreen />);
+    expect(queryByText('Choose your passcode')).toBeNull();
   });
 
-  test('invokes rotateCredentials when inputs are valid', async () => {
+  test('the new passcode label states the six-digit rule', () => {
+    const { getByText } = render(<RotateCredentialScreen />);
+    expect(getByText('New passcode (6 digits)')).toBeTruthy();
+    expect(getByText('Set your passcode')).toBeTruthy();
+  });
+
+  test('rejects a new passcode that is not exactly six digits', () => {
+    const { getByTestId, getByText } = render(<RotateCredentialScreen />);
+
+    for (const bad of ['short', '12345', '1234567', '12a456']) {
+      fireEvent.changeText(getByTestId('current-password-input'), TEMP);
+      fireEvent.changeText(getByTestId('new-password-input'), bad);
+      fireEvent.changeText(getByTestId('confirm-password-input'), bad);
+      fireEvent.press(getByTestId('rotate-button'));
+      expect(
+        getByText('Your new passcode must be exactly 6 digits, using numbers only.'),
+      ).toBeTruthy();
+    }
+  });
+
+  test('rejects a mismatched confirmation', () => {
+    const { getByTestId, getByText } = render(<RotateCredentialScreen />);
+    fireEvent.changeText(getByTestId('current-password-input'), TEMP);
+    fireEvent.changeText(getByTestId('new-password-input'), '482915');
+    fireEvent.changeText(getByTestId('confirm-password-input'), '482916');
+    fireEvent.press(getByTestId('rotate-button'));
+    expect(getByText('The two passcodes do not match. Please re-enter them.')).toBeTruthy();
+  });
+
+  test('rejects reusing the issued credential as the new passcode', () => {
+    const { getByTestId, getByText } = render(<RotateCredentialScreen />);
+    // A legacy current credential that happens to be six digits, reused verbatim.
+    fireEvent.changeText(getByTestId('current-password-input'), '482915');
+    fireEvent.changeText(getByTestId('new-password-input'), '482915');
+    fireEvent.changeText(getByTestId('confirm-password-input'), '482915');
+    fireEvent.press(getByTestId('rotate-button'));
+    expect(
+      getByText('Choose a passcode that differs from the one you were issued.'),
+    ).toBeTruthy();
+  });
+
+  test('a LEGACY temporary credential is accepted as the current credential', async () => {
     const rotateMock = jest.fn().mockResolvedValue(undefined);
     useAuthStore.setState({ rotateCredentials: rotateMock as never });
     const { getByTestId } = render(<RotateCredentialScreen />);
-    fireEvent.changeText(getByTestId('current-password-input'), 'temporary-1');
-    fireEvent.changeText(getByTestId('new-password-input'), 'new-secret-9');
-    fireEvent.changeText(getByTestId('confirm-password-input'), 'new-secret-9');
+
+    fireEvent.changeText(getByTestId('current-password-input'), TEMP);
+    fireEvent.changeText(getByTestId('new-password-input'), '482915');
+    fireEvent.changeText(getByTestId('confirm-password-input'), '482915');
     fireEvent.press(getByTestId('rotate-button'));
     await Promise.resolve();
-    expect(rotateMock).toHaveBeenCalledWith('temporary-1', 'new-secret-9');
+
+    // Passed through UNCHANGED — never truncated or coerced.
+    expect(rotateMock).toHaveBeenCalledWith(TEMP, '482915');
   });
 
   test('surfaces backend rotation errors (e.g. 403 not pending)', () => {
@@ -62,16 +99,23 @@ describe('RotateCredentialScreen (mandatory first-login rotation)', () => {
     expect(getByText('Credential rotation is not pending')).toBeTruthy();
   });
 
-  test('Back to Sign In clears typed passwords and exits pending rotation state', () => {
+  test('Back to Sign In clears typed secrets and exits pending rotation state', () => {
     const { getByTestId } = render(<RotateCredentialScreen />);
-    fireEvent.changeText(getByTestId('current-password-input'), 'temporary-1');
-    fireEvent.changeText(getByTestId('new-password-input'), 'new-secret-9');
-    fireEvent.changeText(getByTestId('confirm-password-input'), 'new-secret-9');
+    fireEvent.changeText(getByTestId('current-password-input'), TEMP);
+    fireEvent.changeText(getByTestId('new-password-input'), '482915');
+    fireEvent.changeText(getByTestId('confirm-password-input'), '482915');
 
     fireEvent.press(getByTestId('rotate-cancel-button'));
     expect(useAuthStore.getState().pendingRotation).toBeNull();
     expect(getByTestId('current-password-input').props.value).toBe('');
     expect(getByTestId('new-password-input').props.value).toBe('');
     expect(getByTestId('confirm-password-input').props.value).toBe('');
+  });
+
+  test('the copy states the passcode is separate from the transaction PIN', () => {
+    const { getByText } = render(<RotateCredentialScreen />);
+    expect(
+      getByText(/Your sign-in passcode is separate from the 4-digit PIN/),
+    ).toBeTruthy();
   });
 });

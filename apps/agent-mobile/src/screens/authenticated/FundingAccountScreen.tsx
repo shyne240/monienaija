@@ -4,9 +4,12 @@ import * as Clipboard from 'expo-clipboard';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+
+const { brand } = theme;
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
-import { getAgentFinancialPosition } from '../../services/agent-api';
+import { getAgentCapabilities, getAgentFinancialPosition } from '../../services/agent-api';
+import { formatNairaFromMinor } from '../../utils/format';
 import { AgentBankingApi, type AgentDeposit } from '../../services/agent-banking';
 
 /**
@@ -38,6 +41,18 @@ export const FundingAccountScreen: React.FC = () => {
     staleTime: 15_000,
   });
   const walletId = positionQuery.data?.walletId ?? null;
+
+  // Fail-closed in-screen gate (N1): Home hides Add float without AGENT_FUNDING, but a direct
+  // route must not offer a funding-account request the backend has not allowed.
+  const capabilitiesQuery = useQuery({
+    queryKey: ['agent-capabilities'],
+    queryFn: getAgentCapabilities,
+    staleTime: 15_000,
+    retry: false,
+  });
+  const fundingAllowed =
+    capabilitiesQuery.data?.evaluations.find((e) => e.canonicalService === 'AGENT_FUNDING')
+      ?.allowed === true;
 
   const accountQuery = useQuery({
     queryKey: ['agent-funding-account', walletId],
@@ -85,6 +100,7 @@ export const FundingAccountScreen: React.FC = () => {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      setNotice('Copy failed. Long-press the account number to copy it manually.');
     }
   }, []);
 
@@ -105,16 +121,30 @@ export const FundingAccountScreen: React.FC = () => {
         <RefreshControl
           refreshing={isRefreshing}
           onRefresh={refresh}
-          tintColor={theme.colors.primary.main}
+          tintColor={brand.green.main}
         />
       }
     >
       <Text style={styles.eyebrow}>Float</Text>
-      <Text style={styles.title}>Funding account</Text>
-      <Text style={styles.subtitle}>
-        Send float to this account from your bank. It is yours alone and is tied to your agent
-        wallet.
+      <Text style={styles.title} accessibilityRole="header">
+        Fund agent wallet
       </Text>
+      <Text style={styles.subtitle}>
+        Transfer from your bank to the official MonieNaija collection account below. It is yours
+        alone and is tied to your agent wallet.
+      </Text>
+
+      {!!positionQuery.data?.walletExists && (
+        <View style={styles.floatPanel} testID="funding-available-float">
+          <Text style={styles.floatLabel}>Available float</Text>
+          <Text
+            style={styles.floatAmount}
+            accessibilityLabel={`Available float ${formatNairaFromMinor(positionQuery.data.availableBalanceMinor)}`}
+          >
+            {formatNairaFromMinor(positionQuery.data.availableBalanceMinor)}
+          </Text>
+        </View>
+      )}
 
       {!!notice && (
         <View style={styles.notice} accessibilityLiveRegion="polite">
@@ -122,9 +152,39 @@ export const FundingAccountScreen: React.FC = () => {
         </View>
       )}
 
-      {positionQuery.isLoading || accountQuery.isLoading ? (
+      {positionQuery.isLoading || capabilitiesQuery.isLoading || accountQuery.isLoading ? (
         <Card>
-          <Text style={styles.body}>Checking your funding details…</Text>
+          <Text style={styles.body} accessibilityLiveRegion="polite">
+            Checking your funding details…
+          </Text>
+        </Card>
+      ) : capabilitiesQuery.isError || !fundingAllowed ? (
+        <Card testID="funding-not-available">
+          <Text style={styles.cardTitle}>Add float is not available</Text>
+          <Text style={styles.body}>
+            Funding is not enabled for this agent right now, so no funding account can be shown or
+            requested here. Your existing float is unaffected.
+          </Text>
+          <Button
+            label="Check again"
+            variant="outline"
+            testID="funding-capability-retry"
+            onPress={() => void capabilitiesQuery.refetch()}
+          />
+        </Card>
+      ) : positionQuery.isError ? (
+        <Card testID="funding-position-error">
+          <Text style={styles.cardTitle}>Funding details unavailable</Text>
+          <Text style={styles.body}>
+            We could not load your agent wallet right now. This does not mean you have no wallet —
+            your float and existing transactions are unaffected.
+          </Text>
+          <Button
+            label="Retry"
+            variant="outline"
+            testID="funding-position-retry"
+            onPress={() => void positionQuery.refetch()}
+          />
         </Card>
       ) : !walletId ? (
         <Card>
@@ -141,28 +201,45 @@ export const FundingAccountScreen: React.FC = () => {
             We could not load your funding account right now. Your float balance and existing
             transactions are unaffected — pull down to try again.
           </Text>
+          <Button
+            label="Retry"
+            variant="outline"
+            testID="funding-account-retry"
+            onPress={() => void accountQuery.refetch()}
+          />
         </Card>
       ) : account?.state === 'PROVISIONED' && account.accountNumber ? (
-        <Card>
-          <Text style={styles.cardTitle}>{account.bankName ?? 'Your bank'}</Text>
-          <Text style={styles.rowLabel}>Account name</Text>
-          <Text style={styles.body}>{account.accountName ?? '—'}</Text>
+        <Card style={styles.officialCard} testID="funding-official-account">
+          <Text style={styles.officialTitle}>Official collection account</Text>
+          <Text style={styles.rowLabel}>Bank</Text>
+          <Text style={styles.bodyStrong}>{account.bankName ?? 'Your bank'}</Text>
           <Text style={styles.rowLabel}>Account number</Text>
           <Text style={styles.accountNumber} selectable>
             {account.accountNumber}
           </Text>
           <Button
             label={copied ? 'Copied' : 'Copy account number'}
-            variant="secondary"
+            variant="outline"
+            testID="funding-copy-account-number"
+            accessibilityLabel="Copy account number"
             onPress={() => void copy(account.accountNumber ?? '')}
           />
+          <Text style={styles.rowLabel}>Account name</Text>
+          <Text style={styles.bodyStrong}>{account.accountName ?? '—'}</Text>
           <Text style={styles.hint}>
             MonieNaija will never ask you to send float to a different account. Check this number in
             the app before every transfer.
           </Text>
+          <View style={styles.waitingPanel}>
+            <Text style={styles.waitingTitle}>Waiting for confirmation</Text>
+            <Text style={styles.waitingBody}>
+              We will credit your agent wallet after we confirm your transfer. A transfer is not
+              credited float until it appears as credited below.
+            </Text>
+          </View>
         </Card>
       ) : account?.state === 'UNKNOWN' ? (
-        <Card>
+        <Card style={styles.waitingCard}>
           <Text style={styles.cardTitle}>Still confirming your account</Text>
           <Text style={styles.body}>
             We asked the bank for your funding account and have not received a final answer yet.
@@ -173,7 +250,7 @@ export const FundingAccountScreen: React.FC = () => {
           </Text>
         </Card>
       ) : account?.state === 'PENDING' ? (
-        <Card>
+        <Card style={styles.waitingCard}>
           <Text style={styles.cardTitle}>Account being set up</Text>
           <Text style={styles.body}>
             The bank is still creating your funding account. Check back shortly.
@@ -209,9 +286,28 @@ export const FundingAccountScreen: React.FC = () => {
         </Card>
       )}
 
+      {fundingAllowed && !!walletId && (
       <Card>
-        <Text style={styles.cardTitle}>Float received</Text>
-        {deposits.length === 0 ? (
+        <Text style={styles.cardTitle} accessibilityRole="header">
+          Float received
+        </Text>
+        {depositsQuery.isLoading ? (
+          <Text style={styles.body} accessibilityLiveRegion="polite">
+            Checking transfers received…
+          </Text>
+        ) : depositsQuery.isError ? (
+          <>
+            <Text style={styles.body} testID="funding-deposits-error">
+              Transfers received could not be loaded. This does not mean none have arrived.
+            </Text>
+            <Button
+              label="Retry"
+              variant="outline"
+              testID="funding-deposits-retry"
+              onPress={() => void depositsQuery.refetch()}
+            />
+          </>
+        ) : deposits.length === 0 ? (
           <Text style={styles.body}>No transfers have arrived yet.</Text>
         ) : (
           deposits.slice(0, 10).map((deposit) => (
@@ -223,19 +319,31 @@ export const FundingAccountScreen: React.FC = () => {
                 'Credited' and 'Received' are different facts. Saying 'credited' before the float is
                 posted would make an agent believe their balance is wrong.
               */}
-              <Text style={styles.depositState}>
-                {deposit.state === 'FLOAT_CREDITED'
-                  ? 'Credited to float'
-                  : deposit.state === 'VERIFIED_AWAITING_FLOAT_CREDIT'
-                    ? 'Received — credit pending'
-                    : deposit.state === 'CONFIRMING'
-                      ? 'Confirming with bank'
-                      : 'Rejected'}
-              </Text>
+              <View
+                style={[
+                  styles.depositPill,
+                  deposit.state === 'FLOAT_CREDITED'
+                    ? styles.depositPillMint
+                    : deposit.state === 'REJECTED'
+                      ? styles.depositPillPeach
+                      : styles.depositPillCream,
+                ]}
+              >
+                <Text style={styles.depositState}>
+                  {deposit.state === 'FLOAT_CREDITED'
+                    ? 'Credited to float'
+                    : deposit.state === 'VERIFIED_AWAITING_FLOAT_CREDIT'
+                      ? 'Received — credit pending'
+                      : deposit.state === 'CONFIRMING'
+                        ? 'Confirming with bank'
+                        : 'Rejected'}
+                </Text>
+              </View>
             </View>
           ))
         )}
       </Card>
+      )}
     </ScrollView>
   );
 };
@@ -244,49 +352,107 @@ const styles = StyleSheet.create({
   content: { padding: theme.spacing.lg, gap: theme.spacing.md },
   eyebrow: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
   title: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: brand.ink.strong,
   },
   subtitle: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
   cardTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.dark,
+    color: brand.ink.strong,
   },
-  body: { fontSize: theme.typography.sizes.sm, color: theme.colors.neutral.slate, lineHeight: 20 },
+  body: { fontSize: theme.typography.sizes.sm, color: brand.ink.muted, lineHeight: 20 },
   rowLabel: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     marginTop: theme.spacing.sm,
   },
   accountNumber: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: brand.ink.strong,
     letterSpacing: 2,
   },
-  hint: { fontSize: theme.typography.sizes.xs, color: theme.colors.neutral.slate, lineHeight: 18 },
+  hint: { fontSize: theme.typography.sizes.xs, color: brand.ink.muted, lineHeight: 18 },
   notice: {
-    backgroundColor: theme.colors.feedback.infoLight,
-    borderRadius: 10,
+    backgroundColor: brand.wash.cream,
+    borderRadius: theme.radius.lg,
     padding: theme.spacing.md,
   },
-  noticeText: { fontSize: theme.typography.sizes.sm, color: theme.colors.primary.dark },
-  depositRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
+  floatPanel: {
+    backgroundColor: brand.wash.mint,
+    borderRadius: theme.radius.xl,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.xs,
+  },
+  floatLabel: { fontSize: theme.typography.sizes.sm, color: brand.ink.body },
+  floatAmount: {
+    fontSize: theme.typography.sizes.huge,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+    letterSpacing: -1,
+  },
+  officialCard: {
+    backgroundColor: brand.wash.mint,
+    borderColor: brand.green.hairline,
+    gap: theme.spacing.xs,
+  },
+  officialTitle: {
+    fontSize: theme.typography.sizes.base,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.green.dark,
+    marginBottom: theme.spacing.sm,
+  },
+  bodyStrong: {
+    fontSize: theme.typography.sizes.base,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.strong,
+  },
+  waitingCard: { backgroundColor: brand.wash.cream, borderColor: 'transparent' },
+  waitingPanel: {
+    backgroundColor: brand.wash.cream,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.md,
+    marginTop: theme.spacing.md,
+    gap: theme.spacing.xs,
+  },
+  waitingTitle: {
+    fontSize: theme.typography.sizes.base,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  waitingBody: { fontSize: theme.typography.sizes.sm, color: brand.ink.body, lineHeight: 20 },
+  noticeText: { fontSize: theme.typography.sizes.sm, color: brand.ink.strong },
+  depositRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    paddingVertical: 6,
+  },
+  depositPill: {
+    borderRadius: theme.radius.pill,
+    paddingVertical: 4,
+    paddingHorizontal: theme.spacing.md,
+  },
+  depositPillMint: { backgroundColor: brand.wash.mint },
+  depositPillCream: { backgroundColor: brand.wash.cream },
+  depositPillPeach: { backgroundColor: brand.wash.peach },
   depositAmount: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.dark,
+    color: brand.ink.strong,
   },
-  depositState: { fontSize: theme.typography.sizes.xs, color: theme.colors.neutral.slate },
+  depositState: { fontSize: theme.typography.sizes.xs, color: brand.ink.body, fontWeight: theme.typography.weights.semibold },
 });

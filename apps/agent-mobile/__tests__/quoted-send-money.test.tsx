@@ -49,6 +49,14 @@ beforeEach(async () => {
   await SecureStorage.removeDurable(key);
   await SecureStorage.removeDurable('p2p.confirm.other-owner');
   (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.includes('capabilities'))
+      return {
+        agentId: 'owner-test',
+        permittedServices: ['WALLET_TRANSFER'],
+        evaluations: [
+          { service: 'WALLET_TRANSFER', canonicalService: 'WALLET_TRANSFER', allowed: true, reason: null },
+        ],
+      };
     if (path.includes('transfer-recipient')) return recipient;
     if (path.includes('transfer-quotes/'))
       return { ...quote, status: 'USED', sessionMatches: false, receipt };
@@ -93,6 +101,8 @@ test('resolves phone, displays server fees, confirms with PIN and shows receipt'
 
 test('ambiguous response persists quote and key but not PIN, then recovers after remount', async () => {
   (ApiClient.post as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.includes('capabilities'))
+      return { agentId: 'owner-test', permittedServices: ['WALLET_TRANSFER'], evaluations: [{ service: 'WALLET_TRANSFER', canonicalService: 'WALLET_TRANSFER', allowed: true, reason: null }] };
     if (path.endsWith('/confirm')) throw new Error('lost response');
     return quote;
   });
@@ -146,6 +156,8 @@ test('new session can read status but cannot retry an active old-session quote',
     .mockImplementationOnce(async () => quote)
     .mockRejectedValueOnce(new Error('lost'));
   (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.includes('capabilities'))
+      return { agentId: 'owner-test', permittedServices: ['WALLET_TRANSFER'], evaluations: [{ service: 'WALLET_TRANSFER', canonicalService: 'WALLET_TRANSFER', allowed: true, reason: null }] };
     if (path.includes('transfer-quotes/'))
       return { ...quote, status: 'ACTIVE', sessionMatches: false, receipt: null };
 
@@ -202,6 +214,8 @@ test('expired recovery only clears when durable removal succeeds', async () => {
     JSON.stringify({ ownerId: 'owner-test', quote, recipient, key: 'confirm:quote-1' }),
   );
   (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.includes('capabilities'))
+      return { agentId: 'owner-test', permittedServices: ['WALLET_TRANSFER'], evaluations: [{ service: 'WALLET_TRANSFER', canonicalService: 'WALLET_TRANSFER', allowed: true, reason: null }] };
     if (path.includes('transfer-quotes/'))
       return { ...quote, status: 'EXPIRED', sessionMatches: false, receipt: null };
     if (path === '/customers/me/wallets')
@@ -251,6 +265,8 @@ test('same-session status permits retry after a restored confirmation', async ()
     JSON.stringify({ ownerId: 'owner-test', quote, recipient, key: 'confirm:quote-1' }),
   );
   (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.includes('capabilities'))
+      return { agentId: 'owner-test', permittedServices: ['WALLET_TRANSFER'], evaluations: [{ service: 'WALLET_TRANSFER', canonicalService: 'WALLET_TRANSFER', allowed: true, reason: null }] };
     if (path.includes('transfer-quotes/'))
       return { ...quote, status: 'ACTIVE', sessionMatches: true, receipt: null };
     if (path === '/customers/me/wallets')
@@ -295,6 +311,8 @@ test('an unavailable or revoked session cannot clear or retry restored recovery'
     JSON.stringify({ ownerId: 'owner-test', quote, recipient, key: 'confirm:quote-1' }),
   );
   (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.includes('capabilities'))
+      return { agentId: 'owner-test', permittedServices: ['WALLET_TRANSFER'], evaluations: [{ service: 'WALLET_TRANSFER', canonicalService: 'WALLET_TRANSFER', allowed: true, reason: null }] };
     if (path.includes('transfer-quotes/')) throw new Error('session revoked');
     if (path === '/customers/me/wallets')
       return [{ id: 'source', currency: 'NGN', status: 'ACTIVE' }];
@@ -313,6 +331,8 @@ test('an unavailable or revoked session cannot clear or retry restored recovery'
 
 test('agent saves recipients and rejects a changed saved identity before quoting', async () => {
   (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.includes('capabilities'))
+      return { agentId: 'owner-test', permittedServices: ['WALLET_TRANSFER'], evaluations: [{ service: 'WALLET_TRANSFER', canonicalService: 'WALLET_TRANSFER', allowed: true, reason: null }] };
     if (path === `${base}/beneficiaries`)
       return {
         items: [
@@ -358,6 +378,8 @@ test('agent saves recipients and rejects a changed saved identity before quoting
 
 test('selected bound beneficiary is included in the authenticated quote request', async () => {
   (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.includes('capabilities'))
+      return { agentId: 'owner-test', permittedServices: ['WALLET_TRANSFER'], evaluations: [{ service: 'WALLET_TRANSFER', canonicalService: 'WALLET_TRANSFER', allowed: true, reason: null }] };
     if (path === `${base}/beneficiaries`)
       return {
         items: [
@@ -387,4 +409,58 @@ test('selected bound beneficiary is included in the authenticated quote request'
     expect.objectContaining({ beneficiaryId: 'saved', destinationWalletId: 'dest' }),
     expect.anything(),
   );
+});
+
+test('capability-denied: no new transfer can start (N2)', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.includes('capabilities'))
+      return {
+        agentId: 'owner-test',
+        permittedServices: [],
+        evaluations: [
+          { service: 'WALLET_TRANSFER', canonicalService: 'WALLET_TRANSFER', allowed: false, reason: null },
+        ],
+      };
+    throw new Error('unexpected');
+  });
+  const screen = render(<QuotedSendMoneyScreen />);
+  await waitFor(() => expect(screen.getByTestId('send-not-available')).toBeTruthy());
+  expect(screen.queryByTestId('recipient-number')).toBeNull();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+});
+
+test('empty recipient is validated locally without an API call; quick chip sets amount', async () => {
+  const screen = render(<QuotedSendMoneyScreen />);
+  await waitFor(() => expect(screen.getByTestId('recipient-number')).toBeTruthy());
+  fireEvent.press(screen.getByText('Verify recipient'));
+  await waitFor(() =>
+    expect(screen.getByText(/Enter the recipient phone or receiving number/)).toBeTruthy(),
+  );
+  expect(
+    (ApiClient.get as jest.Mock).mock.calls.some(([path]) =>
+      String(path).includes('transfer-recipient'),
+    ),
+  ).toBe(false);
+  fireEvent.changeText(screen.getByTestId('recipient-number'), '08000000001');
+  fireEvent.press(screen.getByText('Verify recipient'));
+  await waitFor(() => expect(screen.getByTestId('recipient-verified')).toBeTruthy());
+  // Verified card masks the receiving number.
+  expect(screen.queryByText(/8000000001/)).toBeNull();
+  fireEvent.press(screen.getByTestId('send-amount-chip-5000'));
+  expect(screen.getByTestId('send-amount').props.value).toBe('5000');
+  expect(screen.getByTestId('send-amount-chip-5000').props.accessibilityState.selected).toBe(true);
+  // Quick-amount chips are radios: Space/arrows must work on web (RN Web Pressable
+  // does not Space-activate role="radio" on its own).
+  fireEvent(screen.getByTestId('send-amount-chip-10000'), 'keyDown', {
+    key: ' ',
+    preventDefault: jest.fn(),
+  });
+  expect(screen.getByTestId('send-amount').props.value).toBe('10000');
+  expect(screen.getByTestId('send-amount-chip-10000').props.accessibilityState.checked).toBe(true);
+  fireEvent(screen.getByTestId('send-amount-chip-10000'), 'keyDown', {
+    key: 'ArrowRight',
+    preventDefault: jest.fn(),
+  });
+  expect(screen.getByTestId('send-amount').props.value).toBe('1000');
+  expect(ApiClient.post).not.toHaveBeenCalled();
 });

@@ -6,7 +6,6 @@ import {
   AGENT_SESSION_KEYS,
   ApiClient,
   ApiError,
-  NetworkError,
   isBearerSessionExpired401Message,
   setBaseUrl,
 } from '../src/services/api-client';
@@ -346,7 +345,8 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
     // Fresh mount must NOT call recover-by-number or UUID claim lookup
     expect(mockApi.recoverAgentCashToCashClaimByNumber).not.toHaveBeenCalled();
     expect(mockApi.getAgentCashToCashClaim).not.toHaveBeenCalled();
-    expect(view.getByTestId('c2c-claim-summary-sender-phone').props.children).toBe('8031234567');
+    // Masked on the review surface; exact sender phone stays in params/requests.
+    expect(view.getByTestId('c2c-claim-summary-sender-phone').props.children).toBe('803***4567');
     expect(view.getByTestId('c2c-claim-summary-transfer-number').props.children).toBe('000042');
 
     // Select AGENT_CASH and issue beneficiary MFA OTP
@@ -657,9 +657,11 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
     expect(mockApi.getAgentCashToCashClaim).toHaveBeenCalledWith(
       '55555555-5555-4555-8555-555555555555',
     );
+    // Legacy UUID still drives the API lookup above, but is never displayed.
     expect(legacyView.getByTestId('c2c-claim-summary-transfer-id').props.children).toBe(
-      '55555555-5555-4555-8555-555555555555',
+      'Reference on file',
     );
+    expect(legacyView.queryByText('55555555-5555-4555-8555-555555555555')).toBeNull();
     legacyView.unmount();
     queryClient.clear();
   });

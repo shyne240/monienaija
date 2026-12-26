@@ -13,7 +13,8 @@ import {
   isRotationRequired,
   type AgentSession,
 } from '../services/agent-api';
-import { hasPendingAgentOperationFor } from '../services/pending-operation';
+import { agentPushClient } from '../services/push-binding';
+import { clearAgentNotifications } from '../services/push-navigation-agent';
 
 /**
  * Agent Mobile authentication store (spec V1-AGENT-MOBILE-01 §5/§6/§7).
@@ -40,19 +41,8 @@ interface AuthState {
   agentId: string | null;
   pendingRotation: PendingRotation | null;
   error: string | null;
-  /**
-   * ARENA 3 — A088. True only while the most recent successful sign-in (or first
-   * credential rotation) found an interrupted operation record owned by the
-   * freshly-signed-in Agent. The navigator uses it to land on the allowlisted
-   * PendingOperationRecovery check instead of Home — sign-in is required to CHECK
-   * the interrupted operation; nothing is ever re-submitted from that landing.
-   * Computed from Agent-scoped storage ONLY after the new session is established,
-   * so a different Agent signing in on the same device evaluates their own records
-   * and can never inherit or clear another Agent's landing.
-   */
-  pendingRecoveryLanding: boolean;
   login: (agentId: string, password: string) => Promise<void>;
-  rotateCredentials: (currentPassword: string, newPassword: string) => Promise<void>;
+  rotateCredentials: (currentCredential: string, newPasscode: string) => Promise<void>;
   cancelRotation: () => void;
   logout: () => Promise<void>;
   restoreSession: () => Promise<void>;
@@ -72,10 +62,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   agentId: null,
   pendingRotation: null,
   error: null,
-  pendingRecoveryLanding: false,
 
   login: async (agentId: string, password: string) => {
-    set({ isLoading: true, error: null, pendingRotation: null, pendingRecoveryLanding: false });
+    set({ isLoading: true, error: null, pendingRotation: null });
     try {
       const normalizedAgentId = agentId.trim();
       const result = await agentLogin(normalizedAgentId, password);
@@ -87,18 +76,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       await persistSession(result);
-      // A088: after authentication, decide the landing from the NEW identity's own
-      // records only (same-Agent check is inherent to the storage key; a different
-      // Agent's record is invisible here and never clears/lands).
-      const landOnRecovery = await hasPendingAgentOperationFor(result.agentId);
       set({
         isAuthenticated: true,
         isLoading: false,
         session: result,
         agentId: result.agentId,
         pendingRotation: null,
-        error: null,
-        pendingRecoveryLanding: landOnRecovery,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Authentication failed';
@@ -108,30 +91,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isAuthenticated: false,
         session: null,
         agentId: null,
-        pendingRecoveryLanding: false,
       });
       throw err;
     }
   },
 
-  rotateCredentials: async (currentPassword: string, newPassword: string) => {
+  rotateCredentials: async (currentCredential: string, newPasscode: string) => {
     const pending = get().pendingRotation;
     if (!pending) {
       throw new Error('No credential rotation is pending');
     }
-    set({ isLoading: true, error: null, pendingRecoveryLanding: false });
+    set({ isLoading: true, error: null });
     try {
-      const session = await agentRotateCredentials(pending.agentId, currentPassword, newPassword);
+      const session = await agentRotateCredentials(
+        pending.agentId,
+        currentCredential,
+        newPasscode,
+      );
       await persistSession(session);
-      const landOnRecovery = await hasPendingAgentOperationFor(session.agentId);
       set({
         isAuthenticated: true,
         isLoading: false,
         session,
         agentId: session.agentId,
         pendingRotation: null,
-        error: null,
-        pendingRecoveryLanding: landOnRecovery,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Credential rotation failed';
@@ -147,6 +130,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const session = get().session;
       if (session) {
+        // ARENA 3 — retire this installation's push destination BEFORE the session is
+        // discarded, because the DELETE is scoped to the authenticated Agent and becomes
+        // impossible afterwards. Failure here is not fatal: the row is bound to `session_id`
+        // and becomes ineligible when the session is revoked or expires (TTL 3600s), so an
+        // unreachable server is handled by expiry rather than by keeping a credential purely
+        // for cleanup. This touch is ADDITIVE — it never removes the pending-operation
+        // record described below.
+        try {
+          await agentPushClient.revokeBeforeSignOut(session.agentId, 'USER_LOGOUT');
+        } catch {
+          // Destructive push cleanup must never block a sign-out.
+        }
+        try {
+          await clearAgentNotifications();
+        } catch {
+          // Dismissal is best-effort and device-dependent.
+        }
         try {
           await agentLogout();
         } catch {
@@ -178,13 +178,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         agentId: null,
         pendingRotation: null,
         error: null,
-        pendingRecoveryLanding: false,
       });
     }
   },
 
   restoreSession: async () => {
-    set({ isLoading: true, pendingRecoveryLanding: false });
+    set({ isLoading: true });
     try {
       const token = await SecureStorage.get(AGENT_SESSION_KEYS.token);
       const sessionDataStr = await SecureStorage.get(AGENT_SESSION_KEYS.sessionData);
@@ -215,18 +214,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 onSessionPurged(() => {
   const current = useAuthStore.getState();
   if (current.isAuthenticated || current.session) {
+    // ARENA 3 — an expired session is not a logout: there is no live credential left to present
+    // a DELETE with, and the destination is already ineligible server-side because it is bound
+    // to the session that just ended. Only the local registration markers and the tray contents
+    // are cleared, so a notification for the old Agent cannot surface to the next holder.
+    void agentPushClient.clearRegistrationMarkers().catch(() => undefined);
+    void clearAgentNotifications().catch(() => undefined);
     useAuthStore.setState({
       isAuthenticated: false,
       isLoading: false,
       session: null,
       agentId: null,
       pendingRotation: null,
-      // A088: an expiry is NOT a logout — pending-operation records (and their
-      // original Idempotency-Keys) deliberately survive; only the session/credential
-      // material is purged. `purgeAgentSessionFromStorage` never touches them, and
-      // this handler must not either. `pendingRecoveryLanding` is recomputed from
-      // the surviving records by the NEXT successful sign-in.
-      pendingRecoveryLanding: false,
       error: 'Your session has expired. Please log in again.',
     });
   }
