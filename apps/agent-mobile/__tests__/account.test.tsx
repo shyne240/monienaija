@@ -223,13 +223,13 @@ describe('AccountScreen (real Agent information)', () => {
     const { getAllByText, getByText, getByTestId, queryByText } = wrap(<AccountScreen />);
 
     await waitFor(() => expect(getByTestId('account-reference')).toBeTruthy());
-    expect(getByText('ref-agent-9')).toBeTruthy();
-    expect(getAllByText('ACTIVE').length).toBeGreaterThan(0);
-    expect(getByText('Gold Agent (GOLD)')).toBeTruthy();
+    expect(getAllByText(/ref-agent-9/).length).toBeGreaterThan(0);
+    expect(getAllByText('Active').length).toBeGreaterThan(0);
+    expect(getByText('Gold Agent')).toBeTruthy();
 
     // PIN status card (V1-AGENT-MOBILE-10)
     expect(getByTestId('account-pin-card')).toBeTruthy();
-    expect(getByTestId('account-pin-status').props.children).toBe('ACTIVE');
+    expect(getByTestId('account-pin-status').props.children).toBe('Active');
     expect(getByTestId('nav-transaction-pin')).toBeTruthy();
 
     fireEvent.press(getByTestId('nav-transaction-pin'));
@@ -276,7 +276,7 @@ describe('AccountScreen (real Agent information)', () => {
     const { getByTestId, getByText, queryByText } = wrap(<AccountScreen />);
     await waitFor(() => expect(getByTestId('account-profile-retry')).toBeTruthy());
     await waitFor(() => expect(getByTestId('account-pin-status')).toBeTruthy());
-    expect(getByText('The service is temporarily unavailable. Please retry.')).toBeTruthy();
+    expect(getByText('The service is busy. Try again in a moment.')).toBeTruthy();
     expect(queryByText('Request failed with status 500')).toBeNull();
   });
 });

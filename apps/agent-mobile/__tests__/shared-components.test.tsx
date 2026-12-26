@@ -25,14 +25,14 @@ describe('maskPhoneLikeDigits', () => {
   test('masks 9+ digit runs, keeps first 3 and last 4', () => {
     expect(maskPhoneLikeDigits('08030000099')).toBe('080 *** 0099');
     expect(maskPhoneLikeDigits('call +234 803 000 0099 now')).toBe('call 234 *** 0099 now');
-    expect(maskPhoneLikeDigits('Customer · beneficiary 8098765000')).toBe(
-      'Customer · beneficiary 809 *** 5000',
+    expect(maskPhoneLikeDigits('Customer 8098765000')).toBe(
+      'Customer 809 *** 5000',
     );
   });
 
   test('leaves transfer numbers, amounts, references and dates alone', () => {
     expect(maskPhoneLikeDigits('000042')).toBe('000042');
-    expect(maskPhoneLikeDigits('₦1,500.00 NGN')).toBe('₦1,500.00 NGN');
+    expect(maskPhoneLikeDigits('₦1,500.00')).toBe('₦1,500.00');
     expect(maskPhoneLikeDigits('CASH_OUT-w2c-mxi6ze6w-46810171')).toBe(
       'CASH_OUT-w2c-mxi6ze6w-46810171',
     );
@@ -153,7 +153,7 @@ describe('TransactionRow board presentation', () => {
     );
     expect(getByText('↓', { includeHiddenElements: true })).toBeTruthy();
     expect(flatten(getByTestId('tx-status').props.style).backgroundColor).toBe(brand.wash.mint);
-    expect(getByText('Customer · beneficiary 080 *** 0099')).toBeTruthy();
+    expect(getByText('Customer 080 *** 0099')).toBeTruthy();
     expect(queryByText(/08030000099/)).toBeNull();
   });
 

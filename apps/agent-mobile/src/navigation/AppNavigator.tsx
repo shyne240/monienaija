@@ -176,8 +176,8 @@ export const AppNavigator: React.FC = () => {
        */
       screenOptions={{
         headerStyle: { backgroundColor: brand.surface.page },
-        headerTintColor: brand.ink.strong,
-        headerShadowVisible: true,
+        headerTintColor: brand.green.main,
+        headerShadowVisible: false,
         headerTitleAlign: 'center',
         headerTitleStyle: {
           fontWeight: theme.typography.weights.bold,
@@ -194,7 +194,7 @@ export const AppNavigator: React.FC = () => {
           component={RotateCredentialScreen}
           // The contract renames this surface: the Agent sets a six-digit PASSCODE, not a password.
           // The header was the one place still saying "password" after the screens were rewritten.
-          options={{ title: 'Choose your passcode', headerBackVisible: false }}
+          options={{ title: 'Secure your account', headerBackVisible: false }}
         />
       ) : !isAuthenticated ? (
         <Stack.Screen
@@ -219,17 +219,17 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="SessionExpiredRecovery"
             component={SessionExpiredRecoveryScreen}
-            options={{ title: 'Check your last operation' }}
+            options={{ title: 'Check your last transaction' }}
           />
           <Stack.Screen
             name="SendMoney"
             component={QuotedSendMoneyScreen}
-            options={{ title: 'Send Money' }}
+            options={{ title: 'Send money' }}
           />
           <Stack.Screen
             name="Account"
             component={AccountScreen}
-            options={{ title: 'Agent Account', ...TAB_ROOT_OPTIONS }}
+            options={{ title: 'Agent account', ...TAB_ROOT_OPTIONS }}
           />
           {/*
             A081–A083: approved Account sub-screens. Registered as ordinary pushed screens inside
@@ -254,7 +254,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="FundingAccount"
             component={FundingAccountScreen}
-            options={{ title: 'Funding account' }}
+            options={{ title: 'Add float' }}
           />
           <Stack.Screen
             name="Support"
@@ -264,12 +264,12 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="CreateSupportTicket"
             component={CreateSupportTicketScreen}
-            options={{ title: 'New Support Request' }}
+            options={{ title: 'New support request' }}
           />
           <Stack.Screen
             name="SupportTicketDetail"
             component={SupportTicketDetailScreen}
-            options={{ title: 'Support Request' }}
+            options={{ title: 'Support request' }}
           />
           <Stack.Screen
             name="TransactionPinManage"
@@ -287,7 +287,7 @@ export const AppNavigator: React.FC = () => {
             name="Transactions"
             component={TransactionsScreen}
             options={{
-              title: 'Transaction History',
+              title: 'Transaction history',
               headerTitle: () => <BrandWordmark width={130} />,
             }}
           />
@@ -296,7 +296,7 @@ export const AppNavigator: React.FC = () => {
             name="History"
             component={TransactionsScreen}
             options={{
-              title: 'Transaction History',
+              title: 'Transaction history',
               headerTitle: () => <BrandWordmark width={130} />,
               ...TAB_ROOT_OPTIONS,
             }}
@@ -304,7 +304,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="TransactionReceipt"
             component={TransactionReceiptScreen}
-            options={{ title: 'Transaction Receipt' }}
+            options={{ title: 'Receipt' }}
           />
           <Stack.Screen
             name="CashToWallet"
@@ -324,25 +324,25 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="CashToWalletSuccess"
             component={CashToWalletSuccessScreen}
-            options={{ title: 'Cash→Wallet Complete', headerBackVisible: false }}
+            options={{ title: 'Cash-in complete', headerBackVisible: false }}
           />
           <Stack.Screen
             name="CashToCash"
             component={CashToCashRecipientScreen}
             options={{
-              title: 'Send cash · Cash to cash',
+              title: 'Send cash',
               headerTitle: () => <BrandWordmark width={130} />,
             }}
           />
           <Stack.Screen
             name="CashToCashAmount"
             component={CashToCashAmountScreen}
-            options={{ title: 'Send cash · Cash to cash' }}
+            options={{ title: 'Send cash' }}
           />
           <Stack.Screen
             name="CashToCashConfirm"
             component={CashToCashConfirmScreen}
-            options={{ title: 'Send cash · Cash to cash' }}
+            options={{ title: 'Send cash' }}
           />
           <Stack.Screen
             name="CashToCashSuccess"
@@ -352,12 +352,12 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="CashToCashClaim"
             component={CashToCashClaimRecipientScreen}
-            options={{ title: 'Cash→Cash Claim' }}
+            options={{ title: 'Claim cash' }}
           />
           <Stack.Screen
             name="CashToCashClaimConfirm"
             component={CashToCashClaimConfirmScreen}
-            options={{ title: 'Confirm Claim' }}
+            options={{ title: 'Claim cash' }}
           />
           <Stack.Screen
             name="CashToCashClaimSuccess"
@@ -382,12 +382,12 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="WalletToCashSuccess"
             component={WalletToCashSuccessScreen}
-            options={{ title: 'Cash-out Complete', headerBackVisible: false }}
+            options={{ title: 'Cash-out complete', headerBackVisible: false }}
           />
           <Stack.Screen
             name="BankWithdrawal"
             component={AgentBankWithdrawalScreen}
-            options={{ title: 'Withdraw to bank' }}
+            options={{ title: 'Transfer to bank' }}
           />
         </>
       )}

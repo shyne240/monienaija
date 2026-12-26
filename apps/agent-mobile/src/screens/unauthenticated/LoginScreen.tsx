@@ -3,16 +3,15 @@ import { toPressHandler } from '../../utils/press-handler';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { theme } from '../../theme';
 import { BrandWordmark } from '../../components/BrandWordmark';
+import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { useAuthStore } from '../../store/auth-store';
 import {
@@ -22,11 +21,9 @@ import {
   isDigitsOnly,
 } from '../../config/credential-format';
 
-/**
- * The backend's credential is a UUID (`@IsUUID()` on AgentLoginDto). The pattern is kept, but the
- * name no longer leaks the term into copy, and the copy never says "UUID".
- */
-const AGENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** An agent number (953339 or AGT953339), a For example 08012345678, or the older long ID. */
+const AGENT_LOGIN_PATTERN =
+  /^(?:(?:AGT)?\d{6,9}|(?:\+?234|0)[789]\d{9}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 
 const { brand } = theme;
 
@@ -41,31 +38,8 @@ const { brand } = theme;
  * action in brand green, and the temporary-password notice as supporting copy rather than a
  * full-width card, so the form leads.
  *
- * ---------------------------------------------------------------------------------------------
- * PENDING — PHONE-NUMBER SIGN IN (Arena 3 correction). The approved board labels the first field
- * "Phone number". This screen cannot honestly do that yet, and the trace of the existing contract
- * is unambiguous:
- *
- *   client   POST api/v1/agents/sessions  { agentId, password }
- *   DTO      src/agent-authentication/dto/agent-login.dto.ts  @IsUUID() agentId
- *   service  AgentAuthenticationExecutionService.authenticate({ agentId, ... })
- *   entity   src/agent/agent.entity.ts  — agents table has NO phone column at all
- *
- * So an Agent ID is the only credential shape the backend accepts, and there is no column on the
- * agent to look a phone number up against. The only number the platform holds for an agent is the
- * `agent_receiving_numbers.receiving_number` — a 10-digit merchant collection number assigned by
- * the platform, not the agent's own phone, so it is not a substitute.
- *
- * Phone sign-in therefore needs backend work before this screen can change (see PR #105 body for
- * the full list). Until that exists, this keeps the WORKING flow and the UUID validation, and does
- * not relabel a field the API would reject — a phone number typed into a UUID field can only fail
- * with "invalid credentials", which is exactly the confusing dead end the design is trying to
- * remove.
- *
- * What we CAN and do fix here, per the correction: every user-facing mention of "UUID", the raw
- * `agentId` field name and other internal terminology is gone. The label is "Agent ID", the
- * placeholder is a plain example, and the validation errors speak in plain language.
- * ---------------------------------------------------------------------------------------------
+ * The first field takes the agent number or the agent's confirmed phone number; the server finds
+ * the agent. The API field keeps its old name, `agentId`.
  */
 export const LoginScreen: React.FC = () => {
   const [agentId, setAgentId] = useState('');
@@ -77,14 +51,12 @@ export const LoginScreen: React.FC = () => {
 
   const handleLogin = async () => {
     if (!agentId.trim()) {
-      setValidationError('Enter your Agent ID to continue');
+      setValidationError('Enter your agent number or phone number');
       return;
     }
-    // Format check stays: it turns a doomed round-trip into an immediate, specific message.
-    // The wording deliberately avoids "UUID" — that is our internal identifier format, not
-    // something the agent should have to know about.
-    if (!AGENT_ID_PATTERN.test(agentId.trim())) {
-      setValidationError('That Agent ID does not look right. It is the long ID from your welcome message.');
+    const typed = agentId.trim();
+    if (!AGENT_LOGIN_PATTERN.test(typed) && !AGENT_LOGIN_PATTERN.test(typed.replace(/[\s-]/g, ''))) {
+      setValidationError('That number does not look right. Check it and try again.');
       return;
     }
     if (!credential) {
@@ -116,7 +88,8 @@ export const LoginScreen: React.FC = () => {
    * six-digit passcode gets a numeric pad; someone whose credential contains letters gets the full
    * keyboard automatically, because forcing `numeric` would make a legacy credential untypable.
    */
-  const useNumericKeypad = credential === '' || isDigitsOnly(credential);
+  const [lettersWanted, setLettersWanted] = useState(false);
+  const useNumericKeypad = !lettersWanted && (credential === '' || isDigitsOnly(credential));
 
   /**
    * The six-digit shape is a NEW-credential rule, never an ENTRY limit.
@@ -140,21 +113,21 @@ export const LoginScreen: React.FC = () => {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.brandBlock}>
-          <BrandWordmark width={230} testID="login-wordmark" />
+          <BrandWordmark width={210} testID="login-wordmark" />
           <Text style={styles.title} testID="login-title" accessibilityRole="header">
             Agent sign in
           </Text>
+          <Text style={styles.subtitle}>Welcome back to your Agent workspace.</Text>
         </View>
 
         {(!!validationError || !!error) && (
           <View style={styles.errorBanner} testID="login-error" accessibilityRole="alert" accessibilityLiveRegion="assertive">
             <Text style={styles.errorText}>{validationError || error}</Text>
             {/* A session expiry alone does not establish whether any earlier operation completed. */}
-            {/session has expired|log in again/i.test(validationError || error || '') && (
+            {/you were signed out/i.test(validationError || error || '') && (
               <Text style={styles.errorText} testID="login-expiry-recovery">
-                If you were in the middle of a money operation, sign in again and check its status
-                before retrying — do not start a replacement. Session expiry does not establish the
-                outcome. Signing in will not resend anything.
+                If you were in the middle of a payment, sign in and check History before you try again.
+                Signing in does not send anything again.
               </Text>
             )}
           </View>
@@ -164,12 +137,13 @@ export const LoginScreen: React.FC = () => {
           <Input
             autoCapitalize="none"
             autoCorrect={false}
-            label="Agent ID"
-            accessibilityLabel="Agent ID"
+            icon="user"
+            label="Agent number or phone"
+            accessibilityLabel="Agent number or phone"
             autoComplete="username"
             textContentType="username"
             returnKeyType="next"
-            placeholder="Your Agent ID"
+            placeholder="For example 953339"
             value={agentId}
             testID="agent-id-input"
             onChangeText={(text) => {
@@ -180,7 +154,13 @@ export const LoginScreen: React.FC = () => {
           />
 
           <Input
-            secureTextEntry={!showCredential}
+            icon="lock"
+            secret={{
+              shown: showCredential,
+              onToggle: () => setShowCredential((v) => !v),
+              name: 'passcode',
+              testID: 'login-toggle-passcode-visibility',
+            }}
             autoCapitalize="none"
             autoCorrect={false}
             label={`Passcode (${AGENT_PASSCODE_LENGTH} digits)`}
@@ -200,57 +180,29 @@ export const LoginScreen: React.FC = () => {
               if (error) clearError();
             }}
           />
+          <Text style={styles.noticeText} testID="login-security-note">
+            First sign-in? Use the temporary password you were given. You will then choose your own
+            6-digit passcode.
+          </Text>
+          {/* A number pad cannot type a temporary password that has letters in it. */}
+          <Button
+            label={lettersWanted ? 'Show the number keyboard' : 'My password has letters'}
+            variant="text"
+            size="small"
+            style={styles.keyboardSwitch}
+            testID="login-letters-keyboard"
+            onPress={() => setLettersWanted((v) => !v)}
+          />
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={showCredential ? 'Hide passcode' : 'Show passcode'}
-          accessibilityState={{ selected: showCredential }}
-          testID="login-toggle-passcode-visibility"
-          onPress={() => setShowCredential((v) => !v)}
-          style={({ pressed }) => [styles.visibilityToggle, pressed && styles.pressedOpacity]}
-        >
-          <MaterialCommunityIcons
-            name={showCredential ? 'eye-outline' : 'eye-off-outline'}
-            size={18}
-            color={brand.green.main}
-          />
-          <Text style={styles.visibilityToggleText}>{showCredential ? 'Hide' : 'Show'} passcode</Text>
-        </Pressable>
-
-        {/*
-          Primary action: brand-green pill, matching the board's single-button hierarchy.
-          A Pressable (not a Text with onPress) so the label keeps its own colour — react-native-web
-          applies a default link colour to pressable text, which turned the label blue on web.
-        */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: isLoading, busy: isLoading }}
+        <View style={styles.spacer} />
+        <Button
+          label={isLoading ? 'Signing in…' : 'Sign in'}
           disabled={isLoading}
           testID="login-button"
+          size="large"
           onPress={toPressHandler(handleLogin)}
-          style={({ pressed }) => [
-            styles.primaryButton,
-            isLoading && styles.primaryButtonDisabled,
-            pressed && styles.primaryButtonPressed,
-          ]}
-        >
-          <Text style={styles.primaryButtonLabel}>{isLoading ? 'Signing in…' : 'Sign in'}</Text>
-        </Pressable>
-
-        <View style={styles.notice} testID="login-security-note">
-          <MaterialCommunityIcons
-            name="shield-check-outline"
-            size={16}
-            color={brand.ink.muted}
-            style={styles.noticeIcon}
-          />
-          <Text style={styles.noticeText}>
-            First time here? Sign in with the six-digit passcode you were issued, then choose your
-            own. Still on an older password or temporary credential? Enter it as-is — you will be
-            asked to set a passcode after signing in.
-          </Text>
-        </View>
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -263,21 +215,25 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: theme.spacing.xxl,
-    paddingTop: theme.spacing.huge,
+    paddingHorizontal: theme.spacing.xl,
+    paddingTop: 88,
     paddingBottom: theme.spacing.xxl,
-    justifyContent: 'center',
   },
   brandBlock: {
-    alignItems: 'center',
-    marginBottom: theme.spacing.xxxl,
+    alignItems: 'flex-start',
+    marginBottom: theme.spacing.xl,
   },
   title: {
-    marginTop: theme.spacing.xl,
+    marginTop: theme.spacing.xxxl,
     fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
     letterSpacing: -0.4,
+  },
+  subtitle: {
+    marginTop: theme.spacing.xs,
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,
@@ -293,54 +249,9 @@ const styles = StyleSheet.create({
   form: {
     width: '100%',
   },
-  primaryButton: {
-    marginTop: theme.spacing.lg,
-    backgroundColor: brand.green.main,
-    borderRadius: theme.radius.pill,
-    minHeight: 52,
-    paddingVertical: theme.spacing.lg,
-    paddingHorizontal: theme.spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryButtonPressed: {
-    backgroundColor: brand.green.dark,
-  },
-  primaryButtonDisabled: {
-    backgroundColor: brand.green.dark,
-    opacity: 0.75,
-  },
-  primaryButtonLabel: {
-    color: theme.colors.neutral.white,
-    fontSize: theme.typography.sizes.md,
-    fontWeight: theme.typography.weights.bold,
-  },
-  visibilityToggle: {
-    alignSelf: 'flex-end',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    minHeight: 44,
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radius.pill,
-  },
-  visibilityToggleText: {
-    color: brand.green.main,
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.semibold,
-  },
-  pressedOpacity: { opacity: 0.7 },
-  notice: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginTop: theme.spacing.xxl,
-    gap: theme.spacing.sm,
-  },
-  noticeIcon: {
-    marginTop: 1,
-  },
+  spacer: { flex: 1, minHeight: theme.spacing.xxl },
+  keyboardSwitch: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   noticeText: {
-    flex: 1,
     fontSize: theme.typography.sizes.sm,
     lineHeight: 18,
     color: brand.ink.muted,

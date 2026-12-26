@@ -106,7 +106,7 @@ describe('A088 — recovery screen lifecycle after sign-in', () => {
     await waitFor(() => expect(getByTestId('session-recovery-summary')).toBeTruthy());
     expect(textOf(getByTestId('session-recovery-amount'))).toContain('2,000');
     expect(textOf(getByTestId('session-recovery-explanation'))).toContain(
-      'Session expiry does not establish the outcome',
+      'Your last transaction may have gone through',
     );
     // Idle copy, not a result: nothing has been checked yet.
     expect(getByTestId('session-recovery-idle-copy')).toBeTruthy();
@@ -229,7 +229,7 @@ describe('A088 — recovery screen lifecycle after sign-in', () => {
 
     await waitFor(() => expect(getByTestId('session-recovery-unsupported')).toBeTruthy());
     // The honest boundary: no invented endpoint, and no inference that it failed.
-    expect(textOf(getByTestId('session-recovery-unsupported'))).toMatch(/cannot confirm/i);
+    expect(textOf(getByTestId('session-recovery-unsupported'))).toMatch(/Look in History/i);
     expect(mockApi.recoverAgentCashOut).not.toHaveBeenCalled();
     expect(mockApi.recoverCashToCashFunding).not.toHaveBeenCalled();
   });

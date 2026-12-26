@@ -93,7 +93,7 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
     });
 
     const { getByText } = renderScreen();
-    await waitFor(() => expect(getByText('Get my funding account')).toBeTruthy());
+    await waitFor(() => expect(getByText('Get my account number')).toBeTruthy());
     // The wallet id is resolved from the financial position, not guessed.
     expect(banking.AgentBankingApi.fundingAccount).toHaveBeenCalledWith('wallet-1');
   });
@@ -135,10 +135,10 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
     });
 
     const { getByText, queryByText } = renderScreen();
-    await waitFor(() => expect(getByText('Still confirming your account')).toBeTruthy());
-    expect(getByText(/Do not request another account/)).toBeTruthy();
+    await waitFor(() => expect(getByText('Waiting for the bank')).toBeTruthy());
+    expect(getByText(/Do not ask again/)).toBeTruthy();
     // No control that would create a second real account.
-    expect(queryByText('Get my funding account')).toBeNull();
+    expect(queryByText('Get my account number')).toBeNull();
   });
 
   test('reports received float as pending credit until it is actually posted', async () => {
@@ -167,7 +167,7 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
     ]);
 
     const { getByText, queryByText } = renderScreen();
-    await waitFor(() => expect(getByText('Received — credit pending')).toBeTruthy());
+    await waitFor(() => expect(getByText('Received, on its way to your float')).toBeTruthy());
     // The distinction that prevents a support escalation: not yet credited.
     expect(queryByText('Credited to float')).toBeNull();
   });
@@ -175,7 +175,7 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
   test('explains a float wallet that does not exist instead of offering to fund nothing', async () => {
     agentApi.getAgentFinancialPosition.mockResolvedValue(position(undefined));
     const { getByText } = renderScreen();
-    await waitFor(() => expect(getByText('No agent wallet yet')).toBeTruthy());
+    await waitFor(() => expect(getByText('No wallet yet')).toBeTruthy());
     // With no wallet there is nothing to ask the server about.
     expect(banking.AgentBankingApi.fundingAccount).not.toHaveBeenCalled();
   });
@@ -184,8 +184,8 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
     agentApi.getAgentFinancialPosition.mockResolvedValue(position('wallet-1'));
     banking.AgentBankingApi.fundingAccount.mockRejectedValue(new Error('network'));
     const { getByText } = renderScreen();
-    await waitFor(() => expect(getByText('Funding details unavailable')).toBeTruthy());
-    expect(getByText(/float balance and existing\s+transactions are unaffected/)).toBeTruthy();
+    await waitFor(() => expect(getByText('Could not load')).toBeTruthy());
+    expect(getByText(/Your float is safe/)).toBeTruthy();
   });
 
   test('warns against a duplicate when a request comes back unconfirmed', async () => {
@@ -216,10 +216,10 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
     });
 
     const { getByText } = renderScreen();
-    await waitFor(() => expect(getByText('Get my funding account')).toBeTruthy());
-    fireEvent.press(getByText('Get my funding account'));
+    await waitFor(() => expect(getByText('Get my account number')).toBeTruthy());
+    fireEvent.press(getByText('Get my account number'));
     await waitFor(() =>
-      expect(getByText(/Do not request another — it may create a duplicate account/)).toBeTruthy(),
+      expect(getByText(/Do not ask for another account/)).toBeTruthy(),
     );
   });
   test('capability-denied: no account shown or requested (N1)', async () => {
@@ -227,7 +227,7 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
     agentApi.getAgentFinancialPosition.mockResolvedValue(position('wallet-1'));
     const { getByTestId, queryByText } = renderScreen();
     await waitFor(() => expect(getByTestId('funding-not-available')).toBeTruthy());
-    expect(queryByText('Get my funding account')).toBeNull();
+    expect(queryByText('Get my account number')).toBeNull();
     expect(banking.AgentBankingApi.requestFundingAccount).not.toHaveBeenCalled();
   });
 
@@ -235,7 +235,7 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
     agentApi.getAgentFinancialPosition.mockRejectedValue(new Error('network'));
     const { getByTestId, queryByText } = renderScreen();
     await waitFor(() => expect(getByTestId('funding-position-error')).toBeTruthy());
-    expect(queryByText('No agent wallet yet')).toBeNull();
+    expect(queryByText('No wallet yet')).toBeNull();
   });
 
   test('deposits read failure is not reported as no transfers', async () => {
@@ -248,6 +248,6 @@ describe('FundingAccountScreen — float arrives only into a real, bound account
     banking.AgentBankingApi.deposits.mockRejectedValue(new Error('network'));
     const { getByTestId, queryByText } = renderScreen();
     await waitFor(() => expect(getByTestId('funding-deposits-error')).toBeTruthy());
-    expect(queryByText('No transfers have arrived yet.')).toBeNull();
+    expect(queryByText('No money has come in yet.')).toBeNull();
   });
 });

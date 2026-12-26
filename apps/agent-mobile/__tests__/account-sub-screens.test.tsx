@@ -225,17 +225,17 @@ describe('A082 Services & limits', () => {
   test('capability summary is fail-closed (requires upgraded class never shown as enabled)', async () => {
     const { getAllByText, getByText, getByTestId } = wrap(<ServicesLimitsScreen />);
     await waitFor(() => expect(getByTestId('services-capabilities-list')).toBeTruthy());
-    expect(getAllByText('Enabled')).toHaveLength(2);
-    expect(getAllByText('Unavailable')).toHaveLength(1);
+    expect(getAllByText('On')).toHaveLength(2);
+    expect(getAllByText('Off')).toHaveLength(1);
     expect(getByText('Requires upgraded class')).toBeTruthy();
   });
 
   test('renders only server-configured buckets with server-provided values', async () => {
-    const { getByTestId, getByText, queryByTestId } = wrap(<ServicesLimitsScreen />);
+    const { getByTestId, getAllByText, getByText, queryByTestId } = wrap(<ServicesLimitsScreen />);
     await waitFor(() => expect(getByTestId('limit-bucket-cash_to_wallet-outgoing')).toBeTruthy());
-    expect(getByText('Cash→Wallet — float spend')).toBeTruthy();
+    expect(getAllByText('Cash-in').length).toBeGreaterThan(0);
     expect(getByTestId('limit-window-daily_amount')).toBeTruthy();
-    expect(getByText(/Max per transaction/)).toBeTruthy();
+    expect(getByText(/at a time/)).toBeTruthy();
     // Never substitute illustrative limits for configured values (A082 footnote).
     expect(queryByTestId('limit-bucket-external_bank_transfer-outgoing')).toBeNull();
   });
@@ -267,7 +267,7 @@ describe('A082 Services & limits', () => {
     });
     const { getByTestId, getByText } = wrap(<ServicesLimitsScreen />);
     await waitFor(() => expect(getByTestId('account-limits-none')).toBeTruthy());
-    expect(getByText(/stay blocked until your institution assigns your limits/i)).toBeTruthy();
+    expect(getByText(/Your limits are not set yet, so you cannot start a transaction/i)).toBeTruthy();
   });
 
   test('exposes an error + retry state without blocking the capabilities list', async () => {

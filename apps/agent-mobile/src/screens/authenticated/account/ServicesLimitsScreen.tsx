@@ -57,7 +57,7 @@ export const ServicesLimitsScreen: React.FC = () => {
       <Card style={styles.card} testID="services-capabilities-card">
         {capabilitiesQuery.isLoading ? (
           <Text style={styles.muted} testID="services-loading">
-            Loading services…
+            Loading…
           </Text>
         ) : capabilitiesQuery.isError ? (
           <View>
@@ -82,7 +82,7 @@ export const ServicesLimitsScreen: React.FC = () => {
       <View style={styles.notice} testID="services-limits-notice">
         <Text style={styles.noticeTitle}>Your limits</Text>
         <Text style={styles.noticeBody}>
-          Limits are set by your institution. View the latest values before a transaction.
+          These are the most you can do.
         </Text>
       </View>
 
@@ -90,7 +90,7 @@ export const ServicesLimitsScreen: React.FC = () => {
         <Text style={styles.sectionTitle}>Transaction limits</Text>
         {limitsQuery.isLoading ? (
           <Text style={styles.muted} testID="services-limits-loading">
-            Loading limits…
+            Loading…
           </Text>
         ) : limitsQuery.isError ? (
           <View>
@@ -108,8 +108,7 @@ export const ServicesLimitsScreen: React.FC = () => {
           <LimitsSummary products={limitsQuery.data.products} />
         ) : null}
         <Text style={styles.footnote}>
-          Limits are enforced by MonieNaija on every transaction. This view is informational and
-          refreshes with the server.
+          Every transaction is checked against these limits.
         </Text>
       </Card>
 

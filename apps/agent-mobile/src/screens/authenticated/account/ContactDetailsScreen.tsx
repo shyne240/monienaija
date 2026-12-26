@@ -46,10 +46,10 @@ export const ContactDetailsScreen: React.FC = () => {
       {/* Receiving number — read-only, assigned by MonieNaija, not a verified phone. */}
       <Card style={styles.card} testID="contact-receiving-card">
         <Text style={styles.sectionTitle}>Receiving number</Text>
-        <Text style={styles.muted}>Assigned by MonieNaija</Text>
+        <Text style={styles.muted}>Given by MonieNaija</Text>
         {receivingQuery.isLoading ? (
           <Text style={styles.muted} testID="contact-receiving-loading">
-            Loading receiving number…
+            Loading…
           </Text>
         ) : receivingQuery.isError ? (
           <View>
@@ -69,21 +69,18 @@ export const ContactDetailsScreen: React.FC = () => {
               {receivingQuery.data.receivingNumber}
             </Text>
             <Text style={styles.muted}>
-              Status: {receivingQuery.data.status}. Customers use this to send you money; it is not
-              a phone number you verify.
+              Customers use it to send you money.
             </Text>
           </View>
         ) : (
           <Text style={styles.muted} testID="contact-receiving-none">
-            No receiving number is assigned to this agent yet.
+            You have no number yet. Contact MonieNaija support.
           </Text>
         )}
       </Card>
 
       <Text style={styles.footnote}>
-        Changing the phone number you control is done through verification above. MonieNaija does
-        not offer a free-text profile edit here, because that would let an Agent change contact
-        details without proving ownership of the number.
+        To change your phone, confirm the new number above.
       </Text>
     </ScrollView>
   );
@@ -97,7 +94,7 @@ const styles = StyleSheet.create({
     backgroundColor: brand.surface.page,
   },
   title: {
-    fontSize: 26,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: '700',
     color: brand.ink.strong,
   },

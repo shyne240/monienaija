@@ -1,7 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { theme } from '../theme';
+import { Notice } from './Kit';
 
 const { brand } = theme;
 
@@ -38,57 +39,29 @@ export interface CashToCashAvailabilityNoticeProps {
 export const CashToCashAvailabilityNotice: React.FC<CashToCashAvailabilityNoticeProps> = ({
   refused,
 }) => (
-  <View style={styles.banner} testID="c2c-availability-notice">
-    {refused ? (
-      <>
-        <Text style={styles.title}>Cash→Cash is unavailable right now</Text>
-        <Text style={styles.body}>
-          The authorizing server refused this transfer, so it cannot be created. Do not take cash
-          from a customer.
-        </Text>
-        <Text style={styles.action}>
-          Check with your institution that Cash→Cash funding is enabled for your outlet. Use
-          Cash→Wallet or Wallet→Cash for customers until then.
-        </Text>
-      </>
-    ) : (
-      <>
-        <Text style={styles.title}>Availability is confirmed when you send</Text>
-        <Text style={styles.body}>
-          Cash→Cash needs an approved funding policy for your institution. We only know whether
-          yours has one once you authorize a transfer.
-        </Text>
-        <Text style={styles.action}>
-          Do not take cash from a customer before an authorization succeeds. If it is refused,
-          nothing is collected and no transfer is created.
-        </Text>
-      </>
-    )}
-  </View>
+  <Notice
+    tone={refused ? 'peach' : 'cream'}
+    title={refused ? 'Send cash is not available now' : 'Do not take the cash yet'}
+    testID="c2c-availability-notice"
+  >
+    <Text style={styles.body}>
+      {refused
+        ? 'This transfer was refused. Do not take cash from the customer.'
+        : 'MonieNaija checks each transfer when you confirm it.'}
+    </Text>
+    <Text style={styles.body}>
+      {refused
+        ? 'Ask MonieNaija support to switch on Send cash for your shop. You can still do cash-in and cash-out.'
+        : 'Take the customer’s cash only after this app says the transfer is done.'}
+    </Text>
+  </Notice>
 );
 
 const styles = StyleSheet.create({
-  banner: {
-    marginTop: theme.spacing.xs,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radius.md,
-    backgroundColor: brand.alert.amberWash,
-    gap: theme.spacing.xs,
-  },
-  title: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.alert.amberInk,
-  },
   body: {
-    fontSize: theme.typography.sizes.sm,
+    marginTop: 3,
+    fontSize: theme.typography.sizes.xs,
+    lineHeight: 17,
     color: brand.ink.body,
-    lineHeight: 20,
-  },
-  action: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    lineHeight: 20,
   },
 });

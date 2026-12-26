@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { RouteProp} from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../../theme';
 
 const { brand } = theme;
-import { Card } from '../../../components/Card';
+import { Hero, Notice } from '../../../components/Kit';
 import { Button } from '../../../components/Button';
 import { AgentReceipt, receiptFromCashToCashClaimResult } from '../../../components/AgentReceipt';
 import { formatNairaFromMinor } from '../../../utils/format';
@@ -28,13 +28,14 @@ import type { RootStackParamList } from '../../../navigation/types';
 export const CashToCashClaimSuccessScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'CashToCashClaimSuccess'>>();
-  const { result, customerDisplay, customerReceivingNumber, pendingLocatorClaim } = route.params;
+  const { result, customerDisplay, customerReceivingNumber, pendingLocatorClaim, justClaimed } =
+    route.params;
   const { agentId } = useAuthStore();
   const [storageError, setStorageError] = useState('');
   const acknowledge = async (destination: 'Home' | 'Transactions' | 'CashToCashClaim') => {
     try {
       if (pendingLocatorClaim) {
-        if (!agentId) throw new Error('Agent session unavailable');
+        if (!agentId) throw new Error('Sign in again');
         const pending = await loadPendingCashToCashLocatorClaim(agentId);
         if (!pending || pending.idempotencyKey !== result.idempotencyKey)
           throw new Error('Claim identity mismatch');
@@ -46,11 +47,12 @@ export const CashToCashClaimSuccessScreen: React.FC = () => {
           : { index: 0, routes: [{ name: destination }] },
       );
     } catch {
-      setStorageError('Unable to acknowledge this receipt. Keep this screen and try again.');
+      setStorageError('We could not save this. Stay on this page and try again.');
     }
   };
 
   const replayed = result.replayed === true || result.status === 'REPLAYED';
+  const earlierClaim = pendingLocatorClaim && (!justClaimed || replayed);
   const cashPayout = result.redemptionMethod === 'AGENT_CASH';
   const receipt = receiptFromCashToCashClaimResult(
     result,
@@ -61,70 +63,67 @@ export const CashToCashClaimSuccessScreen: React.FC = () => {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.hero}>
-        <Text style={styles.checkMark}>✓</Text>
-        <Text style={styles.heroTitle} accessibilityRole="header" testID="c2c-claim-success-title">
-          {cashPayout
+      <Hero
+        icon="check"
+        titleTestID="c2c-claim-success-title"
+        title={
+          cashPayout
             ? replayed
-              ? 'Cash payout settlement already recorded'
-              : 'Agent float credited'
+              ? 'This cash was already paid'
+              : 'Cash payout approved'
             : replayed
-              ? 'Wallet claim already recorded'
-              : 'Customer wallet credited'}
-        </Text>
-        <Text style={styles.heroSubtitle}>
-          {cashPayout
-            ? replayed
-              ? 'This receipt confirms only the ledger settlement; it does not record whether physical cash was handed over.'
-              : 'The unclaimed liability was debited and your Agent NGN float credited. Physical cash handover is separate from this ledger settlement.'
-            : replayed
-              ? 'This is a recovered or repeated receipt. No new Customer wallet credit was created.'
-              : 'The transfer principal was credited to the beneficiary Customer wallet. This transaction did not pay physical cash.'}
-        </Text>
-      </View>
+              ? 'This was already paid to the wallet'
+              : 'Customer wallet credited'
+        }
+        testID={cashPayout ? 'c2c-claim-agent-float-card' : 'c2c-claim-wallet-credit-card'}
+        amount={formatNairaFromMinor(amountMinor)}
+        amountTestID={
+          cashPayout ? 'c2c-claim-agent-float-amount' : 'c2c-claim-wallet-credit-amount'
+        }
+      >
+        {cashPayout
+          ? replayed
+            ? 'This was paid before. Nothing new was added to your float.'
+            : 'This amount was added to your float.'
+          : replayed
+            ? 'This was paid before. Nothing was paid twice.'
+            : 'The money is in the receiver’s wallet.'}
+      </Hero>
 
-      {pendingLocatorClaim && (
-        <Card style={styles.recoveryCard} testID="c2c-claim-recovery-notice">
-          <Text style={styles.recoveryTitle}>Recovered claim receipt</Text>
-          <Text style={styles.recoveryText}>
-            This confirms the earlier claim from its saved recovery record — it is not a new
-            claim. Do not pay out again; first confirm whether any cash handover for this claim
-            already happened.
-          </Text>
-        </Card>
+      {earlierClaim && (
+        <Notice
+          tone="cream"
+          icon="clock"
+          title="This is an earlier claim"
+          testID="c2c-claim-recovery-notice"
+        >
+          It is not a new claim. Do not pay out again. First check whether you already gave the
+          cash.
+        </Notice>
       )}
 
-      <Card
-        style={[
-          styles.walletCreditCard,
-          cashPayout ? styles.cashPayoutCard : styles.walletCard,
-        ]}
-        testID={cashPayout ? 'c2c-claim-agent-float-card' : 'c2c-claim-wallet-credit-card'}
-      >
-        <Text style={styles.walletCreditTitle}>
-          {cashPayout ? 'Amount credited to Agent float' : 'Amount credited to Customer wallet'}
-        </Text>
-        <Text
-          style={styles.walletCreditAmount}
-          testID={cashPayout ? 'c2c-claim-agent-float-amount' : 'c2c-claim-wallet-credit-amount'}
-        >
-          {`${formatNairaFromMinor(amountMinor)} NGN`}
-        </Text>
-        <Text style={styles.walletCreditNote}>
+      {cashPayout && !replayed && !earlierClaim ? (
+        <Notice icon="credit-card" title="Give the cash now">
+          Give the receiver this exact amount in cash now.
+        </Notice>
+      ) : (
+        <Notice tone="cream" icon="shield" title="Do not give any cash">
           {cashPayout
-            ? replayed || pendingLocatorClaim
-              ? 'Physical cash handover is separate from this ledger settlement and is not recorded here — confirm whether it already happened before handing over any cash.'
-              : 'Authorization is confirmed. Cash to hand over to the beneficiary is the amount above; the handover itself is separate from this ledger settlement.'
-            : 'No physical cash handout is included in this wallet redemption.'}
-        </Text>
-      </Card>
+            ? 'Check whether you already gave the cash before you give any.'
+            : 'The receiver has the money in their wallet.'}
+        </Notice>
+      )}
 
       {/* Text-share suppressed: the shared receipt share payload carries the full beneficiary
           phone; re-enable once AgentReceipt masks identifiers centrally. */}
       <AgentReceipt receipt={receipt} showShare={false} testID="c2c-claim-receipt" />
 
       {!!storageError && (
-        <Text style={styles.storageError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+        <Text
+          style={styles.storageError}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="assertive"
+        >
           {storageError}
         </Text>
       )}
@@ -137,7 +136,7 @@ export const CashToCashClaimSuccessScreen: React.FC = () => {
         testID="c2c-claim-success-history"
       />
       <Button
-        label="New Cash-to-Cash claim"
+        label="New claim"
         variant="outline"
         onPress={() => {
           void acknowledge('CashToCashClaim');
@@ -163,71 +162,10 @@ const styles = StyleSheet.create({
     backgroundColor: brand.surface.page,
     gap: theme.spacing.sm,
   },
-  hero: { alignItems: 'center', marginBottom: theme.spacing.sm },
-  checkMark: {
-    fontSize: 48,
-    color: brand.green.main,
-    marginBottom: theme.spacing.xs,
-  },
-  heroTitle: {
-    fontSize: theme.typography.sizes.xl,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.strong,
-    textAlign: 'center',
-  },
-  heroSubtitle: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    textAlign: 'center',
-    marginTop: theme.spacing.xs,
-    lineHeight: 20,
-  },
-  recoveryCard: {
-    backgroundColor: brand.wash.cream,
-    borderColor: brand.wash.cream,
-    gap: theme.spacing.xs,
-  },
-  recoveryTitle: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.alert.amberInk,
-  },
-  recoveryText: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.body,
-    lineHeight: 20,
-  },
   storageError: {
     fontSize: theme.typography.sizes.sm,
     color: theme.colors.feedback.error,
     fontWeight: theme.typography.weights.medium,
   },
-  walletCreditCard: {
-    borderWidth: 1.5,
-    alignItems: 'center',
-    paddingVertical: theme.spacing.lg,
-  },
   // Mint = wallet credit confirmed; cream = cash still to hand over after authorization.
-  walletCard: { backgroundColor: brand.wash.mint, borderColor: brand.green.hairline },
-  cashPayoutCard: { backgroundColor: brand.wash.cream, borderColor: brand.wash.cream },
-  walletCreditTitle: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.ink.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    textAlign: 'center',
-  },
-  walletCreditAmount: {
-    fontSize: 28,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.strong,
-    marginVertical: theme.spacing.xs,
-    fontVariant: ['tabular-nums'],
-  },
-  walletCreditNote: {
-    fontSize: theme.typography.sizes.xs,
-    color: brand.ink.muted,
-    textAlign: 'center',
-  },
 });

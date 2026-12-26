@@ -113,7 +113,7 @@ export class NetworkError extends Error {
    *
    * This is deliberately the default for anything that was already handed to `fetch`. Our earlier
    * version only marked our own timeout as unknown and treated every other transport failure as a
-   * refusal — "No network connection. Check your connection and retry." That is wrong and it is
+   * refusal — "No internet. Check your connection and try again." That is wrong and it is
    * dangerous: a connection dropped AFTER the server committed produces exactly the same fetch
    * rejection as one that never connected. We cannot tell them apart from the client, so for money we
    * must assume the worse case and reconcile instead of inviting a second submission.
@@ -263,7 +263,7 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
     if (!response.ok) {
       const status = response.status;
       const envelope = asErrorEnvelope(data);
-      const message = envelope.message ?? `Request failed with status ${status}`;
+      const message = envelope.message ?? `Something went wrong (${status}). Try again.`;
       const code = envelope.code ?? 'UNKNOWN_ERROR';
       const validationErrors = envelope.validationErrors;
 
@@ -290,7 +290,7 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
     if (error instanceof Error && error.name === 'AbortError') {
       if (timeoutController.signal.aborted) {
         throw new NetworkError(
-          'The server took too long to respond. Check your connection and try again.',
+          'This is taking too long. Check your internet and try again.',
           // We gave up listening. Whether the request was carried out is unknown.
           'timeout',
         );

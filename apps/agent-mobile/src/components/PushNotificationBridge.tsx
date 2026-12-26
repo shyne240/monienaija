@@ -67,8 +67,8 @@ export async function ensureAgentNotificationChannel(
   if (!Notifications) return false;
   try {
     await Notifications.setNotificationChannelAsync(AGENT_CHANNEL_ID, {
-      name: 'Agent alerts',
-      description: 'Transaction, support and account alerts for this Agent.',
+      name: 'MonieNaija agent',
+      description: 'Payments, support replies and account messages.',
       importance: 4, // HIGH: alerts are actionable, but never used to confirm a transaction.
       lockscreenVisibility: 0, // VISIBILITY_PRIVATE: body text is amount-masked server-side.
       sound: 'default',
@@ -254,7 +254,8 @@ export function PushNotificationBridge() {
 
           // A terminal outcome other than success can never yield a usable destination, so a
           // refresh listener would only produce guaranteed-failing requests.
-          const registered = result.outcome === 'REGISTERED' || result.outcome === 'ALREADY_REGISTERED';
+          const registered =
+            result.outcome === 'REGISTERED' || result.outcome === 'ALREADY_REGISTERED';
           if (!registered) {
             stopRefresh();
             return;

@@ -114,30 +114,30 @@ describe('Sprint 2 — Agent Mobile operational hardening', () => {
   test('error mappers distinguish Bearer session expiry, PIN_NOT_FOUND, and PIN_INVALID cleanly', () => {
     expect(
       mockApi.describeCashToCashError(makeApiError('Agent authentication required', 401)),
-    ).toBe('Your session has expired. Please log in again.');
+    ).toBe('You were signed out. Sign in again.');
     expect(
       mockApi.describeCashToCashError(makeApiError('Transaction PIN invalid: PIN_NOT_FOUND', 401)),
-    ).toContain('No transaction PIN is set for your account');
+    ).toContain('You have no PIN yet');
 
     expect(mockApi.describeCashOutError(makeApiError('Authentication required', 401))).toBe(
-      'Your session has expired. Please log in again.',
+      'You were signed out. Sign in again.',
     );
     expect(
       mockApi.describeCashOutError(makeApiError('Agent PIN invalid: PIN_NOT_FOUND', 401)),
-    ).toContain('No transaction PIN is set for your account');
+    ).toContain('You have no PIN yet');
 
     expect(
       mockApi.describeCashToCashClaimError(makeApiError('Agent principal is required', 401)),
-    ).toBe('Your session has expired. Please log in again.');
+    ).toBe('You were signed out. Sign in again.');
     expect(
       mockApi.describeCashToCashClaimError(makeApiError('Agent PIN invalid: PIN_NOT_FOUND', 401)),
-    ).toContain('No transaction PIN is set for your account');
+    ).toContain('You have no PIN yet');
 
     expect(
       mockApi.describeTransactionPinError(makeApiError('Agent authentication required', 401)),
-    ).toBe('Your session has expired. Please log in again.');
+    ).toBe('You were signed out. Sign in again.');
     expect(mockApi.describeTransactionPinError(makeApiError('Unauthorized', 401))).toBe(
-      'Incorrect transaction PIN. Check the PIN and try again.',
+      'Wrong PIN. Try again.',
     );
   });
 
@@ -251,9 +251,9 @@ describe('Sprint 2 — Agent Mobile operational hardening', () => {
     const sendReceipt = receiptFromCashToCashResult(c2cResult);
     expect(sendReceipt.lines).toEqual(
       expect.arrayContaining([
-        { label: 'Fee', value: '₦100.00 NGN' },
-        { label: 'VAT', value: '₦7.50 NGN' },
-        { label: 'Total debited', value: '₦5,107.50 NGN' },
+        { label: 'Fee', value: '₦100.00' },
+        { label: 'VAT', value: '₦7.50' },
+        { label: 'Total collected', value: '₦5,107.50' },
       ]),
     );
 
@@ -278,11 +278,11 @@ describe('Sprint 2 — Agent Mobile operational hardening', () => {
     expect(histReceipt.stateTone).toBe('warning');
     expect(histReceipt.lines).toEqual(
       expect.arrayContaining([
-        { label: 'Counterparty', value: 'MonieNaija Agent' },
-        { label: 'Status detail', value: 'Transfer expired unredeemed after window elapsed' },
+        { label: 'With', value: 'MonieNaija agent' },
+        { label: 'What happened', value: 'Transfer expired unredeemed after window elapsed' },
       ]),
     );
-    expect(histReceipt.footerNote).toContain('expired before beneficiary redemption');
+    expect(histReceipt.footerNote).toContain('Nobody collected this money in time');
   });
 
   test('TransactionsScreen surfaces overflow Load more errors and TransactionReceiptScreen walks past page 1 on cache miss', async () => {
@@ -354,10 +354,10 @@ describe('Sprint 2 — Agent Mobile operational hardening', () => {
 
     await waitFor(() => {
       expect(txView.getByTestId('history-overflow-error').props.children).toContain(
-        'temporarily unavailable',
+        'The service is busy',
       );
     });
-    expect(txView.getAllByText(/Cash→Wallet/).length).toBeGreaterThan(0);
+    expect(txView.getAllByText(/Cash-in/).length).toBeGreaterThan(0);
     txView.unmount();
     listClient.clear();
 

@@ -10,10 +10,13 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { theme } from '../../theme';
 import { AgentTabBar } from '../../components/AgentTabBar';
+import { BrandWordmark } from '../../components/BrandWordmark';
+import { IconTile, plainNumber, statusWord } from '../../components/Kit';
+import type { LineIcon, Tone } from '../../components/Kit';
 import { Button } from '../../components/Button';
 import { CapabilitiesList } from '../../components/CapabilitiesList';
 import {
@@ -87,7 +90,7 @@ export const HomeScreen: React.FC = () => {
   });
   /**
    * Recent activity — the board puts this immediately under the action grid, and replaces the old
-   * full-width "Transaction History" button with a "See all" link heading this section.
+   * full-width "Transaction history" button with a "See all" link heading this section.
    *
    * Deliberately a small page of the SAME `/agents/me/transactions` feed the history screen uses, so
    * there is one source of truth for what a transaction is. It is capped at 3 because the dashboard
@@ -151,14 +154,8 @@ export const HomeScreen: React.FC = () => {
       }
       testID="home-screen"
     >
-      {/*
-        Top bar: Help only. The wordmark was removed per the Arena 3 correction — the board's Home
-        leads with "Agent workspace" as the title, and repeating the logo on an already-signed-in
-        screen spends the most valuable strip of the dashboard on something the agent has already
-        confirmed by getting here. Help stays pinned top-right so it is reachable in every state,
-        including a failed balance.
-      */}
       <View style={styles.brandBar}>
+        <BrandWordmark width={160} testID="home-wordmark" />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Help and support"
@@ -166,9 +163,9 @@ export const HomeScreen: React.FC = () => {
           testID="nav-support-home"
           style={({ pressed }) => [styles.helpPill, pressed && styles.pressed]}
         >
-          <MaterialCommunityIcons
-            name="help-circle-outline"
-            size={16}
+          <Feather
+            name="headphones"
+            size={18}
             color={brand.green.main}
           />
           <Text style={styles.helpPillText}>Help</Text>
@@ -183,7 +180,7 @@ export const HomeScreen: React.FC = () => {
       <View style={styles.identityRow} testID="agent-identity-card">
         {profileQuery.isLoading ? (
           <Text style={styles.muted} testID="identity-loading">
-            Loading Agent profile...
+            Loading…
           </Text>
         ) : profileQuery.isError ? (
           <View style={styles.flexOne}>
@@ -196,20 +193,15 @@ export const HomeScreen: React.FC = () => {
           <>
             <View style={styles.flexOne}>
               <Text style={styles.agentReference} testID="agent-reference">
-                {profile?.reference}
+                {profile?.name || `Agent ${plainNumber(profile?.reference)}`}
               </Text>
-              {/*
-                Board shows the class name only ("Silver Agent"). Printing "Class <code>" as well
-                repeated the same fact twice and looked like a rendering bug. The code is still
-                asserted by an existing test via this testID, so it stays in the accessibility label
-                while the visible line stays clean.
-              */}
               {profile?.agentClass && (
                 <Text
                   style={styles.agentMeta}
                   testID="agent-class"
-                  accessibilityLabel={`${profile.agentClass.name} · Class ${profile.agentClass.code}`}
+                  accessibilityLabel={`${profile.agentClass.name}, agent number ${plainNumber(profile.reference)}`}
                 >
+                  {profile.name ? `Agent ${plainNumber(profile.reference)} · ` : ''}
                   {profile.agentClass.name}
                 </Text>
               )}
@@ -227,7 +219,7 @@ export const HomeScreen: React.FC = () => {
                 ]}
                 testID="agent-status"
               >
-                {profile?.status ?? '—'}
+                {statusWord(profile?.status)}
               </Text>
             </View>
           </>
@@ -258,7 +250,7 @@ export const HomeScreen: React.FC = () => {
 
         {financialQuery.isLoading ? (
           <Text style={styles.muted} testID="financial-loading">
-            Loading balance...
+            Loading…
           </Text>
         ) : financialQuery.isError ? (
           <View>
@@ -271,7 +263,7 @@ export const HomeScreen: React.FC = () => {
           <View testID="financial-no-wallet">
             <Text style={styles.floatAmount}>No wallet yet</Text>
             <Text style={styles.muted}>
-              Your electronic float wallet has not been provisioned.
+              Your wallet is not ready yet.
             </Text>
           </View>
         ) : financial ? (
@@ -286,9 +278,11 @@ export const HomeScreen: React.FC = () => {
               {balanceDisplay}
             </Text>
             <Text style={styles.floatMeta} testID="financial-meta">
-              {financial.currency}
-              {financial.status ? ` — wallet ${financial.status}` : ''}
-              {'  ·  '}
+              Agent wallet
+              {financial.status && financial.status !== 'ACTIVE'
+                ? ` is ${statusWord(financial.status).toLowerCase()}`
+                : ''}
+              {' · '}
               Updated {formatUpdatedAt(financialQuery.dataUpdatedAt)}
             </Text>
           </>
@@ -323,8 +317,8 @@ export const HomeScreen: React.FC = () => {
           <JourneyTile
             testID="nav-cash-to-wallet"
             label="Cash-in"
-            caption="Receive cash from customer"
-            icon="arrow-down-circle-outline"
+            caption="Put cash in a wallet"
+            icon="download"
             background={brand.wash.mint}
             onPress={() => navigation.navigate('CashToWallet')}
           />
@@ -333,8 +327,8 @@ export const HomeScreen: React.FC = () => {
           <JourneyTile
             testID="nav-wallet-to-cash"
             label="Cash-out"
-            caption="Give cash to customer"
-            icon="arrow-up-circle-outline"
+            caption="Pay cash to a customer"
+            icon="upload"
             background={brand.wash.peach}
             onPress={() => navigation.navigate('WalletToCash')}
           />
@@ -344,7 +338,7 @@ export const HomeScreen: React.FC = () => {
             testID="nav-cash-to-cash"
             label="Send cash"
             caption="Send for cash pickup"
-            icon="send-outline"
+            icon="send"
             background={brand.wash.cream}
             onPress={() => navigation.navigate('CashToCash')}
           />
@@ -353,28 +347,20 @@ export const HomeScreen: React.FC = () => {
           <JourneyTile
             testID="nav-cash-to-cash-claim"
             label="Claim cash"
-            caption="Pay a beneficiary"
-            icon="qrcode-scan"
+            caption="Pay out a transfer"
+            icon="credit-card"
             background={brand.wash.mint}
             onPress={() => navigation.navigate('CashToCashClaim')}
           />
         )}
       </View>
 
-      {/* The claim tile's copy must keep stating both supported settlement methods (existing test). */}
-      {allows('CASH_TO_CASH') && (
-        <Text style={styles.helper} testID="c2c-redemption-method-note">
-          Claims can credit the beneficiary&apos;s Customer wallet or the claiming Agent&apos;s NGN
-          float for cash payout. Physical cash handover is separate from ledger settlement.
-        </Text>
-      )}
-
       {/* ------------------------------------------------------------------------ recent activity */}
       {/*
         Placed immediately after the action grid, exactly as the board has it. The agent's most
         common question after acting is "did that go through?", and that should not require a
         navigation. The compact "See all" link is the ONLY entry to the full history now — the old
-        full-width "Transaction History" button is gone, per the correction.
+        full-width "Transaction history" button is gone, per the correction.
       */}
       <View style={styles.activitySection} testID="home-activity">
         <View style={styles.activityHeader}>
@@ -392,12 +378,12 @@ export const HomeScreen: React.FC = () => {
 
         {activityQuery.isLoading ? (
           <Text style={styles.muted} testID="activity-loading">
-            Loading recent activity...
+            Loading…
           </Text>
         ) : activityQuery.isError ? (
           <View>
             <Text style={styles.muted} testID="activity-unavailable">
-              Recent activity is unavailable right now.
+              We could not load your recent activity.
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -419,18 +405,7 @@ export const HomeScreen: React.FC = () => {
               const isCredit = item.direction === 'CREDIT';
               return (
                 <View key={item.id} style={styles.activityRow} testID={`activity-row-${item.id}`}>
-                  <View
-                    style={[
-                      styles.activityIcon,
-                      { backgroundColor: isCredit ? brand.wash.mint : brand.wash.peach },
-                    ]}
-                  >
-                    <MaterialCommunityIcons
-                      name={isCredit ? 'arrow-down' : 'arrow-up'}
-                      size={16}
-                      color={brand.ink.strong}
-                    />
-                  </View>
+                  <IconTile {...iconFor(item.type, isCredit)} />
                   <View style={styles.flexOne}>
                     <Text style={styles.activityLabel}>{activityTitleFor(item.type)}</Text>
                     <Text style={styles.activityMeta} numberOfLines={1}>
@@ -457,7 +432,7 @@ export const HomeScreen: React.FC = () => {
         <Text style={styles.receivingLabel}>Your receiving number</Text>
         {receivingQuery.isLoading ? (
           <Text style={styles.muted} testID="receiving-loading">
-            Loading receiving number...
+            Loading…
           </Text>
         ) : receivingQuery.isError ? (
           <View>
@@ -472,12 +447,12 @@ export const HomeScreen: React.FC = () => {
               {receiving.receivingNumber}
             </Text>
             <Text style={styles.receivingHint}>
-              Long-press to copy. Customers use this to send you money.
+              Customers use this number to send you money. Press and hold to copy it.
             </Text>
           </View>
         ) : (
           <Text style={styles.muted} testID="receiving-none">
-            No receiving number is assigned to this agent yet.
+            You have no number yet. Contact MonieNaija support.
           </Text>
         )}
       </View>
@@ -497,7 +472,7 @@ export const HomeScreen: React.FC = () => {
           />
           <View style={styles.flexOne}>
             <Text style={styles.rowActionTitle}>Send money</Text>
-            <Text style={styles.rowActionCaption}>Transfer float to another wallet</Text>
+            <Text style={styles.rowActionCaption}>To any MonieNaija wallet</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={20} color={brand.ink.muted} />
         </Pressable>
@@ -513,7 +488,7 @@ export const HomeScreen: React.FC = () => {
           <MaterialCommunityIcons name="bank-outline" size={20} color={brand.ink.body} />
           <View style={styles.flexOne}>
             <Text style={styles.rowActionTitle}>Transfer to bank</Text>
-            <Text style={styles.rowActionCaption}>Move float to your own bank account</Text>
+            <Text style={styles.rowActionCaption}>To your own bank account</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={20} color={brand.ink.muted} />
         </Pressable>
@@ -524,7 +499,7 @@ export const HomeScreen: React.FC = () => {
         <Text style={styles.cardTitle} accessibilityRole="header">Agent services</Text>
         {capabilitiesQuery.isLoading ? (
           <Text style={styles.muted} testID="capabilities-loading">
-            Loading services...
+            Loading…
           </Text>
         ) : capabilitiesQuery.isError ? (
           <View>
@@ -537,25 +512,10 @@ export const HomeScreen: React.FC = () => {
           <CapabilitiesList capabilities={capabilitiesQuery.data} testID="capabilities-list" />
         ) : null}
         <Text style={styles.helper}>
-          Enabled services unlock their transaction actions above. Disabled services remain
-          unavailable until granted to your agent class.
+          MonieNaija decides which services you can use.
         </Text>
       </View>
 
-      {/* ----------------------------------------------------------------------------- secondary nav */}
-      {/*
-        Transaction History used to be a full-width button here. It is now the compact "See all"
-        link in Recent activity, which is both what the board shows and a better use of the
-        dashboard's scarcest space.
-      */}
-      <View style={styles.footerActions}>
-        <Button
-          label="Agent Account & Outlets"
-          variant="outline"
-          onPress={() => navigation.navigate('Account')}
-          testID="nav-account"
-        />
-      </View>
     </ScrollView>
 
       {/* Persistent primary navigation. The footer button above is kept because it is an
@@ -565,12 +525,19 @@ export const HomeScreen: React.FC = () => {
   );
 };
 
+function iconFor(type: string, isCredit: boolean): { icon: LineIcon; tone: Tone } {
+  if (type === 'CASH_IN') return { icon: 'download', tone: 'mint' };
+  if (type === 'CASH_OUT') return { icon: 'upload', tone: 'peach' };
+  if (/^(CASH_TO_CASH|WALLET_TRANSFER)/.test(type)) return { icon: 'send', tone: 'cream' };
+  return { icon: isCredit ? 'arrow-down-left' : 'arrow-up-right', tone: isCredit ? 'mint' : 'peach' };
+}
+
 /** One primary journey tile in the 2×2 grid. */
 interface JourneyTileProps {
   testID: string;
   label: string;
   caption: string;
-  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  icon: LineIcon;
   background: string;
   onPress: () => void;
 }
@@ -599,7 +566,7 @@ const JourneyTile: React.FC<JourneyTileProps> = ({
     testID={testID}
     style={({ pressed }) => [styles.tile, { backgroundColor: background }, pressed && styles.pressed]}
   >
-    <MaterialCommunityIcons name={icon} size={26} color={brand.green.main} />
+    <Feather name={icon} size={22} color={brand.green.main} />
     <View style={styles.tileContent}>
       <Text style={styles.tileLabel}>{label}</Text>
       <Text style={styles.tileCaption}>{caption}</Text>
@@ -621,7 +588,7 @@ function activityTitleFor(type: string): string {
     case 'CASH_TO_CASH':
       return 'Send cash';
     case 'CASH_TO_CASH_CLAIM':
-      return 'Cash claim';
+      return 'Claim cash';
     case 'WALLET_TRANSFER':
       return 'Send money';
     case 'EXTERNAL_BANK_TRANSFER':
@@ -654,10 +621,10 @@ function activityTitleFor(type: string): string {
 function activityCounterpartyFor(item: {
   type: string;
   direction: string;
-  counterparty: { type: string; beneficiaryPhone?: string | null } | null;
+  counterparty: { type: string; name?: string; beneficiaryPhone?: string | null } | null;
 }): string {
   const phone = item.counterparty?.beneficiaryPhone ?? null;
-  const masked = phone ? maskPhone(phone) : null;
+  const masked = item.counterparty?.name ?? (phone ? maskPhone(phone) : null);
 
   switch (item.type) {
     case 'CASH_OUT':
@@ -665,9 +632,9 @@ function activityCounterpartyFor(item: {
     case 'CASH_IN':
       return masked ? `From ${masked}` : 'From customer';
     case 'CASH_TO_CASH':
-      return masked ? `To ${masked}` : 'To beneficiary';
+      return masked ? `To ${masked}` : 'To receiver';
     case 'CASH_TO_CASH_CLAIM':
-      return masked ? `From ${masked}` : 'Beneficiary claim';
+      return masked ? `From ${masked}` : 'Cash paid out';
     case 'WALLET_TRANSFER':
       return masked
         ? `To ${masked}`
@@ -679,7 +646,7 @@ function activityCounterpartyFor(item: {
     case 'AGENT_DEFUNDING':
       return 'To MonieNaija';
     case 'AGENT_FUNDING':
-      return 'From your bank account';
+      return 'Added to your float';
     default:
       return item.direction === 'CREDIT' ? 'Money in' : 'Money out';
   }
@@ -732,20 +699,16 @@ const styles = StyleSheet.create({
     color: brand.green.main,
   },
   activityList: {
-    gap: theme.spacing.xs,
+    borderWidth: 1,
+    borderColor: brand.surface.tileBorder,
+    borderRadius: theme.radius.lg,
+    paddingHorizontal: theme.spacing.lg,
   },
   activityRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
-  },
-  activityIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: theme.radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   activityLabel: {
     fontSize: theme.typography.sizes.sm,
@@ -779,17 +742,12 @@ const styles = StyleSheet.create({
   brandBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    // Help was pinned right against the wordmark. With the wordmark removed it would otherwise sit
-    // at the top-LEFT (the board has it top-right), so it is explicitly right-aligned to keep the
-    // board's layout and the agent's muscle memory.
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
   },
   helpPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderWidth: 1.5,
-    borderColor: brand.green.main,
     borderRadius: theme.radius.pill,
     minHeight: 44,
     paddingVertical: 6,
@@ -914,12 +872,10 @@ const styles = StyleSheet.create({
     flexBasis: '46%',
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    minHeight: 88,
+    gap: theme.spacing.md,
+    minHeight: 104,
   },
-  tileContent: { flex: 1, minWidth: 0 },
+  tileContent: { minWidth: 0, gap: 3 },
   tileLabel: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
@@ -986,10 +942,6 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.xs,
     color: brand.ink.muted,
     marginTop: 2,
-  },
-  footerActions: {
-    gap: theme.spacing.sm,
-    marginTop: theme.spacing.sm,
   },
   receivingNumber: {
     fontSize: theme.typography.sizes.xl,

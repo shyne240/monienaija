@@ -44,13 +44,13 @@ export const OutletsTerminalsScreen: React.FC = () => {
 
   return (
     <ScrollView contentContainerStyle={styles.container} testID="outlets-terminals-screen">
-      <Text style={styles.title} accessibilityRole="header">Your locations and devices</Text>
+      <Text style={styles.title} accessibilityRole="header">Your shops and POS machines</Text>
 
       <Card style={styles.card} testID="outlets-card">
-        <Text style={styles.sectionTitle}>Outlets</Text>
+        <Text style={styles.sectionTitle}>Shops</Text>
         {outletsQuery.isLoading ? (
           <Text style={styles.muted} testID="outlets-loading">
-            Loading outlets…
+            Loading…
           </Text>
         ) : outletsQuery.isError ? (
           <View>
@@ -66,7 +66,7 @@ export const OutletsTerminalsScreen: React.FC = () => {
           </View>
         ) : outlets.length === 0 ? (
           <Text style={styles.muted} testID="outlets-empty">
-            No assigned outlets. Assigned outlets and terminals will appear here.
+            No shops yet. Your shops will show here.
           </Text>
         ) : (
           outlets.map((outlet, idx) => (
@@ -76,10 +76,10 @@ export const OutletsTerminalsScreen: React.FC = () => {
       </Card>
 
       <Card style={styles.card} testID="terminals-card">
-        <Text style={styles.sectionTitle}>Terminals</Text>
+        <Text style={styles.sectionTitle}>POS machines</Text>
         {terminalsQuery.isLoading ? (
           <Text style={styles.muted} testID="terminals-loading">
-            Loading terminals…
+            Loading…
           </Text>
         ) : terminalsQuery.isError ? (
           <View>
@@ -95,7 +95,7 @@ export const OutletsTerminalsScreen: React.FC = () => {
           </View>
         ) : !terminalsQuery.data || terminalsQuery.data.length === 0 ? (
           <Text style={styles.muted} testID="terminals-empty">
-            No terminals registered for this agent. Devices assigned to you will appear here.
+            No POS machines yet. They will show here.
           </Text>
         ) : (
           terminalsQuery.data.map((terminal, idx) => (
@@ -122,8 +122,7 @@ export const OutletsTerminalsScreen: React.FC = () => {
       />
 
       <Text style={styles.footnote}>
-        Outlets and terminals are assigned by MonieNaija operations. This screen is read-only — to
-        change an assignment, contact your institution.
+        MonieNaija adds your shops and POS machines. Contact support to change them.
       </Text>
     </ScrollView>
   );

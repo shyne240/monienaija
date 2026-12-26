@@ -8,6 +8,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { statusWord } from '../../../components/Kit';
 import { Button } from '../../../components/Button';
 import {
   describeApiError,
@@ -18,7 +19,7 @@ import { useAuthStore } from '../../../store/auth-store';
 import type { RootStackParamList } from '../../../navigation/types';
 
 /**
- * Agent Transaction PIN Management Screen (V1-AGENT-MOBILE-10 / PIN-1..6, hardened V1-AGENT-05).
+ * Transaction PIN Management Screen (V1-AGENT-MOBILE-10 / PIN-1..6, hardened V1-AGENT-05).
  *
  * Displays the authoritative PIN status from GET /agents/me/transaction-pin.
  * Provides entry points for setting a new PIN (NOT_SET) or changing an existing PIN
@@ -56,16 +57,15 @@ export const TransactionPinManageScreen: React.FC = () => {
       contentContainerStyle={styles.container}
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
     >
-      <Text style={styles.title} accessibilityRole="header">Agent Transaction PIN</Text>
+      <Text style={styles.title} accessibilityRole="header">Transaction PIN</Text>
       <Text style={styles.helper}>
-        Your Transaction PIN is a dedicated financial authorization credential used to secure agent
-        operations such as Cash→Wallet and Cash→Cash.
+        You need this PIN for every transaction.
       </Text>
 
       {statusQuery.isLoading ? (
         <Card style={styles.card}>
           <Text style={styles.muted} testID="pin-status-loading">
-            Loading PIN status…
+            Loading…
           </Text>
         </Card>
       ) : statusQuery.isError ? (
@@ -84,7 +84,7 @@ export const TransactionPinManageScreen: React.FC = () => {
         <>
           <Card style={styles.card} testID="pin-status-card">
             <View style={styles.statusRow}>
-              <Text style={styles.label}>PIN Status</Text>
+              <Text style={styles.label}>Your PIN</Text>
               <View
                 style={[
                   styles.badge,
@@ -96,52 +96,41 @@ export const TransactionPinManageScreen: React.FC = () => {
                 ]}
               >
                 <Text style={styles.badgeText} testID="pin-status-badge">
-                  {pinStatus.status}
+                  {pinStatus.status === 'NOT_SET' ? 'Not set' : statusWord(pinStatus.status)}
                 </Text>
               </View>
             </View>
 
             {pinStatus.status === 'ACTIVE' && (
               <>
-                {pinStatus.pinVersion != null && (
-                  <View style={styles.infoRow}>
-                    <Text style={styles.label}>Version</Text>
-                    <Text style={styles.value} testID="pin-version">
-                      {pinStatus.pinVersion}
-                    </Text>
-                  </View>
-                )}
                 {pinStatus.lastChangedAt && (
                   <View style={styles.infoRow}>
-                    <Text style={styles.label}>Last updated</Text>
+                    <Text style={styles.label}>Last changed</Text>
                     <Text style={styles.value} testID="pin-last-changed">
                       {formatDate(pinStatus.lastChangedAt)}
                     </Text>
                   </View>
                 )}
                 <Text style={styles.explanation}>
-                  Your Transaction PIN is active and protecting your account. You will be prompted
-                  for this PIN when authorizing transactions.
+                  Your PIN is set. Keep it private.
                 </Text>
               </>
             )}
 
             {pinStatus.status === 'NOT_SET' && (
               <Text style={styles.explanation}>
-                No Transaction PIN is currently configured. You must set a Transaction PIN before
-                you can perform Cash→Wallet or Cash→Cash transactions.
+                You have no PIN yet. Set one before your first transaction.
               </Text>
             )}
 
             {pinStatus.status === 'LOCKED' && (
               <View style={styles.lockedContainer} testID="pin-locked-card">
-                <Text style={styles.lockedTitle}>Transaction PIN is Locked</Text>
+                <Text style={styles.lockedTitle}>Your PIN is locked</Text>
                 <Text style={styles.lockedNote}>
-                  {pinStatus.lockReason || 'Maximum failed PIN attempts reached (5 attempts).'}
+                  The wrong PIN was entered too many times.
                 </Text>
                 <Text style={styles.lockedInstruction}>
-                  For your security, a locked Transaction PIN cannot be reset from this app. Contact
-                  Support to restore transaction authorization.
+                  Your PIN is locked. Contact support to unlock it.
                 </Text>
               </View>
             )}
@@ -150,7 +139,7 @@ export const TransactionPinManageScreen: React.FC = () => {
           {/* Action Buttons based on authoritative server status */}
           {pinStatus.status === 'NOT_SET' && (
             <Button
-              label="Set Transaction PIN"
+              label="Set transaction PIN"
               onPress={() => navigation.navigate('SetTransactionPin', { mode: 'CREATE' })}
               testID="pin-action-create"
             />
@@ -158,7 +147,7 @@ export const TransactionPinManageScreen: React.FC = () => {
 
           {pinStatus.status === 'ACTIVE' && (
             <Button
-              label="Change Transaction PIN"
+              label="Change transaction PIN"
               onPress={() => navigation.navigate('SetTransactionPin', { mode: 'ROTATE' })}
               testID="pin-action-rotate"
             />
@@ -166,7 +155,7 @@ export const TransactionPinManageScreen: React.FC = () => {
 
           {pinStatus.status === 'LOCKED' && (
             <Button
-              label="Contact Support"
+              label="Contact support"
               onPress={() => navigation.navigate('CreateSupportTicket', { prefillCategory: 'PIN' })}
               testID="pin-action-support"
             />
@@ -199,7 +188,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
   },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },

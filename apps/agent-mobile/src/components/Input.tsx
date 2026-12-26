@@ -1,6 +1,7 @@
 import React from 'react';
 import type { TextInputProps } from 'react-native';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 
 import { theme } from '../theme';
 
@@ -25,10 +26,14 @@ interface InputProps extends TextInputProps {
   error?: string;
   helperText?: string;
   prefix?: string;
+  /** Line icon at the start of the field, as on the approved frames. */
+  icon?: keyof typeof Feather.glyphMap;
+  /** Puts the show/hide eye inside a secret field. */
+  secret?: { shown: boolean; onToggle: () => void; name: string; testID?: string };
 }
 
 export const Input = React.forwardRef<TextInput, InputProps>(function Input(
-  { label, error, helperText, prefix, style, onFocus, onBlur, multiline, ...props },
+  { label, error, helperText, prefix, icon, secret, style, onFocus, onBlur, multiline, ...props },
   ref,
 ) {
   const [isFocused, setIsFocused] = React.useState(false);
@@ -79,6 +84,7 @@ export const Input = React.forwardRef<TextInput, InputProps>(function Input(
           !!error && styles.errorInput,
         ]}
       >
+        {!!icon && <Feather name={icon} size={18} color={brand.green.main} style={styles.icon} />}
         {!!prefix && (
           <Text style={styles.prefix} accessibilityElementsHidden importantForAccessibility="no">
             {prefix}
@@ -96,7 +102,21 @@ export const Input = React.forwardRef<TextInput, InputProps>(function Input(
           accessibilityHint={props.accessibilityHint ?? description}
           {...webAriaProps}
           {...props}
+          {...(secret ? { secureTextEntry: !secret.shown } : null)}
         />
+        {!!secret && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${secret.shown ? 'Hide' : 'Show'} ${secret.name}`}
+            accessibilityState={{ selected: secret.shown }}
+            testID={secret.testID}
+            onPress={secret.onToggle}
+            hitSlop={6}
+            style={styles.eye}
+          >
+            <Feather name={secret.shown ? 'eye-off' : 'eye'} size={19} color={brand.green.main} />
+          </Pressable>
+        )}
       </View>
       {error ? (
         <Text style={styles.errorText} nativeID={descriptionId} accessibilityLiveRegion="polite">
@@ -128,10 +148,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: brand.border.base,
     borderRadius: theme.radius.md,
-    backgroundColor: brand.surface.page,
+    backgroundColor: '#FBFDFC',
     paddingHorizontal: theme.spacing.md,
     height: 52,
   },
+  icon: { marginRight: theme.spacing.sm },
+  eye: { width: 40, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
   prefix: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,

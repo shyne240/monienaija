@@ -45,7 +45,7 @@ export default function App() {
                 never initiates money movement and never reconstructs privileged params. */}
             <PushNotificationBridge />
             <AppNavigator />
-            <StatusBar style="light" />
+            <StatusBar style="dark" />
           </NavigationContainer>
         </QueryClientProvider>
       </ErrorBoundary>

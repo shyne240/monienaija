@@ -25,7 +25,15 @@ interface AmountInputProps {
 }
 
 export const AmountInput = React.forwardRef<TextInput, AmountInputProps>(function AmountInput(
-  { label = 'Amount', value, onChangeValue, error, currencySymbol = '₦', inputTestID, accessibilityLabel },
+  {
+    label = 'Amount',
+    value,
+    onChangeValue,
+    error,
+    currencySymbol = '₦',
+    inputTestID,
+    accessibilityLabel,
+  },
   ref,
 ) {
   const [isFocused, setIsFocused] = React.useState(false);

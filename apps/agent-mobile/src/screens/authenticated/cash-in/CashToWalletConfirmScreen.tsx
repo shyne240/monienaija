@@ -21,8 +21,7 @@ import {
 } from '../../../config/credential-format';
 
 const { brand } = theme;
-import { Card } from '../../../components/Card';
-import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
+import { Notice, PersonCard, Rows } from '../../../components/Kit';
 import { CashInProgress } from '../../../components/CashInProgress';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -107,7 +106,7 @@ export const CashToWalletConfirmScreen: React.FC = () => {
       void queryClient.invalidateQueries({ queryKey: ['agent-history', agentId] });
       navigation.reset({
         index: 0,
-        routes: [{ name: 'CashToWalletSuccess', params: { result, amountMinor } }],
+        routes: [{ name: 'CashToWalletSuccess', params: { result, amountMinor, recipientName: recipient.display } }],
       });
     },
     onError: async (err) => {
@@ -176,7 +175,7 @@ export const CashToWalletConfirmScreen: React.FC = () => {
       // Storage guard (fail closed, as on cash-out): without the durable pending
       // record a retry could duplicate the credit, so nothing is submitted.
       submitInFlightRef.current = false;
-      setClientError('Secure storage unavailable. Cash-in was not submitted.');
+      setClientError('This phone could not start the cash-in safely. Nothing was sent. Contact support.');
       return;
     }
 
@@ -201,48 +200,33 @@ export const CashToWalletConfirmScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <CashInProgress step="review" />
         <Text style={styles.title}>Review cash-in</Text>
-        <Text style={styles.reviewHelper}>Check the details before authorizing.</Text>
+        <Text style={styles.reviewHelper}>Check the details before you confirm.</Text>
 
-        <Card style={styles.card} testID="confirm-summary-card">
-          <View style={styles.identityRow}>
-            <RecipientIdentityGlyph />
-            <View style={styles.identityContent}>
-              <SummaryRow
-                label="You credit wallet of"
-                value={recipient.display}
-                testID="confirm-recipient"
-              />
-              <SummaryRow
-                label="Receiving number"
-                value={recipient.receivingNumber}
-                testID="confirm-number"
-              />
-            </View>
-          </View>
-          {/* Board 03 direction rows: one entered amount, three legs. No fee is
-              shown because the server provides no fee preview for this flow. */}
-          <DirectionRow
-            label="Cash received from customer"
-            tone="mint"
-            value={`${formatNairaFromMinor(amountMinor)} NGN`}
-            testID="confirm-cash-received"
+        <View style={styles.block} testID="confirm-summary-card">
+          <PersonCard name={recipient.display} nameTestID="confirm-recipient">
+            <Text style={styles.reviewHelper} testID="confirm-number">
+              {recipient.receivingNumber}
+            </Text>
+          </PersonCard>
+          <Rows
+            rows={[
+              {
+                label: 'Cash you received',
+                value: formatNairaFromMinor(amountMinor),
+                testID: 'confirm-cash-received',
+              },
+              {
+                label: 'Goes into the wallet',
+                value: formatNairaFromMinor(amountMinor),
+                testID: 'confirm-amount',
+              },
+              {
+                label: 'Taken from your float',
+                value: formatNairaFromMinor(amountMinor),
+                testID: 'confirm-float-debit',
+              },
+            ]}
           />
-          <DirectionRow
-            label={`Customer wallet credit (to ${recipient.display})`}
-            tone="cream"
-            value={`${formatNairaFromMinor(amountMinor)} NGN`}
-            testID="confirm-amount"
-          />
-          <DirectionRow
-            label="Agent float debit (reduces your float)"
-            tone="peach"
-            value={`${formatNairaFromMinor(amountMinor)} NGN`}
-            testID="confirm-float-debit"
-          />
-          <Text style={styles.note}>
-            The server settles this against your Agent float. No fee preview is provided by the
-            server for this flow, so none is shown.
-          </Text>
           <Pressable
             accessibilityRole="checkbox"
             accessibilityState={{ checked: cashReceived }}
@@ -252,7 +236,11 @@ export const CashToWalletConfirmScreen: React.FC = () => {
               // actual-app verification: Space left the box unchecked). Mirror the Support
               // radio pattern: Space toggles, Enter keeps Pressable's own activation.
               onKeyDown: (event: unknown) => {
-                const e = event as { key?: string; nativeEvent?: { key?: string }; preventDefault?: () => void };
+                const e = event as {
+                  key?: string;
+                  nativeEvent?: { key?: string };
+                  preventDefault?: () => void;
+                };
                 const key = e.key ?? e.nativeEvent?.key;
                 if (key !== ' ' && key !== 'Spacebar') return;
                 e.preventDefault?.();
@@ -260,33 +248,33 @@ export const CashToWalletConfirmScreen: React.FC = () => {
                 setClientError('');
               },
             } as Record<string, unknown>)}
-            accessibilityLabel={`I confirm that I have received ${formatNairaFromMinor(amountMinor)} in cash from the customer`}
+            accessibilityLabel={`I have received ${formatNairaFromMinor(amountMinor)} in cash from the customer`}
             onPress={() => {
               setCashReceived((value) => !value);
               setClientError('');
             }}
-                        style={({ pressed }) => [styles.checkboxRow, pressed && styles.checkboxRowPressed]}
+            style={({ pressed }) => [styles.checkboxRow, pressed && styles.checkboxRowPressed]}
             testID="confirm-cash-received-checkbox"
           >
             <View style={[styles.checkbox, cashReceived && styles.checkboxChecked]}>
               {cashReceived ? <Text style={styles.checkboxMark}>✓</Text> : null}
             </View>
             <Text style={styles.checkboxLabel}>
-              I confirm that I have received {formatNairaFromMinor(amountMinor)} in cash from the
-              customer.
+              I have received {formatNairaFromMinor(amountMinor)} in cash from the customer.
             </Text>
           </Pressable>
-        </Card>
+        </View>
 
-        <Card style={styles.card}>
+        <View>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="number-pad"
+            icon="lock"
             secureTextEntry
-            label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
+            label={`Your PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
             accessibilityLabel={`Agent transaction PIN, ${AGENT_TRANSACTION_PIN_LENGTH} digits`}
-            accessibilityHint="Authorizes this cash-in. Never stored on this device"
+            accessibilityHint="Confirms this cash-in"
             returnKeyType="done"
             onSubmitEditing={() => void handleSubmit()}
             placeholder="••••"
@@ -298,13 +286,10 @@ export const CashToWalletConfirmScreen: React.FC = () => {
               setClientError('');
             }}
           />
-          <Text style={styles.helper}>
-            Your 4-digit transaction PIN authorizes this credit. It is separate from your sign-in
-            passcode, is sent to the server and is never stored on this device.
-          </Text>
+          <Text style={styles.helper}>This is your 4-digit PIN, not your sign-in passcode.</Text>
 
           {!!failureText && (
-            <View style={styles.errorBanner}>
+            <Notice tone="peach" title="Not done yet">
               <Text
                 style={styles.errorText}
                 testID="confirm-error"
@@ -313,52 +298,22 @@ export const CashToWalletConfirmScreen: React.FC = () => {
               >
                 {failureText}
               </Text>
-            </View>
+            </Notice>
           )}
+        </View>
 
-          {/* A088: expiry is handled centrally — the session purge returns the operator to Sign
-              In before this banner could ever render. See session-expiry.ts. */}
-          <Button
-            loading={cashInMutation.isPending}
-            label={cashInMutation.isPending ? 'Processing…' : 'Confirm cash-in'}
-            onPress={toPressHandler(handleSubmit)}
-            testID="confirm-submit"
-            style={styles.button}
-          />
-        </Card>
+        <View style={styles.spacer} />
+        <Button
+          size="large"
+          loading={cashInMutation.isPending}
+          label={cashInMutation.isPending ? 'Processing…' : 'Confirm cash-in'}
+          onPress={toPressHandler(handleSubmit)}
+          testID="confirm-submit"
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
-
-const DirectionRow: React.FC<{
-  label: string;
-  value: string;
-  testID: string;
-  tone: 'mint' | 'cream' | 'peach';
-}> = ({ label, value, testID, tone }) => (
-  <View style={[styles.directionRow, styles[tone]]}>
-    <Text style={styles.directionLabel}>{label}</Text>
-    <Text style={styles.directionValue} testID={testID}>
-      {value}
-    </Text>
-  </View>
-);
-
-interface SummaryRowProps {
-  label: string;
-  value: string;
-  testID?: string;
-}
-
-const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
-  <View style={styles.row}>
-    <Text style={styles.rowLabel}>{label}</Text>
-    <Text style={styles.rowValue} testID={testID}>
-      {value}
-    </Text>
-  </View>
-);
 
 /**
  * Cash→Wallet-specific error presentation. The backend answers 401 for
@@ -370,16 +325,16 @@ function describeCashInError(error: unknown): string {
     const status = (error as Error & { status?: number }).status;
     if (status === 401) {
       if (isBearerSessionExpired401Message(error.message)) {
-        return 'Your session has expired. Please log in again.';
+        return 'You were signed out. Sign in again.';
       }
-      if (/locked/i.test(error.message)) return 'Your transaction PIN is locked. Contact support.';
+      if (/locked/i.test(error.message)) return 'Your PIN is locked. Contact support.';
       if (/PIN_NOT_FOUND/i.test(error.message)) {
-        return 'No transaction PIN is set for your account. Set your Transaction PIN in Account settings first.';
+        return 'You have no PIN yet. Set it under Account, Transaction PIN.';
       }
-      return 'Incorrect transaction PIN. Try again.';
+      return 'Wrong PIN. Try again.';
     }
     if (status === 403) {
-      return 'You are not permitted to perform Cash→Wallet for this account.';
+      return 'Cash-in is not switched on for you.';
     }
   }
   // Safe 4xx messages (validation, recipient, limit surfaces) pass through;
@@ -396,53 +351,13 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
   },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },
   reviewHelper: { fontSize: theme.typography.sizes.sm, color: brand.ink.muted, lineHeight: 20 },
-  card: {},
-  identityRow: { flexDirection: 'row', alignItems: 'stretch', marginBottom: theme.spacing.md },
-  identityContent: { flex: 1, minWidth: 0 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.xs,
-  },
-  rowLabel: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    flexShrink: 1,
-    marginRight: theme.spacing.sm,
-  },
-  directionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-    marginTop: theme.spacing.sm,
-  },
-  mint: { backgroundColor: brand.wash.mint },
-  cream: { backgroundColor: brand.wash.cream },
-  peach: { backgroundColor: brand.wash.peach },
-  directionLabel: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.ink.strong,
-  },
-  directionValue: {
-    flexShrink: 1,
-    textAlign: 'right',
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.strong,
-    fontVariant: ['tabular-nums'],
-  },
+  block: { gap: theme.spacing.md },
+  spacer: { flex: 1, minHeight: theme.spacing.sm },
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -470,53 +385,16 @@ const styles = StyleSheet.create({
     color: brand.ink.body,
     lineHeight: 20,
   },
-  errorBanner: {
-    backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
-  },
-  rowValue: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.ink.body,
-    flex: 1,
-    minWidth: 0,
-    textAlign: 'right',
-  },
-  note: {
-    fontSize: theme.typography.sizes.xs,
-    color: brand.ink.muted,
-    lineHeight: 17,
-    marginTop: theme.spacing.sm,
-  },
   helper: {
     fontSize: theme.typography.sizes.xs,
     color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
   },
-  expiredBanner: {
-    backgroundColor: brand.alert.amberWash,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-    gap: theme.spacing.sm,
-    marginTop: theme.spacing.sm,
-  },
-  expiredTitle: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.alert.amberInk,
-  },
-  expiredBody: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.body,
-    lineHeight: 20,
-  },
   errorText: {
-    color: theme.colors.feedback.error,
+    marginTop: 3,
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
+    lineHeight: 19,
+    color: brand.ink.body,
   },
-  button: { marginTop: theme.spacing.xs },
 });

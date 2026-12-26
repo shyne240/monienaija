@@ -1,6 +1,9 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+/** The phone's secure store refuses names with characters such as a colon. */
+export const phoneKey = (key: string): string => key.replace(/[^\w.-]/g, '.');
+
 class InMemorySecureStore {
   private store = new Map<string, string>();
 
@@ -79,27 +82,27 @@ class SecureStorageAbstraction {
     if (process.env.NODE_ENV === 'test') return this.fallback.getItemAsync(key);
     const store = this.durableStore();
     if (!store) throw new Error('Durable storage unavailable');
-    return store.getItemAsync(key);
+    return store.getItemAsync(phoneKey(key));
   }
 
   async setDurable(key: string, value: string): Promise<void> {
     if (process.env.NODE_ENV === 'test') return this.fallback.setItemAsync(key, value);
     const store = this.durableStore();
     if (!store) throw new Error('Durable storage unavailable');
-    await store.setItemAsync(key, value);
+    await store.setItemAsync(phoneKey(key), value);
   }
 
   async removeDurable(key: string): Promise<void> {
     if (process.env.NODE_ENV === 'test') return this.fallback.deleteItemAsync(key);
     const store = this.durableStore();
     if (!store) throw new Error('Durable storage unavailable');
-    await store.deleteItemAsync(key);
+    await store.deleteItemAsync(phoneKey(key));
   }
 
   async set(key: string, value: string): Promise<void> {
     try {
       if (this.isAvailable()) {
-        await SecureStore.setItemAsync(key, value);
+        await SecureStore.setItemAsync(phoneKey(key), value);
       } else {
         await this.fallback.setItemAsync(key, value);
       }
@@ -112,7 +115,7 @@ class SecureStorageAbstraction {
   async get(key: string): Promise<string | null> {
     try {
       if (this.isAvailable()) {
-        return await SecureStore.getItemAsync(key);
+        return await SecureStore.getItemAsync(phoneKey(key));
       } else {
         return await this.fallback.getItemAsync(key);
       }
@@ -125,7 +128,7 @@ class SecureStorageAbstraction {
   async remove(key: string): Promise<void> {
     try {
       if (this.isAvailable()) {
-        await SecureStore.deleteItemAsync(key);
+        await SecureStore.deleteItemAsync(phoneKey(key));
       } else {
         await this.fallback.deleteItemAsync(key);
       }

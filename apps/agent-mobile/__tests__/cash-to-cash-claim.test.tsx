@@ -119,7 +119,7 @@ function wrap(ui: React.ReactElement) {
   return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
 }
 
-describe('Cash→Cash Claim — Step 1: Beneficiary Identification, Sender Phone & 6-Digit Transfer Number', () => {
+describe('Cash→Cash Claim — Step 1: Beneficiary Identification, Sender Phone & Transfer number', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ agentId: 'recipient-test-agent' });
@@ -149,14 +149,14 @@ describe('Cash→Cash Claim — Step 1: Beneficiary Identification, Sender Phone
     fireEvent.press(getByTestId('c2c-claim-verify-button'));
 
     await waitFor(() => expect(getByTestId('c2c-claim-customer-card')).toBeTruthy());
-    expect(getByText('Find cash transfer')).toBeTruthy();
-    expect(getByText(/never pay\s+out before a confirmed authorization/)).toBeTruthy();
-    expect(getByText('Beneficiary verified')).toBeTruthy();
+    expect(getByText('Find the transfer')).toBeTruthy();
+    expect(getByText(/checks the customer’s ID before the cash is paid/)).toBeTruthy();
+    expect(getByText('Receiver found')).toBeTruthy();
     expect(getByText('Emeka Obi')).toBeTruthy();
     // Masked on display (board 06); exact number stays in navigation params only.
     expect(getByText('801***5678')).toBeTruthy();
     expect(queryByText('8012345678')).toBeNull();
-    expect(getByText('Account status: ACTIVE')).toBeTruthy();
+    expect(getByText('Check that this is the right person.')).toBeTruthy();
     // Internal customerId is never displayed:
     expect(queryByText('cust-uuid-claim-12345')).toBeNull();
   });
@@ -170,7 +170,7 @@ describe('Cash→Cash Claim — Step 1: Beneficiary Identification, Sender Phone
     fireEvent.changeText(getByTestId('c2c-claim-transfer-number-input'), '000042');
     fireEvent.press(getByTestId('c2c-claim-verify-button'));
 
-    expect(getByText(/Enter a valid Nigerian phone number/)).toBeTruthy();
+    expect(getByText(/Enter a valid For example 08012345678/)).toBeTruthy();
     expect(mockApi.resolveCustomerRecipient).not.toHaveBeenCalled();
   });
 
@@ -191,7 +191,7 @@ describe('Cash→Cash Claim — Step 1: Beneficiary Identification, Sender Phone
       '12345678-1234-1234-1234-1234567890ab',
     );
     fireEvent.press(getByTestId('c2c-claim-verify-button'));
-    expect(getByText(/not an internal UUID/)).toBeTruthy();
+    expect(getByText(/Enter the 6-digit transfer number, for example 000042/)).toBeTruthy();
     expect(mockApi.resolveCustomerRecipient).not.toHaveBeenCalled();
   });
 
@@ -208,7 +208,7 @@ describe('Cash→Cash Claim — Step 1: Beneficiary Identification, Sender Phone
     await waitFor(() =>
       expect(
         getByText(
-          'Beneficiary customer not found. An active customer account is required to claim.',
+          'Receiver not found. Check the number.',
         ),
       ).toBeTruthy(),
     );
@@ -230,7 +230,7 @@ describe('Cash→Cash Claim — Step 1: Beneficiary Identification, Sender Phone
     fireEvent.press(getByTestId('c2c-claim-verify-button'));
 
     await waitFor(() => expect(getByTestId('c2c-claim-customer-ineligible')).toBeTruthy());
-    expect(getByText(/Only Customer accounts can claim Cash→Cash transfers/)).toBeTruthy();
+    expect(getByText(/Only a customer can receive this money/)).toBeTruthy();
     expect(queryByTestId('c2c-claim-continue')).toBeNull();
   });
 
@@ -285,21 +285,21 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
   });
 
   test('summary displays masked beneficiary, direction, and withholds the legacy internal id', () => {
-    const { getByText, getByTestId, queryByText } = wrap(<CashToCashClaimConfirmScreen />);
+    const { getByText, getByTestId, queryByTestId, queryByText } = wrap(<CashToCashClaimConfirmScreen />);
     expect(getByTestId('c2c-claim-summary-card')).toBeTruthy();
     expect(getByText('Review cash claim')).toBeTruthy();
-    expect(getByText('Cash to cash')).toBeTruthy();
+    expect(getByText('Transfer')).toBeTruthy();
     expect(getByText('Emeka Obi')).toBeTruthy();
     expect(getByText('801***5678')).toBeTruthy();
     expect(queryByText('8012345678')).toBeNull();
     // Legacy internal UUID is never displayed.
     expect(queryByText('c2c-transfer-uuid-999')).toBeNull();
-    expect(getByText('Reference on file')).toBeTruthy();
+    expect(getByText('Saved')).toBeTruthy();
     // No amount is invented before authorization; wallet mode states no hand-over.
     expect(getByTestId('c2c-claim-handover-warning')).toBeTruthy();
-    expect(getByText(/no cash is handed over/)).toBeTruthy();
-    fireEvent.press(getByTestId('c2c-claim-confirm-back'));
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(getByText(/Do not give any cash/)).toBeTruthy();
+    // Going back is the header's green arrow (approved frames); no second Back button.
+    expect(queryByTestId('c2c-claim-confirm-back')).toBeNull();
   });
 
   test('payout-method radios: radiogroup, roving tabIndex and arrow/Space keyboard selection', async () => {
@@ -374,7 +374,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     fireEvent.changeText(getByTestId('c2c-claim-otp-input'), '123456');
     fireEvent.press(getByTestId('c2c-claim-submit'));
 
-    expect(getByText('Send beneficiary verification code first')).toBeTruthy();
+    expect(getByText('Send the receiver a code first')).toBeTruthy();
     expect(mockApi.agentCashToCashClaim).not.toHaveBeenCalled();
   });
 
@@ -389,13 +389,13 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     // Submit with empty transfer code
     fireEvent.press(getByTestId('c2c-claim-submit'));
-    expect(getByText('Enter the secret transfer code')).toBeTruthy();
+    expect(getByText('Enter the secret code')).toBeTruthy();
     expect(mockApi.agentCashToCashClaim).not.toHaveBeenCalled();
 
     // Fill transfer code, leave OTP empty
     fireEvent.changeText(getByTestId('c2c-claim-code-input'), '87654321');
     fireEvent.press(getByTestId('c2c-claim-submit'));
-    expect(getByText('Enter the customer one-time verification code')).toBeTruthy();
+    expect(getByText('Enter the code sent to the receiver')).toBeTruthy();
     expect(mockApi.agentCashToCashClaim).not.toHaveBeenCalled();
   });
 
@@ -437,10 +437,10 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     fireEvent.press(getByTestId('c2c-claim-method-cash'));
     expect(getByTestId('c2c-claim-method-cash').props.accessibilityState.checked).toBe(true);
     expect(getByTestId('c2c-claim-method-note').props.children).toMatch(
-      /current approved Customer KYC assessment/,
+      /You need your PIN and the receiver’s two codes/,
     );
     const methodIntro = getByTestId('c2c-redemption-method-intro').props.children as string;
-    expect(methodIntro).toMatch(/current approved Customer KYC assessment/);
+    expect(methodIntro).toMatch(/Choose how the receiver wants the money/);
     expect(methodIntro).not.toMatch(/authorized|supervisor|workforce/i);
     fireEvent.press(getByTestId('mfa-request-button'));
     await waitFor(() => expect(getByTestId('mfa-ready-title')).toBeTruthy());
@@ -448,7 +448,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     fireEvent.changeText(getByTestId('c2c-claim-code-input'), '87654321');
     fireEvent.changeText(getByTestId('c2c-claim-otp-input'), '123456');
     fireEvent.press(getByTestId('c2c-claim-submit'));
-    expect(getByText('Enter your Agent transaction PIN for cash payout')).toBeTruthy();
+    expect(getByText('Enter your PIN')).toBeTruthy();
     expect(mockApi.agentCashToCashClaim).not.toHaveBeenCalled();
 
     fireEvent.changeText(getByTestId('c2c-claim-agent-pin-input'), '1234');
@@ -513,7 +513,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'Transfer code is invalid. Check the code and try again.',
+        'The secret code is wrong. Check it and try again.',
       ),
     );
     // Credentials wiped from state on error:
@@ -538,7 +538,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'Transfer code is locked due to too many failed attempts.',
+        'The secret code is locked after too many wrong tries. Contact support.',
       ),
     );
   });
@@ -560,7 +560,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'Beneficiary identity is not verified. Customer KYC approval is required for wallet redemption.',
+        'The receiver’s ID is not approved yet. Ask them to finish their ID check in the MonieNaija app.',
       ),
     );
   });
@@ -582,7 +582,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'This Cash→Cash transfer has expired and cannot be claimed.',
+        'This transfer is too old to be collected.',
       ),
     );
   });
@@ -602,8 +602,8 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'This Cash→Cash transfer has already been redeemed, so it cannot be paid again. ' +
-          'Do not hand over any cash for it. Open the transaction receipt to see the authorized redemption.',
+        'This transfer was already collected. It cannot be paid again. ' +
+          'Do not hand over any cash. Look in History for the receipt.',
       ),
     );
   });
@@ -623,7 +623,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'Customer verification code (OTP) is invalid. Check the code and try again.',
+        'The customer’s code is wrong. Check it and try again.',
       ),
     );
   });
@@ -643,7 +643,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'Customer verification code has expired. Request a new code.',
+        'The code is too old. Send a new one.',
       ),
     );
   });
@@ -665,7 +665,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'Beneficiary phone number does not match this transfer.',
+        'The receiver’s phone does not match this transfer.',
       ),
     );
   });
@@ -687,7 +687,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'The service is temporarily unavailable. Please retry.',
+        'The service is busy. Try again in a moment.',
       ),
     );
   });
@@ -709,7 +709,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'No network connection. Check your connection and retry.',
+        'No internet. Check your connection and try again.',
       ),
     );
   });
@@ -793,7 +793,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     // Entry stays permissive (a legacy-length PIN must still be able to authorize), so the
     // message asks for the PIN rather than rejecting the shape client-side.
     expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-      'Enter your Agent transaction PIN',
+      'Enter your PIN',
     );
     expect(mockApi.agentCashToCashClaim).not.toHaveBeenCalled();
 
@@ -802,7 +802,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     fireEvent.press(getByTestId('c2c-claim-submit'));
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'Incorrect transaction PIN. Try again.',
+        'Wrong PIN. Try again.',
       ),
     );
     expect(getByTestId('c2c-claim-agent-pin-input').props.value).toBe('');
@@ -815,7 +815,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     fireEvent.press(getByTestId('c2c-claim-submit'));
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'Your transaction PIN is locked. Contact support.',
+        'Your PIN is locked. Contact support.',
       ),
     );
   });
@@ -825,10 +825,10 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
       describeCashToCashClaimError(
         apiError('Cash payout requires a current approved Customer KYC assessment', 403),
       ),
-    ).toContain('Cash payout requires a current approved Customer KYC assessment');
+    ).toContain('ID is not approved yet, so cash cannot be paid');
     expect(
       describeCashToCashClaimError(apiError('Agent does not have CASH_TO_CASH capability', 403)),
-    ).toBe('This Agent is not currently authorized for Cash-to-Cash cash redemption.');
+    ).toBe('Claim cash is not switched on for you.');
   });
 
   test('post-submit lost response: recovers committed claim receipt automatically when POST fails ambiguously', async () => {
@@ -869,7 +869,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     );
   });
 
-  test('post-submit total network blackout blocks blind re-submission until Check claim status resolves', async () => {
+  test('post-submit total network blackout blocks blind re-submission until Check it now resolves', async () => {
     mockApi.requestAgentMfaChallenge.mockResolvedValue(mfaChallenge);
     const netErr = new Error('offline');
     (netErr as any).name = 'NetworkError';
@@ -878,7 +878,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     mockApi.getAgentCashToCashClaim
       .mockRejectedValueOnce(apiError('Not found', 404)) // initial mount
       .mockRejectedValueOnce(netErr) // post-submit auto-recovery while still offline
-      .mockResolvedValueOnce(recoveredWalletResult); // manual Check claim status once back online
+      .mockResolvedValueOnce(recoveredWalletResult); // manual Check it now once back online
 
     const { getByTestId } = wrap(<CashToCashClaimConfirmScreen />);
     await waitForClaimForm(getByTestId);
@@ -922,23 +922,20 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     await waitFor(() => expect(getByTestId('c2c-claim-verify-button')).toBeTruthy());
 
     // The frame's own notice is reproduced verbatim in substance.
-    expect(getByText('Identity evidence required')).toBeTruthy();
-    expect(getByText(/A document upload alone does not establish verified identity/i)).toBeTruthy();
+    expect(getByText('Customer must be confirmed')).toBeTruthy();
+    expect(getByText(/MonieNaija checks the customer’s ID before the cash is paid/i)).toBeTruthy();
 
     // The Agent App has no Agent-readable KYC read, so the screen must say so rather than implying
     // it checked. This is the honest limitation, not a placeholder for a future claim.
     expect(getByTestId('customer-identity-evidence-limit')).toBeTruthy();
 
     // Critically: no invented approval state anywhere on this step.
-    // Every "verified" on this step must be a NEGATION. A positive assertion would be inventing
+    // This step says nothing at all about the customer being "verified": that would be inventing
     // an approval this app cannot read, which is exactly what A086 forbids.
     const verifiedClaims = queryAllByText(/verif/i)
       .map((n) => flat(n.props.children))
       .filter((t) => /\bverified\b/i.test(t));
-    expect(verifiedClaims.length).toBeGreaterThan(0);
-    for (const claim of verifiedClaims) {
-      expect(claim).toMatch(/does not establish verified|will not claim the customer is verified/i);
-    }
+    expect(verifiedClaims).toEqual([]);
     expect(queryByText(/KYC APPROVED/)).toBeNull();
     expect(queryByText(/^Approved$/)).toBeNull();
   });
@@ -1005,7 +1002,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     await purgeAgentSessionFromStorage(true);
     // The store's purge handler is what routes the Agent to Sign In with an explanation.
     await waitFor(() => expect(useAuthStore.getState().isAuthenticated).toBe(false));
-    expect(useAuthStore.getState().error).toMatch(/session has expired/i);
+    expect(useAuthStore.getState().error).toMatch(/you were signed out/i);
   });
 
   test('A088: a PIN-style 401 that is not session expiry leaves the claim usable', async () => {
@@ -1041,14 +1038,14 @@ describe('Cash→Cash Claim — Step 3: Customer-Wallet Credit Receipt', () => {
   });
 
   test('prominently displays the Customer-wallet credit and prohibits physical cash payout', () => {
-    const { getByTestId, getByText } = wrap(<CashToCashClaimSuccessScreen />);
+    const { getAllByText, getByTestId, getByText } = wrap(<CashToCashClaimSuccessScreen />);
 
     expect(getByTestId('c2c-claim-wallet-credit-card')).toBeTruthy();
-    expect(getByTestId('c2c-claim-wallet-credit-amount').props.children).toBe('₦4,500.00 NGN');
+    expect(getByTestId('c2c-claim-wallet-credit-amount').props.children).toBe('₦4,500.00');
     expect(getByText('Customer wallet credited')).toBeTruthy();
-    expect(getByText(/This transaction did not pay physical cash/)).toBeTruthy();
+    expect(getAllByText(/The money is in the receiver’s wallet/).length).toBeGreaterThan(0);
     expect(
-      getByText(/No physical cash handout is included in this wallet redemption/),
+      getByText(/Do not give any cash/),
     ).toBeTruthy();
   });
 
@@ -1057,10 +1054,10 @@ describe('Cash→Cash Claim — Step 3: Customer-Wallet Credit Receipt', () => {
 
     const receipt = getByTestId('c2c-claim-receipt');
     expect(receipt).toBeTruthy();
-    expect(getByText('Cash→Cash Claim Receipt')).toBeTruthy();
-    expect(getByText('COMPLETED')).toBeTruthy();
+    expect(getByText('Claim cash receipt')).toBeTruthy();
+    expect(getByText('Completed')).toBeTruthy();
     expect(getByText('CASH_TO_CASH_CLAIM-c2c-claim-key-1')).toBeTruthy();
-    expect(within(receipt).getByText('₦4,500.00 NGN')).toBeTruthy();
+    expect(within(receipt).getByText('₦4,500.00')).toBeTruthy();
     expect(getByText('Emeka Obi')).toBeTruthy();
     expect(getByText('801 *** 5678')).toBeTruthy(); // beneficiary masked in shared receipt
     expect(queryByText('8012345678')).toBeNull();
@@ -1085,14 +1082,14 @@ describe('Cash→Cash Claim — Step 3: Customer-Wallet Credit Receipt', () => {
 
     const { getByTestId, getByText, queryByText } = wrap(<CashToCashClaimSuccessScreen />);
     expect(getByTestId('c2c-claim-agent-float-card')).toBeTruthy();
-    expect(getByTestId('c2c-claim-agent-float-amount').props.children).toBe('₦4,500.00 NGN');
-    expect(getByText('Agent float credited')).toBeTruthy();
-    expect(getByText('Cash→Cash Cash Payout Receipt')).toBeTruthy();
+    expect(getByTestId('c2c-claim-agent-float-amount').props.children).toBe('₦4,500.00');
+    expect(getByText('Cash payout approved')).toBeTruthy();
+    expect(getByText('Cash paid out receipt')).toBeTruthy();
     expect(
-      within(getByTestId('c2c-claim-receipt')).getByText('Amount credited to Agent float'),
+      within(getByTestId('c2c-claim-receipt')).getByText('Added to your float'),
     ).toBeTruthy();
     expect(
-      within(getByTestId('c2c-claim-receipt')).getByText(/Physical cash handover is separate/),
+      within(getByTestId('c2c-claim-receipt')).getByText(/Give the receiver the cash/),
     ).toBeTruthy();
     expect(queryByText('1234')).toBeNull();
   });
@@ -1110,9 +1107,9 @@ describe('Cash→Cash Claim — Step 3: Customer-Wallet Credit Receipt', () => {
     };
 
     const { getByText } = wrap(<CashToCashClaimSuccessScreen />);
-    expect(getByText('Wallet claim already recorded')).toBeTruthy();
-    expect(getByText('REPLAYED')).toBeTruthy();
-    expect(getByText(/recovered or repeated receipt/)).toBeTruthy();
+    expect(getByText('This was already paid to the wallet')).toBeTruthy();
+    expect(getByText('Already done')).toBeTruthy();
+    expect(getByText(/This was paid before/)).toBeTruthy();
   });
 
   test('receipt text-share is suppressed (shared payload carries the full beneficiary phone)', () => {
@@ -1136,8 +1133,8 @@ describe('Cash→Cash Claim — Step 3: Customer-Wallet Credit Receipt', () => {
     expect(getByTestId('c2c-claim-recovery-notice')).toBeTruthy();
     expect(getByText(/not a new\s+claim\. Do not pay out again/)).toBeTruthy();
     // Recovered cash claim must not instruct a fresh hand-over.
-    expect(queryByText(/Cash to hand over to the beneficiary is the amount above/)).toBeNull();
-    expect(getByText(/confirm whether it already happened/)).toBeTruthy();
+    expect(queryByText(/Give the receiver this exact amount in cash now/)).toBeNull();
+    expect(getByText(/Check whether you already gave the cash/)).toBeTruthy();
   });
 
   test('fresh Agent-cash success states hand-over only after confirmed authorization', () => {
@@ -1152,7 +1149,7 @@ describe('Cash→Cash Claim — Step 3: Customer-Wallet Credit Receipt', () => {
     };
     const { getByText, queryByTestId } = wrap(<CashToCashClaimSuccessScreen />);
     expect(queryByTestId('c2c-claim-recovery-notice')).toBeNull();
-    expect(getByText(/Authorization is confirmed\. Cash to hand over/)).toBeTruthy();
+    expect(getByText(/Give the receiver this exact amount in cash now/)).toBeTruthy();
   });
 
   test('navigation buttons reset cleanly to History, New Claim, and Home', () => {

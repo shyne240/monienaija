@@ -365,15 +365,13 @@ describe('Agent Home redesign', () => {
     expect(getByText('₦185,000.00')).toBeTruthy();
   });
 
-  test('Home no longer repeats the wordmark (Arena 3 correction)', async () => {
+  test('Home leads with the wordmark and Help, as on approved frame A008', async () => {
     primeMocks(allAllowed);
-    const { getByTestId, queryByTestId, getByText } = wrap();
+    const { getByTestId, getByText } = wrap();
 
     await waitFor(() => expect(getByTestId('financial-balance')).toBeTruthy());
-    // The board leads with the "Agent workspace" title instead of the logo.
-    expect(queryByTestId('home-wordmark')).toBeNull();
+    expect(getByTestId('home-wordmark')).toBeTruthy();
     expect(getByText('Agent workspace')).toBeTruthy();
-    // Help must still be reachable with the wordmark gone.
     expect(getByTestId('nav-support-home')).toBeTruthy();
   });
 
@@ -391,7 +389,7 @@ describe('Agent Home redesign', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Transactions');
 
     // The old full-width control is gone — "See all" is now the only history entry point.
-    expect(queryByText('Transaction History')).toBeNull();
+    expect(queryByText('Transaction history')).toBeNull();
   });
 
   test('activity rows never render an unmasked customer phone number', async () => {

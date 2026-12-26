@@ -420,7 +420,7 @@ export function installFixtures(name: FixtureName): void {
       }
     }
 
-    // ---- Cash→Cash claim submission: the three states this harness exists to capture --------
+    // ---- Claim cash submission: the three states this harness exists to capture --------
     if (method === 'POST' && /\/agents\/cash-to-cash\/claim-by-number$/.test(url)) {
       if (name === 'claim-uncertain') {
         // A lost response AFTER the server may have committed. The client must treat this as

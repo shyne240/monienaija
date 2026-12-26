@@ -17,7 +17,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
   title = 'Something went wrong',
   message,
   onRetry,
-  retryLabel = 'Try Again',
+  retryLabel = 'Try again',
 }) => {
   return (
     <View style={styles.container}>

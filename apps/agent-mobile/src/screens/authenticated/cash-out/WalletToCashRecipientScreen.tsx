@@ -7,8 +7,7 @@ import { useMutation } from '@tanstack/react-query';
 import { theme } from '../../../theme';
 
 const { brand } = theme;
-import { Card } from '../../../components/Card';
-import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
+import { Notice, PersonCard } from '../../../components/Kit';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -65,11 +64,11 @@ export const WalletToCashRecipientScreen: React.FC = () => {
   const handleProceed = () => {
     if (!customer) return;
     if (customer.ownerType !== 'CUSTOMER') {
-      setClientError('Only Customer wallets can perform Wallet→Cash cash-outs.');
+      setClientError('This number belongs to an agent. Cash-out is for customers.');
       return;
     }
     if (customer.status !== 'ACTIVE') {
-      setClientError('This customer wallet is not active and cannot perform cash-out.');
+      setClientError('This customer’s wallet is not active. Ask them to contact support.');
       return;
     }
     navigation.navigate('WalletToCashAmount', { customer });
@@ -84,28 +83,21 @@ export const WalletToCashRecipientScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>Find customer</Text>
-        <Text style={styles.helper}>
-          Enter the customer&apos;s MonieNaija receiving number or phone number to look up their
-          wallet.
-        </Text>
-
-        <View style={styles.flowBanner} testID="w2c-direction-banner">
-          <Text style={styles.flowTitle}>Cash-out</Text>
-          <Text style={styles.flowHelper}>Wallet to cash — do not hand out cash yet.</Text>
-        </View>
+        <Text style={styles.helper}>Enter the customer’s phone number or MonieNaija number.</Text>
 
         <View style={styles.entryForm}>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="number-pad"
-            label="Customer’s receiving number"
+            icon="user"
+            label="Phone or MonieNaija number"
             accessibilityLabel="Customer receiving number"
             accessibilityHint="Enter the 10-digit MonieNaija receiving number, or the customer phone number"
             autoComplete="tel"
             returnKeyType="search"
             onSubmitEditing={handleVerify}
-            placeholder="e.g. 8000000001"
+            placeholder="For example 08012345678"
             value={identifier}
             maxLength={15}
             testID="w2c-recipient-input"
@@ -117,16 +109,10 @@ export const WalletToCashRecipientScreen: React.FC = () => {
               resolveMutation.reset();
             }}
           />
-          <Button
-            loading={resolveMutation.isPending}
-            label="Verify customer"
-            onPress={handleVerify}
-            testID="w2c-recipient-verify-button"
-          />
         </View>
 
         {(!!clientError || resolveMutation.isError) && (
-          <View style={styles.errorBanner}>
+          <Notice tone="peach" title="Check the number">
             <Text
               style={styles.errorText}
               testID="w2c-recipient-error"
@@ -135,52 +121,60 @@ export const WalletToCashRecipientScreen: React.FC = () => {
             >
               {clientError || describeApiError(resolveMutation.error)}
             </Text>
-          </View>
+          </Notice>
         )}
 
         {resolveMutation.isPending && (
           <Text style={styles.muted} testID="w2c-recipient-resolving">
-            Verifying customer…
+            Looking for the customer…
           </Text>
         )}
 
         {customer && (
-          <Card
-            style={[styles.card, eligible && styles.verifiedCard]}
-            testID="w2c-customer-identity-card"
-          >
-            <View style={styles.identityRow}>
-              <RecipientIdentityGlyph />
-              <View style={styles.identityContent}>
-                <Text style={styles.sectionTitle}>
-                  {eligible ? '✓ Verified' : 'Customer wallet'}
-                </Text>
-                <Text style={styles.displayName} testID="w2c-customer-display">
-                  {customer.display}
-                </Text>
-                <Text selectable style={styles.receivingNumber} testID="w2c-customer-number">
-                  {customer.receivingNumber}
-                </Text>
-                <Text style={styles.muted} testID="w2c-customer-status">
-                  Wallet status: {customer.status}
-                </Text>
-              </View>
-            </View>
-            {customer.ownerType !== 'CUSTOMER' && (
-              <Text style={styles.errorText} testID="w2c-customer-ineligible">
-                Only Customer wallets can perform Wallet→Cash cash-outs.
+          <View style={styles.result} testID="w2c-customer-identity-card">
+            {eligible && (
+              <Notice icon="check" title="Customer found">
+                Check that this is the right person.
+              </Notice>
+            )}
+            <PersonCard name={customer.display} nameTestID="w2c-customer-display">
+              <Text selectable style={styles.receivingNumber} testID="w2c-customer-number">
+                {customer.receivingNumber}
               </Text>
+            </PersonCard>
+            {customer.ownerType !== 'CUSTOMER' && (
+              <Notice tone="peach" title="Not a customer">
+                <Text style={styles.errorText} testID="w2c-customer-ineligible">
+                  This number belongs to an agent. Cash-out is for customers.
+                </Text>
+              </Notice>
             )}
             {customer.ownerType === 'CUSTOMER' && customer.status !== 'ACTIVE' && (
-              <Text style={styles.errorText} testID="w2c-customer-inactive">
-                This customer wallet is not active and cannot perform cash-out.
-              </Text>
+              <Notice tone="peach" title="Wallet not active">
+                <Text style={styles.errorText} testID="w2c-customer-inactive">
+                  This customer’s wallet is not active. Ask them to contact support.
+                </Text>
+              </Notice>
             )}
-          </Card>
+          </View>
         )}
 
-        {customer && eligible && (
-          <Button label="Continue" onPress={handleProceed} testID="w2c-recipient-continue" />
+        <View style={styles.spacer} testID="w2c-direction-banner" />
+        {customer && eligible ? (
+          <Button
+            size="large"
+            label="Continue"
+            onPress={handleProceed}
+            testID="w2c-recipient-continue"
+          />
+        ) : (
+          <Button
+            size="large"
+            loading={resolveMutation.isPending}
+            label="Find customer"
+            onPress={handleVerify}
+            testID="w2c-recipient-verify-button"
+          />
         )}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -191,12 +185,12 @@ function describeCustomerLookupError(error: unknown): string {
   if (error instanceof Error && error.name === 'ApiError') {
     const status = (error as Error & { status?: number }).status;
     if (status === 404) {
-      return 'Customer not found. Wallet→Cash requires an active customer wallet.';
+      return 'Customer not found. Check the number.';
     }
     // Resolution requires a unique ACTIVE NGN wallet, so an inactive or duplicated wallet is a
     // definitive answer about this customer. Retrying cannot change it, so do not offer a retry.
     if (status === 409) {
-      return 'This customer has no single active NGN wallet available for cash-out. Confirm the number or ask the customer to contact support.';
+      return 'This customer cannot take cash out now. Check the number or ask them to contact support.';
     }
   }
   return describeApiError(error);
@@ -211,7 +205,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
   },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },
@@ -220,55 +214,18 @@ const styles = StyleSheet.create({
     color: brand.ink.muted,
     lineHeight: 20,
   },
-  flowBanner: {
-    backgroundColor: brand.green.wash,
-    borderColor: brand.green.hairline,
-    borderWidth: 1,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.lg,
-  },
-  flowTitle: {
-    color: brand.green.dark,
-    fontSize: theme.typography.sizes.md,
-    fontWeight: theme.typography.weights.bold,
-  },
-  flowHelper: { color: brand.ink.body, fontSize: theme.typography.sizes.sm, marginTop: 4 },
   entryForm: { marginTop: theme.spacing.md },
-  card: {},
-  identityRow: { flexDirection: 'row', alignItems: 'stretch' },
-  identityContent: { flex: 1, minWidth: 0 },
-  verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
-  sectionTitle: {
-    fontSize: theme.typography.sizes.md,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.ink.strong,
-    marginBottom: theme.spacing.xs,
-  },
-  displayName: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.body,
-  },
-  receivingNumber: {
-    fontSize: theme.typography.sizes.lg,
-    fontWeight: theme.typography.weights.bold,
-    letterSpacing: 1.5,
-    color: brand.ink.body,
-    fontVariant: ['tabular-nums'],
-    marginVertical: theme.spacing.xs,
-  },
   muted: {
     fontSize: theme.typography.sizes.sm,
     color: brand.ink.muted,
   },
-  errorBanner: {
-    backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-  },
   errorText: {
-    color: theme.colors.feedback.error,
+    marginTop: 3,
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
+    lineHeight: 19,
+    color: brand.ink.body,
   },
+  result: { gap: theme.spacing.md },
+  spacer: { flex: 1, minHeight: theme.spacing.md },
+  receivingNumber: { marginTop: 2, fontSize: theme.typography.sizes.sm, color: brand.ink.body },
 });

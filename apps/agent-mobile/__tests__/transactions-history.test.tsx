@@ -133,20 +133,20 @@ describe('TransactionsScreen (unified Agent history)', () => {
     mockApi.getAgentTransactions.mockResolvedValue(pageOf([]));
     const { findByTestId, getByText } = wrap(<TransactionsScreen />);
     await findByTestId('history-empty');
-    expect(getByText('Transaction History')).toBeTruthy();
+    expect(getByText('Transaction history')).toBeTruthy();
   });
 
   test('B.loading state renders while fetching', () => {
     mockApi.getAgentTransactions.mockReturnValue(new Promise(() => {}));
     const { getByText } = wrap(<TransactionsScreen />);
-    expect(getByText('Loading Agent transaction history...')).toBeTruthy();
+    expect(getByText('Loading…')).toBeTruthy();
   });
 
   test('B.empty state when server returns no rows', async () => {
     mockApi.getAgentTransactions.mockResolvedValue(pageOf([]));
     const { getByTestId, getByText } = wrap(<TransactionsScreen />);
     await waitFor(() => expect(getByTestId('history-empty')).toBeTruthy());
-    expect(getByText(/executed Agent transactions will appear here/)).toBeTruthy();
+    expect(getByText(/Your transactions will show here/)).toBeTruthy();
   });
 
   test('B.populated rows render type/status/amount/time/reference/counterparty safely', async () => {
@@ -156,19 +156,19 @@ describe('TransactionsScreen (unified Agent history)', () => {
     await waitFor(() =>
       expect(getByTestId('transaction-row-journal-internal-uuid-1')).toBeTruthy(),
     );
-    expect(getAllByText('Cash→Wallet').length).toBeGreaterThan(0); // chip + CASH_IN row label
-    expect(getAllByText('Cash→Cash sent').length).toBeGreaterThan(0); // chip + C2C row label
-    expect(getByText('Agent Funding')).toBeTruthy(); // unique to the funding row
+    expect(getAllByText('Cash-in').length).toBeGreaterThan(0); // chip + CASH_IN row label
+    expect(getAllByText('Send cash').length).toBeGreaterThan(0); // chip + C2C row label
+    expect(getAllByText('Float added')[1]).toBeTruthy(); // unique to the funding row
     // Direction signs from contract field, not string matching:
     expect(getByText('−₦2,500.00')).toBeTruthy();
     expect(getByText('+₦75,000.00')).toBeTruthy();
     // Statuses verbatim from server:
-    expect(getAllByText('COMPLETED')).toHaveLength(2);
-    expect(getByText('UNCLAIMED')).toBeTruthy();
+    expect(getAllByText('Completed')).toHaveLength(2);
+    expect(getByText('Waiting to be collected')).toBeTruthy();
     // Reference + counterparty safe fields:
-    expect(getByText('Ref: CASH_IN-c2w-abc')).toBeTruthy();
-    expect(getByText('Customer · beneficiary 080 *** 0099')).toBeTruthy(); // row masks phone
-    expect(getByText('Aggregator')).toBeTruthy();
+    expect(getByText('No.  CASH_IN-c2w-abc')).toBeTruthy();
+    expect(getByText('Customer 080 *** 0099')).toBeTruthy(); // row masks phone
+    expect(getByText('Your group head')).toBeTruthy();
     // Fee/commission rendered where authoritative:
     expect(getByText('Fee ₦50.00')).toBeTruthy();
     expect(getByText('Commission ₦25.00')).toBeTruthy();
@@ -217,12 +217,12 @@ describe('TransactionsScreen (unified Agent history)', () => {
     await waitFor(() =>
       expect(getByTestId('transaction-row-claim-journal-internal-uuid-4')).toBeTruthy(),
     );
-    expect(getByText('Cash→Cash claim')).toBeTruthy(); // generic filter includes both redemption methods
-    expect(getByText('Cash→Cash wallet claim')).toBeTruthy(); // wallet-specific row label
+    expect(getByText('Claim cash')).toBeTruthy(); // generic filter includes both redemption methods
+    expect(getByText('Paid into wallet')).toBeTruthy(); // wallet-specific row label
     expect(getByText('₦4,500.00')).toBeTruthy();
     expect(queryByText(/[+−]₦4,500\.00/)).toBeNull();
-    expect(getByText('Customer · beneficiary 080 *** 0123')).toBeTruthy(); // row masks phone
-    expect(getByText('Ref: CASH_TO_CASH_CLAIM-claim-44')).toBeTruthy();
+    expect(getByText('Customer 080 *** 0123')).toBeTruthy(); // row masks phone
+    expect(getByText('No.  CASH_TO_CASH_CLAIM-claim-44')).toBeTruthy();
   });
 
   test('B.Agent-cash history labels the float credit as cash payout', async () => {
@@ -238,9 +238,9 @@ describe('TransactionsScreen (unified Agent history)', () => {
     await waitFor(() =>
       expect(getByTestId('transaction-row-claim-agent-float-internal-uuid-5')).toBeTruthy(),
     );
-    expect(getByText('Cash→Cash cash payout')).toBeTruthy();
+    expect(getByText('Cash paid out')).toBeTruthy();
     expect(getByText('+₦4,500.00')).toBeTruthy();
-    expect(getByText('Cash→Cash claim')).toBeTruthy();
+    expect(getByText('Claim cash')).toBeTruthy();
   });
 
   test('B.load-more enlarges the page limit while server reports hasNextPage', async () => {
@@ -265,9 +265,9 @@ describe('TransactionsScreen (unified Agent history)', () => {
       .mockResolvedValueOnce(pageOf([cashInRow]));
     const { getByText, getByTestId, queryByText } = wrap(<TransactionsScreen />);
     await waitFor(() =>
-      expect(getByText('The service is temporarily unavailable. Please retry.')).toBeTruthy(),
+      expect(getByText('The service is busy. Try again in a moment.')).toBeTruthy(),
     );
-    fireEvent.press(getByText(/Try|Retry/));
+    fireEvent.press(getByText('Try again'));
     await waitFor(() =>
       expect(getByTestId('transaction-row-journal-internal-uuid-1')).toBeTruthy(),
     );
@@ -278,7 +278,7 @@ describe('TransactionsScreen (unified Agent history)', () => {
     mockApi.getAgentTransactions.mockRejectedValue(apiError('Unauthorized', 401));
     const { getByText } = wrap(<TransactionsScreen />);
     await waitFor(() =>
-      expect(getByText('Your session has expired. Please log in again.')).toBeTruthy(),
+      expect(getByText('You were signed out. Sign in again.')).toBeTruthy(),
     );
   });
 
@@ -317,9 +317,9 @@ describe('TransactionsScreen (unified Agent history)', () => {
     );
     expect(receiptView.getByTestId('history-receipt')).toBeTruthy();
     expect(receiptView.getByTestId('receipt-heading').props.children).toBe(
-      'Cash→Cash send Receipt',
+      'Send cash receipt',
     );
-    expect(receiptView.getByTestId('receipt-status').props.children).toBe('UNCLAIMED');
+    expect(receiptView.getByTestId('receipt-status').props.children).toBe('Waiting to be collected');
 
     mockRoute = { key: 'k', name: 'TransactionReceipt', params: { itemId: 'not-cached' } };
     const missingView = render(
@@ -329,7 +329,7 @@ describe('TransactionsScreen (unified Agent history)', () => {
     );
     expect(missingView.getByTestId('history-receipt-missing')).toBeTruthy();
 
-    // Tapping Reload from transaction history fetches from server and recovers the receipt
+    // Tapping Load it again fetches from server and recovers the receipt
     mockApi.getAgentTransactions.mockResolvedValueOnce(pageOf([{ ...c2cRow, id: 'not-cached' }]));
     fireEvent.press(missingView.getByTestId('history-receipt-reload'));
     await waitFor(() => expect(missingView.getByTestId('history-receipt')).toBeTruthy());
@@ -343,7 +343,7 @@ describe('TransactionsScreen (unified Agent history)', () => {
     expect(getAllByText(/Jun 2026/).length).toBeGreaterThan(0);
     fireEvent.changeText(getByTestId('history-search'), 'C2C-x1');
     await waitFor(() => expect(getByTestId('history-search-scope')).toBeTruthy());
-    expect(getByText(/1 of 2 loaded transactions match/)).toBeTruthy();
+    expect(getByText(/1 of 2 found/)).toBeTruthy();
     expect(queryByTestId('transaction-row-journal-internal-uuid-1')).toBeNull();
     expect(getByTestId('transaction-row-transfer-internal-uuid-2')).toBeTruthy();
     fireEvent.press(getByTestId('history-search-clear'));
@@ -394,6 +394,7 @@ describe('TransactionsScreen (unified Agent history)', () => {
     expect(receiptView.queryByText(/08030000099/)).toBeNull();
     expect(receiptView.getAllByText(/080 \*\*\* 0099/).length).toBeGreaterThan(0);
     fireEvent.press(receiptView.getByTestId('receipt-share'));
+    fireEvent.press(receiptView.getByTestId('receipt-as-text'));
     expect(shareSpy).toHaveBeenCalledTimes(1);
     const message = (shareSpy.mock.calls[0]?.[0] as { message: string }).message;
     expect(message).not.toContain('08030000099');

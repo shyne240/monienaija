@@ -7,8 +7,7 @@ import { useMutation } from '@tanstack/react-query';
 import { theme } from '../../../theme';
 
 const { brand } = theme;
-import { Card } from '../../../components/Card';
-import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
+import { Notice, PersonCard } from '../../../components/Kit';
 import { CashToCashAvailabilityNotice } from '../../../components/CashToCashAvailabilityNotice';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -22,7 +21,7 @@ import {
 import type { RootStackParamList } from '../../../navigation/types';
 
 /**
- * Normalizes any Nigerian phone number or receiving number to 10-digit canonical form.
+ * Normalizes any For example 08012345678 or receiving number to 10-digit canonical form.
  * Matches backend AgentReceivingNumberService.canonicalizeTo10.
  */
 export function canonicalizePhoneNumber(input: string): string | null {
@@ -50,7 +49,7 @@ export function maskPhoneNumber(value: string): string {
 /**
  * Cash→Cash — Step 1: Beneficiary Phone (V1-AGENT-MOBILE-07 / C2C-1).
  *
- * The agent enters the beneficiary's Nigerian phone number.
+ * The agent enters the beneficiary's For example 08012345678.
  * The sender's cash is collected while the transfer principal is reserved for an eligible Customer's claim.
  * If verified via the resolver, AGENT recipients are strictly blocked (backend rule).
  * Unregistered recipients remain valid initiation targets but must register before a claim can be completed.
@@ -99,7 +98,7 @@ export const CashToCashRecipientScreen: React.FC = () => {
   const getCanonicalOrSetError = (): string | null => {
     const canonical = canonicalizePhoneNumber(phoneInput);
     if (!canonical) {
-      setClientError('Enter a valid Nigerian phone number (e.g. 08012345678)');
+      setClientError('Enter a valid For example 08012345678 (e.g. 08012345678)');
       return null;
     }
     return canonical;
@@ -151,7 +150,7 @@ export const CashToCashRecipientScreen: React.FC = () => {
    * authoritative signal is the authorization call itself failing closed with 503. (The body masks
    * the reason, so the client learns "refused", not "no approved policy" — see
    * `isCashToCashAuthorizationRefused`.) What we must never do is keep offering a usable-looking
-   * "Continue to Amount" after the server has already refused. Once a 503 has been observed, the
+   * "Continue" after the server has already refused. Once a 503 has been observed, the
    * progression is withdrawn and only the unavailable state remains.
    */
   const sendingUnavailable =
@@ -164,34 +163,11 @@ export const CashToCashRecipientScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Text style={styles.title} accessibilityRole="header">
-          Enter beneficiary
+          Send for cash pickup
         </Text>
-        <Text style={styles.helper}>Person who will receive the cash.</Text>
-        {/*
-          Availability copy (audit finding, revised per review).
-
-          Cash→Cash funding authorization is fail-closed in the product until an approved funding
-          policy is provisioned for the Agent's institution, so a transfer cannot be authorized on
-          the normal path. The screen must therefore NOT instruct the Agent to collect the sender's
-          cash, and must not teach the ledger mechanics — the Agent needs to know two things only:
-          it is unavailable right now, and what to do instead.
-
-          The previous version ran to three sentences of settlement/policy explanation in the main
-          flow; that belongs in support material, not above the first field. This keeps a single
-          concise unavailable state with one clear next action.
-
-          User-facing wording only: no policy check, limit or authorization guard is bypassed,
-          relaxed, or reordered. Cash-collection and handover rules are unchanged.
-        */}
-        {/*
-          Shown whenever this screen is reachable, because Cash→Cash funding authorization is
-          fail-closed in the product: there is no approved funding-policy source, so the operation
-          cannot be authorized. The Agent is told the state and the next action, not the mechanics.
-        */}
+        <Text style={styles.helper}>Who is sending, and who will receive the cash?</Text>
+        {/* The server decides whether this is allowed; there is nothing to ask it beforehand. */}
         <CashToCashAvailabilityNotice refused={sendingUnavailable} />
-        <Text style={styles.helper}>
-          Enter the sender and beneficiary details for this cash transfer.
-        </Text>
         <View style={styles.entryForm}>
           <Input
             autoCapitalize="none"
@@ -201,8 +177,9 @@ export const CashToCashRecipientScreen: React.FC = () => {
             autoComplete="tel"
             textContentType="telephoneNumber"
             returnKeyType="next"
-            label="Sender phone number"
-            placeholder="Nigerian phone number"
+            icon="user"
+            label="Sender’s phone number"
+            placeholder="For example 08012345678"
             value={senderPhoneInput}
             maxLength={20}
             testID="sender-phone-input"
@@ -212,22 +189,21 @@ export const CashToCashRecipientScreen: React.FC = () => {
             }}
           />
           <Text style={[styles.helper, styles.fieldNotice]} testID="sender-phone-notice">
-            Enter the sending customer&apos;s Nigerian phone number (never your Agent login phone).
-            Confirm it carefully before sending — the issued sender phone and 6-digit transfer
-            number cannot be edited later.
+            The sender’s own phone, not yours. Check it well. It cannot be changed later.
           </Text>
 
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="phone-pad"
-            accessibilityLabel="Beneficiary phone number"
+            accessibilityLabel="Receiver’s phone number"
             autoComplete="tel"
             textContentType="telephoneNumber"
             returnKeyType="done"
             onSubmitEditing={handleVerify}
-            label="Beneficiary phone number"
-            placeholder="Nigerian phone number"
+            icon="user"
+            label="Receiver’s phone number"
+            placeholder="For example 08012345678"
             value={phoneInput}
             maxLength={18}
             testID="beneficiary-phone-input"
@@ -241,19 +217,19 @@ export const CashToCashRecipientScreen: React.FC = () => {
               resolveMutation.reset();
             }}
           />
-          <View style={styles.buttonRow}>
-            <Button
-              loading={resolveMutation.isPending}
-              label="Verify phone (optional)"
-              variant="outline"
-              onPress={handleVerify}
-              testID="beneficiary-verify-button"
-            />
-          </View>
+          <Button
+            loading={resolveMutation.isPending}
+            label="Check this number"
+            variant="text"
+            size="small"
+            style={styles.check}
+            onPress={handleVerify}
+            testID="beneficiary-verify-button"
+          />
         </View>
 
         {!isAgent && (!!clientError || (resolveMutation.isError && !isUnregistered)) && (
-          <View style={styles.errorBanner}>
+          <Notice tone="peach" title="Check the number">
             <Text
               style={styles.errorText}
               accessibilityRole="alert"
@@ -262,67 +238,55 @@ export const CashToCashRecipientScreen: React.FC = () => {
             >
               {clientError || describeApiError(resolveMutation.error)}
             </Text>
-          </View>
+          </Notice>
         )}
 
         {resolveMutation.isPending && (
-          <Text style={styles.muted} accessibilityLiveRegion="polite" testID="beneficiary-resolving">
-            Verifying phone number…
+          <Text
+            style={styles.muted}
+            accessibilityLiveRegion="polite"
+            testID="beneficiary-resolving"
+          >
+            Checking…
           </Text>
         )}
 
         {isUnregistered && (
-          <Card style={[styles.card, styles.unregisteredCard]} testID="beneficiary-unregistered-card">
-            <Text style={styles.sectionTitle}>Unregistered Beneficiary</Text>
-            <Text style={styles.infoText}>
-              This phone is unregistered. The recipient must register and become eligible before a
-              claim can be completed. An eligible claim can credit the Customer wallet or the
-              claiming Agent's NGN float for cash payout; physical handover is separate from ledger
-              settlement.
-            </Text>
-          </Card>
+          <Notice icon="user" title="No MonieNaija wallet" testID="beneficiary-unregistered-card">
+            You can still send. The receiver must open a MonieNaija account before they collect the
+            money.
+          </Notice>
         )}
 
         {resolvedView && (
-          <Card
-            style={[
-              styles.card,
-              resolvedView.ownerType === 'CUSTOMER' ? styles.verifiedCard : styles.ineligibleCard,
-            ]}
-            testID="beneficiary-resolved-card"
-          >
-            <View style={styles.identityRow}>
-              <RecipientIdentityGlyph />
-              <View style={styles.identityContent}>
-                <Text style={styles.sectionTitle}>
-                  {resolvedView.ownerType === 'CUSTOMER' ? 'Registered Customer' : 'Agent Account'}
-                </Text>
-                <Text style={styles.displayName} testID="beneficiary-display">
-                  {resolvedView.display}
-                </Text>
-                <Text style={styles.receivingNumber} testID="beneficiary-number">
-                  {maskPhoneNumber(resolvedView.receivingNumber)}
-                </Text>
-              </View>
-            </View>
-            {isAgent && (
-              <Text style={styles.errorText} testID="beneficiary-agent-ineligible">
-                Agent accounts cannot receive Cash→Cash transfers.
+          <View style={styles.result} testID="beneficiary-resolved-card">
+            <PersonCard name={resolvedView.display} nameTestID="beneficiary-display">
+              <Text style={styles.muted} testID="beneficiary-number">
+                {maskPhoneNumber(resolvedView.receivingNumber)}
               </Text>
+            </PersonCard>
+            {isAgent && (
+              <Notice tone="peach" title="Not a customer">
+                <Text style={styles.errorText} testID="beneficiary-agent-ineligible">
+                  This number belongs to an agent. Use the receiver’s own number.
+                </Text>
+              </Notice>
             )}
-          </Card>
+          </View>
         )}
 
+        <View style={styles.spacer} />
         {!isAgent && !sendingUnavailable && (
           <Button
-            label="Continue to Amount"
+            size="large"
+            label="Continue"
             onPress={handleContinue}
             testID="beneficiary-continue"
           />
         )}
         {!isAgent && sendingUnavailable && (
-          <Text style={styles.unavailableFootnote} testID="c2c-unavailable-progression-note">
-            There is no next step to take here. Do not take cash from a customer for this transfer.
+          <Text style={styles.muted} testID="c2c-unavailable-progression-note">
+            Do not take cash from the customer for this transfer.
           </Text>
         )}
       </ScrollView>
@@ -351,7 +315,7 @@ const styles = StyleSheet.create({
   /**
    * Inline note under a field. The Input primitive already ends with its own bottom margin, so this
    * only needs to guarantee separation from the NEXT field's label — without it the note sits
-   * flush against "Beneficiary phone number" and reads as if it belonged to that label.
+   * flush against "Receiver’s phone number" and reads as if it belonged to that label.
    */
   fieldNotice: {
     marginBottom: theme.spacing.sm,
@@ -361,59 +325,19 @@ const styles = StyleSheet.create({
    * the approved amber notice wash rather than the red error treatment, and states the situation
    * plus the next action instead of explaining the ledger.
    */
-  unavailableFootnote: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    lineHeight: 20,
-    textAlign: 'center',
-  },
   entryForm: { marginTop: theme.spacing.xs },
-  card: {},
-  identityRow: { flexDirection: 'row', alignItems: 'stretch' },
-  identityContent: { flex: 1, minWidth: 0 },
-  verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
   // Cream = pending/registration still required; peach = cannot receive (board washes).
-  unregisteredCard: { backgroundColor: brand.wash.cream, borderColor: brand.wash.cream },
-  ineligibleCard: { backgroundColor: brand.wash.peach, borderColor: brand.wash.peach },
-  buttonRow: {
-    marginTop: theme.spacing.xs,
-  },
-  sectionTitle: {
-    fontSize: theme.typography.sizes.md,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.ink.strong,
-    marginBottom: theme.spacing.xs,
-  },
-  displayName: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.body,
-  },
-  receivingNumber: {
-    fontSize: theme.typography.sizes.lg,
-    fontWeight: theme.typography.weights.bold,
-    letterSpacing: 1.5,
-    color: brand.ink.body,
-    fontVariant: ['tabular-nums'],
-    marginVertical: theme.spacing.xs,
-  },
-  infoText: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    lineHeight: 18,
-  },
   muted: {
     fontSize: theme.typography.sizes.sm,
     color: brand.ink.muted,
   },
-  errorBanner: {
-    backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-  },
   errorText: {
-    color: theme.colors.feedback.error,
+    marginTop: 3,
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
+    lineHeight: 19,
+    color: brand.ink.body,
   },
+  spacer: { flex: 1, minHeight: theme.spacing.md },
+  check: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  result: { gap: theme.spacing.md },
 });

@@ -30,11 +30,11 @@ describe('LoginScreen', () => {
   test('validates required fields without exposing internal terminology', () => {
     const { getByTestId, getByText, queryByText } = render(<LoginScreen />);
     fireEvent.press(getByTestId('login-button'));
-    expect(getByText('Enter your Agent ID to continue')).toBeTruthy();
+    expect(getByText('Enter your agent number or phone number')).toBeTruthy();
 
     fireEvent.changeText(getByTestId('agent-id-input'), 'not-a-uuid');
     fireEvent.press(getByTestId('login-button'));
-    expect(getByText(/That Agent ID does not look right/)).toBeTruthy();
+    expect(getByText(/That number does not look right/)).toBeTruthy();
 
     // Arena 3 correction: no user-facing string may say "UUID".
     expect(queryByText(/UUID/i)).toBeNull();
@@ -52,10 +52,10 @@ describe('LoginScreen', () => {
   });
 
   test('expiry guidance does not invent an operation outcome', () => {
-    useAuthStore.setState({ error: 'Your session has expired. Please log in again.' });
+    useAuthStore.setState({ error: 'You were signed out. Sign in again.' });
     const { getByTestId, queryByText } = render(<LoginScreen />);
     expect(getByTestId('login-expiry-recovery').props.children).toContain(
-      'Session expiry does not establish the outcome.',
+      'check History before you try again.',
     );
     expect(queryByText(/Your last money operation was not authorized/)).toBeNull();
   });

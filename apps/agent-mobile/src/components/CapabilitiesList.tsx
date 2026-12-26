@@ -15,9 +15,9 @@ import type { AgentCapabilities, AgentCanonicalService } from '../services/agent
  */
 
 const PRESENTED_SERVICES: ReadonlyArray<{ canonical: AgentCanonicalService; label: string }> = [
-  { canonical: 'CASH_IN', label: 'Cash → Wallet' },
-  { canonical: 'CASH_OUT', label: 'Wallet → Cash' },
-  { canonical: 'CASH_TO_CASH', label: 'Cash → Cash' },
+  { canonical: 'CASH_IN', label: 'Cash-in' },
+  { canonical: 'CASH_OUT', label: 'Cash-out' },
+  { canonical: 'CASH_TO_CASH', label: 'Send and claim cash' },
 ];
 
 interface CapabilitiesListProps {
@@ -56,7 +56,7 @@ export const CapabilitiesList: React.FC<CapabilitiesListProps> = ({ capabilities
                 ]}
                 testID={`capability-state-${canonical.toLowerCase().replaceAll('_', '-')}`}
               >
-                {enabled ? 'Enabled' : 'Unavailable'}
+                {enabled ? 'On' : 'Off'}
               </Text>
             </View>
           </View>
@@ -67,9 +67,9 @@ export const CapabilitiesList: React.FC<CapabilitiesListProps> = ({ capabilities
 };
 
 function describeCapabilityReason(reason?: string | null): string {
-  if (reason === 'MISSING_AGENT_CLASS') return 'No agent class is assigned yet.';
+  if (reason === 'MISSING_AGENT_CLASS') return 'MonieNaija has not set up your account yet.';
   // The backend returns machine codes; do not display them as customer-facing copy.
-  if (!reason || /^[A-Z][A-Z0-9_]*$/.test(reason)) return 'Unavailable for your account';
+  if (!reason || /^[A-Z][A-Z0-9_]*$/.test(reason)) return 'Not switched on for you';
   return reason;
 }
 

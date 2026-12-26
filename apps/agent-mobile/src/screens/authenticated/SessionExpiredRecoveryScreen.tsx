@@ -101,7 +101,7 @@ export function SessionExpiredRecoveryScreen() {
         const result = await recoverAgentCashOut(pending.idempotencyKey);
         setReconciled({
           state: 'completed',
-          detail: `Cash-out of ${formatNairaFromMinor(pending.amountMinor)} was completed. Reference and receipt are available in History.`,
+          detail: `Cash-out of ${formatNairaFromMinor(pending.amountMinor)} was completed. The receipt is in History.`,
         });
         void result;
         return;
@@ -118,11 +118,11 @@ export function SessionExpiredRecoveryScreen() {
             exhausted
               ? {
                   state: 'pending',
-                  detail: `Funding of ${formatNairaFromMinor(pending.amountMinor)} was recorded but is now ${recovery.lifecycleStatus.toLowerCase()}. Contact support before sending anything else.`,
+                  detail: `Your cash transfer of ${formatNairaFromMinor(pending.amountMinor)} is now ${recovery.lifecycleStatus.toLowerCase()}. Contact support before you send anything else.`,
                 }
               : {
                   state: 'completed',
-                  detail: `Funding of ${formatNairaFromMinor(pending.amountMinor)} was recorded. Reference ${recovery.transferNumber ?? recovery.transferId} is in History.`,
+                  detail: `Your cash transfer of ${formatNairaFromMinor(pending.amountMinor)} went through.${recovery.transferNumber ? ` The number is ${recovery.transferNumber}.` : ""} Look in History.`,
                 },
           );
           return;
@@ -131,8 +131,8 @@ export function SessionExpiredRecoveryScreen() {
           state: 'pending',
           detail:
             recovery.status === 'EVIDENCE_REVIEW'
-              ? 'This transfer is under evidence review, so its outcome is not settled yet. Nothing new has been sent.'
-              : 'The server cannot confirm this transfer yet. Nothing new has been sent; check again shortly.',
+              ? 'MonieNaija is checking this transfer. Nothing new was sent.'
+              : 'We cannot confirm this transfer yet. Nothing new was sent. Check again soon.',
         });
         return;
       }
@@ -143,10 +143,10 @@ export function SessionExpiredRecoveryScreen() {
         state: 'unsupported_contract',
         detail:
           destination?.blockedReason ??
-          'This operation has no status check, so the app cannot confirm its outcome.',
+          'We could not check this one. Look in History.',
       });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'The status check failed.';
+      const msg = e instanceof Error ? e.message : 'We could not check it.';
       setReconciled({ state: 'error', detail: msg });
     }
   }, [pending, destination]);
@@ -159,11 +159,10 @@ export function SessionExpiredRecoveryScreen() {
     >
       <Card>
         <Text style={styles.title} testID="session-recovery-title">
-          Your session expired
+          You were signed out
         </Text>
         <Text style={styles.body} testID="session-recovery-explanation">
-          Session expiry does not establish the outcome of an interrupted operation. Check its
-          status before retrying. Signing in again does not resubmit it.
+          Your last transaction may have gone through. Check it before you try again. Signing in does not send it again.
         </Text>
       </Card>
 
@@ -176,7 +175,7 @@ export function SessionExpiredRecoveryScreen() {
       {!pending && !loadError && (
         <Card testID="session-recovery-nothing-pending">
           <Text style={styles.body}>
-            There is no interrupted operation saved on this device for your account.
+            Nothing is waiting to be checked.
           </Text>
         </Card>
       )}
@@ -184,33 +183,32 @@ export function SessionExpiredRecoveryScreen() {
       {pending && (
         <>
           <Card testID="session-recovery-summary">
-            <Text style={styles.label}>Interrupted operation</Text>
+            <Text style={styles.label}>Unfinished transaction</Text>
             <Text style={styles.value} testID="session-recovery-operation">
               {pending.operationType === 'CASH_IN'
-                ? 'Cash-in (Cash → Wallet)'
+                ? 'Cash-in'
                 : pending.operationType === 'CASH_OUT'
-                  ? 'Cash-out (Wallet → Cash)'
-                  : 'Cash-to-cash send'}
+                  ? 'Cash-out'
+                  : 'Send cash'}
             </Text>
             <Text style={styles.label}>Amount</Text>
             <Text style={styles.value} testID="session-recovery-amount">
               {formatNairaFromMinor(pending.amountMinor)}
             </Text>
             <Text style={styles.note} testID="session-recovery-key-note">
-              The original reference for this attempt has been kept, so checking its status cannot
-              create a second operation.
+              Checking does not send it twice.
             </Text>
           </Card>
 
           <Card testID="session-recovery-outcome">
             {reconciled.state === 'idle' && (
               <Text style={styles.body} testID="session-recovery-idle-copy">
-                Check the status of this operation before doing anything else.
+                Check this transaction before you do anything else.
               </Text>
             )}
             {reconciled.state === 'checking' && (
               <Text style={styles.body} testID="session-recovery-checking">
-                Checking with the server…
+                Checking…
               </Text>
             )}
             {reconciled.state === 'completed' && (
@@ -243,7 +241,7 @@ export function SessionExpiredRecoveryScreen() {
             */}
             <Button
               label={
-                reconciled.state === 'checking' ? 'Checking…' : 'Check status'
+                reconciled.state === 'checking' ? 'Checking…' : 'Check now'
               }
               onPress={() => void reconcile()}
               testID="session-recovery-check-button"
@@ -259,7 +257,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.brand.surface.page },
   content: { padding: 16, gap: 12 },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: theme.brand.ink.strong,
     marginBottom: 8,

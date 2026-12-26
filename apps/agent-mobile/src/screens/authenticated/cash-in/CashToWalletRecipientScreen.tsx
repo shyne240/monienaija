@@ -7,8 +7,7 @@ import { useMutation } from '@tanstack/react-query';
 import { theme } from '../../../theme';
 
 const { brand } = theme;
-import { Card } from '../../../components/Card';
-import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
+import { Notice, PersonCard } from '../../../components/Kit';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -57,7 +56,7 @@ export const CashToWalletRecipientScreen: React.FC = () => {
   const handleContinue = () => {
     const cleaned = sanitizeForLookup(identifier);
     if (!/^(\+?\d{10,13})$/.test(cleaned)) {
-      setClientError('Enter the 10-digit MonieNaija receiving number (or phone number)');
+      setClientError('Enter the customer’s phone number');
       setRecipient(null);
       return;
     }
@@ -68,11 +67,11 @@ export const CashToWalletRecipientScreen: React.FC = () => {
   const handleProceed = () => {
     if (!recipient) return;
     if (recipient.ownerType !== 'CUSTOMER') {
-      setClientError('Only Customer wallets can receive Cash→Wallet credits');
+      setClientError('Cash-in is for customers only');
       return;
     }
     if (recipient.status !== 'ACTIVE') {
-      setClientError('This recipient wallet is not active');
+      setClientError('This customer’s wallet is not active');
       return;
     }
     navigation.navigate('CashToWalletAmount', { recipient });
@@ -87,23 +86,21 @@ export const CashToWalletRecipientScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>Find customer</Text>
-        <Text style={styles.helper}>
-          Enter the customer&apos;s MonieNaija receiving number or phone number to verify their
-          wallet.
-        </Text>
+        <Text style={styles.helper}>Enter the customer’s phone number or MonieNaija number.</Text>
 
         <View style={styles.entryForm}>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="number-pad"
-            label="Receiving number"
+            icon="user"
+            label="Phone or MonieNaija number"
             accessibilityLabel="Customer receiving number"
             accessibilityHint="Enter the 10-digit MonieNaija receiving number, or the customer phone number"
             autoComplete="tel"
             returnKeyType="search"
             onSubmitEditing={handleContinue}
-            placeholder="e.g. 8000000001"
+            placeholder="For example 08012345678"
             value={identifier}
             maxLength={15}
             testID="recipient-input"
@@ -115,16 +112,10 @@ export const CashToWalletRecipientScreen: React.FC = () => {
               resolveMutation.reset();
             }}
           />
-          <Button
-            loading={resolveMutation.isPending}
-            label="Verify customer"
-            onPress={handleContinue}
-            testID="recipient-verify-button"
-          />
         </View>
 
         {!!clientError && (
-          <View style={styles.errorBanner}>
+          <Notice tone="peach" title="Check the number">
             <Text
               style={styles.errorText}
               testID="recipient-error"
@@ -133,56 +124,60 @@ export const CashToWalletRecipientScreen: React.FC = () => {
             >
               {clientError}
             </Text>
-          </View>
+          </Notice>
         )}
 
         {resolveMutation.isPending && (
           <Text style={styles.muted} testID="recipient-resolving">
-            Verifying recipient…
+            Looking for the customer…
           </Text>
         )}
 
         {recipient && (
-          <Card
-            style={[styles.card, eligible && styles.verifiedCard]}
-            testID="recipient-identity-card"
-          >
-            <View style={styles.identityRow}>
-              <RecipientIdentityGlyph />
-              <View style={styles.identityContent}>
-                <Text style={styles.sectionTitle}>
-                  {eligible
-                    ? '✓ Customer verified'
-                    : recipient.ownerType === 'CUSTOMER'
-                      ? 'Customer wallet'
-                      : 'Agent wallet'}
-                </Text>
-                <Text style={styles.displayName} testID="recipient-display">
-                  {recipient.display}
-                </Text>
-                <Text selectable style={styles.receivingNumber} testID="recipient-number">
-                  {recipient.receivingNumber}
-                </Text>
-                <Text style={styles.muted} testID="recipient-status">
-                  Wallet status: {recipient.status}
-                </Text>
-              </View>
-            </View>
-            {recipient.ownerType !== 'CUSTOMER' && (
-              <Text style={styles.errorText} testID="recipient-ineligible">
-                Agent wallets cannot receive Cash→Wallet credits.
+          <View style={styles.result} testID="recipient-identity-card">
+            {eligible && (
+              <Notice icon="check" title="Customer found">
+                Check that this is the right person.
+              </Notice>
+            )}
+            <PersonCard name={recipient.display} nameTestID="recipient-display">
+              <Text selectable style={styles.receivingNumber} testID="recipient-number">
+                {recipient.receivingNumber}
               </Text>
+            </PersonCard>
+            {recipient.ownerType !== 'CUSTOMER' && (
+              <Notice tone="peach" title="Not a customer">
+                <Text style={styles.errorText} testID="recipient-ineligible">
+                  This number belongs to an agent. Cash-in is for customers.
+                </Text>
+              </Notice>
             )}
             {recipient.ownerType === 'CUSTOMER' && recipient.status !== 'ACTIVE' && (
-              <Text style={styles.errorText} testID="recipient-inactive">
-                This customer wallet is not active and cannot receive credits.
-              </Text>
+              <Notice tone="peach" title="Wallet not active">
+                <Text style={styles.errorText} testID="recipient-inactive">
+                  This customer cannot receive money now. Ask them to contact support.
+                </Text>
+              </Notice>
             )}
-          </Card>
+          </View>
         )}
 
-        {recipient && eligible && (
-          <Button label="Continue" onPress={handleProceed} testID="recipient-continue" />
+        <View style={styles.spacer} />
+        {recipient && eligible ? (
+          <Button
+            size="large"
+            label="Continue"
+            onPress={handleProceed}
+            testID="recipient-continue"
+          />
+        ) : (
+          <Button
+            size="large"
+            loading={resolveMutation.isPending}
+            label="Find customer"
+            onPress={handleContinue}
+            testID="recipient-verify-button"
+          />
         )}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -193,10 +188,10 @@ function describeRecipientLookupError(error: unknown): string {
   if (error instanceof Error && error.name === 'ApiError') {
     const status = (error as Error & { status?: number }).status;
     if (status === 404) {
-      return 'Customer not found. Check the receiving number and try again.';
+      return 'Customer not found. Check the number and try again.';
     }
     if (status === 409) {
-      return 'This customer has no single active NGN wallet available for cash-in. Confirm the number or ask the customer to contact support.';
+      return 'This customer cannot receive money now. Check the number or ask them to contact support.';
     }
   }
   return describeApiError(error);
@@ -211,7 +206,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
   },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },
@@ -221,42 +216,17 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   entryForm: { marginTop: theme.spacing.md },
-  card: {},
-  identityRow: { flexDirection: 'row', alignItems: 'stretch' },
-  identityContent: { flex: 1, minWidth: 0 },
-  verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
-  sectionTitle: {
-    flexShrink: 1,
-    fontSize: theme.typography.sizes.md,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.ink.strong,
-    marginBottom: theme.spacing.xs,
-  },
-  displayName: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.body,
-  },
-  receivingNumber: {
-    fontSize: theme.typography.sizes.lg,
-    fontWeight: theme.typography.weights.bold,
-    letterSpacing: 1.5,
-    color: brand.ink.body,
-    fontVariant: ['tabular-nums'],
-    marginVertical: theme.spacing.xs,
-  },
+  result: { gap: theme.spacing.md },
+  spacer: { flex: 1, minHeight: theme.spacing.md },
+  receivingNumber: { marginTop: 2, fontSize: theme.typography.sizes.sm, color: brand.ink.body },
   muted: {
     fontSize: theme.typography.sizes.sm,
     color: brand.ink.muted,
   },
-  errorBanner: {
-    backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-  },
   errorText: {
-    color: theme.colors.feedback.error,
+    marginTop: 3,
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
+    lineHeight: 19,
+    color: brand.ink.body,
   },
 });

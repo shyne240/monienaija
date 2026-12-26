@@ -3,12 +3,13 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
-import { ApiClient } from '../../services/api-client';
+import { ApiClient, ApiError } from '../../services/api-client';
 import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
-import { getAgentCapabilities } from '../../services/agent-api';
+import { Hero, PersonCard, Rows } from '../../components/Kit';
+import { describeApiError, getAgentCapabilities } from '../../services/agent-api';
 import { theme } from '../../theme';
 import { toPressHandler } from '../../utils/press-handler';
 
@@ -68,6 +69,13 @@ function minor(value: string): string | null {
   const result = `${match[1]}${(match[2] ?? '').padEnd(2, '0')}`.replace(/^0+/, '') || '0';
   return result === '0' ? null : result;
 }
+const priceRows = (quote: Quote) => [
+  { label: 'They get', value: money(quote.amountMinor), testID: 'quote-amount' },
+  { label: 'Fee', value: money(quote.feeMinor) },
+  { label: 'VAT', value: money(quote.vatMinor) },
+  { label: 'Leaves your float', value: money(quote.totalDebitMinor), testID: 'quote-total' },
+];
+
 function money(value: string): string {
   const v = value.padStart(3, '0');
   const whole = v.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -180,7 +188,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const verify = async () => {
     if (inFlight.current || pending) return;
     if (!identifier.trim()) {
-      setError('Enter the recipient phone or receiving number to continue.');
+      setError('Enter the person’s phone or MonieNaija number.');
       return;
     }
     inFlight.current = true;
@@ -201,7 +209,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         throw new Error('Saved recipient identity changed');
       setRecipient(r);
     } catch {
-      setError('Could not verify this recipient. Check the number and try again.');
+      setError('We could not find this person. Check the number and try again.');
     } finally {
       setBusy(false);
       inFlight.current = false;
@@ -219,7 +227,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       });
       setBeneficiaries((items) => [...items.filter((item) => item.id !== saved.id), saved]);
     } catch {
-      setError('Could not save this recipient. You can still send using their number.');
+      setError('We could not save this person. You can still send.');
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -229,7 +237,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     if (inFlight.current || pending || !recipient) return;
     const amountMinor = minor(amount);
     if (!amountMinor) {
-      setError('Enter an amount greater than zero, with at most two decimal places.');
+      setError('Enter an amount more than zero.');
       return;
     }
 
@@ -258,8 +266,15 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       )
         throw new Error('Recipient mismatch');
       setQuote(q);
-    } catch {
-      setError('Could not prepare a transfer quote. Verify the recipient and try again.');
+    } catch (caught) {
+      const status = caught instanceof ApiError ? caught.status : 0;
+      setError(
+        status === 503
+          ? 'Send money is not set up for your shop yet. Nothing was sent. Contact MonieNaija support.'
+          : status >= 400 && status < 500
+            ? describeApiError(caught)
+            : 'We could not work out the fee. Check the person and try again.',
+      );
     } finally {
       setBusy(false);
       inFlight.current = false;
@@ -273,14 +288,14 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       setPending(null);
     } catch {
       setError(
-        'Receipt is available, but recovery storage could not be cleared. Check history before sending again.',
+        'The money was sent. Look in History before you send again.',
       );
     }
   };
   const confirm = async () => {
     if (inFlight.current || !quote || !recipient || !ownerId || !canRetry) return;
     if (!/^\d{4,12}$/.test(pin)) {
-      setError('Enter your 4–12 digit transaction PIN.');
+      setError('Enter your 4-digit PIN.');
       return;
     }
     inFlight.current = true;
@@ -305,9 +320,12 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         { idempotencyKey: record.key, preserveSessionOn401: true },
       );
       await finish(record, result);
-    } catch {
-      setError(
-        'The outcome may be unknown. Check status or retry this exact confirmation; do not start a new transfer.',
+    } catch (caught) {
+      // A refused PIN is the one answer that proves nothing moved.
+      if (caught instanceof ApiError && caught.status === 401 && !pending)
+        setError('Wrong PIN. Nothing was sent. Enter it again.');
+      else setError(
+        'We do not know yet whether this went through. Check now. Do not start another transfer.',
       );
     } finally {
       setBusy(false);
@@ -328,8 +346,8 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         setCanRetry(status.sessionMatches);
         setError(
           status.sessionMatches
-            ? 'Not completed yet. You may retry this same confirmation with your PIN.'
-            : 'This quote belongs to an earlier session. Check status again after it expires; confirmation cannot move to a new session.',
+            ? 'It has not gone through yet. Enter your PIN and press Check again.'
+            : 'You signed in again since then. Wait a few minutes, then check again.',
         );
       } else if (status.status === 'EXPIRED' && !status.receipt) {
         // Server observed expiry with the quote locked, so this quote can no longer post.
@@ -337,7 +355,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           await SecureStorage.removeDurable(storageKey);
         } catch {
           setError(
-            'Could not clear recovery storage. Check status again before starting another transfer.',
+            'We could not clear it. Check again before you start another transfer.',
           );
           return;
         }
@@ -345,14 +363,14 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         setQuote(null);
         setPin('');
         setCanRetry(true);
-        setError('This quote expired without a completed transfer. Request a new quote.');
+        setError('That transfer did not go through. Nothing was sent. Start again.');
       } else
         setError(
-          'This quote is no longer active. Check transaction history and contact support before trying again.',
+          'We could not confirm that transfer. Look in History, or contact support, before you try again.',
         );
     } catch {
       setError(
-        'Status is unavailable for this session. Check history or contact support before trying again.',
+        'We could not check it now. Look in History, or contact support, before you try again.',
       );
     } finally {
       setBusy(false);
@@ -378,7 +396,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     >
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.title} accessibilityRole="header">
-        Send to wallet
+        Send money
       </Text>
       {!!storageError && (
         <View style={styles.errorBanner} accessibilityRole="alert" accessibilityLiveRegion="assertive">
@@ -394,16 +412,16 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       )}
       {!ready && (
         <Text style={styles.body} accessibilityLiveRegion="polite">
-          Loading recovery state…
+          Loading…
         </Text>
       )}
       {ready && gated && (
         <View style={styles.gatedCard} testID="send-not-available">
-          <Text style={styles.cardTitle}>Send money is not available</Text>
+          <Text style={styles.cardTitle}>Send money is off</Text>
           <Text style={styles.body}>
             {capability === 'loading'
-              ? 'Checking whether sending money is enabled for this agent…'
-              : 'Sending money is not enabled for this agent right now. Nothing has been sent.'}
+              ? 'Loading…'
+              : 'MonieNaija has not switched this on for you. Nothing was sent.'}
           </Text>
         </View>
       )}
@@ -412,16 +430,17 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           {pending && (
             <View style={styles.pendingBanner} accessibilityLiveRegion="polite">
               <Text style={styles.body} testID="pending-notice">
-                A transfer needs recovery. Check its status before retrying a restored
-                confirmation. Do not send it again as a new transfer.
+                Your last transfer is not finished. Check it first. Do not send it again.
               </Text>
             </View>
           )}
           {!pending && (
             <>
               <Input
-                label="Recipient phone or receiving number"
-                accessibilityLabel="Recipient phone or receiving number"
+                label="Phone or MonieNaija number"
+                accessibilityLabel="Phone or MonieNaija number"
+                icon="user"
+                placeholder="For example 08012345678"
                 testID="recipient-number"
                 keyboardType="phone-pad"
                 autoComplete="tel"
@@ -435,7 +454,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                   setQuote(null);
                 }}
               />
-              <Button label="Verify recipient" onPress={toPressHandler(verify)} loading={busy} />
+              <Button label="Find person" onPress={toPressHandler(verify)} loading={busy} />
               {beneficiaries
                 .filter((b) => b.isActive && b.receivingNumber)
                 .map((b) => (
@@ -455,18 +474,21 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
             </>
           )}
           {recipient && (
-            <View style={styles.verifiedCard} testID="recipient-verified">
-              <Text style={styles.verifiedLabel}>Recipient (verified)</Text>
-              <Text style={styles.verifiedName} testID="recipient-name">
-                {recipient.display} · {recipient.ownerType} · {maskNumber(recipient.receivingNumber)}
-              </Text>
+            <View testID="recipient-verified">
+              <PersonCard name={recipient.display} nameTestID="recipient-name">
+                <Text style={styles.body}>
+                  {recipient.ownerType === 'AGENT' ? 'MonieNaija agent' : 'MonieNaija customer'} ·{' '}
+                  {maskNumber(recipient.receivingNumber)}
+                </Text>
+              </PersonCard>
             </View>
           )}
           {recipient && !pending && (
             <>
               <Button
-                label="Save recipient"
-                variant="outline"
+                label="Save this person"
+                variant="text"
+                size="small"
                 onPress={toPressHandler(saveRecipient)}
                 loading={busy}
               />
@@ -536,7 +558,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                   );
                 })}
               </View>
-              <Button label="Review fees" onPress={toPressHandler(getQuote)} loading={busy} />
+              <Button label="Continue" onPress={toPressHandler(getQuote)} loading={busy} />
             </>
           )}
           {quote && (
@@ -544,23 +566,11 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               <Text style={styles.cardTitle} accessibilityRole="header">
                 Review transfer
               </Text>
-              <Text style={styles.summaryRow}>Amount: {money(quote.amountMinor)}</Text>
-              <Text style={styles.summaryRow}>Fee: {money(quote.feeMinor)}</Text>
-              <Text style={styles.summaryRow}>VAT: {money(quote.vatMinor)}</Text>
-              <View style={styles.totalRow}>
-                <Text style={styles.totalText}>Total debit: {money(quote.totalDebitMinor)}</Text>
-              </View>
-              <View style={styles.directionRow}>
-                <Text style={styles.body}>Direction</Text>
-                <View style={styles.directionPill}>
-                  <Text style={styles.directionText}>Out of wallet (Send)</Text>
-                </View>
-              </View>
-              <Text style={styles.body}>
-                Quote expires: {new Date(quote.expiresAt).toLocaleString()}
-              </Text>
+              <Rows rows={priceRows(quote)} />
               <Input
-                label="Transaction PIN"
+                icon="lock"
+                placeholder="4 digits"
+                label="Your PIN"
                 accessibilityLabel="Transaction PIN"
                 testID="send-pin"
                 secureTextEntry
@@ -572,7 +582,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                 onChangeText={setPin}
               />
               <Button
-                label={pending ? 'Retry same confirmation' : 'Confirm transfer'}
+                label={pending ? 'Check again' : 'Confirm transfer'}
                 onPress={toPressHandler(confirm)}
                 disabled={!canRetry}
                 loading={busy}
@@ -581,7 +591,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           )}
           {pending && (
             <Button
-              label="Check transfer status"
+              label="Check now"
               variant="outline"
               onPress={toPressHandler(check)}
               loading={busy}
@@ -591,19 +601,15 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       )}
       {receipt && quote && (
         <View style={styles.summary} testID="transfer-receipt">
-          <Text style={styles.title} accessibilityRole="header" accessibilityLiveRegion="polite">
-            Transfer completed
-          </Text>
-          <Text style={styles.summaryRow}>Recipient: {recipient?.display}</Text>
-          <Text style={styles.summaryRow}>Amount: {money(quote.amountMinor)}</Text>
-          <Text style={styles.summaryRow}>Fee: {money(quote.feeMinor)}</Text>
-          <Text style={styles.summaryRow}>VAT: {money(quote.vatMinor)}</Text>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalText}>Total debit: {money(quote.totalDebitMinor)}</Text>
-          </View>
-          <Text style={styles.summaryRow} selectable>
-            Reference: {receipt.paymentReference ?? receipt.id}
-          </Text>
+          <Hero icon="check" title="Money sent" amount={money(quote.amountMinor)}>
+            {`To ${recipient?.display ?? 'their wallet'}`}
+          </Hero>
+          <Rows
+            rows={[
+              ...priceRows(quote),
+              !!receipt.paymentReference && { label: 'Reference', value: receipt.paymentReference },
+            ]}
+          />
           <Button
             label="Transaction history"
             variant="outline"
@@ -611,13 +617,13 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           />
           {pending && (
             <Button
-              label="Check transfer status"
+              label="Check now"
               variant="outline"
               onPress={toPressHandler(check)}
               loading={busy}
             />
           )}
-          {!pending && <Button label="Make another transfer" onPress={reset} />}
+          {!pending && <Button label="Send more money" onPress={reset} />}
         </View>
       )}
     </ScrollView>
@@ -627,16 +633,13 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: brand.surface.page },
   container: { padding: theme.spacing.xl, gap: theme.spacing.md, backgroundColor: brand.surface.page },
-  title: { fontSize: theme.typography.sizes.xl, fontWeight: theme.typography.weights.bold, color: brand.ink.strong },
+  title: { fontSize: theme.typography.sizes.xxl, fontWeight: theme.typography.weights.bold, color: brand.ink.strong },
   cardTitle: { fontSize: theme.typography.sizes.base, fontWeight: theme.typography.weights.bold, color: brand.ink.strong },
   body: { fontSize: theme.typography.sizes.sm, color: brand.ink.body, lineHeight: 20 },
   errorBanner: { backgroundColor: theme.colors.feedback.errorLight, borderRadius: theme.radius.lg, padding: theme.spacing.md },
   error: { color: theme.colors.feedback.error, fontSize: theme.typography.sizes.sm, fontWeight: theme.typography.weights.medium, lineHeight: 20 },
   pendingBanner: { backgroundColor: brand.wash.cream, borderRadius: theme.radius.lg, padding: theme.spacing.md },
   gatedCard: { backgroundColor: brand.wash.cream, borderRadius: theme.radius.lg, padding: theme.spacing.lg, gap: theme.spacing.sm },
-  verifiedCard: { backgroundColor: brand.wash.mint, borderRadius: theme.radius.lg, padding: theme.spacing.lg, gap: theme.spacing.xs },
-  verifiedLabel: { fontSize: theme.typography.sizes.sm, fontWeight: theme.typography.weights.semibold, color: brand.green.dark },
-  verifiedName: { fontSize: theme.typography.sizes.base, fontWeight: theme.typography.weights.bold, color: brand.ink.strong },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   chip: {
     minHeight: 44,
@@ -651,10 +654,4 @@ const styles = StyleSheet.create({
   chipText: { fontSize: theme.typography.sizes.sm, fontWeight: theme.typography.weights.semibold, color: brand.ink.strong },
   pressed: { opacity: 0.75 },
   summary: { gap: theme.spacing.sm, padding: theme.spacing.lg, backgroundColor: brand.wash.mint, borderRadius: theme.radius.lg },
-  summaryRow: { fontSize: theme.typography.sizes.sm, color: brand.ink.body },
-  totalRow: { backgroundColor: brand.wash.cream, borderRadius: theme.radius.md, padding: theme.spacing.md },
-  totalText: { fontSize: theme.typography.sizes.base, fontWeight: theme.typography.weights.bold, color: brand.ink.strong },
-  directionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: theme.spacing.sm },
-  directionPill: { backgroundColor: brand.wash.peach, borderRadius: theme.radius.pill, paddingVertical: 4, paddingHorizontal: theme.spacing.md },
-  directionText: { fontSize: theme.typography.sizes.xs, fontWeight: theme.typography.weights.semibold, color: brand.ink.body },
 });

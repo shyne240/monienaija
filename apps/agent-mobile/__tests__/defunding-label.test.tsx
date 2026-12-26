@@ -205,7 +205,7 @@ describe('AGENT_DEFUNDING vs EXTERNAL_BANK_TRANSFER labels', () => {
       <LimitsSummary products={[bucket('AGENT_DEFUNDING'), bucket('EXTERNAL_BANK_TRANSFER')]} />,
     );
     expect(getByText('Float returned')).toBeTruthy();
-    expect(getByText('Bank transfer out')).toBeTruthy();
+    expect(getByText('Transfer to bank')).toBeTruthy();
     expect(queryByText('Float defunding')).toBeNull();
   });
 });

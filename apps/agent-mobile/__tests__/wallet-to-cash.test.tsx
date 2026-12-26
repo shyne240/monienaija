@@ -126,7 +126,7 @@ describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
     await waitFor(() => expect(getByTestId('w2c-customer-identity-card')).toBeTruthy());
     expect(getByText('Ada Nnaji')).toBeTruthy();
     expect(getByText('8000000001')).toBeTruthy();
-    expect(getByText('Wallet status: ACTIVE')).toBeTruthy();
+    expect(getByText('Customer found')).toBeTruthy();
     // Internal customerId is not rendered:
     expect(queryByText('cust-uuid-12345')).toBeNull();
   });
@@ -166,7 +166,7 @@ describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
       fail(apiError('Not found', 404));
     });
     expect(
-      queryByText('Customer not found. Wallet→Cash requires an active customer wallet.'),
+      queryByText('Customer not found. Check the number.'),
     ).toBeNull();
   });
 
@@ -179,7 +179,7 @@ describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
 
     await waitFor(() =>
       expect(
-        getByText('Customer not found. Wallet→Cash requires an active customer wallet.'),
+        getByText('Customer not found. Check the number.'),
       ).toBeTruthy(),
     );
     expect(queryByTestId('w2c-customer-identity-card')).toBeNull();
@@ -191,7 +191,7 @@ describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
     fireEvent.changeText(getByTestId('w2c-recipient-input'), '123');
     fireEvent.press(getByTestId('w2c-recipient-verify-button'));
 
-    expect(getByText(/10-digit MonieNaija receiving number/)).toBeTruthy();
+    expect(getByText(/Enter the customer’s phone number/)).toBeTruthy();
     expect(mockApi.resolveCustomerRecipient).not.toHaveBeenCalled();
   });
 
@@ -207,7 +207,7 @@ describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
     fireEvent.press(getByTestId('w2c-recipient-verify-button'));
 
     await waitFor(() => expect(getByTestId('w2c-customer-ineligible')).toBeTruthy());
-    expect(getByText(/Only Customer wallets can perform Wallet→Cash/)).toBeTruthy();
+    expect(getByText(/This number belongs to an agent/)).toBeTruthy();
     expect(queryByTestId('w2c-recipient-continue')).toBeNull();
   });
 
@@ -223,7 +223,7 @@ describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
 
     await waitFor(() => expect(getByTestId('w2c-customer-inactive')).toBeTruthy());
     expect(
-      getByText(/This customer wallet is not active and cannot perform cash-out/),
+      getByText(/This customer’s wallet is not active/),
     ).toBeTruthy();
     expect(queryByTestId('w2c-recipient-continue')).toBeNull();
   });
@@ -259,7 +259,7 @@ describe('Wallet→Cash — Step 2: Amount Entry Screen', () => {
 
     fireEvent.changeText(getByTestId('w2c-amount-input'), '0');
     fireEvent.press(getByTestId('w2c-amount-continue'));
-    expect(getByText(/greater than zero/)).toBeTruthy();
+    expect(getByText(/more than zero/)).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
 
     fireEvent.changeText(getByTestId('w2c-amount-input'), '-100');
@@ -292,7 +292,7 @@ describe('Wallet→Cash — Step 2: Amount Entry Screen', () => {
     const { getByTestId, getByText } = wrap(<WalletToCashAmountScreen />);
 
     fireEvent.changeText(getByTestId('w2c-amount-input'), '3000');
-    expect(getByTestId('w2c-amount-preview').props.children.join('')).toContain('₦3,000.00 NGN');
+    expect(getByTestId('w2c-amount-preview').props.children.join('')).toContain('₦3,000.00');
 
     fireEvent.press(getByTestId('w2c-amount-continue'));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
@@ -327,14 +327,15 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
   });
 
   test('summary displays authoritative customer identity and amount without client-side fee math', async () => {
-    const { getByText, getByTestId } = wrap(<WalletToCashConfirmScreen />);
+    const { getAllByText, getByText, getByTestId } = wrap(<WalletToCashConfirmScreen />);
     await waitFor(() =>
       expect(getByTestId('w2c-confirm-submit').props.accessibilityState.disabled).toBe(false),
     );
     expect(getByTestId('w2c-confirm-summary-card')).toBeTruthy();
     expect(getByText('Ada Nnaji')).toBeTruthy();
     expect(getByText('8000000001')).toBeTruthy();
-    expect(getByText('₦3,000.00 NGN')).toBeTruthy();
+    // Leaves the wallet, and is added to the float.
+    expect(getAllByText('₦3,000.00')).toHaveLength(2);
   });
 
   test('client-side validation: blocks submit if MFA challenge has not been requested', async () => {
@@ -371,13 +372,13 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
     // Fill OTP, leave Customer PIN empty
     fireEvent.changeText(getByTestId('w2c-otp-input'), '123456');
     fireEvent.press(getByTestId('w2c-confirm-submit'));
-    expect(getByText('Enter the customer transaction PIN')).toBeTruthy();
+    expect(getByText('Ask the customer to enter their PIN')).toBeTruthy();
     expect(mockApi.agentCashOut).not.toHaveBeenCalled();
 
     // Fill Customer PIN, leave Agent PIN empty
     fireEvent.changeText(getByTestId('w2c-customer-pin-input'), '1111');
     fireEvent.press(getByTestId('w2c-confirm-submit'));
-    expect(getByText('Enter your agent transaction PIN')).toBeTruthy();
+    expect(getByText('Enter your PIN')).toBeTruthy();
     expect(mockApi.agentCashOut).not.toHaveBeenCalled();
   });
 
@@ -460,7 +461,7 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
 
     await waitFor(() =>
       expect(getByTestId('w2c-confirm-error').props.children).toBe(
-        'Customer transaction PIN is invalid. Ask the customer to check and try again.',
+        'The customer’s PIN is wrong. Ask them to try again.',
       ),
     );
     // Credentials wiped from state on error:
@@ -487,7 +488,7 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
 
     await waitFor(() =>
       expect(getByTestId('w2c-confirm-error').props.children).toBe(
-        'Agent transaction PIN is incorrect. Try again.',
+        'Your PIN is wrong. Try again.',
       ),
     );
   });
@@ -510,7 +511,7 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
 
     await waitFor(() =>
       expect(getByTestId('w2c-confirm-error').props.children).toBe(
-        'Customer verification code (OTP) is invalid. Check the code and try again.',
+        'The customer’s code is wrong. Check it and try again.',
       ),
     );
   });
@@ -533,7 +534,7 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
 
     await waitFor(() =>
       expect(getByTestId('w2c-confirm-error').props.children).toBe(
-        'Customer verification code has expired. Request a new code.',
+        'The code is too old. Send a new one.',
       ),
     );
   });
@@ -556,7 +557,7 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
 
     await waitFor(() =>
       expect(getByTestId('w2c-confirm-error').props.children).toBe(
-        'Customer has insufficient available balance for this cash-out.',
+        'The customer does not have enough money for this cash-out.',
       ),
     );
   });
@@ -579,7 +580,7 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
 
     await waitFor(() =>
       expect(getByTestId('w2c-confirm-error').props.children).toBe(
-        'You are not permitted to perform Wallet→Cash cash-outs.',
+        'Cash-out is not switched on for you.',
       ),
     );
   });
@@ -602,7 +603,7 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
 
     await waitFor(() =>
       expect(getByTestId('w2c-confirm-error').props.children).toBe(
-        'The service is temporarily unavailable. Please retry.',
+        'The service is busy. Try again in a moment.',
       ),
     );
   });
@@ -627,7 +628,7 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
 
     await waitFor(() =>
       expect(getByTestId('w2c-confirm-error').props.children).toBe(
-        'No network connection. Check your connection and retry.',
+        'No internet. Check your connection and try again.',
       ),
     );
   });
@@ -717,10 +718,10 @@ describe('Wallet→Cash — Step 4: Success, Physical Cash Handover Guidance & R
     const { getByTestId, getByText } = wrap(<WalletToCashSuccessScreen />);
 
     expect(getByTestId('w2c-handover-card')).toBeTruthy();
-    expect(getByTestId('w2c-handover-amount').props.children).toBe('₦3,000.00 NGN');
+    expect(getByTestId('w2c-handover-amount').props.children).toBe('₦3,000.00');
     expect(getByText('Completed')).toBeTruthy();
-    expect(getByText('Cash to give')).toBeTruthy();
-    expect(getByText(/Hand the customer the exact amount above/)).toBeTruthy();
+    expect(getByText('Give the cash now')).toBeTruthy();
+    expect(getByText(/Give the customer this exact amount in cash now/)).toBeTruthy();
   });
 
   test('renders shared receipt with zero internal database UUIDs', () => {
@@ -730,14 +731,13 @@ describe('Wallet→Cash — Step 4: Success, Physical Cash Handover Guidance & R
 
     const receipt = getByTestId('w2c-receipt');
     expect(receipt).toBeTruthy();
-    expect(getByText('Wallet→Cash Receipt')).toBeTruthy();
-    expect(getByText('COMPLETED')).toBeTruthy();
+    expect(getByText('Cash-out receipt')).toBeTruthy();
+    expect(getByText('Completed')).toBeTruthy();
     expect(getByText('CASH_OUT-w2c-test-idemp-1')).toBeTruthy();
-    expect(within(receipt).getByText('₦3,000.00 NGN')).toBeTruthy();
-    // Verified-customer card (board 04) plus the shared receipt both name her.
-    expect(getAllByText('Ada Nnaji').length).toBeGreaterThanOrEqual(2);
+    expect(within(receipt).getByText('₦3,000.00')).toBeTruthy();
+    expect(within(receipt).getByText('Ada Nnaji')).toBeTruthy();
     // Verified card shows the number the agent entered; the shared receipt masks it.
-    expect(getAllByText('8000000001').length).toBeGreaterThanOrEqual(1);
+    expect(getAllByText(/8000000001/).length).toBeGreaterThanOrEqual(1);
     expect(within(receipt).getByText('800 *** 0001')).toBeTruthy();
 
     // Internal UUIDs never rendered:
@@ -760,14 +760,13 @@ describe('Wallet→Cash — Step 4: Success, Physical Cash Handover Guidance & R
       },
     };
 
-    const { getByText, queryByText } = wrap(<WalletToCashSuccessScreen />);
-    expect(getByText('Already recorded')).toBeTruthy();
+    const { getAllByText, getByText, queryByText } = wrap(<WalletToCashSuccessScreen />);
+    expect(getAllByText('Already done').length).toBeGreaterThan(0);
     // Replay must never read as a fresh instruction to pay.
-    expect(getByText('Cash already given')).toBeTruthy();
-    expect(queryByText('Cash to give')).toBeNull();
-    expect(getByText(/Do not hand out cash again/)).toBeTruthy();
-    expect(getByText('REPLAYED')).toBeTruthy();
-    expect(getByText(/This cash-out was already completed/)).toBeTruthy();
+    expect(getByText('Do not give cash again')).toBeTruthy();
+    expect(queryByText('Give the cash now')).toBeNull();
+    expect(getAllByText(/Do not pay the customer twice/).length).toBeGreaterThan(0);
+    expect(getByText(/This cash-out was already done/)).toBeTruthy();
   });
 
   test('receipt share text contains receipt details and zero secrets or internal IDs', async () => {
@@ -777,13 +776,14 @@ describe('Wallet→Cash — Step 4: Success, Physical Cash Handover Guidance & R
     const { getByTestId } = wrap(<WalletToCashSuccessScreen />);
 
     fireEvent.press(getByTestId('receipt-share'));
+    fireEvent.press(getByTestId('receipt-as-text'));
     await waitFor(() => expect(shareSpy).toHaveBeenCalled());
 
     const message = (shareSpy.mock.calls[0]?.[0] as { message: string }).message;
-    expect(message).toContain('Wallet→Cash Receipt');
-    expect(message).toContain('Status: COMPLETED');
-    expect(message).toContain('Amount cashed out: ₦3,000.00 NGN');
-    expect(message).toContain('Transaction reference: CASH_OUT-w2c-test-idemp-1');
+    expect(message).toContain('Cash-out receipt');
+    expect(message).toContain('Status: Completed');
+    expect(message).toContain('Amount cashed out: ₦3,000.00');
+    expect(message).toContain('Reference: CASH_OUT-w2c-test-idemp-1');
     expect(message).toContain('Ada Nnaji');
     expect(message).toContain('800 *** 0001'); // share text masks phone-length runs
     expect(message).not.toContain('8000000001');
@@ -986,7 +986,7 @@ describe('Wallet→Cash — Idempotency-Key durability across a simulated proces
     await fillAndSubmit(screen);
     await waitFor(() =>
       expect(screen.getByTestId('w2c-confirm-error').props.children).toMatch(
-        /storage unavailable/i,
+        /could not start the cash-out safely|cannot start a cash-out safely/i,
       ),
     );
     expect(mockApi.agentCashOut).not.toHaveBeenCalled();
@@ -1135,7 +1135,7 @@ describe('Wallet→Cash — Idempotency-Key durability across a simulated proces
     await fillAndSubmit(first);
     await waitFor(() =>
       expect(first.getByTestId('w2c-confirm-error').props.children).toBe(
-        'Customer transaction PIN is invalid. Ask the customer to check and try again.',
+        'The customer’s PIN is wrong. Ask them to try again.',
       ),
     );
     await waitFor(async () =>
@@ -1193,12 +1193,10 @@ describe('Cash-out board 04 — Journey Wave 2 states', () => {
     };
     const { getByTestId, getByText } = wrap(<WalletToCashAmountScreen />);
     expect(getByText('Enter cash-out amount')).toBeTruthy();
-    expect(getByText('✓ Verified')).toBeTruthy();
+    expect(getByText('Ada Nnaji')).toBeTruthy();
     fireEvent.changeText(getByTestId('w2c-amount-input'), '1500');
-    expect(getByTestId('w2c-amount-preview').props.children.join('')).toContain(
-      'Cash to hand to customer after confirmation',
-    );
-    expect(getByText(/Wait for confirmation before handing out cash/)).toBeTruthy();
+    expect(getByTestId('w2c-amount-preview')).toBeTruthy();
+    expect(getByText(/Do not give cash yet/)).toBeTruthy();
   });
 
   test('C9 authorize screen: approval-code entry, wait warning, no example code', async () => {
@@ -1211,12 +1209,12 @@ describe('Cash-out board 04 — Journey Wave 2 states', () => {
     await waitFor(() =>
       expect(getByTestId('w2c-confirm-submit').props.accessibilityState.disabled).toBe(false),
     );
-    expect(getByText('Authorize cash-out')).toBeTruthy();
-    expect(getByText('Cash payout')).toBeTruthy();
+    expect(getByText('Review cash-out')).toBeTruthy();
+    expect(getByText('Added to your float')).toBeTruthy();
     expect(getByTestId('w2c-wait-warning')).toBeTruthy();
-    expect(getByText(/Wait for confirmation before handing out cash/)).toBeTruthy();
+    expect(getByText(/Do not give cash yet/)).toBeTruthy();
     const otp = getByTestId('w2c-otp-input');
-    expect(otp.props.accessibilityLabel).toBe('Customer approval code');
+    expect(otp.props.accessibilityLabel).toBe('Customer’s code');
     expect(otp.props.placeholder).not.toMatch(/\d{6}/);
     fireEvent.changeText(otp, '12a3456');
     expect(getByTestId('w2c-otp-input').props.value).toBe('123456');

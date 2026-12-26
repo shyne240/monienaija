@@ -79,17 +79,17 @@ export const FundingAccountScreen: React.FC = () => {
         setNotice('Your funding account is ready. Transfers will appear below once confirmed.');
       } else if (next.state === 'UNKNOWN') {
         setNotice(
-          'We are still confirming your account with the bank. Do not request another — it may create a duplicate account.',
+          'We are still waiting for the bank. Do not ask for another account.',
         );
       } else if (next.state === 'PENDING') {
         setNotice('The bank is still setting up your account. Check back shortly.');
       } else {
-        setNotice('No account could be created right now. Nothing has changed on your float.');
+        setNotice('We could not make an account right now. Your float is the same.');
       }
       void queryClient.invalidateQueries({ queryKey: ['agent-funding-account', walletId] });
     },
     onError: () => {
-      setNotice('We could not request an account. Nothing has changed on your float.');
+      setNotice('We could not ask for an account. Your float is the same.');
     },
   });
 
@@ -100,7 +100,7 @@ export const FundingAccountScreen: React.FC = () => {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
-      setNotice('Copy failed. Long-press the account number to copy it manually.');
+      setNotice('Press and hold the account number to copy it.');
     }
   }, []);
 
@@ -127,11 +127,10 @@ export const FundingAccountScreen: React.FC = () => {
     >
       <Text style={styles.eyebrow}>Float</Text>
       <Text style={styles.title} accessibilityRole="header">
-        Fund agent wallet
+        Funding account
       </Text>
       <Text style={styles.subtitle}>
-        Transfer from your bank to the official MonieNaija collection account below. It is yours
-        alone and is tied to your agent wallet.
+        Send money to this account from any bank. It goes into your float.
       </Text>
 
       {!!positionQuery.data?.walletExists && (
@@ -155,15 +154,14 @@ export const FundingAccountScreen: React.FC = () => {
       {positionQuery.isLoading || capabilitiesQuery.isLoading || accountQuery.isLoading ? (
         <Card>
           <Text style={styles.body} accessibilityLiveRegion="polite">
-            Checking your funding details…
+            Loading…
           </Text>
         </Card>
       ) : capabilitiesQuery.isError || !fundingAllowed ? (
         <Card testID="funding-not-available">
-          <Text style={styles.cardTitle}>Add float is not available</Text>
+          <Text style={styles.cardTitle}>Add float is off</Text>
           <Text style={styles.body}>
-            Funding is not enabled for this agent right now, so no funding account can be shown or
-            requested here. Your existing float is unaffected.
+            MonieNaija has not switched this on for you. Your float is the same.
           </Text>
           <Button
             label="Check again"
@@ -174,10 +172,9 @@ export const FundingAccountScreen: React.FC = () => {
         </Card>
       ) : positionQuery.isError ? (
         <Card testID="funding-position-error">
-          <Text style={styles.cardTitle}>Funding details unavailable</Text>
+          <Text style={styles.cardTitle}>Could not load</Text>
           <Text style={styles.body}>
-            We could not load your agent wallet right now. This does not mean you have no wallet —
-            your float and existing transactions are unaffected.
+            We could not load your wallet right now. Your float is safe. Try again.
           </Text>
           <Button
             label="Retry"
@@ -188,18 +185,16 @@ export const FundingAccountScreen: React.FC = () => {
         </Card>
       ) : !walletId ? (
         <Card>
-          <Text style={styles.cardTitle}>No agent wallet yet</Text>
+          <Text style={styles.cardTitle}>No wallet yet</Text>
           <Text style={styles.body}>
-            MonieNaija has not provisioned a float wallet for this agent, so there is nothing to
-            fund. Funding becomes available once a wallet exists.
+            Your wallet is not ready yet. Contact MonieNaija support.
           </Text>
         </Card>
       ) : accountQuery.isError ? (
         <Card>
-          <Text style={styles.cardTitle}>Funding details unavailable</Text>
+          <Text style={styles.cardTitle}>Could not load</Text>
           <Text style={styles.body}>
-            We could not load your funding account right now. Your float balance and existing
-            transactions are unaffected — pull down to try again.
+            We could not load your account right now. Your float is safe. Pull down to try again.
           </Text>
           <Button
             label="Retry"
@@ -210,7 +205,7 @@ export const FundingAccountScreen: React.FC = () => {
         </Card>
       ) : account?.state === 'PROVISIONED' && account.accountNumber ? (
         <Card style={styles.officialCard} testID="funding-official-account">
-          <Text style={styles.officialTitle}>Official collection account</Text>
+          <Text style={styles.officialTitle}>Send money to</Text>
           <Text style={styles.rowLabel}>Bank</Text>
           <Text style={styles.bodyStrong}>{account.bankName ?? 'Your bank'}</Text>
           <Text style={styles.rowLabel}>Account number</Text>
@@ -231,22 +226,20 @@ export const FundingAccountScreen: React.FC = () => {
             the app before every transfer.
           </Text>
           <View style={styles.waitingPanel}>
-            <Text style={styles.waitingTitle}>Waiting for confirmation</Text>
+            <Text style={styles.waitingTitle}>After you send</Text>
             <Text style={styles.waitingBody}>
-              We will credit your agent wallet after we confirm your transfer. A transfer is not
-              credited float until it appears as credited below.
+              The money joins your float when the bank confirms it. You will see it below.
             </Text>
           </View>
         </Card>
       ) : account?.state === 'UNKNOWN' ? (
         <Card style={styles.waitingCard}>
-          <Text style={styles.cardTitle}>Still confirming your account</Text>
+          <Text style={styles.cardTitle}>Waiting for the bank</Text>
           <Text style={styles.body}>
-            We asked the bank for your funding account and have not received a final answer yet.
+            We asked the bank for your account. They have not answered yet.
           </Text>
           <Text style={styles.hint}>
-            Do not request another account. A second request could open a duplicate real account
-            that cannot be safely closed. This screen updates once the bank confirms.
+            Do not ask again. This page changes when the bank answers.
           </Text>
         </Card>
       ) : account?.state === 'PENDING' ? (
@@ -258,28 +251,26 @@ export const FundingAccountScreen: React.FC = () => {
         </Card>
       ) : account?.state === 'NO_INSTITUTION' ? (
         <Card>
-          <Text style={styles.cardTitle}>No funding account available</Text>
+          <Text style={styles.cardTitle}>Not ready yet</Text>
           <Text style={styles.body}>
-            Your agent wallet is not yet linked to a banking institution, so no account can be
-            issued. This is something MonieNaija resolves — you do not need to do anything.
+            Your account number is not ready yet. MonieNaija is working on it. You do not need to do anything.
           </Text>
         </Card>
       ) : account?.state === 'WALLET_NOT_AGENT_OWNED' ? (
         <Card>
-          <Text style={styles.cardTitle}>Wallet not eligible</Text>
+          <Text style={styles.cardTitle}>Not available yet</Text>
           <Text style={styles.body}>
-            This wallet is not an agent float wallet, so it cannot have a funding account. Contact
-            your supervisor if you believe this is wrong.
+            This wallet cannot have an account number. Contact MonieNaija support.
           </Text>
         </Card>
       ) : (
         <Card>
           <Text style={styles.cardTitle}>No funding account yet</Text>
           <Text style={styles.body}>
-            You do not have a funding account. Requesting one is free and takes a moment.
+            Get your own account number to add float from any bank. It is free.
           </Text>
           <Button
-            label={requestMutation.isPending ? 'Requesting…' : 'Get my funding account'}
+            label={requestMutation.isPending ? 'Requesting…' : 'Get my account number'}
             onPress={() => requestMutation.mutate()}
             disabled={requestMutation.isPending}
           />
@@ -298,7 +289,7 @@ export const FundingAccountScreen: React.FC = () => {
         ) : depositsQuery.isError ? (
           <>
             <Text style={styles.body} testID="funding-deposits-error">
-              Transfers received could not be loaded. This does not mean none have arrived.
+              We could not load the money you received. Try again.
             </Text>
             <Button
               label="Retry"
@@ -308,7 +299,7 @@ export const FundingAccountScreen: React.FC = () => {
             />
           </>
         ) : deposits.length === 0 ? (
-          <Text style={styles.body}>No transfers have arrived yet.</Text>
+          <Text style={styles.body}>No money has come in yet.</Text>
         ) : (
           deposits.slice(0, 10).map((deposit) => (
             <View key={deposit.id} style={styles.depositRow}>
@@ -333,7 +324,7 @@ export const FundingAccountScreen: React.FC = () => {
                   {deposit.state === 'FLOAT_CREDITED'
                     ? 'Credited to float'
                     : deposit.state === 'VERIFIED_AWAITING_FLOAT_CREDIT'
-                      ? 'Received — credit pending'
+                      ? 'Received, on its way to your float'
                       : deposit.state === 'CONFIRMING'
                         ? 'Confirming with bank'
                         : 'Rejected'}
@@ -357,7 +348,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   title: {
-    fontSize: theme.typography.sizes.xl,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },

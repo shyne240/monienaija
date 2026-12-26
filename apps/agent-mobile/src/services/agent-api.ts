@@ -88,6 +88,8 @@ export interface AgentClassView {
 
 /** GET /agents/me/profile — superset of /agents/me with agent class. */
 export interface AgentProfile extends AgentIdentity {
+  /** Business name from the agent's application, when there is one. */
+  name?: string | null;
   agentClassId: string | null;
   agentClass: AgentClassView | null;
 }
@@ -434,11 +436,11 @@ export async function preflightIdentityEligibility(
 export function describeIdentityEligibility(result: IdentityEligibilityView): string {
   switch (result.verdict) {
     case 'ELIGIBLE':
-      return 'Identity evidence looks eligible. Final checks run again when you authorize — this is not permission to hand over cash.';
+      return 'The receiver’s ID looks fine. It is checked again when you confirm. Do not give any cash yet.';
     case 'INELIGIBLE':
-      return 'This beneficiary is not currently eligible for this payout. Ask them to complete verification before paying out.';
+      return 'This receiver cannot collect cash yet. Ask them to finish their ID check first.';
     default:
-      return 'Eligibility could not be confirmed right now. Do not treat this as approved or as refused; check again before authorizing.';
+      return 'We could not check the receiver’s ID right now, so do not treat this as approved. Try again before you confirm.';
   }
 }
 
@@ -477,6 +479,8 @@ export interface AgentCashInResult {
   agentId: string;
   recipientCustomerId: string;
   recipientReceivingNumber: string;
+  /** The plain number people quote, e.g. 000155. */
+  number?: string | null;
   amountMinor: string;
   currency: string;
   idempotencyKey: string;
@@ -502,7 +506,7 @@ export async function agentCashIn(request: AgentCashInRequest): Promise<AgentCas
  * ------------------------------------------------------------------------- */
 
 export interface AgentCashToCashRequest {
-  /** Sending customer's Nigerian phone number (never inferred from Agent login phone). */
+  /** Sending customer's For example 08012345678 (never inferred from Agent login phone). */
   senderPhone: string;
   beneficiaryPhone: string;
   /** kobo minor units, /^[1-9]\d*$/ */
@@ -606,7 +610,7 @@ export function clearPendingTransferCode(): void {
 }
 
 /**
- * True when the server has established that Cash→Cash sending cannot be authorized, i.e. the
+ * True when the server has established that Send cashing cannot be authorized, i.e. the
  * authorization call failed closed with HTTP 503.
  *
  * IMPORTANT — what this can and cannot tell us. `CashToCashFundingAuthority` raises
@@ -621,9 +625,13 @@ export function clearPendingTransferCode(): void {
  * know that. It only reads the response the server sent; it never infers availability or overrides
  * a policy decision.
  */
+/** The server's answer when the agent's shop is not yet joined to a partner bank. */
+const NOT_SET_UP = /Institutional financial context|UNATTRIBUTED_/i;
+
 export function isCashToCashAuthorizationRefused(error: unknown): boolean {
   if (!(error instanceof Error) || error.name !== 'ApiError') return false;
-  return (error as Error & { status?: number }).status === 503;
+  const { status, message } = error as Error & { status?: number };
+  return status === 503 || (status === 409 && NOT_SET_UP.test(message));
 }
 
 /**
@@ -657,23 +665,23 @@ export function describeCashToCashError(error: unknown): string {
     const code = (error as Error & { status?: number; code?: string }).code;
     if (status === 401) {
       if (isBearerSessionExpired401Message(error.message)) {
-        return 'Your session has expired. Please log in again.';
+        return 'You were signed out. Sign in again.';
       }
-      if (/locked/i.test(error.message)) return 'Your transaction PIN is locked. Contact support.';
+      if (/locked/i.test(error.message)) return 'Your PIN is locked. Contact support.';
       if (/PIN_NOT_FOUND/i.test(error.message)) {
-        return 'No transaction PIN is set for your account. Set your Transaction PIN in Account settings first.';
+        return 'You have no PIN yet. Set it under Account, Transaction PIN.';
       }
-      return 'Incorrect transaction PIN. Try again.';
+      return 'Wrong PIN. Try again.';
     }
     if (status === 403) {
-      return 'You are not permitted to perform Cash→Cash for this account.';
+      return 'Send cash is not switched on for you.';
     }
     if (
       status === 409 &&
       (code === 'C2C_LOCATOR_UNAVAILABLE' ||
         /Unable to allocate transfer number/i.test(error.message))
     ) {
-      return 'Unable to allocate a 6-digit transfer number right now. Retry this unchanged transfer.';
+      return 'We could not give this transfer a number. Try again.';
     }
     // Cash→Cash authorization fails closed (backend answers 503 from CashToCashFundingAuthority).
     // The generic 5xx copy ("temporarily unavailable, please retry") would invite an Agent to retry
@@ -683,8 +691,8 @@ export function describeCashToCashError(error: unknown): string {
     // The body masks the reason (the same 503 covers a missing financial context, an unattributed
     // wallet, a missing policy authority and an absent/expired policy), so this message must NOT
     // name a cause. It reports the refusal only — the screen's refused banner does the same.
-    if (status === 503) {
-      return 'Cash→Cash could not be authorized, so no transfer was created and no customer cash should change hands. Check with your institution that Cash→Cash funding is enabled for your outlet, and do not retry this transfer as it stands.';
+    if (isCashToCashAuthorizationRefused(error)) {
+      return 'This transfer was refused and no transfer was created. Do not take cash from the customer. Contact MonieNaija support.';
     }
   }
   return describeApiError(error);
@@ -713,6 +721,8 @@ export interface AgentCashOutRequest {
 }
 
 export interface AgentCashOutResult {
+  /** The plain number people quote, e.g. 000155. */
+  number?: string | null;
   status: 'COMPLETED' | 'REPLAYED';
   journalId: string;
   agentId: string;
@@ -780,48 +790,48 @@ export function describeCashOutError(error: unknown): string {
     const msg = error.message;
     if (status === 401) {
       if (isBearerSessionExpired401Message(msg)) {
-        return 'Your session has expired. Please log in again.';
+        return 'You were signed out. Sign in again.';
       }
       if (/Customer PIN is locked|Customer.*locked/i.test(msg)) {
-        return 'Customer transaction PIN is locked. Ask the customer to contact support.';
+        return 'The customer’s PIN is locked. Ask them to contact support.';
       }
       if (/Customer PIN/i.test(msg)) {
-        return 'Customer transaction PIN is invalid. Ask the customer to check and try again.';
+        return 'The customer’s PIN is wrong. Ask them to try again.';
       }
       if (/Agent PIN is locked|locked/i.test(msg)) {
-        return 'Your agent transaction PIN is locked. Contact support.';
+        return 'Your PIN is locked. Contact support.';
       }
       if (/PIN_NOT_FOUND/i.test(msg)) {
-        return 'No transaction PIN is set for your account. Set your Transaction PIN in Account settings first.';
+        return 'You have no PIN yet. Set it under Account, Transaction PIN.';
       }
       if (/Agent PIN|PIN invalid/i.test(msg)) {
-        return 'Agent transaction PIN is incorrect. Try again.';
+        return 'Your PIN is wrong. Try again.';
       }
       if (/OTP invalid|MFA_INVALID_OTP/i.test(msg)) {
-        return 'Customer verification code (OTP) is invalid. Check the code and try again.';
+        return 'The customer’s code is wrong. Check it and try again.';
       }
-      return 'Incorrect transaction PIN. Try again.';
+      return 'Wrong PIN. Try again.';
     }
     if (status === 400) {
       if (/OTP expired|expired/i.test(msg)) {
-        return 'Customer verification code has expired. Request a new code.';
+        return 'The code is too old. Send a new one.';
       }
       if (/OTP invalid|OTP verification failed|MISMATCH/i.test(msg)) {
-        return 'Customer verification code (OTP) is invalid. Check the code and try again.';
+        return 'The customer’s code is wrong. Check it and try again.';
       }
       if (/OTP already used/i.test(msg)) {
-        return 'Customer verification code (OTP) has already been used. Request a new code.';
+        return 'The code was already used. Send a new one.';
       }
-      return error.message;
+      return describeApiError(error);
     }
     if (status === 403) {
-      return 'You are not permitted to perform Wallet→Cash cash-outs.';
+      return 'Cash-out is not switched on for you.';
     }
     if (status === 409 || status === 422) {
       if (/insufficient/i.test(msg)) {
-        return 'Customer has insufficient available balance for this cash-out.';
+        return 'The customer does not have enough money for this cash-out.';
       }
-      return error.message;
+      return describeApiError(error);
     }
   }
   return describeApiError(error);
@@ -982,26 +992,26 @@ export function describeCashToCashClaimError(error: unknown): string {
       code === 'C2C_CLAIM_NOT_AVAILABLE' ||
       (status === 404 && /Claim not available/i.test(msg))
     ) {
-      return 'Claim could not be completed. Verify the sender phone, 6-digit transfer number, secret transfer code, beneficiary OTP, customer eligibility, and Agent PIN (if cash payout), then request a new OTP if needed.';
+      return 'This claim did not go through. Check the sender’s phone, the transfer number, the secret code, the receiver’s code and your PIN. Send a new code if you need one.';
     }
     if (code === 'C2C_LOCATOR_RATE_LIMITED' || status === 429) {
-      return 'Too many claim or recovery attempts right now. Wait at least 60 seconds before trying again, and avoid resending OTPs repeatedly.';
+      return 'Too many tries. Wait one minute, then try again.';
     }
     if (
       code === 'C2C_RETRY_REQUIRED' ||
       (status === 503 && /Claim outcome unavailable/i.test(msg))
     ) {
-      return 'Claim outcome could not be confirmed yet. Check claim status to recover before retrying with the same attempt.';
+      return 'We do not know yet whether this went through. Check it before you try again.';
     }
     if (status === 404) {
       if (/Customer/i.test(msg)) {
-        return 'Beneficiary customer not found. An active customer account is required to claim.';
+        return 'Receiver not found. Check the number.';
       }
-      return 'Cash→Cash transfer not found. Check the transfer ID and beneficiary phone.';
+      return 'Transfer not found. Check the transfer number and the phone numbers.';
     }
     if (status === 409) {
       if (/expired/i.test(msg)) {
-        return 'This Cash→Cash transfer has expired and cannot be claimed.';
+        return 'This transfer is too old to be collected.';
       }
       if (/already claimed/i.test(msg)) {
         // Design frame A090 ("Already redeemed... This transfer cannot be paid again... No new
@@ -1011,21 +1021,21 @@ export function describeCashToCashClaimError(error: unknown): string {
         // handover. Keeping only "has already been claimed" leaves the two dangerous readings open
         // (try again, or pay it out anyway), so both are closed explicitly.
         return (
-          'This Cash→Cash transfer has already been redeemed, so it cannot be paid again. ' +
-          'Do not hand over any cash for it. Open the transaction receipt to see the authorized redemption.'
+          'This transfer was already collected. It cannot be paid again. ' +
+          'Do not hand over any cash. Look in History for the receipt.'
         );
       }
       if (/Idempotency key/i.test(msg)) {
-        return 'Idempotency conflict. Retry with a new attempt.';
+        return 'Something changed. Go back and start this claim again.';
       }
       if (/concurrent retries|TRANSACTION_CONTENTION_RETRY_EXHAUSTED/i.test(msg)) {
-        return 'High activity slowed this claim. Check claim status before retrying.';
+        return 'The system is busy. Check this claim before you try again.';
       }
-      return error.message;
+      return describeApiError(error);
     }
     if (status === 403) {
       if (/locked/i.test(msg)) {
-        return 'Transfer code is locked due to too many failed attempts.';
+        return 'The secret code is locked after too many wrong tries. Contact support.';
       }
       // A086: prefer the server's stable precondition code over pattern-matching its prose. The
       // codes are the contract; the message text is not. Both are checked because older deployed
@@ -1034,72 +1044,72 @@ export function describeCashToCashClaimError(error: unknown): string {
         code === 'CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT' ||
         /current approved Customer KYC assessment/i.test(msg)
       ) {
-        return 'Cash payout requires a current approved Customer KYC assessment. Request a KYC review if needed; physical cash handover is separate.';
+        return 'The receiver’s ID is not approved yet, so cash cannot be paid. Ask them to finish their ID check. Do not give any cash.';
       }
       if (
         code === 'CUSTOMER_KYC_ASSESSMENT_NOT_VALID' ||
         /Wallet redemption KYC assessment.*expired/i.test(msg)
       ) {
-        return 'Beneficiary wallet KYC assessment is not approved or has expired. A current approved KYC assessment is required for wallet redemption.';
+        return 'The receiver’s ID is not approved yet. Ask them to finish their ID check in the MonieNaija app.';
       }
       if (
         code === 'CUSTOMER_IDENTITY_NOT_APPROVED' ||
         /identity not verified|KYC/i.test(msg)
       ) {
-        return 'Beneficiary identity is not verified. Customer KYC approval is required for wallet redemption.';
+        return 'The receiver’s ID is not approved yet. Ask them to finish their ID check in the MonieNaija app.';
       }
       if (/Agent.*(eligible|class|permit)|CASH_TO_CASH/i.test(msg)) {
-        return 'This Agent is not currently authorized for Cash-to-Cash cash redemption.';
+        return 'Claim cash is not switched on for you.';
       }
-      return 'You are not permitted to claim this transfer.';
+      return 'You cannot pay out this transfer.';
     }
     if (status === 401) {
       if (isBearerSessionExpired401Message(msg)) {
-        return 'Your session has expired. Please log in again.';
+        return 'You were signed out. Sign in again.';
       }
       if (/Transfer code/i.test(msg)) {
-        return 'Transfer code is invalid. Check the code and try again.';
+        return 'The secret code is wrong. Check it and try again.';
       }
       if (/PIN changed or was revoked/i.test(msg)) {
-        return 'Your transaction PIN was changed or revoked while processing this claim. Re-enter your current PIN in a new attempt.';
+        return 'Your PIN was changed. Enter your new PIN and try again.';
       }
       if (/Agent PIN is locked|Transaction PIN is locked/i.test(msg)) {
-        return 'Your transaction PIN is locked. Contact support.';
+        return 'Your PIN is locked. Contact support.';
       }
       if (/PIN_NOT_FOUND/i.test(msg)) {
-        return 'No transaction PIN is set for your account. Set your Transaction PIN in Account settings first.';
+        return 'You have no PIN yet. Set it under Account, Transaction PIN.';
       }
       if (/Agent PIN invalid|Transaction PIN invalid/i.test(msg)) {
-        return 'Incorrect transaction PIN. Try again.';
+        return 'Wrong PIN. Try again.';
       }
-      return 'Authentication required. Try again.';
+      return 'Sign in again.';
     }
     if (status === 400) {
       if (/OTP expired|expired/i.test(msg)) {
-        return 'Customer verification code has expired. Request a new code.';
+        return 'The code is too old. Send a new one.';
       }
       if (/OTP invalid|OTP verification failed|MISMATCH/i.test(msg)) {
-        return 'Customer verification code (OTP) is invalid. Check the code and try again.';
+        return 'The customer’s code is wrong. Check it and try again.';
       }
       if (/OTP already used|REPLAYED/i.test(msg)) {
-        return 'Customer verification code (OTP) has already been used. Request a new code.';
+        return 'The code was already used. Send a new one.';
       }
       if (/Beneficiary phone/i.test(msg)) {
-        return 'Beneficiary phone number does not match this transfer.';
+        return 'The receiver’s phone does not match this transfer.';
       }
       if (/transferNumber/i.test(msg)) {
-        return 'Enter the exact 6-digit transfer number (including any leading zeros).';
+        return 'Enter all six digits of the transfer number.';
       }
       if (/senderPhone/i.test(msg)) {
-        return 'Enter a valid Nigerian sender phone number.';
+        return 'Enter the sender’s Nigerian phone number.';
       }
       if (/transferId/i.test(msg)) {
-        return 'Invalid transfer ID format.';
+        return 'That transfer number does not look right.';
       }
       if (/transferCode/i.test(msg)) {
-        return 'Invalid transfer code format.';
+        return 'That secret code does not look right.';
       }
-      return error.message;
+      return describeApiError(error);
     }
   }
   return describeApiError(error);
@@ -1124,8 +1134,8 @@ export type AgentHistoryType =
 export type AgentHistoryDirection = 'DEBIT' | 'CREDIT' | 'UNKNOWN';
 
 export type AgentHistoryCounterparty =
-  | { type: 'CUSTOMER'; beneficiaryPhone?: string | null }
-  | { type: 'AGENT' }
+  | { type: 'CUSTOMER'; name?: string; beneficiaryPhone?: string | null }
+  | { type: 'AGENT'; name?: string }
   | { type: 'AGGREGATOR'; aggregatorId?: string | null }
   | { type: 'WORKFORCE' }
   | null;
@@ -1217,20 +1227,48 @@ export function isAmbiguousOperationOutcome(error: unknown): boolean {
  * User-facing message for API failures (§9 error handling):
  * raw server errors are not surfaced verbatim when not meaningful to an agent.
  */
+/** Limits in the agent's words. */
+const LIMIT_WORDS: Record<string, string> = {
+  LIMIT_MIN_AMOUNT_NOT_MET: 'This amount is too small.',
+  LIMIT_MAX_AMOUNT_EXCEEDED: 'This amount is more than the most allowed at one time.',
+  LIMIT_DAILY_AMOUNT_EXCEEDED: 'This would go over the limit for today.',
+  LIMIT_WEEKLY_AMOUNT_EXCEEDED: 'This would go over the limit for this week.',
+  LIMIT_MONTHLY_AMOUNT_EXCEEDED: 'This would go over the limit for this month.',
+  LIMIT_YEARLY_AMOUNT_EXCEEDED: 'This would go over the limit for this year.',
+  LIMIT_DAILY_COUNT_EXCEEDED: 'There have been too many transactions today.',
+  LIMIT_WEEKLY_COUNT_EXCEEDED: 'There have been too many transactions this week.',
+  LIMIT_MONTHLY_COUNT_EXCEEDED: 'There have been too many transactions this month.',
+  LIMIT_YEARLY_COUNT_EXCEEDED: 'There have been too many transactions this year.',
+  LIMIT_WALLET_BALANCE_EXCEEDED: 'The customer’s wallet cannot hold this much.',
+  LIMIT_FIRST_DAY_EXCEEDED: 'This is more than a new account may move on its first day.',
+  CUSTOMER_DAILY_OUTBOUND_LIMIT_EXCEEDED: 'The customer has reached their limit for today.',
+};
+const SYSTEM_WORDS =
+  /[A-Z]{3,}_[A-Z]|[0-9a-f]{8}-[0-9a-f]{4}-|\b(principal|idempotency|ledger|journal|institution\w*|capabilit\w*|minor units?|payload|null|undefined)\b/i;
+
+/** The server's own sentence when it reads like one, otherwise a plain one. */
+function plainRefusal(message: string, code?: string): string {
+  if (code && LIMIT_WORDS[code]) return LIMIT_WORDS[code];
+  if (/insufficient/i.test(message)) return 'There is not enough money for this.';
+  return SYSTEM_WORDS.test(message)
+    ? 'This could not be done. Check the details, or contact MonieNaija support.'
+    : message;
+}
+
 export function describeApiError(error: unknown): string {
   if (error instanceof Error && error.name === 'ApiError') {
     const status = (error as Error & { status?: number }).status;
     const code = (error as Error & { code?: string }).code;
-    if (status === 401) return 'Your session has expired. Please log in again.';
-    if (status === 403) return 'This information is not available for your account.';
+    if (status === 401) return 'You were signed out. Sign in again.';
+    if (status === 403) return 'This is not switched on for your account.';
     // Missing Agent limit configuration is an operator action, not a transient outage: the
     // backend refuses the movement (503 LIMIT_PROFILE_MISSING) and retrying cannot help. Say what
     // happened and who can fix it instead of the generic 5xx "retry" copy.
     if (code === 'LIMIT_PROFILE_MISSING')
-      return "This agent's transaction limits are not set up yet, so this transaction was not carried out. Ask your institution to configure your limits, then try again.";
+      return 'Your limits are not set yet, so nothing was sent. Contact MonieNaija support.';
     if (typeof status === 'number' && status >= 500)
-      return 'The service is temporarily unavailable. Please retry.';
-    return error.message;
+      return 'The service is busy. Try again in a moment.';
+    return plainRefusal(error.message, code);
   }
   if (error instanceof Error && error.name === 'NetworkError') {
     // A LOST RESPONSE IS NOT A FAILURE — AND NOT ONLY WHEN IT IS A TIMEOUT.
@@ -1249,20 +1287,20 @@ export function describeApiError(error: unknown): string {
     // the client marks `not-sent` (body could not be serialised, so `fetch` was never reached).
     if ((error as Error & { outcomeUnknown?: boolean }).outcomeUnknown) {
       return (
-        'The connection dropped before we got a confirmation, so it is not yet known whether this went through. ' +
-        'Do not start another one. Check your transactions, and contact support if it does not appear.'
+        'The connection dropped, so we do not know yet whether this went through. ' +
+        'Do not start another one. Look in History first, and contact support if it is not there.'
       );
     }
-    return 'No network connection. Check your connection and retry.';
+    return 'No internet. Check your connection and try again.';
   }
   if (error instanceof Error) {
     return error.message;
   }
-  return 'Something went wrong. Please retry.';
+  return 'Something went wrong. Try again.';
 }
 
 // ──────────────────────────────────────────────
-// Agent Transaction PIN Management (V1-AGENT-MOBILE-10)
+// Transaction PIN Management (V1-AGENT-MOBILE-10)
 // ──────────────────────────────────────────────
 
 export interface AgentTransactionPinStatus {
@@ -1343,37 +1381,37 @@ export function describeTransactionPinError(error: unknown): string {
     const msg = error.message || '';
     if (status === 401) {
       if (isBearerSessionExpired401Message(msg)) {
-        return 'Your session has expired. Please log in again.';
+        return 'You were signed out. Sign in again.';
       }
       if (/format/i.test(msg) || /invalid pin/i.test(msg)) {
         return 'Invalid PIN format. PIN must be 4 to 12 numeric digits.';
       }
-      return 'Incorrect transaction PIN. Check the PIN and try again.';
+      return 'Wrong PIN. Try again.';
     }
     if (status === 403) {
       if (/locked/i.test(msg)) {
-        return 'Transaction PIN is locked due to too many failed attempts.';
+        return 'Your PIN is locked after too many wrong tries. Contact support.';
       }
-      return 'You are not permitted to manage transaction PIN on this account.';
+      return 'You cannot change the PIN on this account. Contact support.';
     }
     if (status === 400) {
       return msg || 'Invalid PIN request. Please check your input and try again.';
     }
     if (status === 409) {
-      return 'A Transaction PIN already exists on this account. Use Change Transaction PIN instead.';
+      return 'You already have a PIN. Use Change transaction PIN.';
     }
     if (typeof status === 'number' && status >= 500) {
-      return 'The service is temporarily unavailable. Please retry.';
+      return 'The service is busy. Try again in a moment.';
     }
-    return error.message;
+    return describeApiError(error);
   }
   if (error instanceof Error && error.name === 'NetworkError') {
-    return 'No network connection. Check your connection and retry.';
+    return 'No internet. Check your connection and try again.';
   }
   if (error instanceof Error) {
     return error.message;
   }
-  return 'Something went wrong. Please retry.';
+  return 'Something went wrong. Try again.';
 }
 
 // ──────────────────────────────────────────────
@@ -1506,7 +1544,7 @@ export function describeSupportError(error: unknown): string {
     const status = (error as Error & { status?: number }).status;
     const msg = error.message || '';
     if (status === 401) {
-      return 'Your session has expired. Please log in again.';
+      return 'You were signed out. Sign in again.';
     }
     if (status === 403) {
       return 'You are not permitted to perform this support action.';
@@ -1521,15 +1559,15 @@ export function describeSupportError(error: unknown): string {
       return msg || 'Invalid support request. Please check your input and try again.';
     }
     if (typeof status === 'number' && status >= 500) {
-      return 'The service is temporarily unavailable. Please retry.';
+      return 'The service is busy. Try again in a moment.';
     }
-    return error.message;
+    return describeApiError(error);
   }
   if (error instanceof Error && error.name === 'NetworkError') {
-    return 'No network connection. Check your connection and retry.';
+    return 'No internet. Check your connection and try again.';
   }
   if (error instanceof Error) {
     return error.message;
   }
-  return 'Something went wrong. Please retry.';
+  return 'Something went wrong. Try again.';
 }

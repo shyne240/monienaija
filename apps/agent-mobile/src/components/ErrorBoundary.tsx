@@ -37,10 +37,10 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <SafeAreaView style={styles.container}>
           <ErrorState
-            message={this.state.error?.message || 'An unexpected layout error occurred.'}
-            title="Application Error"
+            message={this.state.error?.message || 'This page could not open.'}
+            title="Something went wrong"
             onRetry={this.handleReset}
-            retryLabel="Reload Screen"
+            retryLabel="Open it again"
           />
         </SafeAreaView>
       );

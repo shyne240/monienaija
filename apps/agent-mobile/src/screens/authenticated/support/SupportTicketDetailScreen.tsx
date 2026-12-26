@@ -11,7 +11,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import type { RouteProp} from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -20,6 +20,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { plainNumber, statusWord } from '../../../components/Kit';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { LoadingState } from '../../../components/LoadingState';
@@ -103,13 +104,13 @@ export const SupportTicketDetailScreen: React.FC = () => {
   const messages = messagesQuery.data ?? [];
 
   if (ticketQuery.isLoading) {
-    return <LoadingState message="Loading ticket details…" testID="support-detail-loading" />;
+    return <LoadingState message="Loading…" testID="support-detail-loading" />;
   }
 
   if (ticketQuery.isError || !ticket) {
     return (
       <ErrorState
-        title="Could Not Load Ticket"
+        title="We could not load this request"
         message={describeSupportError(ticketQuery.error)}
         onRetry={handleRefresh}
         retryLabel="Retry"
@@ -134,7 +135,7 @@ export const SupportTicketDetailScreen: React.FC = () => {
 
     return (
       <View style={[styles.badge, badgeStyle]}>
-        <Text style={[styles.badgeText, textStyle]}>{status.replace(/_/g, ' ')}</Text>
+        <Text style={[styles.badgeText, textStyle]}>{statusWord(status)}</Text>
       </View>
     );
   };
@@ -144,7 +145,7 @@ export const SupportTicketDetailScreen: React.FC = () => {
       <Card style={styles.card} testID="support-detail-header-card">
         <View style={styles.topRow}>
           <Text style={styles.referenceText} testID="support-detail-reference">
-            {ticket.reference}
+            {plainNumber(ticket.reference)}
           </Text>
           {renderStatusBadge(ticket.status)}
         </View>
@@ -164,20 +165,6 @@ export const SupportTicketDetailScreen: React.FC = () => {
           <Text style={styles.metaLabel}>Created:</Text>
           <Text style={styles.metaValue}>{formatDate(ticket.createdAt)}</Text>
         </View>
-
-        {ticket.relatedTransferId && (
-          <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Transfer ID:</Text>
-            <Text style={styles.metaValue}>{ticket.relatedTransferId}</Text>
-          </View>
-        )}
-
-        {ticket.fundingRequestId && (
-          <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Funding ID:</Text>
-            <Text style={styles.metaValue}>{ticket.fundingRequestId}</Text>
-          </View>
-        )}
       </Card>
 
       <Card style={styles.card} testID="support-detail-desc-card">
@@ -187,7 +174,9 @@ export const SupportTicketDetailScreen: React.FC = () => {
         </Text>
       </Card>
 
-      <Text style={styles.conversationTitle} accessibilityRole="header">Conversation</Text>
+      <Text style={styles.conversationTitle} accessibilityRole="header">
+        Conversation
+      </Text>
     </View>
   );
 
@@ -200,7 +189,7 @@ export const SupportTicketDetailScreen: React.FC = () => {
       >
         <View style={styles.messageHeader}>
           <Text style={[styles.messageAuthor, isAgent ? styles.authorAgent : styles.authorSupport]}>
-            {isAgent ? 'You' : 'Support Team'}
+            {isAgent ? 'You' : 'MonieNaija support'}
           </Text>
           <Text style={styles.messageDate}>{formatDate(item.createdAt)}</Text>
         </View>
@@ -217,10 +206,10 @@ export const SupportTicketDetailScreen: React.FC = () => {
       return (
         <Card style={styles.emptyMessagesCard} testID="support-messages-error">
           <Text style={styles.muted}>
-            Could not load messages. {describeSupportError(messagesQuery.error)}
+            We could not load the messages. {describeSupportError(messagesQuery.error)}
           </Text>
           <Button
-            label="Retry messages"
+            label="Try again"
             variant="outline"
             size="small"
             onPress={() => void messagesQuery.refetch()}
@@ -231,9 +220,7 @@ export const SupportTicketDetailScreen: React.FC = () => {
     }
     return (
       <Card style={styles.emptyMessagesCard}>
-        <Text style={styles.muted}>
-          No additional messages yet. Send a message below to provide updates or ask questions.
-        </Text>
+        <Text style={styles.muted}>No reply yet. We will show it here.</Text>
       </Card>
     );
   };
@@ -243,10 +230,10 @@ export const SupportTicketDetailScreen: React.FC = () => {
       {ticket.status === 'CLOSED' ? (
         <Card style={styles.closedCard}>
           <Text style={styles.closedText}>
-            This case is closed. If you need further help, please report a new problem.
+            This request is closed. If you still need help, start a new one.
           </Text>
           <Button
-            label="Report a problem"
+            label="New support request"
             variant="outline"
             size="small"
             onPress={() => navigation.navigate('CreateSupportTicket')}
@@ -256,9 +243,9 @@ export const SupportTicketDetailScreen: React.FC = () => {
       ) : (
         <Card style={styles.replyCard}>
           <Input
-            accessibilityLabel="Reply to Support"
-            label="Reply to Support"
-            placeholder="Type your message here..."
+            accessibilityLabel="Reply"
+            label="Reply"
+            placeholder="Write your message"
             value={replyText}
             multiline
             numberOfLines={3}
@@ -280,14 +267,14 @@ export const SupportTicketDetailScreen: React.FC = () => {
               style={styles.errorText}
               testID="support-reply-error"
             >
-              Check your reply before sending.
+              Check your message.
             </Text>
           )}
 
           <Button
             loading={replyMutation.isPending}
-            accessibilityLabel="Send Reply"
-            label={replyMutation.isPending ? 'Sending…' : 'Send Reply'}
+            accessibilityLabel="Send reply"
+            label={replyMutation.isPending ? 'Sending…' : 'Send reply'}
             onPress={handleSendReply}
             testID="support-reply-button"
             style={styles.sendButton}
@@ -321,21 +308,21 @@ export const SupportTicketDetailScreen: React.FC = () => {
 function formatCategory(category: string): string {
   switch (category) {
     case 'CASH_IN':
-      return 'Cash→Wallet';
+      return 'Cash-in';
     case 'CASH_OUT':
-      return 'Wallet→Cash';
+      return 'Cash-out';
     case 'CASH_TO_CASH':
-      return 'Cash→Cash';
+      return 'Send cash';
     case 'AGENT_FUNDING':
-      return 'Agent Funding';
+      return 'Float added';
     case 'OUTLET':
-      return 'Outlet';
+      return 'Shop';
     case 'TERMINAL':
-      return 'Terminal / POS';
+      return 'POS machine';
     case 'PIN':
       return 'Transaction PIN';
     case 'AUTHENTICATION':
-      return 'Login & Access';
+      return 'Signing in';
     case 'FUNDING':
       return 'Funding';
     case 'TRANSFER':
@@ -345,7 +332,7 @@ function formatCategory(category: string): string {
     case 'PROFILE':
       return 'Profile';
     case 'OTHER':
-      return 'Other Issue';
+      return 'Something else';
     default:
       return 'General';
   }

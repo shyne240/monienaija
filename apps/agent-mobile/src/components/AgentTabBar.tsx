@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { brand, theme } from '../theme';
@@ -32,8 +32,8 @@ export type AgentTabKey = 'Home' | 'History' | 'Support' | 'Account';
 interface TabDefinition {
   key: AgentTabKey;
   label: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  activeIcon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: keyof typeof Feather.glyphMap;
+  activeIcon: keyof typeof Feather.glyphMap;
   testID: string;
 }
 
@@ -41,29 +41,29 @@ const TABS: TabDefinition[] = [
   {
     key: 'Home',
     label: 'Home',
-    icon: 'home-variant-outline',
-    activeIcon: 'home-variant',
+    icon: 'home',
+    activeIcon: 'home',
     testID: 'tab-home',
   },
   {
     key: 'History',
     label: 'History',
-    icon: 'clock-outline',
+    icon: 'clock',
     activeIcon: 'clock',
     testID: 'tab-history',
   },
   {
     key: 'Support',
     label: 'Support',
-    icon: 'lifebuoy',
-    activeIcon: 'lifebuoy',
+    icon: 'headphones',
+    activeIcon: 'headphones',
     testID: 'tab-support',
   },
   {
     key: 'Account',
     label: 'Account',
-    icon: 'account-circle-outline',
-    activeIcon: 'account-circle',
+    icon: 'user',
+    activeIcon: 'user',
     testID: 'tab-account',
   },
 ];
@@ -107,13 +107,14 @@ export const AgentTabBar: React.FC<AgentTabBarProps> = ({
             onPress={() => onNavigate(tab.key)}
             style={(state: FocusablePressableState) => [
               styles.tab,
+              isActive && styles.tabActive,
               state.pressed && interactive && styles.tabPressed,
               state.focused && interactive && focusRingStyle,
             ]}
           >
-            <MaterialCommunityIcons
+            <Feather
               name={isActive ? tab.activeIcon : tab.icon}
-              size={24}
+              size={21}
               color={isActive ? brand.green.main : brand.ink.muted}
             />
             <Text style={[styles.label, isActive && styles.labelActive]}>{tab.label}</Text>
@@ -140,8 +141,11 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingVertical: theme.spacing.xs,
     /** Comfortable touch target even on small screens. */
-    minHeight: 48,
+    minHeight: 50,
+    marginHorizontal: theme.spacing.sm,
+    borderRadius: theme.radius.md,
   },
+  tabActive: { backgroundColor: brand.green.wash },
   tabPressed: {
     opacity: 0.6,
   },

@@ -2,8 +2,16 @@ import React from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '../theme';
-import { Card } from './Card';
+import { BrandWordmark } from './BrandWordmark';
 import { Button } from './Button';
+import { statusWord } from './Kit';
+import {
+  RECEIPT_PDF_AVAILABLE,
+  saveReceiptImage,
+  saveReceiptPdf,
+  shareReceiptImage,
+  shareReceiptPdf,
+} from '../services/receipt-image';
 import type {
   AgentCashInResult,
   AgentCashOutResult,
@@ -60,8 +68,7 @@ export interface AgentReceiptLine {
  * The authoritative `Reference` line is untouched, so the receipt still carries a resolvable,
  * support-quotable transaction reference.
  */
-const UUID_PATTERN =
-  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 /**
  * The backend's amount+currency fragment. The number is an unformatted integer (possibly with
@@ -75,7 +82,7 @@ export function sanitizeNarration(narration: string): string {
   return narration
     .replace(new RegExp(`\\bCustomer\\s+(${UUID_PATTERN.source})`, 'gi'), 'Customer wallet')
     .replace(new RegExp(`\\bAgent\\s+(${UUID_PATTERN.source})`, 'gi'), 'this Agent')
-    .replace(UUID_PATTERN, '[internal id withheld]')
+    .replace(UUID_PATTERN, '')
     .replace(NARRATION_AMOUNT_PATTERN, '')
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+([,.;:])/g, '$1')
@@ -83,7 +90,7 @@ export function sanitizeNarration(narration: string): string {
 }
 
 export interface AgentReceiptViewModel {
-  /** e.g. 'Cash→Wallet Receipt' | 'Cash→Cash Receipt' | 'Wallet→Cash Receipt' */
+  /** e.g. 'Cash-in receipt' | 'Send cash receipt' | 'Cash-out receipt' */
   heading: string;
   /** Server-verbatim status, e.g. 'COMPLETED' | 'REPLAYED' | 'UNCLAIMED' */
   stateLabel: string;
@@ -103,33 +110,32 @@ export function receiptFromCashInResult(
   const lines: AgentReceiptLine[] = [
     {
       label: 'Amount credited',
-      value: `${formatNairaFromMinor(result.amountMinor)} ${result.currency}`,
+      value: `${formatNairaFromMinor(result.amountMinor)}`,
     },
-    ...(recipientDisplay ? [{ label: 'You credited wallet of', value: recipientDisplay }] : []),
-    { label: 'Recipient wallet', value: result.recipientReceivingNumber, selectable: true },
+    ...(recipientDisplay ? [{ label: 'Customer', value: recipientDisplay }] : []),
+    { label: 'Customer’s number', value: result.recipientReceivingNumber, selectable: true },
   ];
-  if (result.reference) {
-    lines.push({ label: 'Transaction reference', value: result.reference, selectable: true });
-  }
+  const reference = result.number ?? result.reference;
+  if (reference) lines.push({ label: 'Reference', value: reference, selectable: true });
   if (result.createdAt) {
     lines.push({ label: 'Time', value: formatHistoryTimestamp(result.createdAt) });
   }
   if (result.correlationId) {
-    lines.push({ label: 'Operation id', value: result.correlationId, selectable: true });
+    lines.push({ label: 'Tracking number', value: result.correlationId, selectable: true });
   }
 
   const note = replayed
-    ? 'Idempotent replay — this matched an earlier successful submission; a new credit was NOT created.'
-    : 'The server has credited the recipient wallet. Keep physical cash receipts per MonieNaija policy.';
+    ? 'This was already done. Nothing was sent twice.'
+    : 'The money is in the customer’s wallet.';
 
   return finalizeReceipt({
-    heading: 'Cash→Wallet Receipt',
+    heading: 'Cash-in receipt',
     stateLabel: replayed ? 'REPLAYED' : result.status,
     stateTone: replayed ? 'info' : 'success',
     lines,
     footerNote: note,
     shareText: buildShareText(
-      'Cash→Wallet Receipt',
+      'Cash-in receipt',
       replayed ? 'REPLAYED' : result.status,
       lines,
       note,
@@ -157,13 +163,13 @@ export function buildPublicCashToCashLocatorShareText(
   ) {
     return null;
   }
-  const amountFormatted = `${formatNairaFromMinor(result.principalMinor || result.amountMinor)} ${result.currency}`;
+  const amountFormatted = `${formatNairaFromMinor(result.principalMinor || result.amountMinor)}`;
   return [
-    'MonieNaija Cash→Cash Claim Locator',
+    'How to collect your MonieNaija cash',
     `6-digit transfer number: ${result.transferNumber}`,
     `Sender phone: ${result.senderPhone}`,
     `Amount: ${amountFormatted}`,
-    'Present this sender phone and 6-digit transfer number at a MonieNaija Agent along with the separate one-time secret code and beneficiary OTP verification.',
+    'Go to any MonieNaija agent with this number, the sender’s phone number and the secret code. We will also send a code to the receiver’s phone.',
   ].join('\n');
 }
 
@@ -175,7 +181,7 @@ export function receiptFromCashToCashResult(
   const lines: AgentReceiptLine[] = [
     {
       label: 'Amount sent',
-      value: `${formatNairaFromMinor(result.principalMinor || result.amountMinor)} ${result.currency}`,
+      value: `${formatNairaFromMinor(result.principalMinor || result.amountMinor)}`,
     },
     ...(typeof result.transferNumber === 'string' && /^[0-9]{6}$/.test(result.transferNumber)
       ? [{ label: '6-digit transfer number', value: result.transferNumber, selectable: true }]
@@ -183,48 +189,49 @@ export function receiptFromCashToCashResult(
     ...(typeof result.senderPhone === 'string' && result.senderPhone.trim().length > 0
       ? [{ label: 'Sender phone', value: result.senderPhone, selectable: true }]
       : []),
-    { label: 'Beneficiary phone', value: result.beneficiaryPhone, selectable: true },
+    { label: 'Receiver’s phone', value: result.beneficiaryPhone, selectable: true },
   ];
   if (result.feeMinor && result.feeMinor !== '0') {
     lines.push({
       label: 'Fee',
-      value: `${formatNairaFromMinor(result.feeMinor)} ${result.currency}`,
+      value: `${formatNairaFromMinor(result.feeMinor)}`,
     });
   }
   if (result.vatMinor && result.vatMinor !== '0') {
     lines.push({
       label: 'VAT',
-      value: `${formatNairaFromMinor(result.vatMinor)} ${result.currency}`,
+      value: `${formatNairaFromMinor(result.vatMinor)}`,
     });
   }
   if (result.totalMinor && result.totalMinor !== (result.principalMinor || result.amountMinor)) {
     lines.push({
-      label: 'Total debited',
-      value: `${formatNairaFromMinor(result.totalMinor)} ${result.currency}`,
+      label: 'Total collected',
+      value: `${formatNairaFromMinor(result.totalMinor)}`,
     });
   }
-  if (result.reference) {
-    lines.push({ label: 'Transaction reference', value: result.reference, selectable: true });
+  // The six-digit transfer number above is the reference people quote.
+  if (result.reference && !result.transferNumber) {
+    lines.push({ label: 'Reference', value: result.reference, selectable: true });
   }
   if (result.createdAt) {
     lines.push({ label: 'Time', value: formatHistoryTimestamp(result.createdAt) });
   }
   if (result.correlationId) {
-    lines.push({ label: 'Operation id', value: result.correlationId, selectable: true });
+    lines.push({ label: 'Tracking number', value: result.correlationId, selectable: true });
   }
 
   const note = replayed
-    ? 'Idempotent replay — this matched an earlier successful submission; a new transfer was NOT created.'
-    : 'Funds are reserved. An eligible claim can credit the beneficiary Customer wallet or the claiming Agent’s NGN float for cash payout; physical cash handover is separate from this ledger settlement.';
+    ? 'This was already done. Nothing was sent twice.'
+    : 'The money is kept safe until the receiver collects it.';
 
   return finalizeReceipt({
-    heading: 'Cash→Cash Receipt',
+    heading: 'Send cash receipt',
     stateLabel: replayed ? 'REPLAYED' : result.status,
     stateTone: replayed ? 'info' : 'success',
     lines,
     footerNote: note,
     shareText: buildShareText(
-      'Cash→Cash Receipt',
+      'Send cash receipt',
       replayed ? 'REPLAYED' : result.status,
       lines,
       note,
@@ -242,35 +249,34 @@ export function receiptFromCashOutResult(
   const lines: AgentReceiptLine[] = [
     {
       label: 'Amount cashed out',
-      value: `${formatNairaFromMinor(result.amountMinor)} ${result.currency}`,
+      value: `${formatNairaFromMinor(result.amountMinor)}`,
     },
     ...(customerDisplay ? [{ label: 'Customer', value: customerDisplay }] : []),
     ...(customerReceivingNumber
-      ? [{ label: 'Customer wallet', value: customerReceivingNumber, selectable: true }]
+      ? [{ label: 'Customer’s number', value: customerReceivingNumber, selectable: true }]
       : []),
   ];
-  if (result.reference) {
-    lines.push({ label: 'Transaction reference', value: result.reference, selectable: true });
-  }
+  const reference = result.number ?? result.reference;
+  if (reference) lines.push({ label: 'Reference', value: reference, selectable: true });
   if (result.createdAt) {
     lines.push({ label: 'Time', value: formatHistoryTimestamp(result.createdAt) });
   }
   if (result.correlationId) {
-    lines.push({ label: 'Operation id', value: result.correlationId, selectable: true });
+    lines.push({ label: 'Tracking number', value: result.correlationId, selectable: true });
   }
 
   const note = replayed
-    ? 'Idempotent replay — this matched an earlier successful submission; no new debit was created.'
-    : 'The customer wallet was debited and your Agent float credited. Physical cash was handed over outside the ledger.';
+    ? 'This was already done. Do not pay the customer twice.'
+    : 'The money left the customer’s wallet and was added to your float.';
 
   return finalizeReceipt({
-    heading: 'Wallet→Cash Receipt',
+    heading: 'Cash-out receipt',
     stateLabel: replayed ? 'REPLAYED' : result.status,
     stateTone: replayed ? 'info' : 'success',
     lines,
     footerNote: note,
     shareText: buildShareText(
-      'Wallet→Cash Receipt',
+      'Cash-out receipt',
       replayed ? 'REPLAYED' : result.status,
       lines,
       note,
@@ -286,37 +292,37 @@ export function receiptFromCashToCashClaimResult(
 ): AgentReceiptViewModel {
   const replayed = result.replayed === true || result.status === 'REPLAYED';
   const cashPayout = result.redemptionMethod === 'AGENT_CASH';
-  const heading = cashPayout ? 'Cash→Cash Cash Payout Receipt' : 'Cash→Cash Claim Receipt';
+  const heading = cashPayout ? 'Cash paid out receipt' : 'Claim cash receipt';
   const lines: AgentReceiptLine[] = [
     {
-      label: cashPayout ? 'Amount credited to Agent float' : 'Amount credited to Customer wallet',
-      value: `${formatNairaFromMinor(result.principalMinor || result.amountMinor)} ${result.currency}`,
+      label: cashPayout ? 'Added to your float' : 'Paid into the customer’s wallet',
+      value: `${formatNairaFromMinor(result.principalMinor || result.amountMinor)}`,
     },
-    { label: 'Redemption method', value: cashPayout ? 'Agent cash payout' : 'Customer wallet' },
-    ...(customerDisplay ? [{ label: 'Beneficiary', value: customerDisplay }] : []),
+    { label: 'How it was paid', value: cashPayout ? 'Cash' : 'Customer wallet' },
+    ...(customerDisplay ? [{ label: 'Receiver', value: customerDisplay }] : []),
     {
-      label: 'Beneficiary phone',
+      label: 'Receiver’s phone',
       value: customerReceivingNumber || result.beneficiaryPhone,
       selectable: true,
     },
   ];
   if (result.reference) {
-    lines.push({ label: 'Transaction reference', value: result.reference, selectable: true });
+    lines.push({ label: 'Reference', value: result.reference, selectable: true });
   }
   if (result.claimedAt) {
     lines.push({ label: 'Time', value: formatHistoryTimestamp(String(result.claimedAt)) });
   }
   if (result.correlationId) {
-    lines.push({ label: 'Operation id', value: result.correlationId, selectable: true });
+    lines.push({ label: 'Tracking number', value: result.correlationId, selectable: true });
   }
 
   const note = cashPayout
     ? replayed
-      ? 'Recovered ledger settlement only. Confirm whether physical cash was already handed over before taking further action; this receipt does not record the handover.'
-      : 'Unclaimed liability was debited and the Agent float credited. Physical cash handover is separate from this ledger settlement.'
+      ? 'Check whether you already gave the cash before you give any.'
+      : 'The amount was added to your float. Give the receiver the cash.'
     : replayed
-      ? 'Idempotent replay — this matched an earlier successful claim; no new Customer wallet credit was created.'
-      : 'The transfer principal was credited to the beneficiary Customer wallet. No physical cash payout is included in this transaction.';
+      ? 'This was already done. Nothing was paid twice.'
+      : 'The money is in the receiver’s wallet. No cash was given.';
 
   return finalizeReceipt({
     heading,
@@ -332,13 +338,12 @@ export function receiptFromCashToCashClaimResult(
 export function receiptFromHistoryItem(item: AgentHistoryItem): AgentReceiptViewModel {
   const typeLabel =
     {
-      WALLET_TRANSFER: 'Wallet Transfer',
-      CASH_IN: 'Cash→Wallet',
-      CASH_OUT: 'Wallet→Cash',
-      CASH_TO_CASH: 'Cash→Cash send',
-      CASH_TO_CASH_CLAIM:
-        item.direction === 'CREDIT' ? 'Cash→Cash cash payout' : 'Cash→Cash wallet redemption',
-      AGENT_FUNDING: 'Agent Funding',
+      WALLET_TRANSFER: 'Send money',
+      CASH_IN: 'Cash-in',
+      CASH_OUT: 'Cash-out',
+      CASH_TO_CASH: 'Send cash',
+      CASH_TO_CASH_CLAIM: item.direction === 'CREDIT' ? 'Cash paid out' : 'Paid into wallet',
+      AGENT_FUNDING: 'Float added',
       // Float returned to the MonieNaija funding pool, not to a bank account.
       AGENT_DEFUNDING: 'Float returned',
       EXTERNAL_BANK_TRANSFER: 'Transfer to bank',
@@ -346,67 +351,70 @@ export function receiptFromHistoryItem(item: AgentHistoryItem): AgentReceiptView
 
   const sign = historyDirectionSign(item.direction);
   const lines: AgentReceiptLine[] = [
-    { label: 'Amount', value: `${sign}${formatNairaFromMinor(item.amountMinor)} ${item.currency}` },
+    { label: 'Amount', value: `${sign}${formatNairaFromMinor(item.amountMinor)}` },
     { label: 'Type', value: typeLabel },
     {
-      label: item.type === 'CASH_TO_CASH_CLAIM' ? 'Processed' : 'Initiated',
+      label: item.type === 'CASH_TO_CASH_CLAIM' ? 'Paid' : 'Started',
       value: formatHistoryTimestamp(item.createdAt),
     },
   ];
   if (item.completedAt) {
-    lines.push({ label: 'Completed', value: formatHistoryTimestamp(item.completedAt) });
+    lines.push({ label: 'Finished', value: formatHistoryTimestamp(item.completedAt) });
   }
   if (item.counterparty?.type === 'CUSTOMER') {
     lines.push({
-      label: 'Counterparty',
-      value: item.counterparty.beneficiaryPhone
-        ? `Customer · beneficiary ${item.counterparty.beneficiaryPhone}`
-        : 'Customer wallet',
+      label: 'Customer',
+      value:
+        item.counterparty.name ??
+        (item.counterparty.beneficiaryPhone
+          ? `Customer ${item.counterparty.beneficiaryPhone}`
+          : 'MonieNaija customer'),
     });
   } else if (item.counterparty?.type === 'AGENT') {
-    lines.push({ label: 'Counterparty', value: 'MonieNaija Agent' });
+    lines.push({ label: 'With', value: 'MonieNaija agent' });
   } else if (item.counterparty?.type === 'AGGREGATOR') {
-    lines.push({ label: 'Counterparty', value: 'Aggregator' });
+    lines.push({ label: 'With', value: 'Your group head' });
   } else if (item.counterparty?.type === 'WORKFORCE') {
-    lines.push({ label: 'Counterparty', value: 'MonieNaija Workforce' });
+    lines.push({ label: 'With', value: 'MonieNaija' });
   }
   if (item.failureMessage) {
-    lines.push({ label: 'Status detail', value: item.failureMessage });
+    lines.push({ label: 'What happened', value: item.failureMessage });
   }
   if (item.reference) {
     lines.push({ label: 'Reference', value: item.reference, selectable: true });
   }
   if (item.feeMinor && item.feeMinor !== '0') {
-    lines.push({ label: 'Fee', value: `${formatNairaFromMinor(item.feeMinor)} ${item.currency}` });
+    lines.push({ label: 'Fee', value: `${formatNairaFromMinor(item.feeMinor)}` });
   }
   if (item.vatMinor && item.vatMinor !== '0') {
-    lines.push({ label: 'VAT', value: `${formatNairaFromMinor(item.vatMinor)} ${item.currency}` });
+    lines.push({ label: 'VAT', value: `${formatNairaFromMinor(item.vatMinor)}` });
   }
   if (item.commission) {
     lines.push({
       label: 'Commission',
-      value: `${formatNairaFromMinor(item.commission.commissionMinor)} ${item.currency}`,
+      value: `${formatNairaFromMinor(item.commission.commissionMinor)}`,
     });
   }
-  if (item.narration) {
+  // The system's own description ("Wallet→Cash …") repeats what the receipt already says.
+  if (item.narration && !/^(Wallet|Cash)→(Wallet|Cash)\b/.test(item.narration)) {
     // Money in a narration is never trusted: sanitizeNarration() strips both the internal ids and
     // the narration's own (minor-unit-labelled-as-major) amount, so the only amounts on this
     // receipt are the authoritative ones rendered above from server minor units.
     const narration = sanitizeNarration(item.narration);
-    if (narration) lines.push({ label: 'Narration', value: narration });
+    if (narration) lines.push({ label: 'Note', value: narration });
   }
 
   const footerNote =
     item.type === 'CASH_TO_CASH_CLAIM'
       ? item.direction === 'CREDIT'
-        ? 'The claiming Agent float was credited. Physical cash handover is separate from this ledger settlement and is not recorded in this receipt.'
-        : 'The beneficiary Customer wallet was credited. No physical cash payout is included in this settlement.'
+        ? 'The amount was added to your float for the cash you paid out.'
+        : 'The money went into the receiver’s wallet. No cash was given.'
       : item.type === 'CASH_TO_CASH' && item.status === 'EXPIRED'
-        ? 'This Cash→Cash transfer expired before beneficiary redemption.'
-        : 'Values are server-recorded entries from your Agent history.';
+        ? 'Nobody collected this money in time.'
+        : 'Thank you for using MonieNaija.';
 
   return finalizeReceipt({
-    heading: `${typeLabel} Receipt`,
+    heading: `${typeLabel} receipt`,
     stateLabel: item.status,
     stateTone:
       item.status === 'COMPLETED' || item.status === 'CLAIMED'
@@ -416,10 +424,9 @@ export function receiptFromHistoryItem(item: AgentHistoryItem): AgentReceiptView
           : 'info',
     lines,
     footerNote,
-    shareText: buildShareText(`${typeLabel} Receipt`, item.status, lines, footerNote),
+    shareText: buildShareText(`${typeLabel} receipt`, item.status, lines, footerNote),
   });
 }
-
 
 /**
  * Final share/display safety pass for every receipt model, whichever entry point
@@ -444,14 +451,14 @@ function buildShareText(
   note?: string,
 ): string {
   const parts = [
-    `MonieNaija — Agent Receipt`,
+    'MonieNaija receipt',
     heading,
-    `Status: ${status}`,
+    `Status: ${receiptStatusWord(status)}`,
     // The internal operation id (correlationId) is support-only on-screen data;
     // it never leaves the device in a share payload. Phone-length digit runs
     // are masked even if a caller built lines by hand.
     ...lines
-      .filter((l) => l.label !== 'Operation id')
+      .filter((l) => l.label !== 'Tracking number')
       .map((l) => `${l.label}: ${maskPhoneLikeDigits(l.value)}`),
   ];
   if (note) parts.push(maskPhoneLikeDigits(note));
@@ -465,128 +472,240 @@ interface AgentReceiptProps {
   testID?: string;
 }
 
+/** What the receipt calls a server status. */
+export function receiptStatusWord(status: string): string {
+  const words: Record<string, string> = {
+    REPLAYED: 'Already done',
+    UNCLAIMED: 'Waiting to be collected',
+    CLAIMED: 'Collected',
+    COMPLETED: 'Completed',
+    POSTED: 'Completed',
+  };
+  return words[status] ?? statusWord(status);
+}
+
+type Action = 'download' | 'share';
+
+/** The receipt as a branded card, with Download and Share under it (A061). */
 export const AgentReceipt: React.FC<AgentReceiptProps> = ({
   receipt,
   showShare = true,
   testID,
 }) => {
-  const handleShare = () => {
-    void Share.share({ message: receipt.shareText });
+  const card = React.useRef<View>(null);
+  const [choosing, setChoosing] = React.useState<Action | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [message, setMessage] = React.useState('');
+
+  // The tracking number is long and only for support staff, so it is not printed on the receipt.
+  const lines = receipt.lines.filter((line) => line.label !== 'Tracking number');
+  const reference = receipt.lines.find((line) => line.label === 'Reference')?.value ?? 'receipt';
+  const name = `MonieNaija-${reference.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 60)}`;
+
+  const run = async (
+    action: Action,
+    work: (target: React.RefObject<View>, file: string) => Promise<void>,
+    done: string,
+  ) => {
+    setBusy(true);
+    setMessage('');
+    try {
+      await work(card, name);
+      setChoosing(null);
+      if (action === 'download') setMessage(done);
+    } catch (caught) {
+      const reason = caught instanceof Error ? caught.message : '';
+      if (reason === 'CANCELLED') return;
+      setMessage(
+        reason === 'PHOTO_PERMISSION'
+          ? 'Allow MonieNaija to save photos, then try again.'
+          : `The receipt could not be ${action === 'download' ? 'saved' : 'shared'}. Try again.`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pick = (action: Action) => {
+    setMessage('');
+    setChoosing((now) => (now === action ? null : action));
   };
 
   return (
     <View testID={testID ?? 'agent-receipt'}>
-      <Card style={styles.card}>
-        <Text style={styles.brand}>MonieNaija Agent</Text>
-        <Text style={styles.heading} testID="receipt-heading">
-          {receipt.heading}
-        </Text>
-        {/* Board 07 status banner: full-width mint for success, cream while
-            pending/info, peach for warning. Status text stays server-verbatim. */}
-        <View
-          style={[
-            styles.stateBanner,
-            receipt.stateTone === 'success'
-              ? styles.stateSuccess
-              : receipt.stateTone === 'warning'
-                ? styles.stateWarning
-                : styles.stateInfo,
-          ]}
-          accessibilityLiveRegion="polite"
-        >
-          {receipt.stateTone === 'success' && (
-            <Text
-              style={[styles.stateText, styles.stateSuccessText]}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
+      <View ref={card} collapsable={false} style={styles.paper}>
+        <View style={styles.card}>
+          <BrandWordmark width={170} />
+          <View style={styles.rule} />
+          <View style={styles.headingRow}>
+            <Text style={styles.heading} testID="receipt-heading">
+              {receipt.heading}
+            </Text>
+            <View
+              style={[
+                styles.state,
+                receipt.stateTone === 'success'
+                  ? styles.stateSuccess
+                  : receipt.stateTone === 'warning'
+                    ? styles.stateWarning
+                    : styles.stateInfo,
+              ]}
+              accessibilityLiveRegion="polite"
             >
-              ✓
+              <Text
+                style={[
+                  styles.stateText,
+                  receipt.stateTone === 'success'
+                    ? styles.stateSuccessText
+                    : receipt.stateTone === 'warning'
+                      ? styles.stateWarningText
+                      : styles.stateInfoText,
+                ]}
+                testID="receipt-status"
+              >
+                {receiptStatusWord(receipt.stateLabel)}
+              </Text>
+            </View>
+          </View>
+
+          {lines.map((line, index) => (
+            <View
+              style={[styles.line, index > 0 && styles.lineRule]}
+              key={`${line.label}:${line.value}`}
+            >
+              <Text style={styles.lineLabel}>{line.label}</Text>
+              <Text
+                selectable={line.selectable}
+                style={styles.lineValue}
+                testID={`receipt-line-${line.label}`}
+              >
+                {line.value}
+              </Text>
+            </View>
+          ))}
+
+          {receipt.footerNote && (
+            <Text style={styles.footer} testID="receipt-footer">
+              {receipt.footerNote}
             </Text>
           )}
-          <Text
-            style={[
-              styles.stateText,
-              receipt.stateTone === 'success'
-                ? styles.stateSuccessText
-                : receipt.stateTone === 'warning'
-                  ? styles.stateWarningText
-                  : styles.stateInfoText,
-            ]}
-            testID="receipt-status"
-          >
-            {receipt.stateLabel}
-          </Text>
         </View>
-
-        {receipt.lines.map((line) => (
-          <View style={styles.line} key={`${line.label}:${line.value}`}>
-            <Text style={styles.lineLabel}>{line.label}</Text>
-            <Text
-              selectable={line.selectable}
-              style={styles.lineValue}
-              testID={`receipt-line-${line.label}`}
-            >
-              {line.value}
-            </Text>
-          </View>
-        ))}
-
-        {receipt.footerNote && (
-          <Text style={styles.footer} testID="receipt-footer">
-            {receipt.footerNote}
-          </Text>
-        )}
-      </Card>
+      </View>
 
       {showShare && (
-        <Button
-          label="Share receipt"
-          variant="primary"
-          onPress={handleShare}
-          testID="receipt-share"
-        />
+        <>
+          {choosing && (
+            <View style={styles.choice} testID="receipt-format">
+              <Text style={styles.choiceTitle}>
+                {choosing === 'download' ? 'Save as' : 'Share as'}
+              </Text>
+              <View style={styles.actions}>
+                <Button
+                  label="Picture"
+                  variant="outline"
+                  disabled={busy}
+                  style={styles.action}
+                  testID="receipt-as-image"
+                  onPress={() =>
+                    void run(
+                      choosing,
+                      choosing === 'download' ? saveReceiptImage : shareReceiptImage,
+                      'Saved to your photos.',
+                    )
+                  }
+                />
+                {RECEIPT_PDF_AVAILABLE && (
+                  <Button
+                    label="PDF"
+                    variant="outline"
+                    disabled={busy}
+                    style={styles.action}
+                    testID="receipt-as-pdf"
+                    onPress={() =>
+                      void run(
+                        choosing,
+                        choosing === 'download' ? saveReceiptPdf : shareReceiptPdf,
+                        'Saved as a PDF.',
+                      )
+                    }
+                  />
+                )}
+                {choosing === 'share' && (
+                  <Button
+                    label="Text"
+                    variant="outline"
+                    disabled={busy}
+                    style={styles.action}
+                    testID="receipt-as-text"
+                    onPress={() => void Share.share({ message: receipt.shareText })}
+                  />
+                )}
+              </View>
+            </View>
+          )}
+          {!!message && (
+            <Text style={styles.message} accessibilityLiveRegion="polite" testID="receipt-message">
+              {message}
+            </Text>
+          )}
+          <View style={styles.actions}>
+            <Button
+              label="Download"
+              icon="download"
+              size="large"
+              loading={busy}
+              style={styles.action}
+              onPress={() => pick('download')}
+              testID="receipt-download"
+            />
+            <Button
+              label="Share"
+              icon="share"
+              size="large"
+              loading={busy}
+              style={[styles.action, styles.shareButton]}
+              onPress={() => pick('share')}
+              testID="receipt-share"
+            />
+          </View>
+        </>
       )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  card: { marginBottom: theme.spacing.md, alignItems: 'stretch' },
-  brand: {
-    fontSize: theme.typography.sizes.xs,
-    fontWeight: theme.typography.weights.bold,
-    letterSpacing: 2,
-    color: brand.green.dark,
-    textTransform: 'uppercase',
-    marginBottom: 4,
-    textAlign: 'center',
+  paper: { backgroundColor: brand.surface.page, paddingVertical: theme.spacing.xs },
+  card: {
+    borderWidth: 1,
+    borderColor: brand.green.hairline,
+    borderRadius: theme.radius.xl,
+    backgroundColor: brand.surface.page,
+    padding: theme.spacing.lg,
+    marginBottom: theme.spacing.md,
   },
+  rule: {
+    height: 1,
+    backgroundColor: brand.surface.tileBorder,
+    marginVertical: theme.spacing.lg,
+  },
+  headingRow: { gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
   heading: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
-    textAlign: 'center',
-    marginBottom: theme.spacing.sm,
   },
-  stateBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.sm,
-    alignSelf: 'stretch',
-    borderRadius: theme.radius.md,
-    paddingVertical: theme.spacing.sm,
+  state: {
+    alignSelf: 'flex-start',
+    borderRadius: theme.radius.pill,
+    paddingVertical: 4,
     paddingHorizontal: theme.spacing.md,
-    marginBottom: theme.spacing.md,
   },
   stateSuccess: { backgroundColor: brand.wash.mint },
   stateWarning: { backgroundColor: brand.wash.peach },
   stateInfo: { backgroundColor: brand.wash.cream },
   stateText: {
-    fontSize: theme.typography.sizes.sm,
+    fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
-    textAlign: 'center',
-    flexShrink: 1,
   },
   stateSuccessText: { color: brand.green.dark },
   stateWarningText: { color: brand.alert.peachInk },
@@ -595,8 +714,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
+    paddingVertical: theme.spacing.md,
   },
+  lineRule: { borderTopWidth: 1, borderTopColor: brand.surface.tileBorder },
   lineLabel: {
     fontSize: theme.typography.sizes.sm,
     color: brand.ink.muted,
@@ -604,15 +724,29 @@ const styles = StyleSheet.create({
   },
   lineValue: {
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.semibold,
+    fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
     flexShrink: 1,
     textAlign: 'right',
   },
   footer: {
-    marginTop: theme.spacing.sm,
+    marginTop: theme.spacing.md,
     fontSize: theme.typography.sizes.xs,
     color: brand.ink.muted,
     lineHeight: 17,
+  },
+  choice: { gap: theme.spacing.sm, marginBottom: theme.spacing.md },
+  choiceTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.body,
+  },
+  actions: { flexDirection: 'row', gap: theme.spacing.md },
+  action: { flex: 1 },
+  shareButton: { backgroundColor: '#C2470A' },
+  message: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    marginBottom: theme.spacing.md,
   },
 });

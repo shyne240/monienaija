@@ -92,7 +92,7 @@ describe('A086 preflight is advisory on the claim screen', () => {
 
     // Asserted through visible text, not props: this is what the Agent actually reads.
     expect(await screen.findByTestId('c2c-claim-identity-eligibility')).toBeTruthy();
-    expect(screen.getByText(/could not be confirmed/i)).toBeTruthy();
+    expect(screen.getByText(/could not check the receiver’s ID/i)).toBeTruthy();
     // It must make no AFFIRMATIVE claim about the customer's standing. The copy legitimately says
     // "do not treat this as approved" — a negation, which is the point — so these assertions target
     // affirmations rather than the mere presence of a loaded word.
@@ -109,7 +109,7 @@ describe('A086 preflight is advisory on the claim screen', () => {
     // Proceed button is present and enabled — a broken advisory check is not a block.
     expect(screen.getByTestId('c2c-claim-continue')).toBeTruthy();
     expect(await screen.findByTestId('c2c-claim-identity-eligibility-unknown')).toBeTruthy();
-    expect(screen.getByText(/could not be confirmed/i)).toBeTruthy();
+    expect(screen.getByText(/could not check the receiver’s ID/i)).toBeTruthy();
   });
 
   it('informs on INELIGIBLE but does not itself stop the flow', async () => {
@@ -123,7 +123,7 @@ describe('A086 preflight is advisory on the claim screen', () => {
     await verifyBeneficiary();
 
     expect(await screen.findByTestId('c2c-claim-identity-eligibility')).toBeTruthy();
-    expect(screen.getByText(/not currently eligible/i)).toBeTruthy();
+    expect(screen.getByText(/cannot collect cash yet/i)).toBeTruthy();
     expect(screen.getByTestId('c2c-claim-continue')).toBeTruthy();
   });
 

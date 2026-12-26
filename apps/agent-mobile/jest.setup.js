@@ -25,3 +25,12 @@ jest.mock('@expo/vector-icons', () => {
     Feather: Icon,
   };
 });
+
+/** The phone's camera roll, printer and share sheet do not exist under Jest. */
+jest.mock('./src/services/receipt-image', () => ({
+  RECEIPT_PDF_AVAILABLE: true,
+  saveReceiptImage: jest.fn().mockResolvedValue(undefined),
+  shareReceiptImage: jest.fn().mockResolvedValue(undefined),
+  saveReceiptPdf: jest.fn().mockResolvedValue(undefined),
+  shareReceiptPdf: jest.fn().mockResolvedValue(undefined),
+}));

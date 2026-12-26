@@ -34,7 +34,7 @@ export type RootStackParamList = {
   Transactions: undefined;
   History: undefined;
 
-  // Agent Transaction PIN Management (V1-AGENT-MOBILE-10). PINs NEVER travel in params.
+  // Transaction PIN Management (V1-AGENT-MOBILE-10). PINs NEVER travel in params.
   TransactionPinManage: undefined;
   SetTransactionPin: {
     mode: 'CREATE' | 'ROTATE';
@@ -68,6 +68,7 @@ export type RootStackParamList = {
   CashToWalletSuccess: {
     result: AgentCashInResult;
     amountMinor: string;
+    recipientName?: string;
   };
 
   // Agent Cash→Cash (V1-AGENT-MOBILE-07 + ARENA 1 6-digit locator contract). PIN and transferCode NEVER travel in params.
@@ -138,6 +139,8 @@ export type RootStackParamList = {
     customerDisplay?: string;
     customerReceivingNumber?: string;
     pendingLocatorClaim?: boolean;
+    /** The claim was approved a moment ago on this phone, so the cash has not been given yet. */
+    justClaimed?: boolean;
   };
 
   BankWithdrawal: undefined;

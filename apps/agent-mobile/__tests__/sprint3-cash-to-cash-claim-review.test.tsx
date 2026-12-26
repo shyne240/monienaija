@@ -284,7 +284,7 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
     );
     fireEvent.press(view.getByTestId('c2c-claim-verify-button'));
     expect(view.getByTestId('c2c-claim-recipient-error').props.children).toContain(
-      'You entered a receipt reference',
+      'Enter the 6-digit transfer number',
     );
     expect(mockApi.resolveCustomerRecipient).not.toHaveBeenCalled();
 
@@ -359,7 +359,7 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
     fireEvent.changeText(view.getByTestId('c2c-claim-otp-input'), '123456');
     fireEvent.changeText(view.getByTestId('c2c-claim-agent-pin-input'), '1234');
     fireEvent.press(view.getByTestId('c2c-claim-submit'));
-    expect(view.getByText('Transfer code must contain 8 to 20 numeric digits')).toBeTruthy();
+    expect(view.getByText('The secret code has 8 to 20 digits')).toBeTruthy();
     expect(mockApi.agentCashToCashClaimByNumber).not.toHaveBeenCalled();
 
     // Valid 8-digit transferCode submits exact ARENA 1 DTO without transferId
@@ -431,7 +431,7 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
     fireEvent.changeText(view.getByTestId('c2c-claim-otp-input'), '123456');
     fireEvent.press(view.getByTestId('c2c-claim-submit'));
 
-    // Holds in recovery mode; "Change payout method (new attempt)" is NOT rendered after ambiguous error
+    // Holds in recovery mode; "Choose again" is NOT rendered after ambiguous error
     await waitFor(() =>
       expect(view.getByTestId('c2c-claim-post-submit-recovery-card')).toBeTruthy(),
     );
@@ -444,7 +444,7 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
       idempotencyKey: originalKey,
     });
 
-    // Agent taps "Check claim status" -> recovers committed receipt with same original key!
+    // Agent taps "Check it now" -> recovers committed receipt with same original key!
     fireEvent.press(view.getByTestId('c2c-claim-post-submit-recovery-button'));
     await waitFor(() => expect(mockReset).toHaveBeenCalled());
     expect(mockApi.recoverAgentCashToCashClaimByNumber).toHaveBeenNthCalledWith(2, {
@@ -534,7 +534,7 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
 
     await waitFor(() =>
       expect(view.getByTestId('c2c-claim-confirm-error').props.children).toContain(
-        'Wait at least 60 seconds',
+        'Wait one minute',
       ),
     );
     expect(mockApi.recoverAgentCashToCashClaimByNumber).not.toHaveBeenCalled();
@@ -547,7 +547,7 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
 
     await waitFor(() => {
       const msg = view.getByTestId('c2c-claim-confirm-error').props.children as string;
-      expect(msg).toContain('Claim could not be completed');
+      expect(msg).toContain('This claim did not go through');
       expect(msg).not.toMatch(/not found|does not exist|already claimed/i);
       expect(view.getByTestId('mfa-consumed-notice')).toBeTruthy();
     });
@@ -616,7 +616,7 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
         makeApiError('Agent PIN changed or was revoked during claim', 401),
       ),
     ).toBe(
-      'Your transaction PIN was changed or revoked while processing this claim. Re-enter your current PIN in a new attempt.',
+      'Your PIN was changed. Enter your new PIN and try again.',
     );
     expect(
       mockApi.describeCashToCashClaimError(
@@ -626,7 +626,7 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
         ),
       ),
     ).toBe(
-      'Beneficiary wallet KYC assessment is not approved or has expired. A current approved KYC assessment is required for wallet redemption.',
+      'The receiver’s ID is not approved yet. Ask them to finish their ID check in the MonieNaija app.',
     );
 
     // Legacy UUID route compatibility still calls getAgentCashToCashClaim & agentCashToCashClaim
@@ -659,7 +659,7 @@ describe('Sprint 3 Final — Agent Mobile Six-Digit Cash-to-Cash Redemption & Re
     );
     // Legacy UUID still drives the API lookup above, but is never displayed.
     expect(legacyView.getByTestId('c2c-claim-summary-transfer-id').props.children).toBe(
-      'Reference on file',
+      'Saved',
     );
     expect(legacyView.queryByText('55555555-5555-4555-8555-555555555555')).toBeNull();
     legacyView.unmount();

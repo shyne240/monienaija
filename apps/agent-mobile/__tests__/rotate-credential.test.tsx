@@ -112,10 +112,10 @@ describe('RotateCredentialScreen (mandatory first-login rotation)', () => {
     expect(getByTestId('confirm-password-input').props.value).toBe('');
   });
 
-  test('the copy states the passcode is separate from the transaction PIN', () => {
+  test('the copy states the passcode must never be shared', () => {
     const { getByText } = render(<RotateCredentialScreen />);
     expect(
-      getByText(/Your sign-in passcode is separate from the 4-digit PIN/),
+      getByText(/Never share your passcode/),
     ).toBeTruthy();
   });
 });

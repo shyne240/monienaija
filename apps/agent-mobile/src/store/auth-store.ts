@@ -99,7 +99,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   rotateCredentials: async (currentCredential: string, newPasscode: string) => {
     const pending = get().pendingRotation;
     if (!pending) {
-      throw new Error('No credential rotation is pending');
+      throw new Error('Sign in again');
     }
     set({ isLoading: true, error: null });
     try {
@@ -117,7 +117,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         pendingRotation: null,
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Credential rotation failed';
+      const message = err instanceof Error ? err.message : 'Your passcode was not changed. Try again.';
       set({ isLoading: false, error: message });
       throw err;
     }
@@ -226,7 +226,7 @@ onSessionPurged(() => {
       session: null,
       agentId: null,
       pendingRotation: null,
-      error: 'Your session has expired. Please log in again.',
+      error: 'You were signed out. Sign in again.',
     });
   }
 });

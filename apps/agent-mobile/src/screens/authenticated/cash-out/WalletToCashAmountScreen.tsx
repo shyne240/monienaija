@@ -7,7 +7,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { theme } from '../../../theme';
 
 const { brand } = theme;
-import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
+import { CashInProgress } from '../../../components/CashInProgress';
+import { Notice, PersonCard } from '../../../components/Kit';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -42,7 +43,7 @@ export const WalletToCashAmountScreen: React.FC = () => {
 
   const handleContinue = () => {
     if (!amountMinor) {
-      setError('Enter an amount greater than zero (up to 2 decimal places)');
+      setError('Enter an amount more than zero.');
       return;
     }
     setError('');
@@ -59,22 +60,20 @@ export const WalletToCashAmountScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <CashInProgress step="amount" />
         <Text style={styles.title}>Enter cash-out amount</Text>
-        <View style={styles.customerBanner} testID="w2c-amount-customer">
-          <RecipientIdentityGlyph />
-          <View style={styles.customerContent}>
-            <Text style={styles.customerName}>{customer.display}</Text>
-            <Text style={styles.helper}>{customer.receivingNumber}</Text>
-          </View>
-          <Text style={styles.verifiedPill}>✓ Verified</Text>
-        </View>
+        <PersonCard
+          name={customer.display}
+          detail={`MonieNaija · ${customer.receivingNumber}`}
+          testID="w2c-amount-customer"
+        />
 
         <View>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="decimal-pad"
-            label="Cash-out amount"
+            label="Amount"
             accessibilityLabel="Cash-out amount in naira"
             accessibilityHint="Enter the cash amount the customer wants to withdraw"
             returnKeyType="done"
@@ -93,36 +92,37 @@ export const WalletToCashAmountScreen: React.FC = () => {
             }}
           />
 
+          {!!error && (
+            <View style={styles.gap}>
+              <Notice tone="peach" title="Enter an amount">
+                <Text
+                  style={styles.errorText}
+                  testID="w2c-amount-error"
+                  accessibilityLiveRegion="polite"
+                  accessibilityRole="alert"
+                >
+                  {error}
+                </Text>
+              </Notice>
+            </View>
+          )}
+          <Notice tone="cream" icon="shield" title="Do not give cash yet">
+            Give the cash only when this app says the cash-out is done.
+          </Notice>
           {amountMinor && (
             <Text style={styles.preview} testID="w2c-amount-preview">
-              Cash to hand to customer after confirmation:{' '}
-              {formatNairaFromMinor(amountMinor)} NGN
+              You will give the customer {formatNairaFromMinor(amountMinor)}.
             </Text>
           )}
-          {!!error && (
-            <Text
-              style={styles.errorText}
-              testID="w2c-amount-error"
-              accessibilityLiveRegion="polite"
-              accessibilityRole="alert"
-            >
-              {error}
-            </Text>
-          )}
-
-          <Button
-            label="Review"
-            onPress={handleContinue}
-            testID="w2c-amount-continue"
-            style={styles.button}
-          />
         </View>
 
-        <Text style={styles.footerNote}>
-          Wait for confirmation before handing out cash. Once authorized, the customer&apos;s
-          wallet is debited and your agent float is credited; only then hand over the physical
-          cash. Fees, limits and authorization are decided by the server.
-        </Text>
+        <View style={styles.spacer} />
+        <Button
+          size="large"
+          label="Continue"
+          onPress={handleContinue}
+          testID="w2c-amount-continue"
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -137,71 +137,28 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
   },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
-  },
-  helper: {
-    flex: 1,
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    lineHeight: 20,
   },
   strong: { fontWeight: theme.typography.weights.bold, color: brand.ink.body },
-  customerContent: { flex: 1, minWidth: 0 },
-  customerName: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.strong,
-  },
-  verifiedPill: {
-    flexShrink: 0,
-    overflow: 'hidden',
-    backgroundColor: brand.surface.page,
-    borderColor: brand.green.hairline,
-    borderWidth: 1,
-    borderRadius: theme.radius.pill,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    color: brand.green.dark,
-    fontSize: theme.typography.sizes.xs,
-    fontWeight: theme.typography.weights.bold,
-  },
-  customerBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    padding: theme.spacing.md,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: brand.green.hairline,
-    backgroundColor: brand.green.wash,
-  },
   amountInput: {
     minWidth: 0,
     fontSize: 26,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },
-  preview: {
-    backgroundColor: brand.wash.cream,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.ink.strong,
-    marginBottom: theme.spacing.xs,
-  },
   errorText: {
-    color: theme.colors.feedback.error,
+    marginTop: 3,
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
-    marginBottom: theme.spacing.xs,
+    lineHeight: 19,
+    color: brand.ink.body,
   },
-  button: { marginTop: theme.spacing.xs },
-  footerNote: {
-    fontSize: theme.typography.sizes.xs,
-    color: brand.ink.muted,
-    lineHeight: 17,
+  preview: {
+    marginTop: theme.spacing.md,
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
   },
+  gap: { marginBottom: theme.spacing.md },
+  spacer: { flex: 1, minHeight: theme.spacing.md },
 });

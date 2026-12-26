@@ -71,14 +71,12 @@ export interface MfaChallengeCardProps {
 
 const PURPOSE_COPY: Record<MfaChallengePurpose, { title: string; summary: string }> = {
   WALLET_TO_CASH: {
-    title: 'Customer Verification',
-    summary:
-      'To complete this cash-out, the customer must confirm a one-time code sent to their phone.',
+    title: 'Customer’s approval',
+    summary: 'Send the customer a code. They must read it to you before you can continue.',
   },
   CASH_TO_CASH_CLAIM: {
-    title: 'Recipient Verification',
-    summary:
-      'To claim this Cash-to-Cash transfer, the beneficiary must confirm a one-time code sent to their phone.',
+    title: 'Receiver’s approval',
+    summary: 'The receiver must give you the code we send to their phone.',
   },
 };
 
@@ -157,7 +155,7 @@ export const MfaChallengeCard: React.FC<MfaChallengeCardProps> = ({
   const challengeState = challenge ? state.status : null;
 
   return (
-    <Card style={styles.card} testID={testID ?? 'mfa-challenge-card'}>
+    <Card testID={testID ?? 'mfa-challenge-card'}>
       <Text style={styles.title}>{copy.title}</Text>
 
       {state.status === 'idle' && (
@@ -165,12 +163,11 @@ export const MfaChallengeCard: React.FC<MfaChallengeCardProps> = ({
           <Text style={styles.body}>{copy.summary}</Text>
           {consumedNotice && (
             <Text style={styles.expiredText} testID="mfa-consumed-notice">
-              The previous verification code can no longer be used. Request a fresh code for the
-              customer.
+              The last code cannot be used again. Send a new one.
             </Text>
           )}
           <Button
-            label="Send verification code"
+            label="Send code"
             disabled={disabled}
             onPress={request}
             testID="mfa-request-button"
@@ -181,7 +178,7 @@ export const MfaChallengeCard: React.FC<MfaChallengeCardProps> = ({
       {state.status === 'requesting' && (
         <>
           <Text style={styles.body} testID="mfa-requesting">
-            Sending verification code to the customer's phone...
+            Sending the code…
           </Text>
           <Button
             loading
@@ -205,10 +202,10 @@ export const MfaChallengeCard: React.FC<MfaChallengeCardProps> = ({
       {state.status === 'ready' && state.challenge && (
         <>
           <Text style={styles.successTitle} testID="mfa-ready-title">
-            Verification code sent
+            Code sent
           </Text>
           <Text style={styles.body}>
-            One-time code sent by {state.challenge.deliveryChannel} to the customer at{' '}
+            We sent a code to{' '}
             <Text style={styles.masked} testID="mfa-destination-masked">
               {state.challenge.destinationMasked}
             </Text>
@@ -217,13 +214,10 @@ export const MfaChallengeCard: React.FC<MfaChallengeCardProps> = ({
             Code expires in{' '}
             {formatChallengeCountdown(remainingChallengeSeconds(state.challenge, now))}
           </Text>
-          <Text style={styles.bodySmall}>
-            Ask the customer to read you the code. The code goes only to the customer's phone —
-            MonieNaija staff will never ask you for it.
-          </Text>
+          <Text style={styles.bodySmall}>Ask the customer to read it to you.</Text>
           {challengeState === 'ready' && (
             <Button
-              label="Request a new code"
+              label="Send a new code"
               variant="outline"
               disabled={disabled}
               onPress={request}
@@ -236,10 +230,10 @@ export const MfaChallengeCard: React.FC<MfaChallengeCardProps> = ({
       {state.status === 'expired' && (
         <>
           <Text style={styles.expiredText} testID="mfa-expired">
-            The verification code has expired.
+            The code is too old now.
           </Text>
           <Button
-            label="Request a new code"
+            label="Send a new code"
             variant="outline"
             disabled={disabled}
             onPress={request}
@@ -252,42 +246,39 @@ export const MfaChallengeCard: React.FC<MfaChallengeCardProps> = ({
 };
 
 const styles = StyleSheet.create({
-  card: {
-    marginBottom: theme.spacing.md,
-  },
   title: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: theme.brand.ink.strong,
     marginBottom: theme.spacing.sm,
   },
   successTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.feedback.success,
+    color: theme.brand.green.dark,
     marginBottom: theme.spacing.sm,
   },
   body: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: theme.brand.ink.body,
     lineHeight: 20,
     marginBottom: theme.spacing.md,
   },
   bodySmall: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: theme.brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.md,
   },
   masked: {
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: theme.brand.ink.strong,
     letterSpacing: 1,
   },
   countdown: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.secondary.dark,
+    color: theme.brand.alert.amberInk,
     marginBottom: theme.spacing.sm,
   },
   errorText: {

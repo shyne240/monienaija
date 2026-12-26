@@ -145,7 +145,7 @@ describe('A088 — the recovery allowlist (no arbitrary navigation targets)', ()
     const d = resolveRecoveryDestination('CASH_IN');
     expect(d.target).toBeNull();
     expect(d.recoverable).toBe(false);
-    expect(d.blockedReason).toMatch(/no status check/i);
+    expect(d.blockedReason).toMatch(/Look in History/i);
   });
 
   test('12. a route name passed as an operation type does not become a destination', () => {

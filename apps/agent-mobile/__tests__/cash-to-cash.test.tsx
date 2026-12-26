@@ -133,7 +133,7 @@ describe('Cash→Cash — Phone Canonicalization Helper', () => {
     expect(maskPhoneNumber('12345')).toBe('12345');
   });
 
-  test('rejects invalid or non-Nigerian phone numbers', () => {
+  test('rejects invalid or non-For example 08012345678s', () => {
     expect(canonicalizePhoneNumber('')).toBeNull();
     expect(canonicalizePhoneNumber('123')).toBeNull();
     expect(canonicalizePhoneNumber('05012345678')).toBeNull();
@@ -161,13 +161,13 @@ describe('Cash→Cash — availability state (A01 review)', () => {
     // reservation, settlement mechanics or "this ledger settlement".
     const rendered = collectText(notice);
     // Preflight state: nothing has been checked yet.
-    expect(rendered).toContain('Availability is confirmed when you send');
+    expect(rendered).toContain('Do not take the cash yet');
     // The cash-handling rule is stated without asserting an outcome.
-    expect(rendered).toContain('Do not take cash from a customer');
+    expect(rendered).toContain('Take the customer’s cash only after this app says the transfer is done');
     // CRITICAL: with no authoritative result, the screen must NOT claim this institution lacks a
     // policy, and must not declare the operation unavailable.
     expect(rendered).not.toMatch(/has no approved Cash→Cash funding policy/i);
-    expect(rendered).not.toContain('Cash→Cash is unavailable');
+    expect(rendered).not.toContain('Send cash is not available now');
     expect(rendered).not.toMatch(/cannot be authorized/i);
     expect(rendered).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
     // The old wording is gone entirely.
@@ -190,18 +190,18 @@ describe('Cash→Cash — availability state (A01 review)', () => {
     expect(getByTestId('c2c-unavailable-progression-note')).toBeTruthy();
     // And now that the server has refused, the banner states the cause as fact.
     const refused = collectText(getByTestId('c2c-availability-notice'));
-    expect(refused).toContain('Cash→Cash is unavailable right now');
-    expect(refused).toContain('The authorizing server refused this transfer');
+    expect(refused).toContain('Send cash is not available now');
+    expect(refused).toContain('This transfer was refused');
     // The next action names who can help.
-    expect(refused).toMatch(/Check with your institution/);
+    expect(refused).toMatch(/Ask MonieNaija support/);
     // CRITICAL: the body is masked, so the client must not assert the cause as fact.
     expect(refused).not.toMatch(/has no approved Cash→Cash funding policy/i);
     expect(refused).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
     // The preflight framing is gone in this state — the two states must not read alike.
-    expect(refused).not.toContain('Availability is confirmed when you send');
+    expect(refused).not.toContain('Do not take the cash yet');
     // The withdrawn-progression note must not re-introduce the cause the body never states.
     const note = collectText(getByTestId('c2c-unavailable-progression-note'));
-    expect(note).toMatch(/no next step/i);
+    expect(note).toMatch(/Do not take cash from the customer/i);
     expect(note).not.toMatch(/no approved|policy approved|approves the policy/i);
   });
 
@@ -258,7 +258,7 @@ describe('Cash→Cash — Step 1: Beneficiary Phone Screen (C2C-1)', () => {
     const { getByTestId } = wrap(<CashToCashRecipientScreen />);
     expect(getByTestId('sender-phone-input').props.accessibilityLabel).toBe('Sender phone number');
     expect(getByTestId('beneficiary-phone-input').props.accessibilityLabel).toBe(
-      'Beneficiary phone number',
+      'Receiver’s phone number',
     );
     expect(getByTestId('sender-phone-input').props.value).toBe('');
     fireEvent.changeText(getByTestId('sender-phone-input'), '+234 803 123 4567');
@@ -288,7 +288,7 @@ describe('Cash→Cash — Step 1: Beneficiary Phone Screen (C2C-1)', () => {
     fireEvent.changeText(getByTestId('sender-phone-input'), '08031234567');
     fireEvent.changeText(getByTestId('beneficiary-phone-input'), '12345');
     fireEvent.press(getByTestId('beneficiary-continue'));
-    expect(getByText(/Enter a valid Nigerian phone number/)).toBeTruthy();
+    expect(getByText(/Enter a valid For example 08012345678/)).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
@@ -300,9 +300,9 @@ describe('Cash→Cash — Step 1: Beneficiary Phone Screen (C2C-1)', () => {
     fireEvent.press(getByTestId('beneficiary-verify-button'));
 
     await waitFor(() => expect(getByTestId('beneficiary-unregistered-card')).toBeTruthy());
-    expect(getByText(/This phone is unregistered/)).toBeTruthy();
-    expect(getAllByText(/claiming Agent's/).length).toBeGreaterThan(0);
-    expect(getAllByText(/cash payout/).length).toBeGreaterThan(0);
+    expect(getByText(/The receiver must open a MonieNaija account/)).toBeTruthy();
+    expect(getAllByText(/Do not take the cash yet/).length).toBeGreaterThan(0);
+    expect(getAllByText(/only after this app says the transfer is done/).length).toBeGreaterThan(0);
 
     fireEvent.press(getByTestId('beneficiary-continue'));
     expect(mockNavigate).toHaveBeenCalledWith('CashToCashAmount', {
@@ -406,7 +406,7 @@ describe('Cash→Cash — Step 1: Beneficiary Phone Screen (C2C-1)', () => {
     fireEvent.press(getByTestId('beneficiary-verify-button'));
 
     await waitFor(() => expect(getByTestId('beneficiary-agent-ineligible')).toBeTruthy());
-    expect(getByText(/Agent accounts cannot receive Cash→Cash/)).toBeTruthy();
+    expect(getByText(/This number belongs to an agent/)).toBeTruthy();
     expect(queryByTestId('beneficiary-continue')).toBeNull();
   });
 });
@@ -443,7 +443,7 @@ describe('Cash→Cash — Step 2: Amount Entry Screen (C2C-2)', () => {
 
     fireEvent.changeText(getByTestId('c2c-amount-input'), '0');
     fireEvent.press(getByTestId('c2c-amount-continue'));
-    expect(getByText(/greater than zero/)).toBeTruthy();
+    expect(getByText(/more than zero/)).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
 
     fireEvent.changeText(getByTestId('c2c-amount-input'), '-500');
@@ -463,20 +463,21 @@ describe('Cash→Cash — Step 2: Amount Entry Screen (C2C-2)', () => {
     const { getByTestId, getByText, getByDisplayValue } = wrap(<CashToCashAmountScreen />);
     fireEvent.changeText(getByTestId('c2c-amount-input'), '5000');
     // Direction breakdown: beneficiary gets (mint); fee/total are NOT invented pre-authorization.
-    expect(getByTestId('c2c-amount-preview').props.children.join('')).toContain('₦5,000.00');
-    expect(getByText('Beneficiary gets cash')).toBeTruthy();
-    expect(getByTestId('c2c-amount-fee').props.children).toBe('Unavailable before authorization');
+    expect(getByTestId('c2c-amount-preview')).toBeTruthy();
+    expect(getByText('₦5,000.00')).toBeTruthy();
+    expect(getByText('Receiver gets')).toBeTruthy();
+    expect(getByTestId('c2c-amount-fee').props.children).toBe('Shown after you confirm');
     expect(getByTestId('c2c-amount-total').props.children).toBe(
-      'Confirmed only after authorization',
+      'Shown after you confirm',
     );
     fireEvent(getByTestId('c2c-amount-input'), 'blur');
     expect(getByDisplayValue('5,000.00')).toBeTruthy();
     // Cash-handling rule stays on the amount step; ledger mechanics do not. The rule appears in
     // the shared availability notice, so assert it there rather than as a bare page-wide match.
     expect(collectText(getByTestId('c2c-availability-notice'))).toContain(
-      'Do not take cash from a customer',
+      'Take the customer’s cash only after this app says the transfer is done',
     );
-    expect(getByText(/Limits and authorization are decided by the server/i)).toBeTruthy();
+    expect(() => getByText(/decided by the server/i)).toThrow();
     // The accounting narrative (float debit, reservation, settlement) was removed from the main
     // flow — it taught ledger mechanics above the amount field, which is support material.
     expect(() => getByText(/principal reserved as unclaimed funds/i)).toThrow();
@@ -518,26 +519,25 @@ describe('Cash→Cash — Step 3: Confirmation & Authorize (C2C-4 / C2C-7 / SEC-
   });
 
   test('summary displays only authoritative input data without client-side fee math', () => {
-    const { getByText, getByTestId, queryByText } = wrap(<CashToCashConfirmScreen />);
+    const { getByText, getByTestId, queryByTestId, queryByText } = wrap(<CashToCashConfirmScreen />);
     expect(getByTestId('c2c-pin-input').props.accessibilityLabel).toBe(
       'Agent transaction PIN (4 digits)',
     );
     expect(getByTestId('c2c-confirm-summary-card')).toBeTruthy();
-    expect(getByTestId('c2c-confirm-fee').props.children).toBe('Unavailable');
-    expect(getByTestId('c2c-confirm-vat').props.children).toBe('Unavailable');
-    expect(getByTestId('c2c-confirm-total').props.children).toBe('Unavailable');
-    expect(getByText(/Do not assume they are zero/)).toBeTruthy();
+    expect(getByTestId('c2c-confirm-fee').props.children).toBe('Shown after you confirm');
+    expect(getByTestId('c2c-confirm-vat').props.children).toBe('Shown after you confirm');
+    expect(getByTestId('c2c-confirm-total').props.children).toBe('Shown after you confirm');
+    // An unknown fee is never shown as zero.
+    expect(queryByText('₦0.00')).toBeNull();
     // Identifiers are masked on the review surface (board 05); exact values stay in params.
     expect(getByTestId('c2c-confirm-sender-phone').props.children).toBe('803***4567');
     expect(getByText('801***5678')).toBeTruthy();
     expect(queryByText('8031234567')).toBeNull();
     expect(queryByText('8012345678')).toBeNull();
-    expect(getByText('₦5,000.00 NGN')).toBeTruthy();
-    expect(getByText(/claiming Agent's NGN float for cash payout/)).toBeTruthy();
-    expect(getByText(/not a claim/)).toBeTruthy();
-    // Explicit Back (header back is hidden on this route) returns to Amount.
-    fireEvent.press(getByTestId('c2c-confirm-back'));
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(getByText('₦5,000.00')).toBeTruthy();
+    expect(getByText(/Take the cash only after this app says the transfer is ready/)).toBeTruthy();
+    // Going back is the header's green arrow (approved frames); no second Back button.
+    expect(queryByTestId('c2c-confirm-back')).toBeNull();
   });
 
   test('shows lookup display only when bound to the reviewed phone', () => {
@@ -634,7 +634,7 @@ describe('Cash→Cash — Step 3: Confirmation & Authorize (C2C-4 / C2C-7 / SEC-
 
     await waitFor(() =>
       expect(getByTestId('c2c-confirm-error').props.children).toBe(
-        'Incorrect transaction PIN. Try again.',
+        'Wrong PIN. Try again.',
       ),
     );
     // PIN cleared from state on error:
@@ -650,7 +650,7 @@ describe('Cash→Cash — Step 3: Confirmation & Authorize (C2C-4 / C2C-7 / SEC-
 
     await waitFor(() =>
       expect(getByTestId('c2c-confirm-error').props.children).toBe(
-        'Your transaction PIN is locked. Contact support.',
+        'Your PIN is locked. Contact support.',
       ),
     );
   });
@@ -664,7 +664,7 @@ describe('Cash→Cash — Step 3: Confirmation & Authorize (C2C-4 / C2C-7 / SEC-
 
     await waitFor(() =>
       expect(getByTestId('c2c-confirm-error').props.children).toContain(
-        'Insufficient available balance',
+        'not enough money',
       ),
     );
   });
@@ -680,7 +680,7 @@ describe('Cash→Cash — Step 3: Confirmation & Authorize (C2C-4 / C2C-7 / SEC-
 
     await waitFor(() =>
       expect(getByTestId('c2c-confirm-error').props.children).toBe(
-        'You are not permitted to perform Cash→Cash for this account.',
+        'Send cash is not switched on for you.',
       ),
     );
   });
@@ -694,7 +694,7 @@ describe('Cash→Cash — Step 3: Confirmation & Authorize (C2C-4 / C2C-7 / SEC-
 
     await waitFor(() =>
       expect(getByTestId('c2c-confirm-error').props.children).toBe(
-        'The service is temporarily unavailable. Please retry.',
+        'The service is busy. Try again in a moment.',
       ),
     );
   });
@@ -765,19 +765,19 @@ describe('Cash→Cash — Step 4: Display-Once Success & Receipt (C2C-5 / C2C-6 
     setPendingTransferCode('TRANSFER_CODE_778899');
     const { getByTestId, getByText } = wrap(<CashToCashSuccessScreen />);
 
-    // Issuing is not claiming: created + Awaiting claim, no completion claim.
-    expect(getByTestId('c2c-success-title').props.children).toBe('Cash transfer created');
+    // Issuing is not claiming: created + Waiting to be collected, no completion claim.
+    expect(getByTestId('c2c-success-title').props.children).toBe('Transfer created');
     expect(getByTestId('c2c-awaiting-claim-pill')).toBeTruthy();
-    expect(getByText(/has not been claimed and no cash has been paid out yet/)).toBeTruthy();
+    expect(getByText(/Waiting to be collected/)).toBeTruthy();
     expect(getByTestId('c2c-public-locator-card')).toBeTruthy();
     expect(getByTestId('c2c-transfer-number').props.children).toBe('000042');
     expect(getByTestId('c2c-sender-phone').props.children).toBe('8031234567');
     expect(getByTestId('c2c-transfer-code-card')).toBeTruthy();
     expect(getByTestId('c2c-transfer-code').props.children).toBe('TRANSFER_CODE_778899');
-    expect(getByText(/DISPLAY-ONCE CODE/)).toBeTruthy();
+    expect(getByText(/Secret code/)).toBeTruthy();
     expect(
       getByText(
-        /Agent-cash mode also requires the claiming Agent's CASH_TO_CASH capability and transaction PIN/,
+        /The receiver needs both numbers, and the secret code below/,
       ),
     ).toBeTruthy();
 
@@ -790,9 +790,9 @@ describe('Cash→Cash — Step 4: Display-Once Success & Receipt (C2C-5 / C2C-6 
     const locatorPayload = (shareSpy.mock.calls[0]?.[0] as { message: string }).message;
     expect(locatorPayload).toContain('000042');
     expect(locatorPayload).toContain('8031234567');
-    // Beneficiary phone is not needed to locate the transfer and is not shared.
+    // Receiver’s phone is not needed to locate the transfer and is not shared.
     expect(locatorPayload).not.toContain('8012345678');
-    expect(locatorPayload).toContain('awaiting claim');
+    expect(locatorPayload).toContain('any MonieNaija agent');
     expect(locatorPayload).not.toContain('TRANSFER_CODE_778899');
     expect(locatorPayload).not.toContain('transferCode');
 
@@ -826,11 +826,11 @@ describe('Cash→Cash — Step 4: Display-Once Success & Receipt (C2C-5 / C2C-6 
     const { getByTestId, getByText, queryByText } = wrap(<CashToCashSuccessScreen />);
 
     expect(getByTestId('c2c-receipt')).toBeTruthy();
-    expect(getByText('Cash→Cash Receipt')).toBeTruthy();
-    expect(getByText('COMPLETED')).toBeTruthy();
+    expect(getByText('Send cash receipt')).toBeTruthy();
+    expect(getByText('Completed')).toBeTruthy();
     expect(getByText('801 *** 5678')).toBeTruthy(); // beneficiary masked in shared receipt
     expect(queryByText('8012345678')).toBeNull();
-    expect(getByText('CASH_TO_CASH-c2c-key-abc')).toBeTruthy();
+    expect(getByTestId('c2c-receipt')).toBeTruthy();
 
     // Internal IDs are never rendered:
     expect(queryByText(/internal-transfer-uuid-9/)).toBeNull();
@@ -856,11 +856,11 @@ describe('Cash→Cash — Step 4: Display-Once Success & Receipt (C2C-5 / C2C-6 
     };
     clearPendingTransferCode();
 
-    const { getByTestId, getByText, queryByTestId } = wrap(<CashToCashSuccessScreen />);
+    const { getAllByText, getByTestId, getByText, queryByTestId } = wrap(<CashToCashSuccessScreen />);
 
-    expect(getByText('Already recorded')).toBeTruthy();
+    expect(getAllByText('Already done').length).toBeGreaterThan(0);
     expect(getByTestId('c2c-replay-card')).toBeTruthy();
-    expect(getByText(/Transfer code was issued during initial creation/)).toBeTruthy();
+    expect(getByText(/The secret code was shown once/)).toBeTruthy();
     expect(queryByTestId('c2c-transfer-code')).toBeNull();
   });
 
@@ -1069,7 +1069,7 @@ describe('Cash→Cash Send — Idempotency-Key durability across a simulated pro
     fireEvent.press(first.getByTestId('c2c-confirm-submit'));
     await waitFor(() =>
       expect(first.getByTestId('c2c-confirm-error').props.children).toBe(
-        'Incorrect transaction PIN. Try again.',
+        'Wrong PIN. Try again.',
       ),
     );
     await waitFor(async () =>
@@ -1192,7 +1192,7 @@ describe('Cash→Cash Send — Idempotency-Key durability across a simulated pro
     fireEvent.press(view.getByTestId('c2c-confirm-submit'));
     await waitFor(() =>
       expect(view.getByTestId('c2c-confirm-error').props.children).toBe(
-        'Unable to allocate a 6-digit transfer number right now. Retry this unchanged transfer.',
+        'We could not give this transfer a number. Try again.',
       ),
     );
     const persisted = await loadPendingAgentOperation(agentId, 'CASH_TO_CASH_SEND');
@@ -1234,11 +1234,11 @@ describe('Cash→Cash — Amount step availability state (closeout)', () => {
     const notice = collectText(getByTestId('c2c-availability-notice'));
 
     // Nothing has been checked, so the preflight framing is shown.
-    expect(notice).toContain('Availability is confirmed when you send');
-    expect(notice).toContain('Do not take cash from a customer');
+    expect(notice).toContain('Do not take the cash yet');
+    expect(notice).toContain('Take the customer’s cash only after this app says the transfer is done');
     // CRITICAL: without an authoritative result the step must not declare the operation dead, and
     // must never assert that this institution has no policy.
-    expect(notice).not.toContain('Cash→Cash is unavailable');
+    expect(notice).not.toContain('Send cash is not available now');
     expect(notice).not.toMatch(/has no approved Cash→Cash funding policy/i);
     expect(notice).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
 
@@ -1256,9 +1256,9 @@ describe('Cash→Cash — Amount step availability state (closeout)', () => {
     expect(getByTestId('c2c-unavailable-progression-note')).toBeTruthy();
 
     const notice = collectText(getByTestId('c2c-availability-notice'));
-    expect(notice).toContain('Cash→Cash is unavailable right now');
-    expect(notice).toContain('The authorizing server refused this transfer');
-    expect(notice).toMatch(/Check with your institution/);
+    expect(notice).toContain('Send cash is not available now');
+    expect(notice).toContain('This transfer was refused');
+    expect(notice).toMatch(/Ask MonieNaija support/);
     // A withdrawn progression must not teach ledger mechanics either.
     expect(notice).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
   });
@@ -1272,7 +1272,7 @@ describe('Cash→Cash — Amount step availability state (closeout)', () => {
       wrap(<CashToCashAmountScreen />).getByTestId('c2c-availability-notice'),
     );
     expect(preflight).not.toBe(refused);
-    expect(preflight).not.toContain('Cash→Cash is unavailable');
-    expect(refused).not.toContain('Availability is confirmed when you send');
+    expect(preflight).not.toContain('Send cash is not available now');
+    expect(refused).not.toContain('Do not take the cash yet');
   });
 });

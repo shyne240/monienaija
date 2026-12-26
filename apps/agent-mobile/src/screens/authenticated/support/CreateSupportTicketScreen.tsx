@@ -19,6 +19,7 @@ const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
+import { Hero, Rows, plainNumber } from '../../../components/Kit';
 import {
   createAgentSupportTicket,
   describeSupportError,
@@ -31,22 +32,22 @@ import { useAuthStore } from '../../../store/auth-store';
 import type { RootStackParamList } from '../../../navigation/types';
 
 const CATEGORIES: Array<{ key: SupportTicketCategory; label: string }> = [
-  { key: 'CASH_IN', label: 'Cash→Wallet' },
-  { key: 'CASH_OUT', label: 'Wallet→Cash' },
-  { key: 'CASH_TO_CASH', label: 'Cash→Cash' },
+  { key: 'CASH_IN', label: 'Cash-in' },
+  { key: 'CASH_OUT', label: 'Cash-out' },
+  { key: 'CASH_TO_CASH', label: 'Send cash' },
   { key: 'PIN', label: 'Transaction PIN' },
-  { key: 'TERMINAL', label: 'Terminal / POS' },
-  { key: 'AGENT_FUNDING', label: 'Agent Funding' },
-  { key: 'OUTLET', label: 'Outlet' },
-  { key: 'AUTHENTICATION', label: 'Login & Access' },
-  { key: 'OTHER', label: 'Other Issue' },
+  { key: 'TERMINAL', label: 'POS machine' },
+  { key: 'AGENT_FUNDING', label: 'Float added' },
+  { key: 'OUTLET', label: 'Shop' },
+  { key: 'AUTHENTICATION', label: 'Signing in' },
+  { key: 'OTHER', label: 'Something else' },
 ];
 
 const PRIORITIES: Array<{ key: SupportTicketPriority; label: string }> = [
   { key: 'LOW', label: 'Low' },
-  { key: 'MEDIUM', label: 'Medium' },
-  { key: 'HIGH', label: 'High' },
-  { key: 'CRITICAL', label: 'Critical' },
+  { key: 'MEDIUM', label: 'Normal' },
+  { key: 'HIGH', label: 'Urgent' },
+  { key: 'CRITICAL', label: 'Very urgent' },
 ];
 
 /**
@@ -175,8 +176,12 @@ export const CreateSupportTicketScreen: React.FC = () => {
       idempotencyKey: idempotencyKeyRef.current,
     };
 
-    if (relatedTransferId.trim()) {
-      payload.relatedTransferId = relatedTransferId.trim();
+    const typedNumber = relatedTransferId.trim();
+    if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(typedNumber)) {
+      payload.relatedTransferId = typedNumber;
+    } else if (typedNumber) {
+      // People type the number on the receipt; the server only links its own long ids.
+      payload.description = `${trimmedDesc}\n\nTransaction number: ${typedNumber}`.slice(0, 4000);
     }
     if (route.params?.fundingRequestId) {
       payload.fundingRequestId = route.params.fundingRequestId;
@@ -187,7 +192,7 @@ export const CreateSupportTicketScreen: React.FC = () => {
 
   const errorMessage =
     subjectError || descriptionError
-      ? 'Check the highlighted fields and try again.'
+      ? 'Check the boxes marked in red.'
       : createMutation.isError
         ? describeSupportError(createMutation.error)
         : '';
@@ -195,35 +200,36 @@ export const CreateSupportTicketScreen: React.FC = () => {
   if (createdTicket) {
     return (
       <ScrollView contentContainerStyle={styles.container}>
-        <Card style={styles.successCard} testID="support-success-card">
-          <Text style={styles.checkMark}>✓</Text>
-          <Text style={styles.successTitle} testID="support-success-title" accessibilityRole="header" accessibilityLiveRegion="polite">
-            Request submitted
-          </Text>
-          <Text style={styles.successReference} testID="support-success-reference">
-            Reference: {createdTicket.reference}
-          </Text>
-          <Text style={styles.successMessage}>
-            Your request has been routed to our operations support team. You will be able to follow
-            up and receive updates directly in the app.
-          </Text>
+        <View style={styles.success} testID="support-success-card">
+          <Hero icon="check" title="Request received" titleTestID="support-success-title">
+            Our support team has your request. You can follow it and reply here in Support.
+          </Hero>
+          <Rows
+            rows={[
+              {
+                label: 'Request number',
+                value: plainNumber(createdTicket.reference),
+                testID: 'support-success-reference',
+              },
+            ]}
+          />
 
           <View style={styles.successActions}>
             <Button
-              label="View case"
+              label="View request"
               onPress={() => {
                 navigation.replace('SupportTicketDetail', { ticketId: createdTicket.id });
               }}
               testID="support-view-ticket-button"
             />
             <Button
-              label="Back to My cases"
+              label="Back to Support"
               variant="outline"
               onPress={() => navigation.navigate('Support')}
               testID="support-back-to-list-button"
             />
           </View>
-        </Card>
+        </View>
       </ScrollView>
     );
   }
@@ -234,10 +240,10 @@ export const CreateSupportTicketScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Text style={styles.helper}>
-          Describe the issue you are experiencing. Our support team will investigate and reply
-          promptly.
+        <Text style={styles.title} accessibilityRole="header">
+          Tell us what happened
         </Text>
+        <Text style={styles.helper}>Never write your PIN, passcode or a secret code here.</Text>
 
         <Card style={styles.card}>
           {/* Category Selector — radio group with roving tabIndex and
@@ -327,7 +333,7 @@ export const CreateSupportTicketScreen: React.FC = () => {
           <Input
             accessibilityLabel="Subject"
             label="Subject"
-            placeholder="e.g. Cash-out not received"
+            placeholder="For example: Cash-out not received"
             value={subject}
             maxLength={200}
             testID="support-input-subject"
@@ -345,7 +351,7 @@ export const CreateSupportTicketScreen: React.FC = () => {
           <Input
             accessibilityLabel="Description"
             label="Description"
-            placeholder="Tell us what happened, including any reference numbers."
+            placeholder="What happened, when, and how much"
             value={description}
             multiline
             numberOfLines={4}
@@ -363,12 +369,12 @@ export const CreateSupportTicketScreen: React.FC = () => {
 
           {/* Optional Related Transfer ID */}
           <Input
-            accessibilityLabel="Related Transfer ID (Optional)"
-            label="Related Transfer ID (Optional)"
-            placeholder="e.g. transfer UUID if applicable"
+            accessibilityLabel="Transaction number (optional)"
+            label="Transaction number (optional)"
+            placeholder="For example 000108"
             value={relatedTransferId}
             testID="support-input-transfer-id"
-            helperText="Only if this case is about a specific transfer."
+            helperText="Only if it is about one transaction."
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="done"
@@ -392,9 +398,10 @@ export const CreateSupportTicketScreen: React.FC = () => {
           <Button
             loading={createMutation.isPending}
             accessibilityLabel="Send request"
-            label={createMutation.isPending ? 'Submitting…' : 'Send request'}
+            label={createMutation.isPending ? 'Sending…' : 'Send request'}
             onPress={handleSubmit}
             testID="support-submit-button"
+            size="large"
             style={styles.submitButton}
           />
         </Card>
@@ -411,6 +418,11 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xxl,
     backgroundColor: brand.surface.page,
     gap: theme.spacing.md,
+  },
+  title: {
+    fontSize: theme.typography.sizes.xxl,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
@@ -498,38 +510,7 @@ const styles = StyleSheet.create({
   submitButton: {
     marginTop: theme.spacing.xs,
   },
-  successCard: {
-    alignItems: 'center',
-    backgroundColor: brand.wash.mint,
-    borderColor: brand.green.hairline,
-    paddingVertical: theme.spacing.xl,
-    gap: theme.spacing.sm,
-  },
-  checkMark: {
-    fontSize: 48,
-    color: brand.green.main,
-    marginBottom: theme.spacing.xs,
-  },
-  successTitle: {
-    fontSize: theme.typography.sizes.xl,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.strong,
-    textAlign: 'center',
-  },
-  successReference: {
-    flexShrink: 1,
-    textAlign: 'center',
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.green.dark,
-  },
-  successMessage: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginHorizontal: theme.spacing.md,
-  },
+  success: { gap: theme.spacing.lg },
   successActions: {
     width: '100%',
     gap: theme.spacing.sm,

@@ -65,7 +65,7 @@ const lockedPinStatus: AgentTransactionPinStatus = {
   lastChangedAt: '2026-09-01T10:00:00.000Z',
   failedCount: 5,
   lockedAt: '2026-10-01T12:00:00.000Z',
-  lockReason: 'Maximum failed PIN attempts reached',
+  lockReason: 'The wrong PIN was entered too many times.',
 };
 
 function wrap(ui: React.ReactElement) {
@@ -78,7 +78,7 @@ function wrap(ui: React.ReactElement) {
   return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
 }
 
-describe('Agent Transaction PIN Management — Status Screen', () => {
+describe('Transaction PIN Management — Status Screen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ agentId: 'agent-pin-uuid-1', isAuthenticated: true });
@@ -86,11 +86,11 @@ describe('Agent Transaction PIN Management — Status Screen', () => {
 
   test('renders ACTIVE status, version, and Change PIN action', async () => {
     mockApi.getAgentTransactionPinStatus.mockResolvedValue(activePinStatus);
-    const { getByTestId } = wrap(<TransactionPinManageScreen />);
+    const { getByTestId, queryByTestId } = wrap(<TransactionPinManageScreen />);
 
     await waitFor(() => expect(getByTestId('pin-status-card')).toBeTruthy());
-    expect(getByTestId('pin-status-badge').props.children).toBe('ACTIVE');
-    expect(getByTestId('pin-version').props.children).toBe(2);
+    expect(getByTestId('pin-status-badge').props.children).toBe('Active');
+    expect(queryByTestId('pin-version')).toBeNull(); // an internal count, not shown
     expect(getByTestId('pin-action-rotate')).toBeTruthy();
 
     fireEvent.press(getByTestId('pin-action-rotate'));
@@ -102,8 +102,8 @@ describe('Agent Transaction PIN Management — Status Screen', () => {
     const { getByTestId, getByText } = wrap(<TransactionPinManageScreen />);
 
     await waitFor(() => expect(getByTestId('pin-status-card')).toBeTruthy());
-    expect(getByTestId('pin-status-badge').props.children).toBe('NOT_SET');
-    expect(getByText(/No Transaction PIN is currently configured/)).toBeTruthy();
+    expect(getByTestId('pin-status-badge').props.children).toBe('Not set');
+    expect(getByText(/You have no PIN yet/)).toBeTruthy();
     expect(getByTestId('pin-action-create')).toBeTruthy();
 
     fireEvent.press(getByTestId('pin-action-create'));
@@ -120,9 +120,9 @@ describe('Agent Transaction PIN Management — Status Screen', () => {
     const { getByTestId, getByText, queryByTestId } = wrap(<TransactionPinManageScreen />);
 
     await waitFor(() => expect(getByTestId('pin-status-card')).toBeTruthy());
-    expect(getByTestId('pin-status-badge').props.children).toBe('LOCKED');
+    expect(getByTestId('pin-status-badge').props.children).toBe('Locked');
     expect(getByTestId('pin-locked-card')).toBeTruthy();
-    expect(getByText('Maximum failed PIN attempts reached')).toBeTruthy();
+    expect(getByText('The wrong PIN was entered too many times.')).toBeTruthy();
 
     // CRITICAL: no "reset" action exists for a locked PIN — it must not be possible to
     // bypass lockout by navigating to the CREATE form.
@@ -140,7 +140,7 @@ describe('Agent Transaction PIN Management — Status Screen', () => {
     const { getByTestId, getByText } = wrap(<TransactionPinManageScreen />);
 
     await waitFor(() => expect(getByTestId('pin-status-error')).toBeTruthy());
-    expect(getByText('The service is temporarily unavailable. Please retry.')).toBeTruthy();
+    expect(getByText('The service is busy. Try again in a moment.')).toBeTruthy();
 
     mockApi.getAgentTransactionPinStatus.mockResolvedValue(activePinStatus);
     fireEvent.press(getByTestId('pin-status-retry'));
@@ -148,7 +148,7 @@ describe('Agent Transaction PIN Management — Status Screen', () => {
   });
 });
 
-describe('Agent Transaction PIN — Create Mode', () => {
+describe('Transaction PIN — Create Mode', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRoute = { key: 'k', name: 'SetTransactionPin', params: { mode: 'CREATE' } };
@@ -167,8 +167,8 @@ describe('Agent Transaction PIN — Create Mode', () => {
 
     // In CREATE mode, no current PIN input is rendered
     expect(queryByTestId('pin-input-current')).toBeNull();
-    expect(getByTestId('pin-input-new').props.accessibilityLabel).toBe('New Transaction PIN (4 digits)');
-    expect(getByTestId('pin-input-confirm').props.accessibilityLabel).toBe('Confirm New Transaction PIN');
+    expect(getByTestId('pin-input-new').props.accessibilityLabel).toBe('New PIN (4 digits)');
+    expect(getByTestId('pin-input-confirm').props.accessibilityLabel).toBe('Type the new PIN again');
 
     fireEvent.changeText(getByTestId('pin-input-new'), '1234');
     fireEvent.changeText(getByTestId('pin-input-confirm'), '1234');
@@ -178,7 +178,7 @@ describe('Agent Transaction PIN — Create Mode', () => {
       expect(mockApi.setAgentTransactionPin).toHaveBeenCalledWith('1234', '1234'),
     );
     await waitFor(() => expect(getByTestId('pin-success-card')).toBeTruthy());
-    expect(getByText('Transaction PIN Set')).toBeTruthy();
+    expect(getByText('PIN is set')).toBeTruthy();
 
     fireEvent.press(getByTestId('pin-success-done'));
     expect(mockNavigate).toHaveBeenCalledWith('TransactionPinManage');
@@ -216,7 +216,7 @@ describe('Agent Transaction PIN — Create Mode', () => {
   test('the transaction PIN copy distinguishes it from the sign-in passcode', () => {
     const { getByText } = wrap(<SetTransactionPinScreen />);
     expect(
-      getByText(/It is separate from your sign-in passcode\./),
+      getByText(/Do not use the same numbers as your passcode\./),
     ).toBeTruthy();
   });
 
@@ -248,7 +248,7 @@ describe('Agent Transaction PIN — Create Mode', () => {
   });
 });
 
-describe('Agent Transaction PIN — Rotate Mode', () => {
+describe('Transaction PIN — Rotate Mode', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRoute = { key: 'k', name: 'SetTransactionPin', params: { mode: 'ROTATE' } };
@@ -279,7 +279,7 @@ describe('Agent Transaction PIN — Rotate Mode', () => {
     );
     expect(mockApi.setAgentTransactionPin).not.toHaveBeenCalled();
     await waitFor(() => expect(getByTestId('pin-success-card')).toBeTruthy());
-    expect(getByText('Transaction PIN Updated')).toBeTruthy();
+    expect(getByText('PIN changed')).toBeTruthy();
   });
 
   test('client validation: new PIN same as current PIN blocked', () => {
@@ -306,7 +306,7 @@ describe('Agent Transaction PIN — Rotate Mode', () => {
     fireEvent.press(getByTestId('pin-submit-button'));
 
     await waitFor(() =>
-      expect(getByText('Incorrect transaction PIN. Check the PIN and try again.')).toBeTruthy(),
+      expect(getByText('Wrong PIN. Try again.')).toBeTruthy(),
     );
     expect(mockApi.setAgentTransactionPin).not.toHaveBeenCalled();
 
@@ -319,7 +319,7 @@ describe('Agent Transaction PIN — Rotate Mode', () => {
   test('locked PIN on change attempt shows locked message (no bypass)', async () => {
     mockApi.changeAgentTransactionPin.mockRejectedValue(
       apiError(
-        'Transaction PIN is locked due to too many failed attempts. Contact support to proceed.',
+        'Your PIN is locked after too many wrong tries. Contact support. Contact support to proceed.',
         403,
       ),
     );
@@ -332,7 +332,7 @@ describe('Agent Transaction PIN — Rotate Mode', () => {
     fireEvent.press(getByTestId('pin-submit-button'));
 
     await waitFor(() =>
-      expect(getByText('Transaction PIN is locked due to too many failed attempts.')).toBeTruthy(),
+      expect(getByText('Your PIN is locked after too many wrong tries. Contact support.')).toBeTruthy(),
     );
   });
 
@@ -367,7 +367,7 @@ describe('Agent Transaction PIN — Rotate Mode', () => {
   });
 });
 
-describe('Agent Transaction PIN — Critical Security Invariants', () => {
+describe('Transaction PIN — Critical Security Invariants', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRoute = { key: 'k', name: 'SetTransactionPin', params: { mode: 'ROTATE' } };

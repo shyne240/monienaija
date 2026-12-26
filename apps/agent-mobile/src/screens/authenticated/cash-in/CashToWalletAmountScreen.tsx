@@ -9,6 +9,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { CashInProgress } from '../../../components/CashInProgress';
+import { Notice, PersonCard } from '../../../components/Kit';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -61,7 +62,7 @@ export const CashToWalletAmountScreen: React.FC = () => {
 
   const handleContinue = () => {
     if (!amountMinor) {
-      setError('Enter an amount greater than zero (up to 2 decimal places)');
+      setError('Enter an amount more than zero.');
       return;
     }
     setError('');
@@ -80,10 +81,7 @@ export const CashToWalletAmountScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <CashInProgress step="amount" />
         <Text style={styles.title}>Enter cash-in amount</Text>
-        <Text style={styles.helper}>
-          Amount of cash to receive from <Text style={styles.strong}>{recipient.display}</Text>{' '}
-          ({recipient.receivingNumber}) to credit their wallet.
-        </Text>
+        <PersonCard name={recipient.display} detail={`MonieNaija · ${recipient.receivingNumber}`} />
 
         <View>
           <Input
@@ -109,45 +107,41 @@ export const CashToWalletAmountScreen: React.FC = () => {
             }}
           />
 
+          {!!error && (
+            <View style={styles.gap}>
+              <Notice tone="peach" title="Enter an amount">
+                <Text
+                  style={styles.errorText}
+                  testID="amount-error"
+                  accessibilityLiveRegion="polite"
+                  accessibilityRole="alert"
+                >
+                  {error}
+                </Text>
+              </Notice>
+            </View>
+          )}
+          <Notice
+            tone="cream"
+            icon="credit-card"
+            title="Your float"
+            testID="amount-available-float"
+          >
+            {floatQuery.isPending && agentId
+              ? 'Checking…'
+              : availableFloatMinor !== null
+                ? formatNairaFromMinor(availableFloatMinor)
+                : 'Not available right now'}
+          </Notice>
           {amountMinor && (
             <Text style={styles.preview} testID="amount-preview">
-              Customer wallet credit {formatNairaFromMinor(amountMinor)} NGN
+              Collect {formatNairaFromMinor(amountMinor)} in cash and count it before you continue.
             </Text>
           )}
-          {!!error && (
-            <Text
-              style={styles.errorText}
-              testID="amount-error"
-              accessibilityLiveRegion="polite"
-              accessibilityRole="alert"
-            >
-              {error}
-            </Text>
-          )}
-
-          <View style={styles.floatTile} testID="amount-available-float">
-            <Text style={styles.floatLabel}>Available agent float</Text>
-            <Text style={styles.floatValue}>
-              {floatQuery.isPending && agentId
-                ? 'Checking…'
-                : availableFloatMinor !== null
-                  ? `${formatNairaFromMinor(availableFloatMinor)} NGN`
-                  : 'Unavailable right now'}
-            </Text>
-          </View>
-
-          <Button
-            label="Continue"
-            onPress={handleContinue}
-            testID="amount-continue"
-            style={styles.button}
-          />
         </View>
 
-        <Text style={styles.footerNote}>
-          The physical cash remains outside the electronic ledger — MonieNaija records only the
-          electronic credit. Fees, limits and authorization are decided by the server.
-        </Text>
+        <View style={styles.spacer} />
+        <Button size="large" label="Continue" onPress={handleContinue} testID="amount-continue" />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -162,16 +156,10 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
   },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },
-  helper: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    lineHeight: 20,
-  },
-  strong: { fontWeight: theme.typography.weights.bold, color: brand.ink.body },
   amountInput: {
     minWidth: 0,
     fontSize: 26,
@@ -179,37 +167,12 @@ const styles = StyleSheet.create({
     color: brand.ink.strong,
   },
   preview: {
-    backgroundColor: brand.wash.cream,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.ink.strong,
-    marginBottom: theme.spacing.xs,
-  },
-  errorText: {
-    color: theme.colors.feedback.error,
+    marginTop: theme.spacing.md,
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
-    marginBottom: theme.spacing.xs,
+    lineHeight: 20,
+    color: brand.ink.body,
   },
-  floatTile: {
-    backgroundColor: brand.wash.cream,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
-  },
-  floatLabel: { fontSize: theme.typography.sizes.sm, color: brand.ink.muted },
-  floatValue: {
-    fontSize: theme.typography.sizes.lg,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.strong,
-    flexShrink: 1,
-  },
-  button: { marginTop: theme.spacing.xs },
-  footerNote: {
-    fontSize: theme.typography.sizes.xs,
-    color: brand.ink.muted,
-    lineHeight: 17,
-  },
+  gap: { marginBottom: theme.spacing.md },
+  spacer: { flex: 1, minHeight: theme.spacing.md },
+  errorText: { marginTop: 3, fontSize: theme.typography.sizes.sm, color: brand.ink.body },
 });

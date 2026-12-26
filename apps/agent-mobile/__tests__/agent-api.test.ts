@@ -125,7 +125,7 @@ describe('Agent operating-context API bindings', () => {
     });
   });
 
-  describe('Agent-scoped recipient resolution (Cash→Wallet, Wallet→Cash, Cash→Cash claim)', () => {
+  describe('Agent-scoped recipient resolution (Cash→Wallet, Wallet→Cash, Claim cash)', () => {
     /** Wire shape returned by GET /agents/me/transfer-recipient. */
     const resolutionBody = {
       ownerType: 'CUSTOMER',
@@ -297,20 +297,20 @@ describe('Agent operating-context API bindings', () => {
   describe('describeApiError & describeCashToCashError mapping', () => {
     test('401 → session expired message in general describeApiError', () => {
       expect(describeApiError(new ApiError('Unauthorized', 401))).toBe(
-        'Your session has expired. Please log in again.',
+        'You were signed out. Sign in again.',
       );
     });
     test('401 with PIN error → PIN-specific error in describeCashToCashError', () => {
       expect(describeCashToCashError(new ApiError('Transaction PIN invalid', 401))).toBe(
-        'Incorrect transaction PIN. Try again.',
+        'Wrong PIN. Try again.',
       );
       expect(describeCashToCashError(new ApiError('Transaction PIN is locked', 401))).toBe(
-        'Your transaction PIN is locked. Contact support.',
+        'Your PIN is locked. Contact support.',
       );
     });
     test('403 → account-availability message', () => {
       expect(describeCashToCashError(new ApiError('Forbidden', 403))).toBe(
-        'You are not permitted to perform Cash→Cash for this account.',
+        'Send cash is not switched on for you.',
       );
     });
     test('503 → authorization refused, never a cause the client cannot know', () => {
@@ -318,7 +318,7 @@ describe('Agent operating-context API bindings', () => {
       // {"code":"SERVICE_UNAVAILABLE","message":"Internal server error"}. Several distinct causes
       // collapse into that one response, so the copy must report the refusal, not the reason.
       const message = describeCashToCashError(new ApiError('Service Unavailable', 503));
-      expect(message).toContain('could not be authorized');
+      expect(message).toContain('was refused');
       expect(message).toContain('no transfer was created');
       // CRITICAL: the client cannot know the institution lacks a policy — the body is masked.
       expect(message).not.toMatch(/no approved funding policy/i);
@@ -329,7 +329,7 @@ describe('Agent operating-context API bindings', () => {
     });
     test('500 → generic temporary-unavailable message (raw body hidden)', () => {
       expect(describeApiError(new ApiError('SQL stack trace secrets', 500))).toBe(
-        'The service is temporarily unavailable. Please retry.',
+        'The service is busy. Try again in a moment.',
       );
     });
     test('503 LIMIT_PROFILE_MISSING → operator-action copy, not a generic retry', () => {
@@ -342,21 +342,21 @@ describe('Agent operating-context API bindings', () => {
           ),
         ),
       ).toBe(
-        "This agent's transaction limits are not set up yet, so this transaction was not carried out. Ask your institution to configure your limits, then try again.",
+        "Your limits are not set yet, so nothing was sent. Contact MonieNaija support.",
       );
     });
     test('network failure → uncertain-outcome message', () => {
       // 'fetch failed' is the canonical lost-response shape. It used to be mapped to
-      // "No network connection. Check your connection and retry." — which asserts that nothing was
+      // "No internet. Check your connection and try again." — which asserts that nothing was
       // sent. That cannot be known from a bare fetch rejection, so it now reports uncertainty.
       expect(describeApiError(new NetworkError('fetch failed'))).toBe(
-        'The connection dropped before we got a confirmation, so it is not yet known whether this went through. Do not start another one. Check your transactions, and contact support if it does not appear.',
+        'The connection dropped, so we do not know yet whether this went through. Do not start another one. Look in History first, and contact support if it is not there.',
       );
     });
     test('a provably-unsent failure → connection message', () => {
       // The one case where the old copy is literally true.
       expect(describeApiError(new NetworkError('fetch failed', 'not-sent'))).toBe(
-        'No network connection. Check your connection and retry.',
+        'No internet. Check your connection and try again.',
       );
     });
     test('4xx preserving backend message (safe, agent-facing)', () => {
@@ -431,64 +431,64 @@ describe('Agent operating-context API bindings', () => {
           new ApiError(vague, 403, 'CUSTOMER_IDENTITY_NOT_APPROVED'),
         ),
       ).toBe(
-        'Beneficiary identity is not verified. Customer KYC approval is required for wallet redemption.',
+        'The receiver’s ID is not approved yet. Ask them to finish their ID check in the MonieNaija app.',
       );
       expect(
         describeCashToCashClaimError(
           new ApiError(vague, 403, 'CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT'),
         ),
       ).toBe(
-        'Cash payout requires a current approved Customer KYC assessment. Request a KYC review if needed; physical cash handover is separate.',
+        'The receiver’s ID is not approved yet, so cash cannot be paid. Ask them to finish their ID check. Do not give any cash.',
       );
       expect(
         describeCashToCashClaimError(
           new ApiError(vague, 403, 'CUSTOMER_KYC_ASSESSMENT_NOT_VALID'),
         ),
       ).toBe(
-        'Beneficiary wallet KYC assessment is not approved or has expired. A current approved KYC assessment is required for wallet redemption.',
+        'The receiver’s ID is not approved yet. Ask them to finish their ID check in the MonieNaija app.',
       );
       // And an unknown code with unhelpful prose still falls back rather than guessing.
       expect(describeCashToCashClaimError(new ApiError(vague, 403, 'SOMETHING_ELSE'))).toBe(
-        'You are not permitted to claim this transfer.',
+        'You cannot pay out this transfer.',
       );
     });
 
     test('describeCashToCashClaimError maps all server responses correctly', () => {
       expect(describeCashToCashClaimError(new ApiError('Transfer code invalid', 401))).toBe(
-        'Transfer code is invalid. Check the code and try again.',
+        'The secret code is wrong. Check it and try again.',
       );
       expect(describeCashToCashClaimError(new ApiError('Transfer code locked', 403))).toBe(
-        'Transfer code is locked due to too many failed attempts.',
+        'The secret code is locked after too many wrong tries. Contact support.',
       );
       expect(
         describeCashToCashClaimError(new ApiError('Claimant identity not verified', 403)),
       ).toBe(
-        'Beneficiary identity is not verified. Customer KYC approval is required for wallet redemption.',
+        'The receiver’s ID is not approved yet. Ask them to finish their ID check in the MonieNaija app.',
       );
       expect(
         describeCashToCashClaimError(
           new ApiError('Cash payout requires a current approved Customer KYC assessment', 403),
         ),
       ).toBe(
-        'Cash payout requires a current approved Customer KYC assessment. Request a KYC review if needed; physical cash handover is separate.',
+        'The receiver’s ID is not approved yet, so cash cannot be paid. Ask them to finish their ID check. Do not give any cash.',
       );
       expect(describeCashToCashClaimError(new ApiError('Transfer has expired', 409))).toBe(
-        'This Cash→Cash transfer has expired and cannot be claimed.',
+        'This transfer is too old to be collected.',
       );
       expect(describeCashToCashClaimError(new ApiError('Transfer already claimed', 409))).toBe(
-        'This Cash→Cash transfer has already been redeemed, so it cannot be paid again. Do not hand over any cash for it. Open the transaction receipt to see the authorized redemption.',
+        'This transfer was already collected. It cannot be paid again. Do not hand over any cash. Look in History for the receipt.',
       );
       expect(describeCashToCashClaimError(new ApiError('OTP invalid: MISMATCH', 400))).toBe(
-        'Customer verification code (OTP) is invalid. Check the code and try again.',
+        'The customer’s code is wrong. Check it and try again.',
       );
       expect(describeCashToCashClaimError(new ApiError('OTP expired', 400))).toBe(
-        'Customer verification code has expired. Request a new code.',
+        'The code is too old. Send a new one.',
       );
       expect(
         describeCashToCashClaimError(new ApiError('Beneficiary phone does not match', 400)),
-      ).toBe('Beneficiary phone number does not match this transfer.');
+      ).toBe('The receiver’s phone does not match this transfer.');
       expect(describeCashToCashClaimError(new ApiError('Transfer not found', 404))).toBe(
-        'Cash→Cash transfer not found. Check the transfer ID and beneficiary phone.',
+        'Transfer not found. Check the transfer number and the phone numbers.',
       );
       expect(describeCashToCashClaimError(new ApiError('Generic 400 error', 400))).toBe(
         'Generic 400 error',
@@ -502,21 +502,21 @@ describe('Agent operating-context API bindings', () => {
           ),
         ),
       ).toBe(
-        'Unable to allocate a 6-digit transfer number right now. Retry this unchanged transfer.',
+        'We could not give this transfer a number. Try again.',
       );
       expect(
         describeCashToCashClaimError(
           new ApiError('Claim not available', 404, 'C2C_CLAIM_NOT_AVAILABLE'),
         ),
       ).toBe(
-        'Claim could not be completed. Verify the sender phone, 6-digit transfer number, secret transfer code, beneficiary OTP, customer eligibility, and Agent PIN (if cash payout), then request a new OTP if needed.',
+        'This claim did not go through. Check the sender’s phone, the transfer number, the secret code, the receiver’s code and your PIN. Send a new code if you need one.',
       );
       expect(
         describeCashToCashClaimError(
           new ApiError('Too many locator requests; retry later', 429, 'C2C_LOCATOR_RATE_LIMITED'),
         ),
       ).toBe(
-        'Too many claim or recovery attempts right now. Wait at least 60 seconds before trying again, and avoid resending OTPs repeatedly.',
+        'Too many tries. Wait one minute, then try again.',
       );
       expect(
         describeCashToCashClaimError(
@@ -527,7 +527,7 @@ describe('Agent operating-context API bindings', () => {
           ),
         ),
       ).toBe(
-        'Claim outcome could not be confirmed yet. Check claim status to recover before retrying with the same attempt.',
+        'We do not know yet whether this went through. Check it before you try again.',
       );
     });
 
@@ -619,7 +619,7 @@ describe('Agent operating-context API bindings', () => {
     });
   });
 
-  describe('Agent Transaction PIN Management API bindings (V1-AGENT-MOBILE-10)', () => {
+  describe('Transaction PIN Management API bindings (V1-AGENT-MOBILE-10)', () => {
     test('getAgentTransactionPinStatus: calls GET /agents/me/transaction-pin', async () => {
       const statusFixture = {
         status: 'ACTIVE',
@@ -674,22 +674,22 @@ describe('Agent operating-context API bindings', () => {
         'Invalid PIN format. PIN must be 4 to 12 numeric digits.',
       );
       expect(describeTransactionPinError(new ApiError('Unauthorized', 401))).toBe(
-        'Incorrect transaction PIN. Check the PIN and try again.',
+        'Wrong PIN. Try again.',
       );
       expect(describeTransactionPinError(new ApiError('PIN is locked', 403))).toBe(
-        'Transaction PIN is locked due to too many failed attempts.',
+        'Your PIN is locked after too many wrong tries. Contact support.',
       );
       expect(describeTransactionPinError(new ApiError('Forbidden', 403))).toBe(
-        'You are not permitted to manage transaction PIN on this account.',
+        'You cannot change the PIN on this account. Contact support.',
       );
       expect(describeTransactionPinError(new ApiError('Custom 400 error', 400))).toBe(
         'Custom 400 error',
       );
       expect(describeTransactionPinError(new ApiError('Internal Error', 500))).toBe(
-        'The service is temporarily unavailable. Please retry.',
+        'The service is busy. Try again in a moment.',
       );
       expect(describeTransactionPinError(new NetworkError('failed'))).toBe(
-        'No network connection. Check your connection and retry.',
+        'No internet. Check your connection and try again.',
       );
       expect(describeTransactionPinError(new Error('Local error message'))).toBe(
         'Local error message',
@@ -775,7 +775,7 @@ describe('Agent operating-context API bindings', () => {
 
     test('describeSupportError: maps errors to safe user-friendly messages', () => {
       expect(describeSupportError(new ApiError('Unauthorized', 401))).toBe(
-        'Your session has expired. Please log in again.',
+        'You were signed out. Sign in again.',
       );
       expect(describeSupportError(new ApiError('Forbidden', 403))).toBe(
         'You are not permitted to perform this support action.',
@@ -790,10 +790,10 @@ describe('Agent operating-context API bindings', () => {
         'subject must be 3 to 200 characters',
       );
       expect(describeSupportError(new ApiError('Internal Error', 500))).toBe(
-        'The service is temporarily unavailable. Please retry.',
+        'The service is busy. Try again in a moment.',
       );
       expect(describeSupportError(new NetworkError('failed'))).toBe(
-        'No network connection. Check your connection and retry.',
+        'No internet. Check your connection and try again.',
       );
       expect(describeSupportError(new Error('Local error message'))).toBe('Local error message');
     });
@@ -814,7 +814,7 @@ describe('Agent operating-context API bindings', () => {
 describe('network-error copy distinguishes a timeout from a refusal', () => {
   test('a timed-out financial request says the outcome is unknown', () => {
     const message = describeApiError(new NetworkError('request timed out', 'timeout'));
-    expect(message).toMatch(/not yet known whether this went through/i);
+    expect(message).toMatch(/do not know yet whether this went through/i);
     // The two things it must never do: imply nothing happened, or invite a second attempt.
     expect(message).not.toMatch(/nothing was carried out/i);
     expect(message).toMatch(/Do not start another one/i);
@@ -826,7 +826,7 @@ describe('network-error copy distinguishes a timeout from a refusal', () => {
     // a connection that died after the server committed, so an unconditional "retry" could post a
     // second payment. Only `not-sent` — proven below — may invite a retry.
     const message = describeApiError(new NetworkError('Network request failed'));
-    expect(message).toMatch(/not yet known whether this went through/i);
+    expect(message).toMatch(/do not know yet whether this went through/i);
     expect(message).not.toMatch(/Check your connection and retry/i);
   });
 
@@ -845,7 +845,7 @@ describe('network-error copy distinguishes a timeout from a refusal', () => {
     const lost = new NetworkError('Network request failed', 'lost-response');
     expect(lost.outcomeUnknown).toBe(true);
     const message = describeApiError(lost);
-    expect(message).toMatch(/not yet known whether this went through/i);
+    expect(message).toMatch(/do not know yet whether this went through/i);
     expect(message).toMatch(/Do not start another one/i);
     // The specific regression: this must NOT tell the Agent to simply retry.
     expect(message).not.toMatch(/Check your connection and retry/i);
@@ -856,7 +856,7 @@ describe('network-error copy distinguishes a timeout from a refusal', () => {
     const generic = new NetworkError('Network request failed');
     expect(generic.reason).toBe('transport');
     expect(generic.outcomeUnknown).toBe(true);
-    expect(describeApiError(generic)).toMatch(/not yet known whether this went through/i);
+    expect(describeApiError(generic)).toMatch(/do not know yet whether this went through/i);
     expect(describeApiError(generic)).not.toMatch(/Check your connection and retry/i);
   });
 
@@ -867,7 +867,7 @@ describe('network-error copy distinguishes a timeout from a refusal', () => {
       describeCashOutError,
       describeCashToCashClaimError,
     ]) {
-      expect(describe(lost)).toMatch(/not yet known whether this went through/i);
+      expect(describe(lost)).toMatch(/do not know yet whether this went through/i);
       expect(describe(lost)).not.toMatch(/Check your connection and retry/i);
     }
   });
@@ -878,8 +878,8 @@ describe('network-error copy distinguishes a timeout from a refusal', () => {
     const unsent = new NetworkError('Converting circular structure to JSON', 'not-sent');
     expect(unsent.outcomeUnknown).toBe(false);
     const message = describeApiError(unsent);
-    expect(message).toMatch(/No network connection/i);
-    expect(message).toMatch(/retry/i);
+    expect(message).toMatch(/No internet/i);
+    expect(message).toMatch(/try again/i);
     expect(message).not.toMatch(/not yet known/i);
   });
 
@@ -906,7 +906,7 @@ describe('network-error copy distinguishes a timeout from a refusal', () => {
   test('an already-redeemed claim forbids a second handover (A090)', () => {
     const already = new ApiError('Transfer already claimed; use receipt recovery', 409);
     const message = describeCashToCashClaimError(already);
-    expect(message).toMatch(/already been redeemed/i);
+    expect(message).toMatch(/already collected/i);
     expect(message).toMatch(/cannot be paid again/i);
     // The safety instruction the design makes explicit and the old copy omitted:
     expect(message).toMatch(/Do not hand over any cash/i);
@@ -916,6 +916,6 @@ describe('network-error copy distinguishes a timeout from a refusal', () => {
 
   test('support copy is not financial and keeps the plain connection message', () => {
     // A support ticket has no money outcome, so the uncertain wording would be noise there.
-    expect(describeSupportError(new NetworkError('x', 'timeout'))).toMatch(/No network connection/i);
+    expect(describeSupportError(new NetworkError('x', 'timeout'))).toMatch(/No internet/i);
   });
 });

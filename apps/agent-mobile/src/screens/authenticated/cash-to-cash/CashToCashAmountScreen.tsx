@@ -8,6 +8,8 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Button } from '../../../components/Button';
+import { Notice, Rows } from '../../../components/Kit';
+import { CashInProgress } from '../../../components/CashInProgress';
 import { Input } from '../../../components/Input';
 import { CashToCashAvailabilityNotice } from '../../../components/CashToCashAvailabilityNotice';
 import { maskPhoneNumber } from './CashToCashRecipientScreen';
@@ -59,7 +61,7 @@ export const CashToCashAmountScreen: React.FC = () => {
     // Keyboard submit must not bypass the withdrawn progression in the refused state.
     if (sendingUnavailable) return;
     if (!amountMinor) {
-      setError('Enter an amount greater than zero (up to 2 decimal places)');
+      setError('Enter an amount more than zero.');
       return;
     }
     setError('');
@@ -78,12 +80,12 @@ export const CashToCashAmountScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <CashInProgress step="amount" />
         <Text style={styles.title} accessibilityRole="header">
-          Enter amount
+          How much to send?
         </Text>
         <Text style={styles.helper} testID="c2c-amount-parties">
-          Cash the beneficiary will get. From sender{' '}
-          <Text style={styles.strong}>{maskPhoneNumber(senderPhone)}</Text> to beneficiary{' '}
+          From <Text style={styles.strong}>{maskPhoneNumber(senderPhone)}</Text> to{' '}
           <Text style={styles.strong}>{maskPhoneNumber(beneficiaryPhone)}</Text>.
         </Text>
 
@@ -94,11 +96,11 @@ export const CashToCashAmountScreen: React.FC = () => {
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="decimal-pad"
-            accessibilityLabel="Amount beneficiary gets (NGN)"
+            accessibilityLabel="Amount the receiver gets"
             autoComplete="off"
             returnKeyType="done"
             onSubmitEditing={handleContinue}
-            label="Amount beneficiary gets (NGN)"
+            label="Amount the receiver gets"
             prefix="₦"
             style={styles.amountInput}
             placeholder="0.00"
@@ -113,71 +115,56 @@ export const CashToCashAmountScreen: React.FC = () => {
             }}
           />
 
-          {amountMinor && (
-            <View style={styles.breakdown} testID="c2c-amount-breakdown">
-              {/* Board 05 breakdown, without inventing its illustrative fee: no fee/total
-                  contract exists before authorization, so those rows say so explicitly. */}
-              <View style={[styles.breakdownRow, styles.breakdownMint]}>
-                <Text style={styles.breakdownLabel}>Beneficiary gets cash</Text>
-                <Text style={styles.breakdownValue} testID="c2c-amount-preview">
-                  {formatNairaFromMinor(amountMinor)} NGN
-                </Text>
-              </View>
-              <View style={[styles.breakdownRow, styles.breakdownCream]}>
-                <Text style={styles.breakdownLabel}>Fee</Text>
-                <Text style={styles.breakdownValue} testID="c2c-amount-fee">
-                  Unavailable before authorization
-                </Text>
-              </View>
-              <View style={[styles.breakdownRow, styles.breakdownPeach]}>
-                <Text style={styles.breakdownLabel}>Total to collect from sender</Text>
-                <Text style={styles.breakdownValue} testID="c2c-amount-total">
-                  Confirmed only after authorization
-                </Text>
-              </View>
-            </View>
-          )}
           {!!error && (
-            <Text
-              style={styles.errorText}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="assertive"
-              testID="c2c-amount-error"
-            >
-              {error}
-            </Text>
+            <Notice tone="peach" title="Enter an amount">
+              <Text
+                style={styles.errorText}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="assertive"
+                testID="c2c-amount-error"
+              >
+                {error}
+              </Text>
+            </Notice>
           )}
-
-          {sendingUnavailable ? (
-            /* The server has refused authorization in this session. Withdraw the progression
-               rather than let the Agent re-enter an amount for a request that cannot succeed. */
-            <Text
-              style={styles.errorText}
-              accessibilityRole="alert"
-              testID="c2c-unavailable-progression-note"
-            >
-              There is no next step for Cash→Cash here. Do not start another transfer or take the
-              customer&apos;s cash. Use Cash→Wallet or Wallet→Cash, and ask your institution to
-              enable Cash→Cash funding for your outlet.
-            </Text>
-          ) : (
-            <Button
-              label="Review"
-              onPress={handleContinue}
-              testID="c2c-amount-continue"
-              style={styles.button}
+          {/* There is no fee to show before the server prices the transfer, so say so. */}
+          {amountMinor && (
+            <Rows
+              testID="c2c-amount-breakdown"
+              rows={[
+                {
+                  label: 'Receiver gets',
+                  value: formatNairaFromMinor(amountMinor),
+                  testID: 'c2c-amount-preview',
+                },
+                { label: 'Fee', value: 'Shown after you confirm', testID: 'c2c-amount-fee' },
+                {
+                  label: 'Total to collect',
+                  value: 'Shown after you confirm',
+                  testID: 'c2c-amount-total',
+                },
+              ]}
             />
           )}
         </View>
 
-        {/* Cash-handling rule only. Ledger mechanics (float debit, reservation, settlement) belong
-            in support material, not above the amount field — an Agent needs the rule and the next
-            action, not the accounting. Limits and authorization remain server-decided. */}
-        <Text style={styles.footerNote}>
-          Cash→Cash moves funds between customers through your outlet. Do not take cash from a
-          customer before an authorization succeeds. Limits and authorization are decided by the
-          server.
-        </Text>
+        <View style={styles.spacer} />
+        {sendingUnavailable ? (
+          <Text
+            style={styles.errorText}
+            accessibilityRole="alert"
+            testID="c2c-unavailable-progression-note"
+          >
+            Do not take the customer’s cash. You can still do cash-in and cash-out.
+          </Text>
+        ) : (
+          <Button
+            size="large"
+            label="Continue"
+            onPress={handleContinue}
+            testID="c2c-amount-continue"
+          />
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -208,42 +195,11 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },
-  breakdown: { gap: theme.spacing.xs, marginBottom: theme.spacing.xs },
-  breakdownRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    borderRadius: theme.radius.md,
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
-  },
-  breakdownMint: { backgroundColor: brand.wash.mint },
-  breakdownCream: { backgroundColor: brand.wash.cream },
-  breakdownPeach: { backgroundColor: brand.wash.peach },
-  breakdownLabel: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.body,
-    flexShrink: 1,
-  },
-  breakdownValue: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.strong,
-    flexShrink: 1,
-    textAlign: 'right',
-    fontVariant: ['tabular-nums'],
-  },
   errorText: {
-    color: theme.colors.feedback.error,
+    marginTop: 3,
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
-    marginBottom: theme.spacing.xs,
+    lineHeight: 19,
+    color: brand.ink.body,
   },
-  button: { marginTop: theme.spacing.xs },
-  footerNote: {
-    fontSize: theme.typography.sizes.xs,
-    color: brand.ink.muted,
-    lineHeight: 17,
-  },
+  spacer: { flex: 1, minHeight: theme.spacing.md },
 });

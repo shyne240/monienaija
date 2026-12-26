@@ -109,7 +109,7 @@ describe('Cash→Wallet — recipient step', () => {
     await waitFor(() => expect(getByTestId('recipient-identity-card')).toBeTruthy());
     expect(getByText('Ada Nnaji')).toBeTruthy();
     expect(getByText('8000000001')).toBeTruthy();
-    expect(getByText('Wallet status: ACTIVE')).toBeTruthy();
+    expect(getByText('Customer found')).toBeTruthy();
     expect(mockApi.resolveAgentRecipient).toHaveBeenCalledWith('8000000001');
   });
 
@@ -145,10 +145,10 @@ describe('Cash→Wallet — recipient step', () => {
   });
 
   test('bad format blocked client-side before any API call', () => {
-    const { getByTestId, getByText } = wrap(<CashToWalletRecipientScreen />);
+    const { getAllByText, getByTestId } = wrap(<CashToWalletRecipientScreen />);
     fireEvent.changeText(getByTestId('recipient-input'), '123');
     fireEvent.press(getByTestId('recipient-verify-button'));
-    expect(getByText(/10-digit MonieNaija receiving number/)).toBeTruthy();
+    expect(getAllByText(/Enter the customer’s phone number/).length).toBeGreaterThan(1); // page text + error
     expect(mockApi.resolveAgentRecipient).not.toHaveBeenCalled();
   });
 
@@ -162,7 +162,7 @@ describe('Cash→Wallet — recipient step', () => {
     fireEvent.changeText(getByTestId('recipient-input'), '8000000002');
     fireEvent.press(getByTestId('recipient-verify-button'));
     await waitFor(() => expect(getByTestId('recipient-ineligible')).toBeTruthy());
-    expect(getByText(/Agent wallets cannot receive Cash→Wallet/)).toBeTruthy();
+    expect(getByText(/This number belongs to an agent/)).toBeTruthy();
     expect(queryByTestId('recipient-continue')).toBeNull();
   });
 
@@ -201,7 +201,7 @@ describe('Cash→Wallet — amount step', () => {
     const { getByTestId, getByText } = wrap(<CashToWalletAmountScreen />);
     fireEvent.changeText(getByTestId('amount-input'), '0');
     fireEvent.press(getByTestId('amount-continue'));
-    expect(getByText(/greater than zero/)).toBeTruthy();
+    expect(getByText(/more than zero/)).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
 
     fireEvent.changeText(getByTestId('amount-input'), '10.505');
@@ -271,9 +271,9 @@ describe('Cash→Wallet — confirmation & submission', () => {
     const { getByText, getByTestId } = wrap(<CashToWalletConfirmScreen />);
     expect(getByText('Ada Nnaji')).toBeTruthy();
     expect(getByText('8000000001')).toBeTruthy();
-    expect(getByTestId('confirm-cash-received').props.children).toBe('₦2,500.00 NGN');
-    expect(getByTestId('confirm-amount').props.children).toBe('₦2,500.00 NGN');
-    expect(getByTestId('confirm-float-debit').props.children).toBe('₦2,500.00 NGN');
+    expect(getByTestId('confirm-cash-received').props.children).toBe('₦2,500.00');
+    expect(getByTestId('confirm-amount').props.children).toBe('₦2,500.00');
+    expect(getByTestId('confirm-float-debit').props.children).toBe('₦2,500.00');
     // No fee/commission presentation anywhere (backend provides none for preview).
     expect(getByTestId('confirm-summary-card')).toBeTruthy();
   });
@@ -324,7 +324,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     await waitFor(() => expect(mockReset).toHaveBeenCalled());
 
     const successParams = (mockReset.mock.calls[0]?.[0] as any).routes[0].params;
-    expect(successParams).toEqual({ result: cashInResult, amountMinor: '250000' });
+    expect(successParams).toEqual({ result: cashInResult, amountMinor: '250000', recipientName: 'Ada Nnaji' });
 
     mockRoute = {
       key: 'k',
@@ -334,12 +334,12 @@ describe('Cash→Wallet — confirmation & submission', () => {
     const view = wrap(<CashToWalletSuccessScreen />);
     // Shared-receipt rendering (V1-AGENT-MOBILE-06 integration, RCP-1):
     expect(view.getByTestId('c2w-receipt')).toBeTruthy();
-    expect(view.getByTestId('receipt-heading').props.children).toBe('Cash→Wallet Receipt');
-    expect(view.getByTestId('receipt-status').props.children).toBe('COMPLETED');
+    expect(view.getByTestId('receipt-heading').props.children).toBe('Cash-in receipt');
+    expect(view.getByTestId('receipt-status').props.children).toBe('Completed');
     expect(view.getByText('CASH_IN-c2w-abc')).toBeTruthy();
-    expect(view.getByTestId('success-amount').props.children).toBe('₦2,500.00 NGN');
+    expect(view.getByTestId('success-amount').props.children).toBe('₦2,500.00');
     expect(view.getByTestId('success-stepper')).toBeTruthy();
-    expect(view.getByText('Cash-in completed')).toBeTruthy();
+    expect(view.getByText('Wallet credited')).toBeTruthy();
     // Internal identifiers never rendered:
     expect(view.queryByText(/internal-journal-9/)).toBeNull();
     expect(view.queryByText(/internal-customer-1/)).toBeNull();
@@ -355,7 +355,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toContain(
-        'Insufficient available balance',
+        'not enough money',
       ),
     );
   });
@@ -381,7 +381,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toBe(
-        'You are not permitted to perform Cash→Wallet for this account.',
+        'Cash-in is not switched on for you.',
       ),
     );
   });
@@ -394,7 +394,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toBe(
-        'Incorrect transaction PIN. Try again.',
+        'Wrong PIN. Try again.',
       ),
     );
 
@@ -405,7 +405,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     fireEvent.press(second.getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(second.getByTestId('confirm-error').props.children).toBe(
-        'Your transaction PIN is locked. Contact support.',
+        'Your PIN is locked. Contact support.',
       ),
     );
   });
@@ -418,7 +418,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toBe(
-        'The service is temporarily unavailable. Please retry.',
+        'The service is busy. Try again in a moment.',
       ),
     );
   });
@@ -433,7 +433,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     fireEvent.press(getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(getByTestId('confirm-error').props.children).toBe(
-        'No network connection. Check your connection and retry.',
+        'No internet. Check your connection and try again.',
       ),
     );
   });
@@ -516,7 +516,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     confirmCashReceived(second.getByTestId);
     fireEvent.press(second.getByTestId('confirm-submit'));
     await waitFor(() =>
-      expect(second.getByText('Incorrect transaction PIN. Try again.')).toBeTruthy(),
+      expect(second.getByText('Wrong PIN. Try again.')).toBeTruthy(),
     );
     expect(second.getByTestId('pin-input').props.value).toBe('');
   });
@@ -536,8 +536,7 @@ describe('Cash→Wallet — confirmation & submission', () => {
     };
     const view = wrap(<CashToWalletSuccessScreen />);
     // REPLAYED honesty:
-    expect(view.getByText('Already recorded')).toBeTruthy();
-    expect(view.getByText('REPLAYED')).toBeTruthy();
+    expect(view.getAllByText('Already done').length).toBeGreaterThan(0);
     // Receipt-authoritative fields preserved in the passed result document:
     expect(resultParam).toHaveProperty('reference', 'CASH_IN-c2w-abc');
     expect(resultParam).toHaveProperty('amountMinor', '250000');
@@ -663,7 +662,7 @@ describe('Cash→Wallet — Idempotency-Key durability across a simulated proces
     fireEvent.press(first.getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(first.getByTestId('confirm-error').props.children).toBe(
-        'Incorrect transaction PIN. Try again.',
+        'Wrong PIN. Try again.',
       ),
     );
     await waitFor(async () =>
@@ -731,7 +730,7 @@ describe('Cash-in board 03 — Journey Wave 2 states', () => {
     );
     fireEvent.changeText(getByTestId('recipient-input'), '8000000001');
     fireEvent(getByTestId('recipient-input'), 'submitEditing');
-    await waitFor(() => expect(getByText('✓ Customer verified')).toBeTruthy());
+    await waitFor(() => expect(getByText('Customer found')).toBeTruthy());
   });
 
   test('B5-B8 amount preview, server float tile, over-limit amount is not client-capped', async () => {
@@ -748,8 +747,8 @@ describe('Cash-in board 03 — Journey Wave 2 states', () => {
       params: { recipient: customerRecipient },
     };
     const { getByTestId, getByText } = wrap(<CashToWalletAmountScreen />);
-    await waitFor(() => expect(getByText('₦250,000.00 NGN')).toBeTruthy());
-    expect(getByText('Available agent float')).toBeTruthy();
+    await waitFor(() => expect(getByText('₦250,000.00')).toBeTruthy());
+    expect(getByText('Your float')).toBeTruthy();
     fireEvent.changeText(getByTestId('amount-input'), '999999');
     expect(getByTestId('amount-preview').props.children.join('')).toContain('₦999,999.00');
     fireEvent.press(getByTestId('amount-continue'));
@@ -815,7 +814,7 @@ describe('Cash-in board 03 — Journey Wave 2 states', () => {
     fireEvent.press(screen.getByTestId('confirm-submit'));
     await waitFor(() =>
       expect(screen.getByTestId('confirm-error').props.children).toMatch(
-        /Secure storage unavailable\. Cash-in was not submitted/,
+        /could not start the cash-in safely\. Nothing was sent/,
       ),
     );
     expect(mockApi.agentCashIn).not.toHaveBeenCalled();

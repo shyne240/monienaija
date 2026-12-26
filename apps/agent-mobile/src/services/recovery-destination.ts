@@ -55,7 +55,7 @@ const DESTS: Record<AgentOperationType, RecoveryDestination> = {
     target: null,
     recoverable: false,
     blockedReason:
-      'Cash-in has no status check yet, so this app cannot confirm whether your last attempt went through.',
+      'Look in History to see whether your last cash-in went through.',
   },
   CASH_OUT: {
     target: 'WalletToCashConfirm',

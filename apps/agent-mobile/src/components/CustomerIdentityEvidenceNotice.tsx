@@ -1,7 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { theme } from '../theme';
+import { Notice } from './Kit';
 
 const { brand } = theme;
 
@@ -9,7 +10,7 @@ const { brand } = theme;
  * A086 Claim verification — the ONE place the beneficiary's identity-evidence state is expressed.
  *
  * A086's footnote is "Exact identity/limits workflow remains policy-gated; no invented approval",
- * and the frame's own notice is "Identity evidence required — a document upload alone does not
+ * and the frame's own notice is "Customer must be confirmed — a document upload alone does not
  * establish verified identity."
  *
  * The honest constraint is that the Agent App cannot read KYC at all. `GET /customers/:id/kyc`
@@ -31,7 +32,7 @@ const { brand } = theme;
 export interface CustomerIdentityEvidenceNoticeProps {
   /**
    * True when the settlement path in play actually requires an approved Customer KYC assessment
-   * (Cash→Cash claim with Agent cash payout). When false the notice is not rendered at all, because
+   * (Claim cash with Agent cash payout). When false the notice is not rendered at all, because
    * wallet redemption does not depend on it.
    */
   requiresApprovedAssessment: boolean;
@@ -43,43 +44,25 @@ export const CustomerIdentityEvidenceNotice: React.FC<CustomerIdentityEvidenceNo
   if (!requiresApprovedAssessment) return null;
 
   return (
-    <View style={styles.banner} testID="customer-identity-evidence-notice">
-      <Text style={styles.title}>Identity evidence required</Text>
-      <Text style={styles.body}>
-        A document upload alone does not establish verified identity. Current identity evidence and
-        an approved assessment are checked by MonieNaija when this claim is authorized.
+    <Notice
+      tone="cream"
+      icon="shield"
+      title="Customer must be confirmed"
+      testID="customer-identity-evidence-notice"
+    >
+      <Text style={styles.body}>MonieNaija checks the customer’s ID before the cash is paid.</Text>
+      <Text style={styles.body} testID="customer-identity-evidence-limit">
+        If it is refused, ask the customer to finish their ID check in the MonieNaija app.
       </Text>
-      <Text style={styles.action} testID="customer-identity-evidence-limit">
-        This screen cannot display the beneficiary&apos;s assessment result, so it will not claim
-        the customer is verified. If the claim is refused for identity reasons, ask the customer to
-        complete verification before paying out.
-      </Text>
-    </View>
+    </Notice>
   );
 };
 
 const styles = StyleSheet.create({
-  banner: {
-    marginTop: theme.spacing.xs,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radius.md,
-    backgroundColor: brand.alert.amberWash,
-    gap: theme.spacing.xs,
-  },
-  title: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.alert.amberInk,
-  },
   body: {
-    fontSize: theme.typography.sizes.sm,
+    marginTop: 3,
+    fontSize: theme.typography.sizes.xs,
+    lineHeight: 17,
     color: brand.ink.body,
-    lineHeight: 20,
-  },
-  action: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    lineHeight: 20,
   },
 });

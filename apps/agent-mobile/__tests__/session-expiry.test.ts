@@ -86,7 +86,7 @@ describe('A088 sign-in recovery notice', () => {
     // therefore NOT a wire message, which is why LoginScreen must not use this predicate to decide
     // whether to show the recovery notice — it uses its own copy-specific test.
     expect(isBearerSessionExpired401Message('Invalid or expired session')).toBe(true);
-    expect(isBearerSessionExpired401Message('Your session has expired. Please log in again.')).toBe(
+    expect(isBearerSessionExpired401Message('You were signed out. Sign in again.')).toBe(
       false,
     );
   });
@@ -94,7 +94,7 @@ describe('A088 sign-in recovery notice', () => {
   test('LoginScreen recognises the store copy it actually renders', () => {
     // Keep this in step with the condition in LoginScreen. If the store's sentence changes, this
     // fails rather than silently dropping the conditional recovery guidance.
-    const noticeCondition = (message: string) => /session has expired|log in again/i.test(message);
-    expect(noticeCondition('Your session has expired. Please log in again.')).toBe(true);
+    const noticeCondition = (message: string) => /you were signed out/i.test(message);
+    expect(noticeCondition('You were signed out. Sign in again.')).toBe(true);
   });
 });

@@ -186,12 +186,12 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByText, getByTestId } = wrap(<SupportScreen />);
 
       await waitFor(() => expect(getByTestId('support-intro-card')).toBeTruthy());
-      expect(getByText('Report a problem')).toBeTruthy();
-      expect(getByText('My cases')).toBeTruthy();
+      expect(getByText('New support request')).toBeTruthy();
+      expect(getByText('Your requests')).toBeTruthy();
       expect(getByText('POS Terminal printer failure')).toBeTruthy();
       expect(getByText('SUP-ticket-uuid-1')).toBeTruthy();
       expect(getByText('Cash-in authorization question')).toBeTruthy();
-      expect(getByText('2 cases')).toBeTruthy();
+      expect(getByText('2 requests')).toBeTruthy();
 
       // Tap ticket row -> navigates to SupportTicketDetail
       expect(getByTestId('support-ticket-item-ticket-uuid-1').props.accessibilityRole).toBe(
@@ -216,7 +216,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByTestId, getByText } = wrap(<SupportScreen />);
 
       await waitFor(() => expect(getByTestId('support-empty-card')).toBeTruthy());
-      expect(getByText('No cases yet')).toBeTruthy();
+      expect(getByText('No requests yet')).toBeTruthy();
     });
 
     test('renders error state and handles retry', async () => {
@@ -226,8 +226,8 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
 
       const { getByText } = wrap(<SupportScreen />);
 
-      await waitFor(() => expect(getByText('Could Not Load Support')).toBeTruthy());
-      expect(getByText('No network connection. Check your connection and retry.')).toBeTruthy();
+      await waitFor(() => expect(getByText('We could not load your requests')).toBeTruthy());
+      expect(getByText('No internet. Check your connection and try again.')).toBeTruthy();
 
       mockApi.getAgentSupportTickets.mockResolvedValue({
         items: [ticketFixture1],
@@ -259,7 +259,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       expect(getByTestId('support-input-subject')).toBeTruthy();
       expect(getByTestId('support-input-subject').props.accessibilityLabel).toBe('Subject');
       expect(getByTestId('support-input-description').props.accessibilityLabel).toBe('Description');
-      expect(getByTestId('support-input-transfer-id').props.accessibilityLabel).toBe('Related Transfer ID (Optional)');
+      expect(getByTestId('support-input-transfer-id').props.accessibilityLabel).toBe('Transaction number (optional)');
     });
 
     test('category and priority choices expose their selected state', () => {
@@ -310,7 +310,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       fireEvent.press(getByTestId('support-submit-button'));
       expect(getByText('Subject must be at least 3 characters.')).toBeTruthy();
       expect(getByText('Description must be at least 3 characters.')).toBeTruthy();
-      expect(getByText('Check the highlighted fields and try again.')).toBeTruthy();
+      expect(getByText('Check the boxes marked in red.')).toBeTruthy();
 
       // Enter short subject
       fireEvent.changeText(getByTestId('support-input-subject'), 'ab');
@@ -353,8 +353,8 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       fireEvent.press(getByTestId('support-submit-button'));
 
       await waitFor(() => expect(getByTestId('support-success-card')).toBeTruthy());
-      expect(getByText('Request submitted')).toBeTruthy();
-      expect(getByText('Reference: SUP-new-ticket-123')).toBeTruthy();
+      expect(getByText('Request received')).toBeTruthy();
+      expect(getByText('SUP-new-ticket-123')).toBeTruthy();
 
       expect(mockApi.createAgentSupportTicket).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -418,7 +418,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
           'Thank you for reporting. We have dispatched a replacement paper roller to your outlet.',
         ),
       ).toBeTruthy();
-      expect(getByText('Support Team')).toBeTruthy();
+      expect(getByText('MonieNaija support')).toBeTruthy();
     });
 
     test('submits reply message to ticket and clears reply input', async () => {
@@ -466,7 +466,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
 
       const { getByText, queryByText } = wrap(<SupportTicketDetailScreen />);
 
-      await waitFor(() => expect(getByText('Cash→Wallet')).toBeTruthy());
+      await waitFor(() => expect(getByText('Cash-in')).toBeTruthy());
       expect(getByText('Medium')).toBeTruthy();
       expect(queryByText('CASH IN')).toBeNull();
       expect(queryByText('MEDIUM')).toBeNull();
@@ -482,7 +482,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByTestId, getByText, queryByText } = wrap(<SupportTicketDetailScreen />);
 
       await waitFor(() => expect(getByTestId('support-messages-error')).toBeTruthy());
-      expect(getByText(/Could not load messages/)).toBeTruthy();
+      expect(getByText(/could not load the messages/)).toBeTruthy();
       expect(queryByText(/No additional messages yet/)).toBeNull();
 
       mockApi.getAgentSupportTicketMessages.mockResolvedValue(messagesFixture);
@@ -500,7 +500,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByTestId, getByText } = wrap(<SupportTicketDetailScreen />);
 
       await waitFor(() => expect(getByTestId('support-reply-input')).toBeTruthy());
-      expect(getByTestId('support-reply-input').props.accessibilityLabel).toBe('Reply to Support');
+      expect(getByTestId('support-reply-input').props.accessibilityLabel).toBe('Reply');
       fireEvent.press(getByTestId('support-reply-button'));
       expect(getByText('Enter a message to reply.')).toBeTruthy();
       expect(mockApi.createAgentSupportTicketMessage).not.toHaveBeenCalled();
@@ -513,7 +513,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
 
       const { getByText, queryByTestId } = wrap(<SupportTicketDetailScreen />);
 
-      await waitFor(() => expect(getByText(/This case is closed/i)).toBeTruthy());
+      await waitFor(() => expect(getByText(/This request is closed/i)).toBeTruthy());
       expect(queryByTestId('support-reply-input')).toBeNull();
       expect(queryByTestId('support-reply-button')).toBeNull();
     });
@@ -534,8 +534,8 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByText, getByTestId } = wrap(<SupportScreen />);
 
       await waitFor(() => expect(getByTestId('support-intro-card')).toBeTruthy());
-      expect(getByText('Report a problem')).toBeTruthy();
-      expect(getByText('My cases')).toBeTruthy();
+      expect(getByText('New support request')).toBeTruthy();
+      expect(getByText('Your requests')).toBeTruthy();
       expect(getByText('POS Terminal printer failure')).toBeTruthy();
     });
 

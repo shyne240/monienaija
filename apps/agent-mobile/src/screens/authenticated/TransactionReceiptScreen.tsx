@@ -82,10 +82,10 @@ export const TransactionReceiptScreen: React.FC = () => {
       ) : (
         <View style={styles.missingContainer}>
           <Text style={styles.missingTitle} accessibilityRole="header">
-            Receipt not loaded
+            Receipt not here
           </Text>
           <Text style={styles.missing} testID="history-receipt-missing">
-            This receipt is not loaded. Open it from your transaction history.
+            Open this receipt from your transaction history.
           </Text>
           {!!reloadError && (
             <Text style={styles.errorText} testID="history-receipt-reload-error">
@@ -94,7 +94,7 @@ export const TransactionReceiptScreen: React.FC = () => {
           )}
           {!!agentId && (
             <Button
-              label={reloading ? 'Reloading…' : 'Reload from transaction history'}
+              label={reloading ? 'Reloading…' : 'Load it again'}
               loading={reloading}
               variant="outline"
               onPress={() => void handleReload()}

@@ -20,13 +20,14 @@ const { brand } = theme;
 import { Button } from '../../components/Button';
 import { LoadingState } from '../../components/LoadingState';
 import { ErrorState } from '../../components/ErrorState';
-import { TransactionRow } from '../../components/TransactionRow';
+import { TransactionRow, historyTypeLabel } from '../../components/TransactionRow';
 import {
   describeApiError,
   getAgentTransactions,
   type AgentHistoryItem,
   type AgentHistoryType,
 } from '../../services/agent-api';
+import { formatNairaFromMinor } from '../../utils/format';
 import { useAuthStore } from '../../store/auth-store';
 import type { RootStackParamList } from '../../navigation/types';
 
@@ -42,13 +43,13 @@ const MAX_BACKEND_LIMIT = 100;
 
 const FILTERS: ReadonlyArray<{ label: string; type: AgentHistoryType | undefined }> = [
   { label: 'All', type: undefined },
-  { label: 'Send Money', type: 'WALLET_TRANSFER' },
-  { label: 'Cash→Wallet', type: 'CASH_IN' },
-  { label: 'Wallet→Cash', type: 'CASH_OUT' },
-  { label: 'Cash→Cash sent', type: 'CASH_TO_CASH' },
-  { label: 'Cash→Cash claim', type: 'CASH_TO_CASH_CLAIM' },
+  { label: 'Send money', type: 'WALLET_TRANSFER' },
+  { label: 'Cash-in', type: 'CASH_IN' },
+  { label: 'Cash-out', type: 'CASH_OUT' },
+  { label: 'Send cash', type: 'CASH_TO_CASH' },
+  { label: 'Claim cash', type: 'CASH_TO_CASH_CLAIM' },
   { label: 'Transfer to bank', type: 'EXTERNAL_BANK_TRANSFER' },
-  { label: 'Funding', type: 'AGENT_FUNDING' },
+  { label: 'Float added', type: 'AGENT_FUNDING' },
   { label: 'Float returned', type: 'AGENT_DEFUNDING' },
 ];
 
@@ -108,7 +109,20 @@ export const TransactionsScreen: React.FC = () => {
     return items.filter((item) => {
       const phone =
         item.counterparty?.type === 'CUSTOMER' ? (item.counterparty.beneficiaryPhone ?? '') : '';
-      const haystack = [item.reference ?? '', item.type, item.status, item.narration ?? '', phone]
+      const name = item.counterparty && 'name' in item.counterparty ? (item.counterparty.name ?? '') : '';
+      // The amount is searchable the way it is shown ("2,500.00") and the way people type it ("2500").
+      const amount = formatNairaFromMinor(item.amountMinor);
+      const haystack = [
+        item.reference ?? '',
+        item.type,
+        historyTypeLabel(item.type),
+        item.status,
+        item.narration ?? '',
+        phone,
+        name,
+        amount,
+        amount.replace(/,/g, ''),
+      ]
         .join(' ')
         .toLowerCase();
       return haystack.includes(normalizedQuery);
@@ -181,19 +195,19 @@ export const TransactionsScreen: React.FC = () => {
   const listHeader = (
     <View>
       <Text style={styles.title} accessibilityRole="header">
-        Transaction History
+        Transaction history
       </Text>
       <Text style={styles.helper}>
-        Server-recorded entries across all your Agent services. Pull to refresh.
+        Pull down to refresh.
       </Text>
       <View style={styles.searchRow}>
         <TextInput
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Search loaded by reference, phone or type"
+          placeholder="Search name, number or amount"
           placeholderTextColor={brand.ink.muted}
           style={styles.searchInput}
-          accessibilityLabel="Search loaded transactions by reference, phone or type"
+          accessibilityLabel="Search name, number or amount"
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
@@ -217,8 +231,7 @@ export const TransactionsScreen: React.FC = () => {
           accessibilityLiveRegion="polite"
           testID="history-search-scope"
         >
-          {visibleItems.length} of {items.length} loaded transactions match. Load more to search
-          older entries.
+          {visibleItems.length} of {items.length} found. Load more to search older ones.
         </Text>
       )}
       <ScrollView
@@ -260,9 +273,9 @@ export const TransactionsScreen: React.FC = () => {
     return (
       <View style={styles.screen}>
         <Text style={[styles.title, styles.stateTitle]} accessibilityRole="header">
-          Transaction History
+          Transaction history
         </Text>
-        <LoadingState message="Loading Agent transaction history..." />
+        <LoadingState message="Loading…" />
         <AgentTabBar active="History" onNavigate={(key) => navigation.navigate(key)} />
       </View>
     );
@@ -272,10 +285,10 @@ export const TransactionsScreen: React.FC = () => {
     return (
       <View style={styles.screen}>
         <Text style={[styles.title, styles.stateTitle]} accessibilityRole="header">
-          Transaction History
+          Transaction history
         </Text>
         <ErrorState
-          title="Could not load transaction history"
+          title="We could not load your history"
           message={describeApiError(historyQuery.error)}
           onRetry={() => void historyQuery.refetch()}
         />
@@ -308,14 +321,14 @@ export const TransactionsScreen: React.FC = () => {
         ListEmptyComponent={
           <View style={styles.empty} testID="history-empty">
             <Text style={styles.emptyTitle}>
-              {normalizedQuery ? 'No loaded transactions match' : 'No transactions yet'}
+              {normalizedQuery ? 'Nothing found' : 'No transactions yet'}
             </Text>
             <Text style={styles.emptyText}>
               {normalizedQuery
-                ? 'No loaded transaction matches your search. Clear the search, or load more to search older entries.'
+                ? 'Nothing matches your search. Clear it, or load more to search older ones.'
                 : activeType
-                  ? 'No transactions of this type yet. Try a different filter.'
-                  : 'Your executed Agent transactions will appear here.'}
+                  ? 'Nothing of this kind yet. Choose another filter.'
+                  : 'Your transactions will show here.'}
             </Text>
             {!!normalizedQuery && (
               <Button

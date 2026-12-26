@@ -13,12 +13,8 @@ export const CashInProgress: React.FC<{ step: 'amount' | 'review' | 'complete' }
   return (
     <View style={styles.row} accessibilityLabel={`Cash-in ${step} step`}>
       <View style={styles.line} />
-      <View
-        style={[styles.line, styles.completedLine, current >= 1 && styles.firstLineComplete]}
-      />
-      <View
-        style={[styles.line, styles.secondLine, current === 2 && styles.firstLineComplete]}
-      />
+      <View style={[styles.line, styles.completedLine, current >= 1 && styles.firstLineComplete]} />
+      <View style={[styles.line, styles.secondLine, current === 2 && styles.firstLineComplete]} />
       {(['Amount', 'Review', 'Complete'] as const).map((label, index) => {
         const active = index === current;
         const visited = index < current;
@@ -75,7 +71,8 @@ const styles = StyleSheet.create({
   },
   visited: {
     borderColor: theme.brand.green.main,
-    color: theme.brand.green.main,
+    backgroundColor: theme.brand.green.main,
+    color: '#FFFFFF',
     fontWeight: theme.typography.weights.bold,
   },
   label: { fontSize: theme.typography.sizes.xs, color: theme.brand.ink.muted },

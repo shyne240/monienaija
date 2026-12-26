@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '../theme';
+import { statusWord } from './Kit';
 import type { AgentOutlet, AgentTerminal } from '../services/agent-api';
 
 const { brand } = theme;
@@ -19,13 +20,10 @@ export const OutletRow: React.FC<{ outlet: AgentOutlet; last: boolean }> = ({ ou
     <View style={styles.listRowText}>
       <Text style={styles.listRowTitle}>{outlet.displayName || outlet.name}</Text>
       <Text style={styles.listRowMeta}>
-        {outlet.code}
-        {outlet.addressLine ? ` · ${outlet.addressLine}` : ''}
-        {outlet.city ? `, ${outlet.city}` : ''}
-        {outlet.state ? `, ${outlet.state}` : ''}
+        {[outlet.addressLine, outlet.city, outlet.state].filter(Boolean).join(', ') || outlet.code}
       </Text>
     </View>
-    <Text style={styles.listRowStatus}>{outlet.status}</Text>
+    <Text style={styles.listRowStatus}>{statusWord(outlet.status)}</Text>
   </View>
 );
 
@@ -36,14 +34,13 @@ export const TerminalRow: React.FC<{
 }> = ({ terminal, outletName, last }) => (
   <View style={[styles.listRow, last && styles.listRowLast]} testID={`terminal-${terminal.id}`}>
     <View style={styles.listRowText}>
-      <Text style={styles.listRowTitle}>{terminal.label || terminal.code}</Text>
+      <Text style={styles.listRowTitle}>{terminal.label || terminal.code || 'POS machine'}</Text>
       <Text style={styles.listRowMeta}>
-        {terminal.code}
-        {outletName ? ` · ${outletName}` : ''}
+        {[terminal.code, outletName].filter(Boolean).join(' · ')}
         {terminal.serialNumber ? `\nS/N ${terminal.serialNumber}` : ''}
       </Text>
     </View>
-    <Text style={styles.listRowStatus}>{terminal.status}</Text>
+    <Text style={styles.listRowStatus}>{statusWord(terminal.status)}</Text>
   </View>
 );
 

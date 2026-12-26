@@ -8,6 +8,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { Notice, PersonCard } from '../../../components/Kit';
 import { CustomerIdentityEvidenceNotice } from '../../../components/CustomerIdentityEvidenceNotice';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -33,12 +34,12 @@ import { useAuthStore } from '../../../store/auth-store';
 import type { RootStackParamList } from '../../../navigation/types';
 
 /**
- * Cash→Cash Claim Assist — Step 1: Beneficiary, Sender Phone & 6-Digit Transfer Number
+ * Cash→Cash Claim Assist — Step 1: Beneficiary, Sender Phone & Transfer number
  * (V1-AGENT-MOBILE-09 + ARENA 1 Approved Six-Digit Redemption Contract).
  *
  * Replaces raw UUID entry with:
- * - Beneficiary's Nigerian phone number (verified as an ACTIVE Customer account).
- * - Sender's Nigerian phone number (canonicalized to 10 digits).
+ * - Beneficiary's For example 08012345678 (verified as an ACTIVE Customer account).
+ * - Sender's For example 08012345678 (canonicalized to 10 digits).
  * - Exact 6-digit transfer number string (`^[0-9]{6}$`, preserving leading zeros e.g. "000042").
  *
  * Never substitutes the 6-digit transfer number into `transferId`, never converts to `Number`,
@@ -55,7 +56,7 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
     let active = true;
     setPendingChecked(false);
     if (!agentId) {
-      setPendingError('Agent session unavailable. Sign in again.');
+      setPendingError('Sign in again.');
       return () => {
         active = false;
       };
@@ -133,7 +134,7 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
   } | null => {
     const canonicalBeneficiary = canonicalizePhoneNumber(phoneInput);
     if (!canonicalBeneficiary) {
-      setClientError('Enter a valid Nigerian phone number (e.g. 08012345678)');
+      setClientError('Enter a valid For example 08012345678 (e.g. 08012345678)');
       setCustomer(null);
       return null;
     }
@@ -147,16 +148,12 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
 
     const classified = classifyCashToCashClaimIdentifier(transferNumberInput);
     if (classified.kind === 'TRANSFER_REFERENCE') {
-      setClientError(
-        'You entered a receipt reference (CASH_TO_CASH-… / C2C-…). Enter the exact 6-digit transfer number (e.g. 000042) instead.',
-      );
+      setClientError('Enter the 6-digit transfer number, for example 000042.');
       setCustomer(null);
       return null;
     }
     if (classified.kind === 'UUID') {
-      setClientError(
-        'Enter the 6-digit transfer number (e.g. 000042) with the sender phone, not an internal UUID.',
-      );
+      setClientError('Enter the 6-digit transfer number, for example 000042.');
       setCustomer(null);
       return null;
     }
@@ -235,11 +232,11 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
     if (!pendingChecked || pending) return;
     if (!customer) return;
     if (customer.ownerType !== 'CUSTOMER') {
-      setClientError('Only Customer accounts can claim Cash→Cash transfers.');
+      setClientError('Only a customer can receive this money.');
       return;
     }
     if (customer.status !== 'ACTIVE') {
-      setClientError('This customer account is not active and cannot claim transfers.');
+      setClientError('This customer’s account is not active. Ask them to contact support.');
       return;
     }
     const validated = validateLocatorInputs();
@@ -262,14 +259,10 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Text style={styles.title} accessibilityRole="header">
-          Find cash transfer
+          Find the transfer
         </Text>
         <Text style={styles.helper} testID="c2c-settlement-method-notice">
-          Look up the transfer with the beneficiary phone, sender phone and 6-digit transfer
-          number. Find and verify the transfer before handing cash to a beneficiary — never pay
-          out before a confirmed authorization. An eligible claim can credit the
-          beneficiary&apos;s Customer wallet or the claiming Agent&apos;s NGN float for cash
-          payout; physical cash handover is separate from that ledger settlement.
+          Ask the receiver for these three numbers.
         </Text>
 
         {pending && (
@@ -279,12 +272,10 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
               accessibilityRole="alert"
               testID="c2c-pending-claim-notice"
             >
-              A previous claim needs receipt recovery before another claim can be started. Do not
-              start another claim and do not hand over cash for it until recovery confirms the
-              outcome.
+              Your last claim is not finished. Check it first. Do not give any cash for it yet.
             </Text>
             <Button
-              label="Recover claim receipt"
+              label="Check it now"
               loading={recovering}
               onPress={() => {
                 void recoverPending();
@@ -295,23 +286,28 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
         )}
         {!!pendingError && (
           <View style={styles.errorBanner}>
-            <Text style={styles.errorText} accessibilityRole="alert" testID="c2c-pending-claim-error">
+            <Text
+              style={styles.errorText}
+              accessibilityRole="alert"
+              testID="c2c-pending-claim-error"
+            >
               {pendingError}
             </Text>
           </View>
         )}
         {pendingChecked && !pending && (
-          <Card style={styles.card}>
+          <View>
             <Input
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="phone-pad"
-              accessibilityLabel="Beneficiary phone number"
+              accessibilityLabel="Receiver’s phone number"
               autoComplete="tel"
               textContentType="telephoneNumber"
               returnKeyType="next"
-              label="Beneficiary phone number"
-              placeholder="e.g. 08012345678"
+              icon="user"
+              label="Receiver’s phone number"
+              placeholder="For example 08012345678"
               value={phoneInput}
               maxLength={20}
               testID="c2c-claim-phone-input"
@@ -331,8 +327,9 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
               autoComplete="tel"
               textContentType="telephoneNumber"
               returnKeyType="next"
-              label="Sender phone number"
-              placeholder="e.g. 08031234567"
+              icon="user"
+              label="Sender’s phone number"
+              placeholder="For example 08031234567"
               value={senderPhoneInput}
               maxLength={20}
               testID="c2c-claim-sender-phone-input"
@@ -352,8 +349,9 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
               autoComplete="off"
               returnKeyType="done"
               onSubmitEditing={handleVerify}
-              label="6-digit transfer number"
-              placeholder="e.g. 000042"
+              icon="hash"
+              label="Transfer number (6 digits)"
+              placeholder="For example 000042"
               value={transferNumberInput}
               maxLength={64}
               testID="c2c-claim-transfer-number-input"
@@ -365,22 +363,9 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
               }}
             />
             <Text style={styles.helper} testID="c2c-claim-locator-hint">
-              Enter all 6 digits exactly as issued, including any leading zeros (for example,
-              000042).
+              All six digits, with the zeros in front.
             </Text>
 
-            <Button
-              loading={resolveMutation.isPending}
-              label="Verify Beneficiary"
-              onPress={handleVerify}
-              testID="c2c-claim-verify-button"
-            />
-
-            {/*
-              A086: the approved identity-evidence notice. The Agent App has no Agent-readable KYC
-              read, so this states the rule and explicitly declines to claim the customer is
-              verified — it never invents an approval.
-            */}
             <CustomerIdentityEvidenceNotice requiresApprovedAssessment />
             {identityEligibility && (
               <Text style={styles.eligibilityText} testID="c2c-claim-identity-eligibility">
@@ -397,11 +382,11 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
                 })}
               </Text>
             )}
-          </Card>
+          </View>
         )}
 
         {(!!clientError || resolveMutation.isError) && (
-          <View style={styles.errorBanner}>
+          <Notice tone="peach" title="Check the details">
             <Text
               style={styles.errorText}
               accessibilityRole="alert"
@@ -410,47 +395,63 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
             >
               {clientError || describeApiError(resolveMutation.error)}
             </Text>
-          </View>
+          </Notice>
         )}
 
         {resolveMutation.isPending && (
           <Text style={styles.muted} accessibilityLiveRegion="polite" testID="c2c-claim-resolving">
-            Verifying beneficiary…
+            Checking…
           </Text>
         )}
 
         {customer && (
-          <Card
-            style={[styles.card, eligible ? styles.verifiedCard : styles.ineligibleCard]}
-            testID="c2c-claim-customer-card"
-          >
-            <Text style={styles.sectionTitle}>
-              {eligible ? 'Beneficiary verified' : 'Beneficiary customer'}
-            </Text>
-            <Text style={styles.displayName} testID="c2c-claim-customer-display">
-              {customer.display}
-            </Text>
-            <Text style={styles.receivingNumber} testID="c2c-claim-customer-number">
-              {maskPhoneNumber(customer.receivingNumber)}
-            </Text>
-            <Text style={styles.muted} testID="c2c-claim-customer-status">
-              Account status: {customer.status}
-            </Text>
-            {customer.ownerType !== 'CUSTOMER' && (
-              <Text style={styles.errorText} testID="c2c-claim-customer-ineligible">
-                Only Customer accounts can claim Cash→Cash transfers.
+          <View style={styles.result} testID="c2c-claim-customer-card">
+            {eligible && (
+              <Notice icon="check" title="Receiver found">
+                Check that this is the right person.
+              </Notice>
+            )}
+            <PersonCard name={customer.display} nameTestID="c2c-claim-customer-display">
+              <Text style={styles.muted} testID="c2c-claim-customer-number">
+                {maskPhoneNumber(customer.receivingNumber)}
               </Text>
+            </PersonCard>
+            {customer.ownerType !== 'CUSTOMER' && (
+              <Notice tone="peach" title="Not a customer">
+                <Text style={styles.errorText} testID="c2c-claim-customer-ineligible">
+                  Only a customer can receive this money.
+                </Text>
+              </Notice>
             )}
             {customer.ownerType === 'CUSTOMER' && customer.status !== 'ACTIVE' && (
-              <Text style={styles.errorText} testID="c2c-claim-customer-inactive">
-                This customer account is not active and cannot claim transfers.
-              </Text>
+              <Notice tone="peach" title="Account not active">
+                <Text style={styles.errorText} testID="c2c-claim-customer-inactive">
+                  This customer’s account is not active. Ask them to contact support.
+                </Text>
+              </Notice>
             )}
-          </Card>
+          </View>
         )}
 
-        {customer && eligible && (
-          <Button label="Continue" onPress={handleProceed} testID="c2c-claim-continue" />
+        <View style={styles.spacer} />
+        {customer && eligible ? (
+          <Button
+            size="large"
+            label="Continue"
+            onPress={handleProceed}
+            testID="c2c-claim-continue"
+          />
+        ) : (
+          pendingChecked &&
+          !pending && (
+            <Button
+              size="large"
+              loading={resolveMutation.isPending}
+              label="Find transfer"
+              onPress={handleVerify}
+              testID="c2c-claim-verify-button"
+            />
+          )
         )}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -461,12 +462,12 @@ function describeBeneficiaryLookupError(error: unknown): string {
   if (error instanceof Error && error.name === 'ApiError') {
     const status = (error as Error & { status?: number }).status;
     if (status === 404) {
-      return 'Beneficiary customer not found. An active customer account is required to claim.';
+      return 'Receiver not found. Check the number.';
     }
     // Same definitive outcome as cash-out: no unique ACTIVE NGN wallet means this beneficiary
     // cannot be paid into right now. Retrying the lookup will not change it.
     if (status === 409) {
-      return 'This beneficiary has no single active NGN wallet available. Confirm the number or ask the customer to contact support.';
+      return 'This customer’s wallet cannot receive money now. Check the number or ask them to contact support.';
     }
   }
   return describeApiError(error);
@@ -507,27 +508,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.semibold,
     lineHeight: 20,
   },
-  verifiedCard: { backgroundColor: brand.wash.mint, borderColor: brand.green.hairline },
-  ineligibleCard: { backgroundColor: brand.wash.peach, borderColor: brand.wash.peach },
-  sectionTitle: {
-    fontSize: theme.typography.sizes.md,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.ink.strong,
-    marginBottom: theme.spacing.xs,
-  },
-  displayName: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.body,
-  },
-  receivingNumber: {
-    fontSize: theme.typography.sizes.lg,
-    fontWeight: theme.typography.weights.bold,
-    letterSpacing: 1.5,
-    color: brand.ink.body,
-    fontVariant: ['tabular-nums'],
-    marginVertical: theme.spacing.xs,
-  },
   muted: {
     fontSize: theme.typography.sizes.sm,
     color: brand.ink.muted,
@@ -538,8 +518,11 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
   },
   errorText: {
-    color: theme.colors.feedback.error,
+    marginTop: 3,
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
+    lineHeight: 19,
+    color: brand.ink.body,
   },
+  spacer: { flex: 1, minHeight: theme.spacing.md },
+  result: { gap: theme.spacing.md },
 });

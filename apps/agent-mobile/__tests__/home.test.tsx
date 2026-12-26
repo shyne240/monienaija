@@ -164,8 +164,8 @@ describe('HomeScreen (real Agent operating context)', () => {
     const { getByText, getByTestId } = wrap(<HomeScreen />);
 
     await waitFor(() => expect(getByTestId('agent-reference')).toBeTruthy());
-    expect(getByText('agent-ref-42')).toBeTruthy();
-    expect(getByText('ACTIVE')).toBeTruthy();
+    expect(getByText('Agent agent-ref-42')).toBeTruthy();
+    expect(getByText('Active')).toBeTruthy();
     // Arena 3 correction: the card shows the class name once. Printing "Class SILVER" underneath
     // repeated the same fact and read like a rendering bug; the code remains in the a11y label.
     expect(getByText('Silver Agent')).toBeTruthy();
@@ -173,7 +173,7 @@ describe('HomeScreen (real Agent operating context)', () => {
     expect(getByText('₦2,500.00')).toBeTruthy();
     expect(getByText('2348000001')).toBeTruthy();
     expect(getByTestId('capability-state-cash-in')).toBeTruthy();
-    expect(getByText('Enabled')).toBeTruthy();
+    expect(getByText('On')).toBeTruthy();
   });
 
   test('Cash-to-Cash claim entry describes both supported settlement methods', async () => {
@@ -187,9 +187,8 @@ describe('HomeScreen (real Agent operating context)', () => {
     // Redesign: the action is presented as the "Claim cash" tile; the label is still asserted so
     // the entry point cannot silently disappear.
     expect(getByText('Claim cash')).toBeTruthy();
-    expect(getByTestId('c2c-redemption-method-note').props.children).toMatch(
-      /Customer wallet or the claiming Agent.*NGN float for cash payout/,
-    );
+    // Wallet or cash is chosen inside the claim, so the tile only says what it is for.
+    expect(getByText('Pay out a transfer')).toBeTruthy();
     expect(queryByText(/physical cash payout is not available/i)).toBeNull();
   });
 
@@ -246,7 +245,7 @@ describe('HomeScreen (real Agent operating context)', () => {
 
     const { getByTestId, getAllByText } = wrap(<HomeScreen />);
     await waitFor(() => expect(getByTestId('capability-state-cash-out')).toBeTruthy());
-    expect(getAllByText('Unavailable')).toHaveLength(2);
+    expect(getAllByText('Off')).toHaveLength(2);
     expect(getByTestId('capability-reason-cash-out')).toBeTruthy();
   });
 
@@ -258,7 +257,7 @@ describe('HomeScreen (real Agent operating context)', () => {
 
     const { getAllByText } = wrap(<HomeScreen />);
     await waitFor(() =>
-      expect(getAllByText('Your session has expired. Please log in again.').length).toBeGreaterThan(
+      expect(getAllByText('You were signed out. Sign in again.').length).toBeGreaterThan(
         0,
       ),
     );

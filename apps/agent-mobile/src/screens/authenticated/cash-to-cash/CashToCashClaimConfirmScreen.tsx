@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import type { RouteProp} from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +21,7 @@ import {
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { Notice, PersonCard, Rows } from '../../../components/Kit';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { MfaChallengeCard } from '../../../components/MfaChallengeCard';
@@ -106,7 +107,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
   // Exactly ONE idempotency key per attempt (survives navigation + retries).
   const idempotencyKeyRef = useRef<string>(newIdempotencyKey('c2c-claim'));
 
-  const completeClaimSuccess = (result: AgentCashToCashClaimResult) => {
+  const completeClaimSuccess = (result: AgentCashToCashClaimResult, justClaimed = false) => {
     setTransferCode('');
     setOtp('');
     setAgentPin('');
@@ -125,6 +126,8 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
             customerDisplay: customer.display,
             customerReceivingNumber: customer.receivingNumber,
             ...(isLocatorMode ? { pendingLocatorClaim: true } : {}),
+            // Only a claim approved just now may tell the agent to hand over cash.
+            ...(justClaimed && isLocatorMode ? { justClaimed: true } : {}),
           },
         },
       ],
@@ -163,7 +166,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
   const claimMutation = useMutation<AgentCashToCashClaimResult, unknown, void>({
     mutationFn: async () => {
       if (!challenge) {
-        throw new Error('Beneficiary verification challenge missing');
+        throw new Error('Send the receiver a code first');
       }
       if (isLocatorMode) {
         if (agentId) {
@@ -204,7 +207,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
       });
     },
     onSuccess: (result) => {
-      completeClaimSuccess(result);
+      completeClaimSuccess(result, true);
     },
     onError: async (err) => {
       setTransferCode('');
@@ -403,34 +406,34 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
       return;
     }
     if (!challenge) {
-      setClientError('Send beneficiary verification code first');
+      setClientError('Send the receiver a code first');
       return;
     }
     if (isChallengeExpired(challenge)) {
-      setClientError('Customer verification code has expired. Request a new code.');
+      setClientError('The code is too old. Send a new one.');
       return;
     }
     if (!transferCode.trim()) {
-      setClientError('Enter the secret transfer code');
+      setClientError('Enter the secret code');
       return;
     }
     if (!/^\d{8,20}$/.test(transferCode.trim())) {
-      setClientError('Transfer code must contain 8 to 20 numeric digits');
+      setClientError('The secret code has 8 to 20 digits');
       return;
     }
     if (!otp.trim()) {
-      setClientError('Enter the customer one-time verification code');
+      setClientError('Enter the code sent to the receiver');
       return;
     }
     if (redemptionMethod === 'AGENT_CASH') {
       if (!agentPin.trim()) {
-        setClientError('Enter your Agent transaction PIN for cash payout');
+        setClientError('Enter your PIN');
         return;
       }
       // Entry stays permissive: a PIN issued before the four-digit contract must still be able
       // to authorize, otherwise an un-migrated Agent cannot claim. The server is authoritative.
       if (!isAcceptableTransactionPinEntry(agentPin)) {
-        setClientError('Enter your Agent transaction PIN');
+        setClientError('Enter your PIN');
         return;
       }
     }
@@ -454,13 +457,13 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
     {
       method: 'CUSTOMER_WALLET',
       title: 'Customer wallet',
-      text: "Credit the beneficiary's NGN wallet. No cash is handed over.",
+      text: 'Paid into their MonieNaija wallet. Do not give cash.',
       testID: 'c2c-claim-method-wallet',
     },
     {
       method: 'AGENT_CASH',
-      title: 'Agent cash payout',
-      text: "Credit this Agent's NGN float; hand cash over only after confirmed authorization.",
+      title: 'Cash',
+      text: 'Added to your float. Then you give the receiver the cash.',
       testID: 'c2c-claim-method-cash',
     },
   ];
@@ -521,82 +524,51 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        {/* Navigator hides the header back button here; explicit Back keeps review correctable. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to find cash transfer"
-          hitSlop={8}
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-          testID="c2c-claim-confirm-back"
-        >
-          <Text style={styles.backButtonText}>‹ Back</Text>
-        </Pressable>
         <Text style={styles.title} accessibilityRole="header">
           Review cash claim
         </Text>
-        <Text style={styles.reviewHelper}>
-          Check the transfer details before confirming the claim.
+        <Text style={styles.reviewHelper} testID="c2c-redemption-method-intro">
+          Choose how the receiver wants the money.
         </Text>
 
-        <Card style={styles.card} testID="c2c-claim-summary-card">
-          <SummaryRow label="Cash direction" value="Cash to cash" tone="cream" />
-          <SummaryRow
-            label="Beneficiary"
-            value={customer.display}
-            testID="c2c-claim-summary-customer"
-            tone="mint"
-          />
-          <SummaryRow
-            label="Beneficiary phone"
-            value={maskPhoneNumber(customer.receivingNumber)}
-            testID="c2c-claim-summary-phone"
-            tone="mint"
-          />
-          {isLocatorMode ? (
-            <>
-              <SummaryRow
-                label="Sender phone"
-                value={maskPhoneNumber(senderPhone!)}
-                testID="c2c-claim-summary-sender-phone"
-                tone="cream"
-              />
-              <SummaryRow
-                label="6-digit transfer number"
-                value={transferNumber!}
-                testID="c2c-claim-summary-transfer-number"
-                tone="cream"
-              />
-            </>
-          ) : (
-            <SummaryRow
-              label="Legacy transfer"
-              value="Reference on file"
-              testID="c2c-claim-summary-transfer-id"
-              tone="cream"
-            />
-          )}
-          {/* No amount is known before authorization in this contract — board 06's figure is
-              illustrative. State that plainly instead of inventing a hand-over amount. */}
-          <View style={styles.handoverWarning} testID="c2c-claim-handover-warning">
-            <Text style={styles.handoverWarningText}>
-              {redemptionMethod === 'AGENT_CASH'
-                ? 'Cash to hand over is confirmed only after successful authorization. Do not hand over cash before then.'
-                : 'Wallet credit only — no cash is handed over for this claim.'}
+        <View style={styles.block} testID="c2c-claim-summary-card">
+          <PersonCard name={customer.display} nameTestID="c2c-claim-summary-customer">
+            <Text style={styles.helper} testID="c2c-claim-summary-phone">
+              {maskPhoneNumber(customer.receivingNumber)}
             </Text>
-          </View>
-          <Text style={styles.note} testID="c2c-redemption-method-intro">
-            Select how this claim will settle below. Cash payout requires a current approved
-            Customer KYC assessment and your Agent transaction PIN.
-          </Text>
-        </Card>
+          </PersonCard>
+          <Rows
+            rows={
+              isLocatorMode
+                ? [
+                    {
+                      label: 'Transfer number',
+                      value: transferNumber!,
+                      testID: 'c2c-claim-summary-transfer-number',
+                    },
+                    {
+                      label: 'Sender’s phone',
+                      value: maskPhoneNumber(senderPhone!),
+                      testID: 'c2c-claim-summary-sender-phone',
+                    },
+                  ]
+                : [
+                    {
+                      label: 'Transfer',
+                      value: 'Saved',
+                      testID: 'c2c-claim-summary-transfer-id',
+                    },
+                  ]
+            }
+          />
+        </View>
 
         <Card style={styles.card} testID="c2c-claim-redemption-method-card">
-          <Text style={styles.methodTitle}>Beneficiary payout method</Text>
+          <Text style={styles.methodTitle}>How the receiver gets the money</Text>
           <View
             style={styles.methodOptions}
             accessibilityRole="radiogroup"
-            accessibilityLabel="Beneficiary payout method"
+            accessibilityLabel="How the receiver gets the money"
             testID="c2c-claim-method-group"
           >
             {methodOptions.map((option, index) => {
@@ -631,18 +603,24 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
               );
             })}
           </View>
+          <View style={styles.handoverWarning} testID="c2c-claim-handover-warning">
+            <Text style={styles.handoverWarningText}>
+              {redemptionMethod === 'AGENT_CASH'
+                ? 'Do not give any cash until this app says the claim is approved.'
+                : 'The money goes into the wallet. Do not give any cash.'}
+            </Text>
+          </View>
           <Text style={styles.methodNotice} testID="c2c-claim-method-notice">
             {redemptionMethod === 'AGENT_CASH'
-              ? 'Cash payout requires a current approved Customer KYC assessment. A stored identity-document row without a recorded review is not proof of verified identity. Physical cash handover is operationally separate from this ledger settlement.'
-              : 'Wallet redemption credits the beneficiary Customer wallet. No physical cash is paid as part of this settlement.'}
+              ? 'The receiver’s ID must be approved by MonieNaija before you can pay cash.'
+              : 'The money goes into the receiver’s wallet.'}
           </Text>
           {lockedRedemptionMethod !== null && (
             <View style={{ marginTop: theme.spacing.sm, gap: theme.spacing.xs }}>
               <Text style={styles.methodNotice} testID="c2c-claim-method-locked-notice">
                 Payout method (
-                {lockedRedemptionMethod === 'AGENT_CASH' ? 'Agent cash payout' : 'Customer wallet'})
-                and idempotency key are locked to protect retry safety after an interrupted or
-                rolled-back attempt.
+                {lockedRedemptionMethod === 'AGENT_CASH' ? 'Cash' : 'Customer wallet'}) cannot be
+                changed now, because the last try did not finish.
               </Text>
               {rollbackRetryReady &&
                 !postSubmitRecoveryUnknown &&
@@ -650,12 +628,11 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                 !claimMutation.isPending && (
                   <>
                     <Text style={styles.helper} testID="c2c-claim-rollback-retry-notice">
-                      Request a fresh customer OTP code if the previous code was already used, then
-                      retry with the same payout method and unchanged idempotency key.
+                      If the code was already used, send a new one and try again.
                     </Text>
                     {!hasAmbiguousHistory && (
                       <Button
-                        label="Change payout method (new attempt)"
+                        label="Choose again"
                         variant="outline"
                         onPress={() => {
                           setLockedRedemptionMethod(null);
@@ -673,8 +650,12 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
         </Card>
 
         {recoveryStatus === 'CHECKING' && (
-          <Text style={styles.helper} accessibilityLiveRegion="polite" testID="c2c-claim-recovery-checking">
-            Checking whether this Agent already completed the claim…
+          <Text
+            style={styles.helper}
+            accessibilityLiveRegion="polite"
+            testID="c2c-claim-recovery-checking"
+          >
+            Checking whether you already did this claim…
           </Text>
         )}
         {recoveryStatus === 'ERROR' && (
@@ -688,7 +669,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
               {recoveryError}
             </Text>
             <Button
-              label="Check claim status again"
+              label="Check again"
               variant="outline"
               onPress={() => setRecoveryAttempt((attempt) => attempt + 1)}
               testID="c2c-claim-recovery-retry"
@@ -700,8 +681,8 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
           <>
             <Text style={styles.helper} testID="c2c-claim-method-note">
               {redemptionMethod === 'AGENT_CASH'
-                ? 'Cash payout requires a current approved Customer KYC assessment and your transaction PIN. Physical cash handover is separate from the Agent-float ledger credit.'
-                : 'Wallet credit only. No physical cash is paid as part of this settlement.'}
+                ? 'You need your PIN and the receiver’s two codes.'
+                : 'You need the receiver’s two codes.'}
             </Text>
 
             {/* Step 2A: Customer OTP Challenge */}
@@ -726,18 +707,18 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
               testID="c2c-claim-mfa-card"
             />
 
-            {/* Step 2B: Credentials & Authorization */}
-            <Card style={styles.card}>
+            <View>
               <Input
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="number-pad"
                 secureTextEntry
-                accessibilityLabel="Secret transfer code"
+                icon="lock"
+                accessibilityLabel="Secret code"
                 autoComplete="off"
                 textContentType="password"
                 returnKeyType="next"
-                label="Secret transfer code"
+                label="Secret code"
                 placeholder="••••••••"
                 value={transferCode}
                 maxLength={20}
@@ -748,8 +729,8 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                 }}
               />
               <Text style={styles.helper}>
-                Ask the beneficiary for the secret transfer code given to them privately by the
-                sender (distinct from the 6-digit transfer number).
+                Ask the receiver for the secret code the sender gave them. It is not the 6-digit
+                transfer number.
               </Text>
 
               {redemptionMethod === 'AGENT_CASH' && (
@@ -759,11 +740,12 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                     autoCorrect={false}
                     keyboardType="number-pad"
                     secureTextEntry
+                    icon="lock"
                     accessibilityLabel={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
                     autoComplete="off"
                     textContentType="password"
                     returnKeyType="next"
-                    label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
+                    label={`Your PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
                     placeholder="••••"
                     value={agentPin}
                     maxLength={12}
@@ -774,8 +756,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                     }}
                   />
                   <Text style={styles.helper} testID="c2c-claim-agent-pin-note">
-                    Required to authorize cash redemption. It is sent securely for verification and
-                    is never included in the receipt.
+                    Your 4-digit PIN.
                   </Text>
                 </>
               )}
@@ -784,13 +765,14 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="number-pad"
-                accessibilityLabel="Beneficiary verification code (OTP)"
+                icon="shield"
+                accessibilityLabel="Code sent to the receiver"
                 autoComplete="sms-otp"
                 textContentType="oneTimeCode"
                 returnKeyType="done"
                 onSubmitEditing={handleSubmit}
-                label="Beneficiary verification code (OTP)"
-                placeholder="e.g. 123456"
+                label="Code sent to the receiver"
+                placeholder="6 digits"
                 value={otp}
                 maxLength={10}
                 testID="c2c-claim-otp-input"
@@ -800,18 +782,20 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                 }}
               />
               <Text style={styles.helper}>
-                Ask the beneficiary for the verification code sent to their registered phone number.
+                Ask the receiver for the code we sent to their phone.
               </Text>
 
               {!!failureText && (
-                <Text
-                  style={styles.errorText}
-                  accessibilityRole="alert"
-                  accessibilityLiveRegion="assertive"
-                  testID="c2c-claim-confirm-error"
-                >
-                  {failureText}
-                </Text>
+                <Notice tone="peach" title="Not done yet">
+                  <Text
+                    style={styles.errorText}
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="assertive"
+                    testID="c2c-claim-confirm-error"
+                  >
+                    {failureText}
+                  </Text>
+                </Notice>
               )}
 
               {postSubmitRecoveryUnknown && (
@@ -820,9 +804,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                     style={styles.recoveryNoticeText}
                     testID="c2c-claim-post-submit-recovery-text"
                   >
-                    The previous submission response was lost or indeterminate and claim status
-                    could not be confirmed yet. Check claim status before requesting a new OTP or
-                    submitting again.
+                    We do not know yet whether the last try went through. Check it before you try again.
                   </Text>
                   {!!postSubmitRecoveryNoticeError && (
                     <Text style={styles.errorText} testID="c2c-claim-post-submit-recovery-error">
@@ -830,7 +812,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                     </Text>
                   )}
                   <Button
-                    label={postSubmitChecking ? 'Checking…' : 'Check claim status'}
+                    label={postSubmitChecking ? 'Checking…' : 'Check it now'}
                     loading={postSubmitChecking}
                     variant="outline"
                     onPress={() => void checkPostSubmitClaimRecovery()}
@@ -839,22 +821,16 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                 </View>
               )}
 
-              {/*
-                A088: no expiry banner here on purpose. ApiClient purges a bearer-expired session
-                before this screen's onError runs, so the operator lands on Sign In. The banner
-                that used to sit here was unreachable; the true statement lives on the login
-                screen instead. What matters is preserved below and in the onError branches: the
-                locked payout method, the original idempotency key, and the disabled action.
-              */}
               <Button
                 loading={claimMutation.isPending}
                 disabled={postSubmitRecoveryUnknown || postSubmitChecking}
-                label={claimMutation.isPending ? 'Processing claim…' : 'Confirm claim'}
+                label={claimMutation.isPending ? 'Working…' : 'Confirm claim'}
                 onPress={handleSubmit}
                 testID="c2c-claim-submit"
+                size="large"
                 style={styles.button}
               />
-            </Card>
+            </View>
           </>
         )}
       </ScrollView>
@@ -930,22 +906,6 @@ function shouldRecoverAfterLegacyClaimError(error: unknown): boolean {
   return false;
 }
 
-interface SummaryRowProps {
-  label: string;
-  value: string;
-  testID?: string;
-  tone: 'mint' | 'cream';
-}
-
-const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID, tone }) => (
-  <View style={[styles.row, tone === 'mint' ? styles.rowMint : styles.rowCream]}>
-    <Text style={styles.rowLabel}>{label}</Text>
-    <Text style={styles.rowValue} testID={testID}>
-      {value}
-    </Text>
-  </View>
-);
-
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
@@ -953,12 +913,6 @@ const styles = StyleSheet.create({
     padding: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
     gap: theme.spacing.md,
-  },
-  backButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  backButtonText: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.green.dark,
   },
   title: {
     fontSize: theme.typography.sizes.xxl,
@@ -1031,35 +985,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    borderRadius: theme.radius.md,
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
-  },
-  rowMint: { backgroundColor: brand.wash.mint },
-  rowCream: { backgroundColor: brand.wash.cream },
-  rowLabel: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    flexShrink: 1,
-  },
-  rowValue: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.semibold,
-    color: brand.ink.body,
-    flexShrink: 1,
-    textAlign: 'right',
-  },
-  note: {
-    fontSize: theme.typography.sizes.xs,
-    color: brand.ink.muted,
-    lineHeight: 17,
-    marginTop: theme.spacing.sm,
-  },
   helper: {
     fontSize: theme.typography.sizes.xs,
     color: brand.ink.muted,
@@ -1082,12 +1007,6 @@ const styles = StyleSheet.create({
     color: brand.ink.body,
     lineHeight: 20,
   },
-  errorText: {
-    color: theme.colors.feedback.error,
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
-    marginBottom: theme.spacing.sm,
-  },
   recoveryNoticeBox: {
     backgroundColor: brand.wash.cream,
     borderRadius: theme.radius.md,
@@ -1101,4 +1020,11 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   button: { marginTop: theme.spacing.xs },
+  errorText: {
+    marginTop: 3,
+    fontSize: theme.typography.sizes.sm,
+    lineHeight: 19,
+    color: brand.ink.body,
+  },
+  block: { gap: theme.spacing.md },
 });

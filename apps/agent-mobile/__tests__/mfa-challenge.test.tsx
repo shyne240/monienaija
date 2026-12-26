@@ -165,7 +165,7 @@ describe('MfaChallengeCard (customer-factor MFA, issue-only backend surface)', (
     );
     fireEvent.press(getByTestId('mfa-request-button'));
     await waitFor(() =>
-      expect(getByText('Your session has expired. Please log in again.')).toBeTruthy(),
+      expect(getByText('You were signed out. Sign in again.')).toBeTruthy(),
     );
   });
 
@@ -177,7 +177,7 @@ describe('MfaChallengeCard (customer-factor MFA, issue-only backend surface)', (
     fireEvent.press(result.getByTestId('mfa-request-button'));
     await waitFor(() =>
       expect(
-        result.getByText('The service is temporarily unavailable. Please retry.'),
+        result.getByText('The service is busy. Try again in a moment.'),
       ).toBeTruthy(),
     );
     result.unmount();
@@ -188,7 +188,7 @@ describe('MfaChallengeCard (customer-factor MFA, issue-only backend surface)', (
     );
     fireEvent.press(result2.getByTestId('mfa-request-button'));
     await waitFor(() =>
-      expect(result2.getByText('This information is not available for your account.')).toBeTruthy(),
+      expect(result2.getByText('This is not switched on for your account.')).toBeTruthy(),
     );
   });
 

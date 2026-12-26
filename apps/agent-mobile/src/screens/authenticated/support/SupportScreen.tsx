@@ -19,6 +19,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { IconTile, plainNumber, statusWord } from '../../../components/Kit';
 import { AgentTabBar } from '../../../components/AgentTabBar';
 import { Button } from '../../../components/Button';
 import { LoadingState } from '../../../components/LoadingState';
@@ -76,7 +77,7 @@ export const SupportScreen: React.FC = () => {
 
     return (
       <View style={[styles.badge, badgeStyle]}>
-        <Text style={[styles.badgeText, textStyle]}>{status.replace(/_/g, ' ')}</Text>
+        <Text style={[styles.badgeText, textStyle]}>{statusWord(status)}</Text>
       </View>
     );
   };
@@ -85,21 +86,17 @@ export const SupportScreen: React.FC = () => {
     <TouchableOpacity
       activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityLabel={`${item.subject}. Reference ${item.reference}. Status ${item.status.replace(/_/g, ' ')}. Category ${formatCategory(item.category)}.`}
-      accessibilityHint="Opens case details"
+      accessibilityLabel={`${item.subject}. Number ${plainNumber(item.reference)}. ${statusWord(item.status)}. Category ${formatCategory(item.category)}.`}
+      accessibilityHint="Opens this request"
       onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: item.id })}
       testID={`support-ticket-item-${item.id}`}
     >
       <Card style={styles.ticketCard}>
-        <MaterialCommunityIcons
-          name="clipboard-text-outline"
-          size={26}
-          color={brand.green.main}
-        />
+        <IconTile icon="message-square" />
         <View style={styles.ticketContent}>
           <View style={styles.ticketHeader}>
             <Text style={styles.ticketReference} testID={`support-ticket-ref-${item.id}`}>
-              {item.reference}
+              {plainNumber(item.reference)}
             </Text>
             {renderStatusBadge(item.status)}
           </View>
@@ -121,40 +118,34 @@ export const SupportScreen: React.FC = () => {
 
   const renderHeader = () => (
     <View style={styles.headerContainer}>
-      <TouchableOpacity
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel="Report a problem. Having an issue with a transaction or your account? Tell us what happened."
-        accessibilityHint="Opens the new support request form"
-        onPress={() => navigation.navigate('CreateSupportTicket')}
-        testID="support-new-ticket-button"
-      >
-        <Card style={styles.introCard} testID="support-intro-card">
-          <MaterialCommunityIcons name="headset" size={34} color={brand.green.main} />
-          <View style={styles.introText}>
-            <Text style={styles.title}>Report a problem</Text>
-            <Text style={styles.description}>
-              Having an issue with a transaction or your account? Tell us what happened.
-            </Text>
-          </View>
-          <MaterialCommunityIcons name="chevron-right" size={24} color={brand.green.main} />
-        </Card>
-      </TouchableOpacity>
+      <View testID="support-intro-card" style={styles.intro}>
+        <Text style={styles.title} accessibilityRole="header">
+          How can we help?
+        </Text>
+        <Text style={styles.description}>Follow your requests and talk to our support team.</Text>
+        <Button
+          label="New support request"
+          icon="message-square"
+          size="large"
+          onPress={() => navigation.navigate('CreateSupportTicket')}
+          testID="support-new-ticket-button"
+        />
+      </View>
 
       {ticketsQuery.isError && tickets.length > 0 && (
         <Card style={styles.refreshErrorCard} testID="support-refresh-error">
-          <Text style={styles.refreshErrorText}>
-            Could not refresh. Showing your last loaded cases.
-          </Text>
+          <Text style={styles.refreshErrorText}>We could not refresh. These are from before.</Text>
           <Button label="Retry" variant="outline" size="small" onPress={handleRefresh} />
         </Card>
       )}
 
       <View style={styles.sectionTitleRow}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">My cases</Text>
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          Your requests
+        </Text>
         {pagination && pagination.total > 0 && (
           <Text style={styles.ticketCountText} testID="support-ticket-count">
-            {pagination.total} {pagination.total === 1 ? 'case' : 'cases'}
+            {pagination.total} {pagination.total === 1 ? 'request' : 'requests'}
           </Text>
         )}
       </View>
@@ -193,11 +184,8 @@ export const SupportScreen: React.FC = () => {
     return (
       <Card style={styles.emptyCard} testID="support-empty-card">
         <MaterialCommunityIcons name="message-text-outline" size={36} color={brand.ink.muted} />
-        <Text style={styles.emptyTitle}>No cases yet</Text>
-        <Text style={styles.emptyText}>
-          You have not reported a problem yet. Tap &quot;Report a problem&quot; above if you need
-          help.
-        </Text>
+        <Text style={styles.emptyTitle}>No requests yet</Text>
+        <Text style={styles.emptyText}>If you need help, start a request above.</Text>
       </Card>
     );
   };
@@ -205,7 +193,7 @@ export const SupportScreen: React.FC = () => {
   if ((!agentId || ticketsQuery.isLoading) && !ticketsQuery.isRefetching) {
     return (
       <View style={styles.screen}>
-        <LoadingState message="Loading support requests…" testID="support-loading" />
+        <LoadingState message="Loading…" testID="support-loading" />
         <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
       </View>
     );
@@ -215,7 +203,7 @@ export const SupportScreen: React.FC = () => {
     return (
       <View style={styles.screen}>
         <ErrorState
-          title="Could Not Load Support"
+          title="We could not load your requests"
           message={describeSupportError(ticketsQuery.error)}
           onRetry={handleRefresh}
           retryLabel="Retry"
@@ -227,17 +215,17 @@ export const SupportScreen: React.FC = () => {
 
   return (
     <View style={styles.screen}>
-    <FlatList
-      data={tickets}
-      keyExtractor={(item) => item.id}
-      renderItem={renderTicketItem}
-      ListHeaderComponent={renderHeader()}
-      ListFooterComponent={renderFooter()}
-      ListEmptyComponent={renderEmpty()}
-      contentContainerStyle={styles.container}
-      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
-      testID="support-ticket-list"
-    />
+      <FlatList
+        data={tickets}
+        keyExtractor={(item) => item.id}
+        renderItem={renderTicketItem}
+        ListHeaderComponent={renderHeader()}
+        ListFooterComponent={renderFooter()}
+        ListEmptyComponent={renderEmpty()}
+        contentContainerStyle={styles.container}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
+        testID="support-ticket-list"
+      />
       <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
     </View>
   );
@@ -246,21 +234,21 @@ export const SupportScreen: React.FC = () => {
 function formatCategory(category: string): string {
   switch (category) {
     case 'CASH_IN':
-      return 'Cash→Wallet';
+      return 'Cash-in';
     case 'CASH_OUT':
-      return 'Wallet→Cash';
+      return 'Cash-out';
     case 'CASH_TO_CASH':
-      return 'Cash→Cash';
+      return 'Send cash';
     case 'AGENT_FUNDING':
-      return 'Agent Funding';
+      return 'Float added';
     case 'OUTLET':
-      return 'Outlet';
+      return 'Shop';
     case 'TERMINAL':
-      return 'Terminal / POS';
+      return 'POS machine';
     case 'PIN':
       return 'Transaction PIN';
     case 'AUTHENTICATION':
-      return 'Login & Access';
+      return 'Signing in';
     case 'FUNDING':
       return 'Funding';
     case 'TRANSFER':
@@ -270,7 +258,7 @@ function formatCategory(category: string): string {
     case 'PROFILE':
       return 'Profile';
     case 'OTHER':
-      return 'Other Issue';
+      return 'Something else';
     default:
       return 'General';
   }
@@ -303,19 +291,6 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
     marginBottom: theme.spacing.xs,
   },
-  introCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-    backgroundColor: brand.green.wash,
-    borderColor: brand.green.hairline,
-    minHeight: 88,
-  },
-  introText: {
-    flex: 1,
-    minWidth: 0,
-    gap: theme.spacing.xs,
-  },
   refreshErrorCard: {
     gap: theme.spacing.sm,
     backgroundColor: brand.alert.amberWash,
@@ -326,8 +301,9 @@ const styles = StyleSheet.create({
     color: brand.alert.amberInk,
     lineHeight: 20,
   },
+  intro: { gap: theme.spacing.md, marginBottom: theme.spacing.sm },
   title: {
-    fontSize: theme.typography.sizes.md,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },

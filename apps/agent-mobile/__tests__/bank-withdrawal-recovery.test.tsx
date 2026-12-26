@@ -9,7 +9,7 @@ jest.mock('../src/services/api-client', () => ({
   ApiClient: { get: jest.fn(), post: jest.fn() },
   ApiError: class extends Error { status: number; constructor(m: string, s: number){ super(m); this.status=s; } }
 }));
-jest.mock('../src/services/bank-directory', () => ({ BankDirectoryApi: { enquire: jest.fn().mockResolvedValue({ outcome: 'RESOLVED', accountName: 'Test', bankCode: '058', accountNumber: '0123456789' }) } }));
+jest.mock('../src/services/bank-directory', () => ({ BankDirectoryApi: { list: jest.fn().mockResolvedValue([]), enquire: jest.fn().mockResolvedValue({ outcome: 'RESOLVED', accountName: 'Test', bankCode: '058', accountNumber: '0123456789' }) } }));
 jest.mock('../src/services/bank-withdrawal', () => ({
   AgentBankWithdrawalApi: {
     listBankBeneficiaries: jest.fn().mockResolvedValue([{ id: 'b1', nickname: 'GTB', displayName: 'GTB', bankCode: '058', receivingNumber: '0123456789', isVerified: true, isActive: true }]),
@@ -56,7 +56,7 @@ describe('Agent BankWithdrawal recovery', () => {
     fireEvent.changeText(getByTestId('bank-amount'), '100');
     fireEvent.changeText(getByTestId('bank-pin'), '1234');
     fireEvent.press(getByTestId('bank-submit'));
-    await waitFor(()=> expect(getByText(/Could not save recovery information/i)).toBeTruthy());
+    await waitFor(()=> expect(getByText(/could not start the transfer safely/i)).toBeTruthy());
     const { AgentBankWithdrawalApi } = require('../src/services/bank-withdrawal');
     expect(AgentBankWithdrawalApi.initiate).not.toHaveBeenCalled();
     spy.mockRestore();
@@ -96,7 +96,7 @@ describe('Agent BankWithdrawal recovery', () => {
     const { getByTestId, getByText, queryByTestId } = await renderScreen();
     await waitFor(()=> expect(getByTestId('stale-recovery-banner')).toBeTruthy());
     fireEvent.press(getByTestId('stale-clear'));
-    await waitFor(()=> expect(getByText(/still pending confirmation on the server/i)).toBeTruthy());
+    await waitFor(()=> expect(getByText(/bank has not confirmed this one yet/i)).toBeTruthy());
     expect(queryByTestId('stale-recovery-banner')).toBeTruthy();
     expect(await loadPendingAgentBankWithdrawalIntent('agent')).not.toBeNull();
   });
@@ -112,7 +112,7 @@ describe('Agent BankWithdrawal recovery', () => {
     const { AgentBankWithdrawalApi } = require('../src/services/bank-withdrawal');
     AgentBankWithdrawalApi.initiate.mockResolvedValue({ commitmentId: 'c2', operationReference: 'OP2', state: 'RESERVED' });
     fireEvent.press(getByTestId('bank-submit'));
-    await waitFor(()=> expect(getByText(/previous withdrawal is still pending/i)).toBeTruthy());
+    await waitFor(()=> expect(getByText(/last transfer is not confirmed yet/i)).toBeTruthy());
     expect(AgentBankWithdrawalApi.initiate).not.toHaveBeenCalled();
   });
   test('capability-denied: form hidden, no withdrawal sent (N3)', async () => {
@@ -139,7 +139,7 @@ describe('Agent BankWithdrawal recovery', () => {
     fireEvent.changeText(getByTestId('bank-pin'), '1234');
     fireEvent.press(getByTestId('bank-submit'));
     await waitFor(()=> expect(getByTestId('agent-bank-withdrawal-success')).toBeTruthy());
-    expect(getByText(/not yet settled/i)).toBeTruthy();
+    expect(getByText(/Waiting for the bank to confirm/i)).toBeTruthy();
     await waitFor(()=> expect(getByTestId('bank-cleanup-warning')).toBeTruthy());
     spy.mockRestore();
   });

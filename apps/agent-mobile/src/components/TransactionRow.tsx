@@ -5,6 +5,7 @@ import { theme } from '../theme';
 import type { AgentHistoryItem } from '../services/agent-api';
 import { formatNairaFromMinor } from '../utils/format';
 import { maskPhoneLikeDigits } from '../utils/presentation';
+import { statusWord } from './Kit';
 import { focusRingStyle } from './focus-ring';
 import type { FocusablePressableState } from './focus-ring';
 
@@ -22,12 +23,15 @@ import type { FocusablePressableState } from './focus-ring';
  */
 const { brand } = theme;
 
+/** The plain name of a transaction type, as shown on each row. */
+export const historyTypeLabel = (type: string): string => TYPE_LABEL[type] ?? type;
+
 const TYPE_LABEL: Record<string, string> = {
-  WALLET_TRANSFER: 'Wallet Transfer',
-  CASH_IN: 'Cash→Wallet',
-  CASH_OUT: 'Wallet→Cash',
-  CASH_TO_CASH: 'Cash→Cash sent',
-  AGENT_FUNDING: 'Agent Funding',
+  WALLET_TRANSFER: 'Send money',
+  CASH_IN: 'Cash-in',
+  CASH_OUT: 'Cash-out',
+  CASH_TO_CASH: 'Send cash',
+  AGENT_FUNDING: 'Float added',
   // Defunding returns float to the MonieNaija funding pool (governed,
   // workforce-executed); it is not a transfer to the agent's bank account.
   AGENT_DEFUNDING: 'Float returned',
@@ -38,13 +42,14 @@ function counterpartyLabel(item: AgentHistoryItem): string | null {
   const cp = item.counterparty;
   if (!cp) return null;
   if (cp.type === 'CUSTOMER') {
+    if (cp.name) return cp.name;
     return cp.beneficiaryPhone
-      ? `Customer · beneficiary ${maskPhoneLikeDigits(cp.beneficiaryPhone)}`
+      ? `Customer ${maskPhoneLikeDigits(cp.beneficiaryPhone)}`
       : 'Customer wallet';
   }
   if (cp.type === 'AGENT') return 'Agent wallet';
-  if (cp.type === 'AGGREGATOR') return 'Aggregator';
-  if (cp.type === 'WORKFORCE') return 'MonieNaija Workforce';
+  if (cp.type === 'AGGREGATOR') return 'Your group head';
+  if (cp.type === 'WORKFORCE') return 'MonieNaija';
   return null;
 }
 
@@ -84,6 +89,15 @@ function statusTone(status: string): { pill: object; text: object } {
   }
 }
 
+function receiptWord(status: string): string {
+  const words: Record<string, string> = {
+    UNCLAIMED: 'Waiting to be collected',
+    CLAIMED: 'Collected',
+    REVERSED: 'Returned',
+  };
+  return words[status] ?? statusWord(status);
+}
+
 interface TransactionRowProps {
   item: AgentHistoryItem;
   onPress?: () => void;
@@ -94,8 +108,8 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({ item, onPress, t
   const typeLabel =
     item.type === 'CASH_TO_CASH_CLAIM'
       ? item.direction === 'CREDIT'
-        ? 'Cash→Cash cash payout'
-        : 'Cash→Cash wallet claim'
+        ? 'Cash paid out'
+        : 'Paid into wallet'
       : (TYPE_LABEL[item.type] ?? item.type);
   const sign = historyDirectionSign(item.direction);
   const amountText = `${sign}${formatNairaFromMinor(item.amountMinor)}`;
@@ -143,7 +157,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({ item, onPress, t
         )}
         {item.reference && (
           <Text style={styles.meta} testID="tx-reference">
-            Ref: {item.reference}
+            No. {item.reference}
           </Text>
         )}
       </View>
@@ -158,7 +172,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({ item, onPress, t
           {amountText}
         </Text>
         <View style={[styles.statusPill, tone.pill]} testID="tx-status">
-          <Text style={[styles.statusText, tone.text]}>{item.status}</Text>
+          <Text style={[styles.statusText, tone.text]}>{receiptWord(item.status)}</Text>
         </View>
         {hasFee && (
           <Text style={styles.fee} testID="tx-fee">
@@ -179,7 +193,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({ item, onPress, t
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${typeLabel} ${item.status}`}
+        accessibilityLabel={`${typeLabel}, ${receiptWord(item.status)}`}
         style={(state: FocusablePressableState) => [
           styles.pressable,
           state.pressed && styles.pressed,

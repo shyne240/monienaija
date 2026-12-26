@@ -56,9 +56,9 @@ export const AgentContactCard: React.FC = () => {
       const requested = phone.trim();
       await ApiClient.post('api/v1/customers/registration/otp', { phone: requested });
       setRequestedPhone(requested);
-      setMessage('If this number can be verified, a code may arrive.');
+      setMessage('If the number is correct, a code will arrive by SMS.');
     } catch {
-      setMessage('Could not request a code. Try again later.');
+      setMessage('We could not send a code. Try again later.');
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -82,11 +82,11 @@ export const AgentContactCard: React.FC = () => {
       setContact(updated);
       setRequestedPhone('');
       setPhone('');
-      setMessage('Registered phone verified.');
+      setMessage('Your phone is confirmed.');
     } catch {
       setCode('');
       setRequestedPhone('');
-      setMessage('Verification could not be completed. Request a new code or contact support.');
+      setMessage('That did not work. Send a new code or contact support.');
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -104,7 +104,7 @@ export const AgentContactCard: React.FC = () => {
         }),
       );
     } catch {
-      setMessage('Could not update SMS preference.');
+      setMessage('We could not save that. Try again.');
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -114,14 +114,14 @@ export const AgentContactCard: React.FC = () => {
     <Card style={styles.card} testID="agent-contact-card">
       <Text style={styles.title}>Registered phone</Text>
       {contactLoading ? (
-        <Text style={styles.body}>Loading contact information…</Text>
+        <Text style={styles.body}>Loading…</Text>
       ) : contactError ? (
         <>
           <Text style={styles.body} accessibilityRole="alert">
-            Contact information is unavailable.
+            We could not load your phone.
           </Text>
           <Button
-            label="Retry contact information"
+            label="Try again"
             variant="outline"
             onPress={() => setReadAttempt((n) => n + 1)}
           />
@@ -130,12 +130,11 @@ export const AgentContactCard: React.FC = () => {
         <Text style={styles.body}>
           {contact?.registeredPhone
             ? `Verified: ${contact.registeredPhone}`
-            : 'No verified registered phone.'}
+            : 'No phone confirmed yet.'}
         </Text>
       )}
       <Text style={styles.helper}>
-        A receiving number is not a verified phone. Verify a phone you control to receive eligible
-        notifications.
+        Confirm your own phone number. You can then sign in with it and get messages.
       </Text>
       <Input
         label="Phone number"
@@ -144,7 +143,7 @@ export const AgentContactCard: React.FC = () => {
         value={phone}
         keyboardType="phone-pad"
         editable={!busy}
-        placeholder="Nigerian phone number"
+        placeholder="For example 08012345678"
         onChangeText={(value) => {
           setPhone(value);
           setRequestedPhone('');
@@ -152,7 +151,7 @@ export const AgentContactCard: React.FC = () => {
         }}
       />
       <Button
-        label="Request verification code"
+        label="Send me a code"
         onPress={toPressHandler(requestCode)}
         loading={busy}
       />
@@ -160,8 +159,8 @@ export const AgentContactCard: React.FC = () => {
         <>
           <Text style={styles.body}>Enter the code for {requestedPhone}.</Text>
           <Input
-            label="Verification code"
-            accessibilityLabel="Verification code"
+            label="Code"
+            accessibilityLabel="Code"
             testID="agent-contact-code"
             value={code}
             keyboardType="number-pad"
@@ -171,15 +170,15 @@ export const AgentContactCard: React.FC = () => {
             placeholder="Six-digit code"
             onChangeText={setCode}
           />
-          <Button label="Verify phone" onPress={toPressHandler(verifyCode)} loading={busy} />
+          <Button label="Confirm phone" onPress={toPressHandler(verifyCode)} loading={busy} />
         </>
       )}
       {contact?.registeredPhone && (
         <>
-          <Text>SMS notifications: {contact.smsEnabled ? 'Enabled' : 'Disabled'}</Text>
+          <Text>SMS messages are {contact.smsEnabled ? 'on' : 'off'}</Text>
           <Button
             variant="outline"
-            label={contact.smsEnabled ? 'Disable SMS notifications' : 'Enable SMS notifications'}
+            label={contact.smsEnabled ? 'Turn off SMS' : 'Turn on SMS'}
             onPress={() => void preference(!contact.smsEnabled)}
             loading={busy}
           />

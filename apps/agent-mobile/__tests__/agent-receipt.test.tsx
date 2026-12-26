@@ -110,9 +110,9 @@ describe('Shared Agent receipt renderer', () => {
       failureMessage: null,
     };
     const receipt = receiptFromHistoryItem(item);
-    expect(receipt.heading).toBe('Wallet Transfer Receipt');
+    expect(receipt.heading).toBe('Send money receipt');
     expect(receipt.shareText).toContain('MN-REF-22');
-    expect(receipt.shareText).toContain('MonieNaija Agent');
+    expect(receipt.shareText).toContain('MonieNaija agent');
     expect(receipt.shareText).toContain('Fee:');
     expect(receipt.shareText).toContain('VAT:');
     expect(receipt.shareText).not.toContain('internal-transfer-id');
@@ -120,12 +120,12 @@ describe('Shared Agent receipt renderer', () => {
 
   test('C1: completed C2W result renders heading/status/amount/reference/time safely', () => {
     const receipt = receiptFromCashInResult(completedResult, 'Ada Nnaji');
-    const { getByTestId, getByText, queryByText } = render(<AgentReceipt receipt={receipt} />);
+    const { getByTestId, getByText, getByLabelText, queryByText } = render(<AgentReceipt receipt={receipt} />);
 
-    expect(getByText('MonieNaija Agent')).toBeTruthy();
-    expect(getByTestId('receipt-heading').props.children).toBe('Cash→Wallet Receipt');
-    expect(getByTestId('receipt-status').props.children).toBe('COMPLETED');
-    expect(getByText('₦2,500.00 NGN')).toBeTruthy();
+    expect(getByLabelText('MonieNaija')).toBeTruthy();
+    expect(getByTestId('receipt-heading').props.children).toBe('Cash-in receipt');
+    expect(getByTestId('receipt-status').props.children).toBe('Completed');
+    expect(getByText('₦2,500.00')).toBeTruthy();
     expect(getByText('Ada Nnaji')).toBeTruthy();
     expect(getByText('800 *** 0001')).toBeTruthy(); // receiving number masked (board 07)
     expect(receipt.shareText).not.toContain('8000000001');
@@ -137,23 +137,21 @@ describe('Shared Agent receipt renderer', () => {
 
   test('C1c: completed Cash→Cash result renders safely WITHOUT transferCode', () => {
     const receipt = receiptFromCashToCashResult(completedCashToCashResult);
-    const { getByTestId, getByText, queryByText } = render(<AgentReceipt receipt={receipt} />);
+    const { getByTestId, getByText, getByLabelText, queryByText } = render(<AgentReceipt receipt={receipt} />);
 
-    expect(getByText('MonieNaija Agent')).toBeTruthy();
-    expect(getByTestId('receipt-heading').props.children).toBe('Cash→Cash Receipt');
-    expect(getByTestId('receipt-status').props.children).toBe('COMPLETED');
-    expect(getByText('₦5,000.00 NGN')).toBeTruthy();
+    expect(getByLabelText('MonieNaija')).toBeTruthy();
+    expect(getByTestId('receipt-heading').props.children).toBe('Send cash receipt');
+    expect(getByTestId('receipt-status').props.children).toBe('Completed');
+    expect(getByText('₦5,000.00')).toBeTruthy();
     expect(getByText('809 *** 5000')).toBeTruthy(); // beneficiary phone masked
     expect(receipt.shareText).not.toContain('8098765000');
     expect(getByText('CASH_TO_CASH-c2c-xyz')).toBeTruthy();
     expect(
       getByText(
-        /eligible claim can credit the beneficiary Customer wallet or the claiming Agent’s NGN float for cash payout/,
+        /money is kept safe until the receiver collects it/,
       ),
     ).toBeTruthy();
-    expect(
-      getByText(/physical cash handover is separate from this ledger settlement/i),
-    ).toBeTruthy();
+    expect(receipt.footerNote).not.toMatch(/paid out|collected already/i);
 
     // transferCode must NOT be anywhere in rendered text, view model, or share text:
     expect(queryByText(/SECRET_CODE_9999/)).toBeNull();
@@ -167,15 +165,15 @@ describe('Shared Agent receipt renderer', () => {
       'Emeka Obi',
       '8087654321',
     );
-    const { getByTestId, getByText, queryByText } = render(<AgentReceipt receipt={receipt} />);
+    const { getByTestId, getByText, getByLabelText, queryByText } = render(<AgentReceipt receipt={receipt} />);
 
-    expect(getByTestId('receipt-heading').props.children).toBe('Cash→Cash Claim Receipt');
-    expect(getByTestId('receipt-status').props.children).toBe('COMPLETED');
-    expect(getByText('Amount credited to Customer wallet')).toBeTruthy();
-    expect(getByText('₦4,500.00 NGN')).toBeTruthy();
+    expect(getByTestId('receipt-heading').props.children).toBe('Claim cash receipt');
+    expect(getByTestId('receipt-status').props.children).toBe('Completed');
+    expect(getByText('Paid into the customer’s wallet')).toBeTruthy();
+    expect(getByText('₦4,500.00')).toBeTruthy();
     expect(getByText('Emeka Obi')).toBeTruthy();
     expect(getByText('CASH_TO_CASH_CLAIM-claim-key-1')).toBeTruthy();
-    expect(getByText(/No physical cash payout is included/)).toBeTruthy();
+    expect(getByText(/No cash was given/)).toBeTruthy();
     expect(
       queryByText(/internal-claim-journal-uuid|internal-claim-customer-uuid|internal-claim-hash/),
     ).toBeNull();
@@ -190,8 +188,8 @@ describe('Shared Agent receipt renderer', () => {
       replayed: true,
     });
     const { getByTestId, getByText } = render(<AgentReceipt receipt={receipt} />);
-    expect(getByTestId('receipt-status').props.children).toBe('REPLAYED');
-    expect(getByText(/new credit was NOT created/)).toBeTruthy();
+    expect(getByTestId('receipt-status').props.children).toBe('Already done');
+    expect(getByText(/Nothing was sent twice/)).toBeTruthy();
   });
 
   test('C2b: replayed Cash→Cash result renders honest REPLAYED state and note', () => {
@@ -202,8 +200,8 @@ describe('Shared Agent receipt renderer', () => {
       transferCode: undefined,
     });
     const { getByTestId, getByText } = render(<AgentReceipt receipt={receipt} />);
-    expect(getByTestId('receipt-status').props.children).toBe('REPLAYED');
-    expect(getByText(/new transfer was NOT created/)).toBeTruthy();
+    expect(getByTestId('receipt-status').props.children).toBe('Already done');
+    expect(getByText(/Nothing was sent twice/)).toBeTruthy();
   });
 
   test('C3: history item receipt includes fee/commission/narration only when authoritative', () => {
@@ -226,12 +224,13 @@ describe('Shared Agent receipt renderer', () => {
     };
     const receipt = receiptFromHistoryItem(item);
     const { getByText } = render(<AgentReceipt receipt={receipt} />);
-    expect(getByText('Cash→Cash send Receipt')).toBeTruthy();
-    expect(getByText('CLAIMED')).toBeTruthy();
-    expect(getByText('−₦5,000.00 NGN')).toBeTruthy();
-    expect(getByText('₦50.00 NGN')).toBeTruthy(); // fee
-    expect(getByText('₦25.00 NGN')).toBeTruthy(); // commission
-    expect(getByText('Cash→Cash for 080 *** 0099')).toBeTruthy(); // narration phone masked
+    expect(getByText('Send cash receipt')).toBeTruthy();
+    expect(getByText('Collected')).toBeTruthy();
+    expect(getByText('−₦5,000.00')).toBeTruthy();
+    expect(getByText('₦50.00')).toBeTruthy(); // fee
+    expect(getByText('₦25.00')).toBeTruthy(); // commission
+    expect(getByText('Customer 080 *** 0099')).toBeTruthy(); // phone masked
+    expect(receipt.lines.find((l) => l.label === 'Note')).toBeUndefined(); // system wording is not repeated
     expect(receipt.shareText).not.toContain('08030000099');
   });
 
@@ -256,8 +255,9 @@ describe('Shared Agent receipt renderer', () => {
       failureMessage: null,
     };
     const receipt = receiptFromHistoryItem(item);
-    const narrationLine = receipt.lines.find((l) => l.label === 'Narration');
-    expect(narrationLine).toBeTruthy();
+    // The system's own description is not printed at all; the cleaned form is checked directly.
+    expect(receipt.lines.find((l) => l.label === 'Note')).toBeUndefined();
+    const narrationLine = { value: sanitizeNarration(item.narration!) };
 
     // No raw internal identifier survives on the receipt or in the share payload.
     const everything = JSON.stringify(receipt);
@@ -266,10 +266,10 @@ describe('Shared Agent receipt renderer', () => {
     // The narration's own "150000 NGN" fragment is gone: 150000 is a MINOR-unit amount, so
     // labelling it "NGN" would claim ₦150,000 for a ₦1,500.00 transfer. Only the human labels
     // from the id rewrite remain.
-    expect(narrationLine!.value).toBe('Wallet→Cash from Customer wallet to this Agent');
+    expect(narrationLine.value).toBe('Wallet→Cash from Customer wallet to this Agent');
     // And the narration cannot contradict the authoritative amount line.
-    expect(narrationLine!.value).not.toMatch(/150000|NGN/);
-    expect(receipt.lines.find((l) => l.label === 'Amount')?.value).toBe('+₦1,500.00 NGN');
+    expect(narrationLine.value).not.toMatch(/150000|NGN/);
+    expect(receipt.lines.find((l) => l.label === 'Amount')?.value).toBe('+₦1,500.00');
     // The resolvable business reference is still shown verbatim.
     expect(receipt.lines.find((l) => l.label === 'Reference')?.value).toBe(
       'CASH_OUT-w2c-mxi6ze6w-46810171',
@@ -301,17 +301,18 @@ describe('Shared Agent receipt renderer', () => {
     };
 
     const receipt = receiptFromHistoryItem(item);
-    const narration = receipt.lines.find((l) => l.label === 'Narration');
+    const narration = { value: sanitizeNarration(item.narration!) };
+    expect(receipt.lines.find((l) => l.label === 'Note')).toBeUndefined();
 
     // The authoritative line keeps the correct minor→major conversion.
-    expect(receipt.lines.find((l) => l.label === 'Amount')?.value).toBe('+₦1,500.00 NGN');
+    expect(receipt.lines.find((l) => l.label === 'Amount')?.value).toBe('+₦1,500.00');
     // The narration carries no money at all — no bare minor-unit integer, no currency claim.
-    expect(narration?.value).toBe('Wallet→Cash');
-    expect(narration?.value).not.toMatch(/150000|NGN|\u20a6/);
+    expect(narration.value).toBe('Wallet→Cash');
+    expect(narration.value).not.toMatch(/150000|NGN|\u20a6/);
     // Shared receipt text is held to the same rule, and still carries the reference.
-    expect(receipt.shareText).toContain('Amount: +₦1,500.00 NGN');
+    expect(receipt.shareText).toContain('Amount: +₦1,500.00');
     expect(receipt.shareText).toContain('Reference: CASH_OUT-w2c-mxi6ze6w-46810171');
-    expect(receipt.shareText).not.toMatch(/150000 NGN|Narration: Wallet→Cash 150000/);
+    expect(receipt.shareText).not.toMatch(/150000 NGN|Note: Wallet→Cash/);
   });
 
   test('C3a4: sanitizeNarration handles formatted/decimal minor amounts without eating other numbers', () => {
@@ -330,7 +331,7 @@ describe('Shared Agent receipt renderer', () => {
 
   test('C3a2: sanitizeNarration removes a bare UUID and leaves clean text untouched', () => {
     expect(sanitizeNarration('Wallet→Cash for 019201c4-4648-40c4-a1d9-5c75254550dc')).toBe(
-      'Wallet→Cash for [internal id withheld]',
+      'Wallet→Cash for',
     );
     expect(sanitizeNarration('Cash→Cash for 08030000099')).toBe('Cash→Cash for 08030000099');
   });
@@ -357,14 +358,14 @@ describe('Shared Agent receipt renderer', () => {
     const { getByTestId, getByText } = render(<AgentReceipt receipt={receipt} />);
 
     expect(getByTestId('receipt-heading').props.children).toBe(
-      'Cash→Cash wallet redemption Receipt',
+      'Paid into wallet receipt',
     );
-    expect(getByTestId('receipt-status').props.children).toBe('COMPLETED');
-    expect(getByText('₦4,500.00 NGN')).toBeTruthy();
-    expect(getByText('Processed')).toBeTruthy();
-    expect(getByText('Cash→Cash wallet redemption')).toBeTruthy();
-    expect(getByText(/No physical cash payout is included in this settlement/)).toBeTruthy();
-    expect(getByText('Customer · beneficiary 080 *** 0123')).toBeTruthy();
+    expect(getByTestId('receipt-status').props.children).toBe('Completed');
+    expect(getByText('₦4,500.00')).toBeTruthy();
+    expect(getByText('Finished')).toBeTruthy();
+    expect(getByText('Paid into wallet')).toBeTruthy();
+    expect(getByText(/No cash was given/)).toBeTruthy();
+    expect(getByText('Customer 080 *** 0123')).toBeTruthy();
   });
 
   test('C3c: history-derived Agent-cash receipt identifies float credit and separate handover', () => {
@@ -388,10 +389,9 @@ describe('Shared Agent receipt renderer', () => {
     const receipt = receiptFromHistoryItem(item);
     const { getByTestId, getByText } = render(<AgentReceipt receipt={receipt} />);
 
-    expect(getByTestId('receipt-heading').props.children).toBe('Cash→Cash cash payout Receipt');
-    expect(getByText('+₦4,500.00 NGN')).toBeTruthy();
-    expect(getByText(/claiming Agent float was credited/)).toBeTruthy();
-    expect(getByText(/Physical cash handover is separate/)).toBeTruthy();
+    expect(getByTestId('receipt-heading').props.children).toBe('Cash paid out receipt');
+    expect(getByText('+₦4,500.00')).toBeTruthy();
+    expect(getByText(/added to your float for the cash you paid out/)).toBeTruthy();
     expect(receipt.shareText).not.toMatch(/supervisor|workforce approval/i);
   });
 
@@ -415,7 +415,7 @@ describe('Shared Agent receipt renderer', () => {
     };
     const receipt = receiptFromHistoryItem(item);
     const { getByText, queryByText } = render(<AgentReceipt receipt={receipt} />);
-    expect(getByText('Cash→Wallet Receipt')).toBeTruthy();
+    expect(getByText('Cash-in receipt')).toBeTruthy();
     expect(queryByText('Reference')).toBeNull();
     expect(queryByText('Fee')).toBeNull();
     expect(queryByText('Commission')).toBeNull();
@@ -438,10 +438,11 @@ describe('Shared Agent receipt renderer', () => {
     const receipt = receiptFromCashToCashResult(completedCashToCashResult);
     const { getByTestId } = render(<AgentReceipt receipt={receipt} />);
     fireEvent.press(getByTestId('receipt-share'));
+    fireEvent.press(getByTestId('receipt-as-text'));
     await waitFor(() => expect(shareSpy).toHaveBeenCalled());
     const payload = shareSpy.mock.calls[0]?.[0] as { message: string };
-    expect(payload.message).toContain('MonieNaija — Agent Receipt');
-    expect(payload.message).toContain('Status: COMPLETED');
+    expect(payload.message).toContain('MonieNaija receipt');
+    expect(payload.message).toContain('Status: Completed');
     expectSecretFree(payload.message);
     shareSpy.mockRestore();
   });
@@ -502,8 +503,8 @@ describe('Shared Agent receipt renderer', () => {
       ...completedResult,
       correlationId: 'corr-internal-42',
     } as AgentCashInResult);
-    expect(receipt.lines.some((l) => l.label === 'Operation id')).toBe(true);
+    expect(receipt.lines.some((l) => l.label === 'Tracking number')).toBe(true);
     expect(receipt.shareText).not.toContain('corr-internal-42');
-    expect(receipt.shareText).not.toContain('Operation id');
+    expect(receipt.shareText).not.toContain('Tracking number');
   });
 });

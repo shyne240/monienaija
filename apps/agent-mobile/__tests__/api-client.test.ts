@@ -81,7 +81,7 @@ describe('Agent Mobile API client', () => {
     expect(await SecureStorage.get(AGENT_SESSION_KEYS.sessionData)).toBeNull();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().session).toBeNull();
-    expect(useAuthStore.getState().error).toBe('Your session has expired. Please log in again.');
+    expect(useAuthStore.getState().error).toBe('You were signed out. Sign in again.');
   });
 
   test('cash-in-style 401 with preserveSessionOn401 keeps the stored session (PIN failure ≠ expiry)', async () => {
@@ -176,7 +176,7 @@ describe('request timeout (an unreachable API cannot hang the app)', () => {
         }),
     ) as unknown as typeof fetch;
     await expect(ApiClient.get('agents/me', { timeoutMs: 20 })).rejects.toThrow(
-      /took too long to respond/i,
+      /taking too long/i,
     );
   });
 

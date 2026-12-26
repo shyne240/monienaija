@@ -6,7 +6,10 @@ import { SecureStorage } from '../src/services/secure-storage';
 
 jest.setTimeout(30000);
 
-jest.mock('../src/services/api-client', () => ({ ApiClient: { get: jest.fn(), post: jest.fn() } }));
+jest.mock('../src/services/api-client', () => ({
+  ...jest.requireActual('../src/services/api-client'),
+  ApiClient: { get: jest.fn(), post: jest.fn() },
+}));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
 let mockOwnerId = 'owner-test';
 jest.mock('../src/store/auth-store', () => ({
@@ -70,19 +73,19 @@ beforeEach(async () => {
 async function prepare(screen: ReturnType<typeof render>) {
   await waitFor(() => expect(screen.getByTestId('recipient-number')).toBeTruthy());
   fireEvent.changeText(screen.getByTestId('recipient-number'), '08000000001');
-  fireEvent.press(screen.getByText('Verify recipient'));
+  fireEvent.press(screen.getByText('Find person'));
   await waitFor(() => expect(screen.getByTestId('recipient-name')).toBeTruthy());
   fireEvent.changeText(screen.getByTestId('send-amount'), '100.50');
-  fireEvent.press(screen.getByText('Review fees'));
+  fireEvent.press(screen.getByText('Continue'));
   await waitFor(() => expect(screen.getByTestId('quote-summary')).toBeTruthy());
 }
 
 test('resolves phone, displays server fees, confirms with PIN and shows receipt', async () => {
   const screen = render(<QuotedSendMoneyScreen />);
   await prepare(screen);
-  expect(screen.getByText('Fee: ₦1.00')).toBeTruthy();
-  expect(screen.getByText('VAT: ₦0.08')).toBeTruthy();
-  expect(screen.getByText('Total debit: ₦101.58')).toBeTruthy();
+  expect(screen.getByText('₦1.00')).toBeTruthy();
+  expect(screen.getByText('₦0.08')).toBeTruthy();
+  expect(screen.getByText('₦101.58')).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledWith(
     `${base}/transfer-quotes`,
     expect.objectContaining({ destinationWalletId: 'dest', amountMinor: '10050', currency: 'NGN' }),
@@ -118,7 +121,7 @@ test('ambiguous response persists quote and key but not PIN, then recovers after
   const second = render(<QuotedSendMoneyScreen />);
   await waitFor(() => expect(second.getByTestId('pending-notice')).toBeTruthy());
   expect(second.queryByTestId('recipient-number')).toBeNull();
-  fireEvent.press(second.getByText('Check transfer status'));
+  fireEvent.press(second.getByText('Check now'));
   await waitFor(() => expect(second.getByTestId('transfer-receipt')).toBeTruthy());
   expect(await SecureStorage.getDurable(key)).toBeNull();
 });
@@ -127,7 +130,7 @@ test('unavailable durable storage blocks sending', async () => {
   jest.spyOn(SecureStorage, 'getDurable').mockRejectedValueOnce(new Error('no storage'));
   const screen = render(<QuotedSendMoneyScreen />);
   await waitFor(() => expect(screen.getByText(/Recovery storage is unavailable/)).toBeTruthy());
-  expect(screen.queryByText('Verify recipient')).toBeNull();
+  expect(screen.queryByText('Find person')).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -142,7 +145,7 @@ test('a pending confirmation retries only with its original quote and key', asyn
   await waitFor(() => expect(screen.getByTestId('pending-notice')).toBeTruthy());
   (ApiClient.post as jest.Mock).mockResolvedValueOnce(receipt);
   fireEvent.changeText(screen.getByTestId('send-pin'), '4321');
-  fireEvent.press(screen.getByText('Retry same confirmation'));
+  fireEvent.press(screen.getByText('Check again'));
   await waitFor(() => expect(screen.getByTestId('transfer-receipt')).toBeTruthy());
   expect(ApiClient.post).toHaveBeenLastCalledWith(
     `${base}/transfer-quotes/quote-1/confirm`,
@@ -169,11 +172,11 @@ test('new session can read status but cannot retry an active old-session quote',
   fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
   fireEvent.press(screen.getByText('Confirm transfer'));
   await waitFor(() => expect(screen.getByTestId('pending-notice')).toBeTruthy());
-  fireEvent.press(screen.getByText('Check transfer status'));
-  await waitFor(() => expect(screen.getByText(/belongs to an earlier session/)).toBeTruthy());
+  fireEvent.press(screen.getByText('Check now'));
+  await waitFor(() => expect(screen.getByText(/You signed in again since then/)).toBeTruthy());
   const calls = (ApiClient.post as jest.Mock).mock.calls.length;
   fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
-  fireEvent.press(screen.getByText('Retry same confirmation'));
+  fireEvent.press(screen.getByText('Check again'));
   expect(ApiClient.post).toHaveBeenCalledTimes(calls);
   expect(await SecureStorage.getDurable(key)).not.toBeNull();
 });
@@ -186,7 +189,7 @@ test('restored confirmation requires status before any PIN retry', async () => {
   const screen = render(<QuotedSendMoneyScreen />);
   await waitFor(() => expect(screen.getByTestId('pending-notice')).toBeTruthy());
   fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
-  fireEvent.press(screen.getByText('Retry same confirmation'));
+  fireEvent.press(screen.getByText('Check again'));
   expect(ApiClient.post).not.toHaveBeenCalled();
   expect(await SecureStorage.getDurable(key)).not.toBeNull();
 });
@@ -228,14 +231,14 @@ test('expired recovery only clears when durable removal succeeds', async () => {
   const failure = jest
     .spyOn(SecureStorage, 'removeDurable')
     .mockRejectedValueOnce(new Error('delete failed'));
-  fireEvent.press(screen.getByText('Check transfer status'));
-  await waitFor(() => expect(screen.getByText(/Could not clear recovery storage/)).toBeTruthy());
+  fireEvent.press(screen.getByText('Check now'));
+  await waitFor(() => expect(screen.getByText(/We could not clear it/)).toBeTruthy());
   expect(screen.getByTestId('pending-notice')).toBeTruthy();
   expect(await SecureStorage.getDurable(key)).not.toBeNull();
   failure.mockRestore();
-  fireEvent.press(screen.getByText('Check transfer status'));
+  fireEvent.press(screen.getByText('Check now'));
   await waitFor(() =>
-    expect(screen.getByText(/expired without a completed transfer/)).toBeTruthy(),
+    expect(screen.getByText(/That transfer did not go through\. Nothing was sent/)).toBeTruthy(),
   );
   expect(await SecureStorage.getDurable(key)).toBeNull();
   expect(screen.queryByTestId('pending-notice')).toBeNull();
@@ -250,12 +253,12 @@ test('a receipt remains available and blocks another send if recovery deletion f
   fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
   fireEvent.press(screen.getByText('Confirm transfer'));
   await waitFor(() => expect(screen.getByTestId('transfer-receipt')).toBeTruthy());
-  expect(screen.getByText(/recovery storage could not be cleared/)).toBeTruthy();
-  expect(screen.queryByText('Make another transfer')).toBeNull();
+  expect(screen.getByText(/Look in History before you send again/)).toBeTruthy();
+  expect(screen.queryByText('Send more money')).toBeNull();
   expect(await SecureStorage.getDurable(key)).not.toBeNull();
   failure.mockRestore();
-  fireEvent.press(screen.getByText('Check transfer status'));
-  await waitFor(() => expect(screen.getByText('Make another transfer')).toBeTruthy());
+  fireEvent.press(screen.getByText('Check now'));
+  await waitFor(() => expect(screen.getByText('Send more money')).toBeTruthy());
   expect(await SecureStorage.getDurable(key)).toBeNull();
 });
 
@@ -276,10 +279,10 @@ test('same-session status permits retry after a restored confirmation', async ()
   });
   const screen = render(<QuotedSendMoneyScreen />);
   await waitFor(() => expect(screen.getByTestId('pending-notice')).toBeTruthy());
-  fireEvent.press(screen.getByText('Check transfer status'));
-  await waitFor(() => expect(screen.getByText(/Not completed yet/)).toBeTruthy());
+  fireEvent.press(screen.getByText('Check now'));
+  await waitFor(() => expect(screen.getByText(/It has not gone through yet/)).toBeTruthy());
   fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
-  fireEvent.press(screen.getByText('Retry same confirmation'));
+  fireEvent.press(screen.getByText('Check again'));
   await waitFor(() => expect(screen.getByTestId('transfer-receipt')).toBeTruthy());
   expect(ApiClient.post).toHaveBeenCalledWith(
     `${base}/transfer-quotes/quote-1/confirm`,
@@ -321,10 +324,10 @@ test('an unavailable or revoked session cannot clear or retry restored recovery'
   });
   const screen = render(<QuotedSendMoneyScreen />);
   await waitFor(() => expect(screen.getByTestId('pending-notice')).toBeTruthy());
-  fireEvent.press(screen.getByText('Check transfer status'));
-  await waitFor(() => expect(screen.getByText(/Status is unavailable/)).toBeTruthy());
+  fireEvent.press(screen.getByText('Check now'));
+  await waitFor(() => expect(screen.getByText(/We could not check it now/)).toBeTruthy());
   fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
-  fireEvent.press(screen.getByText('Retry same confirmation'));
+  fireEvent.press(screen.getByText('Check again'));
   expect(ApiClient.post).not.toHaveBeenCalled();
   expect(await SecureStorage.getDurable(key)).not.toBeNull();
 });
@@ -352,13 +355,13 @@ test('agent saves recipients and rejects a changed saved identity before quoting
   const screen = render(<QuotedSendMoneyScreen />);
   await waitFor(() => expect(screen.getByText('Saved: Friend')).toBeTruthy());
   fireEvent.press(screen.getByText('Saved: Friend'));
-  fireEvent.press(screen.getByText('Verify recipient'));
+  fireEvent.press(screen.getByText('Find person'));
   await waitFor(() => expect(screen.getByTestId('send-error')).toBeTruthy());
   expect(screen.queryByTestId('recipient-name')).toBeNull();
-  expect(screen.queryByText('Review fees')).toBeNull();
+  expect(screen.queryByText('Continue')).toBeNull();
   fireEvent.changeText(screen.getByTestId('recipient-number'), recipient.receivingNumber);
-  fireEvent.press(screen.getByText('Verify recipient'));
-  await waitFor(() => expect(screen.getByText('Save recipient')).toBeTruthy());
+  fireEvent.press(screen.getByText('Find person'));
+  await waitFor(() => expect(screen.getByText('Save this person')).toBeTruthy());
   (ApiClient.post as jest.Mock).mockResolvedValueOnce({
     id: 'new',
     nickname: 'Ada',
@@ -367,7 +370,7 @@ test('agent saves recipients and rejects a changed saved identity before quoting
     recipientType: 'AGENT',
     recipientId: recipient.ownerId,
   });
-  fireEvent.press(screen.getByText('Save recipient'));
+  fireEvent.press(screen.getByText('Save this person'));
   await waitFor(() =>
     expect(ApiClient.post).toHaveBeenCalledWith(`${base}/beneficiaries`, {
       beneficiaryIdentifier: recipient.receivingNumber,
@@ -399,10 +402,10 @@ test('selected bound beneficiary is included in the authenticated quote request'
   const screen = render(<QuotedSendMoneyScreen />);
   await waitFor(() => expect(screen.getByText('Saved: Friend')).toBeTruthy());
   fireEvent.press(screen.getByText('Saved: Friend'));
-  fireEvent.press(screen.getByText('Verify recipient'));
+  fireEvent.press(screen.getByText('Find person'));
   await waitFor(() => expect(screen.getByTestId('recipient-name')).toBeTruthy());
   fireEvent.changeText(screen.getByTestId('send-amount'), '100.50');
-  fireEvent.press(screen.getByText('Review fees'));
+  fireEvent.press(screen.getByText('Continue'));
   await waitFor(() => expect(screen.getByTestId('quote-summary')).toBeTruthy());
   expect(ApiClient.post).toHaveBeenCalledWith(
     `${base}/transfer-quotes`,
@@ -432,9 +435,9 @@ test('capability-denied: no new transfer can start (N2)', async () => {
 test('empty recipient is validated locally without an API call; quick chip sets amount', async () => {
   const screen = render(<QuotedSendMoneyScreen />);
   await waitFor(() => expect(screen.getByTestId('recipient-number')).toBeTruthy());
-  fireEvent.press(screen.getByText('Verify recipient'));
+  fireEvent.press(screen.getByText('Find person'));
   await waitFor(() =>
-    expect(screen.getByText(/Enter the recipient phone or receiving number/)).toBeTruthy(),
+    expect(screen.getByText(/Enter the person’s phone or MonieNaija number/)).toBeTruthy(),
   );
   expect(
     (ApiClient.get as jest.Mock).mock.calls.some(([path]) =>
@@ -442,7 +445,7 @@ test('empty recipient is validated locally without an API call; quick chip sets 
     ),
   ).toBe(false);
   fireEvent.changeText(screen.getByTestId('recipient-number'), '08000000001');
-  fireEvent.press(screen.getByText('Verify recipient'));
+  fireEvent.press(screen.getByText('Find person'));
   await waitFor(() => expect(screen.getByTestId('recipient-verified')).toBeTruthy());
   // Verified card masks the receiving number.
   expect(screen.queryByText(/8000000001/)).toBeNull();

@@ -2,6 +2,8 @@ import React from 'react';
 import type { PressableProps } from 'react-native';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
+import { Feather } from '@expo/vector-icons';
+
 import { theme } from '../theme';
 import { focusRingStyle } from './focus-ring';
 import type { FocusablePressableState } from './focus-ring';
@@ -24,6 +26,8 @@ interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
   variant?: 'primary' | 'secondary' | 'outline' | 'text';
   size?: 'small' | 'medium' | 'large';
   loading?: boolean;
+  /** Line icon before the label. */
+  icon?: keyof typeof Feather.glyphMap;
   style?: PressableProps['style'];
 }
 
@@ -33,6 +37,7 @@ export const Button: React.FC<ButtonProps> = ({
   size = 'medium',
   loading = false,
   disabled,
+  icon,
   style,
   ...props
 }) => {
@@ -68,7 +73,23 @@ export const Button: React.FC<ButtonProps> = ({
           color={isFlat || variant === 'secondary' ? brand.green.main : brand.surface.page}
         />
       ) : (
-        <Text style={textStyles}>{label}</Text>
+        <>
+          {icon && (
+            <Feather
+              name={icon}
+              size={18}
+              style={styles.icon}
+              color={
+                isButtonDisabled
+                  ? brand.ink.muted
+                  : variant === 'primary'
+                    ? brand.surface.page
+                    : brand.green.main
+              }
+            />
+          )}
+          <Text style={textStyles}>{label}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -84,6 +105,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     minHeight: 48,
   },
+  icon: { marginRight: theme.spacing.sm },
   primary: {
     backgroundColor: brand.green.main,
   },

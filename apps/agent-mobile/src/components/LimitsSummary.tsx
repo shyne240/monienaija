@@ -16,16 +16,22 @@ const { brand } = theme;
  * constraint comes from the A082 frame itself ("Never substitute illustrative limits for configured
  * values"), and it is why the not-configured branch is a sentence rather than a zero.
  */
+const PERIOD_WORDS: Record<string, string> = {
+  DAILY: 'Today',
+  WEEKLY: 'This week',
+  MONTHLY: 'This month',
+  YEARLY: 'This year',
+};
 const LIMIT_BUCKET_LABELS: Record<string, string> = {
-  'CASH_TO_WALLET|OUTGOING': 'Cash→Wallet — float spend',
-  'WALLET_TO_CASH|INCOMING': 'Wallet→Cash — float payout received',
-  'CASH_TO_CASH|OUTGOING': 'Cash→Cash sent',
-  'CASH_TO_CASH|INCOMING': 'Cash→Cash claim payout',
-  'WALLET_TRANSFER|OUTGOING': 'Wallet transfer out',
-  'WALLET_TRANSFER|INCOMING': 'Wallet transfer in',
-  'AGENT_FUNDING|INCOMING': 'Float funding',
+  'CASH_TO_WALLET|OUTGOING': 'Cash-in',
+  'WALLET_TO_CASH|INCOMING': 'Cash-out',
+  'CASH_TO_CASH|OUTGOING': 'Send cash',
+  'CASH_TO_CASH|INCOMING': 'Claim cash',
+  'WALLET_TRANSFER|OUTGOING': 'Send money',
+  'WALLET_TRANSFER|INCOMING': 'Receive money',
+  'AGENT_FUNDING|INCOMING': 'Add float',
   'AGENT_DEFUNDING|OUTGOING': 'Float returned',
-  'EXTERNAL_BANK_TRANSFER|OUTGOING': 'Bank transfer out',
+  'EXTERNAL_BANK_TRANSFER|OUTGOING': 'Transfer to bank',
 };
 
 export const LimitsSummary: React.FC<{ products: AgentLimitProductView[] }> = ({ products }) => {
@@ -33,9 +39,7 @@ export const LimitsSummary: React.FC<{ products: AgentLimitProductView[] }> = ({
   if (configured.length === 0) {
     return (
       <Text style={styles.muted} testID="account-limits-none">
-        No transaction limits are configured for your agent services yet. Cash→Wallet, Wallet→Cash
-        and Cash→Cash stay blocked until your institution assigns your limits — contact your
-        institution's operations team.
+        Your limits are not set yet, so you cannot start a transaction. Contact MonieNaija support.
       </Text>
     );
   }
@@ -43,9 +47,7 @@ export const LimitsSummary: React.FC<{ products: AgentLimitProductView[] }> = ({
 };
 
 function renderProduct(product: AgentLimitProductView) {
-  const label =
-    LIMIT_BUCKET_LABELS[`${product.product}|${product.direction}`] ??
-    `${product.product} (${product.direction})`;
+  const label = LIMIT_BUCKET_LABELS[`${product.product}|${product.direction}`] ?? 'Other service';
   return (
     <View
       key={`${product.product}-${product.direction}`}
@@ -56,9 +58,9 @@ function renderProduct(product: AgentLimitProductView) {
         <Text style={styles.listRowTitle}>{label}</Text>
         {product.perTransactionMaxMinor !== null && (
           <Text style={styles.listRowMeta}>
-            Max per transaction {formatNairaFromMinor(product.perTransactionMaxMinor)}
+            Up to {formatNairaFromMinor(product.perTransactionMaxMinor)} at a time
             {product.perTransactionMinMinor !== null
-              ? ` · min ${formatNairaFromMinor(product.perTransactionMinMinor)}`
+              ? `, from ${formatNairaFromMinor(product.perTransactionMinMinor)}`
               : ''}
           </Text>
         )}
@@ -68,20 +70,10 @@ function renderProduct(product: AgentLimitProductView) {
             style={styles.listRowMeta}
             testID={`limit-window-${window.dimension.toLowerCase()}`}
           >
-            {window.period.charAt(0) + window.period.slice(1).toLowerCase()}
+            {PERIOD_WORDS[window.period] ?? 'In all'}
             {window.kind === 'COUNT'
               ? `: ${window.remainingCount ?? '—'} of ${window.limitCount ?? '—'} transactions left`
               : `: ${window.remainingMinor === null ? '—' : formatNairaFromMinor(window.remainingMinor)} left of ${window.limitMinor === null ? '—' : formatNairaFromMinor(window.limitMinor)}`}
-            {window.usedMinor !== null && window.usedMinor !== '0'
-              ? ` · used ${formatNairaFromMinor(window.usedMinor)}`
-              : ''}
-            {' · resets '}
-            {new Date(window.windowResetsAt).toLocaleString('en-NG', {
-              month: 'short',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
           </Text>
         ))}
       </View>

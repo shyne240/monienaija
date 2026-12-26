@@ -31,7 +31,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 const LEGACY_ENTRY_OK = isAcceptableTransactionPinEntry;
 
 /**
- * Agent Set / Change Transaction PIN Screen (V1-AGENT-MOBILE-10 / PIN-2..4, hardened V1-AGENT-05).
+ * Agent Set / Change transaction PIN Screen (V1-AGENT-MOBILE-10 / PIN-2..4, hardened V1-AGENT-05).
  *
  * Requirements:
  * - Supports initial creation (mode === 'CREATE', POST transaction-pin — CREATE-ONLY,
@@ -161,12 +161,12 @@ export const SetTransactionPinScreen: React.FC = () => {
         <Card style={styles.successCard} testID="pin-success-card">
           <Text style={styles.checkMark}>✓</Text>
           <Text style={styles.successTitle} testID="pin-success-title" accessibilityRole="header" accessibilityLiveRegion="polite">
-            {isRotate ? 'Transaction PIN Updated' : 'Transaction PIN Set'}
+            {isRotate ? 'PIN changed' : 'PIN is set'}
           </Text>
           <Text style={styles.successMessage} testID="pin-success-message">
             {isRotate
-              ? 'Your Agent Transaction PIN has been changed successfully. Use your new PIN for future transaction authorizations.'
-              : 'Your Agent Transaction PIN is now active. You will use it to authorize financial transactions.'}
+              ? 'Your PIN is changed. Use the new one from now on.'
+              : 'Your PIN is ready. You will need it for every transaction.'}
           </Text>
           <Button
             label="Done"
@@ -186,12 +186,12 @@ export const SetTransactionPinScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title} accessibilityRole="header">
-          {isRotate ? 'Change Transaction PIN' : 'Set Transaction PIN'}
+          {isRotate ? 'Change transaction PIN' : 'Set transaction PIN'}
         </Text>
         <Text style={styles.helper}>
           {isRotate
-            ? 'Enter your current Transaction PIN, then choose a new 4-digit PIN.'
-            : 'Choose a 4-digit PIN. You will need it to authorize cash-in and cash-to-cash transactions. It is separate from your sign-in passcode.'}
+            ? 'Enter your PIN now, then choose a new one with 4 digits.'
+            : 'Choose a 4-digit PIN for your transactions. Do not use the same numbers as your passcode.'}
         </Text>
 
         <Card style={styles.card}>
@@ -201,8 +201,8 @@ export const SetTransactionPinScreen: React.FC = () => {
               autoCorrect={false}
               keyboardType="number-pad"
               secureTextEntry
-              accessibilityLabel="Current Transaction PIN"
-              label="Current Transaction PIN"
+              accessibilityLabel="Your PIN now"
+              label="Your PIN now"
               placeholder="Your current PIN"
               value={currentPin}
               maxLength={32}
@@ -220,8 +220,8 @@ export const SetTransactionPinScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            accessibilityLabel={`New Transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
-            label={`New Transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
+            accessibilityLabel={`New PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
+            label={`New PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
             placeholder="••••"
             value={newPin}
             maxLength={AGENT_TRANSACTION_PIN_LENGTH}
@@ -238,8 +238,8 @@ export const SetTransactionPinScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            accessibilityLabel="Confirm New Transaction PIN"
-            label="Confirm New Transaction PIN"
+            accessibilityLabel="Type the new PIN again"
+            label="Type the new PIN again"
             placeholder="••••"
             value={confirmPin}
             maxLength={AGENT_TRANSACTION_PIN_LENGTH}
@@ -269,8 +269,8 @@ export const SetTransactionPinScreen: React.FC = () => {
               pinMutation.isPending
                 ? 'Processing…'
                 : isRotate
-                  ? 'Update Transaction PIN'
-                  : 'Save Transaction PIN'
+                  ? 'Save new PIN'
+                  : 'Save PIN'
             }
             onPress={handleSubmit}
             testID="pin-submit-button"
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
   },
   title: {
-    fontSize: theme.typography.sizes.lg,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },

@@ -21,7 +21,7 @@ interface FullScreenLoaderProps {
 }
 
 export const FullScreenLoader: React.FC<FullScreenLoaderProps> = ({
-  message = 'Loading MonieNaija Agent...',
+  message = 'Opening MonieNaija Agent',
   testID = 'full-screen-loader',
 }) => (
   <View style={styles.container} testID={testID}>
