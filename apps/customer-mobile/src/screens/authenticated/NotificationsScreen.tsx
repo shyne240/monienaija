@@ -137,7 +137,7 @@ export const NotificationsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.subtitle}>Money in, money out and support updates.</Text>
+        <Text style={styles.subtitle}>Money in, money out, support and news from MonieNaija.</Text>
       </View>
 
       {!!error && (

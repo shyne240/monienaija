@@ -745,7 +745,12 @@ export const RegistrationScreen: React.FC = () => {
             pin,
             pinConfirmation,
             ...(localPhoneTest
-              ? { firstName: firstName.trim(), lastName: lastName.trim(), dateOfBirth: dob.trim() }
+              ? {
+                  firstName: firstName.trim(),
+                  lastName: lastName.trim(),
+                  dateOfBirth: dob.trim(),
+                  ...(email.trim() ? { email: email.trim() } : {}),
+                }
               : {}),
           },
           session.token,
