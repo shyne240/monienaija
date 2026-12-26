@@ -2260,7 +2260,7 @@ const CustomerRegistrationWorkspace = forwardRef<
           <p>
             {step < 4
               ? 'Press Save on each step. Leaving a step does not save it.'
-              : 'The customer record exists. Registration completion is not financial activation.'}
+              : 'Check the details below, then finish. The customer cannot use money until the account is active.'}
           </p>
         </div>
         <button
