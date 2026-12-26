@@ -2120,6 +2120,24 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // Messages staff write to customers. The controller checks the write or approve function.
+    if (/^\/api\/v1\/internal\/customer-messages(?:\/|$)/.test(path)) {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        auditDeniedWorkforceFunction: true,
+        resourceType: 'customer-messages',
+        policy: {
+          resourceType: 'customer-messages',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['SUPPORT', 'OPERATOR', 'PRIVILEGED'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     // Sign-out times and the first-day cap. Changes are maker/checker governed in the controller.
     if (path.startsWith('/api/v1/internal/security-settings')) {
       return {

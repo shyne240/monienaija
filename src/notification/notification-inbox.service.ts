@@ -2,6 +2,9 @@ import { plainReference } from '../payment/plain-reference';
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
+import { MESSAGE_IS_FOR_CUSTOMER } from '../customer-messages/customer-messages.service';
+import { fillWording, MONEY_WORDINGS } from '../customer-messages/money-message-wording';
+
 export interface NotificationInboxItem {
   id: string;
   type: string;
@@ -99,6 +102,15 @@ const INBOX = `WITH money AS (${MONEY_MOVEMENTS}
      AND NOT (n.event_type = ANY($2::text[])
               AND EXISTS (SELECT 1 FROM money m WHERE m.aggregate_id=n.aggregate_id))
   UNION ALL SELECT * FROM money
+  UNION ALL
+  SELECT m.id,'customer.message',jsonb_build_object('title',m.title),m.body::text,m.published_at,
+         NULL::uuid
+    FROM customer_messages m JOIN customers c ON c.id=$1::uuid
+   WHERE m.kind='MESSAGE' AND m.status='APPROVED' AND m.published_at <= now()
+     AND (m.ends_at IS NULL OR m.ends_at > now())
+     -- Someone who joins later does not find old announcements waiting.
+     AND m.published_at >= c.created_at
+     AND ${MESSAGE_IS_FOR_CUSTOMER}
 )`;
 
 const naira = (minor: unknown): string =>
@@ -107,28 +119,17 @@ const naira = (minor: unknown): string =>
     maximumFractionDigits: 2,
   })}`;
 
-/** Plain sentence for one movement of money. */
-function moneyMessage(eventType: string, payload: Record<string, unknown>): string {
-  const amount = naira(payload.amountMinor);
-  const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim() : null;
-  const note = typeof payload.note === 'string' && payload.note.trim() ? payload.note.trim() : null;
-  const said = note ? ` Note: ${note}.` : '';
-  switch (eventType) {
-    case 'money.received':
-      return `You received ${amount}${name ? ` from ${name}` : ''}.${said}`;
-    case 'money.sent':
-      return `You sent ${amount}${name ? ` to ${name}` : ''}.${said}`;
-    case 'money.bank_sent':
-      return `Your transfer of ${amount}${name ? ` to ${name}` : ''} was completed.${said}`;
-    case 'money.bank_returned':
-      return `Your transfer of ${amount}${name ? ` to ${name}` : ''} did not go through. The money is back in your wallet.`;
-    case 'money.schedule_failed':
-      return `Your scheduled transfer of ${amount}${name ? ` to ${name}` : ''} was not sent because ${
-        typeof payload.reason === 'string' ? payload.reason : 'it could not be completed'
-      }. Nothing was taken.${payload.stopped === true ? ' It has now been stopped.' : ''}`;
-    default:
-      return `${amount} was added to your wallet.`;
-  }
+/** Plain sentence for one movement of money, in staff's own words where they have changed them. */
+function moneyMessage(body: string, payload: Record<string, unknown>): string {
+  const words = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value.trim() : null;
+  return fillWording(body, {
+    amount: naira(payload.amountMinor),
+    name: words(payload.name),
+    note: words(payload.note),
+    reason: words(payload.reason) ?? 'it could not be completed',
+    stopped: payload.stopped === true ? 'It has now been stopped.' : null,
+  });
 }
 
 export interface NotificationInboxResult {
@@ -157,13 +158,6 @@ function toCategory(eventType: string): string {
 
 function toTitle(eventType: string): string {
   const map: Record<string, string> = {
-    'money.received': 'Money received',
-    'money.sent': 'Money sent',
-    'money.funded': 'Wallet funded',
-    'money.bank_in': 'Money received',
-    'money.bank_sent': 'Bank transfer completed',
-    'money.bank_returned': 'Bank transfer returned',
-    'money.schedule_failed': 'Scheduled transfer not sent',
     'customer.funding.approved': 'Funding Approved',
     'customer.funding.rejected': 'Funding Rejected',
     'customer.funding.requested': 'Funding Request Received',
@@ -216,6 +210,12 @@ export class NotificationInboxService {
       [customerId, MONEY_EVENTS, normalizedLimit, offset],
     );
 
+    const own = rows.some((row) => row.event_type.startsWith('money.'))
+      ? await this.dataSource.query<Array<{ event_key: string; title: string; body: string }>>(
+          `SELECT event_key, title, body FROM customer_message_wordings`,
+        )
+      : [];
+
     const items: NotificationInboxItem[] = rows.map((r) => {
       const eventType: string = r.event_type;
       let payload: Record<string, unknown>;
@@ -238,14 +238,17 @@ export class NotificationInboxService {
       // User-facing status — hide raw delivery mechanics, map to availability
       // PENDING/SENT/FAILED all mean notification is available in app inbox
       const status = 'AVAILABLE';
+      const wording = own.find((row) => row.event_key === eventType) ?? MONEY_WORDINGS[eventType];
       return {
         id: r.id,
         type: eventType,
         category: toCategory(eventType),
-        title: toTitle(eventType),
-        message: eventType.startsWith('money.')
-          ? moneyMessage(eventType, payload)
-          : (r.message ?? ''),
+        title:
+          wording?.title ??
+          (eventType === 'customer.message' && typeof payload.title === 'string'
+            ? payload.title
+            : toTitle(eventType)),
+        message: wording ? moneyMessage(wording.body, payload) : (r.message ?? ''),
         createdAt: r.created_at,
         reference: reference ?? null,
         channel: 'IN_APP',

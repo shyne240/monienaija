@@ -127,7 +127,7 @@ export class StaffCustomerNotificationService {
       },
       inApp: {
         available: false,
-        reason: 'The app has no message inbox yet.',
+        reason: 'Write app messages under Message customers.',
       },
       history,
     };

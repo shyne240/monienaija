@@ -1218,6 +1218,25 @@ export const AUTHORIZATION_FUNCTION_SEED: AuthorizationFunctionSeed[] = [
     notes:
       'Arena 21 owner decision: grant only to SUPER_ADMIN and OPERATIONS for the first slice. The server also enforces per-customer institution scope, SMS consent, verified destination, and provider readiness.',
   },
+  {
+    functionCode: 'notification.message_customers',
+    domain: 'OPERATIONS',
+    name: 'Write messages to customers',
+    description:
+      'Write a message shown on the app Notifications page to one customer, a group or everyone, save wordings, and ask for new wording of the automatic money messages. A group or everyone needs a second person.',
+    sensitivity: OPERATIONAL,
+    v1Status: IMPLEMENTED,
+    assignable: true,
+  },
+  {
+    functionCode: 'notification.approve_messages',
+    domain: 'OPERATIONS',
+    name: 'Approve messages to customers',
+    description: 'Approve, refuse or stop a message to customers written by someone else.',
+    sensitivity: OPERATIONAL,
+    v1Status: IMPLEMENTED,
+    assignable: true,
+  },
   // ARENA3-NOTIFICATION-EMAIL: controlled notification connectivity test (SMS/EMAIL).
   // Fixed safe content, rate limited (5/hour/principal), audited with masked destination.
   {
@@ -1639,6 +1658,8 @@ export const AUTHORIZATION_ROLE_FUNCTION_SEED: AuthorizationRoleFunctionSeed[] =
   nowAssign('SUPER_ADMIN', 'diagnostics.view', VIEW),
   nowAssign('SUPER_ADMIN', 'notification.view_deliveries', VIEW),
   nowAssign('SUPER_ADMIN', 'notification.customer_send', EXECUTE),
+  nowAssign('SUPER_ADMIN', 'notification.message_customers', INITIATE),
+  nowAssign('SUPER_ADMIN', 'notification.approve_messages', APPROVE),
   nowAssign('SUPER_ADMIN', 'notification.test_send', EXECUTE),
   nowAssign('SUPER_ADMIN', 'notification.provider.view', VIEW),
   nowAssign('SUPER_ADMIN', 'notification.provider.configure', INITIATE),
@@ -1785,6 +1806,7 @@ export const AUTHORIZATION_ROLE_FUNCTION_SEED: AuthorizationRoleFunctionSeed[] =
   nowAssign('OPERATIONS', 'diagnostics.view', VIEW),
   nowAssign('OPERATIONS', 'notification.view_deliveries', VIEW),
   nowAssign('OPERATIONS', 'notification.customer_send', EXECUTE),
+  nowAssign('OPERATIONS', 'notification.message_customers', INITIATE),
   nowAssign('OPERATIONS', 'notification.test_send', EXECUTE),
   nowAssign('OPERATIONS', 'notification.provider.view', VIEW),
   nowAssign('OPERATIONS', 'transaction.view', VIEW),
@@ -1875,6 +1897,7 @@ export const AUTHORIZATION_ROLE_FUNCTION_SEED: AuthorizationRoleFunctionSeed[] =
   nowAssign('ADMINISTRATOR', 'workforce.role.assign_operational', EXECUTE),
   nowAssign('ADMINISTRATOR', 'workforce.role.revoke_operational', EXECUTE),
   nowAssign('ADMINISTRATOR', 'customer.view', VIEW),
+  nowAssign('ADMINISTRATOR', 'notification.approve_messages', APPROVE),
   nowAssign('ADMINISTRATOR', 'agent.view', VIEW),
   nowAssign('ADMINISTRATOR', 'aggregator.view', VIEW),
   // V1-ADMIN-CONFIGURABLE-DASHBOARD-PLATFORM-01: ADMINISTRATOR co-holds dashboard configuration
