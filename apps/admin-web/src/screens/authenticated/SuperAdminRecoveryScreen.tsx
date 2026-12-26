@@ -224,9 +224,7 @@ const RecoveryWorkspace: React.FC<{
       return;
     const claims = decodeRecoveryClaims(statement.trim());
     if (!claims) {
-      setError(
-        'The statement is not a recognizable recovery JWT. Check the approved runbook; no request was sent.',
-      );
+      setError('This is not a recovery letter. Check that you copied all of it. Nothing was sent.');
       return;
     }
     setError('');
@@ -309,15 +307,14 @@ const RecoveryWorkspace: React.FC<{
   return (
     <main className="mn-operational mn-recovery">
       <PageHeader
-        breadcrumb={['Administration', 'Super-Admin recovery']}
+        breadcrumb={['Staff', 'Owner recovery']}
         eyebrow="Staff"
-        title="Super-Admin recovery"
+        title="Owner recovery"
         description="Use this only if the owner’s account has been taken over. It removes that account’s access."
       />
-      <Alert tone="warning" title="Controlled recovery">
-        This action requires an ADMINISTRATOR with the recovery function and a valid RS256-signed{' '}
-        <code>A2RecoveryStatementV1</code>. The signed letter allows this, not the person pressing
-        the button.
+      <Alert tone="warning" title="For an emergency only">
+        You need a signed recovery letter from the technical team. The letter allows this, not the
+        person pressing the button.
       </Alert>
       {!canExecute && (
         <Alert tone="warning" title="Recovery action unavailable">
@@ -347,23 +344,23 @@ const RecoveryWorkspace: React.FC<{
       <div className="mn-recovery__workspace">
         <div className="mn-recovery__main">
           <section className="mn-recovery__card" aria-labelledby="recovery-form-title">
-            <p className="mn-recovery__eyebrow">SENSITIVE STATEMENT</p>
-            <h2 id="recovery-form-title">Submit recovery statement</h2>
+            <p className="mn-recovery__eyebrow">KEEP THIS SECRET</p>
+            <h2 id="recovery-form-title">Paste the recovery letter</h2>
             <p id="recovery-guidance">
-              Paste the externally signed compact statement. Treat it as sensitive; it is cleared
-              from this form when submitted.
+              Paste the signed letter exactly as you got it. It is cleared from this page when you
+              send it.
             </p>
             {statement.trim() && !pendingClaims && !loading ? (
-              <UnsavedState description="Recovery statement entered but not yet submitted. Leaving this workspace will discard it." />
+              <UnsavedState description="You have not sent the letter yet. If you leave this page it is lost." />
             ) : null}
             <form onSubmit={reviewRecovery} className="mn-recovery__form">
-              <label htmlFor="recovery-statement">Recovery statement (JWT)</label>
+              <label htmlFor="recovery-statement">Recovery letter</label>
               <textarea
                 ref={statementRef}
                 id="recovery-statement"
                 value={statement}
                 onChange={(e) => setStatement(e.target.value)}
-                placeholder="Paste RS256-signed recovery statement…"
+                placeholder="Paste the letter here"
                 rows={6}
                 autoComplete="off"
                 spellCheck={false}
@@ -405,7 +402,7 @@ const RecoveryWorkspace: React.FC<{
                       statementRef.current?.focus();
                     }}
                   >
-                    Clear statement
+                    Clear
                   </Button>
                 )}
               </div>
@@ -425,7 +422,7 @@ const RecoveryWorkspace: React.FC<{
             <ValidationState
               issues={[
                 {
-                  field: 'Recovery statement (JWT)',
+                  field: 'Recovery letter',
                   message: error,
                   fieldId: 'recovery-statement',
                 },
@@ -459,14 +456,12 @@ const RecoveryWorkspace: React.FC<{
           )}
         </div>
         <aside className="mn-recovery__guide" aria-label="Recovery procedure guidance">
-          <p className="mn-recovery__eyebrow">CONTROLLED WORKFLOW</p>
-          <h2>Recovery procedure</h2>
+          <p className="mn-recovery__eyebrow">HOW IT WORKS</p>
+          <h2>Three steps</h2>
           <ol>
             <li>
               <strong>Prepare</strong>
-              <span>
-                Follow the approved runbook and obtain the externally signed recovery statement.
-              </span>
+              <span>Ask the technical team for a signed recovery letter.</span>
             </li>
             <li>
               <strong>Review</strong>
@@ -496,8 +491,8 @@ const RecoveryWorkspace: React.FC<{
             aria-labelledby="recovery-confirm-title"
             aria-describedby="recovery-confirm-description"
           >
-            <p className="mn-recovery__eyebrow">REVIEW RECOVERY REQUEST</p>
-            <h2 id="recovery-confirm-title">Confirm recovery request?</h2>
+            <p className="mn-recovery__eyebrow">CHECK BEFORE YOU GO ON</p>
+            <h2 id="recovery-confirm-title">Recover the owner’s access?</h2>
             <p id="recovery-confirm-description">
               Not checked yet. The signature is checked when you press the button.
             </p>

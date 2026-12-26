@@ -1,6 +1,7 @@
 import { plainWords } from '../../utils/plain-words';
 import { shortReference } from '../../utils/short-reference';
 import React from 'react';
+import { lagosDateTime } from '../../utils/display-time';
 import './customer-registration-review.css';
 
 /**
@@ -234,10 +235,10 @@ export function deriveStaffActivationReadiness(
 }
 
 const ACTIVATION_BADGE: Record<StaffActivationState, { label: string; className: string }> = {
-  ACTIVE: { label: 'Activated', className: 'cm-status cm-status-active' },
-  READY_TO_ACTIVATE: { label: 'Ready to activate', className: 'cm-status cm-status-ready' },
-  BLOCKED: { label: 'Activation blocked', className: 'cm-status cm-status-outstanding' },
-  UNCONFIRMED: { label: 'Cannot be confirmed', className: 'cm-status cm-status-outstanding' },
+  ACTIVE: { label: 'Open', className: 'cm-status cm-status-active' },
+  READY_TO_ACTIVATE: { label: 'Ready to open', className: 'cm-status cm-status-ready' },
+  BLOCKED: { label: 'Not ready', className: 'cm-status cm-status-outstanding' },
+  UNCONFIRMED: { label: 'Not known', className: 'cm-status cm-status-outstanding' },
 };
 
 function formatMinor(minor: string | null | undefined, currency = 'NGN'): string {
@@ -248,21 +249,21 @@ function formatMinor(minor: string | null | undefined, currency = 'NGN'): string
   const padded = abs.padStart(3, '0');
   const whole = padded.slice(0, -2);
   const frac = padded.slice(-2);
-  return `${neg ? '-' : ''}${currency} ${Number(whole).toLocaleString('en-US')}.${frac}`;
+  return `${neg ? '-' : ''}${currency === 'NGN' ? '₦' : `${currency} `}${Number(whole).toLocaleString('en-US')}.${frac}`;
 }
 
 function limitLabel(dim: string): string {
   switch (dim) {
     case 'MAX_AMOUNT_PER_TX':
-      return 'Max amount per transaction';
+      return 'Most each time';
     case 'DAILY_AMOUNT':
-      return 'Daily limit';
+      return 'Most each day';
     case 'WEEKLY_AMOUNT':
-      return 'Weekly limit';
+      return 'Most each week';
     case 'MONTHLY_AMOUNT':
-      return 'Monthly limit';
+      return 'Most each month';
     case 'WALLET_BALANCE_MAX':
-      return 'Maximum wallet balance';
+      return 'Most in the wallet';
     default:
       return dim;
   }
@@ -323,20 +324,19 @@ export interface TransactionAccess {
 const TRANSACTION_ACCESS_COPY: Record<TransactionAccessOutcome, TransactionAccess> = {
   ALLOWED: {
     outcome: 'ALLOWED',
-    label: 'Passes the current eligibility check',
-    detail:
-      'The current eligibility check passed for this customer. That is the live check, not a recorded eligibility decision, and it is not a claim that they can transact today: anything still outstanding — staff activation, or the customer\u2019s own wallet setup — can stop a transaction, and each transaction is checked again when it is attempted.',
+    label: 'Can send money',
+    detail: 'Nothing is blocking this customer. Each payment is still checked when they make it.',
   },
   BLOCKED: {
     outcome: 'BLOCKED',
-    label: 'Transactions blocked',
+    label: 'Cannot send money',
     detail: 'This customer cannot send money right now. It is checked again each time they try.',
   },
   UNDETERMINED: {
     outcome: 'UNDETERMINED',
-    label: 'Could not check transaction access',
+    label: 'Could not be checked',
     detail:
-      'The platform could not read the policy or the evidence it needs, so it has no answer either way. This is neither a pass nor a block, and it is not a recorded eligibility decision. Nothing was decided, so do not read it as a refusal.',
+      'We could not check this customer just now. That is not a yes or a no. Refresh the page in a moment.',
   },
 };
 
@@ -461,7 +461,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
   if (loading) {
     return (
       <article className="cm-card cm-card-wide cm-regreview" aria-busy="true">
-        <p className="cm-muted">Loading registration review…</p>
+        <p className="cm-muted">Loading…</p>
       </article>
     );
   }
@@ -475,7 +475,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
   if (!review) {
     return (
       <article className="cm-card cm-card-wide cm-regreview">
-        <p className="cm-muted">Registration review is unavailable.</p>
+        <p className="cm-muted">This could not be loaded.</p>
       </article>
     );
   }
@@ -503,21 +503,21 @@ export const CustomerRegistrationReviewPanel: React.FC<{
     <article className="cm-card cm-card-wide cm-regreview" aria-labelledby="cm-regreview-title">
       <div className="cm-card-heading cm-regreview__heading">
         <div>
-          <p className="cm-eyebrow">REGISTRATION REVIEW · READ ONLY</p>
-          <h2 id="cm-regreview-title">Activation readiness</h2>
+          <p className="cm-eyebrow">REGISTRATION</p>
+          <h2 id="cm-regreview-title">Is this account ready?</h2>
         </div>
         <span className={badge.className}>{badge.label}</span>
       </div>
 
-      <div className="cm-regreview__answers" aria-label="Staff activation questions answered">
+      <div className="cm-regreview__answers" aria-label="Account at a glance">
         <div
           className={`cm-regreview__answer cm-regreview__answer--${activation.state.toLowerCase()}`}
           data-testid="b02-activation-state"
         >
-          <p className="cm-regreview__answer-label">Staff activation</p>
+          <p className="cm-regreview__answer-label">Account opened</p>
           <p className="cm-regreview__answer-value">
             {activation.state === 'ACTIVE'
-              ? 'Complete'
+              ? 'Yes'
               : activation.state === 'READY_TO_ACTIVATE'
                 ? 'Not yet done'
                 : activation.state === 'BLOCKED'
@@ -526,12 +526,12 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           </p>
           <p className="cm-regreview__answer-next">
             {activation.state === 'ACTIVE'
-              ? `Open. The account status is ${plainWords(review.customerStatus)}.`
+              ? 'The account is open. Nothing is left for staff to do.'
               : activation.state === 'READY_TO_ACTIVATE'
                 ? 'What to do: open the Overview tab above and choose Activate.'
                 : activation.state === 'BLOCKED'
-                  ? `What to do: fix ${activation.outstanding.length === 1 ? 'the outstanding requirement' : `${activation.outstanding.length} outstanding requirements`} below.`
-                  : 'Next action: restore the unavailable evidence reads, then reload this page to re-read the result.'}
+                  ? `What to do: fix ${activation.outstanding.length === 1 ? 'the item' : `${activation.outstanding.length} items`} marked below.`
+                  : 'We could not read everything. Refresh the page in a moment.'}
           </p>
         </div>
         <div
@@ -539,7 +539,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           data-testid="b02-financial-activity"
           data-outcome={access.outcome}
         >
-          <p className="cm-regreview__answer-label">Transaction access</p>
+          <p className="cm-regreview__answer-label">Can they send money?</p>
           <p className="cm-regreview__answer-value">{access.label}</p>
           {/* Scoped to the live check on purpose. This is what the money-movement services answer
               when a transaction is attempted, NOT a recorded governance decision — reading it as
@@ -566,7 +566,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
             className="cm-regreview__answer-details"
             data-testid="b02-financial-activity-details"
           >
-            <summary>Technical details for support</summary>
+            <summary>For the technical team</summary>
             <dl>
               <div>
                 <dt>Check result</dt>
@@ -585,7 +585,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                 <dd>{plainWords(review.customerStatus)}</dd>
               </div>
               <div>
-                <dt>Active restrictions</dt>
+                <dt>Blocks</dt>
                 <dd>
                   {review.restrictions.active.length
                     ? review.restrictions.active.join(', ')
@@ -594,7 +594,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
               </div>
               <div>
                 <dt>Checked at</dt>
-                <dd>{review.evaluatedAt}</dd>
+                <dd>{lagosDateTime(review.evaluatedAt)}</dd>
               </div>
             </dl>
           </details>
@@ -603,10 +603,10 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           className={`cm-regreview__answer cm-regreview__answer--${activation.afterActivation.length ? 'outstanding' : 'met'}`}
           data-testid="b02-customer-outstanding"
         >
-          <p className="cm-regreview__answer-label">Still owed by the customer</p>
+          <p className="cm-regreview__answer-label">Left for the customer to do</p>
           <p className="cm-regreview__answer-value">
             {activation.afterActivation.length === 0
-              ? 'Nothing recorded'
+              ? 'Nothing'
               : activation.afterActivation
                   .map((requirement) =>
                     requirement.code === 'wallet' ? 'Wallet setup' : requirement.label,
@@ -615,22 +615,19 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           </p>
           <p className="cm-regreview__answer-next">
             {activation.afterActivation.length === 0
-              ? 'No claim or wallet step is outstanding.'
-              : 'The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.'}
+              ? 'They have finished setting up the app.'
+              : 'The customer does this in the app. Staff cannot do it for them.'}
           </p>
         </div>
       </div>
 
       <div className="cm-regreview__boundary" role="note" data-testid="b02-activation-boundary">
-        <strong>To open the account, go to the customer&apos;s</strong>
-        <p>
-          Looking at this page changes nothing. To open the account, use Activate on their Overview
-          tab.
-        </p>
+        <strong>Looking at this page changes nothing</strong>
+        <p>To open the account, use Activate on their Overview tab.</p>
         {activation.state === 'ACTIVE' && (
           <p>
-            This customer is already <strong>ACTIVE</strong>, so there is no activation left to take
-            here. Claim and wallet setup are the customer&apos;s own steps.
+            This account is already <strong>open</strong>. The customer sets up their own password
+            and wallet in the app.
           </p>
         )}
       </div>
@@ -652,7 +649,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           </dd>
         </div>
         <div>
-          <dt>Transaction access</dt>
+          <dt>Can they send money?</dt>
           {/* The same plain status the answer above uses. Raw codes are behind
               "Technical details for support" so the summary tiles never lead with them. */}
           <dd data-testid="b02-summary-transaction-access">
@@ -678,35 +675,35 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                 not a restriction on the customer's class: no eligibility, activation, permission or
                 admission path reads it. */}
             {review.effectiveConfiguration?.assignedClass?.eligibleForVerifiedTier === false
-              ? ' · Not the approved tier default for this tier'
+              ? ' · Not the usual class for their level'
               : review.effectiveConfiguration?.assignedClass?.eligibleForVerifiedTier === true
-                ? ' · The approved tier default for this tier'
+                ? ' · The usual class for their level'
                 : ''}
           </dd>
         </div>
         <div>
-          <dt>Verified tier</dt>
+          <dt>KYC level</dt>
           <dd>{plainWords(review.verifiedTier) ?? plainWords(review.defaults.kyc.level)}</dd>
         </div>
         <div>
-          <dt>KYC assessment</dt>
+          <dt>KYC check</dt>
           <dd>
             {plainWords(review.defaults.kyc.level)} · {plainWords(review.defaults.kyc.status)}
             {review.defaults.kyc.assessment?.status
-              ? ` (current: ${review.defaults.kyc.assessment.status})`
-              : ' (no current assessment)'}
+              ? ` (now ${plainWords(review.defaults.kyc.assessment.status)})`
+              : ''}
           </dd>
         </div>
         <div>
-          <dt>Onboarding workflow</dt>
+          <dt>Registration step</dt>
           <dd>
-            {plainWords(review.onboardingWorkflow.status) ?? 'Not started'} ·{' '}
-            {review.onboardingWorkflow.eligibility ?? 'No eligibility'}
+            {plainWords(review.onboardingWorkflow.status) || 'Not started'} ·{' '}
+            {plainWords(review.onboardingWorkflow.eligibility) || 'Not checked yet'}
           </dd>
         </div>
         <div>
           <dt>Wallet</dt>
-          <dd>{review.wallet ? `${review.wallet.currency} · ${review.wallet.status}` : 'None'}</dd>
+          <dd>{review.wallet ? plainWords(review.wallet.status) : 'None'}</dd>
         </div>
       </dl>
 
@@ -722,8 +719,8 @@ export const CustomerRegistrationReviewPanel: React.FC<{
       <section aria-labelledby="cm-regreview-requirements-title" className="cm-regreview__section">
         <div className="cm-regreview__section-heading">
           <div>
-            <p className="cm-regreview__eyebrow">SHARED READINESS CHECKLIST</p>
-            <h3 id="cm-regreview-requirements-title">Requirements</h3>
+            <p className="cm-regreview__eyebrow">CHECKLIST</p>
+            <h3 id="cm-regreview-requirements-title">What is needed</h3>
           </div>
           {/*
             This header used to read "5 of 8 met" while the list under it held seven items: the
@@ -733,16 +730,12 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           */}
           <span data-testid="b02-staff-requirements-count">
             {staffItems.filter((requirement) => requirement.state === 'MET').length} of{' '}
-            {staffItems.length} staff requirements met
+            {staffItems.length} done
           </span>
         </div>
         <p className="cm-regreview__description">
-          Produced by the same readiness service as the customer&apos;s own activation view, so the
-          two can never disagree. &quot;Cannot be determined&quot; means the platform could not read
-          the evidence — it is neither a pass nor a rejection. Two items are deliberately not
-          counted here and are listed where they belong instead:{' '}
-          <em>Account activated by MonieNaija</em> is about the account, and <em>Wallet made</em> is
-          the customer&apos;s own step, reported below.
+          All of these must be done before the account can open. The customer makes their own wallet
+          in the app.
         </p>
         <ul className="cm-regreview__requirements" data-testid="b02-staff-requirements">
           {staffItems.map((requirement) => (
@@ -792,8 +785,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
               </span>
             </div>
             <p className="cm-regreview__description">
-              These are not staff tasks. Staff activation never creates the customer&apos;s wallet,
-              passcode or transaction PIN.
+              Staff cannot do these. The customer makes their own wallet, password and PIN.
             </p>
             <ul className="cm-regreview__requirements" data-testid="b02-customer-requirements">
               {customerItems.map((requirement) => (
@@ -820,7 +812,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           <div className="cm-regreview__section-heading">
             <div>
               <p className="cm-regreview__eyebrow">MUST BE FIXED</p>
-              <h3 id="cm-regreview-blockers-title">Blockers</h3>
+              <h3 id="cm-regreview-blockers-title">What is blocking them</h3>
             </div>
           </div>
           <ul className="cm-regreview__requirements">
@@ -829,14 +821,14 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                 key={restriction}
                 className="cm-regreview__requirement cm-regreview__requirement--blocked"
               >
-                <span className="cm-regreview__requirement-label">Active restriction</span>
-                <span className="cm-regreview__requirement-state">{restriction}</span>
+                <span className="cm-regreview__requirement-label">Block</span>
+                <span className="cm-regreview__requirement-state">{plainWords(restriction)}</span>
               </li>
             ))}
             {review.identityConflicts > 0 ? (
               <li className="cm-regreview__requirement cm-regreview__requirement--blocked">
                 <span className="cm-regreview__requirement-label">
-                  Identity ownership conflicts
+                  ID already used by someone else
                 </span>
                 <span className="cm-regreview__requirement-state">{review.identityConflicts}</span>
               </li>
@@ -860,31 +852,26 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           <div className="cm-regreview__effective">
             {review.effectiveConfiguration.products.map((product) => (
               <div key={product.productCode} className="cm-regreview__effective-product">
-                <h4>
-                  {product.productName} ({plainWords(product.productCode)})
-                </h4>
+                <h4>{product.productName}</h4>
                 <p>
                   <strong>Fee:</strong>{' '}
                   {product.fee.status === 'NOT_CONFIGURED'
                     ? 'Missing'
                     : product.fee.status === 'AMBIGUOUS'
-                      ? `Ambiguous (${(product.fee.ambiguousRuleIds ?? []).join(', ')})`
+                      ? 'Two fees clash. Switch one off in Pricing.'
                       : product.fee.status === 'ZERO'
-                        ? `Explicit zero fee (rule ${shortReference(product.fee.ruleId) || '—'})`
-                        : `Set (version ${product.fee.ruleVersion ?? '—'})`}
+                        ? 'Free'
+                        : 'Set'}
                   {product.fee.quote
-                    ? `· On ${formatMinor(product.fee.quote.amountMinor, product.currency)}: fee ${formatMinor(product.fee.quote.feeMinor, product.currency)}, VAT ${formatMinor(product.fee.quote.vatMinor, product.currency)}, total ${formatMinor(product.fee.quote.totalMinor, product.currency)}`
+                    ? `. On ${formatMinor(product.fee.quote.amountMinor, product.currency)}: fee ${formatMinor(product.fee.quote.feeMinor, product.currency)}, VAT ${formatMinor(product.fee.quote.vatMinor, product.currency)}, total ${formatMinor(product.fee.quote.totalMinor, product.currency)}`
                     : ''}
                 </p>
-                <table
-                  className="cm-table"
-                  aria-label={`Limits for ${plainWords(product.productCode)}`}
-                >
+                <table className="cm-table" aria-label={`Limits for ${product.productName}`}>
                   <thead>
                     <tr>
                       <th>Limit</th>
                       <th>Value</th>
-                      <th>Source rule</th>
+                      <th>Comes from</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -895,16 +882,18 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                           {limit.status === 'MISSING'
                             ? 'Missing'
                             : limit.isUnlimited
-                              ? 'Unlimited (explicit)'
+                              ? 'No limit'
                               : limit.limitValueMinor != null
                                 ? formatMinor(limit.limitValueMinor, product.currency)
                                 : limit.limitValueCount != null
-                                  ? `${limit.limitValueCount} count`
+                                  ? `${limit.limitValueCount} a day`
                                   : '—'}
                         </td>
                         <td>
                           {limit.ruleId
-                            ? `${limit.ruleId}${limit.profileCode ? ` (${limit.profileCode})` : ''}${limit.source ? ` · ${limit.source}` : ''}`
+                            ? limit.profileCode
+                              ? plainWords(limit.profileCode)
+                              : 'Standard limit'
                             : '—'}
                         </td>
                       </tr>
@@ -923,11 +912,11 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           : mustFix.length > 0
             ? `${mustFix.length} thing(s) could not be checked. Do not open the account until they are clear.`
             : activation.state === 'READY_TO_ACTIVATE'
-              ? 'Every pre-activation requirement is confirmed. Next: Overview tab, then Activate.'
+              ? 'Everything is ready. Open the Overview tab, then press Activate.'
               : activation.state === 'UNCONFIRMED'
                 ? 'We could not check everything. That is not a yes or a no.'
-                : 'Requirements remain outstanding; the account cannot be activated yet.'}{' '}
-        Checked {review.evaluatedAt}.
+                : 'Some items are not done, so the account cannot open yet.'}{' '}
+        Checked {lagosDateTime(review.evaluatedAt)}.
       </p>
     </article>
   );

@@ -193,7 +193,7 @@ test('shell navigation protects an entered recovery statement', async () => {
     target: { value: fakeStatement },
   });
   fireEvent.click(view.getByTestId('nav-dashboard'));
-  expect(view.getByRole('dialog', { name: 'Leave recovery review?' })).toBeTruthy();
+  expect(view.getByRole('dialog', { name: 'Leave this page?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
   expect(view.getByLabelText('Recovery statement (JWT)')).toHaveProperty('value', fakeStatement);
   fireEvent.click(view.getByTestId('nav-dashboard'));

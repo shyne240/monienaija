@@ -507,7 +507,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
     expect(server.events[0].eventEnabled).toBe(true);
     expect(maker.getByTestId(`event-master-${A}`).textContent).toBe("on");
     expect(maker.getByTestId(`event-pending-${A}`).textContent).toContain(
-      'EVENT: disable — Pending approval',
+      "EVENT: disable — Waiting for approval",
     );
     const disableId = server.proposals[0].approvalId;
     maker.unmount();
@@ -895,7 +895,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
     fireEvent.click(checker.getByTestId(`approve-change-${id}`));
     const feedback = await checker.findByTestId('checker-feedback-error');
     expect(feedback.textContent).toMatch(
-      /Approval recorded, but execution could not be confirmed.*Temporary execution failure/i,
+      /Approved, but we could not confirm that it is in use: Temporary execution failure\./i,
     );
     expect(feedback.textContent).not.toMatch(/approved and executed/i);
     await ready(checker);
@@ -954,7 +954,7 @@ describe('H-04/H-06 — versioned event-master controls', () => {
       /version has changed/i,
     );
     await waitFor(() =>
-      expect(checker.getByTestId(`change-request-row-${id}`).textContent).toContain("In use"),
+      expect(checker.getByTestId(`change-request-row-${id}`).textContent).toContain('APPROVED'),
     );
     await ready(checker);
     expect(server.events[0].eventEnabled).toBe(true);
@@ -1051,14 +1051,14 @@ describe('H-04/H-06 — versioned event-master controls', () => {
     expect(view.getByTestId(`event-pending-${A}`).textContent).toBe("");
     fireEvent.click(view.getByTestId('notif-tab-approvals'));
     expect(view.getByTestId(`change-request-row-${base.approvalId}`).textContent).toContain(
-      'CANCELLED',
+      "Cancelled",
     );
     expect(
       view.getByTestId('change-request-row-550e8400-e29b-41d4-a716-000000000002').textContent,
-    ).toContain('EXPIRED');
+    ).toContain("Expired");
     expect(
       view.getByTestId('change-request-row-550e8400-e29b-41d4-a716-000000000003').textContent,
-    ).toContain('UNKNOWN');
+    ).toContain("Unknown");
     expect(view.queryByTestId(`approve-change-${base.approvalId}`)).toBeNull();
   });
 

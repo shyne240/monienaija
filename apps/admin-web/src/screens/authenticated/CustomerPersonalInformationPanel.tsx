@@ -1539,11 +1539,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               </div>
               <div>
                 <dt>What changed</dt>
-                <dd>{savedSection}</dd>
-              </div>
-              <div>
-                <dt>Phone confirmed</dt>
-                <dd>What was saved</dd>
+                <dd>{plainWords(savedSection)}</dd>
               </div>
             </dl>
             <p className="cm-policy-note cm-policy-note--saved" role="note">

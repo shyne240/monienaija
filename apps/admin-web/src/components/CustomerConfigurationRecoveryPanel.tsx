@@ -1,4 +1,5 @@
 import { plainWords } from '../utils/plain-words';
+import { lagosDateTime } from '../utils/display-time';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiClient, ApiError } from '../services/api-client';
@@ -258,7 +259,7 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
           <h2>Fix fees and limits</h2>
         </div>
         <span className="cm-chip" data-testid="c360-config-recovery-state">
-          {status.restrictionActive ? 'Restriction in force' : 'Nothing is blocking them here'}
+          {status.restrictionActive ? 'Blocked' : 'Nothing is blocking them here'}
         </span>
       </div>
 
@@ -282,22 +283,16 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
           <p className="cm-muted" data-testid="c360-config-recovery-still-blocked">
             The fees and limits block is gone, but they still cannot send money.{' '}
             {transactionAccess.reason
-              ? `The live eligibility check still refuses this customer: “${transactionAccess.reason}”.`
-              : 'The live eligibility check still refuses this customer.'}{' '}
-            Nothing else is recorded as a block.
+              ? `The reason given is: ${transactionAccess.reason}.`
+              : 'No reason was given.'}{' '}
             {outstandingRequirements.length > 0 ? (
               <>
                 {' '}
-                Activation readiness below still reports {listPhrase(outstandingRequirements)} as
-                not met. This page has no control for those, and clearing a fee or limit will not
-                make them pass.
+                Still not done: {listPhrase(outstandingRequirements)}. Fixing fees or limits will
+                not help with that.
               </>
             ) : (
-              <>
-                {' '}
-                No readiness requirement is outstanding either, so the remaining cause is not shown
-                on this page — send this customer to support rather than retrying the recheck.
-              </>
+              <> The cause is not shown here. Tell the technical team.</>
             )}
           </p>
         )}
@@ -307,14 +302,14 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
         others.length > 0 && (
           <p className="cm-muted" data-testid="c360-config-recovery-still-blocked">
             The fees and limits block is gone, but they still cannot send money. A{' '}
-            {others.map(restrictionLabel).join(' and ')} restriction is also in force and is not
-            cleared here — it belongs to the team that owns it, and this card never touches it.
+            {others.map(restrictionLabel).join(' and ')} block is also on this customer. Only the
+            team that put it there can remove it.
           </p>
         )}
 
       {!status.restrictionActive && transactionAccess?.outcome === 'ALLOWED' && (
         <p className="cm-muted" data-testid="c360-config-recovery-admits">
-          The live eligibility check now passes for this customer.
+          This customer can send money again.
         </p>
       )}
 
@@ -345,11 +340,8 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
 
       {others.length > 0 && (
         <p className="cm-muted" data-testid="c360-config-recovery-other-restrictions">
-          {others.map(restrictionLabel).join(' and ')} {others.length === 1 ? 'is' : 'are'} is also
-          blocking this customer. Check again removes only the fees and limits block, so{' '}
-          {others.length === 1 ? 'that one keeps' : 'those keep'} blocking transactions until the
-          team that owns {others.length === 1 ? 'it' : 'them'} lifts{' '}
-          {others.length === 1 ? 'it' : 'them'}.
+          Another block is also on this customer: {others.map(restrictionLabel).join(' and ')}.
+          Check again does not remove it. Only the team that put it there can.
         </p>
       )}
 
@@ -358,7 +350,7 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
           status.configurationComplete ? (
             <form onSubmit={submit}>
               <label>
-                Reason for the recheck{' '}
+                Why are you checking again?{' '}
                 <input
                   value={reason}
                   maxLength={500}
@@ -372,13 +364,13 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
                 disabled={state === 'saving' || reason.trim().length === 0}
                 data-testid="c360-config-recovery-recheck"
               >
-                {state === 'saving' ? 'Rechecking…' : 'Run recheck and clear the restriction'}
+                {state === 'saving' ? 'Checking…' : 'Check again and remove the block'}
               </button>
             </form>
           ) : (
             <p className="cm-muted" data-testid="c360-config-recovery-blocked-action">
-              What to do: set the missing fee or limit above, then press <em>Reload status</em>. It
-              will not remove the block until everything is set.
+              What to do: set the missing fee or limit above, then press <em>Refresh</em>. It will
+              not remove the block until everything is set.
             </p>
           )
         ) : (
@@ -403,12 +395,12 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
         Reload status
       </button>
       <details className="cm-muted" data-testid="c360-config-recovery-details">
-        <summary>Technical details for support</summary>
+        <summary>For the technical team</summary>
         <p>Everything set: {status.configurationComplete ? 'yes' : 'no'}</p>
         <p>Missing items: {status.issues.map((issue) => issue.code).join(', ') || 'none'}</p>
         <p>Blocked: {status.restrictionActive ? 'yes' : 'no'}</p>
-        <p>Other active restrictions: {status.otherActiveRestrictions.join(', ') || 'none'}</p>
-        <p>Checked at: {status.evaluatedAt}</p>
+        <p>Other blocks: {status.otherActiveRestrictions.join(', ') || 'none'}</p>
+        <p>Checked at: {lagosDateTime(status.evaluatedAt)}</p>
       </details>
     </article>
   );

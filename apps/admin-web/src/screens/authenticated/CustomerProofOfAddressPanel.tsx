@@ -389,7 +389,7 @@ async function settled<T>(promise: Promise<T>): Promise<{ value: T } | { error: 
 interface CustomerProofOfAddressPanelProps {
   customerId: string;
   onGuardChange?: (guarded: boolean, busy: boolean) => void;
-  /** Recorded Tier 3 signals for the approved C05 card; all optional so the panel can be
+  /** What we know for Level 3 for the approved C05 card; all optional so the panel can be
    * rendered standalone (tests) without the Customer 360 read context. */
   customerType?: string;
   customerStatus?: string;
@@ -766,13 +766,13 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
     selectedFile && maxUploadBytes > 0 && selectedFile.size > maxUploadBytes,
   );
   const uploadUnavailableReason = !canViewAddress
-    ? 'Your role must also be authorized to view a customer residential address before you can link an upload.'
+    ? 'Your role must also be able to see the home address.'
     : addressError
       ? addressError
       : addresses.length === 0
-        ? 'Add or restore an active residential address before uploading evidence.'
+        ? 'Add a home address first.'
         : documentError
-          ? 'Document history could not be loaded; upload remains disabled until records can be refreshed.'
+          ? 'The papers could not be loaded. Refresh before you add one.'
           : null;
   const canSubmitUpload = Boolean(
     capabilities?.enabled &&
@@ -897,10 +897,10 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
       }
       setNotice(
         result.documentStatus === 'QUARANTINED'
-          ? 'The upload was retained in quarantine because scanning did not return a clean result. Preview and download remain unavailable; this is not a verification or approval decision.'
+          ? 'The file was saved but the virus check did not pass, so nobody can open it.'
           : result.documentStatus === 'AVAILABLE'
-            ? 'The submission is available with a clean malware scan. A clean scan does not verify or approve the evidence.'
-            : `The matching submission currently has status ${plainWords(result.documentStatus)}. Review its history; this may be a replay of an earlier upload.`,
+            ? 'Added. The virus check passed. Someone still has to check the paper.'
+            : `This paper was already added. Its status is ${plainWords(result.documentStatus)}.`,
       );
       setPendingUpload(null);
       setUploadReviewed(false);
@@ -1169,7 +1169,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
       setLifecycleReason('');
       setNotice(
         action === 'withdraw'
-          ? 'The document was withdrawn. Content access is disabled and the reason is recorded in history.'
+          ? 'Taken back. Nobody can open it now, and your reason is saved.'
           : 'Put away. It is kept for the record. Nothing was deleted.',
       );
       refresh();
@@ -1181,7 +1181,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
         setLifecycleError(
           status === 409
             ? 'Someone changed this first. Refresh and check.'
-            : mutationErrorMessage(error, action === 'withdraw' ? 'Withdrawal' : 'Archive'),
+            : mutationErrorMessage(error, 'the change'),
         );
       }
     } finally {
@@ -1215,14 +1215,12 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
   return (
     <div className="cm-proof-address-stack">
       <nav className="cm-section-nav" aria-label="Address verification sections">
-        <a href="#cm-poa-title">Documentary evidence</a>
+        <a href="#cm-poa-title">Papers</a>
         {capabilities?.enabled && !loading && canShowUploadForm && (
-          <a href="#cm-poa-upload-heading">Evidence upload</a>
+          <a href="#cm-poa-upload-heading">Add a paper</a>
         )}
-        {capabilities?.enabled && !loading && (
-          <a href="#cm-poa-history-heading">Submission history</a>
-        )}
-        <a href="#cm-physical-address-title">Physical verification</a>
+        {capabilities?.enabled && !loading && <a href="#cm-poa-history-heading">Papers added</a>}
+        <a href="#cm-physical-address-title">Home visit</a>
       </nav>
       <div className="cm-poa-grid">
         <div className="cm-poa-column">
@@ -1236,19 +1234,18 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                 className={`cm-status ${capabilities?.enabled ? 'cm-status-active' : 'cm-status-draft'}`}
               >
                 {capabilities?.enabled
-                  ? 'Secure upload enabled'
+                  ? 'Papers can be added'
                   : !canViewMetadata
-                    ? 'Access restricted'
+                    ? 'Hidden for your role'
                     : loading
                       ? 'Checking…'
                       : capabilitiesError
-                        ? 'Status unavailable'
-                        : 'Not enabled'}
+                        ? 'Not known'
+                        : 'Switched off'}
               </span>
             </div>
             <p className="cm-supporting-text">
-              Proof of Address is a separate evidence record linked to a residential address. It is
-              not the residential address itself and is not an identity-verification result.
+              A paper that shows where the customer lives, such as a light bill.
             </p>
 
             <dl className="cm-poa-summary">
@@ -1256,7 +1253,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                 <dt>Home address</dt>
                 <dd>
                   {!canViewAddress
-                    ? 'Restricted — address permission required'
+                    ? 'Hidden for your role'
                     : loading
                       ? 'Checking…'
                       : addresses.length > 0
@@ -1267,27 +1264,25 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                 </dd>
               </div>
               <div>
-                <dt>Documentary evidence</dt>
+                <dt>Papers</dt>
                 <dd>
                   <span
                     className={`cm-status ${capabilities?.enabled ? 'cm-status-active' : 'cm-status-draft'}`}
                   >
-                    {capabilities?.enabled ? 'Secure upload enabled' : 'Not enabled'}
+                    {capabilities?.enabled ? 'Papers can be added' : 'Switched off'}
                   </span>
                 </dd>
               </div>
             </dl>
 
             <div className="cm-policy-notice" role="note">
-              <strong>Policy-neutral candidates only.</strong> These are the kinds of papers you can
-              add. Adding one does not approve it or raise the KYC level. Someone still has to look
-              at it.
+              <strong>These are the kinds of papers you can add.</strong> Adding one does not
+              approve it or raise the KYC level. Someone still has to look at it.
             </div>
 
             {!canViewMetadata && (
               <p className="cm-empty-state" role="status">
-                Your current role is not authorized to view Proof of Address metadata. No customer
-                document records have been requested or displayed.
+                Your role cannot see these papers.
               </p>
             )}
             {capabilitiesError && (
@@ -1295,17 +1290,15 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                 {capabilitiesError}
               </div>
             )}
-            {loading && canViewMetadata && (
-              <p className="cm-empty-state">Checking secure document access…</p>
-            )}
+            {loading && canViewMetadata && <p className="cm-empty-state">Loading…</p>}
             {capabilities && !capabilities.enabled && (
               <>
                 <div className="cm-poa-gate-note" role="status">
                   <strong>Uploading is switched off</strong>
-                  No papers can be added, opened or removed while uploading is switched off .
+                  No papers can be added, opened or removed while uploading is switched off.
                 </div>
                 <button className="cm-button cm-button-secondary" type="button" disabled>
-                  Upload evidence unavailable
+                  Add a paper
                 </button>
               </>
             )}
@@ -1329,17 +1322,13 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                   >
                     <div className="cm-table-meta">
                       <span id="cm-poa-upload-heading">
-                        {replacementTarget
-                          ? `Upload replacement for revision ${replacementTarget.revisionNumber}`
-                          : 'Add Proof of Proof of address'}
+                        {replacementTarget ? 'Replace a paper' : 'Add a paper'}
                       </span>
-                      <span>Maximum file size: {formatBytes(maxUploadBytes)}</span>
+                      <span>Largest file: {formatBytes(maxUploadBytes)}</span>
                     </div>
                     {replacementTarget && (
                       <div className="cm-policy-notice" role="note">
-                        The replacement keeps the original residential address and candidate
-                        classification. A new revision is created; previous records remain in
-                        history.
+                        The new paper keeps the same address and type. The old one stays in history.
                         {canUpload && (
                           <button
                             className="cm-text-button"
@@ -1370,7 +1359,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                       >
                         <div className="cm-wizard-field-grid cm-poa-metadata-preview">
                           <label htmlFor="cm-poa-category">
-                            Candidate category
+                            Kind of paper
                             <select
                               id="cm-poa-category"
                               value={category}
@@ -1388,7 +1377,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                             </select>
                           </label>
                           <label htmlFor="cm-poa-document-type">
-                            Candidate document type
+                            Which paper
                             <select
                               id="cm-poa-document-type"
                               value={documentType}
@@ -1406,7 +1395,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                             </select>
                           </label>
                           <label htmlFor="cm-poa-associated-address">
-                            Associated residential address
+                            Home address
                             <select
                               id="cm-poa-associated-address"
                               value={addressId}
@@ -1418,7 +1407,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                               required
                             >
                               {addresses.length === 0 && (
-                                <option value="">No residential address available</option>
+                                <option value="">No home address yet</option>
                               )}
                               {addresses.map((address) => (
                                 <option key={address.id} value={address.id}>
@@ -1428,7 +1417,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                             </select>
                           </label>
                           <label htmlFor="cm-poa-document-date">
-                            Document date (metadata only)
+                            Date on the paper
                             <input
                               id="cm-poa-document-date"
                               type="date"
@@ -1454,7 +1443,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                             />
                           </label>
                           <label htmlFor="cm-poa-file">
-                            Document file (PDF, JPG, JPEG, PNG)
+                            File (PDF, JPG or PNG)
                             <input
                               key={fileInputKey}
                               id="cm-poa-file"
@@ -1484,14 +1473,13 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                             disabled={!canSubmitUpload || Boolean(uploadUnavailableReason)}
                           >
                             {uploadBusy
-                              ? 'Uploading and scanning…'
+                              ? 'Adding…'
                               : replacementTarget
                                 ? 'Upload replacement'
-                                : 'Upload Proof of Address'}
+                                : 'Add this paper'}
                           </button>
                           <span className="cm-muted">
-                            Upload does not verify or approve evidence and cannot change physical
-                            verification, Tier 3, or wallet status.
+                            Adding a paper does not change the KYC level.
                           </span>
                         </div>
                       </fieldset>
@@ -1503,7 +1491,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                         disabled={uploadBusy || lifecycleBusy}
                         onClick={() => setConfirmDiscardDraft(true)}
                       >
-                        Discard upload draft
+                        Clear this form
                       </button>
                     )}
                     <p className="cm-muted">
@@ -1513,7 +1501,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                     {pendingUpload && (
                       <div className="cm-policy-notice cm-policy-notice-warning" role="status">
                         <p>
-                          Retained request: {pendingUpload.file.name} ·{' '}
+                          Waiting to be added: {pendingUpload.file.name} ·{' '}
                           {plainWords(pendingUpload.category)} /{' '}
                           {plainWords(pendingUpload.documentType)} · address{' '}
                           {<RecordNumber value={pendingUpload.addressId} />}
@@ -1533,7 +1521,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                           disabled={uploadBusy || lifecycleBusy}
                           onClick={refresh}
                         >
-                          Refresh records for upload review
+                          Refresh the papers
                         </button>{' '}
                         <button
                           type="button"
@@ -1541,7 +1529,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                           disabled={!uploadReviewRead || loading || uploadBusy}
                           onClick={() => setUploadReviewed(true)}
                         >
-                          I reviewed the records and history
+                          I have checked the papers
                         </button>{' '}
                         <button
                           type="button"
@@ -1555,7 +1543,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                           }
                           onClick={() => void uploadDocument()}
                         >
-                          Retry same upload
+                          Try the same file again
                         </button>{' '}
                         {!confirmAbandonUpload ? (
                           <button
@@ -1564,7 +1552,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                             disabled={uploadBusy}
                             onClick={() => setConfirmAbandonUpload(true)}
                           >
-                            Abandon pending upload
+                            Forget this file
                           </button>
                         ) : (
                           <div>
@@ -1573,7 +1561,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                               file?
                             </p>
                             <button type="button" onClick={() => setConfirmAbandonUpload(false)}>
-                              Keep pending upload
+                              Keep it
                             </button>{' '}
                             <button
                               type="button"
@@ -1589,7 +1577,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                                 );
                               }}
                             >
-                              Discard pending upload
+                              Forget this file
                             </button>
                           </div>
                         )}
@@ -1599,11 +1587,9 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                 )}
 
                 <div id="cm-poa-history-heading" className="cm-table-meta cm-poa-history-heading">
-                  <span>Submission history</span>
+                  <span>Papers added</span>
                   <span>
-                    {listLoaded
-                      ? `${documents.length} of ${documentTotal} records`
-                      : 'Records not loaded'}
+                    {listLoaded ? `${documents.length} of ${documentTotal} records` : 'Not loaded'}
                   </span>
                   <button
                     className="cm-text-button"
@@ -1620,41 +1606,34 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                     {documentError}
                   </div>
                 )}
-                {!listLoaded && !documentError && (
-                  <p className="cm-empty-state">Loading document records…</p>
-                )}
+                {!listLoaded && !documentError && <p className="cm-empty-state">Loading…</p>}
                 {listLoaded && documents.length === 0 && (
                   <p className="cm-empty-state">This customer has no proof of address yet.</p>
                 )}
                 {listLoaded && documents.length > 0 && (
                   <div className="cm-poa-filter-panel">
-                    <p>
-                      Filter loaded records by document state. Other records may be available on
-                      later pages; document state is not a review decision.
-                    </p>
+                    <p>Show only one status.</p>
                     <WorkspaceFilterTabs
-                      label="Loaded evidence state"
+                      label="Status"
                       value={documentFilter}
                       disabled={reviewLocked || Boolean(pendingLifecycle)}
                       options={[
-                        { value: 'ALL', label: 'All loaded' },
+                        { value: 'ALL', label: 'All' },
                         { value: 'AVAILABLE', label: 'Available' },
                         { value: 'QUARANTINED', label: 'Quarantined' },
                         { value: 'SUPERSEDED', label: 'Superseded' },
-                        { value: 'WITHDRAWN', label: 'Withdrawn' },
-                        { value: 'ARCHIVED', label: 'Archived' },
+                        { value: 'WITHDRAWN', label: 'Taken back' },
+                        { value: 'ARCHIVED', label: 'Put away' },
                       ]}
                       onChange={setDocumentFilter}
                     />
                     <span>
-                      {visibleDocuments.length} of {documents.length} loaded records shown
+                      {visibleDocuments.length} of {documents.length} shown
                     </span>
                   </div>
                 )}
                 {listLoaded && documents.length > 0 && visibleDocuments.length === 0 && (
-                  <p className="cm-empty-state">
-                    No loaded records match this state. Load more records or select another state.
-                  </p>
+                  <p className="cm-empty-state">Nothing with this status.</p>
                 )}
                 <div className="cm-poa-document-list">
                   {visibleDocuments.map((document) => {
@@ -1707,11 +1686,11 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                                       (address) => address.id === document.residentialAddressId,
                                     )!,
                                   )
-                                : 'Address record not available to this role'}
+                                : 'Hidden for your role'}
                             </dd>
                           </div>
                           <div>
-                            <dt>Document date</dt>
+                            <dt>Date on the paper</dt>
                             <dd>{formatDocumentDate(document.documentDate)}</dd>
                           </div>
                           <div>
@@ -1719,24 +1698,22 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                             <dd>{document.issuerName || 'Not recorded'}</dd>
                           </div>
                           <div>
-                            <dt>Malware scan</dt>
-                            <dd>{document.scannerResult || 'Not recorded'}</dd>
+                            <dt>Virus check</dt>
+                            <dd>{plainWords(document.scannerResult) || 'Not recorded'}</dd>
                           </div>
                           <div>
-                            <dt>Review metadata</dt>
+                            <dt>Checked by staff</dt>
                             <dd>{plainWords(document.reviewStatus)}</dd>
                           </div>
                           <div>
-                            <dt>Detected format</dt>
+                            <dt>File type</dt>
                             <dd>{plainWords(document.detectedMimeType) || 'Not recorded'}</dd>
                           </div>
                         </dl>
 
                         {document.documentStatus === 'QUARANTINED' && (
                           <p className="cm-policy-notice cm-policy-notice-warning" role="status">
-                            This document is quarantined. Preview and download are unavailable until
-                            a clean scan is recorded. Quarantine is not a rejection or approval
-                            decision.
+                            The virus check has not passed, so this paper cannot be opened.
                           </p>
                         )}
                         <div className="cm-actions-row cm-poa-document-actions">
@@ -1777,7 +1754,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                                 Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id)
                               }
                             >
-                              Replace with a new revision
+                              Replace
                             </button>
                           )}
                           {canWithdrawDocument && (
@@ -1795,7 +1772,8 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                                 Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id)
                               }
                             >
-                              Withdraw
+                              {' '}
+                              Take back{' '}
                             </button>
                           )}
                           {canArchiveDocument && (
@@ -1813,7 +1791,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                                 Object.prototype.hasOwnProperty.call(lifecycleReviews, document.id)
                               }
                             >
-                              Archive withdrawn record
+                              Put this away
                             </button>
                           )}
                           {canViewMetadata && (
@@ -1852,27 +1830,20 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                           </div>
                         )}
                         {!canDownload && contentAvailable && (
-                          <p className="cm-muted">
-                            Preview and download are hidden because this role has no
-                            document-content permission.
-                          </p>
+                          <p className="cm-muted">Your role cannot open this paper.</p>
                         )}
                         {canDownload &&
                           !contentAvailable &&
                           !['QUARANTINED', 'WITHDRAWN', 'ARCHIVED', 'SUPERSEDED'].includes(
                             document.documentStatus,
-                          ) && (
-                            <p className="cm-muted">
-                              Content is not available for this document state.
-                            </p>
-                          )}
+                          ) && <p className="cm-muted">This paper cannot be opened.</p>}
 
                         {history?.visible && (
                           <section
                             className="cm-poa-history-panel"
                             aria-label={`History for revision ${document.revisionNumber}`}
                           >
-                            <h4>Recorded document history</h4>
+                            <h4>History</h4>
                             {history.error && (
                               <p className="cm-error" role="alert">
                                 {history.error}
@@ -1912,7 +1883,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                                   void loadHistory(document.id, history.page + 1, true)
                                 }
                               >
-                                Load older history
+                                Show older
                               </button>
                             )}
                           </section>
@@ -1929,7 +1900,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                       onClick={() => void loadMoreDocuments()}
                       disabled={loadingMore}
                     >
-                      {loadingMore ? 'Loading…' : 'Load more records'}
+                      {loadingMore ? 'Loading…' : 'Show more'}
                     </button>
                   </div>
                 )}
@@ -1942,10 +1913,10 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
               className="cm-card cm-card-wide cm-poa-signals"
               aria-labelledby="cm-poa-signals-title"
             >
-              <h2 id="cm-poa-signals-title">Recorded Tier 3 signals</h2>
+              <h2 id="cm-poa-signals-title">What we know for Level 3</h2>
               <dl className="cm-poa-signal-list">
                 <div>
-                  <dt>Customer activation</dt>
+                  <dt>Account</dt>
                   <dd>{plainWords(customerStatus)}</dd>
                 </div>
                 <div>
@@ -1961,18 +1932,17 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                   </dd>
                 </div>
                 <div>
-                  <dt>Identity verification</dt>
-                  <dd>Not separately recorded</dd>
+                  <dt>BVN and NIN</dt>
+                  <dd>Not checked yet</dd>
                 </div>
                 <div>
-                  <dt>Approved Tier 3 policy</dt>
+                  <dt>Level 3 rules</dt>
                   <dd>Not set up</dd>
                 </div>
               </dl>
               <div className="cm-policy-note" role="note">
-                <strong>No inferred approval</strong>
-                Recorded signals are read from separate customer records; they do not establish Tier
-                3 eligibility, and no wallet-tier or privilege change is available from this screen.
+                <strong>Good to know</strong>
+                Nothing here changes the KYC level.
               </div>
             </section>
           )}
@@ -1983,7 +1953,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
             <div className="cm-card-heading">
               <div>
                 <p className="cm-eyebrow">IN-PERSON / PROVIDER WORKFLOW</p>
-                <h2 id="cm-physical-address-title">Physical address verification</h2>
+                <h2 id="cm-physical-address-title">Home visit</h2>
               </div>
               <span className="cm-status">Not set up</span>
             </div>
@@ -2006,9 +1976,8 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
               </div>
             </dl>
             <div className="cm-poa-no-approval" role="note">
-              <strong>No inferred approval</strong>A paper that has been uploaded is not yet
-              approved. Visiting an address needs an officer and a second person, and is not
-              available yet.
+              <strong>Good to know</strong> A paper that has been uploaded is not yet approved.
+              Visiting an address needs an officer and a second person, and is not available yet.
             </div>
           </section>
         </aside>
@@ -2034,7 +2003,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
               <div>
                 <p className="cm-eyebrow">AUTHORIZED DOCUMENT PREVIEW</p>
                 <h2 id="cm-poa-preview-title">
-                  {preview.document.originalFileName || 'Proof of Address document'}
+                  {preview.document.originalFileName || 'Proof of address'}
                 </h2>
               </div>
               <button
@@ -2045,14 +2014,11 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                 Close preview
               </button>
             </div>
-            <p className="cm-muted">
-              {plainWords(preview.mimeType)} · preview is provided only for an available,
-              malware-clean record. This does not constitute documentary approval.
-            </p>
+            <p className="cm-muted">{plainWords(preview.mimeType)}</p>
             {preview.mimeType === 'application/pdf' ? (
               <iframe
                 className="cm-poa-pdf-preview"
-                title={`Preview of ${preview.document.originalFileName || 'Proof of Address document'}`}
+                title={`Preview of ${preview.document.originalFileName || 'Proof of address'}`}
                 src={preview.objectUrl}
                 sandbox=""
                 referrerPolicy="no-referrer"
@@ -2062,13 +2028,12 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                 <img
                   className="cm-poa-image-preview"
                   src={preview.objectUrl}
-                  alt={`Preview of ${preview.document.originalFileName || 'Proof of Address document'}`}
+                  alt={`Preview of ${preview.document.originalFileName || 'Proof of address'}`}
                 />
               </div>
             ) : (
               <p className="cm-empty-state">
-                This file format cannot be previewed in the browser. Use the authorized download
-                action.
+                This file cannot be shown here. Use the download action.
               </p>
             )}
           </section>
@@ -2085,25 +2050,22 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
             aria-modal="true"
             aria-labelledby="cm-poa-discard-title"
           >
-            <h2 id="cm-poa-discard-title">Discard upload draft?</h2>
-            <p>
-              The selected file and unsaved metadata will be lost. This does not remove any document
-              already uploaded.
-            </p>
+            <h2 id="cm-poa-discard-title">Clear this form?</h2>
+            <p>The file you chose will be cleared. Papers already added stay.</p>
             <div className="cm-actions-row">
               <button
                 type="button"
                 className="cm-button cm-button-secondary"
                 onClick={() => setConfirmDiscardDraft(false)}
               >
-                Keep draft
+                Keep it
               </button>{' '}
               <button
                 type="button"
                 className="cm-button cm-button-danger"
                 onClick={cancelReplacement}
               >
-                Discard draft
+                Clear
               </button>
             </div>
           </section>
@@ -2122,14 +2084,12 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
           >
             <p className="cm-eyebrow">PAPERS</p>
             <h2 id="cm-poa-lifecycle-title">
-              {pendingLifecycle.action === 'withdraw'
-                ? 'Withdraw Proof of Address'
-                : 'Archive withdrawn record'}
+              {pendingLifecycle.action === 'withdraw' ? 'Take back this paper' : 'Put away'}
             </h2>
             <p>
               {pendingLifecycle.action === 'withdraw'
-                ? 'Withdrawal disables preview and download and records your reason. It does not change documentary approval, physical verification, Tier 3, or wallet status.'
-                : 'You can put a paper away only after it is withdrawn. Nothing is deleted.'}
+                ? 'Nobody will be able to open it after this. Your reason is saved. The KYC level does not change.'
+                : 'You can put a paper away only after it is taken back. Nothing is deleted.'}
             </p>
             <label className="cm-poa-reason-label" htmlFor="cm-poa-lifecycle-reason">
               Reason (required)
@@ -2175,8 +2135,8 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
                 {lifecycleBusy
                   ? 'Saving…'
                   : pendingLifecycle.action === 'withdraw'
-                    ? 'Confirm withdrawal'
-                    : 'Confirm archive'}
+                    ? 'Take it back'
+                    : 'Put it away'}
               </button>
             </div>
           </form>

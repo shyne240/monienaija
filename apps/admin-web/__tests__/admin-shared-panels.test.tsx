@@ -207,7 +207,7 @@ describe('Admin Web shared-screen improvements', () => {
     expect(view.getByText("Operations")).toBeTruthy();
     expect(view.container.querySelector('pre')).toBeNull();
 
-    fireEvent.change(view.getByLabelText('staff'), {
+    fireEvent.change(view.getByLabelText("Staff at a glance"), {
       target: { value: 'support-user-42' },
     });
     fireEvent.change(view.getByPlaceholderText('For example, left the company'), {

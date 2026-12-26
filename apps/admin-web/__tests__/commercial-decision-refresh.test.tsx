@@ -122,7 +122,7 @@ it('a confirmed rejection also tells the evaluation inbox to re-read', async () 
     />,
   );
 
-  const reject = await screen.findByRole('button', { name: 'Reject' });
+  const reject = await screen.findByRole('button', { name: 'Refuse' });
   await waitFor(() => expect((reject as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(reject);
 
@@ -177,7 +177,7 @@ it('executing an approved proposal still notifies, and still only after confirma
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 
-  await screen.findByText(/Apply response did not identify the saved rule/i);
+  await screen.findByText(/We could not confirm it was saved/i);
   expect(onDecided).not.toHaveBeenCalled();
 });
 
@@ -191,15 +191,13 @@ it('P05 a failed inbox read is an error with retry, never an empty inbox or a ze
       scopes={['privileged:approve']}
     />,
   );
-  expect(await screen.findByText("The requests could not be loaded")).toBeTruthy();
-  expect(screen.getByText(/matching count unavailable/)).toBeTruthy();
+  expect(await screen.findByText('The requests could not be loaded')).toBeTruthy();
+  expect(screen.getByText(/We could not count them/i)).toBeTruthy();
   expect(screen.queryByText('No matching approval proposals in your authorized scope.')).toBeNull();
   expect(screen.queryByText(/\(0 matching\)/)).toBeNull();
   mockInbox([]);
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(
-    await screen.findByText("Nothing waiting for you."),
-  ).toBeTruthy();
+  expect(await screen.findByText('Nothing waiting for you.')).toBeTruthy();
 });
 
 it('P05 a malformed inbox response is not verified as empty', async () => {

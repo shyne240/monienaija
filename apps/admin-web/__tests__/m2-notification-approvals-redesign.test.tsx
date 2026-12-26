@@ -61,7 +61,7 @@ test.each([
   ).rejects.toThrow(/We could not confirm it\. Refresh and check before you try again\./i);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   await expect(NotificationManagementApi.decideWorkforceApproval(id, 'approve')).rejects.toThrow(
-    /not confirmed/i,
+    /We could not confirm it\./i,
   );
 });
 
@@ -95,7 +95,7 @@ test.each([
   const result = await NotificationManagementApi.decideNotificationChangeRequest(id, 'approve', '');
   expect(result.status === 'LIVE' && result.data.status).toBe('APPROVED');
   expect(result.status === 'LIVE' && result.data.message).toMatch(
-    /execution could not be confirmed/i,
+    /could not confirm that it is in use/i,
   );
   (ApiClient.post as jest.Mock).mockResolvedValueOnce(execution);
   await expect(NotificationManagementApi.executeApprovedNotificationChange(id)).rejects.toThrow(
@@ -131,7 +131,7 @@ test('filters the loaded queue and returns focus from the inspector even if its 
     .spyOn(NotificationManagementApi, 'listChangeRequests')
     .mockResolvedValue(live([row(), row(other)]));
   render(<NotificationManagementScreen initialTab="approvals" />);
-  const trigger = await screen.findByRole('button', { name: `Inspect change ${id}` });
+  const trigger = await screen.findByRole('button', { name: /See change 521198/i });
   fireEvent.click(trigger);
   expect(document.activeElement).toBe(screen.getByTestId('notification-change-inspector'));
   fireEvent.keyDown(screen.getByTestId('notification-change-inspector'), { key: 'Escape' });
@@ -157,7 +157,7 @@ test('stale or refreshing queue rows cannot be actioned', async () => {
     .mockResolvedValueOnce(live([row()]))
     .mockReturnValueOnce(pending.promise);
   render(<NotificationManagementScreen initialTab="approvals" />);
-  const approve = await screen.findByRole('button', { name: `Approve change ${id}` });
+  const approve = await screen.findByRole('button', { name: /Approve change 521198/i });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect((approve as HTMLButtonElement).disabled).toBe(true);
@@ -180,11 +180,11 @@ test('denial is not success and requires fresh queue plus independent review', a
     approval: { id, status: 'REQUESTED' },
   });
   render(<NotificationManagementScreen initialTab="approvals" />);
-  const approve = await screen.findByRole('button', { name: `Approve change ${id}` });
+  const approve = await screen.findByRole('button', { name: /Approve change 521198/i });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
   expect((await screen.findByTestId('checker-feedback-error')).textContent).toMatch(
-    /not confirmed/i,
+    /We could not confirm it\./i,
   );
   expect(screen.queryByTestId('checker-feedback-success')).toBeNull();
   expect((approve as HTMLButtonElement).disabled).toBe(true);
@@ -214,7 +214,7 @@ test('a pending checker decision prevents a second direct or queue mutation', as
     .mockResolvedValue(live([row(), row(other)]));
   (ApiClient.post as jest.Mock).mockReturnValue(pending.promise);
   render(<NotificationManagementScreen initialTab="approvals" />);
-  const approve = await screen.findByRole('button', { name: `Approve change ${id}` });
+  const approve = await screen.findByRole('button', { name: /Approve change 521198/i });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.change(screen.getByLabelText("Request number"), { target: { value: other } });
   fireEvent.click(approve);
@@ -253,7 +253,7 @@ test('a refresh started before an uncertain decision cannot clear its required-r
     .mockResolvedValue(live([row()]));
   (ApiClient.post as jest.Mock).mockReturnValue(decision.promise);
   render(<NotificationManagementScreen initialTab="approvals" />);
-  const approve = await screen.findByRole('button', { name: `Approve change ${id}` });
+  const approve = await screen.findByRole('button', { name: /Approve change 521198/i });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
@@ -297,7 +297,7 @@ test('confirmed approval with unconfirmed execution locks direct and queue actio
       }),
     );
   render(<NotificationManagementScreen initialTab="approvals" />);
-  const approve = await screen.findByRole('button', { name: `Approve change ${id}` });
+  const approve = await screen.findByRole('button', { name: /Approve change 521198/i });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
   expect((await screen.findByTestId('notification-checker-review-lock')).textContent).toMatch(
@@ -331,7 +331,7 @@ test('a blocked checker write is not treated as proof that no decision occurred'
       message: 'Unavailable',
     });
   render(<NotificationManagementScreen initialTab="approvals" />);
-  const approve = await screen.findByRole('button', { name: `Approve change ${id}` });
+  const approve = await screen.findByRole('button', { name: /Approve change 521198/i });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
   expect(await screen.findByTestId('notification-checker-review-lock')).toBeTruthy();

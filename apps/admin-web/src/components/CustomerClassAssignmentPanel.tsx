@@ -125,6 +125,11 @@ function actionNote(effective: Effective | null): string {
   if (fromTierDefault(effective)) {
     return 'Nothing to do. Their KYC level already gives them a class. Change it only if they need a different one.';
   }
+  if (
+    effective.explicitStaffAssignment === false ||
+    (effective.source ?? '').toUpperCase() === 'REGISTRATION_DEFAULT'
+  )
+    return 'Nothing to do. Change it only if they need a different one.';
   return 'Staff chose this class.';
 }
 

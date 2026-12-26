@@ -6,7 +6,14 @@ import { plainWords } from '../utils/plain-words';
 import { lagosDateTime } from '../utils/display-time';
 
 function said(row: ApprovalRecord): string {
-  const role = (row.policy?.requestDetails as { roleKey?: unknown } | undefined)?.roleKey;
+  const details = (row.policy?.requestDetails ?? {}) as {
+    roleKey?: unknown;
+    agentName?: unknown;
+    customerName?: unknown;
+  };
+  const role = details.roleKey;
+  const who = [details.agentName, details.customerName].find((name) => typeof name === 'string');
+  if (who) return `${String(who)}, asked ${lagosDateTime(row.requestedAt)}`;
   return typeof role === 'string'
     ? `${plainWords(role)}, asked ${lagosDateTime(row.requestedAt)}`
     : `Asked ${lagosDateTime(row.requestedAt)}${row.reason ? ` · ${row.reason}` : ''}`;
@@ -21,19 +28,28 @@ export const ApprovedRequestPicker: React.FC<{
   value: string;
   onChange: (approvalId: string, request?: ApprovalRecord) => void;
   disabled?: boolean;
-}> = ({ actionType, value, onChange, disabled = false }) => {
+  /** Only requests about this institution. */
+  institutionId?: string;
+}> = ({ actionType, value, onChange, disabled = false, institutionId }) => {
   const [rows, setRows] = useState<ApprovalRecord[] | null>(null);
   const [problem, setProblem] = useState('');
   const load = useCallback(async () => {
     setProblem('');
     try {
       const page = await Arena4OperationsApi.approvals({ status: 'APPROVED', actionType });
-      setRows(page.items ?? []);
+      setRows(
+        (page.items ?? []).filter(
+          (row) =>
+            !institutionId ||
+            (row.policy?.requestDetails as { institutionId?: unknown } | undefined)
+              ?.institutionId === institutionId,
+        ),
+      );
     } catch {
       setRows(null);
       setProblem('Approved requests could not be loaded.');
     }
-  }, [actionType]);
+  }, [actionType, institutionId]);
   useEffect(() => {
     void load();
   }, [load]);

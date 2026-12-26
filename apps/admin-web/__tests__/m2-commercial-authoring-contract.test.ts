@@ -30,7 +30,7 @@ describe('capability matrix is grounded in the baseline routes', () => {
       expect(contract.createPath).toMatch(/^\/internal\/[a-z-]+-rules$/);
       expect(contract.modifyPathTemplate).toContain('{id}');
       expect(contract.actions.create).toMatch(/_CREATE$/);
-      expect(contract.actions.modify).toMatch(/This needs approval\. Nothing changes until then\./i);
+      expect(contract.actions.modify).toMatch(/_MODIFY$/);
     }
   });
 
@@ -95,7 +95,7 @@ describe('authoring actions gate on the function the backend checks', () => {
       readOnlyPrincipal: true,
     });
     expect(actions[0].entitled).toBe(false);
-    expect(actions[0].unavailableReason).toMatch(/\(can look, cannot change\)/i);
+    expect(actions[0].unavailableReason).toMatch(/can only look/i);
     expect(actions[0].unavailableReason).toMatch(/Your role can only look here\./i);
   });
 });
@@ -319,7 +319,7 @@ describe('payloads match the backend maker bodies', () => {
       { product: '   ', currency: '12', channel: 'x'.repeat(31), reason: 'Bad partial' },
       'modify',
     );
-    expect(badModify.product).toMatch(/Product is required/);
+    expect(badModify.product).toMatch(/Service is required\./i);
     expect(badModify.currency).toMatch(/3-letter ISO code/);
     expect(badModify.channel).toMatch(/30 characters or fewer/);
 
@@ -686,7 +686,7 @@ describe('change-state explanation separates proposed, approved and effective', 
       'APPROVED_NOT_APPLIED',
     );
     expect(explainChangeState({ ...base, approvalStatus: 'REJECTED' }).state).toBe("REJECTED");
-    expect(explainChangeState({ ...base, approvalStatus: 'EXPIRED' }).state).toBe("Expired");
+    expect(explainChangeState({ ...base, approvalStatus: 'EXPIRED' }).state).toBe('EXPIRED');
   });
 
   test('a proposal states it governs nothing yet', () => {
@@ -763,7 +763,7 @@ describe('change-state explanation separates proposed, approved and effective', 
     expect(windowState({ isActive: false, effectiveFrom: '2026-01-01T00:00:00.000Z' }, NOW)).toBe(
       "INACTIVE",
     );
-    expect(windowState({ isActive: true }, NOW)).toBe("Not active");
+    expect(windowState({ isActive: true }, NOW)).toBe('INACTIVE');
   });
 });
 

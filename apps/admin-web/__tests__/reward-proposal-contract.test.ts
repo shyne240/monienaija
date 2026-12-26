@@ -97,11 +97,11 @@ describe('reward proposal contract', () => {
 
   it('states plainly that applying configures only, for every lifecycle', () => {
     const expectations: Array<[string, string, string]> = [
-      ['AWAITING_APPROVAL', 'Awaiting independent approval', 'No reward rule exists yet'],
-      ['APPROVED_NOT_APPLIED', 'Approved — awaiting application', 'Applying saves the rule'],
-      ['APPLIED', 'Applied — rule saved', 'does not earn, credit or pay any reward'],
-      ['REJECTED', 'Rejected', 'No rule was saved'],
-      ['EXPIRED', 'Expired before application', 'Nothing was saved'],
+      ['AWAITING_APPROVAL', 'Waiting for approval', 'Nothing is saved yet'],
+      ['APPROVED_NOT_APPLIED', 'Approved, not in use yet', 'Put it into use to save it'],
+      ['APPLIED', 'In use', 'Nobody has been paid a reward yet'],
+      ['REJECTED', 'Refused', 'Nothing was saved'],
+      ['EXPIRED', 'Expired', 'Nothing was saved'],
     ];
     for (const [lifecycle, label, phrase] of expectations) {
       const copy = proposalStatusCopy({

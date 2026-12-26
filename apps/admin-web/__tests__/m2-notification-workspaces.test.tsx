@@ -34,7 +34,7 @@ afterEach(() => jest.restoreAllMocks());
 
 test('code reference versions never claim confirmed runtime activation when registry is unavailable', () => {
   render(<NotificationTemplateWorkspace {...props} />);
-  expect(screen.getByText(/Active SMS: Not confirmed/)).toBeTruthy();
+  expect(screen.getByText(/In use: Not confirmed/i)).toBeTruthy();
   expect(screen.getByText("Standard wording")).toBeTruthy();
   expect(
     within(screen.getByTestId('template-version-history-table')).queryByText("In use"),
@@ -49,7 +49,7 @@ test('a late server preview cannot replace the preview of an edited draft', asyn
   jest.spyOn(NotificationManagementApi, 'previewTemplate').mockReturnValue(pending);
   render(<NotificationTemplateWorkspace {...props} templatesRegistryBlocked={false} />);
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-  fireEvent.change(screen.getByLabelText(/SMS Message Body/), {
+  fireEvent.change(screen.getByLabelText(/SMS message/i), {
     target: { value: 'New draft {{reference}}' },
   });
   await act(async () => {
@@ -130,15 +130,15 @@ test('version filter explores loaded history without replacing the draft or muta
       templatesRegistryBlocked={false}
     />,
   );
-  fireEvent.change(screen.getByLabelText(/SMS Message Body/), { target: { value: 'Local draft' } });
+  fireEvent.change(screen.getByLabelText(/SMS message/i), { target: { value: 'Local draft' } });
   fireEvent.change(screen.getByLabelText('SMS version number filter'), { target: { value: '1' } });
   expect(
     screen.getByText(
       'Showing 1 of 2 loaded versions. Filtering does not change a draft or propose a rollback.',
     ),
   ).toBeTruthy();
-  expect(screen.getByLabelText(/SMS Message Body/)).toHaveProperty('value', 'Local draft');
-  const compare = screen.getByRole('button', { name: 'Compare version 1 with active version' });
+  expect(screen.getByLabelText(/SMS message/i)).toHaveProperty('value', 'Local draft');
+  const compare = screen.getByRole('button', { name: "Compare version 1 with the one in use" });
   compare.focus();
   fireEvent.click(compare);
   expect(screen.getByTestId('template-version-comparison').textContent).toContain('Old text');
@@ -149,7 +149,7 @@ test('version filter explores loaded history without replacing the draft or muta
     target: { value: '999' },
   });
   expect(screen.getByText("No version matches.")).toBeTruthy();
-  expect(screen.getByLabelText(/SMS Message Body/)).toHaveProperty('value', 'Local draft');
+  expect(screen.getByLabelText(/SMS message/i)).toHaveProperty('value', 'Local draft');
 });
 
 test('a comparison is cleared if the loaded registry version changes or becomes unconfirmed', () => {
@@ -177,7 +177,7 @@ test('a comparison is cleared if the loaded registry version changes or becomes 
       templatesRegistryBlocked={false}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Compare version 1 with active version' }));
+  fireEvent.click(screen.getByRole('button', { name: "Compare version 1 with the one in use" }));
   expect(screen.getByTestId('template-version-comparison')).toBeTruthy();
   view.rerender(
     <NotificationTemplateWorkspace
@@ -187,7 +187,7 @@ test('a comparison is cleared if the loaded registry version changes or becomes 
     />,
   );
   expect(screen.queryByTestId('template-version-comparison')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Compare version 1 with active version' }));
+  fireEvent.click(screen.getByRole('button', { name: "Compare version 1 with the one in use" }));
   view.rerender(
     <NotificationTemplateWorkspace
       {...props}

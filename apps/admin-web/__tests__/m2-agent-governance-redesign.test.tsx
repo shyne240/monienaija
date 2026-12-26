@@ -98,12 +98,12 @@ test('G15 unlock success with a failed refresh is not reported as a failed unloc
     target: { value: 'Verified identity on SUP-1' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Unlock the PIN" }));
-  expect(await screen.findByText(/lockout cleared for Agent agent/i)).toBeTruthy();
+  expect(await screen.findByText(/The PIN is unlocked for agent agent\./i)).toBeTruthy();
   expect(await screen.findByText(/The PIN was unlocked, but this page could not be refreshed\. Check it again\./i)).toBeTruthy();
   expect(screen.queryByText(/Unable to unlock/i)).toBeNull();
   expect(unlock).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: "Check the PIN again" }));
-  expect(await screen.findByText("In use")).toBeTruthy();
+  expect(await screen.findByText("Active")).toBeTruthy();
 });
 
 test('G15 an unverified PIN status is an error, not a rendered status', async () => {

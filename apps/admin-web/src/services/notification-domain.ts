@@ -1251,7 +1251,7 @@ export function validateProviderConfigProposalDraft(
 
 const AMOUNT_CLAUSE_VAR: ApprovedTemplateVariable = {
   name: 'amount_clause',
-  description: 'The amount, in naira',
+  description: 'The amount, with “of” in front. Leave no space before it',
   sampleValue: ' of NGN 1250.00',
   sourceSummary: 'formatNgn(redactedPayload.amountMinor)',
 };

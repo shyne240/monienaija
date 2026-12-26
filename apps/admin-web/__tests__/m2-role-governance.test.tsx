@@ -195,7 +195,7 @@ test('a mismatched assignment window locks all changes until independent role an
     'OUTCOME UNCONFIRMED',
   );
   expect(screen.getByLabelText('Local role change draft').textContent).not.toContain(
-    'NOT SUBMITTED',
+    "Not chosen",
   );
   expect(
     (screen.getByRole('button', { name: 'Give this role' }) as HTMLButtonElement).disabled,
@@ -259,7 +259,7 @@ test('shell navigation protects a role governance draft', async () => {
   fireEvent.click(view.getByTestId('nav-roleGovernance'));
   fill();
   fireEvent.click(view.getByTestId('nav-dashboard'));
-  expect(view.getByRole('dialog', { name: 'Leave role change review?' })).toBeTruthy();
+  expect(view.getByRole('dialog', { name: 'Leave this page?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
   expect(view.getByLabelText('Target Principal ID (e.g. issuer:subject)')).toHaveProperty(
     'value',
@@ -273,7 +273,7 @@ test('shell navigation protects a role governance draft', async () => {
 test('local summary tracks the governed draft without implying a current assignment or writing', () => {
   render(<RoleAssignmentScreen />);
   const summary = screen.getByLabelText('Local role change draft');
-  expect(summary.textContent).toContain('NOT SUBMITTED');
+  expect(summary.textContent).toContain("Not chosen");
   expect(summary.textContent).toContain('Not chosen');
   fill();
   expect(summary.textContent).toContain('synthetic-target');
@@ -370,7 +370,7 @@ test('an identity that already holds the selected role blocks a duplicate assign
   render(<RoleAssignmentScreen initialTargetPrincipalId="synthetic-target" />);
   expect(await screen.findByTestId('role-target-identity')).toBeTruthy();
   expect(screen.getByRole('alert').textContent).toContain(
-    'already holds an active OPERATIONS assignment',
+    "They already have the Operations role.",
   );
   const submit = screen.getByRole('button', { name: 'Give this role' });
   expect((submit as HTMLButtonElement).disabled).toBe(true);

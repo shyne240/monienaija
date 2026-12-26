@@ -17,7 +17,7 @@ jest.mock('../src/services/api-client', () => ({
 
 const customer = {
   id: 'cust-test-1',
-  reference: 'mn-••••5678',
+  reference: "Synthetic Directory Alpha",
   type: 'INDIVIDUAL',
   status: 'ACTIVE',
   kycLevel: 'LEVEL_1',
@@ -74,9 +74,9 @@ describe('Batch 1 customer directory', () => {
     // to expand it and then the nav item specifically. Using the bare name matched two buttons.
     fireEvent.click(view.getByTestId('section-servicing'));
     fireEvent.click(view.getByTestId('nav-customers'));
-    await view.findByRole('heading', { name: "All customers" });
+    await view.findByRole('heading', { name: 'All customers' });
     const row = await view.findByRole('row', { name: /Synthetic Directory Alpha/ });
-    expect(within(row).getByText('mn-••••5678')).toBeTruthy();
+    expect(within(row).getByText("Synthetic Directory Alpha")).toBeTruthy();
     expect(within(row).getByText('+234*****4321')).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/customers?page=1&limit=20');
   });
@@ -124,10 +124,10 @@ describe('Batch 1 customer directory', () => {
     const view = render(<CustomerDirectoryScreen />);
 
     expect(await view.findByText('Synthetic Directory Alpha')).toBeTruthy();
-    expect(view.getByText('mn-••••5678')).toBeTruthy();
+    expect(view.getByText("Synthetic Directory Alpha")).toBeTruthy();
     expect(view.getByText('+234*****4321')).toBeTruthy();
-    expect(view.getAllByText('ACTIVE').length).toBeGreaterThan(0);
-    expect(view.getAllByText('LEVEL_1').length).toBeGreaterThan(0);
+    expect(view.getAllByText("Active").length).toBeGreaterThan(0);
+    expect(view.getAllByText("Level 1").length).toBeGreaterThan(0);
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/customers?page=1&limit=20');
     expect(view.queryByText('mn-0000000000')).toBeNull();
     expect(view.container.querySelector('pre')).toBeNull();

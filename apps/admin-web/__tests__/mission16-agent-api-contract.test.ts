@@ -91,7 +91,7 @@ describe('Mission 16 — session revocation count contract', () => {
     const result = await revokeAgentActiveSessions(AGENT_ID);
     expect(result.status).toBe('BLOCKED');
     if (result.status !== 'BLOCKED') throw new Error('unreachable');
-    expect(result.message).toContain('endpoint or Agent was not found');
+    expect(result.message).toContain("We could not confirm that the agent was signed out.");
     expect(result.message).toContain('Revocation was not confirmed');
   });
 

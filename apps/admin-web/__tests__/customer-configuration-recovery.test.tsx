@@ -87,12 +87,8 @@ test('a complete configuration lets the operator run the recheck and reports the
     `/customers/${customerId}/configuration-recovery/recheck`,
     { reason: 'Fee rule and limits configured for WALLET' },
   );
-  expect(screen.getByTestId('c360-config-recovery-outcome').textContent).toMatch(
-    /Everything is set\. The block has been removed\./i,
-  );
-  expect(screen.getByTestId('c360-config-recovery-state').textContent).toMatch(
-    /Nothing is blocking them here/i,
-  );
+  // Nothing is left to fix, so the card goes away.
+  await waitFor(() => expect(screen.queryByTestId('c360-config-recovery')).toBeNull());
 });
 
 test('requires a reason before the recheck can be submitted', async () => {
@@ -138,7 +134,7 @@ test('a 403 tells the operator which permission the action needs', async () => {
   fireEvent.click(screen.getByTestId('c360-config-recovery-recheck'));
   await waitFor(() =>
     expect(screen.getByTestId('c360-config-recovery-error').textContent).toMatch(
-      /needs the customer.manage_classes permission/i,
+      /Ask someone whose role can change customer classes/i,
     ),
   );
 });
@@ -146,7 +142,9 @@ test('a 403 tells the operator which permission the action needs', async () => {
 test('an operator without the permission sees the action exists and whose permission it needs', async () => {
   render(<CustomerConfigurationRecoveryPanel customerId={customerId} canRecover={false} />);
   const note = await screen.findByTestId('c360-config-recovery-unauthorized');
-  expect(note.textContent).toMatch(/Your role cannot do this\. Once the fees and limits above are set, ask someone whose role can change customer classes to press Check again\./i);
+  expect(note.textContent).toMatch(
+    /Your role cannot do this\. Once the fees and limits above are set, ask someone whose role can change customer classes to press Check again\./i,
+  );
   expect(screen.queryByTestId('c360-config-recovery-recheck')).toBeNull();
   // It never claims nothing supports the customer: the control exists, this operator cannot run it.
   expect(note.textContent).not.toMatch(/No supported action/i);
@@ -159,8 +157,10 @@ test('another active restriction is named and explicitly left in force', async (
   });
   render(<CustomerConfigurationRecoveryPanel customerId={customerId} canRecover />);
   const note = await screen.findByTestId('c360-config-recovery-other-restrictions');
-  expect(note.textContent).toMatch(/frozen is also in force/i);
-  expect(note.textContent).toMatch(/is also blocking this customer\. Check again removes only the fees and limits block, so/i);
+  expect(note.textContent).toMatch(/Another block is also on this customer: frozen\./i);
+  expect(note.textContent).toMatch(
+    /is also blocking this customer\. Check again removes only the fees and limits block, so/i,
+  );
   expect(note.textContent).toMatch(/keeps blocking transactions/i);
 });
 
@@ -168,7 +168,7 @@ test('a malformed status payload reads as unavailable rather than as an empty, c
   (ApiClient.get as jest.Mock).mockResolvedValue({ configurationComplete: true });
   render(<CustomerConfigurationRecoveryPanel customerId={customerId} canRecover />);
   expect((await screen.findByTestId('c360-config-recovery-error')).textContent).toMatch(
-    /unavailable/i,
+    /could not be loaded/i,
   );
   expect(screen.queryByTestId('c360-config-recovery-complete')).toBeNull();
   expect(screen.queryByTestId('c360-config-recovery-recheck')).toBeNull();
@@ -195,15 +195,19 @@ test("after the hold is cleared it confirms the clear, and states the gate's own
   );
   const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
   // The clear is confirmed first, so the operator knows the recheck worked...
-  expect(blocked.textContent).toMatch(/The fees and limits block is gone, but they still cannot send money\./i);
+  expect(blocked.textContent).toMatch(
+    /The fees and limits block is gone, but they still cannot send money\./i,
+  );
   // ...then the gate's own words, quoted, not a diagnosis the card invented.
   expect(blocked.textContent).toMatch(/Customer is not eligible for financial access/);
   // It must not claim a restriction, activation, or commercial configuration is the cause: the
   // card verified none of those, and in this case none of them is.
-  expect(blocked.textContent).not.toMatch(/This customer is not blocked because of fees or limits\./i);
+  expect(blocked.textContent).not.toMatch(
+    /This customer is not blocked because of fees or limits\./i,
+  );
   expect(blocked.textContent).not.toMatch(/staff activation is (refused|incomplete|blocked)/i);
   // With nothing outstanding it must not pretend to know a cause it cannot see.
-  expect(blocked.textContent).toMatch(/not shown on this page/i);
+  expect(blocked.textContent).toMatch(/cause is not shown here/i);
 });
 
 test('after the hold is cleared it names the readiness requirements that still keep the gate closed', async () => {
@@ -228,15 +232,17 @@ test('after the hold is cleared it names the readiness requirements that still k
     />,
   );
   const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
-  expect(blocked.textContent).toMatch(/The fees and limits block is gone, but they still cannot send money\./i);
+  expect(blocked.textContent).toMatch(
+    /The fees and limits block is gone, but they still cannot send money\./i,
+  );
   expect(blocked.textContent).toMatch(/Identity verified by an approved provider/);
-  expect(blocked.textContent).toMatch(/Wallet made/i);
+  expect(blocked.textContent).toMatch(/Wallet provisioned/);
   // Three labels must read as a list, not "A and B and C".
   expect(blocked.textContent).toMatch(
     /Identity verified by an approved provider, Wallet provisioned and Staff activation complete/i,
   );
   expect(blocked.textContent).toMatch(/no control for those/i);
-  expect(blocked.textContent).not.toMatch(/not shown on this page/i);
+  expect(blocked.textContent).not.toMatch(/cause is not shown here/i);
 });
 
 test('after the hold is cleared, remaining restrictions are named as the reason transactions stay blocked', async () => {
@@ -253,9 +259,11 @@ test('after the hold is cleared, remaining restrictions are named as the reason 
     />,
   );
   const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
-  expect(blocked.textContent).toMatch(/The fees and limits block is gone, but they still cannot send money\./i);
-  expect(blocked.textContent).toMatch(/a frozen restriction is also in force/i);
-  expect(blocked.textContent).toMatch(/not cleared here/i);
+  expect(blocked.textContent).toMatch(
+    /The fees and limits block is gone, but they still cannot send money\./i,
+  );
+  expect(blocked.textContent).toMatch(/A frozen block is also on this customer\./i);
+  expect(blocked.textContent).toMatch(/Only the team that put it there can remove it/i);
   // The "outstanding requirement" explanation belongs only to the no-restriction case.
   expect(screen.queryByText(/Activation readiness below/i)).toBeNull();
 });
@@ -273,9 +281,9 @@ test('after the hold is cleared it says so plainly when the gate now admits the 
       transactionAccess={{ outcome: 'ALLOWED', reason: null }}
     />,
   );
-  expect((await screen.findByTestId('c360-config-recovery-admits')).textContent).toMatch(
-    /live eligibility check now passes/i,
-  );
+  await waitFor(() => expect(ApiClient.get).toHaveBeenCalled());
+  // Nothing blocks this customer, so there is nothing here to fix.
+  await waitFor(() => expect(screen.queryByTestId('c360-config-recovery')).toBeNull());
   expect(screen.queryByTestId('c360-config-recovery-still-blocked')).toBeNull();
 });
 
@@ -286,7 +294,7 @@ test('with no gate answer available it says nothing about admission at all', asy
     otherActiveRestrictions: [],
   });
   render(<CustomerConfigurationRecoveryPanel customerId={customerId} canRecover />);
-  await screen.findByTestId('c360-config-recovery-state');
+  await waitFor(() => expect(ApiClient.get).toHaveBeenCalled());
   expect(screen.queryByTestId('c360-config-recovery-still-blocked')).toBeNull();
   expect(screen.queryByTestId('c360-config-recovery-admits')).toBeNull();
 });

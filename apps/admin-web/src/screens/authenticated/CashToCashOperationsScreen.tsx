@@ -249,7 +249,7 @@ const CashToCashWorkspace: React.FC = () => {
     } catch (loadError) {
       if (request !== listRequest.current) return;
       setError(
-        loadError instanceof Error ? loadError.message : 'Failed to load Cash-to-Cash operations.',
+        loadError instanceof Error ? loadError.message : 'The transfers could not be loaded.',
       );
       setResult(null);
       setSelected(null);
@@ -378,7 +378,7 @@ const CashToCashWorkspace: React.FC = () => {
     return (
       <div className="mn-operational" style={styles.wrap}>
         <DeniedState
-          title="Cash-to-Cash operations are not available"
+          title="Cash to cash is not available"
           description="Your role cannot see Cash to Cash."
           requiredFunction="transaction.view"
         />
@@ -389,9 +389,9 @@ const CashToCashWorkspace: React.FC = () => {
   return (
     <div className="mn-operational mn-c2c" style={styles.wrap}>
       <PageHeader
-        breadcrumb={['Finance', 'Cash-to-Cash operations']}
-        title="Cash-to-Cash Operations"
-        description="See transfers and the ones that have expired. The secret code is never shown."
+        breadcrumb={['Transactions', 'Cash to cash']}
+        title="Cash to cash"
+        description="Money sent for someone to collect in cash. The secret code is never shown."
         actions={
           <div className="mn-c2c__actions">
             <button
@@ -400,7 +400,7 @@ const CashToCashWorkspace: React.FC = () => {
               onClick={() => void loadExpiryStatus()}
               disabled={expiryLoading}
             >
-              {expiryLoading ? 'Checking expiry…' : 'Refresh expiry status'}
+              {expiryLoading ? 'Checking…' : 'Check late ones'}
             </button>
             <button
               type="button"
@@ -423,12 +423,12 @@ const CashToCashWorkspace: React.FC = () => {
       */}
       <section className="mn-c2c__kpis" aria-label="Cash-to-Cash expiry status">
         <div className="mn-c2c__kpi">
-          <span className="mn-c2c__kpi-label">Expiry worker</span>
+          <span className="mn-c2c__kpi-label">Automatic return of late transfers</span>
           <strong className="mn-c2c__kpi-value">
             {expiryStatus && expiryStatus.workerEnabled !== undefined
               ? expiryStatus.workerEnabled
-                ? 'Enabled'
-                : 'Disabled'
+                ? 'On'
+                : 'Off'
               : expiryLoading
                 ? 'Checking…'
                 : expiryError
@@ -442,35 +442,35 @@ const CashToCashWorkspace: React.FC = () => {
               ? 'Your role cannot see this'
               : expiryError
                 ? 'Status read failed'
-                : 'How it is set up'}
+                : 'Sends uncollected money back'}
           </span>
         </div>
         <div className="mn-c2c__kpi">
-          <span className="mn-c2c__kpi-label">Overdue unclaimed</span>
+          <span className="mn-c2c__kpi-label">Late, not collected</span>
           <strong className="mn-c2c__kpi-value">
             {expiryStatus && expiryStatus.dueUnclaimedCount !== undefined
               ? expiryStatus.dueUnclaimedCount
               : '—'}
           </strong>
-          <span className="mn-c2c__kpi-sub">Shown</span>
+          <span className="mn-c2c__kpi-sub">Transfers</span>
         </div>
         <div className="mn-c2c__kpi">
-          <span className="mn-c2c__kpi-label">Expired total</span>
+          <span className="mn-c2c__kpi-label">Expired so far</span>
           <strong className="mn-c2c__kpi-value">
             {expiryStatus && expiryStatus.expiredTotalCount !== undefined
               ? expiryStatus.expiredTotalCount
               : '—'}
           </strong>
-          <span className="mn-c2c__kpi-sub">Shown</span>
+          <span className="mn-c2c__kpi-sub">Transfers</span>
         </div>
       </section>
 
       {expiryError && (
         <ErrorState
-          title="Expiry status could not be loaded"
+          title="This could not be loaded"
           description={expiryError}
           onRetry={() => void loadExpiryStatus()}
-          retryLabel="Reload expiry status"
+          retryLabel="Try again"
         />
       )}
       {expiryBoundaryMsg && (
@@ -481,11 +481,11 @@ const CashToCashWorkspace: React.FC = () => {
 
       {expiryStatus && (
         <details className="mn-c2c__kpi-details">
-          <summary>More expiry-worker detail</summary>
+          <summary>For the technical team</summary>
           <div style={styles.expiryMetrics} data-testid="c2c-expiry-live-status">
             {expiryStatus.workerEnabled !== undefined && (
               <div style={styles.metricTile}>
-                <span style={styles.metricLabel}>Expiry worker</span>
+                <span style={styles.metricLabel}>Automatic return</span>
                 <span
                   style={
                     expiryStatus.workerEnabled
@@ -493,25 +493,25 @@ const CashToCashWorkspace: React.FC = () => {
                       : { ...styles.status, ...styles.unclaimed }
                   }
                 >
-                  {expiryStatus.workerEnabled ? 'ENABLED' : 'DISABLED'}
+                  {expiryStatus.workerEnabled ? 'On' : 'Off'}
                 </span>
               </div>
             )}
             {expiryStatus.dueUnclaimedCount !== undefined && (
               <div style={styles.metricTile}>
-                <span style={styles.metricLabel}>Overdue unclaimed backlog</span>
+                <span style={styles.metricLabel}>Late, not collected</span>
                 <strong style={styles.metricValue}>{expiryStatus.dueUnclaimedCount}</strong>
               </div>
             )}
             {expiryStatus.totalUnclaimedCount !== undefined && (
               <div style={styles.metricTile}>
-                <span style={styles.metricLabel}>Total unclaimed</span>
+                <span style={styles.metricLabel}>Waiting to be collected</span>
                 <strong style={styles.metricValue}>{expiryStatus.totalUnclaimedCount}</strong>
               </div>
             )}
             {expiryStatus.oldestDueExpiresAt !== undefined && (
               <div style={styles.metricTile}>
-                <span style={styles.metricLabel}>Oldest due deadline</span>
+                <span style={styles.metricLabel}>Oldest late one</span>
                 <strong style={styles.metricValue}>
                   {formatDate(expiryStatus.oldestDueExpiresAt)}
                 </strong>
@@ -519,19 +519,19 @@ const CashToCashWorkspace: React.FC = () => {
             )}
             {expiryStatus.lastSweepAt !== undefined && (
               <div style={styles.metricTile}>
-                <span style={styles.metricLabel}>Last worker sweep</span>
+                <span style={styles.metricLabel}>Last run</span>
                 <strong style={styles.metricValue}>{formatDate(expiryStatus.lastSweepAt)}</strong>
               </div>
             )}
             {expiryStatus.batchSize !== undefined && (
               <div style={styles.metricTile}>
-                <span style={styles.metricLabel}>Batch size</span>
+                <span style={styles.metricLabel}>How many at once</span>
                 <strong style={styles.metricValue}>{expiryStatus.batchSize}</strong>
               </div>
             )}
             {expiryStatus.pollIntervalMs !== undefined && (
               <div style={styles.metricTile}>
-                <span style={styles.metricLabel}>Poll interval</span>
+                <span style={styles.metricLabel}>How often</span>
                 <strong style={styles.metricValue}>{expiryStatus.pollIntervalMs} ms</strong>
               </div>
             )}
@@ -546,8 +546,8 @@ const CashToCashWorkspace: React.FC = () => {
           disabled={loading}
           options={[
             { value: '', label: 'All transfers' },
-            { value: 'UNCLAIMED', label: 'Unclaimed' },
-            { value: 'CLAIMED', label: 'Claimed' },
+            { value: 'UNCLAIMED', label: 'Waiting' },
+            { value: 'CLAIMED', label: 'Collected' },
             { value: 'EXPIRED', label: 'Expired' },
           ]}
           onChange={(value) => changeFilter('status', value)}
@@ -584,7 +584,7 @@ const CashToCashWorkspace: React.FC = () => {
 
         <p className="mn-c2c__hint">Press Search to use the filters.</p>
         <p className="mn-c2c__applied">
-          Applied:{' '}
+          Showing:{' '}
           {Object.entries(appliedFilters)
             .filter(([, value]) => value.trim())
             .map(([key, value]) => `${key}: ${value.trim()}`)

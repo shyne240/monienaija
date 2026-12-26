@@ -194,13 +194,13 @@ test('late configuration from an older session cannot replace the current sessio
   });
   render(<DashboardSettingsScreen />);
   act(() => principal('session-b'));
-  await screen.findByText('Template ONE');
+  await screen.findByText("Template ONE");
   await act(async () => {
     pending.resolve([{ ...templates[0], displayName: 'OLD SESSION' }]);
     await pending.promise;
   });
   expect(screen.queryByText('OLD SESSION')).toBeNull();
-  expect(screen.getByText('Template ONE')).toBeTruthy();
+  expect(screen.getByText("Template ONE")).toBeTruthy();
 });
 test('read-only principals cannot edit or send assignments', async () => {
   principal('read-only');
@@ -218,7 +218,7 @@ test('missing view permission does not call configuration endpoints', async () =
   principal('restricted', ['workforce.dashboard.assign']);
   render(<DashboardSettingsScreen />);
   expect(
-    await screen.findByText(/do not have permission to view dashboard configuration/),
+    await screen.findByText(/Your role does not include this page\./i),
   ).toBeTruthy();
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
@@ -345,6 +345,6 @@ test('template catalogue search leaves role drafts and assignment choices intact
   fireEvent.change(search, { target: { value: 'missing' } });
   expect(screen.getByText("No dashboard matches that name.")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-  expect(screen.getByText('Template ONE')).toBeTruthy();
+  expect(screen.getByText("Template ONE")).toBeTruthy();
   expect(ApiClient.put).not.toHaveBeenCalled();
 });

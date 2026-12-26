@@ -4,6 +4,8 @@ import { ComplianceScreen } from '../src/screens/authenticated/ComplianceScreen'
 import { RiskFraudScreen } from '../src/screens/authenticated/RiskFraudScreen';
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
+
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
 jest.mock('../src/services/api-client', () => ({ ApiClient: { get: jest.fn(), post: jest.fn() } }));
 function principal(scopes: string[]) {
   useAuthStore.setState({
@@ -34,8 +36,8 @@ test('compliance case search submits with the form and filters only non-fraud re
   principal(['compliance.manage_case']);
   (ApiClient.get as jest.Mock).mockResolvedValue([row('AML'), row('KYC'), row('FRAUD')]);
   render(<ComplianceScreen mode="cases" />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: 'customer' } });
-  fireEvent.submit(screen.getByRole('button', { name: "Find a case" }).closest('form')!);
+  fireEvent.change(screen.getByLabelText('customer'), { target: { value: 'customer' } });
+  fireEvent.submit(screen.getByRole('button', { name: "Search" }).closest('form')!);
   expect(await screen.findByText('AML-1')).toBeTruthy();
   expect(screen.queryByText('FRAUD-1')).toBeNull();
   fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'KYC' } });
@@ -53,8 +55,8 @@ test('fraud lookup displays only returned fraud rows and keeps category boundary
     { ...row('FRAUD'), customerId },
   ]);
   render(<RiskFraudScreen />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: customerId } });
-  fireEvent.submit(screen.getByRole('button', { name: 'Show cases' }).closest('form')!);
+  fireEvent.change(screen.getByLabelText('customer'), { target: { value: customerId } });
+  fireEvent.submit(screen.getByRole('button', { name: "Show cases" }).closest('form')!);
   expect(await screen.findByText('FRAUD-1')).toBeTruthy();
   expect(screen.queryByText('AML-1')).toBeNull();
   expect(screen.getByText('1 shown')).toBeTruthy();
@@ -144,9 +146,9 @@ test.each([
       { ...row(category === 'AML' ? 'FRAUD' : 'AML'), customerId },
     ]);
     render(mode === 'cases' ? <ComplianceScreen mode="cases" /> : <RiskFraudScreen />);
-    fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: customerId } });
+    fireEvent.change(screen.getByLabelText('customer'), { target: { value: customerId } });
     fireEvent.click(
-      screen.getByRole('button', { name: mode === 'cases' ? 'Search' : 'Show cases' }),
+      screen.getByRole('button', { name: mode === 'Search' ? 'cases' : 'Search' }),
     );
     const trigger = await screen.findByRole('button', { name: `View case ${category}-1` });
     trigger.focus();

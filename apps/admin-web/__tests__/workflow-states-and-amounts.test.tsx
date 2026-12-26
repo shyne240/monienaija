@@ -129,7 +129,7 @@ describe('the eight workflow states stay distinguishable', () => {
     const onBack = jest.fn();
     render(<DeniedState requiredFunction="customer.view" onBack={onBack} />);
     expect(screen.getByText('customer.view')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /\. Nothing was sent\. Go back and choose again\./i }));
+    fireEvent.click(screen.getByRole('button', { name: /go back/i }));
     expect(onBack).toHaveBeenCalled();
   });
 

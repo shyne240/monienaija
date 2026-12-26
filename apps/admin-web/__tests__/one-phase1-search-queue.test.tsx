@@ -73,7 +73,7 @@ test('action queue only calls permitted sources and uses real support counts', a
     <ActionItems canKyc={false} canSupport canApprovals={false} onNavigate={navigate} />,
   );
   const queue = view.getByRole('region', { name: 'Action items' });
-  await waitFor(() => expect(within(queue).getByText('12')).toBeTruthy());
+  await waitFor(() => expect(within(queue).getByText(/^12 open$/)).toBeTruthy());
   expect(mockGet).toHaveBeenCalledTimes(1);
   expect(mockGet).toHaveBeenCalledWith('/internal/support/tickets?page=1&limit=1&status=OPEN');
   fireEvent.click(within(queue).getByRole('button', { name: 'Support cases' }));

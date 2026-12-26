@@ -541,7 +541,7 @@ test('shell warns before discarding an Agent class draft', async () => {
   await limitsRead();
   fireEvent.change(view.getByLabelText('Class name'), { target: { value: 'Local class' } });
   fireEvent.click(view.getByTestId('nav-dashboard'));
-  expect(view.getByRole('dialog', { name: 'Leave Agent class review?' })).toBeTruthy();
+  expect(view.getByRole('dialog', { name: 'Leave this page?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
   expect(view.getByLabelText('Class name')).toHaveProperty('value', 'Local class');
   fireEvent.click(view.getByTestId('nav-dashboard'));

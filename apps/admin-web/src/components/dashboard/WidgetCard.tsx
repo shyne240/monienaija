@@ -54,7 +54,6 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
   unavailable,
   notConfigured,
   checkedAt,
-  source,
   actions,
   footer,
   children,
@@ -132,14 +131,9 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
 
       {granted && !empty && children}
 
-      {granted && (checkedAt || source || footer) && (
+      {granted && (checkedAt || footer) && (
         <div style={styles.footer} data-testid="widget-footer">
           {footer}
-          {source ? (
-            <span style={styles.footerItem}>
-              Source: <code style={styles.footerCode}>{source}</code>
-            </span>
-          ) : null}
           {checkedAt ? (
             <span style={styles.footerItem}>Checked {formatDate(checkedAt)}</span>
           ) : null}

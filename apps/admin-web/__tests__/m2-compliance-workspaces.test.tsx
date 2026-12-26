@@ -4,6 +4,8 @@ import { ComplianceScreen } from '../src/screens/authenticated/ComplianceScreen'
 import { RiskFraudScreen } from '../src/screens/authenticated/RiskFraudScreen';
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
+
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
 jest.mock('../src/services/api-client', () => ({ ApiClient: { get: jest.fn(), post: jest.fn() } }));
 const principal = (scopes: string[]) =>
   useAuthStore.setState({
@@ -31,8 +33,8 @@ test('KYC response for a previous lookup cannot appear after changing the custom
     .mockReturnValueOnce(old.promise)
     .mockResolvedValueOnce({ customerId: 'new', level: 'LEVEL_2', status: 'PENDING' });
   render(<ComplianceScreen mode="kyc" />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: 'old' } });
-  fireEvent.click(screen.getByRole('button', { name: "Choose a customer above." }));
+  fireEvent.change(screen.getByLabelText('customer'), { target: { value: 'old' } });
+  fireEvent.click(screen.getByRole('button', { name: "Search" }));
   fireEvent.change(screen.getByLabelText("customer"), { target: { value: 'new' } });
   fireEvent.click(screen.getByRole('button', { name: "FIND" }));
   expect(await screen.findByText(/Level LEVEL_2/)).toBeTruthy();
@@ -59,7 +61,7 @@ test('switching the fraud customer clears prior results and ignores obsolete res
     },
   ]);
   render(<RiskFraudScreen />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: oldCustomerId } });
+  fireEvent.change(screen.getByLabelText('customer'), { target: { value: oldCustomerId } });
   fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
   fireEvent.change(screen.getByLabelText("customer"), { target: { value: newCustomerId } });
   fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
@@ -108,7 +110,7 @@ test('KYC submission distinguishes an incomplete receipt and keeps successful fe
     isCurrent: true,
   });
   render(<ComplianceScreen mode="kyc" />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), {
+  fireEvent.change(screen.getByLabelText('customer'), {
     target: { value: customerId },
   });
   expect(screen.getByRole('button', { name: 'Save decision' })).toHaveProperty(
@@ -146,8 +148,8 @@ test('a 404 does not imply whether the customer or assessment was absent', async
     Object.assign(new Error('Not found'), { status: 404 }),
   );
   render(<ComplianceScreen mode="kyc" />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: 'missing' } });
-  fireEvent.click(screen.getByRole('button', { name: "Choose a customer above." }));
+  fireEvent.change(screen.getByLabelText('customer'), { target: { value: 'missing' } });
+  fireEvent.click(screen.getByRole('button', { name: "Search" }));
   expect(await screen.findByText('Customer or current KYC assessment not found.')).toBeTruthy();
   expect(screen.queryByText('This customer has not been checked yet.')).toBeNull();
 });
@@ -168,8 +170,8 @@ test('an incomplete case row or a case for another customer is an error, not an 
       },
     ]);
   render(<ComplianceScreen mode="cases" />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: 'one' } });
-  fireEvent.click(screen.getByRole('button', { name: "Find a case" }));
+  fireEvent.change(screen.getByLabelText('customer'), { target: { value: 'one' } });
+  fireEvent.click(screen.getByRole('button', { name: "Search" }));
   expect(await screen.findByText("The compliance record could not be read.")).toBeTruthy();
   expect(screen.queryByText(/No compliance cases match/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: "FIND" }));
@@ -196,7 +198,7 @@ test('MFA KYC reviewers can load and open customer-scoped tier-review queue item
   expect(screen.getByText(customerId)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: `Open KYC review for ${customerId}` }));
 
-  expect(await screen.findByText('KYC: Level LEVEL_1 — Status PENDING')).toBeTruthy();
+  expect(await screen.findByText("The customer’s KYC level and status now.")).toBeTruthy();
   expect(ApiClient.get).toHaveBeenNthCalledWith(1, '/internal/kyc/tier-reviews');
   expect(ApiClient.get).toHaveBeenNthCalledWith(2, `/customers/${customerId}/kyc`);
 });
@@ -211,7 +213,7 @@ test('a customer-context KYC review opens first and keeps broader queues reopena
   });
 
   render(<ComplianceScreen mode="kyc" initialCustomerId={customerId} />);
-  expect(await screen.findByText('KYC: Level LEVEL_1 — Status PENDING')).toBeTruthy();
+  expect(await screen.findByText("The customer’s KYC level and status now.")).toBeTruthy();
   const queues = screen.getByText('Show all customers waiting').closest('details');
   expect(queues?.open).toBe(false);
   expect(
@@ -238,12 +240,12 @@ test('supporting KYC evidence and provider context remain available behind expli
   );
 
   render(<ComplianceScreen mode="kyc" initialCustomerId={customerId} />);
-  await screen.findByText('KYC: Level LEVEL_1 — Status PENDING');
+  await screen.findByText("The customer’s KYC level and status now.");
   fireEvent.click(screen.getByRole('button', { name: 'Show documents' }));
   await screen.findByText("Customer’s KYC papers and level");
 
   expect(
-    screen.getByRole('heading', { name: 'Permission-Bounded Customer Evidence' }).closest('details')
+    screen.getByRole('heading', { name: 'What the customer gave us' }).closest('details')
       ?.open,
   ).toBe(false);
   expect(
@@ -251,11 +253,11 @@ test('supporting KYC evidence and provider context remain available behind expli
       .getByRole('heading', { name: 'Active KYC Policy & Provider Routing Context' })
       .closest('details')?.open,
   ).toBe(false);
-  fireEvent.click(screen.getByText('Supporting verification and permission-bounded evidence'));
+  fireEvent.click(screen.getByText('Papers and earlier checks'));
   expect(
-    screen.getByRole('heading', { name: 'Permission-Bounded Customer Evidence' }),
+    screen.getByRole('heading', { name: 'What the customer gave us' }),
   ).toBeTruthy();
-  fireEvent.click(screen.getByText('Active policy and provider routing context'));
+  fireEvent.click(screen.getByText('Rules and ID check companies'));
   expect(
     screen.getByRole('heading', { name: 'Active KYC Policy & Provider Routing Context' }),
   ).toBeTruthy();
@@ -272,7 +274,7 @@ test('review-only KYC functions cannot select an approval or rejection', () => {
 test('a new session for the same reviewer clears the prior customer and draft', () => {
   principal(['kyc.view', 'kyc.review']);
   render(<ComplianceScreen mode="kyc" />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: 'one' } });
+  fireEvent.change(screen.getByLabelText('customer'), { target: { value: 'one' } });
   fireEvent.change(screen.getByLabelText('Reason (optional)'), {
     target: { value: 'sensitive draft' },
   });
@@ -309,7 +311,7 @@ test('failed or cross-customer KYC review cannot unlock an uncertain decision', 
     .mockRejectedValueOnce(Object.assign(new Error('not found'), { status: 404 }))
     .mockResolvedValueOnce({ customerId: 'one', level: 'NONE', status: 'NOT_STARTED' });
   render(<ComplianceScreen mode="kyc" onComplianceGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: 'one' } });
+  fireEvent.change(screen.getByLabelText('customer'), { target: { value: 'one' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save decision' }));
   expect(screen.getByRole('dialog', { name: 'Confirm KYC decision?' }).textContent).toContain(
     'one',
@@ -345,11 +347,11 @@ test('write-only KYC decisions require explicit externally authorized review aft
   principal(['kyc.approve']);
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<ComplianceScreen mode="kyc" />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: 'one' } });
+  fireEvent.change(screen.getByLabelText('customer'), { target: { value: 'one' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save decision' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm KYC decision' }));
   await screen.findByText(/We could not confirm it\. Check this customer before you try again\./i);
-  expect(screen.getByText(/Your role cannot see limits already given\. Ask someone who can\./i)).toBeTruthy();
+  expect(screen.getByText(/independently authorized source/)).toBeTruthy();
   expect(screen.getByText(/fresh read cannot exclude a late commit/)).toBeTruthy();
   expect(ApiClient.get).not.toHaveBeenCalled();
   fireEvent.click(
@@ -365,7 +367,7 @@ test('decision draft protects target changes and browser unload', () => {
   const report = jest.fn();
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   render(<ComplianceScreen mode="kyc" onComplianceGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), { target: { value: 'one' } });
+  fireEvent.change(screen.getByLabelText('customer'), { target: { value: 'one' } });
   fireEvent.change(screen.getByLabelText('Reason (optional)'), {
     target: { value: 'draft' },
   });
@@ -385,12 +387,12 @@ test('shell navigation protects a KYC decision draft', async () => {
   useAuthStore.setState({ isAuthenticated: true });
   const view = render(<Layout />);
   fireEvent.click(view.getByTestId('nav-kycQueue'));
-  fireEvent.change(view.getByLabelText("Search by phone number or name."), { target: { value: 'one' } });
+  fireEvent.change(view.getByLabelText('customer'), { target: { value: 'one' } });
   fireEvent.change(view.getByLabelText('Reason (optional)'), {
     target: { value: 'draft' },
   });
   fireEvent.click(view.getByTestId('nav-dashboard'));
-  expect(view.getByRole('dialog', { name: 'Leave KYC decision review?' })).toBeTruthy();
+  expect(view.getByRole('dialog', { name: 'Leave this page?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
   expect(view.getByLabelText('Reason (optional)')).toHaveProperty('value', 'draft');
   fireEvent.click(view.getByTestId('nav-dashboard'));
@@ -505,7 +507,7 @@ test('approval is bound to the current dossier and exact eligible tier; a defini
     throw Object.assign(new Error('Evidence requirements are not satisfied'), { status: 409 });
   });
   render(<ComplianceScreen mode="kyc" />);
-  const customer = screen.getByLabelText("Search by phone number or name.");
+  const customer = screen.getByLabelText('customer');
   const submit = screen.getByRole('button', { name: 'Save decision' });
   fireEvent.change(customer, { target: { value: old } });
   fireEvent.click(screen.getByText('Show documents'));

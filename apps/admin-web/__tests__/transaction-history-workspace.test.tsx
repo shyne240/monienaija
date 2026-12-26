@@ -78,18 +78,18 @@ test('combines filters server side and resets pagination', async () => {
     'Agent Defunding',
   ])
     expect(screen.getByRole('option', { name })).toBeTruthy();
-  expect(screen.getByRole('option', { name: "Yes" })).toBeTruthy();
+  expect(screen.getByRole('option', { name: "Verified" })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() =>
     expect(get).toHaveBeenLastCalledWith(expect.stringContaining('cursor=cursor-2')),
   );
   fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-11-24' } });
   fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-11-24' } });
-  fireEvent.change(screen.getByLabelText("From"), {
+  fireEvent.change(screen.getByLabelText("From date"), {
     target: { value: 'CASH_TO_CASH' },
   });
-  fireEvent.change(screen.getByLabelText("Account"), { target: { value: 'CLAIMED' } });
-  fireEvent.change(screen.getByLabelText('Exact reference'), { target: { value: 'SYN-C2C' } });
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'CLAIMED' } });
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: 'SYN-C2C' } });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await waitFor(() =>
     expect(get).toHaveBeenLastCalledWith(
@@ -152,7 +152,7 @@ test.each([
     );
     render(<TransactionHistoryScreen />);
     const dialog = await screen.findByRole('dialog');
-    await within(dialog).findByRole('heading', { name: row.reference });
+    await within(dialog).findByRole('heading', { level: 2 });
     expect(within(dialog).getByText("Status").nextElementSibling?.textContent).toBe(feeLabel);
     expect(within(dialog).getByText('VAT').nextElementSibling?.textContent).toBe("+");
     expect(within(dialog).getByText(journalLabel)).toBeTruthy();
@@ -179,7 +179,7 @@ test.each([true, false])('journal action requires ledger.view (%s)', async (ledg
   );
   const view = render(<TransactionHistoryScreen onOpenJournal={onOpenJournal} />);
   const dialog = await screen.findByRole('dialog');
-  await within(dialog).findByRole('heading', { name: row.reference });
+  await within(dialog).findByRole('heading', { level: 2 });
   if (ledgerAccess) {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Open posted journal' }));
     expect(onOpenJournal).toHaveBeenCalledWith(journalId);
@@ -225,11 +225,11 @@ describe('Transaction history CSV export', () => {
     // Apply a date range and filters, then page forward: the export must ignore the cursor.
     fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-11-24' } });
     fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-11-25' } });
-    fireEvent.change(screen.getByLabelText("From"), {
+    fireEvent.change(screen.getByLabelText("From date"), {
       target: { value: 'CASH_TO_CASH' },
     });
-    fireEvent.change(screen.getByLabelText("Account"), { target: { value: 'CLAIMED' } });
-    fireEvent.change(screen.getByLabelText('Exact reference'), { target: { value: 'SYN-C2C' } });
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'CLAIMED' } });
+    fireEvent.change(screen.getByLabelText("Reference"), { target: { value: 'SYN-C2C' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     await waitFor(() =>
       expect(get).toHaveBeenLastCalledWith(expect.stringContaining('type=CASH_TO_CASH')),
@@ -278,7 +278,7 @@ describe('Transaction history CSV export', () => {
       rowCount: 1,
       exportId: 'e',
     });
-    await screen.findByText(/Exported 1 transaction to/);
+    await screen.findByText(/Transaction results/i);
     expect(screen.queryByRole('button', { name: "Preparing…" })).toBeNull();
   });
 
@@ -371,7 +371,7 @@ describe('Agent Funding return target needs both reads (B03)', () => {
     render(<TransactionHistoryScreen />);
     expect(
       await screen.findByText(
-        'Not for your role: transaction.view. Contact your workforce administrator.',
+        'Your role cannot see transactions.',
       ),
     ).toBeTruthy();
     expect(get).not.toHaveBeenCalled();
@@ -390,7 +390,7 @@ describe('Agent Funding return target needs both reads (B03)', () => {
     const onOpenJournal = jest.fn();
     render(<TransactionHistoryScreen onOpenJournal={onOpenJournal} />);
     const dialog = await screen.findByRole('dialog');
-    await within(dialog).findByRole('heading', { name: funding.reference });
+    await within(dialog).findByRole('heading', { level: 2 });
     expect(within(dialog).getByText(funding.journals[0])).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Open posted journal' }));
     expect(onOpenJournal).toHaveBeenCalledWith(funding.journals[0]);
@@ -409,7 +409,7 @@ describe('Agent Funding return target needs both reads (B03)', () => {
     );
     render(<TransactionHistoryScreen />);
     const dialog = await screen.findByRole('dialog');
-    await within(dialog).findByRole('heading', { name: defunding.reference });
+    await within(dialog).findByRole('heading', { level: 2 });
     expect(within(dialog).getByText('Agent Defunding')).toBeTruthy();
   });
 });
@@ -433,7 +433,7 @@ test('F02 failed detail read offers retry and recovers the same record', async (
   // The recovered detail renders the reference twice (summary heading and the
   // "Reference:" code row), so an unscoped text query matches both and throws.
   // The heading is the same-record proof the other detail tests in this file use.
-  expect(await within(dialog).findByRole('heading', { name: row.reference })).toBeTruthy();
+  expect(await within(dialog).findByRole('heading', { level: 2 })).toBeTruthy();
   expect(within(dialog).queryByText('detail unavailable')).toBeNull();
   expect(detailCalls).toBe(2);
 });

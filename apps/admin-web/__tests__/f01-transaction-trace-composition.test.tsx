@@ -35,7 +35,7 @@ test('the originating-record card leads with the callout and routes to permitted
   render(<TransactionObservabilityScreen onNavigate={onNavigate} />);
   const origin = screen.getByRole('region', { name: 'Find the originating record' });
   expect(within(origin).getByText('No global listing promised')).toBeTruthy();
-  fireEvent.click(within(origin).getByRole('button', { name: "All customers" }));
+  fireEvent.click(within(origin).getByRole('button', { name: 'Customer directory' }));
   fireEvent.click(within(origin).getByRole('button', { name: 'Agent directory' }));
   expect(onNavigate.mock.calls).toEqual([['customers'], ['agents']]);
 });
@@ -53,7 +53,7 @@ test('directory entries are hidden without the matching read scope, and without 
   const { unmount } = render(<TransactionObservabilityScreen onNavigate={jest.fn()} />);
   const origin = screen.getByRole('region', { name: 'Find the originating record' });
   expect(within(origin).queryByRole('button', { name: "All customers" })).toBeNull();
-  expect(within(origin).queryByRole('button', { name: 'Agent directory' })).toBeNull();
+  expect(within(origin).queryByRole('button', { name: 'Agents' })).toBeNull();
   unmount();
 
   session(['transaction.view', 'customer.view', 'agent.view']);

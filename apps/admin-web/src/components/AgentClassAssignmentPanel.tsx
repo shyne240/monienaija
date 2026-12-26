@@ -1,3 +1,4 @@
+import { CANONICAL_AGENT_SERVICES } from '../services/ordinary-agent-admin-api';
 import { plainWords } from '../utils/plain-words';
 import React, { useEffect, useRef, useState } from 'react';
 import type { AgentClassImpact, AgentClassReadiness } from '../services/agent-class-lifecycle-api';
@@ -67,6 +68,9 @@ function isClassOption(value: unknown): value is AgentClassOption {
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
+
+const serviceLabel = (code: string): string =>
+  CANONICAL_AGENT_SERVICES.find((service) => service.code === code)?.label ?? plainWords(code);
 
 export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps> = ({
   agentId,
@@ -285,7 +289,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             <ul className="agent-governance__list">
               {readiness.allowedServices.map((service) => (
                 <li key={`allow-${service}`} data-testid={`agent-class-allowed-${service}`}>
-                  {plainWords(service)}: allowed
+                  {serviceLabel(service)}: allowed
                 </li>
               ))}
               {readiness.deniedServices.map((denial) => (
@@ -293,12 +297,16 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
                   key={`deny-${denial.service}`}
                   data-testid={`agent-class-denied-${denial.service}`}
                 >
-                  {plainWords(denial.service)}: {describeCapabilityReason(denial.reason)}
+                  {serviceLabel(denial.service)}
+                  {/* The reason above already covers a service refused for that same reason. */}
+                  {denial.reason === readiness.blockedBy
+                    ? ': not allowed'
+                    : `: ${describeCapabilityReason(denial.reason)}`}
                 </li>
               ))}
             </ul>
             <p className="mn-agent-workspace__description">
-              Checked {lagosDateTime(readiness.evaluatedAt)} . Checking does not change anything.
+              Checked {lagosDateTime(readiness.evaluatedAt)}. Checking does not change anything.
             </p>
             {/*
               Configuration the class still needs. Kept separate from the permitted/denied service
@@ -311,7 +319,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
                 <ul className="agent-governance__list">
                   {readiness.missingConfiguration.map((gap) => (
                     <li key={gap.code} data-testid={`agent-class-missing-${gap.code}`}>
-                      <strong>{gap.surface}</strong> — {gap.detail}
+                      {gap.detail}
                     </li>
                   ))}
                 </ul>
@@ -379,7 +387,8 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               <option value="">Choose a class…</option>
               {activeChoices.map((cls) => (
                 <option key={cls.id} value={cls.id}>
-                  {cls.name} ({plainWords(cls.code)}){cls.id === currentClassId ? ' — current' : ''}
+                  {cls.name}
+                  {cls.id === currentClassId ? ' (now)' : ''}
                 </option>
               ))}
             </select>

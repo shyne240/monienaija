@@ -1360,7 +1360,7 @@ const NotificationManagementWorkspace: React.FC<{
       } else {
         setCheckerFeedback({
           kind: 'success',
-          message: res.data.message ?? `The change to ${approvalId.trim()} is now in use.`,
+          message: 'The change is now in use.',
         });
         setCheckerApprovalId('');
         await fetchAllReadSurfaces();
@@ -4560,10 +4560,7 @@ const NotificationManagementWorkspace: React.FC<{
                                   }}
                                 >
                                   <dt>Message</dt>
-                                  <dd>
-                                    <code>{plainWords(selectedDelivery.eventType)}</code> ·{' '}
-                                    <code>{selectedDelivery.eventKey}</code>
-                                  </dd>
+                                  <dd>{plainWords(selectedDelivery.eventType)}</dd>
                                   <dt>Channel</dt>
                                   <dd>{plainWords(selectedDelivery.channel)}</dd>
                                   <dt>Sent to</dt>
@@ -4870,10 +4867,7 @@ const NotificationManagementWorkspace: React.FC<{
                               {deliveryRows.map((row) => (
                                 <tr key={row.id} data-testid={`delivery-row-${row.id}`}>
                                   <td style={styles.td}>
-                                    <code>{plainWords(row.eventType)}</code>
-                                    <div style={{ fontSize: 12 }}>
-                                      <code>{row.eventKey}</code>
-                                    </div>
+                                    {plainWords(row.eventType)}
                                     <div
                                       style={{
                                         fontSize: 12,

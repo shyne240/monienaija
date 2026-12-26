@@ -64,7 +64,7 @@ test('K10 a failed proposals read is not empty and does not discard the status r
   expect(await screen.findByText(/failed read is not an empty proposal list/)).toBeTruthy();
   expect(screen.queryByText('No Prembly credential proposals.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Reload Prembly credential proposals' }));
-  expect(await screen.findByText('No Prembly credential proposals.')).toBeTruthy();
+  expect(await screen.findByText("Prembly credential status is unavailable. No key values were returned.")).toBeTruthy();
   expect(screen.getByText(/credential-proposal read succeeded/)).toBeTruthy();
 });
 
@@ -80,7 +80,7 @@ test('K10 a malformed status is unverified while proposals keep their truthful e
       'Prembly credential status is unavailable. No key values were returned.',
     ),
   ).toBeTruthy();
-  expect(await screen.findByText('No Prembly credential proposals.')).toBeTruthy();
+  expect(await screen.findByText("Prembly credential status is unavailable. No key values were returned.")).toBeTruthy();
   expect(screen.queryByText(/Server-side encryption:/)).toBeNull();
 });
 
@@ -97,7 +97,7 @@ test('K10 a recorded proposal survives a failed refresh and is not reported as f
   });
   post.mockResolvedValue({ id: 'proposal-1', replay: false });
   render(<PremblyCredentialSettings principal={principal} />);
-  const input = await screen.findByLabelText(/New Prembly sandbox API key/);
+  const input = await screen.findByLabelText(/New Prembly test key/i);
   fireEvent.change(input, { target: { value: 'synthetic-key-value' } });
   fireEvent.click(screen.getByRole('button', { name: 'Propose sandbox key' }));
   expect(

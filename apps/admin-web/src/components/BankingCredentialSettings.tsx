@@ -515,9 +515,7 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                     </div>
                     {!canPropose ? (
                       <p className="banking-credential-settings__muted">
-                        Submitting requires MFA, a non-read-only session and the{' '}
-                        <code>banking.provider.propose</code> function (Super Admin or Finance
-                        Preparer).
+                        Only the owner or a finance preparer can change these keys.
                       </p>
                     ) : null}
                   </fieldset>

@@ -23,7 +23,7 @@ describe('RewardTerms', () => {
     render(<RewardTerms terms={terms} productName="Wallet Transfer" />);
     expect(screen.getByText('Wallet Transfer (WALLET_TRANSFER)')).toBeTruthy();
     expect(screen.getByText('0.5%')).toBeTruthy();
-    expect(screen.getByText('Maximum per reward')).toBeTruthy();
+    expect(screen.getByText('Biggest reward')).toBeTruthy();
     expect(screen.getByText('₦200.00')).toBeTruthy();
     expect(screen.getByText("Customer")).toBeTruthy();
     expect(screen.getByText('Cashback')).toBeTruthy();

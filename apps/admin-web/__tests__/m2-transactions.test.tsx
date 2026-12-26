@@ -191,14 +191,14 @@ test('an empty later customer history page is recoverable without claiming no hi
         }),
   );
   render(<TransactionObservabilityScreen initialCustomerId="customer-1" />);
-  await screen.findByText("Adding money");
+  await screen.findByText("Funding");
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(
     await screen.findByText('No transactions on this page. Return to an earlier page.'),
   ).toBeTruthy();
   expect(screen.queryByText(/No transactions found for this customer/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-  expect(await screen.findByText("Adding money")).toBeTruthy();
+  expect(await screen.findByText("Funding")).toBeTruthy();
 });
 
 test('category controls route trace to the selected existing endpoint', async () => {

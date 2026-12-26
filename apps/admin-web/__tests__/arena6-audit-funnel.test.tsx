@@ -88,7 +88,7 @@ describe('ARENA 6 — audit funnel', () => {
     render(<AuditInspectionScreen />);
     // The submit control is disabled while a read is in flight, so the first response is awaited
     // before the operator's own search is typed and sent.
-    await screen.findByText("Notification delivery failed");
+    await screen.findByText("Notification delivery: notification delivery failed");
     fireEvent.change(screen.getByLabelText("Record number"), { target: { value: 'd1' } });
     fireEvent.change(screen.getByLabelText("Request number"), {
       target: { value: 'corr-77' },
@@ -120,7 +120,7 @@ describe('ARENA 6 — audit funnel', () => {
 
   it('time-window presets write real bounds, and the applied line waits for the search', async () => {
     render(<AuditInspectionScreen />);
-    await screen.findByText("Notification delivery failed");
+    await screen.findByText("Notification delivery: notification delivery failed");
     fireEvent.click(screen.getByRole('button', { name: 'Last 24 hours' }));
     const from = screen.getByLabelText('From') as HTMLInputElement;
     const to = screen.getByLabelText('To') as HTMLInputElement;

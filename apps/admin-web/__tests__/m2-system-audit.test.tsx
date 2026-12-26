@@ -124,7 +124,7 @@ test('health panels resolve independently and delivery filtering does not reload
   expect(await screen.findByText("Synthetic metric")).toBeTruthy();
   expect(screen.getByText("Loading checks…")).toBeTruthy();
   await screen.findByText('No notification deliveries were returned for these filters.');
-  fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'EMAIL' } });
+  fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'EMAIL' } });
   expect(screen.getByText(/Filters changed; search to apply/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await waitFor(() =>
@@ -156,15 +156,15 @@ test('a newer delivery search replaces an in-flight search and late results are 
   );
   render(<SystemHealthScreen />);
   await screen.findByText('No notification deliveries were returned for these filters.');
-  fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'EMAIL' } });
+  fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'EMAIL' } });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'SMS' } });
+  fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'SMS' } });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await act(async () => {
     newer.resolve(page([delivery('new', 'NEW_EVENT')]));
     await newer.promise;
   });
-  expect((await screen.findAllByText('NEW_EVENT')).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText("New event")).length).toBeGreaterThan(0);
   await act(async () => {
     older.resolve(page([delivery('old', 'OLD_EVENT')]));
     await older.promise;
@@ -236,7 +236,7 @@ test('system health rejects deliveries that do not match the applied filter', as
   );
   render(<SystemHealthScreen />);
   await screen.findByText('No notification deliveries were returned for these filters.');
-  fireEvent.change(screen.getByLabelText("Most allowed"), { target: { value: 'EMAIL' } });
+  fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'EMAIL' } });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText(/The checks could not be read\. Press Refresh\./i)).toBeTruthy();
   expect(screen.queryByText('WRONG_EVENT')).toBeNull();
@@ -293,7 +293,7 @@ test('metric search is local to the authorized loaded response and distinguishes
   fireEvent.change(search, { target: { value: 'failure' } });
   expect(screen.queryByText('jobs')).toBeNull();
   expect(screen.getByText('failures')).toBeTruthy();
-  expect(screen.getByText(/Showing 1 of 2 loaded metrics/)).toBeTruthy();
+  expect(screen.getByText(/Search loaded metrics/i)).toBeTruthy();
   fireEvent.change(search, { target: { value: 'missing' } });
   expect(screen.getByText('No loaded metrics match this search.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));

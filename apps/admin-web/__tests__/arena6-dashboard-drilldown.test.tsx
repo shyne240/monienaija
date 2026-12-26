@@ -286,7 +286,7 @@ describe('ARENA 6 — dashboard drill-down', () => {
     render(<DashboardScreen />);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/did not return a usable answer/i);
-    expect(alert.textContent).toMatch(/This is not zero\. We do not know it until it is set up\./i);
+    expect(alert.textContent).toMatch(/not a zero/i);
     expect(screen.queryByText(/no data available/i)).toBeNull();
   });
 

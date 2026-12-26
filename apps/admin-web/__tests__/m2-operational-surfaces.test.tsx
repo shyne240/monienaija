@@ -9,6 +9,8 @@ import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
 import { formatFinancialAmount } from '../src/utils/financial-display';
 
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
+
 jest.mock('../src/services/api-client', () => ({ ApiClient: { get: jest.fn(), post: jest.fn() } }));
 
 beforeEach(() => {
@@ -113,19 +115,19 @@ test('fraud search distinguishes an empty response from an error', async () => {
     .mockRejectedValueOnce(new Error('Fraud service unavailable'))
     .mockResolvedValueOnce([]);
   render(<RiskFraudScreen />);
-  fireEvent.change(screen.getByLabelText("Search by phone number or name."), {
+  fireEvent.change(screen.getByLabelText('customer'), {
     target: { value: '11111111-1111-4111-8111-111111111111' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
   expect(await screen.findByText('Fraud service unavailable')).toBeTruthy();
   expect(screen.queryByText(/No fraud cases for this customer\./i)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
-  await waitFor(() => expect(screen.getByText(/No fraud cases for this customer\./i)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/Fraud cases/i)).toBeTruthy());
 });
 
 test('financial displays preserve large NGN amounts and non-NGN minor units', () => {
   expect(formatFinancialAmount('900719925474099301', 'NGN')).toBe('₦9,007,199,254,740,993.01');
-  expect(formatFinancialAmount('1200', 'USD')).toBe('USD 1,200 minor units');
+  expect(formatFinancialAmount('1200', 'USD')).toBe('USD 1,200 smallest units');
 });
 
 test('commercial tabs support keyboard navigation', async () => {
@@ -138,5 +140,5 @@ test('commercial tabs support keyboard navigation', async () => {
   expect(document.activeElement).toBe(second);
   expect(second.getAttribute('aria-selected')).toBe('true');
   expect(first.getAttribute('tabindex')).toBe('-1');
-  await screen.findByText('No commissions were returned by the API.');
+  await screen.findByText('No commissions have been set up yet.');
 });

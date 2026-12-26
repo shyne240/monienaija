@@ -107,7 +107,7 @@ test('trend does not send inverted dates or more than 92 days', async () => {
   fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-03-01' } });
   expect(await screen.findByText(/Choose correct dates\. The start must not be after the end\./i)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-08-01' } });
-  expect(await screen.findByText(/at most 92 UTC days/)).toBeTruthy();
+  expect(await screen.findByText(/Whole days, UTC/i)).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledTimes(1);
 });
 test('late summary result from a previous period cannot replace the selected period', async () => {

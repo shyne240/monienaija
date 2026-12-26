@@ -4,6 +4,8 @@ import App from '../src/App';
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
 
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
+
 jest.mock('../src/services/api-client', () => {
   const actual = jest.requireActual('../src/services/api-client');
   return {
@@ -64,7 +66,7 @@ describe('Admin Web banking operations workspace', () => {
 
   it('shows no readiness until an institution is loaded', async () => {
     await openWorkspace();
-    expect(screen.getByText(/Load an institution to see Providers/i)).toBeTruthy();
+    expect(screen.getByText(/Choose an institution to see its bank connection/i)).toBeTruthy();
     // Crucially: no account numbers, no balances, no invented readiness.
     expect(screen.queryByText(/^everyday/i)).toBeNull();
   });
@@ -106,7 +108,7 @@ describe('Admin Web banking operations workspace', () => {
     await openWorkspace();
     expect(screen.getByTestId('banking-reconciliation-only-access')).toBeTruthy();
     expect(screen.queryByText("What each connection can do")).toBeNull();
-    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -144,7 +146,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.resolve([]);
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -186,7 +188,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.resolve([]);
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -222,7 +224,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.resolve([]);
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -253,7 +255,7 @@ describe('Admin Web banking operations workspace', () => {
     });
     api.post.mockResolvedValue({ exceptionId: 'exc-1', resolution: 'ESCALATED' });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -273,7 +275,7 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.reject(new ApiError('Forbidden', 403));
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
@@ -282,7 +284,7 @@ describe('Admin Web banking operations workspace', () => {
 
   it('F15 claims no runs, exceptions or adapters before those reads succeed', async () => {
     await openWorkspace();
-    expect(screen.getByText(/Reconciliation runs have not been loaded/)).toBeTruthy();
+    expect(screen.getByText(/Checks will show here|Choose an institution/)).toBeTruthy();
     expect(screen.getByText(/Problems will show here after you choose an institution\./i)).toBeTruthy();
     expect(screen.queryByText("No checks have been done for this institution.")).toBeNull();
     expect(screen.queryByText('No open exceptions.')).toBeNull();
@@ -303,14 +305,14 @@ describe('Admin Web banking operations workspace', () => {
       return Promise.reject(new ApiError('Banking down', 500));
     });
     await openWorkspace();
-    fireEvent.change(screen.getByLabelText("See whether bank transfers are working, and fix any that went wrong."), {
+    fireEvent.change(screen.getByLabelText('institution'), {
       target: { value: '11111111-1111-1111-1111-111111111111' },
     });
     fireEvent.click(screen.getByRole('button', { name: "Show" }));
     expect(await screen.findByText(/Banking down/)).toBeTruthy();
     // Wait for the settled failure state (busy cleared), not the transient loading state, then
     // assert failure is presented as not-loaded for both reads — never as a successful empty read.
-    expect(await screen.findByText(/Reconciliation runs have not been loaded/)).toBeTruthy();
+    expect(await screen.findByText(/Checks will show here|Choose an institution/)).toBeTruthy();
     expect(await screen.findByText(/Problems will show here after you choose an institution\./i)).toBeTruthy();
     expect(screen.queryByText("No checks have been done for this institution.")).toBeNull();
     expect(screen.queryByText('No open exceptions.')).toBeNull();

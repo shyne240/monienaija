@@ -22,9 +22,9 @@ describe('batch11 verified surfaces', () => {
         financialEligibility={' ' as never}
       />,
     );
-    expect(screen.queryByText("Yes")).toBeNull();
-    expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0);
-    expect(screen.getByText('Not recorded / unavailable')).toBeTruthy();
+    expect(screen.queryByText('Yes')).toBeNull();
+    expect(screen.getAllByText('Not known').length).toBeGreaterThan(0);
+    expect(screen.getByText('Not known')).toBeTruthy();
   });
 
   test('P02: malformed fee terms, window and min/max are named unverified', () => {
@@ -43,7 +43,7 @@ describe('batch11 verified surfaces', () => {
       />,
     );
     expect(screen.getByText('Target could not be verified')).toBeTruthy();
-    expect(screen.getByText("Currency is not correct")).toBeTruthy();
+    expect(screen.getByText('Currency is not correct')).toBeTruthy();
     expect(screen.getByText("Not correct")).toBeTruthy();
     expect(screen.getByText(/The end date is not after the start date\./i)).toBeTruthy();
     expect(screen.getByText(/Minimum fee exceeds maximum fee/)).toBeTruthy();
@@ -65,7 +65,7 @@ describe('batch11 verified surfaces', () => {
         />
       </>,
     );
-    expect(screen.getByText("This step is not known.")).toBeTruthy();
+    expect(screen.getByText('This step is not known.')).toBeTruthy();
     expect(screen.getByText("Details")).toBeTruthy();
     expect(screen.getByText('₦25.00')).toBeTruthy();
   });
@@ -98,7 +98,7 @@ describe('batch11 verified surfaces', () => {
         onChange={onChange}
       />,
     );
-    expect(screen.getByRole('alert').textContent).toMatch(/valid agent class ID/);
+    expect(screen.getByRole('alert').textContent).toMatch(/Enter a valid agent class number\./i);
     fireEvent.change(screen.getByLabelText(/Agent class/i), {
       target: { value: ' a11ca11c-0000-4000-8000-000000000003 ' },
     });

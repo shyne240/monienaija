@@ -87,12 +87,12 @@ describe('describeServerCap — the API limit is stated, not implied', () => {
 
   it('names the cap and the shortfall when the payload was truncated', () => {
     const message = describeServerCap(900, 500);
-    expect(message).toMatch(/caps this read at 500 rows/);
+    expect(message).toMatch(/Only the first 500 can be shown/);
     expect(message).toMatch(/400 of 900 cannot be shown here/);
   });
 
   it('the named preview cap is distinguishable from the UI window', () => {
     // 200 accepted rows, 25 returned by the preview sample: paging cannot cross that gap.
-    expect(describeServerCap(200, 25)).toMatch(/caps this read at 25 rows/);
+    expect(describeServerCap(200, 25)).toMatch(/Only the first 25 can be shown/);
   });
 });

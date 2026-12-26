@@ -223,7 +223,7 @@ export const HealthSourceAvailability: React.FC<{
           {centreUnreadable
             ? 'The operations centre could not be read. Source availability is unknown.'
             : metricsUnreadable
-              ? 'The operations centre reported no unreadable source, but the metrics snapshot could not be read, so availability is only partly known.'
+              ? 'Some figures could not be loaded, so this is only part of the picture.'
               : 'Everything was checked.'}
         </p>
       ) : (

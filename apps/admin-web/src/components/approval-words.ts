@@ -137,7 +137,9 @@ export function approvalWords(
                 'Applies to',
                 profile === 'ALL_CUSTOMERS_LIMITS'
                   ? 'Every customer'
-                  : `${plainWords(profile.replace(/_LIMITS$/, ''))} customers`,
+                  : profile.startsWith('AGENTS_')
+                    ? `Agents: ${plainWords(profile.slice(7).replace(/_LIMITS$/, ''))}`
+                    : `${plainWords(profile.replace(/_LIMITS$/, ''))} customers`,
               ] as [string, string],
             ]
           : []),

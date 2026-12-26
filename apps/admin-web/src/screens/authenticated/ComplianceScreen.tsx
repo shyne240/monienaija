@@ -1239,7 +1239,8 @@ const ComplianceWorkspace: React.FC<
                             <td>
                               <div>
                                 <strong>
-                                  {row.displayName || row.reference || row.customerId.slice(0, 8)}
+                                  {row.displayName ||
+                                    shortReference(row.reference || row.customerId)}
                                 </strong>
                               </div>
                               <div style={{ fontSize: 11, color: '#64748B' }}>
@@ -2071,7 +2072,7 @@ const ComplianceWorkspace: React.FC<
                     {kycDossier.evidenceStatus?.trustedVerificationEngine?.readerStatus ===
                       'READY' || kycDossier.readiness?.trustedEvidenceReady
                       ? 'READY'
-                      : 'UNAVAILABLE (Fail-Closed)'}
+                      : 'Not known'}
                   </strong>
                   <div style={{ fontSize: 11, color: '#64748B' }}>
                     Manual Hold:{' '}
@@ -2082,13 +2083,13 @@ const ComplianceWorkspace: React.FC<
                 </div>
                 <div>
                   <span style={{ color: '#64748B', display: 'block', fontSize: 11 }}>
-                    Decision Eligibility
+                    Can it be approved?
                   </span>
                   <strong>
                     {kycDossier.supportedDecisions?.readOnlyPrincipal
                       ? 'Look only'
                       : kycDossier.supportedDecisions?.approvalEligibleNow
-                        ? 'Eligible for Tier Approval'
+                        ? 'Can be approved for this level'
                         : 'Hold / Reject / Case Escalation'}
                   </strong>
                   {kycDossier.supportedDecisions?.approvalBlockedReason && (
@@ -2101,7 +2102,7 @@ const ComplianceWorkspace: React.FC<
 
               {Array.isArray(kycDossier.blockers) && kycDossier.blockers.length > 0 && (
                 <div style={{ marginTop: 12, display: 'grid', gap: 6 }}>
-                  <strong style={{ fontSize: 12 }}>Tier Progression &amp; Blockers</strong>
+                  <strong style={{ fontSize: 12 }}>What is needed for the next level</strong>
                   {kycDossier.blockers.map((blocker: any) => (
                     <div
                       key={blocker.code}
@@ -2123,7 +2124,7 @@ const ComplianceWorkspace: React.FC<
             </div>
 
             <details className="compliance-workspace__evidence-disclosure">
-              <summary>Supporting verification and permission-bounded evidence</summary>
+              <summary>Papers and earlier checks</summary>
               <div
                 style={{
                   display: 'grid',
@@ -2154,9 +2155,7 @@ const ComplianceWorkspace: React.FC<
                         ))}
                     </ul>
                   ) : (
-                    <p style={{ margin: 0, fontSize: 12, color: '#64748B' }}>
-                      No provider verification attempts recorded.
-                    </p>
+                    <p style={{ margin: 0, fontSize: 12, color: '#64748B' }}>No ID checks yet.</p>
                   )}
                   <div style={{ marginTop: 8, fontSize: 12 }}>
                     <strong>Active Consents:</strong>{' '}
@@ -2173,14 +2172,12 @@ const ComplianceWorkspace: React.FC<
                               `${c.kind || c.scope} (${c.withdrawnAt ? 'WITHDRAWN' : c.status || 'GRANTED'})`,
                           )
                           .join(', ')
-                      : 'None recorded'}
+                      : 'None'}
                   </div>
                 </div>
 
                 <div style={subPanelStyle}>
-                  <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
-                    Permission-Bounded Customer Evidence
-                  </h3>
+                  <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>What the customer gave us</h3>
                   {(() => {
                     const ev = kycDossier.evidenceStatus ?? kycDossier.evidence ?? {};
                     return (
@@ -2190,7 +2187,7 @@ const ComplianceWorkspace: React.FC<
                           {ev.primaryPhone?.access === 'GRANTED'
                             ? ev.primaryPhone.present
                               ? `${ev.primaryPhone.maskedValue} (${ev.primaryPhone.verified ? 'Verified' : 'Unverified'})`
-                              : 'Not on file'
+                              : 'None'
                             : `Restricted (requires ${ev.primaryPhone?.requiredScope || 'customer.view'})`}
                         </div>
                         <div>
@@ -2198,7 +2195,7 @@ const ComplianceWorkspace: React.FC<
                           {ev.residentialAddress?.access === 'GRANTED'
                             ? ev.residentialAddress.count > 0
                               ? `${ev.residentialAddress.primarySummary} (${ev.residentialAddress.count} on file)`
-                              : 'No address recorded'
+                              : 'No address yet'
                             : `Restricted (requires ${ev.residentialAddress?.requiredScope || 'customer.view_addresses'})`}
                         </div>
                         <div>
@@ -2212,7 +2209,7 @@ const ComplianceWorkspace: React.FC<
                                 )
                                 .join(', ')
                             ) : (
-                              'No identity documents submitted'
+                              'No ID documents yet'
                             )
                           ) : (
                             <span>
@@ -2235,7 +2232,7 @@ const ComplianceWorkspace: React.FC<
                                 )
                                 .join(', ')
                             ) : (
-                              'No Proof of Address submissions'
+                              'No proof of address yet'
                             )
                           ) : (
                             <span>
@@ -2255,7 +2252,7 @@ const ComplianceWorkspace: React.FC<
             </details>
 
             <details className="compliance-workspace__evidence-disclosure">
-              <summary>Active policy and provider routing context</summary>
+              <summary>Rules and ID check companies</summary>
               <div style={subPanelStyle}>
                 <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
                   Active KYC Policy &amp; Provider Routing Context
@@ -2294,12 +2291,10 @@ const ComplianceWorkspace: React.FC<
                             Config v{pr.version} · Ready:{' '}
                             {pr.dispatchReadyProviders?.length
                               ? pr.dispatchReadyProviders.join(', ')
-                              : 'None dispatch-ready'}
+                              : 'None yet'}
                           </span>
                         ) : (
-                          <span>
-                            Restricted — requires <code>see ID check companies</code>
-                          </span>
+                          <span>Hidden for your role</span>
                         )}
                       </div>
                     </div>

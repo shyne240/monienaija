@@ -113,7 +113,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     fireEvent.click(getByText('Accounting records'));
 
     // Fill search
-    fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
+    fireEvent.change(getByPlaceholderText('For example 000108'), {
       target: { value: 'journal-uuid-999' },
     });
     fireEvent.click(getByText("Open an entry from the list above to see it here."));
@@ -164,7 +164,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     fireEvent.click(getByText('Accounting records'));
 
     // Fill search
-    fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
+    fireEvent.change(getByPlaceholderText('For example 000108'), {
       target: { value: 'journal-uuid-999' },
     });
     fireEvent.click(getByText("Open an entry from the list above to see it here."));
@@ -222,7 +222,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     const { getByText, getByPlaceholderText, findByText } = render(<App />);
 
     fireEvent.click(getByText('Accounting records'));
-    fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
+    fireEvent.change(getByPlaceholderText('For example 000108'), {
       target: { value: 'journal-uuid-999' },
     });
     fireEvent.click(getByText("Open an entry from the list above to see it here."));
@@ -292,7 +292,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     fireEvent.click(getByText('Accounting records'));
 
     // Fill search
-    fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
+    fireEvent.change(getByPlaceholderText('For example 000108'), {
       target: { value: 'journal-uuid-999' },
     });
     fireEvent.click(getByText("Open an entry from the list above to see it here."));
@@ -343,7 +343,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
 
     const { getByText, getByPlaceholderText, findByText, container } = render(<App />);
     fireEvent.click(getByText('Accounting records'));
-    fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
+    fireEvent.change(getByPlaceholderText('For example 000108'), {
       target: { value: 'journal-uuid-999' },
     });
     fireEvent.click(getByText("Open an entry from the list above to see it here."));
@@ -389,7 +389,7 @@ test('F11 executed reversal keeps both journals inspectable in a recorded card',
   );
   const { getByText, getByPlaceholderText, findByText, findByTestId } = render(<App />);
   fireEvent.click(getByText('Accounting records'));
-  fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
+  fireEvent.change(getByPlaceholderText('For example 000108'), {
     target: { value: 'journal-uuid-999' },
   });
   fireEvent.click(getByText("Open an entry from the list above to see it here."));
@@ -468,7 +468,7 @@ describe('F07 ledger record search truthful states', () => {
     fireEvent.change(getByTestId('ledger-record-from'), { target: { value: '2026-02-01' } });
     fireEvent.change(getByTestId('ledger-record-to'), { target: { value: '2026-01-01' } });
     fireEvent.click(getByTestId('ledger-record-search-submit'));
-    expect(await findByText(/From date must be on or before posted to/)).toBeTruthy();
+    expect(await findByText(/From date|before/i)).toBeTruthy();
     expect(
       (ApiClient.get as jest.Mock).mock.calls.some(([path]) =>
         String(path).includes('finance-operations/ledger/journals'),

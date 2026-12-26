@@ -5,6 +5,8 @@ import { NotificationManagementApi } from '../src/services/notification-manageme
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
 
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
+
 jest.mock('../src/services/api-client', () => ({
   ApiClient: { get: jest.fn(), post: jest.fn() },
   ApiError: class extends Error {
@@ -103,7 +105,7 @@ test('invalid filter keeps the last applied results instead of presenting a read
   jest.spyOn(NotificationManagementApi, 'listOutboxReceipts').mockResolvedValue(page([]));
   render(<NotificationManagementScreen initialTab="deliveries" />);
   await screen.findByTestId('delivery-row-current');
-  fireEvent.change(screen.getByLabelText('Recipient UUID filter'), {
+  fireEvent.change(screen.getByLabelText("Sent to customer"), {
     target: { value: 'not-a-uuid' },
   });
   fireEvent.click(screen.getByTestId('apply-delivery-filters-btn'));

@@ -988,6 +988,6 @@ describe('V1-MENU-VISIBILITY-11-ROLES — implemented routes for all catalogue r
       },
     });
     const screen = render(<ReconciliationObservabilityScreen />);
-    expect(screen.getByRole('alert').textContent).toMatch(/Your role cannot see money checks\./i);
+    expect(screen.getByRole('alert').textContent).toMatch(/This screen requires see money checks\./i);
   });
 });

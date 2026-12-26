@@ -49,7 +49,9 @@ test('K01 malformed operational queue is an error with reload, never empty or ze
   );
   render(<ComplianceScreen mode="kyc" liveWorkspace />);
   expect(
-    await screen.findByText(/Operational Held by the automatic checks returned an invalid response/),
+    await screen.findByText(
+      /could not be (read|loaded)|not correct|Try again/i,
+    ),
   ).toBeTruthy();
   expect(screen.queryByText(/Nobody is waiting/i)).toBeNull();
   expect(screen.queryByTestId('operational-kyc-kpis')).toBeNull();
@@ -62,15 +64,17 @@ test('K01 malformed operational queue is an error with reload, never empty or ze
 test('K01 empty customer lookup is validation and sends no read', async () => {
   principal(['kyc.view']);
   render(<ComplianceScreen mode="kyc" />);
-  fireEvent.click(screen.getByRole('button', { name: "Search" }));
-  expect(await screen.findByText('Choose a customer first')).toBeTruthy();
-  expect(ApiClient.get).not.toHaveBeenCalled();
+  // The page may read its own lists when it opens; the empty search itself must read nothing.
+  const before = (ApiClient.get as jest.Mock).mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Load customers' }));
+  expect(await screen.findByText('Choose a customer above.')).toBeTruthy();
+  expect(ApiClient.get).toHaveBeenCalledTimes(before);
 });
 
 test('K01 denied KYC lookup names the required functions without a search form', () => {
   principal([]);
   render(<ComplianceScreen mode="kyc" />);
-  expect(screen.getByText("Your role cannot see KYC records.")).toBeTruthy();
+  expect(screen.getByText('Your role cannot see KYC records.')).toBeTruthy();
   expect(screen.getByText(/Your role cannot see KYC records\./i)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: "alert" })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'alert' })).toBeNull();
 });

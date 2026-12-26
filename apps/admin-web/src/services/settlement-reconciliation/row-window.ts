@@ -75,7 +75,7 @@ export function describeRowWindow(
 export function describeServerCap(total: number, returned: number): string | null {
   if (returned >= total) return null;
   return (
-    `Only the first ${returned} can be shown, so` +
+    `Only the first ${returned} can be shown, so ` +
     `${total - returned} of ${total} cannot be shown here. Narrow the search or use the exported report.`
   );
 }

@@ -19,9 +19,12 @@ function ask(id: string, done: () => void) {
     const ids = [...batch.keys()].slice(0, 100);
     void (async () => {
       try {
-        const names = await ApiClient.post<Record<string, string>>('/internal/staff-names', {
-          ids,
-        });
+        const names = useAuthStore.getState().principal?.readOnlyPrincipal
+          ? // An auditor's role may only read, so the question is asked as a read.
+            await ApiClient.get<Record<string, string>>(
+              `/internal/staff-names?ids=${encodeURIComponent(ids.join(','))}`,
+            )
+          : await ApiClient.post<Record<string, string>>('/internal/staff-names', { ids });
         for (const key of ids) if (names?.[key]) known.set(key, names[key]!);
       } catch {
         // The page still works; it says "A staff member" instead of the name.
@@ -49,6 +52,7 @@ export const PersonName: React.FC<{ id: string | null | undefined; none?: string
   }, [lookUp, id]);
   if (!id) return <>{none}</>;
   if (id === me) return <>you</>;
+  if (id === 'SYSTEM_SEED' || id === 'system') return <>MonieNaija</>;
   if (!KEY.test(id)) return <>{id}</>;
   return <>{known.get(id) ?? 'a staff member'}</>;
 };

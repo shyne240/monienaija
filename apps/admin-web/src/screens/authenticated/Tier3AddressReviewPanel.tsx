@@ -289,7 +289,7 @@ export function formatPrincipalLabel(
     return 'Compliance reviewer';
   }
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(actorId)) {
-    return `Reviewer (${actorId.slice(0, 8)}…)`;
+    return 'A staff member';
   }
   return actorId;
 }

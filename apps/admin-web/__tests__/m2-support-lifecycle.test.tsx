@@ -474,7 +474,7 @@ test('shell navigation protects support message drafts', async () => {
   await view.findByText('No messages yet');
   fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Draft message' } });
   fireEvent.click(view.getByTestId('nav-dashboard'));
-  expect(view.getByRole('dialog', { name: 'Leave support ticket review?' })).toBeTruthy();
+  expect(view.getByRole('dialog', { name: 'Leave this page?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
   expect(view.getByLabelText('Message')).toHaveProperty('value', 'Draft message');
   fireEvent.click(view.getByTestId('nav-dashboard'));
@@ -555,7 +555,7 @@ test('S01: the queue leads with subject, customer context, priority, and assignm
   const advancedFilters = screen.getByText("More filters").closest('details');
   expect(advancedFilters?.open).toBe(false);
   fireEvent.click(screen.getByText("More filters"));
-  expect(screen.getByLabelText('Filter by priority')).toBeTruthy();
+  expect(screen.getByLabelText("Priority")).toBeTruthy();
 });
 
 /*

@@ -300,7 +300,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     );
     fireEvent.click(view.getByTestId('refresh-provider-config-btn'));
     expect((await view.findByTestId('provider-config-error')).textContent).toContain(
-      'Previously loaded configuration is not current',
+      'These settings may be old',
     );
     expect(view.queryByTestId('provider-config-workspace')).toBeNull();
     expect(view.queryByTestId('submit-sms-proposal-btn')).toBeNull();
@@ -381,7 +381,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     const workspace = await view.findByTestId('provider-config-workspace');
     expect(workspace).toBeTruthy();
     expect(
-      view.getByTestId('provider-encryption-banner').textContent?.includes('KEYRING_JSON'),
+      view.getByTestId('provider-encryption-banner').textContent?.includes('Keys are locked safely'),
     ).toBe(true);
 
     // Truthful badges: SMS is CONSOLE_ONLY, Email is PRODUCTION_READY with ****XyZ9 fingerprint
@@ -914,7 +914,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     const view = render(<NotificationManagementScreen initialTab="providerConfig" />);
     fireEvent.click(await view.findByTestId('approve-provider-proposal-prop-1'));
     expect((await view.findByTestId('provider-queue-banner')).textContent).toContain(
-      'Outcome not confirmed',
+      /We could not confirm it/,
     );
     expect(view.getByTestId('provider-queue-banner').textContent).not.toContain('approved.');
   });
@@ -951,7 +951,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     });
     fireEvent.click(view.getByTestId('submit-email-proposal-btn'));
     expect((await view.findByTestId('email-proposal-feedback')).textContent).toContain(
-      'Proposal outcome not confirmed',
+      /We could not confirm it/,
     );
     expect(view.container.textContent).not.toContain(secret);
     expect((view.getByTestId('email-api-key-input') as HTMLInputElement).value).toBe('');
@@ -1024,8 +1024,8 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     wireStandardBackendMocks(makeOverviewFixture(), [proposal]);
     const view = render(<NotificationManagementScreen initialTab="providerConfig" />);
     await view.findByTestId('provider-proposal-row-prop-label');
-    expect(view.getByLabelText('Checker note for prop-label (optional)')).toBeTruthy();
-    expect(view.getByRole('button', { name: 'Approve provider proposal prop-label' })).toBeTruthy();
+    expect(view.getByLabelText("Comment for prop-label (optional)")).toBeTruthy();
+    expect(view.getByRole('button', { name: "Approve request prop-label" })).toBeTruthy();
     expect(view.getByRole('button', { name: 'Reject provider proposal prop-label' })).toBeTruthy();
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
@@ -1062,7 +1062,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     wireStandardBackendMocks(makeOverviewFixture(), [requested]);
     const view = render(<NotificationManagementScreen initialTab="providerConfig" />);
     const card = await view.findByTestId('provider-proposal-review-card');
-    expect(card.textContent).toContain('Awaiting decision');
+    expect(card.textContent).toContain("Decision");
     expect(view.getByTestId('provider-review-applied').textContent).toContain('No');
     expect(view.getByTestId('provider-review-applied').textContent).not.toContain('Yes, version');
     expect(view.getByTestId('provider-review-message-sent').textContent).toContain("No. This does not send any message.");
@@ -1265,7 +1265,7 @@ test('provider queue channel filtering preserves decision comments and locks dur
   await view.findByTestId('provider-proposal-row-sms-prop');
   fireEvent.click(view.getByRole('button', { name: 'SMS', pressed: false }));
   expect(view.queryByTestId('provider-proposal-row-email-prop')).toBeNull();
-  expect(view.getByText(/Showing 1 of 2 returned proposals/)).toBeTruthy();
+  expect(view.getByText(/Showing 1 of 2 requests/)).toBeTruthy();
   fireEvent.change(view.getByTestId('decision-comment-sms-prop'), {
     target: { value: 'Local checker note' },
   });

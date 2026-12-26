@@ -23,7 +23,10 @@ export const CustomerByPhone: React.FC<{
       const [row] = await InstitutionAdminApi.enrolmentCustomer(institutionId, phone.trim());
       if (!row) setProblem('No customer has this phone number.');
       else {
-        setFound({ id: row.id, label: `${row.name ?? 'No name'} · phone ending ${row.phoneEnding}` });
+        setFound({
+          id: row.id,
+          label: `${row.name ?? 'No name'} · phone ending ${row.phoneEnding}`,
+        });
         onChange(row.id);
       }
     } catch (error) {

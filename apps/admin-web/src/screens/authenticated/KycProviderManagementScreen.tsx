@@ -1,3 +1,4 @@
+import { shortReference } from '../../utils/short-reference';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Field, PageHeader, StatusBadge } from '../../design-system/primitives';
 import { PremblyCredentialSettings } from '../../components/PremblyCredentialSettings';
@@ -72,28 +73,27 @@ const CAPABILITY_LABELS: Record<KycProviderCapability, string> = {
 const ROUTE_OPTIONS: readonly { value: KycProviderCode | ''; label: string }[] = [
   { value: '', label: 'No one' },
   { value: 'MONNIFY', label: 'Monnify (candidate, not dispatch-ready)' },
-  { value: 'DOJAH', label: 'Dojah (candidate, not dispatch-ready)' },
-  { value: 'PREMBLY', label: 'Prembly (candidate, not dispatch-ready)' },
-  { value: 'SYNTHETIC', label: 'Synthetic (test-only)' },
+  { value: 'DOJAH', label: 'Dojah (not connected yet)' },
+  { value: 'PREMBLY', label: 'Prembly (not connected yet)' },
+  { value: 'SYNTHETIC', label: 'Test only' },
 ];
 const CANDIDATE_PROVIDERS = [
   {
     code: 'MONNIFY',
     name: 'Monnify',
-    readiness:
-      'Account access, endpoint selection, contract terms, credentials and production controls are not confirmed.',
+    readiness: 'No contract or key yet.',
   },
   {
     code: 'DOJAH',
     name: 'Dojah',
     readiness:
-      'Documented BVN Validate and Advanced NIN are candidates only. Address verification and enhanced due diligence are requested operation families, not confirmed Dojah products or contracts; account entitlement and production controls remain unverified.',
+      'No contract or key yet. Its papers list BVN and NIN checks. Address checks still have to be agreed.',
   },
   {
     code: 'PREMBLY',
     name: 'Prembly',
     readiness:
-      'BVN Basic and NIN Basic endpoints are documented. Sandbox and production API keys are separate, application-encrypted and checker-approved; production remains unavailable until explicit deployment release gates are set.',
+      'Its papers list BVN and NIN checks. Add its keys below. Real checks stay off until your developer switches them on.',
   },
 ] as const;
 
@@ -234,7 +234,7 @@ const KycProviderManagementWorkspace: React.FC<
         // A failed refresh must not keep presenting the stale workspace or its
         // version-bound editor as current. Draft/baseline are retained for recovery.
         setWorkspace(null);
-        setLoadError(e instanceof Error ? e.message : 'Could not load provider governance.');
+        setLoadError(e instanceof Error ? e.message : 'This could not be loaded.');
       }
     } finally {
       if (alive.current) setLoading(false);
@@ -322,18 +322,12 @@ const KycProviderManagementWorkspace: React.FC<
       const nextBaseline = copyConfiguration(draft);
       baselineRef.current = nextBaseline;
       setBaseline(nextBaseline);
-      setNotice(
-        result.replay
-          ? `Existing proposal ${result.id} reloaded.`
-          : `Proposal ${result.id} submitted for independent review.`,
-      );
+      setNotice(result.replay ? 'This was already sent for approval.' : 'Sent for approval.');
       await refresh(false);
     } catch (e) {
       setRetryPending(true);
-      setError(e instanceof Error ? e.message : 'Proposal outcome is not confirmed.');
-      setNotice(
-        'The same request id is retained in this screen. Retry only to replay this exact proposal, or refresh and inspect the proposal list.',
-      );
+      setError(e instanceof Error ? e.message : 'We could not confirm it was sent.');
+      setNotice('Press Send again, or refresh and look in the list below.');
     } finally {
       setBusy(false);
     }
@@ -356,13 +350,11 @@ const KycProviderManagementWorkspace: React.FC<
         decision === 'approve'
           ? await KycProviderGovernanceApi.approve(proposal.id)
           : await KycProviderGovernanceApi.reject(proposal.id);
-      setNotice(`Proposal ${proposal.id} ${result.state.toLowerCase()}.`);
+      setNotice(result.state === 'APPROVED' ? 'Approved.' : 'Refused.');
       await refresh(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Decision outcome is not confirmed.');
-      setNotice(
-        'Reloaded proposal state is authoritative. Do not assume a failed response means the decision was not recorded.',
-      );
+      setError(e instanceof Error ? e.message : 'We could not confirm your answer.');
+      setNotice('Look at the list below to see what was saved.');
       await refresh(false);
     } finally {
       setBusy(false);
@@ -380,13 +372,13 @@ const KycProviderManagementWorkspace: React.FC<
     pendingProposal.current = null;
     setRetryPending(false);
     setError('');
-    setNotice('Draft reset to the latest published configuration.');
+    setNotice('Your changes were cleared.');
   };
 
   if (loading && !workspace) {
     return (
       <div className="kyc-governance-screen" aria-busy="true">
-        <LoadingState label="Loading provider governance…" rows={4} />
+        <LoadingState label="Loading…" rows={4} />
       </div>
     );
   }
@@ -414,7 +406,7 @@ const KycProviderManagementWorkspace: React.FC<
       )}
       <div className="kyc-governance-notices">
         {error && (
-          <Alert tone="danger" title="Provider workspace error">
+          <Alert tone="danger" title="Something went wrong">
             {error}
           </Alert>
         )}
@@ -431,12 +423,8 @@ const KycProviderManagementWorkspace: React.FC<
       {!workspace || !draft ? (
         <section className="kyc-governance-card">
           <ErrorState
-            title="Provider configuration is unavailable."
-            description={
-              loadError
-                ? `${loadError} No provider will be selected, and no configuration is claimed until the workspace read succeeds.`
-                : 'No provider will be selected, and no configuration is claimed until the workspace read succeeds.'
-            }
+            title="This could not be loaded."
+            description={loadError ? loadError : 'Try again.'}
             onRetry={() => {
               setLoading(true);
               void refresh(false);
@@ -479,7 +467,7 @@ const KycProviderManagementWorkspace: React.FC<
                       {item.ready ? 'Ready for testing' : item.testOnly ? 'Test only' : 'Not ready'}
                     </StatusBadge>
                   </div>
-                  <ul aria-label={`${item.code} capability readiness`}>
+                  <ul aria-label={`What ${plainWords(item.code)} can check`}>
                     {item.capabilities.map((capability) => (
                       <li key={capability.code}>
                         {CAPABILITY_LABELS[capability.code]}:{' '}
@@ -635,7 +623,7 @@ const KycProviderManagementWorkspace: React.FC<
                   onClick={() => void submitProposal()}
                   disabled={!canPropose || busy}
                 >
-                  Retry same request
+                  Send again
                 </Button>
               )}
               <Button
@@ -660,10 +648,10 @@ const KycProviderManagementWorkspace: React.FC<
             </div>
             {proposalsError || proposals === null ? (
               <ErrorState
-                title="Provider proposals could not be loaded"
-                description={proposalsError || 'Provider proposals have not been loaded.'}
+                title="The requests could not be loaded"
+                description={proposalsError || 'Try again.'}
                 onRetry={() => void refresh(false)}
-                retryLabel="Reload provider proposals"
+                retryLabel="Try again"
               />
             ) : proposals.length === 0 ? (
               <EmptyState title="No changes waiting." description="" />
@@ -686,13 +674,18 @@ const KycProviderManagementWorkspace: React.FC<
                       </StatusBadge>
                     </div>
                     <dl>
-                      <dt>Proposal</dt>
-                      <dd>{proposal.id}</dd>
-                      <dt>Maker</dt>
-                      <dd>{proposal.maker_id}</dd>
+                      <dt>Request number</dt>
+                      <dd>{shortReference(proposal.id)}</dd>
+                      <dt>Asked by</dt>
+                      <dd>
+                        {' '}
+                        {proposal.maker_id === principal?.principalId
+                          ? 'You'
+                          : 'Another staff member'}{' '}
+                      </dd>
                       <dt>Expires</dt>
                       <dd>{lagosDateTime(proposal.expires_at)}</dd>
-                      <dt>Proposed routing</dt>
+                      <dt>Who checks what</dt>
                       <dd>
                         {KYC_PROVIDER_CAPABILITIES.map((capability, index) => {
                           const route = proposal.configuration.routes[capability];
@@ -710,7 +703,7 @@ const KycProviderManagementWorkspace: React.FC<
                       <div className="kyc-governance-actions">
                         {proposal.maker_id === principal?.principalId && (
                           <span className="kyc-governance-muted">
-                            Maker cannot review own proposal.
+                            You asked for this, so someone else must answer.
                           </span>
                         )}
                         <Button
@@ -735,7 +728,8 @@ const KycProviderManagementWorkspace: React.FC<
                           }
                           onClick={() => void decide(proposal, 'reject')}
                         >
-                          Reject
+                          {' '}
+                          Refuse{' '}
                         </Button>
                       </div>
                     )}
@@ -744,39 +738,33 @@ const KycProviderManagementWorkspace: React.FC<
               </div>
             )}
             {!canReview && (
-              <p className="kyc-governance-muted">
-                Decision actions require a distinct MFA COMPLIANCE session with
-                kyc.provider.approve.
-              </p>
+              <p className="kyc-governance-muted">Someone from compliance approves or refuses.</p>
             )}
           </section>
 
           <section className="kyc-governance-card" aria-labelledby="kyc-provider-history-heading">
             <div className="kyc-governance-card__heading">
               <div>
-                <h2 id="kyc-provider-history-heading">Published history</h2>
-                <p>Non-secret configuration history is read-only.</p>
+                <h2 id="kyc-provider-history-heading">Earlier settings</h2>
+                <p>What was approved before.</p>
               </div>
             </div>
             {historyError || history === null ? (
               <ErrorState
-                title="Published provider history could not be loaded"
-                description={historyError || 'Published provider history has not been loaded.'}
+                title="The earlier settings could not be loaded"
+                description={historyError || 'Try again.'}
                 onRetry={() => void refresh(false)}
-                retryLabel="Reload published history"
+                retryLabel="Try again"
               />
             ) : history.length === 0 ? (
-              <EmptyState
-                title="No approved provider configuration versions."
-                description="The published-history read succeeded and returned no approved provider configuration versions."
-              />
+              <EmptyState title="Nothing approved yet." description="" />
             ) : (
               <div className="kyc-governance-list">
                 {history.map((entry) => (
                   <article className="kyc-governance-list-item" key={entry.version}>
                     <div className="kyc-governance-list-item__heading">
                       <strong>Version {entry.version}</strong>
-                      <StatusBadge tone="success">Published</StatusBadge>
+                      <StatusBadge tone="success">Approved</StatusBadge>
                     </div>
                     <p>
                       Maker {entry.maker_id} · checker {entry.checker_id} · {entry.reason_code} ·{' '}

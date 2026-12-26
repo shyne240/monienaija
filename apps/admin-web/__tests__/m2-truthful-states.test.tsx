@@ -107,7 +107,7 @@ test('failed finance refresh identifies previous results as stale', async () => 
 
 test('minor units retain large values and declared currency without floating point', () => {
   expect(formatMinorUnits('900719925474099301', 'USD')).toBe(
-    'USD 900,719,925,474,099,301 minor units',
+    'USD 900,719,925,474,099,301 smallest units',
   );
   expect(formatMinorUnits('-123', 'NGN')).toBe('NGN -123 minor units');
 });

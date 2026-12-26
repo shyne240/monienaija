@@ -145,37 +145,37 @@ export interface AgentClassSwitchResult {
 export function describeCapabilityReason(reason: AgentServiceCapabilityReason | string): string {
   switch (reason) {
     case 'ALLOWED':
-      return 'Permitted by the assigned class.';
+      return 'Allowed by the agent’s class.';
     case 'SERVICE_NOT_PERMITTED':
-      return 'The assigned class does not list this service.';
+      return 'The agent’s class does not have this service.';
     case 'MISSING_AGENT_CLASS':
-      return 'No Agent class is assigned, so no service is permitted.';
+      return 'The agent has no class yet, so nothing is allowed.';
     case 'AGENT_CLASS_NOT_FOUND':
-      return 'The assigned class no longer exists.';
+      return 'The agent’s class no longer exists.';
     case 'AGENT_CLASS_DELETED':
-      return 'The assigned class has been deleted.';
+      return 'The agent’s class was deleted.';
     case 'AGENT_CLASS_INACTIVE':
-      return 'The assigned class is inactive.';
+      return 'The agent’s class is switched off.';
     case 'EMPTY_APPLICABLE_SERVICES':
-      return 'The assigned class declares no services (fails closed).';
+      return 'The agent’s class has no services.';
     case 'MALFORMED_APPLICABLE_SERVICES':
       return 'This class has a service we do not know, so it is switched off.';
     case 'AGENT_PENDING':
-      return 'The Agent has not been activated yet.';
+      return 'The agent has not been started yet. Press Start below.';
     case 'AGENT_SUSPENDED':
-      return 'The Agent is suspended.';
+      return 'The agent is blocked.';
     case 'AGENT_TERMINATED':
-      return 'The Agent is terminated.';
+      return 'The agent was stopped for good.';
     case 'AGENT_NOT_ACTIVE':
-      return 'The Agent is not ACTIVE.';
+      return 'The agent is not working now.';
     case 'AGENT_NOT_FOUND':
-      return 'The Agent could not be found.';
+      return 'The agent could not be found.';
     case 'AGENT_DELETED':
-      return 'The Agent has been deleted.';
+      return 'The agent was deleted.';
     case 'UNKNOWN_SERVICE':
-      return 'This is not a registered Agent service.';
+      return 'We do not know this service.';
     default:
-      return `Denied (${reason}).`;
+      return 'Not allowed.';
   }
 }
 

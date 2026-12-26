@@ -58,7 +58,7 @@ describe('reward operator units', () => {
   });
 
   it('names the unit each field is typed in, and calls the cap what it caps', () => {
-    expect(rewardField(field('productCode'), {}).label).toBe('Product');
+    expect(rewardField(field('productCode'), {}).label).toBe('Service');
     expect(rewardField(field('percentageBps'), {}).label).toBe('Percentage (%)');
     expect(rewardField(field('flatRewardMinor'), { currency: 'NGN' }).label).toBe(
       'Flat reward (NGN)',

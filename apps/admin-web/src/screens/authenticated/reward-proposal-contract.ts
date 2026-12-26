@@ -90,32 +90,32 @@ export function proposalStatusCopy(proposal: RewardProposal): ProposalStatusCopy
   switch (proposal.lifecycle) {
     case 'AWAITING_APPROVAL':
       return {
-        label: 'Awaiting independent approval',
+        label: 'Waiting for approval',
         detail: 'Nothing is saved yet. A finance controller must approve it.',
         tone: 'warning',
       };
     case 'APPROVED_NOT_APPLIED':
       return {
-        label: 'Approved — awaiting application',
+        label: 'Approved, not in use yet',
         detail: 'Approved, but not saved yet. Put it into use to save it.',
         tone: 'warning',
       };
     case 'APPLIED':
       return {
-        label: 'Applied — rule saved',
+        label: 'In use',
         detail: 'The reward rule is saved. Nobody has been paid a reward yet.',
         tone: 'success',
       };
     case 'REJECTED':
       return {
-        label: 'Rejected',
+        label: 'Refused',
         detail:
           'A finance controller refused it. Nothing was saved. Send a new request if you still need it.',
         tone: 'danger',
       };
     case 'EXPIRED':
       return {
-        label: 'Expired before application',
+        label: 'Expired',
         detail: 'It expired. Nothing was saved. Send a new request.',
         tone: 'neutral',
       };

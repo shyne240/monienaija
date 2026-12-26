@@ -533,9 +533,9 @@ const NotificationOperationsWorkspace: React.FC<{
                     ) : (
                       <span data-testid="a4-trace-event-not-read">
                         {relatedEvent.availability === 'NOT_FOUND'
-                          ? 'No upstream outbox event is addressable from this delivery.'
+                          ? 'Nothing in the system is linked to this message.'
                           : 'We could not find what caused this message.'}{' '}
-                        {relatedEvent.reason} — this is not evidence about the event&rsquo;s health.
+                        {relatedEvent.reason}
                       </span>
                     )}
                     <span className="a4-ops__muted">
@@ -642,8 +642,7 @@ const NotificationOperationsWorkspace: React.FC<{
             <div>
               <h4>Repeat check</h4>
               <p className="a4-ops__muted">
-                Unique on {detail.idempotency.uniqueOn}; materialization{' '}
-                {detail.idempotency.materialization}. Event key: {detail.idempotency.eventKey}
+                The same message is never sent twice to the same person.
               </p>
             </div>
             <div>
@@ -679,12 +678,14 @@ const NotificationOperationsWorkspace: React.FC<{
             <div>
               <h4>Automatic retry</h4>
               <p className="a4-ops__muted">
-                State: {plainWords(detail.retry.automaticRetryState)}. Manual retry supported:{' '}
-                {detail.retry.manualRetrySupported ? 'yes' : 'no'}.
+                State: {plainWords(detail.retry.automaticRetryState)}.{' '}
+                {detail.retry.manualRetrySupported
+                  ? 'You can also send it again yourself.'
+                  : 'You cannot send it again yourself.'}
               </p>
               <p className="a4-ops__muted">
                 {detail.retry.automaticRetry.maxAttempts !== null
-                  ? `Bounded automatic retry: ${detail.retry.automaticRetry.maxAttempts} attempts, ${detail.retry.automaticRetry.baseDelaySeconds}s base delay.`
+                  ? `We try up to ${detail.retry.automaticRetry.maxAttempts} times. The first wait is ${detail.retry.automaticRetry.baseDelaySeconds} seconds.`
                   : 'Your role cannot see how often we try again.'}
               </p>
               <p className="a4-ops__muted">

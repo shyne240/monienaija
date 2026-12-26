@@ -1,5 +1,6 @@
 .waiting-approvals {
   margin: 0 0 28px;
+  padding: 20px;
 }
 .waiting-approvals__top {
   display: flex;

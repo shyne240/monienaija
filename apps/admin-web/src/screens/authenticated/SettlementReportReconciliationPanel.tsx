@@ -1,3 +1,4 @@
+import { shortReference } from '../../utils/short-reference';
 import { PersonName } from '../../components/PersonName';
 import { plainWords } from '../../utils/plain-words';
 import { RecordNumber } from '../../components/RecordNumber';
@@ -385,7 +386,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               style={{ padding: '3px 8px', fontSize: 11.5 }}
               onClick={() => onOpenJournal(jid)}
             >
-              Open record {jid.slice(0, 8)}…
+              Open record {shortReference(jid)}
             </button>
           ) : (
             <code key={jid} className="mn-sr__mono">
@@ -1875,7 +1876,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                                 <option key={c.id} value={c.id}>
                                   {plainWords(c.reportType)} ·{' '}
                                   {fmtMoney(c.amountMinor, selectedBatch.currency)} ·{' '}
-                                  {c.settlementReference ?? c.reference ?? c.id.slice(0, 8)} (
+                                  {c.settlementReference ?? c.reference ?? shortReference(c.id)} (
                                   {c.maskedAccount ?? '—'})
                                 </option>
                               ))}

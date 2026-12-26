@@ -87,9 +87,9 @@ test('a definition submits the selected catalogue functions and states why it ca
   // W02: review dialog first — no POST until the operator confirms the exact payload.
   expect(ApiClient.post).not.toHaveBeenCalled();
   const review = screen.getByTestId('rd-proposal-review-dialog');
-  expect(review.textContent).toContain("Soc analyst");
-  expect(review.textContent).toContain('fee_rule.view (VIEW)');
-  expect(review.textContent).toContain('audit.search (VIEW)');
+  expect(review.textContent).toContain('SOC Analyst');
+  expect(review.textContent).toContain('See fees');
+  expect(review.textContent).toContain('Search the activity log');
   expect(review.textContent).toContain('Need read-only visibility');
   expect(review.textContent).toContain("Nothing changes until a finance controller approves it and you put it into use.");
   fireEvent.click(screen.getByTestId('rd-proposal-review-cancel'));
@@ -171,7 +171,7 @@ test('seeded-role grant editor submits a MODIFY proposal and preserves locked au
   render(<RoleDefinitionsPanel canDefine canDecide canApply />);
   fireEvent.click(screen.getByTestId('rd-open'));
   await waitFor(() =>
-    expect(screen.getByRole('option', { name: /Operations \(OPERATIONS\)/ })).toBeTruthy(),
+    expect(screen.getByRole('option', { name: /^Operations$/ })).toBeTruthy(),
   );
   fireEvent.change(screen.getByTestId('rd-seeded-role-select'), {
     target: { value: 'OPERATIONS' },
@@ -244,8 +244,8 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
   expect(ApiClient.post).not.toHaveBeenCalled();
   const decisionReview = screen.getByTestId('rd-decision-review-dialog');
   expect(decisionReview.textContent).toContain('Approve');
-  expect(decisionReview.textContent).toContain("Soc analyst");
-  expect(decisionReview.textContent).toContain('fee_rule.view (VIEW)');
+  expect(decisionReview.textContent).toContain('SOC Analyst');
+  expect(decisionReview.textContent).toContain('See fees');
   expect(decisionReview.textContent).toContain("The owner can then put it into use and give it to staff.");
   await act(async () => {
     fireEvent.click(screen.getByTestId('rd-decision-review-confirm'));
@@ -299,7 +299,7 @@ test('a checker rejection is reviewed before POST and receipted as rejected, not
   fireEvent.click(screen.getByTestId('rd-reject-p-1'));
   expect(ApiClient.post).not.toHaveBeenCalled();
   expect(screen.getByTestId('rd-decision-review-dialog').textContent).toContain(
-    'Rejecting closes this proposal without applying anything',
+    'Refuse this role?Nothing changes.',
   );
   await act(async () => {
     fireEvent.click(screen.getByTestId('rd-decision-review-confirm'));
@@ -335,7 +335,7 @@ test('W01: a failed catalogue read never renders as empty, and retry recovers', 
   // X02: failure is not "none proposed" and not "no function matches".
   expect(screen.queryByText(/No role changes yet/)).toBeNull();
   expect(screen.queryByText(/No function matches this filter/)).toBeNull();
-  expect(screen.getByText(/no function can be selected from a failed read/)).toBeTruthy();
+  expect(screen.getByText(/The roles could not be loaded/i)).toBeTruthy();
 
   (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
     Promise.resolve(url.includes('/functions') ? FUNCTIONS : []),
@@ -352,7 +352,7 @@ test('W01: a filter with no match is an empty state naming the applied filter', 
   render(<RoleDefinitionsPanel canDefine canDecide canApply />);
   fireEvent.click(screen.getByTestId('rd-open'));
   await waitFor(() => expect(screen.getByTestId('rd-function-fee_rule.view')).toBeTruthy());
-  fireEvent.change(screen.getByLabelText(/Permitted functions/), {
+  fireEvent.change(screen.getByLabelText(/Find a function/), {
     target: { value: 'no-such-function' },
   });
   expect(screen.getByText('No function matches this filter')).toBeTruthy();

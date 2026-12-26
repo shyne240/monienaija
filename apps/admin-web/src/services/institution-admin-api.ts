@@ -61,6 +61,8 @@ export interface InstitutionSummary {
 export interface InstitutionAffiliation {
   affiliationId: string;
   agentId: string;
+  agentReference?: string | null;
+  agentName?: string | null;
   institutionId: string;
   status: AffiliationStatus;
   effectiveFrom: string;
@@ -183,6 +185,7 @@ export interface PendingApproval {
 export interface AgentDirectoryRow {
   agentId: string;
   agentReference: string;
+  agentName?: string | null;
   agentStatus: string;
   affiliationId: string | null;
   affiliationInstitutionId: string | null;

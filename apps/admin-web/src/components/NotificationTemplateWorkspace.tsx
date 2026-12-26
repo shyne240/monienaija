@@ -46,6 +46,16 @@ interface NotificationTemplateWorkspaceProps {
   onGuardChange?: (channel: ManagedNotificationChannel, guarded: boolean, busy: boolean) => void;
 }
 
+/** Words that are filled in when the message is sent, shown in brackets instead of code. */
+const readable = (body: string) =>
+  body
+    .replace(
+      /\{\{(\w+)\}\}/g,
+      (_all, name: string) => ` [${name.replace(/_clause$/, '').replace(/_/g, ' ')}] `,
+    )
+    .replace(/ {2,}/g, ' ')
+    .replace(/ ([.,])/g, '$1');
+
 export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspaceProps> = ({
   channel,
   events,
@@ -1604,14 +1614,14 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
                           {ver.sourceOrigin === 'CODE_BASELINE'
                             ? 'Standard wording'
                             : !verifiedRegistry
-                              ? 'NOT CONFIRMED'
+                              ? 'Not known'
                               : ver.isActive
-                                ? 'ACTIVE'
+                                ? 'In use'
                                 : plainWords(ver.approvalStatus)}
                         </span>
                       </td>
                       {channel === 'EMAIL' && <td style={styles.td}>{ver.subject || '—'}</td>}
-                      <td style={{ ...styles.td, maxWidth: 280 }}>{ver.body}</td>
+                      <td style={{ ...styles.td, maxWidth: 280 }}>{readable(ver.body)}</td>
                       <td style={styles.td}>
                         <PersonName id={ver.createdBy} />
                       </td>

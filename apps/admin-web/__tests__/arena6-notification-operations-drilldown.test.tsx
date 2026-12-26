@@ -246,7 +246,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
     fireEvent.click(screen.getByRole('button', { name: "View details" }));
     const note = await screen.findByTestId('a4-delivery-trace-unavailable');
     expect(note.textContent).toMatch(/We cannot trace this message from start to end\. That does not mean it was fine\./i);
-    expect(note.textContent).toMatch(/not.*“the event was fine”/i);
+    expect(note.textContent).toMatch(/That does not mean it was fine\./i);
     // The delivery record the operator came for is still shown.
     expect(screen.getByText("Did our SMS, emails and app messages arrive?")).toBeTruthy();
   });
@@ -302,7 +302,7 @@ describe('ARENA 6 — delivery workspace drill-down', () => {
 
     const trace = await screen.findByTestId('a4-delivery-trace');
     expect(screen.getByTestId('a4-trace-event-not-read').textContent).toMatch(
-      /could not be read by this surface/i,
+      /We could not find what caused this message\./i,
     );
     expect(screen.getByTestId('a4-trace-receipt-absent').textContent).toMatch(
       /We could not check whether it was picked up\./i,

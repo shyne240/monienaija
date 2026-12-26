@@ -264,7 +264,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
   const profileStatus = !canView
     ? 'Hidden for your role'
     : !customerId
-      ? 'Could not be verified'
+      ? 'Could not be loaded'
       : loading
         ? 'Loading…'
         : profile?.status === 404
@@ -272,8 +272,8 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
           : profile?.value
             ? profileName
               ? 'Saved'
-              : 'Saved — name not recorded'
-            : 'Could not be verified';
+              : 'Saved, but no name'
+            : 'Could not be loaded';
 
   const phoneOwnership = !canView
     ? 'Hidden for your role'
@@ -286,7 +286,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
           : !canViewContacts
             ? 'Hidden for your role'
             : contactList === null
-              ? 'Could not be verified'
+              ? 'Could not be loaded'
               : hasPhoneContact
                 ? 'Not verified'
                 : 'Not recorded';
@@ -296,7 +296,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
     : loading
       ? 'Loading…'
       : addressList === null
-        ? 'Could not be verified'
+        ? 'Could not be loaded'
         : addressList.length > 0
           ? 'Saved, not checked'
           : 'Not recorded';
@@ -306,9 +306,9 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
     : loading
       ? 'Loading…'
       : identityList === null
-        ? 'Could not be verified'
+        ? 'Could not be loaded'
         : identityList.length > 0
-          ? `${identityList.length} document metadata item${identityList.length === 1 ? '' : 's'} · not proof of verification`
+          ? `${identityList.length} saved, not checked`
           : 'Not recorded';
 
   const displayName = profileName || customerName || 'Name not recorded';
@@ -318,14 +318,14 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
     typeof walletCount !== 'number' ||
     !Number.isInteger(walletCount) ||
     walletCount < 0
-      ? 'Unavailable'
+      ? 'Not known'
       : walletCount > 0
         ? `${walletCount} wallet${walletCount === 1 ? '' : 's'}`
         : 'Not created yet';
-  const balanceCopy = 'Unavailable';
+  const balanceCopy = 'Not known';
   const eligibilityCopy =
     eligibilityStatus !== null && typeof eligibilityStatus !== 'string'
-      ? 'Unavailable'
+      ? 'Not known'
       : text(eligibilityStatus)
         ? text(eligibilityStatus)
         : operatingRefusal
@@ -345,19 +345,19 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
     <>
       {loading ? <LoadingState label="Loading the saved draft…" rows={2} /> : null}
       {!customerId ? (
-        <ErrorState description="The saved draft record could not be verified, so its saved profile is not shown." />
+        <ErrorState description="The saved registration could not be loaded." />
       ) : readFailed ? (
         <ErrorState
-          description="Part of the saved draft could not be verified. Unverified sections are not shown as saved or empty."
+          description="Some of what was saved could not be loaded."
           onRetry={() => setReloadNonce((nonce) => nonce + 1)}
-          retryLabel="Reload saved draft"
+          retryLabel="Try again"
         />
       ) : null}
       <div className="cm-overview-grid cm-draft-overview-grid">
         <article className="cm-card cm-card-wide" aria-label="Saved profile">
           <div className="cm-card-heading">
             <div>
-              <p className="cm-eyebrow">SAVED DRAFT</p>
+              <p className="cm-eyebrow">NOT FINISHED</p>
               <h2>Saved profile</h2>
             </div>
             <span className="cm-status cm-status-draft">Draft</span>
@@ -399,7 +399,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
         <aside className="cm-card cm-draft-wallet-aside" aria-label="Wallet">
           <div className="cm-card-heading">
             <div>
-              <p className="cm-eyebrow">DRAFT CONTEXT</p>
+              <p className="cm-eyebrow">WALLET</p>
               <h2>Wallet</h2>
             </div>
           </div>
@@ -413,7 +413,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
               <dd>{balanceCopy}</dd>
             </div>
             <div>
-              <dt>Eligibility</dt>
+              <dt>Can send money</dt>
               <dd>{eligibilityCopy}</dd>
             </div>
           </dl>
@@ -438,27 +438,21 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
           </div>
           {transactionRead.state === 'loading' ? (
             <p className="cm-muted" role="status">
-              Checking recorded activity…
+              Loading…
             </p>
           ) : transactionRead.state === 'restricted' ? (
-            <p className="cm-muted">
-              Transaction history is restricted to authorized transaction viewers. This is not a
-              statement that the draft has no activity.
-            </p>
+            <p className="cm-muted">Your role cannot see transactions.</p>
           ) : transactionRead.state === 'failed' ? (
             <p className="cm-muted" role="alert">
-              Transaction activity could not be read for this draft. An unavailable read does not
-              mean there is no activity.
+              The transactions could not be loaded. There may still be some.
             </p>
           ) : transactionRead.state === 'unavailable' ? (
             <p className="cm-muted" role="status">
-              Transaction activity is unavailable for this draft. An unavailable read does not mean
-              there is no activity.
+              The transactions could not be loaded. There may still be some.
             </p>
           ) : !transactionVerified ? (
             <p className="cm-muted" role="alert">
-              Transaction activity could not be verified for this draft. An unverified read does not
-              mean there is no activity.
+              The transactions could not be loaded. There may still be some.
             </p>
           ) : transactionRead.state === 'nonEmpty' ? (
             <p className="cm-supporting-text">

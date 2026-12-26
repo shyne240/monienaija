@@ -166,10 +166,8 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
             role="note"
             data-testid="agent-pin-support-dependency"
           >
-            <strong>Not available yet:</strong> Checking or unlocking an agent’s PIN from here is
-            not available yet (<code>Check the PIN</code> and <code>Unlock the PIN</code>). Write
-            what you checked in the support case for agent{' '}
-            <code>{<RecordNumber value={agentId} />}</code>.
+            <strong>Not available yet:</strong> You cannot check or unlock an agent’s PIN here. If
+            the agent is locked out, open a support ticket for them.
           </div>
           <div className="agent-governance__actions">
             <button type="button" disabled className="mn-agent-workspace__button">

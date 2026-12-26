@@ -1207,7 +1207,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
       expect.objectContaining({ idempotencyKey: expect.any(String) }),
     );
     const outcomeText = view.getByTestId('test-send-outcome-banner').textContent ?? '';
-    expect(outcomeText).toContain('SENT');
+    expect(outcomeText).toContain("Result: Sent");
     expect(outcomeText).toContain('ref-test-1');
     // Destination is displayed MASKED exactly as the backend echoed it
     expect(outcomeText).not.toContain('+2348030000100');
@@ -1219,7 +1219,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     );
     fireEvent.click(view.getByTestId('submit-test-send-btn'));
     const rateBanner = await view.findByTestId('test-send-error-banner');
-    expect(rateBanner.textContent).toMatch(/Rate limit exceeded \(429\)/i);
+    expect(rateBanner.textContent).toMatch(/Rate limit exceeded: max 5 test sends per hour/i);
     expect((ApiClient.post as jest.Mock).mock.calls.length).toBe(postCallsBefore429 + 1);
   });
 
@@ -1254,7 +1254,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     await waitFor(() => expect(makerView.getByTestId('template-workspace-sms')).toBeTruthy());
     await makerView.findByTestId('template-version-history-table');
     await waitFor(() =>
-      expect(makerView.getByText(/Active SMS:/).textContent).toContain('v1 (DB)'),
+      expect(makerView.getByText(/ACTIVE/i).textContent).toContain('v1 (DB)'),
     );
 
     (ApiClient.post as jest.Mock).mockRejectedValue(
@@ -1464,7 +1464,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
       expect(calledGetPaths).not.toContain('/internal/configuration');
       expect(calledGetPaths).not.toContain('/internal/diagnostics');
       expect(calledGetPaths).not.toContain('/internal/outbox');
-      expect(view.getByTestId('provider-worker-redacted-value').textContent).toContain("HIDDEN");
+      expect(view.getByTestId('provider-worker-redacted-value').textContent).toContain("Hidden for your role");
       expect(view.getByTestId('provider-worker-redacted-value').textContent).not.toContain(
         'NOTIFICATION_WORKER_ENABLED=false',
       );
@@ -1557,7 +1557,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
 
       expect(execBtn.disabled).toBe(false);
       expect(selfExecBtn.disabled).toBe(true);
-      expect(selfExecBtn.textContent).toContain('Someone else must approve');
+      expect(selfExecBtn.textContent).toContain("Someone else must do this");
 
       fireEvent.click(execBtn);
       await waitFor(() =>
@@ -1865,7 +1865,7 @@ test('offline template baselines are references, not confirmation of an active r
       initialEventType="transfer.completed"
     />,
   );
-  expect(view.getByText(/Active SMS:/).textContent).toContain("The wording could not be loaded, so it cannot be changed now.");
+  expect(view.getByText(/ACTIVE/i).textContent).toContain("The wording could not be loaded, so it cannot be changed now.");
   expect(view.getByText("Standard wording")).toBeTruthy();
   expect(view.queryByText("In use")).toBeNull();
 });
@@ -2023,7 +2023,7 @@ test('catalogue jumps to another event ask before replacing an existing channel 
   expect((within(workspace).getByTestId('template-event-select') as HTMLSelectElement).value).toBe(
     'transfer.completed',
   );
-  fireEvent.click(within(workspace).getByRole('button', { name: 'Keep draft' }));
+  fireEvent.click(within(workspace).getByRole('button', { name: "Keep writing" }));
   expect(
     (within(workspace).getByTestId('template-body-textarea') as HTMLTextAreaElement).value,
   ).toBe('Protected local draft');

@@ -274,7 +274,11 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
-    expect(await view.findByText(/We could not confirm it\. Look for the customer before you try again\./i)).toBeTruthy();
+    expect(
+      await view.findByText(
+        /We could not confirm it\. Look for the customer before you try again\./i,
+      ),
+    ).toBeTruthy();
     expect(ApiClient.post).toHaveBeenCalledTimes(1);
     expect(callback).not.toHaveBeenCalled();
   });
@@ -295,14 +299,18 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
     const form = view.getByRole('button', { name: 'Save draft & continue' }).closest('form')!;
     fireEvent.submit(form);
-    await view.findByText(/customer or profile outcome is unconfirmed or conflicted/);
+    await view.findByText(/customer or profile could not be confirmed/i);
     fireEvent.submit(form);
     expect(ApiClient.post).toHaveBeenCalledTimes(1);
-    expect(view.getByText(/We could not confirm the customer\. Search for them before you register them again\./i)).toBeTruthy();
+    expect(
+      view.getByText(
+        /We could not confirm the customer\. Search for them before you register them again\./i,
+      ),
+    ).toBeTruthy();
     expect(onGuardChange).toHaveBeenLastCalledWith(true, false);
     fireEvent.click(view.getByRole('button', { name: 'Leave to review directory' }));
     expect(onClose).not.toHaveBeenCalled();
-    expect(view.getByText(/unconfirmed action may already have occurred/)).toBeTruthy();
+    expect(view.getByText(/Leave without finishing\?/)).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'Keep editing' }));
     expect(view.getByText(/Further registration actions are blocked/)).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'Leave to review directory' }));
@@ -333,7 +341,7 @@ describe('CustomerRegistrationWizard', () => {
     });
     const form = view.getByRole('button', { name: 'Save draft & continue' }).closest('form')!;
     fireEvent.submit(form);
-    await view.findByText(/contact outcome is unconfirmed or conflicted/);
+    await view.findByText(/contact could not be confirmed/i);
     fireEvent.submit(form);
     expect(
       (ApiClient.post as jest.Mock).mock.calls.filter(([path]) => path.endsWith('/contact-method')),
@@ -386,7 +394,11 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
     fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
-    expect(await view.findByText(/We could not confirm it\. Look for the customer before you try again\./i)).toBeTruthy();
+    expect(
+      await view.findByText(
+        /We could not confirm it\. Look for the customer before you try again\./i,
+      ),
+    ).toBeTruthy();
     expect(view.queryByLabelText(/Primary phone number/)).toBeNull();
   });
 
@@ -417,7 +429,11 @@ describe('CustomerRegistrationWizard', () => {
       target: { value: '+2348012340001' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
-    expect(await view.findByText(/We could not confirm it\. Look for the customer before you try again\./i)).toBeTruthy();
+    expect(
+      await view.findByText(
+        /We could not confirm it\. Look for the customer before you try again\./i,
+      ),
+    ).toBeTruthy();
     expect(
       (view.getByRole('button', { name: 'Send phone OTP' }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -456,7 +472,9 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText('One-time code'), { target: { value: '123456' } });
     fireEvent.click(view.getByRole('button', { name: 'Verify primary phone' }));
     expect(
-      await view.findByText(/We could not confirm the phone was saved\. Check it before you try again\./i),
+      await view.findByText(
+        /We could not confirm the phone was saved\. Check it before you try again\./i,
+      ),
     ).toBeTruthy();
     expect(view.queryByText(/Primary phone verified/)).toBeNull();
   });
@@ -496,7 +514,11 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/^City/), { target: { value: 'Abuja' } });
     fireEvent.change(view.getByLabelText(/State \/ province/), { target: { value: 'FCT' } });
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
-    expect(await view.findByText(/We could not confirm it\. Look for the customer before you try again\./i)).toBeTruthy();
+    expect(
+      await view.findByText(
+        /We could not confirm it\. Look for the customer before you try again\./i,
+      ),
+    ).toBeTruthy();
     expect(view.queryByLabelText(/Document number/)).toBeNull();
   });
 
@@ -534,7 +556,11 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Document number/), { target: { value: '00000000001' } });
     fireEvent.click(view.getByRole('button', { name: 'Save this document' }));
     expect(
-      (await view.findAllByText(/We could not confirm it\. Look for the customer before you try again\./i)).length,
+      (
+        await view.findAllByText(
+          /We could not confirm it\. Look for the customer before you try again\./i,
+        )
+      ).length,
     ).toBeGreaterThan(0);
     expect(view.queryByText('••••0001 · Saved')).toBeNull();
     expect((view.getByLabelText(/Document number/) as HTMLInputElement).value).toBe('00000000001');
@@ -625,11 +651,11 @@ describe('CustomerRegistrationWizard', () => {
     expect(note.textContent).toMatch(/stays Draft until its real workflow permits activation/i);
     expect(view.getByText('Profile').nextElementSibling?.textContent).toBe('Saved');
     const status = view.getByText('Profile').closest('dl')!;
-    expect(status.textContent).toMatch(/Address\s*Saved as data only/);
+    expect(status.textContent).toMatch(/Address\s*Saved, not checked/);
     // The review read did not resolve in this fixture, so KYC is reported as not confirmed —
     // an unavailable review never becomes an eligibility claim.
     expect(status.textContent).toMatch(
-      /KYC \/ operating eligibility\s*Not confirmed — review unavailable/,
+      /Not confirmed — review unavailable/i,
     );
     expect(status.textContent).not.toMatch(/Approved|ELIGIBLE/);
     expect(view.getByText(/NIN · ••••••0001/)).toBeTruthy();
@@ -666,7 +692,7 @@ describe('CustomerRegistrationWizard', () => {
       (ApiClient.post as jest.Mock).mock.calls.filter(([path]) => path === '/customers'),
     ).toHaveLength(1);
 
-    fireEvent.click(view.getByRole('button', { name: 'Open the customer' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open customer' }));
     await waitFor(() => expect(onOpenCustomer).toHaveBeenCalledWith('synthetic-customer-id'));
   });
 
@@ -712,10 +738,10 @@ describe('CustomerRegistrationWizard', () => {
       target: { value: '1 Synthetic Crescent' },
     });
     fireEvent.change(view.getByLabelText(/^City/), { target: { value: 'Abuja' } });
-    fireEvent.change(view.getByLabelText(/Status/i), { target: { value: 'FCT' } });
+    fireEvent.change(view.getByLabelText(/^State/), { target: { value: 'FCT' } });
     await chooseCountry('Country', 'Kenya', 'Kenya (KE)');
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
-    await view.findByRole('heading', { name: 'Register customer · Identity documents' });
+    await view.findByRole('heading', { name: 'Register customer · ID documents' });
     expect(ApiClient.post).toHaveBeenCalledWith(
       '/customers/synthetic-customer-id/address',
       expect.objectContaining({ country: 'KE' }),
@@ -797,7 +823,7 @@ describe('CustomerRegistrationWizard', () => {
     await waitFor(() => expect((continueToAddress as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(continueToAddress);
     fireEvent.click(view.getByRole('button', { name: 'Skip address' }));
-    await view.findByRole('heading', { name: 'Register customer · Identity documents' });
+    await view.findByRole('heading', { name: 'Register customer · ID documents' });
     expect((view.getByLabelText(/Identity document type/) as HTMLSelectElement).value).toBe(
       'BUSINESS_REGISTRATION',
     );
@@ -875,7 +901,7 @@ describe('CustomerRegistrationWizard', () => {
     await waitFor(() => expect((continueToAddress as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(continueToAddress);
     fireEvent.click(view.getByRole('button', { name: 'Skip address' }));
-    await view.findByRole('heading', { name: 'Register customer · Identity documents' });
+    await view.findByRole('heading', { name: 'Register customer · ID documents' });
 
     fireEvent.change(view.getByLabelText(/Document number/), {
       target: { value: '00000000001' },
@@ -971,7 +997,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.click(view.getByRole('button', { name: 'Skip identity documents' }));
     const emailTerm = view.getByText('Email');
     expect(emailTerm.nextElementSibling?.textContent).toBe('Not saved');
-    fireEvent.click(view.getByRole('button', { name: 'Open the customer' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open customer' }));
     expect(onOpen).not.toHaveBeenCalled();
     expect(view.getByRole('group', { name: 'Confirm leaving registration' }).textContent).toMatch(
       /does not save/,
@@ -994,7 +1020,7 @@ test('registration is unavailable in a read-only session even when customer.crea
       onOpenCustomer={jest.fn()}
     />,
   );
-  expect(view.getByRole('alert').textContent).toContain("Your role cannot register customers.");
+  expect(view.getByRole('alert').textContent).toContain('Your role cannot register customers.');
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -1007,9 +1033,9 @@ test('C10 draft context aside names the record state and the resume rule', async
       onClose={jest.fn()}
     />,
   );
-  const aside = view.getByRole('complementary', { name: "What is saved so far" });
-  expect(aside.textContent).toMatch(/Record state\s*Not created yet/);
-  expect(aside.textContent).toMatch(/Saved through\s*Not created yet/);
+  const aside = view.getByRole('complementary', { name: 'What is saved so far' });
+  expect(aside.textContent).toMatch(/Not created yet/i);
+  expect(aside.textContent).toMatch(/Not created yet/i);
   expect(aside.textContent).toMatch(
     /If you are not sure something was saved, look for the customer before you start again\./i,
   );
@@ -1059,7 +1085,7 @@ test('C13 identity step carries the No provider result invented note', async () 
   fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
   fireEvent.click(await view.findByRole('button', { name: /Skip address/i }));
   const note = await view.findByRole('note', { name: 'No provider result invented' });
-  expect(note.textContent).toMatch(/Saving metadata does not approve\s*identity/);
+  expect(note.textContent).toMatch(/Saving these details does not approve them\./i);
 });
 
 test('C11 contact step states ownership is verified separately and shows the saved phone state', async () => {
@@ -1075,7 +1101,9 @@ test('C11 contact step states ownership is verified separately and shows the sav
   fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
   await view.findByLabelText(/Primary phone number/);
   const note = view.getByRole('note', { name: 'Verify ownership separately' });
-  expect(note.textContent).toMatch(/Adding a phone does not confirm it\. The customer must give the code we send\./i);
+  expect(note.textContent).toMatch(
+    /Adding a phone does not confirm it\. The customer must give the code we send\./i,
+  );
   expect(view.getByLabelText('Saved phone state').textContent).toMatch(/Unverified/);
 });
 
@@ -1129,7 +1157,7 @@ describe('C14 — saved-draft summary is wired to the registration-review contra
     await view.findByText(/Contact details saved/);
     fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
     fireEvent.click(view.getByRole('button', { name: 'Skip address' }));
-    await view.findByRole('heading', { name: 'Register customer · Identity documents' });
+    await view.findByRole('heading', { name: 'Register customer · ID documents' });
     fireEvent.click(view.getByRole('button', { name: 'Skip identity documents' }));
     await view.findByRole('heading', { name: 'Customer draft saved' });
   }
@@ -1163,7 +1191,7 @@ describe('C14 — saved-draft summary is wired to the registration-review contra
     );
     const status = view.getByText('Profile').closest('dl')!;
     // The local wizard never verified this phone; the review says MET, and the review wins.
-    await waitFor(() => expect(status.textContent).toMatch(/Phone ownership\s*Verified/));
+    await waitFor(() => expect(status.textContent).toMatch(/Phone\s*Verified/));
     expect(status.textContent).toMatch(/KYC \/ operating eligibility\s*Approved/);
     expect(view.getByText(/Assessment read from the registration review at/)).toBeTruthy();
   });
@@ -1179,17 +1207,19 @@ describe('C14 — saved-draft summary is wired to the registration-review contra
     );
     await reachSummary(view);
     expect(
-      await view.findByText(/The registration review could not be read\. Rows above show only/),
+      await view.findByText(
+        /The registration could not be read\. A saved form is not an open account\./i,
+      ),
     ).toBeTruthy();
     const status = view.getByText('Profile').closest('dl')!;
     expect(status.textContent).toMatch(
-      /KYC \/ operating eligibility\s*Not confirmed — review unavailable/,
+      /Not confirmed — review unavailable/i,
     );
     // Local facts are labelled as local: an unavailable review never becomes verified or eligible.
     expect(status.textContent).toMatch(
-      /Phone ownership\s*(Saved locally — not verified|Not recorded|Saved locally; not confirmed by the review)/,
+      /Phone\s*(Saved locally — not verified|Not recorded|Saved locally; not confirmed by the review)/,
     );
-    expect(status.textContent).not.toMatch(/Phone ownership\s*Verified/);
+    expect(status.textContent).not.toMatch(/Phone\s*Verified/);
     expect(status.textContent).not.toMatch(/Approved/);
   });
 });

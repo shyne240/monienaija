@@ -17,6 +17,8 @@ type Values = Partial<Record<Dimension, string>>;
 export interface LimitTarget {
   id: string;
   name: string;
+  /** Set for an agent class: the name its set of limits is kept under. Its id is the class id. */
+  agents?: string;
 }
 interface Rule {
   id: string;
@@ -30,7 +32,11 @@ interface Rule {
 export const EVERYONE: LimitTarget = { id: '', name: 'Every customer' };
 /** Each class keeps its limits in one profile, named after the class. */
 export const profileFor = (target: LimitTarget) => ({
-  code: target.id ? `${target.id}_LIMITS`.slice(0, 80) : 'ALL_CUSTOMERS_LIMITS',
+  code: target.agents
+    ? target.agents
+    : target.id
+      ? `${target.id}_LIMITS`.slice(0, 80)
+      : 'ALL_CUSTOMERS_LIMITS',
   name: target.id ? `${target.name} limits` : 'Limits for every customer',
 });
 
@@ -119,7 +125,26 @@ export const LimitWizard: React.FC<{
           id: String(row.code ?? ''),
           name: String(row.name ?? row.code ?? ''),
         }));
-        setTargets([EVERYONE, ...rows]);
+        setTargets((known) => [EVERYONE, ...rows, ...known.filter((row) => row.agents)]);
+      })
+      .catch(() => undefined);
+    ApiClient.get<{ items?: Array<{ id?: string; name?: string; limitsCode?: string }> }>(
+      '/internal/fee-rules/target-options/agent-classes',
+    )
+      .then((page) => {
+        if (!live || !Array.isArray(page?.items)) return;
+        const agents = page.items.flatMap((row) =>
+          row.limitsCode
+            ? [
+                {
+                  id: String(row.id ?? ''),
+                  name: String(row.name ?? ''),
+                  agents: row.limitsCode,
+                },
+              ]
+            : [],
+        );
+        setTargets((known) => [...known.filter((row) => !row.agents), ...agents]);
       })
       .catch(() => undefined);
     return () => {
@@ -137,7 +162,7 @@ export const LimitWizard: React.FC<{
     setCopied(false);
     /** A class with nothing of its own starts from everyone's amounts, so none is lost by mistake. */
     const startFromEveryone = async () => {
-      if (!targetId) return;
+      if (!targetId || target.agents) return;
       try {
         const page = await ApiClient.get<{ data?: Rule[] } | Rule[]>(
           `/internal/limit-profiles/${encodeURIComponent(profileFor(EVERYONE).code)}/rules?page=1&limit=100`,
@@ -183,7 +208,7 @@ export const LimitWizard: React.FC<{
     return () => {
       live = false;
     };
-  }, [profile.code, service, targetId]);
+  }, [profile.code, service, target.agents, targetId]);
 
   const send = async () => {
     const amounts = limitAmounts(values);
@@ -215,7 +240,7 @@ export const LimitWizard: React.FC<{
           code: profile.code,
           name: profile.name,
           description: null,
-          kind: 'CUSTOMER',
+          kind: target.agents ? 'AGENT' : 'CUSTOMER',
           status: 'ACTIVE',
           enabled: true,
           configurationStatus: 'CONFIGURED',
@@ -228,8 +253,12 @@ export const LimitWizard: React.FC<{
       if (!given?.data?.length)
         await ApiClient.post('/internal/limit-assignments', {
           limitProfileCode: profile.code,
-          subjectType: target.id ? 'SEGMENT' : 'GLOBAL',
-          ...(target.id ? { segmentCode: target.id } : {}),
+          subjectType: target.agents ? 'AGENT_CLASS' : target.id ? 'SEGMENT' : 'GLOBAL',
+          ...(target.agents
+            ? { subjectId: target.id }
+            : target.id
+              ? { segmentCode: target.id }
+              : {}),
           precedence: target.id ? 10 : 0,
           // Starts by itself with the first approved amount, so nobody is left without limits.
           isActive: false,
@@ -312,9 +341,11 @@ export const LimitWizard: React.FC<{
           <h2>Set limits{initialClass ? ` for ${initialClass.name}` : ''}</h2>
           <p>
             Fill in only the boxes you want. An empty box means no limit of that kind.
-            {target.id
-              ? ` Once ${target.name} has its own limits, the limits for every customer stop applying to it, so set each service it uses.`
-              : ''}
+            {target.agents
+              ? ' Agents cannot use a service until it has at least one limit here.'
+              : target.id
+                ? ` Once ${target.name} has its own limits, the limits for every customer stop applying to it, so set each service it uses.`
+                : ''}
           </p>
         </div>
         <button
@@ -342,7 +373,7 @@ export const LimitWizard: React.FC<{
                 <select value={targetId} onChange={(event) => setTargetId(event.target.value)}>
                   {targets.map((row) => (
                     <option key={row.id} value={row.id}>
-                      {row.id ? `${row.name} class` : row.name}
+                      {row.agents ? `Agents: ${row.name}` : row.id ? `${row.name} class` : row.name}
                     </option>
                   ))}
                 </select>

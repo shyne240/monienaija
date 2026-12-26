@@ -190,7 +190,7 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
             <tr>
               <th scope="col">Institution</th>
               <th scope="col">Relationship</th>
-              <th scope="col">Financial eligibility</th>
+              <th scope="col">Can send money</th>
               {onManageEnrolment && (
                 <th scope="col">
                   <span className="cm-visually-hidden">Action</span>

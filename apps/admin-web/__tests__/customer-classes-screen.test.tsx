@@ -40,8 +40,8 @@ beforeEach(() => {
 test('read-only principal can see classes but cannot edit them', async () => {
   principal(['customer.view', 'customer.manage_classes'], true);
   render(<CustomerClassesScreen />);
-  expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: "Case" })).toBeNull();
+  expect(await screen.findByText(/^Standard$/i)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Case' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save name' })).toBeNull();
 });
 
@@ -49,7 +49,7 @@ test('manager changes a name with optimistic version evidence', async () => {
   principal(['customer.view', 'customer.manage_classes']);
   (ApiClient.patch as jest.Mock).mockResolvedValue({});
   render(<CustomerClassesScreen />);
-  const input = await screen.findByLabelText('Rename STANDARD');
+  const input = await screen.findByLabelText(/Rename/i);
   fireEvent.change(input, { target: { value: 'Everyday' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
   await waitFor(() =>
@@ -99,16 +99,14 @@ test('inspects class limits and assigns a segment limit profile to a customer cl
   (ApiClient.post as jest.Mock).mockResolvedValue({});
 
   render(<CustomerClassesScreen />);
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Inspect limits & policy for STANDARD' }),
-  );
-  expect(await screen.findByText('CUSTOMER_STANDARD')).toBeTruthy();
-  expect(await screen.findByText('WALLET_TRANSFER')).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: 'Fees and limits for Standard' }));
+  expect(await screen.findByText('Customer standard')).toBeTruthy();
+  expect(await screen.findByText("Wallet transfer")).toBeTruthy();
 
-  fireEvent.change(screen.getByLabelText('Limit profile for STANDARD'), {
+  fireEvent.change(screen.getByLabelText("Hide fees and limits for Standard"), {
     target: { value: 'customer_vip' },
   });
-  fireEvent.change(screen.getByLabelText('Precedence for STANDARD'), {
+  fireEvent.change(screen.getByLabelText("Class policy for Standard"), {
     target: { value: '15' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -253,52 +251,43 @@ test('C15 shows the dependency checklist and filters the class catalogue by sear
       : Promise.resolve(null),
   );
   render(<CustomerClassesScreen />);
-  expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
-  const checklist = screen.getByRole('region', { name: 'Dependency checklist' });
-  expect(checklist.textContent).toMatch(/Products \/ services\s*Read from catalogue/);
-  expect(checklist.textContent).toMatch(/Pricing\s*Resolve applicable rules/);
-  expect(checklist.textContent).toMatch(/Limits\s*Named active profile/);
-  expect(checklist.textContent).toMatch(/Eligibility\s*Separate current decision/);
-  expect(await screen.findByText(/Configuration is not eligibility/)).toBeTruthy();
+  expect(await screen.findByText(/^Standard$/i)).toBeTruthy();
+  // A class is about fees and limits only; it never raises someone's KYC level.
+  expect(screen.getByText(/A class does not change anyone’s KYC level/)).toBeTruthy();
 
-  fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'DEPRECATED' } });
-  await waitFor(() => expect(screen.queryByText(/Standard \(STANDARD\)/)).toBeNull());
-  expect(screen.getByText(/Retail customer \(RETAIL\)/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'DEPRECATED' } });
+  await waitFor(() => expect(screen.queryByText(/^Standard$/i)).toBeNull());
+  expect(screen.getByText(/^Retail customer$/)).toBeTruthy();
 
-  fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'ALL' } });
-  fireEvent.change(screen.getByPlaceholderText('Search visible customer classes'), {
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'ALL' } });
+  fireEvent.change(screen.getByPlaceholderText('Class name'), {
     target: { value: 'retail' },
   });
-  await waitFor(() => expect(screen.queryByText(/Standard \(STANDARD\)/)).toBeNull());
-  expect(screen.getByText(/Retail customer \(RETAIL\)/)).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText(/^Standard$/i)).toBeNull());
+  expect(screen.getByText(/^Retail customer$/)).toBeTruthy();
 });
 
-test('C23 class configuration carries the Catalogue is not assignment note and review aside', async () => {
+test('C23 the page says a class never changes KYC levels and that a second person approves', async () => {
   principal(['customer.view', 'customer.manage_classes']);
   render(<CustomerClassesScreen />);
-  const note = await screen.findByRole('note', { name: 'Catalogue is not assignment' });
-  expect(note.textContent).toMatch(/does not\s*reassign existing customers or approve their KYC/);
-  const aside = screen.getByRole('complementary', { name: 'Review and result' });
-  expect(aside.textContent).toMatch(/Before \/ after\s*Compare the exact version and services/);
-  expect(aside.textContent).toMatch(/Reopen saved class; assignments separate/);
+  expect(await screen.findByText(/A class does not change anyone’s KYC level/)).toBeTruthy();
+  const levels = screen.getByRole('region', { name: 'Starting class for each KYC level' });
+  expect(levels.textContent).toMatch(/A second person approves every change/);
 });
 
-test('C15 catalogue renders card rows with Review assignment handing off to the customer directory', async () => {
+test('C15 each class shows whether it is in use and which one new customers start in', async () => {
   principal(['customer.view', 'customer.manage_classes']);
-  const onOpenCustomerDirectory = jest.fn();
-  render(<CustomerClassesScreen onOpenCustomerDirectory={onOpenCustomerDirectory} />);
-  expect(await screen.findByRole('heading', { name: "All classes" })).toBeTruthy();
-  const review = screen.getAllByRole('button', { name: 'Review assignment' });
-  expect(review.length).toBeGreaterThan(0);
-  expect(screen.getByText('Current scope · all visible classes')).toBeTruthy();
-  fireEvent.click(review[0]);
-  expect(onOpenCustomerDirectory).toHaveBeenCalled();
+  render(<CustomerClassesScreen />);
+  const all = await screen.findByRole('region', { name: 'All classes' });
+  expect(all.textContent).toMatch(/Standard/);
+  expect(all.textContent).toMatch(/In use|Switched off/);
+  expect(all.textContent).toMatch(/New customers start here/);
 });
 
 test('C15 omits Review assignment when the directory is not reachable', async () => {
   principal(['customer.view']);
   render(<CustomerClassesScreen />);
-  await screen.findByRole('heading', { name: "All classes" });
+  await screen.findByRole('heading', { name: 'All classes' });
   expect(screen.queryByRole('button', { name: 'Review assignment' })).toBeNull();
 });
 
@@ -320,7 +309,7 @@ test('C15 failed catalogue read is an error with retry, never a loaded empty cat
   expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
   catalogueDown = false;
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
+  expect(await screen.findByText(/^Standard$/i)).toBeTruthy();
 });
 
 test('C15 failed tier-defaults read does not hide a loaded catalogue or claim unavailable defaults', async () => {
@@ -332,7 +321,7 @@ test('C15 failed tier-defaults read does not hide a loaded catalogue or claim un
     return Promise.resolve({ items: [], total: 0 });
   });
   render(<CustomerClassesScreen />);
-  expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
+  expect(await screen.findByText(/^Standard$/i)).toBeTruthy();
   expect(await screen.findByText('The starting classes could not be loaded')).toBeTruthy();
   expect(screen.queryByText('Not set yet')).toBeNull();
 });
@@ -343,8 +332,8 @@ test('C15 no-match search is a successful empty state naming the filter', async 
     path === '/internal/customer-classes' ? Promise.resolve([record]) : Promise.resolve(null),
   );
   render(<CustomerClassesScreen />);
-  expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
-  fireEvent.change(screen.getByPlaceholderText("Class name"), {
+  expect(await screen.findByText(/^Standard$/i)).toBeTruthy();
+  fireEvent.change(screen.getByPlaceholderText('Class name'), {
     target: { value: 'missing-class' },
   });
   expect(await screen.findByText('No class matches')).toBeTruthy();

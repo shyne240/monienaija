@@ -28,8 +28,8 @@ test('P20 malformed active, priority and window values are not shown as No, a nu
       terms={{ ...terms, isActive: 'yes', priority: { value: 1 }, effectiveTo: 42 }}
     />,
   );
-  expect(screen.getByText("Everyone")).toBeTruthy();
-  expect(screen.getByText("Not correct")).toBeTruthy();
+  expect(screen.getByText('Not set')).toBeTruthy();
+  expect(screen.getByText('Not correct')).toBeTruthy();
   expect(screen.getByText(/The dates are not correct/i)).toBeTruthy();
   expect(screen.queryByText('Open-ended')).toBeNull();
   expect(document.body.textContent).not.toContain('[object Object]');

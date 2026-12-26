@@ -79,7 +79,7 @@ test('directory class column shows the class name only; the code is inside a col
   expect(visibleText(cell)).not.toContain('STD_AGENT_L1');
   expect(visibleText(cell)).not.toMatch(/\(.*\)/);
   const code = within(cell).getByTestId(`agent-class-code-${agentRow.id}`);
-  expect(code.textContent).toBe("Std agent l1");
+  expect(code.textContent).toBe('STD_AGENT_L1');
   const details = code.closest('details')!;
   expect(details).not.toBeNull();
   expect(details.hasAttribute('open')).toBe(false);
@@ -107,7 +107,7 @@ test('the record drawer shows the class name, and the Agent ID and class code on
   const diag = await screen.findByTestId('agent-record-diagnostics');
   expect(diag.hasAttribute('open')).toBe(false);
   expect(within(diag).getByTestId('agent-record-id').textContent).toBe(agentRow.id);
-  expect(within(diag).getByTestId('agent-record-class-code').textContent).toBe("Std agent l1");
+  expect(within(diag).getByTestId('agent-record-class-code').textContent).toBe('STD_AGENT_L1');
   // Outside the collapsed Diagnostics disclosures, the page must not show the raw Agent ID or the class code.
   const page = visibleText(document.body);
   expect(page).not.toContain(agentRow.id);

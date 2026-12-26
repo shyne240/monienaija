@@ -1,3 +1,4 @@
+import { plainWords } from '../utils/plain-words';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Field, StatusBadge } from '../design-system/primitives';
 import type { WorkforcePrincipal } from '../store/auth-store';
@@ -97,9 +98,9 @@ interface Props {
 type CredentialEnvironment = 'sandbox' | 'production';
 
 function describeProposal(proposal: PremblyCredentialProposal): string {
-  const target = proposal.environment === 'sandbox' ? 'Sandbox' : 'Production';
-  const action = proposal.operation === 'SET' ? 'credential replacement' : 'credential removal';
-  return `${target} ${action}${proposal.fingerprint ? ` · ${proposal.fingerprint}` : ''}`;
+  const target = proposal.environment === 'sandbox' ? 'Test' : 'Live';
+  const action = proposal.operation === 'SET' ? 'key, new' : 'key, removed';
+  return `${target} ${action}`;
 }
 
 export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardChange }) => {
@@ -231,11 +232,11 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
     const apiKey = drafts[environment];
     if (operation === 'SET' && (!apiKey || !status.encryptionAvailable)) {
       setValidation({
-        field: `New Prembly ${environment} API key (write-only)`,
+        field: `New Prembly ${environment === 'sandbox' ? 'test' : 'live'} key`,
         fieldId: `prembly-${environment}-key`,
         message: !status.encryptionAvailable
-          ? 'Server-side KYC credential encryption is not configured. No key was submitted.'
-          : 'Enter a new key value before proposing a credential change.',
+          ? 'Keys cannot be saved safely yet. Ask your developer.'
+          : 'Paste the new key first.',
       });
       return;
     }
@@ -259,14 +260,12 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
       setDrafts((current) => ({ ...current, [environment]: '' }));
       setNotice(
         result.replay
-          ? `Existing credential proposal ${result.id} reloaded for independent review.`
-          : `Credential proposal ${result.id} submitted for independent checker review.`,
+          ? 'This was already sent for approval.'
+          : 'Sent for approval. Someone from compliance must approve it.',
       );
       await refresh();
     } catch {
-      setError(
-        'Credential proposal outcome is not confirmed. The key is never returned; retry the same value or refresh the proposal list.',
-      );
+      setError('We could not confirm it was sent. Refresh and look in the list below.');
     } finally {
       setBusy(false);
     }
@@ -297,13 +296,11 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
       )
         throw new Error('unverified decision result');
       setNotice(
-        `${describeProposal(proposal)} ${result.state.toLowerCase()} by an independent checker.`,
+        `${describeProposal(proposal)}: ${result.state === 'APPROVED' ? 'approved' : 'refused'}.`,
       );
       await refresh();
     } catch {
-      setError(
-        'Credential decision outcome is not confirmed. Refresh the proposal list; do not assume a failed response means the decision was not recorded.',
-      );
+      setError('We could not confirm your answer. Refresh and look in the list below.');
       await refresh();
     } finally {
       setBusy(false);
@@ -328,12 +325,10 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
       const result = verifiedTestResult(await PremblyCredentialApi.testSandboxConnection());
       if (!result) throw new Error('unverified test result');
       setTestResult(result);
-      setNotice('Received a real Prembly sandbox response. No provider response body was stored.');
+      setNotice('Prembly answered.');
       await refresh();
     } catch {
-      setError(
-        'Prembly sandbox connection test could not be confirmed. The request may have reached the provider; check the audit record before retrying.',
-      );
+      setError('We could not confirm the test. Wait a little before you try again.');
     } finally {
       setTestBusy(false);
     }
@@ -341,19 +336,19 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
 
   const statusFor = (environment: CredentialEnvironment) => {
     const value = status?.[environment];
-    if (!value) return 'Status unavailable';
-    if (!value.configured) return 'Not configured';
-    return `Configured · ${value.fingerprint ?? 'masked'} · credential version ${value.version}`;
+    if (!value) return 'Not known';
+    if (!value.configured) return 'No key yet';
+    return 'Key saved';
   };
 
   return (
     <section className="kyc-governance-card" aria-labelledby="prembly-credentials-heading">
       <div className="kyc-governance-card__heading">
         <div>
-          <h2 id="prembly-credentials-heading">Prembly credentials</h2>
+          <h2 id="prembly-credentials-heading">Prembly keys</h2>
           <p>
-            Sandbox and production keys are stored separately, encrypted server-side and write-only.
-            Every set/remove requires a SUPER_ADMIN proposal and a distinct MFA COMPLIANCE checker.
+            The owner adds a key, and someone from compliance approves it. A key is never shown
+            again.
           </p>
         </div>
         <Button size="sm" disabled={busy || testBusy} onClick={() => void refresh()}>
@@ -361,53 +356,46 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
         </Button>
       </div>
 
-      <Alert tone="warning" title="Key and test-data handling">
-        BVN Basic and NIN Basic use Prembly's documented x-api-key secret header. This screen does
-        not request or send a separate appToken; Prembly's SDK appToken example is for Radar. The
-        optional connection test is an actual BVN Basic request using Prembly's published sandbox
-        test record. It sends no customer identity, never uses the production key, and may consume
-        sandbox credits or quota. The test response is labeled as actual Prembly output, not a
-        synthetic test.
+      <Alert tone="warning" title="About the test">
+        Testing the key asks Prembly to check its own sample BVN. No customer details are sent. It
+        may use up test credit.
       </Alert>
 
       {validation ? <ValidationState issues={[validation]} /> : null}
       {error ? (
-        <Alert tone="danger" title="Prembly credential action">
+        <Alert tone="danger" title="Something went wrong">
           {error}
         </Alert>
       ) : null}
       {notice ? (
-        <Alert tone="info" title="Prembly status">
+        <Alert tone="info" title="Prembly">
           {notice}
         </Alert>
       ) : null}
 
-      {loading && !status ? (
-        <LoadingState label="Loading encrypted credential status…" rows={2} />
-      ) : null}
+      {loading && !status ? <LoadingState label="Loading…" rows={2} /> : null}
       {!loading && statusError && statusDenied ? (
-        <DeniedState
-          title="Prembly credential status access is not granted"
-          description={statusError}
-        />
+        <DeniedState title="Your role cannot see this" description={statusError} />
       ) : null}
       {!loading && statusError && !statusDenied ? (
         <ErrorState
           description={statusError}
           onRetry={() => void refresh('status')}
-          retryLabel="Reload Prembly credential status"
+          retryLabel="Try again"
         />
       ) : null}
       {status ? (
         <>
           <p>
-            Server-side encryption: {status.encryptionAvailable ? 'available' : 'not configured'} ·
-            production release flags: {status.productionReleased ? 'open' : 'closed'}.
+            {status.encryptionAvailable ? 'Keys can be saved safely.' : 'Keys cannot be saved yet.'}{' '}
+            {status.productionReleased
+              ? 'Real checks are switched on.'
+              : 'Real checks are switched off.'}
           </p>
           <div className="kyc-provider-form-grid">
             {(['sandbox', 'production'] as const).map((environment) => {
               const environmentStatus = status[environment];
-              const label = environment === 'sandbox' ? 'Sandbox' : 'Production';
+              const label = environment === 'sandbox' ? 'Test' : 'Live';
               return (
                 <fieldset className="kyc-provider-fieldset" key={environment}>
                   <legend>Prembly {label} key</legend>
@@ -418,20 +406,17 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                   </p>
                   {environment === 'production' ? (
                     <p className="kyc-governance-muted">
-                      Used only when NODE_ENV=production and the Prembly production release, KYC
-                      contract-review and live-call gates are all open. A sandbox key is never
-                      substituted.
+                      Used for real customers, once real checks are switched on.
                     </p>
                   ) : (
                     <p className="kyc-governance-muted">
-                      Customer sandbox calls require the explicit sandbox-call and KYC release
-                      gates. The production verifier never reads this key.
+                      For testing only. It never checks a real customer.
                     </p>
                   )}
                   <Field
-                    label={`New Prembly ${environment} API key (write-only)`}
+                    label={`New Prembly ${environment === 'sandbox' ? 'test' : 'live'} key`}
                     htmlFor={`prembly-${environment}-key`}
-                    hint="The value is sent over the authenticated admin API, encrypted on the server, and never returned."
+                    hint="It is locked away when you save it and never shown again."
                   >
                     <input
                       id={`prembly-${environment}-key`}
@@ -458,7 +443,7 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                       }
                       onClick={() => void propose(environment, 'SET')}
                     >
-                      Propose {environment} key
+                      Send for approval
                     </Button>
                     {environmentStatus.configured ? (
                       <Button
@@ -466,14 +451,12 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                         disabled={!canPropose || busy || testBusy}
                         onClick={() => void propose(environment, 'CLEAR')}
                       >
-                        Propose removal
+                        Ask to remove the key
                       </Button>
                     ) : null}
                   </div>
                   {!canPropose ? (
-                    <p className="kyc-governance-muted">
-                      Key changes require an MFA SUPER_ADMIN session with kyc.provider.propose.
-                    </p>
+                    <p className="kyc-governance-muted">Only the owner can change a key.</p>
                   ) : null}
                 </fieldset>
               );
@@ -492,26 +475,24 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
               }
               onClick={() => void testSandbox()}
             >
-              {testBusy ? 'Testing Prembly sandbox…' : 'Test saved sandbox key'}
+              {testBusy ? 'Testing…' : 'Test the key'}
             </Button>
             {!status.sandboxTestEnabled ? (
-              <span className="kyc-governance-muted">
-                Sandbox connection testing is disabled by deployment configuration.
-              </span>
+              <span className="kyc-governance-muted">Testing is switched off on this server.</span>
             ) : null}
             {!status.sandbox.configured ? (
-              <span className="kyc-governance-muted">Save and approve a sandbox key first.</span>
+              <span className="kyc-governance-muted">Add a test key first.</span>
             ) : null}
           </div>
           {testResult ? (
             <Alert
               tone={testResult.outcome === 'CONNECTED' ? 'success' : 'warning'}
-              title="Actual Prembly sandbox result"
+              title="Test result"
             >
-              Source: {testResult.source} · operation: {testResult.operation} · outcome:{' '}
-              {testResult.outcome} · HTTP {testResult.httpStatus ?? 'unknown'} · provider code{' '}
-              {testResult.responseCode ?? 'unavailable'} · {lagosDateTime(testResult.testedAt)}. No
-              identity fields, billing body, provider reference or API key is included.
+              {testResult.outcome === 'CONNECTED'
+                ? 'The key works.'
+                : `The key did not work (${plainWords(testResult.outcome)}).`}{' '}
+              {lagosDateTime(testResult.testedAt)}
             </Alert>
           ) : null}
         </>
@@ -520,28 +501,22 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
       <section aria-labelledby="prembly-credential-proposals-heading">
         <div className="kyc-governance-card__heading">
           <div>
-            <h3 id="prembly-credential-proposals-heading">Credential proposals</h3>
-            <p>Credential changes are version-bound, immutable and independently checked.</p>
+            <h3 id="prembly-credential-proposals-heading">Changes to keys</h3>
+            <p>The person who asked cannot approve it.</p>
           </div>
         </div>
         {proposalsLoading && proposals === null && !proposalsError ? (
-          <LoadingState label="Loading Prembly credential proposals…" rows={2} />
+          <LoadingState label="Loading…" rows={2} />
         ) : proposalsError && proposalsDenied ? (
-          <DeniedState
-            title="Prembly credential proposal access is not granted"
-            description={proposalsError}
-          />
+          <DeniedState title="Your role cannot see this" description={proposalsError} />
         ) : proposalsError ? (
           <ErrorState
             description={proposalsError}
             onRetry={() => void refresh('proposals')}
-            retryLabel="Reload Prembly credential proposals"
+            retryLabel="Try again"
           />
         ) : proposals !== null && proposals.length === 0 ? (
-          <EmptyState
-            title="No Prembly credential proposals."
-            description="The credential-proposal read succeeded and returned no proposals."
-          />
+          <EmptyState title="No changes yet." description="" />
         ) : proposals === null ? null : (
           <div className="kyc-governance-list">
             {proposals.map((proposal) => (
@@ -557,20 +532,20 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                           : 'neutral'
                     }
                   >
-                    {proposal.state}
+                    {' '}
+                    {plainWords(proposal.state)}{' '}
                   </StatusBadge>
                 </div>
                 <p>
-                  Proposal {proposal.id} · maker {proposal.makerId} · credential version{' '}
-                  {proposal.expectedCredentialVersion} →{' '}
-                  {proposal.expectedCredentialVersion + (proposal.state === 'APPROVED' ? 1 : 0)} ·
-                  expires {lagosDateTime(proposal.expiresAt)}.
+                  Asked by{' '}
+                  {proposal.makerId === principal?.principalId ? 'you' : 'another staff member'}.
+                  Answer before {lagosDateTime(proposal.expiresAt)}.
                 </p>
                 {proposal.state === 'REQUESTED' && canReview ? (
                   <div className="kyc-governance-actions">
                     {proposal.makerId === principal?.principalId ? (
                       <span className="kyc-governance-muted">
-                        Maker cannot review own proposal.
+                        You asked for this, so someone else must answer.
                       </span>
                     ) : null}
                     <Button
@@ -583,7 +558,7 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                       }
                       onClick={() => void decide(proposal, 'approve')}
                     >
-                      Approve credential change
+                      Approve
                     </Button>
                     <Button
                       variant="danger"
@@ -595,7 +570,7 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
                       }
                       onClick={() => void decide(proposal, 'reject')}
                     >
-                      Reject credential change
+                      Refuse
                     </Button>
                   </div>
                 ) : null}
@@ -604,9 +579,7 @@ export const PremblyCredentialSettings: React.FC<Props> = ({ principal, onGuardC
           </div>
         )}
         {!canReview ? (
-          <p className="kyc-governance-muted">
-            Decisions require a distinct MFA COMPLIANCE session with kyc.provider.approve.
-          </p>
+          <p className="kyc-governance-muted">Someone from compliance approves or refuses.</p>
         ) : null}
       </section>
     </section>

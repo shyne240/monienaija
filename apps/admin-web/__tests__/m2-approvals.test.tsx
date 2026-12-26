@@ -33,7 +33,7 @@ test('a denied checker decision returned with HTTP success is not called approve
   });
   fireEvent.click(screen.getByRole('button', { name: "Approve" }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
-  expect(await screen.findByText(/Decision not confirmed: SELF_APPROVAL_FORBIDDEN/)).toBeTruthy();
+  expect(await screen.findByText(/We could not confirm your decision: SELF_APPROVAL_FORBIDDEN\. Check before you try again\./i)).toBeTruthy();
   expect(screen.queryByText(/Approved, but we could not confirm that it is in use:/i)).toBeNull();
 });
 test('a denied rejection is not confused with a recorded REJECTED decision', async () => {
@@ -48,7 +48,7 @@ test('a denied rejection is not confused with a recorded REJECTED decision', asy
   });
   fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, go ahead' }));
-  expect(await screen.findByText(/Decision not confirmed: MFA_REQUIRED/)).toBeTruthy();
+  expect(await screen.findByText(/We could not confirm your decision: MFA_REQUIRED\. Check before you try again\./i)).toBeTruthy();
   expect(screen.queryByText('Approval decision recorded as rejected successfully.')).toBeNull();
 });
 test('late approval result is not presented to a different checker', async () => {
@@ -338,7 +338,7 @@ test('CommercialApprovalInbox displays proposed parameters and executes an APPRO
   });
 
   render(<ApprovalsScreen />);
-  expect(await screen.findByText(/Approved, not in use yet/)).toBeTruthy();
+  expect(await screen.findByText(/Approved, not in use yet/i)).toBeTruthy();
   expect(await screen.findByText('₦1.00')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Put into use' }));
@@ -529,7 +529,7 @@ test('re-checking reports the actual server state and keeps the lock when the de
   expect(await screen.findByTestId('approval-recheck-result')).toBeTruthy();
   expect(screen.getByTestId('approval-recheck-result').textContent).toContain("Waiting for approval");
   expect(screen.getByTestId('approval-recheck-result').textContent).toContain(
-    'Awaiting an independent checker decision',
+    'Waiting for someone to decide.',
   );
   expect(
     (screen.getByRole('button', { name: 'Refuse' }) as HTMLButtonElement).disabled,

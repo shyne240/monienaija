@@ -88,6 +88,16 @@ const HEALTH_WORDS: Record<string, string> = {
   retries: 'Tried again',
 };
 
+/** `2026-12-26` as staff read it: "26 Dec 2026". */
+const shortDay = (day: string | undefined): string =>
+  day && /^\d{4}-\d{2}-\d{2}$/.test(day)
+    ? new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+    : (day ?? '');
+
 export const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
   const s = status.toUpperCase();
   let bg = '#F1F5F9';
@@ -328,13 +338,13 @@ export const TransactionTrendWidget: React.FC<{ actions?: React.ReactNode }> = (
                 r="3"
                 fill="#087346"
               >
-                <title>{`${day.date}: ${day.completedCount} completed, ${formatMinor(day.completedValueMinor, data?.currency)}`}</title>
+                <title>{`${shortDay(day.date)}: ${day.completedCount} completed, ${formatMinor(day.completedValueMinor, data?.currency)}`}</title>
               </circle>
             ))}
           </svg>
           <div style={styles.chartAxis}>
-            <span>{daily[0]?.date}</span>
-            <span>{daily[daily.length - 1]?.date}</span>
+            <span>{shortDay(daily[0]?.date)}</span>
+            <span>{shortDay(daily[daily.length - 1]?.date)}</span>
           </div>
           <details>
             <summary>See each day</summary>
@@ -353,7 +363,7 @@ export const TransactionTrendWidget: React.FC<{ actions?: React.ReactNode }> = (
                 <tbody>
                   {daily.map((d) => (
                     <tr key={d.date}>
-                      <td>{d.date}</td>
+                      <td>{shortDay(d.date)}</td>
                       <td>{d.completedCount}</td>
                       <td>{formatMinor(d.completedValueMinor, data?.currency)}</td>
                     </tr>
@@ -552,7 +562,7 @@ export const WorkforceOverviewWidget: React.FC<{ actions?: React.ReactNode }> = 
       {data && (
         <>
           <div style={styles.kpiRow}>
-            <KpiTile label="Active Headcount" value={String(data.activeWorkforceHeadcount)} />
+            <KpiTile label="Staff" value={String(data.activeWorkforceHeadcount)} />
             <KpiTile label="People signed in" value={String(data.activeSessionCount)} />
           </div>
           {data.roleDistribution?.length > 0 && (
@@ -588,11 +598,15 @@ export const StatusCountWidget: React.FC<{
   let pendingApplicationCount: number | undefined;
   if (data) {
     if (Array.isArray(data.byStatus)) {
-      for (const r of data.byStatus) rows.push({ label: String(r.status), count: r.count });
+      for (const r of data.byStatus)
+        rows.push({ label: plainWords(String(r.status)), count: r.count });
     }
     if (Array.isArray(data.byCategoryStatus)) {
       for (const r of data.byCategoryStatus)
-        rows.push({ label: `${r.category} / ${r.status}`, count: r.count });
+        rows.push({
+          label: `${plainWords(r.category)}, ${plainWords(r.status).toLowerCase()}`,
+          count: r.count,
+        });
     }
     if (typeof data.pendingApplicationCount === 'number') {
       pendingApplicationCount = data.pendingApplicationCount;
@@ -606,7 +620,7 @@ export const StatusCountWidget: React.FC<{
       loading={loading}
       error={error}
       empty={!!data && rows.length === 0 && pendingApplicationCount === undefined}
-      emptyLabel="Measured zero — the queue was read and nothing is waiting."
+      emptyLabel="Nothing is waiting."
       actions={actions}
     >
       {data && (
@@ -620,7 +634,7 @@ export const StatusCountWidget: React.FC<{
             <ul style={styles.list}>
               {rows.map((r) => (
                 <li key={r.label} style={styles.listItem}>
-                  {r.label}: <strong>{r.count}</strong>
+                  {r.label}: <strong>&nbsp;{r.count}</strong>
                 </li>
               ))}
             </ul>
@@ -1176,7 +1190,7 @@ export const WidgetRenderer: React.FC<{
                   style={styles.linkButton}
                   onClick={() => onNavigateToAgents()}
                 >
-                  Open Agent Network →
+                  Open agents →
                 </button>
               ) : null}
             </>
@@ -1251,7 +1265,7 @@ export const WidgetRenderer: React.FC<{
                     style={styles.linkButton}
                     onClick={() => onNavigateToAgents({ openApplications: true })}
                   >
-                    Open Onboarding Queue →
+                    Open applications →
                   </button>
                 ) : null}
               </>

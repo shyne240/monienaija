@@ -183,9 +183,7 @@ test('the wording of an automatic message is changed through approval', async ()
 test('the page is in the menu for either function only, and a look-only login cannot write', async () => {
   expect(canAccessAdminView('customerMessages', [WRITE], [])).toBe(true);
   expect(canAccessAdminView('customerMessages', [APPROVE], [])).toBe(true);
-  expect(
-    canAccessAdminView('customerMessages', ['notification.view_deliveries'], []),
-  ).toBe(false);
+  expect(canAccessAdminView('customerMessages', ['notification.view_deliveries'], [])).toBe(false);
   signIn('a', [WRITE], true);
   render(<CustomerMessagesScreen />);
   await screen.findByText('Nothing is waiting for approval.');

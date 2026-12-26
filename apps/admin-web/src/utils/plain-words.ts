@@ -7,6 +7,8 @@ const KEEP = new Set(
 
 /** Codes whose own words would still puzzle staff. */
 const SAID_AS: Record<string, string> = {
+  SUPERSEDED: 'Used before',
+  PRINCIPAL: 'Amount paid',
   CONSUMED: 'Done',
   REQUESTED: 'Waiting for approval',
   PENDING: 'Waiting',
@@ -26,6 +28,8 @@ const SAID_AS: Record<string, string> = {
   PLATFORM_OPERATIONS: 'Platform',
   CASH_TO_CASH: 'Cash to Cash',
   AGENT_FUNDING: 'Agent money',
+  AGGREGATOR_RELATIONSHIP: 'Works under a group head',
+  AGGREGATOR: 'Group head',
   DEFUND: 'Take money back',
   FUND: 'Add money',
   DEBIT: 'Money out',

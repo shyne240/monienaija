@@ -518,7 +518,7 @@ const CustomerRegistrationWorkspace = forwardRef<
   }, [fieldErrors]);
 
   const progress = useMemo(
-    () => (step >= STEPS.length ? 'Summary' : `${step + 1} of ${STEPS.length}`),
+    () => (step >= STEPS.length ? 'Summary' : `Step ${step + 1} of ${STEPS.length + 1}`),
     [step],
   );
   const derivedDisplayName = [firstName, middleName, lastName]
@@ -1491,7 +1491,7 @@ const CustomerRegistrationWorkspace = forwardRef<
               }}
               error={fieldErrors.phone ?? fieldErrors.value}
               required
-              helpText="Phone validation uses the selected country. The current one-time-code endpoint is Nigerian-phone only."
+              helpText="Codes can be sent only to Nigerian phones."
             />
             <label htmlFor="registration-email">
               Email address <span className="cm-optional-indicator">Optional</span>
@@ -2138,7 +2138,7 @@ const CustomerRegistrationWorkspace = forwardRef<
             </dd>
           </div>
           <div>
-            <dt>KYC / operating eligibility</dt>
+            <dt>KYC and use of the account</dt>
             <dd>
               {draftReview.status === 'ready'
                 ? requirementCopy(draftReview.review, 'kyc_assessment')
@@ -2411,12 +2411,12 @@ const CustomerRegistrationWorkspace = forwardRef<
             }
           }}
         >
-          <strong>Leave with unsaved changes or an unconfirmed action?</strong>
+          <strong>Leave without finishing?</strong>
           <p>
             What you typed will be cleared. The last step may have gone through, so look for the
             customer before you start again.
           </p>
-          {customer && <p>The customer record already created remains a DRAFT.</p>}
+          {customer && <p>The customer is saved, but the registration is not finished.</p>}
           <div className="cm-actions-row">
             <button
               type="button"

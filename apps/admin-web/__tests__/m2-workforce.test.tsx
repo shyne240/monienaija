@@ -90,16 +90,16 @@ test('disable confirms the requested identity and DISABLED status, not just HTTP
     .mockResolvedValueOnce({ id: 'user-1', status: 'DISABLED' });
   render(<WorkforceAdminScreen />);
   fireEvent.change(screen.getByPlaceholderText("Support person"), { target: { value: 'user-1' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Switch off a login User' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Yes, switch it off' }));
+  fireEvent.click(screen.getByRole('button', { name: "Switch off login" }));
+  fireEvent.click(screen.getByRole('button', { name: "Switch off login" }));
   expect(await screen.findByText(/We could not confirm it\. Check the staff list before you try again\./i)).toBeTruthy();
   expect(screen.queryByText('Support user user-1 disabled.')).toBeNull();
   expect(
-    (screen.getByRole('button', { name: 'Switch off a login User' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Switch off login" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: "I have checked" }));
-  fireEvent.click(screen.getByRole('button', { name: 'Switch off a login User' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Yes, switch it off' }));
+  fireEvent.click(screen.getByRole('button', { name: "Switch off login" }));
+  fireEvent.click(screen.getByRole('button', { name: "Switch off login" }));
   expect(await screen.findByText('Support user user-1 disabled.')).toBeTruthy();
 });
 
@@ -130,14 +130,14 @@ test('disable review captures identity and reason, traps focus and allows escape
   render(<WorkforceAdminScreen />);
   fireEvent.change(screen.getByLabelText('Support person'), { target: { value: ' user/1 ' } });
   fireEvent.change(screen.getByLabelText('Reason (optional)'), { target: { value: ' review ' } });
-  const trigger = screen.getByRole('button', { name: 'Switch off a login User' });
+  const trigger = screen.getByRole('button', { name: "Switch off login" });
   fireEvent.click(trigger);
   const dialog = screen.getByRole('dialog', { name: 'Switch off this login?' });
   expect(dialog.textContent).toContain('user/1');
   expect(dialog.textContent).toContain('review');
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Yes, switch it off' }));
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: "Switch off login" }));
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.activeElement).toBe(trigger);
@@ -151,8 +151,8 @@ test('disable is single flight and session changes remove the review and ignore 
   render(<WorkforceAdminScreen />);
   fireEvent.change(screen.getByLabelText('Support person'), { target: { value: 'user/1' } });
   fireEvent.change(screen.getByLabelText('Reason (optional)'), { target: { value: ' review ' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Switch off a login User' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Yes, switch it off' }));
+  fireEvent.click(screen.getByRole('button', { name: "Switch off login" }));
+  fireEvent.click(screen.getByRole('button', { name: "Switch off login" }));
   expect(ApiClient.post).toHaveBeenCalledWith(
     '/internal/admin/support/workforce-users/user%2F1/disable',
     { reason: 'review' },
@@ -201,7 +201,7 @@ test('provisioning is single-flight, mutually exclusive, and locks on mismatched
   fireEvent.submit(form);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   expect(
-    (screen.getByRole('button', { name: 'Switch off a login User' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: "Switch off login" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   await act(async () => {
     previous.resolve({

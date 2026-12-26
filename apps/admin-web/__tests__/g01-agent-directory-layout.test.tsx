@@ -72,7 +72,7 @@ test('the directory precedes onboarding applications and funding in document ord
 
   const directory = container.querySelector('#agent-directory');
   const applications = container.querySelector('#agent-applications');
-  const funding = screen.getByText('Who are you funding?');
+  const funding = screen.getByText(/Add money to an agent|Give an agent money/);
   expect(directory).not.toBeNull();
   expect(applications).not.toBeNull();
   // DOCUMENT_POSITION_FOLLOWING === 4
@@ -90,7 +90,7 @@ test('each row shows the business name with its reference, and no separate Refer
   const headers = within(screen.getByRole('table'))
     .getAllByRole('columnheader')
     .map((h) => h.textContent);
-  expect(headers).toEqual(["An agent", "Date", "Account", "What to do"]);
+  expect(headers).toEqual(['Agent', 'Class', 'Account', 'What to do']);
   // Each cell sits under its header: the status badge is in the third cell, not the second.
   const cells = Array.from(row.querySelectorAll('td'));
   expect(cells[2].textContent).toBe(agentRow.status);

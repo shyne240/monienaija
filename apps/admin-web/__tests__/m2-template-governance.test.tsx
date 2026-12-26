@@ -183,18 +183,18 @@ test('history replacement asks before discarding a draft and keeps the reason', 
   const reason = screen.getByTestId('template-change-summary-input') as HTMLInputElement;
   fireEvent.change(body, { target: { value: 'Unsaved text' } });
   fireEvent.change(reason, { target: { value: 'My reason' } });
-  const trigger = screen.getByRole('button', { name: 'Load v0' });
+  const trigger = screen.getByRole('button', { name: 'Use version 0' });
   fireEvent.click(trigger);
   expect(document.activeElement).toBe(screen.getByTestId('template-replacement-prompt'));
   expect(body.value).toBe('Unsaved text');
   expect((screen.getByTestId('submit-template-version-btn') as HTMLButtonElement).disabled).toBe(
     true,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Keep draft' }));
+  fireEvent.click(screen.getByRole('button', { name: "Keep writing" }));
   expect(document.activeElement).toBe(trigger);
   expect(body.value).toBe('Unsaved text');
   fireEvent.click(trigger);
-  fireEvent.click(screen.getByRole('button', { name: 'Replace draft' }));
+  fireEvent.click(screen.getByRole('button', { name: "Replace it" }));
   expect(body.value).toBe('Current text version 0');
   expect(reason.value).toBe('My reason');
   expect(ApiClient.post).not.toHaveBeenCalled();

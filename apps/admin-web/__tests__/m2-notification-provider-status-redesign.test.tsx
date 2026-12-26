@@ -53,7 +53,7 @@ test('minimal provider projection presents only coarse availability, not invente
   expect(screen.queryByTestId('sms-provider-status-details')).toBeNull();
   expect(screen.queryByTestId('email-provider-status-details')).toBeNull();
   expect(screen.getByTestId('provider-worker-redacted-value').textContent).toContain(
-    'not disabled',
+    'Hidden for your role',
   );
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -63,7 +63,7 @@ test('unavailable provider and diagnostics reads do not invent runtime defaults'
   await screen.findByText("Nothing known about the SMS company now.");
   const worker = screen.getByRole('region', { name: "Sending and trying again" });
   expect(within(worker).getByText("NOT KNOWN")).toBeTruthy();
-  expect(worker.textContent).toContain('Outbox Retry Delay: Unavailable');
+  expect(worker.textContent).toContain('Wait before trying again: Unavailable');
   expect(worker.textContent).toContain('Live Pending Outbox: Unavailable');
   expect(worker.textContent).not.toContain('0.1.0');
   expect(worker.textContent).not.toContain('60s');

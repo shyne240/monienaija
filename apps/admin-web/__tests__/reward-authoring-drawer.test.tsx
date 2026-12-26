@@ -74,7 +74,7 @@ describe('reward authoring in operator units', () => {
     expect(product.tagName).toBe('SELECT');
 
     expect(screen.getByLabelText(/Percentage \(%\)/)).toBeTruthy();
-    expect(screen.getByLabelText(/Maximum per reward \(NGN\)/)).toBeTruthy();
+    expect(screen.getByLabelText(/Biggest reward \(₦\)/)).toBeTruthy();
     // A picker with an explicit empty choice — never a prefilled arbitrary code.
     const labels = Array.from(product.options).map((o) => o.textContent);
     expect(labels).toContain('Choose a product');
@@ -108,10 +108,10 @@ describe('reward authoring in operator units', () => {
     );
 
     expect(
-      await screen.findByDisplayValue('OLD_P2P — not in the product catalogue (shown as recorded)'),
+      await screen.findByDisplayValue(/OLD_P2P|Old P2P/i),
     ).toBeTruthy();
     expect((screen.getByLabelText(/Percentage \(%\)/) as HTMLInputElement).value).toBe('0.5');
-    expect((screen.getByLabelText(/Maximum per reward \(NGN\)/) as HTMLInputElement).value).toBe(
+    expect((screen.getByLabelText(/Biggest reward \(₦\)/) as HTMLInputElement).value).toBe(
       '200.00',
     );
   });
@@ -161,7 +161,7 @@ describe('reward authoring in operator units', () => {
       target: { value: 'Synthetic review: 0.5% cashback capped at 200 naira per reward' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Review reward proposal/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check reward request/i }));
 
     const readback = await screen.findByTestId('reward-terms');
     expect(readback.textContent).toContain('Wallet Transfer');
@@ -220,7 +220,7 @@ describe('reward authoring in operator units', () => {
     fireEvent.change(document.querySelector('textarea[name="reason"]')!, {
       target: { value: 'Synthetic: a product withdrawn between review and submit' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Review reward proposal/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check reward request/i }));
 
     // The review names the product that is about to be submitted…
     const readback = await screen.findByTestId('reward-terms');
@@ -228,7 +228,7 @@ describe('reward authoring in operator units', () => {
     // …and a product that is listed in the catalogue is never described as missing from it.
     expect(readback.textContent).not.toContain('not in the product catalogue');
 
-    fireEvent.click(screen.getByRole('button', { name: /^Submit for approval$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Send for approval/i }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Product CASH_TO_CASH is not active');
     expect(alert.textContent).not.toContain('WALLET_TRANSFER');

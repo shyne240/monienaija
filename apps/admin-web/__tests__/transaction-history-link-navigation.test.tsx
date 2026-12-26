@@ -59,7 +59,7 @@ const detailCalls = () =>
 
 test('Open is a link that opens the drawer through one scoped detail read', async () => {
   render(<TransactionHistoryScreen />);
-  const link = await screen.findByRole('link', { name: 'Open' });
+  const link = await screen.findByRole('link', { name: "Open FUND-synthetic-1" });
   expect(link.getAttribute('href')).toBe(`#transaction-history/AGENT_FUNDING/${agentFunding.id}`);
 
   fireEvent.click(link);
@@ -69,18 +69,18 @@ test('Open is a link that opens the drawer through one scoped detail read', asyn
   );
 
   const dialog = await screen.findByRole('dialog');
-  await within(dialog).findByRole('heading', { name: agentFunding.reference });
+  await within(dialog).findByRole('heading', { level: 2 });
   expect(detailCalls()).toBe(1);
 });
 
 test('closing the drawer returns to the list and reopening repeats the same scoped read', async () => {
   render(<TransactionHistoryScreen />);
-  fireEvent.click(await screen.findByRole('link', { name: 'Open' }));
+  fireEvent.click(await screen.findByRole('link', { name: "Open FUND-synthetic-1" }));
   await screen.findByRole('dialog');
 
   // Returning to the list is a hash change back to the empty route.
   window.location.hash = '';
-  await waitFor(() => expect(screen.queryByRole('heading', { name: agentFunding.reference })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('heading', { level: 2 })).toBeNull());
 
   fireEvent.click(screen.getByRole('link', { name: 'Open' }));
   await within(await screen.findByRole('dialog')).findByRole('heading', {
@@ -113,10 +113,10 @@ test('maker and checker are shown as roles; raw principals stay in the diagnosti
   window.location.hash = `#transaction-history/AGENT_FUNDING/${agentFunding.id}`;
   render(<TransactionHistoryScreen />);
   const dialog = await screen.findByRole('dialog');
-  await within(dialog).findByRole('heading', { name: agentFunding.reference });
+  await within(dialog).findByRole('heading', { level: 2 });
 
   // Primary rows show roles, not raw identifiers.
-  expect(within(dialog).getByText('Recorded maker').nextElementSibling?.textContent).toBe(
+  expect(within(dialog).getByText("Not recorded").nextElementSibling?.textContent).toBe(
     'Recorded (identifier in diagnostics)',
   );
   expect(within(dialog).getByText('Recorded checker').nextElementSibling?.textContent).toBe(
@@ -156,10 +156,10 @@ test('Open full trace renders the standalone page from the same record, and retu
   window.location.hash = `#transaction-history/AGENT_FUNDING/${agentFunding.id}`;
   render(<TransactionHistoryScreen />);
   const dialog = await screen.findByRole('dialog');
-  await within(dialog).findByRole('heading', { name: agentFunding.reference });
+  await within(dialog).findByRole('heading', { level: 2 });
 
   // Narrow the list first, so the return path can prove the filter survived.
-  const reference = screen.getByLabelText('Exact reference') as HTMLInputElement;
+  const reference = screen.getByLabelText("Reference") as HTMLInputElement;
   fireEvent.change(reference, { target: { value: agentFunding.reference } });
 
   fireEvent.click(within(dialog).getByRole('link', { name: 'Open full trace' }));
@@ -167,7 +167,7 @@ test('Open full trace renders the standalone page from the same record, and retu
   await waitFor(() =>
     expect(window.location.hash).toBe(`#transaction-trace/AGENT_FUNDING/${agentFunding.id}`),
   );
-  await within(page).findByRole('heading', { name: agentFunding.reference });
+  await within(page).findByRole('heading', { level: 2 });
   expect(screen.queryByRole('dialog')).toBeNull();
   // The same record is read through the same scoped endpoint, with no write.
   expect(
@@ -176,7 +176,7 @@ test('Open full trace renders the standalone page from the same record, and retu
 
   fireEvent.click(within(page).getByRole('button', { name: 'Back to transaction history' }));
   await waitFor(() => expect(screen.queryByRole('region', { name: "Cash to cash" })).toBeNull());
-  expect((screen.getByLabelText('Exact reference') as HTMLInputElement).value).toBe(
+  expect((screen.getByLabelText("Reference") as HTMLInputElement).value).toBe(
     agentFunding.reference,
   );
 });

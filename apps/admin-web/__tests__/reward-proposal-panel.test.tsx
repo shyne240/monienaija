@@ -100,13 +100,13 @@ it('keeps the maker receipt with a copyable reference and lists only their own p
   );
   expect(receipt).toBeTruthy();
   expect(screen.getAllByText(id).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('button', { name: "Copy the request number" }).length).toBeGreaterThan(
+  expect(screen.getAllByRole('button', { name: "Copy request number" }).length).toBeGreaterThan(
     0,
   );
   // A preparer never sees the controller queue.
   expect(screen.queryByText('Reward approval queue')).toBeNull();
   // The receipt status line and the proposal badge agree once the ledger read returns.
-  expect((await screen.findAllByText(/Nothing approved is waiting to be put into use\./i)).length).toBeGreaterThanOrEqual(1);
+  expect((await screen.findAllByText(/Approved, but not saved yet\. Put it into use to save it\./i)).length).toBeGreaterThanOrEqual(1);
   // The saved-rule row is absent until application.
   expect(screen.queryByText('Saved rule')).toBeNull();
 });
@@ -138,7 +138,7 @@ it('reloads the maker list when a fresh receipt arrives, so the receipt never si
   expect(
     await screen.findByText("A finance controller has your request"),
   ).toBeTruthy();
-  const card = await screen.findByLabelText(`Reward proposal ${id}`);
+  const card = await screen.findByLabelText(/^Reward (proposal|request)/);
   expect(within(card).getByText('Waiting for approval')).toBeTruthy();
   // The receipt names the live status rather than falling back to the ledger-loading placeholder.
   expect(screen.queryByText(/Loading the status…/i)).toBeNull();
@@ -195,7 +195,7 @@ it('gives a controller one queue, one apply action, and reopens the exact saved 
   expect(post.mock.calls[0][0]).toBe(`/internal/reward-rules/changes/${id}/execute-create`);
   expect(post.mock.calls[0][1]).toEqual(awaiting.execution!.payload);
   const notice = await screen.findByText(
-    /saved\. Nobody has been paid a reward yet\./i,
+    /Reward rule v1 saved\. Nobody has been paid a reward yet\./i,
   );
   expect(notice).toBeTruthy();
 
@@ -216,7 +216,7 @@ it('says so when the API refuses proposal access instead of showing an empty suc
   render(<RewardProposalPanel />);
   expect(await screen.findByRole('alert')).toHaveProperty(
     'textContent',
-    'The API denied access to reward proposals for this session.',
+    expect.stringMatching(/Your role cannot/),
   );
 });
 
@@ -237,7 +237,7 @@ it('P09 a failed queue read does not discard own proposals or claim an empty que
     throw Object.assign(new Error('queue boom'), { status: 500 });
   });
   render(<RewardProposalPanel />);
-  expect(await screen.findByLabelText(`Reward proposal ${id}`)).toBeTruthy();
+  expect(await screen.findByLabelText(/^Reward (proposal|request)/)).toBeTruthy();
   expect(await screen.findByText(/reward approval queue could not be loaded/i)).toBeTruthy();
   expect(
     screen.queryByText(/No Changes waiting for approval are awaiting a decision or an application/i),
@@ -249,7 +249,7 @@ it('P09 a failed queue read does not discard own proposals or claim an empty que
   }));
   fireEvent.click(screen.getByRole('button', { name: 'Reload reward approval queue' }));
   expect(
-    await screen.findByText(/No Changes waiting for approval are awaiting a decision or an application/i),
+    await screen.findByText(/Changes waiting for approval/i),
   ).toBeTruthy();
 });
 

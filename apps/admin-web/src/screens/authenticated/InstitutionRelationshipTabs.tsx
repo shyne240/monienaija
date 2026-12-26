@@ -85,6 +85,50 @@ const ATTRIBUTION_EVIDENCE: AttributionEvidenceType[] = [
   'SETTLEMENT_INSTRUCTION',
 ];
 
+/** What each change does, said the way staff say it. */
+const CHANGE_WORDS: Record<AffiliationChangeKind, string> = {
+  ASSIGN: 'Link to this institution',
+  TRANSFER: 'Move here from another institution',
+  SUSPEND: 'Pause the link',
+  REACTIVATE: 'Start the link again',
+  TERMINATE: 'Unlink',
+};
+
+const paperWords = (type: string | null | undefined): string =>
+  type === 'AGGREGATOR_RELATIONSHIP' ? 'Works under a group head' : plainWords(type ?? '');
+
+/** The saved request, word for word, as the approver saw it. */
+function approvedDetails(request?: ApprovalRecord): Record<string, string> {
+  const details = request?.policy?.requestDetails;
+  if (!details || typeof details !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(details as Record<string, unknown>).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}
+
+const NO_APPROVED_ATTRIBUTION = {
+  approvalId: '',
+  walletId: '',
+  who: '',
+  evidenceType: 'INSTITUTION_AGREEMENT' as AttributionEvidenceType,
+  evidenceReference: '',
+  reason: '',
+};
+
+/** Shows what was approved. Nothing here can be typed over. */
+const ApprovedSummary: React.FC<{ rows: Array<[string, string | undefined]> }> = ({ rows }) => (
+  <dl className="mn-inst__record">
+    {rows.map(([label, value]) => (
+      <div key={label}>
+        <dt>{label}</dt>
+        <dd>{value || '—'}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
 // ------------------------------------------------------------------------------ affiliations
 
 export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }> = ({
@@ -111,6 +155,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
   });
   const [executeForm, setExecuteForm] = useState({
     agentId: '',
+    agentName: '',
     changeKind: 'ASSIGN' as AffiliationChangeKind,
     evidenceType: 'INSTITUTION_APPROVAL_LETTER' as AffiliationEvidenceType,
     evidenceReference: '',
@@ -170,7 +215,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
     }
     setBusy(true);
     try {
-      const receipt = await InstitutionAdminApi.requestAffiliation(requestForm.agentId.trim(), {
+      await InstitutionAdminApi.requestAffiliation(requestForm.agentId.trim(), {
         institutionId: institution.id,
         changeKind: requestForm.changeKind,
         evidenceType: requestForm.evidenceType,
@@ -178,13 +223,6 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         reason: requestForm.reason.trim(),
       });
       setNotice(`Sent. Someone else now has to approve it.`);
-      setExecuteForm({
-        ...requestForm,
-        agentId: requestForm.agentId.trim(),
-        evidenceReference: requestForm.evidenceReference.trim(),
-        reason: requestForm.reason.trim(),
-        approvalId: receipt.approvalId,
-      });
       affiliations.reload();
     } catch (caught) {
       setError(describeError(caught, 'The request was refused.'));
@@ -199,14 +237,14 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
     setError(null);
     setNotice(null);
     if (!executeForm.agentId.trim() || !executeForm.approvalId.trim()) {
-      setError('Choose the agent and the approved request.');
+      setError('Choose the approved request.');
       return;
     }
     if (
       !window.confirm(
-        `${plainWords(executeForm.changeKind)}: agent ${shortId(
-          executeForm.agentId,
-        )} at ${institution.reference}? It takes effect straight away.`,
+        `${CHANGE_WORDS[executeForm.changeKind]}: ${
+          executeForm.agentName || `agent ${shortId(executeForm.agentId)}`
+        }? It takes effect straight away.`,
       )
     ) {
       return;
@@ -221,9 +259,10 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         reason: executeForm.reason.trim(),
         approvalId: executeForm.approvalId.trim(),
       });
-      setNotice('Done.');
+      setNotice('The change is in use now.');
       setExecuteForm({
         agentId: '',
+        agentName: '',
         changeKind: 'ASSIGN',
         evidenceType: 'INSTITUTION_APPROVAL_LETTER',
         evidenceReference: '',
@@ -277,10 +316,9 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 <tr>
                   <th scope="col">Agent</th>
                   <th scope="col">Status</th>
-                  <th scope="col">What happens</th>
+                  <th scope="col">Last change</th>
                   <th scope="col">Paper checked</th>
-                  <th scope="col">In use</th>
-                  <th scope="col">Approval</th>
+                  <th scope="col">Since</th>
                   <th scope="col">
                     <span className="mn-inst__sr-only">Actions</span>
                   </th>
@@ -289,22 +327,28 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
               <tbody>
                 {(affiliations.data ?? []).map((row) => (
                   <tr key={row.affiliationId}>
-                    <td className="mn-inst__mono">{shortId(row.agentId)}</td>
+                    <td>
+                      <strong>{row.agentName || 'No name'}</strong>
+                      <span className="mn-inst__secondary">
+                        {row.agentReference || shortId(row.agentId)}
+                      </span>
+                    </td>
                     <td>
                       <StatusBadge tone={AFFILIATION_TONES[row.status]}>
                         {plainWords(row.status)}
                       </StatusBadge>
                     </td>
-                    <td>{plainWords(row.changeKind)}</td>
+                    <td>{CHANGE_WORDS[row.changeKind] ?? '—'}</td>
                     <td>
-                      <span className="mn-inst__secondary">{plainWords(row.evidenceType)}</span>
+                      <span className="mn-inst__secondary">
+                        {paperWords(row.evidenceType) || '—'}
+                      </span>
                       <span className="mn-inst__secondary">{row.evidenceReference}</span>
                     </td>
                     <td className="mn-inst__mono">
                       {formatTimestamp(row.effectiveFrom)}
                       {row.effectiveTo ? ` → ${formatTimestamp(row.effectiveTo)}` : ''}
                     </td>
-                    <td className="mn-inst__mono">{shortId(row.approvalId)}</td>
                     <td>
                       <Button
                         size="sm"
@@ -346,9 +390,10 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
               {(history.data ?? []).map((row) => (
                 <li key={`${row.affiliationId}-${row.executedAt}`}>
                   <span className="mn-inst__mono">{formatTimestamp(row.executedAt)}</span>{' '}
-                  <strong>{plainWords(row.changeKind)}</strong> → {plainWords(row.status)} ·
-                  institution <span className="mn-inst__mono">{shortId(row.institutionId)}</span> ·
-                  paper {plainWords(row.evidenceType)} {row.evidenceReference}
+                  <strong>{CHANGE_WORDS[row.changeKind] ?? plainWords(row.changeKind)}</strong> →{' '}
+                  {plainWords(row.status)} · institution{' '}
+                  <span className="mn-inst__mono">{shortId(row.institutionId)}</span> · paper{' '}
+                  {paperWords(row.evidenceType)} {row.evidenceReference}
                 </li>
               ))}
             </ul>
@@ -373,7 +418,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 <option value="UNAFFILIATED">Not linked to any institution</option>
               </select>
             </Field>
-            <Field label="Agent code" htmlFor="inst-directory-search" layout="inline">
+            <Field label="Name or agent number" htmlFor="inst-directory-search" layout="inline">
               <input
                 id="inst-directory-search"
                 className="mn-input"
@@ -392,7 +437,9 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
           </div>
         </div>
         {!canReadDirectory ? (
-          <p className="mn-inst__hint">To see every agent, your role needs</p>
+          <p className="mn-inst__hint">
+            Your role cannot see every agent. You can still find one by name or phone number below.
+          </p>
         ) : directory.error ? (
           <Alert tone="danger" title="List not available">
             {directory.error}
@@ -418,14 +465,16 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                 {(directory.data ?? [])
                   .filter((row) =>
                     search.trim()
-                      ? row.agentReference.toLowerCase().includes(search.trim().toLowerCase())
+                      ? `${row.agentReference} ${row.agentName ?? ''}`
+                          .toLowerCase()
+                          .includes(search.trim().toLowerCase())
                       : true,
                   )
                   .map((row) => (
                     <tr key={row.agentId}>
-                      <td className="mn-inst__mono">
-                        {row.agentReference}
-                        <span className="mn-inst__secondary">{shortId(row.agentId)}</span>
+                      <td>
+                        <strong>{row.agentName || 'No name'}</strong>
+                        <span className="mn-inst__secondary">{row.agentReference}</span>
                       </td>
                       <td>{plainWords(row.agentStatus)}</td>
                       <td>
@@ -457,16 +506,20 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
                       </td>
                       <td>{row.aggregatorReference || '—'}</td>
                       <td>
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          onClick={() => {
-                            setRequestForm((current) => ({ ...current, agentId: row.agentId }));
-                            setExecuteForm((current) => ({ ...current, agentId: row.agentId }));
-                          }}
-                        >
-                          Use this agent
-                        </Button>
+                        {canPrepare ? (
+                          <Button
+                            size="sm"
+                            variant="quiet"
+                            onClick={() => {
+                              setRequestForm((current) => ({ ...current, agentId: row.agentId }));
+                              document
+                                .getElementById('mn-inst-affiliate-request')
+                                ?.scrollIntoView({ block: 'start' });
+                            }}
+                          >
+                            Use this agent
+                          </Button>
+                        ) : null}
                       </td>
                     </tr>
                   ))}
@@ -482,9 +535,8 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
             Link or unlink an agent
           </h2>
           <p className="mn-inst__panel-note">
-            The document number is what the approver checks. Choosing{' '}
-            <code>Works under a group head</code> only records what you were told. It does not link
-            the agent to this institution.
+            The document number is what the approver checks. Another person must approve before
+            anything changes.
           </p>
           <form className="mn-inst__grid" onSubmit={submitRequest}>
             <RecordPicker
@@ -509,7 +561,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
               >
                 {CHANGE_KINDS.map((kind) => (
                   <option key={kind} value={kind}>
-                    {plainWords(kind)}
+                    {CHANGE_WORDS[kind]}
                   </option>
                 ))}
               </select>
@@ -528,7 +580,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
               >
                 {AFFILIATION_EVIDENCE.map((type) => (
                   <option key={type} value={type}>
-                    {plainWords(type)}
+                    {paperWords(type)}
                   </option>
                 ))}
               </select>
@@ -558,7 +610,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
             </Field>
             <div className="mn-inst__form-actions">
               <Button type="submit" variant="primary" disabled={busy}>
-                {busy ? 'Requesting…' : 'Send for approval'}
+                {busy ? 'Sending…' : 'Send for approval'}
               </Button>
             </div>
           </form>
@@ -571,89 +623,41 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
             Put an approved change into use
           </h2>
           <p className="mn-inst__panel-note">
-            Choose the approved request. The rest must be the same as in it.
+            Choose the approved request. Check it, then put it into use.
           </p>
           <form className="mn-inst__grid" onSubmit={submitExecute}>
-            <RecordPicker
-              kind="agent"
-              label="Agent"
-              id="inst-affiliate-exec-agent"
-              value={executeForm.agentId}
-              onChange={(id) => setExecuteForm({ ...executeForm, agentId: id })}
-              required
-            />
             <ApprovedRequestPicker
               actionType="INSTITUTION_AGENT_AFFILIATION_CHANGE"
+              institutionId={institution.id}
               value={executeForm.approvalId}
-              onChange={(approvalId) => setExecuteForm({ ...executeForm, approvalId })}
+              onChange={(approvalId, request) => {
+                const details = approvedDetails(request);
+                setExecuteForm({
+                  approvalId,
+                  agentId: details.agentId ?? request?.resourceId ?? '',
+                  agentName: details.agentName ?? '',
+                  changeKind: (details.changeKind ?? 'ASSIGN') as AffiliationChangeKind,
+                  evidenceType: (details.evidenceType ??
+                    'INSTITUTION_APPROVAL_LETTER') as AffiliationEvidenceType,
+                  evidenceReference: details.evidenceReference ?? '',
+                  reason: request?.reason ?? '',
+                });
+              }}
             />
-            <Field label="What should happen" htmlFor="inst-affiliate-exec-kind">
-              <select
-                id="inst-affiliate-exec-kind"
-                className="mn-input"
-                value={executeForm.changeKind}
-                onChange={(event) =>
-                  setExecuteForm({
-                    ...executeForm,
-                    changeKind: event.target.value as AffiliationChangeKind,
-                  })
-                }
-              >
-                {CHANGE_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {plainWords(kind)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Which paper you checked" htmlFor="inst-affiliate-exec-evidence-type">
-              <select
-                id="inst-affiliate-exec-evidence-type"
-                className="mn-input"
-                value={executeForm.evidenceType}
-                onChange={(event) =>
-                  setExecuteForm({
-                    ...executeForm,
-                    evidenceType: event.target.value as AffiliationEvidenceType,
-                  })
-                }
-              >
-                {AFFILIATION_EVIDENCE.map((type) => (
-                  <option key={type} value={type}>
-                    {plainWords(type)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field
-              label="Document number (same as in the request)"
-              htmlFor="inst-affiliate-exec-evidence-ref"
-            >
-              <input
-                id="inst-affiliate-exec-evidence-ref"
-                className="mn-input"
-                value={executeForm.evidenceReference}
-                maxLength={160}
-                onChange={(event) =>
-                  setExecuteForm({ ...executeForm, evidenceReference: event.target.value })
-                }
-                required
+            {executeForm.approvalId ? (
+              <ApprovedSummary
+                rows={[
+                  ['Agent', executeForm.agentName || shortId(executeForm.agentId)],
+                  ['What will happen', CHANGE_WORDS[executeForm.changeKind]],
+                  ['Paper checked', paperWords(executeForm.evidenceType)],
+                  ['Document number', executeForm.evidenceReference],
+                  ['Reason', executeForm.reason],
+                ]}
               />
-            </Field>
-            <Field label="Reason (same as in the request)" htmlFor="inst-affiliate-exec-reason">
-              <textarea
-                id="inst-affiliate-exec-reason"
-                className="mn-input"
-                rows={3}
-                maxLength={500}
-                value={executeForm.reason}
-                onChange={(event) => setExecuteForm({ ...executeForm, reason: event.target.value })}
-                required
-              />
-            </Field>
+            ) : null}
             <div className="mn-inst__form-actions">
-              <Button type="submit" variant="danger" disabled={busy}>
-                {busy ? 'Executing…' : 'Put into use'}
+              <Button type="submit" variant="primary" disabled={busy || !executeForm.approvalId}>
+                {busy ? 'Working…' : 'Put into use'}
               </Button>
             </div>
           </form>
@@ -666,7 +670,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
         </Alert>
       ) : null}
       {notice ? (
-        <Alert tone="success" title="What happens">
+        <Alert tone="success" title="Done">
           {notice}
         </Alert>
       ) : null}
@@ -1630,8 +1634,8 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
     evidenceType: 'INSTITUTION_AGREEMENT' as AttributionEvidenceType,
     evidenceReference: '',
     reason: '',
-    approvalId: '',
   });
+  const [approvedAttribution, setApprovedAttribution] = useState(NO_APPROVED_ATTRIBUTION);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1699,22 +1703,24 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
     if (busy) return;
     setError(null);
     setNotice(null);
-    if (!attributionForm.walletId.trim() || !attributionForm.evidenceReference.trim()) {
+    if (mode === 'execute' && !approvedAttribution.approvalId) {
+      setError('Choose the approved request.');
+      return;
+    }
+    // The approver never retypes anything: what was approved is what is sent.
+    const form = mode === 'execute' ? approvedAttribution : attributionForm;
+    if (!form.walletId.trim() || !form.evidenceReference.trim()) {
       setError('Choose the wallet and write down the paper you checked.');
       return;
     }
-    if (attributionForm.reason.trim().length < 10) {
+    if (form.reason.trim().length < 10) {
       setError('Write a reason of at least 10 letters.');
-      return;
-    }
-    if (mode === 'execute' && !attributionForm.approvalId.trim()) {
-      setError('Choose the approved request.');
       return;
     }
     if (
       mode === 'execute' &&
       !window.confirm(
-        `Give wallet ${shortId(attributionForm.walletId)} to ${institution.reference}? It takes effect straight away.`,
+        `Give the wallet of ${approvedAttribution.who || shortId(approvedAttribution.walletId)} to ${institution.displayName ?? institution.reference}? It takes effect straight away.`,
       )
     ) {
       return;
@@ -1722,28 +1728,27 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
     setBusy(true);
     try {
       const payload = {
-        walletId: attributionForm.walletId.trim(),
-        evidenceType: attributionForm.evidenceType,
-        evidenceReference: attributionForm.evidenceReference.trim(),
-        reason: attributionForm.reason.trim(),
+        walletId: form.walletId.trim(),
+        evidenceType: form.evidenceType,
+        evidenceReference: form.evidenceReference.trim(),
+        reason: form.reason.trim(),
       };
       if (mode === 'request') {
-        const receipt = await InstitutionAdminApi.requestAttribution(institution.id, payload);
+        await InstitutionAdminApi.requestAttribution(institution.id, payload);
         setNotice(`Sent. Someone else must approve it. The wallet does not change until then.`);
-        setAttributionForm((current) => ({ ...current, approvalId: receipt.approvalId }));
+        setAttributionForm((current) => ({
+          ...current,
+          walletId: '',
+          evidenceReference: '',
+          reason: '',
+        }));
       } else {
         await InstitutionAdminApi.executeAttribution(institution.id, {
           ...payload,
-          approvalId: attributionForm.approvalId.trim(),
+          approvalId: approvedAttribution.approvalId,
         });
-        setNotice('Done.');
-        setAttributionForm({
-          walletId: '',
-          evidenceType: 'INSTITUTION_AGREEMENT',
-          evidenceReference: '',
-          reason: '',
-          approvalId: '',
-        });
+        setNotice('The wallet belongs to this institution now.');
+        setApprovedAttribution(NO_APPROVED_ATTRIBUTION);
         attributions.reload();
         unattributed.reload();
       }
@@ -1804,7 +1809,7 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
                 {(accounts.data ?? []).map((row) => (
                   <tr key={row.id}>
                     <td className="mn-inst__mono">{plainWords(row.code)}</td>
-                    <td>{row.name}</td>
+                    <td>{row.name.replace(/\s+[0-9a-f]{8}-[0-9a-f-]{27}$/i, '')}</td>
                     <td>{plainWords(row.accountType)}</td>
                     <td>{plainWords(row.normalBalance)}</td>
                     <td>{row.currency}</td>
@@ -2063,9 +2068,32 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
           <div className="mn-inst__execute-row">
             <ApprovedRequestPicker
               actionType="WALLET_INSTITUTION_ATTRIBUTION"
-              value={attributionForm.approvalId}
-              onChange={(approvalId) => setAttributionForm({ ...attributionForm, approvalId })}
+              institutionId={institution.id}
+              value={approvedAttribution.approvalId}
+              onChange={(approvalId, request) => {
+                const details = approvedDetails(request);
+                setApprovedAttribution({
+                  approvalId,
+                  walletId: details.walletId ?? request?.resourceId ?? '',
+                  who: details.agentName ?? details.customerName ?? '',
+                  evidenceType: (details.evidenceType ??
+                    'INSTITUTION_AGREEMENT') as AttributionEvidenceType,
+                  evidenceReference: details.evidenceReference ?? '',
+                  reason: request?.reason ?? '',
+                });
+              }}
             />
+            {approvedAttribution.approvalId ? (
+              <ApprovedSummary
+                rows={[
+                  ['Wallet of', approvedAttribution.who || shortId(approvedAttribution.walletId)],
+                  ['Goes to', institution.displayName ?? institution.reference],
+                  ['Paper checked', plainWords(approvedAttribution.evidenceType)],
+                  ['Document number', approvedAttribution.evidenceReference],
+                  ['Reason', approvedAttribution.reason],
+                ]}
+              />
+            ) : null}
             <Button
               variant="danger"
               disabled={busy}

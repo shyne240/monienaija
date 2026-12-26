@@ -264,7 +264,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     );
     const superAdminView = render(<ApprovalsScreen />);
     expect(superAdminView.getByTestId('funding-inbox-unauthorized').textContent).toContain(
-      "the owner",
+      "The owner cannot approve agent money.",
     );
     expect(ApiClient.get).not.toHaveBeenCalledWith(
       expect.stringContaining('/internal/agents/funding-requests'),
@@ -424,7 +424,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     const view = render(<AgentNetworkScreen />);
     expect(await view.findByText('AG-RECV-001')).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: "Open agent" }));
-    await view.findByText('wallet-recv-1');
+    await view.findByText("agent-recv-1");
 
     fireEvent.click(view.getByRole('button', { name: 'Load receiving number' }));
     const notEntitledBox = await view.findByTestId('receiving-number-not-entitled');
@@ -463,7 +463,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     const supportView = render(<AgentNetworkScreen />);
     expect(await supportView.findByText('AG-RECV-001')).toBeTruthy();
-    fireEvent.click(supportView.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(supportView.getByRole('button', { name: "Open agent" }));
     expect(await supportView.findByTestId('receiving-number-not-entitled')).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalledWith(
       `/internal/agents/${agentRecord.id}/receiving-number`,
@@ -504,7 +504,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     fireEvent.change(classesView.getByLabelText('Class name'), {
       target: { value: 'Standard Field Agent' },
     });
-    fireEvent.click(classesView.getByRole('button', { name: 'Save class' }));
+    fireEvent.click(classesView.getByRole('button', { name: "Save changes" }));
     await waitFor(() =>
       expect(ApiClient.patch).toHaveBeenCalledWith(
         '/internal/agents/classes/cls-std-1',
@@ -571,13 +571,13 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     const netView = render(<AgentNetworkScreen />);
     expect(await netView.findByText('AG-OPS-01')).toBeTruthy();
-    fireEvent.click(netView.getByRole('button', { name: 'Open Agent' }));
-    await netView.findByText('wallet-ops-1');
+    fireEvent.click(netView.getByRole('button', { name: "Open agent" }));
+    await netView.findByText("agent-ops-1");
 
     // Governed reclassification is live for a holder of `agent.manage_classes`; the PIN unlock
     // boundary remains blocked because no unlock action exists in V1.
     // Unified history is enabled via GET /internal/agents/:id/transactions.
-    expect(await netView.findByLabelText('Target Agent class')).toBeTruthy();
+    expect(await netView.findByLabelText("Change this agent’s class")).toBeTruthy();
     expect(netView.queryByRole('button', { name: 'Reclassify Agent (Policy blocked)' })).toBeNull();
     expect(
       (
@@ -591,7 +591,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     ).toBe(false);
 
     // Partial failure in wallet transfers still renders Cash-to-Cash history + error notice
-    fireEvent.click(netView.getByRole('button', { name: 'Load Agent transactions' }));
+    fireEvent.click(netView.getByRole('button', { name: "Show transactions" }));
     expect(await netView.findByText('C2C-SURVIVING-01')).toBeTruthy();
     expect(netView.getByText(/Wallet history temporarily unavailable/)).toBeTruthy();
     netView.unmount();
@@ -729,10 +729,10 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     const view = render(<AgentNetworkScreen />);
     expect(await view.findByText('AG-UH-01')).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: "Open agent" }));
-    await view.findByText('wallet-uh-1');
+    await view.findByText("Wallet balance");
 
     // With transaction.view held, both the transaction section and unified history are offered.
-    expect(view.getByRole('button', { name: 'Load Agent transactions' })).toBeTruthy();
+    expect(view.getByRole('button', { name: "Show transactions" })).toBeTruthy();
     expect(view.queryByTestId('agent-unified-history-restricted')).toBeNull();
     expect(view.queryByTestId('agent-unified-history-dependency')).toBeNull();
 
@@ -819,7 +819,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     const errView = render(<AgentNetworkScreen />);
     expect(await errView.findByText('AG-UH-403')).toBeTruthy();
-    fireEvent.click(errView.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(errView.getByRole('button', { name: "Open agent" }));
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
         '/internal/agents/agent-uh-403/financial-position',
@@ -858,7 +858,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     });
     const supView = render(<AgentNetworkScreen />);
     expect(await supView.findByText('AG-SUP-01')).toBeTruthy();
-    fireEvent.click(supView.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(supView.getByRole('button', { name: "Open agent" }));
     expect(supView.queryByRole('button', { name: 'Load unified stream' })).toBeNull();
     supView.unmount();
   });

@@ -66,7 +66,7 @@ test('a mismatched journal is never made actionable for reversal', async () => {
     url === '/ledger/accounts' ? Promise.resolve([]) : Promise.resolve({ ...journal, id: 'other' }),
   );
   render(<LedgerOperationsScreen />);
-  fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Reference'), {
     target: { value: 'journal' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
@@ -95,7 +95,7 @@ test('a reversal receipt followed by failed reload remains confirmed but not act
     }),
   );
   render(<LedgerOperationsScreen />);
-  fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Reference'), {
     target: { value: 'journal' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
@@ -126,7 +126,7 @@ test('unconfirmed reversal blocks another action until refreshed journal and exp
     reversalOfJournalId: 'wrong',
   });
   render(<LedgerOperationsScreen />);
-  fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Reference'), {
     target: { value: 'journal' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
@@ -190,7 +190,7 @@ test('read-only session cannot initiate or execute a reversal with otherwise gra
     url === '/ledger/accounts' ? Promise.resolve([]) : Promise.resolve(journal),
   );
   render(<LedgerOperationsScreen />);
-  fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Reference'), {
     target: { value: 'journal' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
@@ -204,7 +204,7 @@ test('local reversal details cannot silently carry into another journal lookup',
     url === '/ledger/accounts' ? Promise.resolve([]) : Promise.resolve(journal),
   );
   render(<LedgerOperationsScreen />);
-  fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Reference'), {
     target: { value: 'journal' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
@@ -213,7 +213,7 @@ test('local reversal details cannot silently carry into another journal lookup',
     screen.getByLabelText('Audit Reason for Reversal (must match the approved request exactly)'),
     { target: { value: 'local reason' } },
   );
-  expect((screen.getByLabelText('Audit Journal ID (UUID)') as HTMLInputElement).disabled).toBe(
+  expect((screen.getByLabelText('Reference') as HTMLInputElement).disabled).toBe(
     true,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
@@ -227,7 +227,7 @@ test('local reversal details cannot silently carry into another journal lookup',
   ).toBe('local reason');
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
-  expect((screen.getByLabelText('Audit Journal ID (UUID)') as HTMLInputElement).disabled).toBe(
+  expect((screen.getByLabelText('Reference') as HTMLInputElement).disabled).toBe(
     false,
   );
 });
@@ -237,7 +237,7 @@ test('new session under the same principal suppresses an old journal response', 
     url === '/ledger/accounts' ? Promise.resolve([]) : late.promise,
   );
   render(<LedgerOperationsScreen />);
-  fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Reference'), {
     target: { value: 'journal' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
@@ -251,7 +251,7 @@ test('new session under the same principal suppresses an old journal response', 
     await late.promise;
   });
   expect(screen.queryByText('Journal Entry Details')).toBeNull();
-  expect((screen.getByLabelText('Audit Journal ID (UUID)') as HTMLInputElement).value).toBe('');
+  expect((screen.getByLabelText('Reference') as HTMLInputElement).value).toBe('');
 });
 test('successful maker request locks duplicate requests even after a lookup of the same journal', async () => {
   act(() =>
@@ -277,7 +277,7 @@ test('successful maker request locks duplicate requests even after a lookup of t
     actionFingerprint: 'fingerprint',
   });
   render(<LedgerOperationsScreen />);
-  fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Reference'), {
     target: { value: 'journal' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
@@ -314,7 +314,7 @@ test('a confirmed reversal remains locked when the original journal still says P
   const result = deferred();
   (ApiClient.post as jest.Mock).mockReturnValue(result.promise);
   render(<LedgerOperationsScreen />);
-  fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Reference'), {
     target: { value: 'journal' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
@@ -362,7 +362,7 @@ test('reversal draft and uncertain journal lock guard unload and remain visible 
   );
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   render(<LedgerOperationsScreen onLedgerGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText('Audit Journal ID (UUID)'), {
+  fireEvent.change(screen.getByLabelText('Reference'), {
     target: { value: 'journal' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Open an entry from the list above to see it here." }));
@@ -402,7 +402,7 @@ test('shell navigation protects a ledger reversal draft', async () => {
   );
   const view = render(<Layout />);
   fireEvent.click(view.getByTestId('nav-ledgerExplorer'));
-  fireEvent.change(view.getByLabelText('Audit Journal ID (UUID)'), {
+  fireEvent.change(view.getByLabelText('Reference'), {
     target: { value: 'journal' },
   });
   fireEvent.click(view.getByRole('button', { name: "Open an entry from the list above to see it here." }));
@@ -459,7 +459,7 @@ test('account search and drawer use returned values without inventing a balance'
   trigger.focus();
   fireEvent.click(trigger);
   const dialog = screen.getByRole('dialog', { name: "Account details" });
-  expect(dialog.textContent).toContain('real-account');
+  expect(dialog.textContent).toContain("Account");
   expect(dialog.textContent).toContain('Balance unavailable · NGN');
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('dialog', { name: "Account details" })).toBeNull();
@@ -499,7 +499,7 @@ test('confirmed reversal refreshes eligibility even though the original remains 
   );
   render(<LedgerOperationsScreen initialJournalId={journal.id} />);
   await screen.findByRole('button', { name: 'Reverse this entry' });
-  fireEvent.change(screen.getByLabelText(/Audit Reason for Reversal/), {
+  fireEvent.change(screen.getByLabelText(/Why should it be reversed\?/), {
     target: { value: 'correction' },
   });
   fireEvent.change(screen.getByLabelText('Approved Maker-Checker Request ID'), {
@@ -533,7 +533,7 @@ test('a provider recovery refusal after inspection is definitive, not an uncerta
   );
   render(<LedgerOperationsScreen initialJournalId={journal.id} />);
   await screen.findByRole('button', { name: 'Reverse this entry' });
-  fireEvent.change(screen.getByLabelText(/Audit Reason for Reversal/), {
+  fireEvent.change(screen.getByLabelText(/Why should it be reversed\?/), {
     target: { value: 'correction' },
   });
   fireEvent.change(screen.getByLabelText('Approved Maker-Checker Request ID'), {

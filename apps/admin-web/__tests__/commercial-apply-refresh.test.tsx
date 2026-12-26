@@ -105,7 +105,7 @@ it.each([
 
     await waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));
     // The receipt is still on screen: the re-read must not trade away the saved-rule link.
-    expect(await screen.findByText(/rule v1/)).toBeTruthy();
+    expect(await screen.findByText(/New fee/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: linkName }).getAttribute('href')).toContain(RULE_ID);
   },
 );
@@ -127,7 +127,7 @@ it('a confirmed REWARD_RULE_CREATE notifies the evaluation inbox once', async ()
     />,
   );
 
-  const apply = await screen.findByRole('button', { name: "Put into use" });
+  const apply = await screen.findByRole('button', { name: 'Put into use' });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 
@@ -155,7 +155,7 @@ it('a refused Apply notifies nobody, because the proposal was not consumed', asy
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 
-  await screen.findByText(/Apply response did not identify the saved rule/i);
+  await screen.findByText(/We could not confirm it was saved/i);
   expect(onDecided).not.toHaveBeenCalled();
 });
 
@@ -226,9 +226,9 @@ it('a reward approval lands on the approved-not-applied view so its execute cont
     />,
   );
 
-  fireEvent.click(await screen.findByRole('button', { name: "Approve" }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
 
-  await screen.findByText(/Approved, not in use yet\. Choose Put into use/i);
+  await screen.findByText(/Approved, but not in use yet\. Press Put into use/i);
   // The re-read must have been requested against the approved view, not the stale pending one.
   await waitFor(() => expect(listUrls.some((u) => /[?&]status=APPROVED/.test(u))).toBe(true));
 });

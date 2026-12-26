@@ -136,7 +136,7 @@ test('late status data cannot replace a newly selected widget', async () => {
   view.rerender(
     <StatusCountWidget widgetKey="fraud-case-summary" title="Fraud" description="Synthetic" />,
   );
-  expect(await screen.findByText(/NEW:/)).toBeTruthy();
+  expect(await screen.findByText(/New :/i)).toBeTruthy();
   await act(async () => {
     old.resolve({ byStatus: [{ status: 'OLD', count: 1 }] });
     await old.promise;

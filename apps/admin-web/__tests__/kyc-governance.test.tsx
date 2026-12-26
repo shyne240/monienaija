@@ -153,12 +153,12 @@ test('provider governance navigation requires its own view scope, not a role lab
 test('provider workspace uses the backend governance endpoints and presents readiness as fail-closed', async () => {
   render(<KycProviderManagementScreen />);
 
-  expect(await screen.findByRole('heading', { name: "ID check companies" })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /ID check/ })).toBeTruthy();
   expect(screen.getAllByText('Not ready')).toHaveLength(3);
   expect(screen.getByRole('heading', { name: 'Dojah' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Prembly' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Prembly credentials' })).toBeTruthy();
-  expect(screen.getByText('Test only')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: "Prembly keys" })).toBeTruthy();
+  expect(screen.getByText("Test only")).toBeTruthy();
   expect(
     screen.getByText(/Choosing a provider here does not connect it\. It still needs a signed contract, approved keys and a test\./i),
   ).toBeTruthy();
@@ -217,7 +217,7 @@ test('tier-policy inputs are grouped by legal layer and tier without changing th
 
   expect(screen.getByRole('group', { name: 'Required by the CBN' })).toBeTruthy();
   expect(screen.getByRole('group', { name: 'Extra checks MonieNaija asks for' })).toBeTruthy();
-  for (const layer of ['Regulatory', 'Operator']) {
+  for (const layer of ['Required by the CBN', 'Extra checks MonieNaija asks for']) {
     for (const tier of [1, 2, 3]) {
       expect(screen.getByLabelText(`${layer} · Tier ${tier} · all required`)).toBeTruthy();
       expect(screen.getByLabelText(`${layer} · Tier ${tier} · any-of groups`)).toBeTruthy();
@@ -317,9 +317,9 @@ test('K08 failed tier-policy read is unknown head version, never unconfigured or
     ),
   ).toBeNull();
   expect(screen.queryByText(/Policy head version 0/)).toBeNull();
-  expect(screen.getByLabelText(/Who pays it/i)).toHaveProperty('disabled', true);
+  expect(screen.getByLabelText(/Starts/i)).toHaveProperty('disabled', true);
   expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveProperty(
-    "off",
+    'disabled',
     true,
   );
   tierDown = false;
@@ -363,7 +363,7 @@ test('K07 proposals failure does not discard the workspace or claim no proposals
     throw new Error(`Unexpected KYC governance API path: ${path}`);
   });
   render(<KycProviderManagementScreen />);
-  expect(await screen.findByRole('heading', { name: "ID check companies" })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /ID check/ })).toBeTruthy();
   expect(await screen.findByText('proposals unavailable')).toBeTruthy();
   expect(screen.queryByText('No changes waiting.')).toBeNull();
   expect(screen.getByText('No approved provider configuration versions.')).toBeTruthy();

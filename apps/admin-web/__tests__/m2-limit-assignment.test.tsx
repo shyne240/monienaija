@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { LimitAssignmentScreen } from '../src/screens/authenticated/LimitAssignmentScreen';
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
+
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
 jest.mock('../src/services/api-client', () => ({
   ApiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
 }));
@@ -46,7 +48,7 @@ test('an assignment without a version is displayed without inventing one and can
   });
   render(<LimitAssignmentScreen />);
   const button = screen.getByRole('button', {
-    name: 'Deactivate CLASS_STANDARD for AGENT_CLASS synthetic-class',
+    name: "Switch off Class standard for Agent class synthetic-class",
   }) as HTMLButtonElement;
   expect(button.disabled).toBe(true);
   fireEvent.click(button);
@@ -56,14 +58,14 @@ test('a malformed create receipt does not claim assignment success', async () =>
   (ApiClient.get as jest.Mock).mockResolvedValue({ data: [] });
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   render(<LimitAssignmentScreen />);
-  fireEvent.change(screen.getByLabelText("Give limits to an agent class"), {
+  fireEvent.change(screen.getByLabelText('agentClass'), {
     target: { value: 'synthetic-class' },
   });
   fireEvent.change(screen.getByLabelText('Agent class limit profile code'), {
     target: { value: 'CLASS_STANDARD' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Give these limits' }));
-  expect(await screen.findByText(/Assignment outcome not confirmed/)).toBeTruthy();
+  expect(await screen.findByText(/could not confirm/i)).toBeTruthy();
   expect(screen.queryByText(/Assigned profile CLASS_STANDARD/)).toBeNull();
 });
 test('editing diagnostics filters invalidates late results', async () => {
@@ -72,7 +74,7 @@ test('editing diagnostics filters invalidates late results', async () => {
     url.includes('limit-usages') ? pending.promise : Promise.resolve({ data: [] }),
   );
   render(<LimitAssignmentScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'Search usage' }));
+  fireEvent.click(screen.getByRole('button', { name: "Search" }));
   fireEvent.change(screen.getAllByPlaceholderText('Name of the limits')[0], {
     target: { value: 'NEW_PROFILE' },
   });
@@ -168,7 +170,7 @@ test('an unconfirmed toggle requires a verified matching read and explicit indep
   render(<LimitAssignmentScreen />);
   fireEvent.click(
     await screen.findByRole('button', {
-      name: 'Deactivate CLASS_STANDARD for AGENT_CLASS synthetic-class',
+      name: "Switch off Class standard for Agent class synthetic-class",
     }),
   );
   expect(await screen.findByText(/Assignment update not confirmed/)).toBeTruthy();
@@ -177,7 +179,7 @@ test('an unconfirmed toggle requires a verified matching read and explicit indep
   expect(
     (
       (await screen.findByRole('button', {
-        name: 'Deactivate CLASS_STANDARD for AGENT_CLASS synthetic-class',
+        name: "Switch off Class standard for Agent class synthetic-class",
       })) as HTMLButtonElement
     ).disabled,
   ).toBe(true);
@@ -189,7 +191,7 @@ test('an unconfirmed toggle requires a verified matching read and explicit indep
     await screen.findByRole('button', { name: "I have checked" }),
   );
   expect(
-    (screen.getByRole('button', { name: /Deactivate CLASS_STANDARD/ }) as HTMLButtonElement)
+    (screen.getByRole('button', { name: /View details of Class standard/i }) as HTMLButtonElement)
       .disabled,
   ).toBe(false);
 });
@@ -211,7 +213,7 @@ test('section navigation and action cards respect read and assignment scopes', a
   expect(screen.getByRole('link', { name: 'Give someone a limit' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Limit used so far' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Limits given out' })).toBeNull();
-  expect(screen.getByLabelText("Agent")).toBeTruthy();
+  expect(screen.getByLabelText("agent")).toBeTruthy();
   expect(screen.queryByLabelText("Agent class")).toBeNull();
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
@@ -222,7 +224,7 @@ test('a matching versioned toggle receipt displays success in the assignment reg
   render(<LimitAssignmentScreen />);
   fireEvent.click(
     await screen.findByRole('button', {
-      name: 'Deactivate CLASS_STANDARD for AGENT_CLASS synthetic-class',
+      name: "Switch off Class standard for Agent class synthetic-class",
     }),
   );
   expect(
@@ -244,7 +246,7 @@ test('an assignment read started during a failed toggle cannot restore stale row
   );
   (ApiClient.patch as jest.Mock).mockReturnValue(patch.promise);
   render(<LimitAssignmentScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: /Deactivate CLASS_STANDARD/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /View details of Class standard/i }));
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await act(async () => {
     patch.resolve({ id: 'wrong' });
@@ -286,12 +288,12 @@ test('write-only principals must acknowledge independent review after an uncerta
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   const report = jest.fn();
   render(<LimitAssignmentScreen onLimitGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText("Agent"), { target: { value: 'agent-1' } });
-  fireEvent.change(screen.getByLabelText("Set of limits"), {
+  fireEvent.change(screen.getByLabelText("agent"), { target: { value: 'agent-1' } });
+  fireEvent.change(screen.getByLabelText("Limits used"), {
     target: { value: 'STANDARD' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Assign" }));
-  await screen.findByText(/Assignment outcome not confirmed/);
+  await screen.findByText(/could not confirm/i);
   expect(report).toHaveBeenLastCalledWith(true, false);
   expect((screen.getByRole('button', { name: "Give a role" }) as HTMLButtonElement).disabled).toBe(true);
   expect(ApiClient.get).not.toHaveBeenCalled();
@@ -300,7 +302,7 @@ test('write-only principals must acknowledge independent review after an uncerta
   expect((screen.getByRole('button', { name: "Give a role" }) as HTMLButtonElement).disabled).toBe(
     false,
   );
-  expect((screen.getByLabelText('Agent UUID') as HTMLInputElement).value).toBe('agent-1');
+  expect((screen.getByLabelText("agent") as HTMLInputElement).value).toBe('agent-1');
 });
 
 test('a mismatched review cannot unlock a create and navigation guard preserves entered draft', async () => {
@@ -315,7 +317,7 @@ test('a mismatched review cannot unlock a create and navigation guard preserves 
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   const report = jest.fn();
   render(<LimitAssignmentScreen onLimitGuardChange={report} />);
-  fireEvent.change(screen.getByLabelText("Give limits to an agent class"), {
+  fireEvent.change(screen.getByLabelText('agentClass'), {
     target: { value: 'synthetic-class' },
   });
   fireEvent.change(screen.getByLabelText('Agent class limit profile code'), {
@@ -326,7 +328,7 @@ test('a mismatched review cannot unlock a create and navigation guard preserves 
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Give these limits' }));
-  await screen.findByText(/Assignment outcome not confirmed/);
+  await screen.findByText(/could not confirm/i);
   (ApiClient.get as jest.Mock).mockResolvedValue({
     data: [{ ...row, subjectId: 'other', version: 1 }],
     page: 1,
@@ -357,8 +359,8 @@ test('assignment actions are mutually exclusive while a request is pending', asy
   (ApiClient.post as jest.Mock).mockReturnValue(pending.promise);
   render(<LimitAssignmentScreen />);
   await screen.findByText("Class standard");
-  fireEvent.change(screen.getByLabelText("Agent"), { target: { value: 'agent-1' } });
-  fireEvent.change(screen.getByLabelText("Set of limits"), {
+  fireEvent.change(screen.getByLabelText("agent"), { target: { value: 'agent-1' } });
+  fireEvent.change(screen.getByLabelText("Limits used"), {
     target: { value: 'STANDARD' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Give a role" }));
@@ -366,7 +368,7 @@ test('assignment actions are mutually exclusive while a request is pending', asy
     (screen.getAllByRole('button', { name: 'Give these limits' })[0] as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(
-    (screen.getByRole('button', { name: /Deactivate CLASS_STANDARD/ }) as HTMLButtonElement)
+    (screen.getByRole('button', { name: /View details of Class standard/i }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
   fireEvent.submit(screen.getAllByRole('button', { name: 'Give these limits' })[0].closest('form')!);
@@ -389,13 +391,13 @@ test('shell navigation protects an unfinished assignment draft', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({ data: [] });
   const view = render(<Layout />);
   fireEvent.click(view.getByTestId('nav-limitAssignments'));
-  fireEvent.change(await view.findByLabelText("Agent"), { target: { value: 'draft-agent' } });
+  fireEvent.change(await view.findByLabelText("agent"), { target: { value: 'draft-agent' } });
   fireEvent.click(view.getByTestId('nav-dashboard'));
-  expect(view.getByRole('dialog', { name: 'Leave limit assignment review?' })).toBeTruthy();
+  expect(view.getByRole('dialog', { name: 'Leave this page?' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Keep working' }));
-  expect((view.getByLabelText('Agent UUID') as HTMLInputElement).value).toBe('draft-agent');
+  expect((view.getByLabelText("agent") as HTMLInputElement).value).toBe('draft-agent');
   fireEvent.click(view.getByTestId('nav-dashboard'));
-  fireEvent.click(view.getByRole('button', { name: "Leave" }));
+  fireEvent.click(view.getByRole('button', { name: 'Discard and leave' }));
   expect(view.queryByLabelText('Agent UUID')).toBeNull();
 });
 
@@ -410,7 +412,7 @@ test('assignment filters reject mismatched rows rather than offering actions', a
   });
   render(<LimitAssignmentScreen />);
   await screen.findByText("Class standard");
-  fireEvent.change(screen.getByLabelText('Assignment profile code'), {
+  fireEvent.change(screen.getByLabelText("Assignment filters"), {
     target: { value: 'OTHER_PROFILE' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
@@ -430,7 +432,7 @@ test('review does not unlock for duplicate assignments or incoherent page metada
   });
   (ApiClient.patch as jest.Mock).mockResolvedValue({});
   render(<LimitAssignmentScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: /Deactivate CLASS_STANDARD/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /View details of Class standard/i }));
   await screen.findByText(/Assignment update not confirmed/);
   (ApiClient.get as jest.Mock).mockResolvedValue({
     data: [
@@ -454,7 +456,7 @@ test('toggle receipt must consume exactly the submitted version', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({ data: [{ ...row, version: 1 }] });
   (ApiClient.patch as jest.Mock).mockResolvedValue({ ...row, version: 3, isActive: false });
   render(<LimitAssignmentScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: /Deactivate CLASS_STANDARD/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /View details of Class standard/i }));
   expect(await screen.findByText(/Assignment update not confirmed/)).toBeTruthy();
   expect(screen.queryByText(/deactivated\./)).toBeNull();
 });
@@ -464,8 +466,8 @@ test('filter edits while a write is pending do not trigger an outdated automatic
   (ApiClient.get as jest.Mock).mockResolvedValue({ data: [{ ...row, version: 1 }] });
   (ApiClient.patch as jest.Mock).mockReturnValue(pending.promise);
   render(<LimitAssignmentScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: /Deactivate CLASS_STANDARD/ }));
-  fireEvent.change(screen.getByLabelText('Assignment profile code'), {
+  fireEvent.click(await screen.findByRole('button', { name: /View details of Class standard/i }));
+  fireEvent.change(screen.getByLabelText("Assignment filters"), {
     target: { value: 'NEW_PROFILE' },
   });
   await act(async () => {
@@ -488,7 +490,7 @@ test('assignment detail uses returned data, restores focus and clears on filter 
   });
   render(<LimitAssignmentScreen />);
   const trigger = await screen.findByRole('button', {
-    name: 'View CLASS_STANDARD assignment details',
+    name: "View details of Class standard",
   });
   trigger.focus();
   fireEvent.click(trigger);
@@ -498,7 +500,7 @@ test('assignment detail uses returned data, restores focus and clears on filter 
   expect(screen.queryByRole('dialog', { name: 'Limit assignment details' })).toBeNull();
   expect(document.activeElement).toBe(trigger);
   fireEvent.click(trigger);
-  fireEvent.change(screen.getByLabelText('Assignment profile code'), {
+  fireEvent.change(screen.getByLabelText("Assignment filters"), {
     target: { value: 'OTHER' },
   });
   expect(screen.queryByRole('dialog', { name: 'Limit assignment details' })).toBeNull();
@@ -527,7 +529,7 @@ test('assigns and toggles a customer-class SEGMENT limit assignment with precede
   render(<LimitAssignmentScreen />);
   expect(await screen.findByText('Premium customers')).toBeTruthy();
 
-  fireEvent.change(screen.getByLabelText('Who'), {
+  fireEvent.change(screen.getByLabelText("Who"), {
     target: { value: 'SEGMENT' },
   });
   fireEvent.change(screen.getByLabelText('Customer class'), {

@@ -75,10 +75,13 @@ async function classes(kind: PricingKind): Promise<Choice[]> {
       name: String(row.name ?? row.code ?? ''),
     }));
   }
-  const rows = await ApiClient.get<Array<Record<string, unknown>>>('/internal/agents/classes');
-  return (Array.isArray(rows) ? rows : [])
-    .filter((row) => row.isActive === true)
-    .map((row) => ({ id: String(row.id), name: String(row.name ?? row.code) }));
+  const page = await ApiClient.get<{ items?: Array<{ id?: string; name?: string }> }>(
+    '/internal/fee-rules/target-options/agent-classes',
+  );
+  return (page?.items ?? []).map((row) => ({
+    id: String(row.id ?? ''),
+    name: String(row.name ?? ''),
+  }));
 }
 
 /** Step-by-step fee and commission form. It asks for a change; a second person approves it. */

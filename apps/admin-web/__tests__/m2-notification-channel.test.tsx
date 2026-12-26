@@ -49,19 +49,19 @@ test('registry errors remain isolated to the failed template channel', async () 
     );
   render(<NotificationManagementScreen initialTab="smsTemplates" />);
   expect(
-    await screen.findByText(/Template registry unavailable: Synthetic SMS failure/),
+    await screen.findByText(/Could not be loaded: Synthetic SMS failure/),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
   const email = await screen.findByTestId('template-workspace-email');
   expect(
-    within(email).queryByText(/Template registry unavailable: Synthetic SMS failure/),
+    within(email).queryByText(/Could not be loaded: Synthetic SMS failure/),
   ).toBeNull();
   expect(
     screen.getByTestId('template-workspace-sms').closest('[role=tabpanel]')?.hasAttribute('hidden'),
   ).toBe(true);
   fireEvent.click(screen.getByRole('tab', { name: 'SMS' }));
   expect(
-    await screen.findByText(/Template registry unavailable: Synthetic SMS failure/),
+    await screen.findByText(/Could not be loaded: Synthetic SMS failure/),
   ).toBeTruthy();
 });
 test('late template results from an earlier principal cannot enter the new workspace', async () => {

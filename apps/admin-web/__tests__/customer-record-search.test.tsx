@@ -65,9 +65,7 @@ test('U03 never fabricates results: an error offers the directory fallback inste
   (ApiClient.get as jest.Mock).mockRejectedValue(new Error('unavailable'));
   const view = render(<CustomerRecordSearchScreen />);
   fireEvent.change(view.getByLabelText(/Name or reference/i), { target: { value: 'Ad' } });
-  expect(
-    await view.findByText(/use the customer directory, which is\s+the scoped fallback/),
-  ).toBeTruthy();
+  expect(await view.findByText(/Use the lists in the menu to find other records/i)).toBeTruthy();
 });
 
 test('U03 denies itself without the customer.view function', () => {

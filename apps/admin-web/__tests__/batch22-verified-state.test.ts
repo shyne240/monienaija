@@ -130,7 +130,7 @@ describe('batch22 verified state', () => {
     expect(reopenTarget(rec)?.tab).toBe('emailTemplates');
     expect(basedOnLine(rec, [email], true)).toContain('version 4');
     expect(basedOnLine(rec, [activeTemplate({ channel: 'EMAIL', subject: ' ' })], true)).toContain(
-      'Not loaded',
+      "The wording in use now is not loaded.",
     );
     const eventType = 'customer.funding.approved';
     expect(validTemplateVersionRow(templateRow({}), eventType, 'EMAIL')).toBe(true);

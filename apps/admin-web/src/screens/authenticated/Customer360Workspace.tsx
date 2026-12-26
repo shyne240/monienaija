@@ -1383,7 +1383,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       setVerifyState('idle');
       setActionMessage(
         pendingStatus === 'ACTIVE'
-          ? `${customerName} is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither.${
+          ? `${customerName}’s account is now open. They set up their own password and wallet in the app.${
               recorded
                 ? ''
                 : ' This customer has no recorded name, so the reference above identifies them.'

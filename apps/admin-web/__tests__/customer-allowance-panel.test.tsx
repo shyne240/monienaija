@@ -78,9 +78,9 @@ describe('CustomerAllowancePanel', () => {
     expect(screen.getByText('₦200.00 used · ₦100.00 reserved')).toBeTruthy();
     expect(screen.getByText('₦700.00').parentElement?.textContent).toContain('Remaining:');
     expect(screen.getByText(/Resets 5 Dec 2026/)).toBeTruthy();
-    expect(screen.getByText('weekly amount limit')).toBeTruthy();
+    expect(screen.getByText(/Most each time/i)).toBeTruthy();
     expect(screen.getByText('Unlimited')).toBeTruthy();
-    expect(screen.getByText("Switched off")).toBeTruthy();
+    expect(screen.getByText('Switched off')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /assign|change|edit/i })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));

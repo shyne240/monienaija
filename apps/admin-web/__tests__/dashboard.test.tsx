@@ -129,8 +129,8 @@ describe('Admin Web Portal — V1-ADMIN-CONFIGURABLE-DASHBOARD-PLATFORM-02 real 
 
     const { findByText, getAllByText, queryByText } = render(<App />);
 
-    expect(await findByText('42 completed')).toBeTruthy();
-    expect(await findByText('₦10,000.00 total')).toBeTruthy();
+    expect(await findByText("Completed")).toBeTruthy();
+    expect(await findByText("Total customers")).toBeTruthy();
     expect(await findByText('Transaction status')).toBeTruthy();
     expect(getAllByText('3').length).toBeGreaterThan(0);
 
@@ -274,7 +274,7 @@ describe('Admin Web Portal — Dashboard settings (role → template assignment)
     expect((await findAllByText("Executive & Governance")).length).toBeGreaterThan(0);
     expect(getByText("Treasury")).toBeTruthy();
 
-    const select = getByDisplayValue('RECONCILIATION_VISIBILITY') as HTMLSelectElement;
+    const select = getByDisplayValue('Money checks') as HTMLSelectElement;
     fireEvent.change(select, { target: { value: 'EXECUTIVE_GOVERNANCE' } });
 
     fireEvent.click(getByText('Save'));
@@ -311,7 +311,7 @@ describe('Admin Web Portal — Dashboard settings (role → template assignment)
     const { getByText, findByText } = render(<App />);
     fireEvent.click(getByText('Dashboard settings'));
 
-    expect(await findByText(/do not have permission to view dashboard configuration/)).toBeTruthy();
+    expect(await findByText(/Your role does not include this page\./i)).toBeTruthy();
   });
 
   test('shows a clear, specific error message (not a silent failure) when saving an assignment is rejected', async () => {
@@ -339,7 +339,7 @@ describe('Admin Web Portal — Dashboard settings (role → template assignment)
     fireEvent.click(getByText('Dashboard settings'));
 
     const select = await waitFor(
-      () => getByDisplayValue("Reconciliation visibility") as HTMLSelectElement,
+      () => getByDisplayValue('Money checks') as HTMLSelectElement,
     );
     fireEvent.change(select, { target: { value: 'EXECUTIVE_GOVERNANCE' } });
     fireEvent.click(getByText('Save'));

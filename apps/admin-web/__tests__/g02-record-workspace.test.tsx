@@ -70,7 +70,7 @@ test('the record is a full-page workspace; Back returns to the directory with it
   );
 
   fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[0]);
-  const workspace = await screen.findByRole('region', { name: "An agent" });
+  const workspace = await screen.findByRole('region', { name: /Ordinary Business|AG-|Agent/ });
   expect(workspace).toBeTruthy();
   // The directory is not rendered while a record is open.
   expect(document.getElementById('agent-directory')).toBeNull();
@@ -94,7 +94,7 @@ test('the record offers the six permitted tabs in a tablist', async () => {
   fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[0]);
   const tabs = await screen.findAllByRole('tab');
   expect(tabs.map((t) => t.textContent)).toEqual([
-    "Open",
+    "Overview",
     'Services & limits',
     'Outlets',
     'Activity',
@@ -109,7 +109,7 @@ test('Activity is restricted without transaction.view: no unified stream is offe
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
   fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[0]);
-  await screen.findByRole('region', { name: "An agent" });
+  await screen.findByRole('region', { name: /Ordinary Business|AG-|Agent/ });
   fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
   const restricted = await screen.findByTestId('agent-unified-history-restricted');
   expect(restricted.textContent).toContain("Your role cannot see this agent’s transactions.");

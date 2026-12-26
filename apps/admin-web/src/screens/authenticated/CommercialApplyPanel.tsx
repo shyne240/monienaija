@@ -1,4 +1,6 @@
 import { plainWords } from '../../utils/plain-words';
+import { approvalWords } from '../../components/approval-words';
+import { shortReference } from '../../utils/short-reference';
 import { RecordNumber } from '../../components/RecordNumber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
@@ -49,15 +51,6 @@ const effectiveFromOf = (item: PrivilegedApprovalItem | null): string | null => 
   return typeof value === 'string' && value ? value : null;
 };
 
-const approvedEffectOf = (item: PrivilegedApprovalItem): string => {
-  const details = (item.policy?.requestDetails ?? {}) as Record<string, unknown>;
-  const parts: string[] = [];
-  if (details.flatFeeMinor != null) parts.push(`flat ${String(details.flatFeeMinor)} minor`);
-  if (details.percentageBps != null) parts.push(`rate ${Number(details.percentageBps) / 100}%`);
-  if (details.commissionTerms != null) parts.push(String(details.commissionTerms));
-  return parts.length ? parts.join('; ') : item.actionType;
-};
-
 export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
   scopes,
   readOnly,
@@ -95,7 +88,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
             typeof item.actionType === 'string',
         )
       ) {
-        throw new Error('Approved changes could not be verified. Reload to try again.');
+        throw new Error('The approved changes could not be read. Try again.');
       }
       const commercial = res.items.filter(
         (item) => resolveCommercialExecutionTarget(item) !== null,
@@ -223,8 +216,8 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                       setApplied(null);
                     }}
                   >
-                    <span>{plainWords(item.actionType)}</span>
-                    <code>{item.id.slice(0, 8)}</code>
+                    <span>{approvalWords(item, plainWords).title}</span>
+                    <code>{shortReference(item.id)}</code>
                   </button>
                 </li>
               ))}
@@ -239,26 +232,21 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                       <code>{<RecordNumber value={shown.id} />}</code>
                     </dd>
                   </div>
-                  <div>
-                    <dt>Target</dt>
-                    <dd>
-                      {plainWords(shown.resourceType)}
-                      {shown.resourceId ? ` · ${shown.resourceId}` : ''}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Approved effect</dt>
-                    <dd>{approvedEffectOf(shown)}</dd>
-                  </div>
+                  {approvalWords(shown, plainWords).facts.map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
                   <div>
                     <dt>Starts</dt>
                     <dd>{WAT(effectiveFrom)}</dd>
                   </div>
                   <div>
-                    <dt>Application</dt>
+                    <dt>Now</dt>
                     <dd>
                       {applied ? (
-                        <span className="commercial-apply__badge">Applied</span>
+                        <span className="commercial-apply__badge">In use</span>
                       ) : (
                         <span className="commercial-apply__badge commercial-apply__badge--pending">
                           Approved, not in use yet
@@ -275,10 +263,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                 )}
                 {refusal && (
                   <div data-testid="commercial-apply-refusal">
-                    <ErrorState
-                      title="Application not confirmed as applied"
-                      description={refusal}
-                    />
+                    <ErrorState title="We could not confirm it is in use" description={refusal} />
                   </div>
                 )}
                 {!applied && (
@@ -313,7 +298,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                   <div>
                     <dt>Change</dt>
                     <dd>
-                      <code>{applied.id.slice(0, 8)}</code>
+                      <code>{shortReference(applied.id)}</code>
                     </dd>
                   </div>
                   <div>

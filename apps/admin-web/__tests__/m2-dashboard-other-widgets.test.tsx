@@ -108,8 +108,8 @@ test('recent and ledger widgets preserve non-NGN units', async () => {
       <LedgerSummaryWidget />
     </>,
   );
-  expect(await screen.findByText('USD 12,345 minor units')).toBeTruthy();
-  expect(await screen.findByText('USD 900,719,925,474,099,301 minor units')).toBeTruthy();
+  expect(await screen.findByText("USD 12,345 smallest units")).toBeTruthy();
+  expect(await screen.findByText('USD 900,719,925,474,099,301 smallest units')).toBeTruthy();
 });
 test('support widget interprets paginated items, declares all statuses and hides sensitive descriptions', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({

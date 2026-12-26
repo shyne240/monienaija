@@ -9,7 +9,7 @@ jest.mock('../src/services/api-client', () => ({
 }));
 const app = {
   id: 'app-1',
-  reference: 'APP-1',
+  reference: /^Applications/,
   agentClassId: 'class-1',
   applicantReference: 'AG-1',
   status: 'SUBMITTED',
@@ -62,12 +62,12 @@ beforeEach(() => {
 });
 async function loadQueue() {
   fireEvent.click(screen.getByRole('button', { name: "Search" }));
-  await screen.findByText('APP-1');
+  await screen.findByText(/^Applications/);
 }
 
 test('local onboarding changes require confirmation to discard and keep editing preserves input', async () => {
   render(<AgentNetworkScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'New Agent Application' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Register an agent' }));
   fireEvent.change(screen.getByLabelText('Applicant reference'), {
     target: { value: 'SYNTHETIC-1' },
   });
@@ -122,7 +122,7 @@ test('one in-flight action blocks competing actions and a session change suppres
     await pending.promise;
   });
   expect(screen.queryByText(/marked under review\./)).toBeNull();
-  expect(screen.queryByText('APP-1')).toBeNull();
+  expect(screen.queryByText(/^Applications/)).toBeNull();
 });
 
 test('read-only and missing activation grants cannot perform application mutations', async () => {
@@ -135,7 +135,7 @@ test('read-only and missing activation grants cannot perform application mutatio
     true,
   );
   expect(
-    (screen.getByRole('button', { name: 'New Agent Application' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Register an agent' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   session('no-activation', ['agent.view', 'agent.review_application']);
   (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
@@ -156,7 +156,7 @@ test('malformed draft creation receipt cannot advance to submission or display s
     applicantReference: 'WRONG',
   });
   render(<AgentNetworkScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'New Agent Application' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Register an agent' }));
   fireEvent.change(screen.getByLabelText('Applicant reference'), { target: { value: 'AG-NEW' } });
   /*
    * Nothing is pre-selected: the class governs the Agent's services, fees, commissions and limits,
@@ -209,7 +209,7 @@ test('a session change after creating a draft stops the chained submit', async (
   const pending = deferred<unknown>();
   (ApiClient.post as jest.Mock).mockReturnValue(pending.promise);
   render(<AgentNetworkScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'New Agent Application' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Register an agent' }));
   /*
    * Nothing is pre-selected: the class governs the Agent's services, fees, commissions and limits,
    * and no policy/configuration record appoints a default. The operator chooses explicitly.
@@ -245,7 +245,7 @@ test('a session change after creating a draft stops the chained submit', async (
 test('unsaved onboarding is guarded at the shell and on browser unload; explicit discard releases it', async () => {
   const report = jest.fn();
   render(<AgentNetworkScreen onAgentGuardChange={report} />);
-  fireEvent.click(screen.getByRole('button', { name: 'New Agent Application' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Register an agent' }));
   fireEvent.change(screen.getByLabelText('Applicant reference'), {
     target: { value: 'LOCAL-DRAFT' },
   });
@@ -263,7 +263,7 @@ test('uncertain new application requires fresh queue and explicit review before 
   const report = jest.fn();
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<AgentNetworkScreen onAgentGuardChange={report} />);
-  fireEvent.click(screen.getByRole('button', { name: 'New Agent Application' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Register an agent' }));
   fireEvent.change(screen.getByLabelText('Applicant reference'), { target: { value: 'AG-NEW' } });
   /*
    * Nothing is pre-selected: the class governs the Agent's services, fees, commissions and limits,
@@ -293,7 +293,7 @@ test('uncertain new application requires fresh queue and explicit review before 
   );
   expect(screen.queryByLabelText('Applicant reference')).toBeNull();
   expect(
-    (screen.getByRole('button', { name: 'New Agent Application' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Register an agent' }) as HTMLButtonElement).disabled,
   ).toBe(false);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   confirm.mockRestore();

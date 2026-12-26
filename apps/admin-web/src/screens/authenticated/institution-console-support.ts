@@ -87,9 +87,9 @@ export const AFFILIATION_TONES: Record<AffiliationStatus, StatusTone> = {
 };
 
 export const RELATIONSHIP_LABELS: Record<string, string> = {
-  INSTITUTION_AFFILIATED: 'Institution-affiliated',
+  INSTITUTION_AFFILIATED: 'Linked to an institution',
   AGGREGATOR_LINKED: 'Under a group head, no institution',
-  INDEPENDENT: 'On their own, no institution',
+  INDEPENDENT: 'No institution',
 };
 
 export function hasAnyScope(scopes: readonly string[] | undefined, ...codes: string[]): boolean {
@@ -114,10 +114,14 @@ export function describeError(error: unknown, fallback: string): string {
       ? Number((error as { status?: unknown }).status)
       : undefined;
   if (status === 401) return 'You have been signed out. Sign in again.';
-  if (status === 403) return `Your role cannot do this. ${message}`.trim();
+  if (status === 403)
+    // "Authorization denied: FUNCTION_MISSING" is for logs; the first sentence already says it.
+    return /denied|FUNCTION_MISSING|[A-Z]{3,}_[A-Z]{3,}/.test(message)
+      ? 'Your role cannot do this.'
+      : `Your role cannot do this. ${message}`.trim();
   if (status === 404) return 'Not found.';
-  if (status === 409) return `Refused: ${message || 'the current state conflicts.'}`;
-  if (status === 400) return `The request was rejected: ${message || 'check the entered values.'}`;
+  if (status === 409) return `Refused: ${message || 'it has changed. Refresh and look again.'}`;
+  if (status === 400) return `Not done: ${message || 'check what you typed.'}`;
   return message || fallback;
 }
 

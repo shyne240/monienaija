@@ -88,7 +88,7 @@ test('malformed fallback data produces an error rather than crashing', async () 
 });
 test('dashboard amounts preserve exact units and do not assume missing currency or unsafe numbers', () => {
   expect(formatMinor('900719925474099301', 'NGN')).toBe('₦9,007,199,254,740,993.01');
-  expect(formatMinor('12345', 'USD')).toBe('USD 12,345 minor units');
+  expect(formatMinor('12345', 'USD')).toBe('USD 12,345 smallest units');
   expect(formatMinor(9007199254740992, 'NGN')).toBe('Amount unavailable');
   expect(formatMinor('12.5', 'NGN')).toBe('Amount unavailable');
   expect(formatMinor('123')).toBe('Amount unavailable');

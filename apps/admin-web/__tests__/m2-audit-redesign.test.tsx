@@ -56,15 +56,15 @@ test('all supported filters are sent exactly and the result limit is disclosed',
     target: { value: 'flow / 1' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  expect(await screen.findByText('100 returned')).toBeTruthy();
+  expect(await screen.findByText('100 shown')).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith(
     `/internal/audit?limit=100&entityId=${UUID}&entityType=CUSTOMER&correlationId=flow+%2F+1`,
   );
   expect(screen.getByText(/The result limit was reached/)).toBeTruthy();
   expect(screen.getByText('Type: CUSTOMER')).toBeTruthy();
   expect(screen.queryByText('not-rendered')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: "Clear" }));
-  expect(screen.queryByText('100 returned')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(screen.queryByText('100 shown')).toBeNull();
   expect((screen.getByLabelText('Entity type (optional)') as HTMLInputElement).value).toBe('');
 });
 
@@ -94,9 +94,9 @@ test('editing any criterion invalidates an outstanding search', async () => {
 test('customer context pre-fills and queries automatically, then clears cleanly', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue([]);
   render(<AuditTrailScreen initialCustomerId={UUID} />);
-  expect(await screen.findByText(/Nothing yet/i)).toBeTruthy();
+  expect(await screen.findByText(/Nothing found/i)).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith(`/internal/audit?limit=100&entityId=${UUID}`);
-  fireEvent.click(screen.getByRole('button', { name: "Clear" }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   expect((screen.getByLabelText("Record number (optional)") as HTMLInputElement).value).toBe('');
   expect(screen.queryByText(/Nothing yet/i)).toBeNull();
 });
@@ -165,7 +165,7 @@ test.each([
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText("The search could not be read.")).toBeTruthy();
   expect(screen.queryByText(/No audit events returned/)).toBeNull();
-  expect(screen.queryByText('1 returned')).toBeNull();
+  expect(screen.queryByText('1 shown')).toBeNull();
 });
 
 test('rejects duplicate events and oversized responses', async () => {
@@ -205,14 +205,14 @@ test('limit profile lookup validates and scopes returned profile events', async 
     target: { value: ' agent_standard ' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  expect(await screen.findByText('1 returned')).toBeTruthy();
-  expect(screen.getByText('Limit profile: AGENT_STANDARD')).toBeTruthy();
+  expect(await screen.findByText('1 shown')).toBeTruthy();
+  expect(screen.getByText("Limits: Agent standard")).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith(
     '/internal/audit?limit=100&limitProfileCode=AGENT_STANDARD',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText("The search could not be read.")).toBeTruthy();
-  expect(screen.queryByText('1 returned')).toBeNull();
+  expect(screen.queryByText('1 shown')).toBeNull();
   fireEvent.change(screen.getByLabelText("Record number (optional)"), {
     target: { value: OTHER_UUID },
   });
@@ -239,7 +239,7 @@ test('audit drawer only displays verified projection and restores focus on dismi
   ]);
   render(<AuditTrailScreen />);
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  const trigger = await screen.findByRole('button', { name: 'View audit event event-1' });
+  const trigger = await screen.findByRole('button', { name: 'Open event-1' });
   trigger.focus();
   fireEvent.click(trigger);
   const dialog = screen.getByRole('dialog', { name: "Details" });

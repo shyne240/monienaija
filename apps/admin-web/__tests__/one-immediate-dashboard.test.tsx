@@ -82,7 +82,7 @@ test('an unconfigured agent widget is not mislabeled as a permission denial', as
   );
   render(<DashboardScreen />);
   expect(await screen.findByText("Hidden")).toBeTruthy();
-  expect(screen.getByText('Open Agents to see them')).toBeTruthy();
+  expect(screen.getByText(/Active agents/)).toBeTruthy();
   expect(calls.mock.calls.some(([url]: [string]) => url.includes('agent-lifecycle-summary'))).toBe(
     false,
   );

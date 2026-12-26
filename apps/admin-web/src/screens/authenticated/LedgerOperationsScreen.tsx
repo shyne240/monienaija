@@ -350,6 +350,9 @@ const SOURCE_NAMES: Record<string, string> = {
   WALLET_TO_BANK: 'Transfer to a bank',
   BANK_TO_WALLET: 'Money received from a bank',
   CUSTOMER_FUNDING: 'Money added by staff',
+  CASH_IN: 'Cash paid in with an agent',
+  CASH_OUT: 'Cash paid out by an agent',
+  CASH_TO_CASH: 'Cash sent for pickup',
   DEPOSIT: 'Cash paid in with an agent',
   WITHDRAWAL: 'Cash paid out by an agent',
   AGENT_FUNDING: 'Money added to an agent',
@@ -1401,7 +1404,12 @@ const LedgerWorkspace: React.FC<{
             <div style={styles.journalCard}>
               <section className="mn-ledger__posted" aria-label="Entry">
                 <h3 className="mn-ledger__posted-title">
-                  {journal.description || journal.reference || 'Entry'}
+                  {/* The system's own description of agent cash carries record keys, so it is not shown. */}
+                  {/→/.test(journal.description ?? '')
+                    ? journalDetail?.source
+                      ? sourceName(journalDetail.source.type)
+                      : 'Entry'
+                    : journal.description || shortReference(journal.reference) || 'Entry'}
                 </h3>
                 <dl className="th-facts">
                   <div>

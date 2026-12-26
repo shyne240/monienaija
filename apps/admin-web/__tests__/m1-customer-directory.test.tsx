@@ -145,7 +145,7 @@ describe('M1 Customer Directory — request contract and result truth', () => {
 
       fireEvent.change(view.getByLabelText('Account'), { target: { value: 'ACTIVE' } });
       fireEvent.change(view.getByLabelText('Type'), { target: { value: 'INDIVIDUAL' } });
-      fireEvent.change(view.getByLabelText('KYC level'), { target: { value: 'LEVEL_1' } });
+      fireEvent.change(view.getByLabelText('KYC assessment'), { target: { value: 'LEVEL_1' } });
       fireEvent.change(view.getByLabelText('KYC status'), { target: { value: 'APPROVED' } });
 
       await act(async () => {
@@ -372,9 +372,9 @@ describe('M1 Customer Directory — privacy, permissions and actions', () => {
     await view.findByText('Synthetic Directory Alpha');
 
     const alpha = view.getByRole('button', {
-      name: 'Open the customer for Synthetic Directory Alpha',
+      name: "Open customer for Synthetic Directory Alpha",
     });
-    view.getByRole('button', { name: 'Open the customer for Synthetic Directory Beta' });
+    view.getByRole('button', { name: "Open customer for Synthetic Directory Beta" });
 
     fireEvent.click(alpha);
     await waitFor(() => {
@@ -456,7 +456,7 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     fireEvent.click(view.getByRole('button', { name: 'Register a customer' }));
     fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Unsaved synthetic' } });
     const rowAction = view.getByRole('button', {
-      name: 'Open the customer for Synthetic Directory Alpha',
+      name: "Open customer for Synthetic Directory Alpha",
     }) as HTMLButtonElement;
     expect(rowAction.disabled).toBe(true);
     const close = view.getByRole('button', { name: 'Close registration' });
@@ -514,7 +514,7 @@ describe('Customer directory session and response safeguards', () => {
   test('stale results cannot be opened while a changed search is waiting for debounce', async () => {
     const view = render(<CustomerDirectoryScreen />);
     const open = await view.findByRole('button', {
-      name: 'Open the customer for Synthetic Directory Alpha',
+      name: "Open customer for Synthetic Directory Alpha",
     });
     fireEvent.change(view.getByRole('searchbox', { name: 'Search customers' }), {
       target: { value: 'other' },
@@ -554,7 +554,7 @@ describe('MonieNaija One directory interactions', () => {
     const preview = view.getByRole('dialog', { name: 'Customer preview' });
     expect(within(preview).getByText('Level 1')).toBeTruthy();
     expect(within(preview).getByText('+234*****4321')).toBeTruthy();
-    fireEvent.click(within(preview).getByRole('button', { name: 'Open the customer' }));
+    fireEvent.click(within(preview).getByRole('button', { name: 'Open customer' }));
     expect(await view.findByRole('tablist', { name: 'Customer 360 sections' })).toBeTruthy();
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
@@ -598,7 +598,7 @@ test('drawer does not offer contextual actions without the corresponding scopes'
   fireEvent.click(await view.findByRole('button', { name: 'Preview Synthetic Directory Alpha' }));
   const drawer = view.getByRole('dialog', { name: 'Customer preview' });
   expect(within(drawer).queryByRole('button', { name: 'Transaction history' })).toBeNull();
-  expect(within(drawer).queryByRole('button', { name: 'KYC assessment' })).toBeNull();
+  expect(within(drawer).queryByRole('button', { name: 'KYC level' })).toBeNull();
 });
 
 describe('C01 batch5 truthful states', () => {

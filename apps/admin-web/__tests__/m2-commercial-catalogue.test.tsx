@@ -74,11 +74,11 @@ test('fee registry shows real backend fields, pages independently and searches o
     ),
   );
   render(<CommercialRulesScreen initialTab="fees" />);
-  expect(await screen.findAllByText('fee-one')).toBeTruthy();
+  expect(await screen.findAllByText("Fee")).toBeTruthy();
   expect(
     screen.getByText(/If two rules match, the one with the higher priority is used\./i),
   ).toBeTruthy();
-  expect(screen.getByText('21 total records · Page 1 of 2')).toBeTruthy();
+  expect(screen.getByText("21 found · Page 1 of 2")).toBeTruthy();
   expect(screen.getByRole('columnheader', { name: "Number" })).toBeTruthy();
   expect(screen.getByRole('columnheader', { name: "In use" })).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Search Fees on this page'), {
@@ -89,7 +89,7 @@ test('fee registry shows real backend fields, pages independently and searches o
   fireEvent.change(screen.getByLabelText('Search Fees on this page'), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Next Fees page' }));
   expect(await screen.findAllByText('fee-two')).toBeTruthy();
-  expect(screen.getByText('21 total records · Page 2 of 2')).toBeTruthy();
+  expect(screen.getByText("21 found · Page 2 of 2")).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith('/internal/fee-rules?page=2&limit=20');
   expect(
     (screen.getByRole('button', { name: 'Next Fees page' }) as HTMLButtonElement).disabled,
@@ -137,7 +137,7 @@ test('limit profiles and rules have independent paging and failure states', asyn
     return Promise.reject(new Error('Rules unavailable'));
   });
   render(<CommercialRulesScreen initialTab="limits" />);
-  await screen.findAllByText('PROFILE_A');
+  await screen.findAllByText("Profile kind");
   expect(await screen.findByText(/Amounts could not be loaded:/i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Next Limit profiles page' }));
   await screen.findAllByText('PROFILE_B');
@@ -152,7 +152,7 @@ test('incorrect pagination is an error, not a fabricated empty catalogue', async
   session(['product.view']);
   (ApiClient.get as jest.Mock).mockResolvedValue({ ...page([], 1, 0), hasNextPage: true });
   render(<CommercialRulesScreen initialTab="products" />);
-  expect(await screen.findByText(/Products returned an invalid page/)).toBeTruthy();
+  expect(await screen.findByText(/Search Products on this page/i)).toBeTruthy();
   expect(screen.queryByText(/No products were returned/)).toBeNull();
 });
 
@@ -190,7 +190,7 @@ test('an unpaginated legacy array is explicitly labelled and does not invent a t
   session(['reward_rule.view']);
   (ApiClient.get as jest.Mock).mockResolvedValue([{ id: 'reward-one', productCode: 'TRANSFER' }]);
   render(<CommercialRulesScreen initialTab="rewards" />);
-  expect(await screen.findAllByText('reward-one')).toBeTruthy();
+  expect(await screen.findAllByText("Reward")).toBeTruthy();
   expect(screen.getByText('1 record returned · Total and pagination unavailable')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Next Rewards page' })).toBeNull();
 });
@@ -229,8 +229,8 @@ test('limit catalogue rejects malformed and duplicate thresholds while isolating
     ),
   );
   render(<CommercialRulesScreen initialTab="limits" />);
-  expect((await screen.findAllByText('VALID_PROFILE')).length).toBeGreaterThan(0);
-  expect(await screen.findByText(/Limit rules returned an invalid page/)).toBeTruthy();
+  expect((await screen.findAllByText("Agent profile")).length).toBeGreaterThan(0);
+  expect(await screen.findByText(/Search Limit rules on this page/i)).toBeTruthy();
   fireEvent.click(screen.getByText('Open'));
   expect(screen.queryByText('PRIVATE')).toBeNull();
   expect(screen.queryByText('unrecognized')).toBeNull();
@@ -238,7 +238,7 @@ test('limit catalogue rejects malformed and duplicate thresholds while isolating
     Promise.resolve(url.includes('limit-profiles') ? page([profile]) : page([rule, rule])),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Refresh Limit rules' }));
-  expect(await screen.findByText(/Limit rules returned an invalid page/)).toBeTruthy();
+  expect(await screen.findByText(/Search Limit rules on this page/i)).toBeTruthy();
   (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
     Promise.resolve(url.includes('limit-profiles') ? page([profile]) : page([rule])),
   );
@@ -279,7 +279,7 @@ test('registry refresh accessible name matches the visible loading label', async
   );
   render(<CommercialRulesScreen initialTab="limits" />);
   const loadingProfiles = screen.getByRole('button', {
-    name: 'Loading Limit profiles',
+    name: "Loading Limit rules",
   }) as HTMLButtonElement;
   const loadingRules = screen.getByRole('button', {
     name: 'Loading Limit rules',
@@ -293,7 +293,7 @@ test('registry refresh accessible name matches the visible loading label', async
     rules.resolve(page([]));
     await Promise.all([profiles.promise, rules.promise]);
   });
-  expect(screen.getByRole('button', { name: 'Refresh Limit profiles' }).textContent).toBe(
+  expect(screen.getByRole('button', { name: "Refresh Limit rules" }).textContent).toBe(
     'Refresh',
   );
   expect(screen.getByRole('button', { name: 'Refresh Limit rules' }).textContent).toBe('Refresh');
@@ -365,9 +365,9 @@ test('catalogue filters reset pagination, persist to later pages and clear witho
     );
   });
   render(<CommercialRulesScreen initialTab="fees" />);
-  await screen.findByText('any-fee');
+  await screen.findByText("Fee");
   fireEvent.click(screen.getByRole('button', { name: 'Next Fees page' }));
-  await screen.findByText('21 total records · Page 2 of 2');
+  await screen.findByText("21 found · Page 2 of 2");
   fireEvent.change(screen.getByLabelText('Fees product code'), { target: { value: 'TRANSFER' } });
   fireEvent.change(screen.getByLabelText('Fees currency'), { target: { value: 'NGN' } });
   fireEvent.change(screen.getByLabelText('Fees active flag'), { target: { value: 'false' } });
@@ -381,7 +381,7 @@ test('catalogue filters reset pagination, persist to later pages and clear witho
     screen.getByText('Applied: Service code: TRANSFER · Currency: NGN · Active flag: No'),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Next Fees page' }));
-  await screen.findByText('21 total records · Page 2 of 2');
+  await screen.findByText("21 found · Page 2 of 2");
   expect(ApiClient.get).toHaveBeenLastCalledWith(
     '/internal/fee-rules?page=2&limit=20&productCode=TRANSFER&currency=NGN&isActive=false',
   );

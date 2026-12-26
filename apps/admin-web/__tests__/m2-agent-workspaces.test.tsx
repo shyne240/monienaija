@@ -77,7 +77,7 @@ test('PIN state cannot leak between agents or remain current after a failed refr
     <AgentTransactionPinSupportPanel agentId="new" canManageSupport loadPinStatus={load} />,
   );
   fireEvent.click(screen.getByRole('button', { name: "Check the PIN" }));
-  expect(await screen.findByText("In use")).toBeTruthy();
+  expect(await screen.findByText("Active")).toBeTruthy();
   await act(async () => {
     previous.resolve({ agentId: 'old', status: 'LOCKED' });
     await previous.promise;
@@ -291,7 +291,7 @@ test('late financial position from another Agent never replaces the selected Age
   if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   if (screen.queryByRole('button', { name: "All agents" })) fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[1]);
-  expect((await screen.findAllByText('USD 12,345 minor units')).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText("USD 12,345 smallest units")).length).toBeGreaterThan(0);
   await act(async () => {
     old.resolve({
       agentId: 'old',
@@ -305,7 +305,7 @@ test('late financial position from another Agent never replaces the selected Age
   expect(screen.queryByText('old-wallet')).toBeNull();
   // The live balance now appears in both the record summary and the financial-position card;
   // what this test proves is that the STALE old-Agent value never replaced it.
-  expect(screen.getAllByText('USD 12,345 minor units').length).toBeGreaterThan(0);
+  expect(screen.getAllByText("USD 12,345 smallest units").length).toBeGreaterThan(0);
 });
 
 test('Agent list discards a late response from the previous filter', async () => {
@@ -404,7 +404,7 @@ test('Cash-to-Cash list discards an older search response', async () => {
     await current.promise;
   });
   expect(screen.getByText('current')).toBeTruthy();
-  expect(screen.getByText('USD 1,200 minor units')).toBeTruthy();
+  expect(screen.getByText("USD 1,200 smallest units")).toBeTruthy();
   await act(async () => {
     old.resolve({ data: [row('old')], total: 1, page: 1, limit: 20, totalPages: 1 });
     await old.promise;
@@ -498,7 +498,7 @@ test('read-only Agent detail keeps permitted reads and hides lifecycle and crede
   expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
   expect(screen.queryByRole('button', { name: "Make a password" })).toBeNull();
-  expect(screen.getByLabelText('Agent outlets and terminals')).toBeTruthy();
+  expect(screen.getByLabelText("Outlets and POS")).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -779,7 +779,7 @@ test('Agent detail drawer closes with Back to directory and restores focus witho
   const trigger = screen.getByRole('button', { name: "Open agent" });
   trigger.focus();
   fireEvent.click(trigger);
-  expect(screen.getByRole('region', { name: "An agent" })).toBeTruthy();
+  expect(screen.getByRole('region', { name: "Agent" })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: "All agents" }));
   expect(screen.queryByRole('region', { name: "Agent" })).toBeNull();
   // The directory row that opened the record is unmounted on return, so focus moves to the directory heading.

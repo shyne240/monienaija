@@ -258,7 +258,7 @@ describe('M1 style isolation — embedded workflows keep their own presentation'
     await view.findByText('Synthetic Directory Alpha');
 
     fireEvent.click(
-      view.getByRole('button', { name: 'Open the customer for Synthetic Directory Alpha' }),
+      view.getByRole('button', { name: "Open customer for Synthetic Directory Alpha" }),
     );
     await waitFor(() => {
       expect(view.container.querySelector('.cm-workspace')).not.toBeNull();

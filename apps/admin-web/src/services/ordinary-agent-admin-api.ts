@@ -24,39 +24,38 @@ export interface CanonicalAgentServiceOption {
 export const CANONICAL_AGENT_SERVICES: readonly CanonicalAgentServiceOption[] = [
   {
     code: 'WALLET_TRANSFER',
-    label: 'Wallet Transfer (Wallet → Wallet)',
-    description: 'Ordinary wallet-to-wallet transfer initiated by the Agent operating wallet.',
+    label: 'Send money',
+    description: 'Send from the agent’s wallet to another MonieNaija wallet.',
   },
   {
     code: 'CASH_IN',
-    label: 'Cash-In (Cash → Customer Wallet)',
-    description: 'Agent accepts physical cash and credits a customer wallet.',
+    label: 'Cash-in',
+    description: 'Take cash and put it in a customer’s wallet.',
   },
   {
     code: 'CASH_OUT',
-    label: 'Cash-Out (Customer Wallet → Cash)',
-    description: 'Customer debits wallet and collects physical cash at the Agent desk.',
+    label: 'Cash-out',
+    description: 'Give a customer cash from their wallet.',
   },
   {
     code: 'CASH_TO_CASH',
-    label: 'Cash-to-Cash Transfer',
-    description: 'Walk-in cash remittance claimable via customer wallet or Agent cash payout.',
+    label: 'Send and claim cash',
+    description: 'Take cash and pay it out to someone at another agent.',
   },
   {
     code: 'AGENT_FUNDING',
-    label: 'Agent Float Funding',
+    label: 'Add float',
     description: 'Add money to an agent’s account.',
   },
   {
     code: 'AGENT_DEFUNDING',
-    label: 'Agent Float Defunding',
+    label: 'Take float back',
     description: 'Take money back from an agent’s account.',
   },
   {
     code: 'EXTERNAL_BANK_TRANSFER',
-    label: 'External Bank Transfer (Wallet → Bank)',
-    description:
-      'Agent-initiated transfer from the operating wallet to a verified external bank beneficiary.',
+    label: 'Transfer to bank',
+    description: 'Send from the agent’s wallet to a bank account.',
   },
 ] as const;
 

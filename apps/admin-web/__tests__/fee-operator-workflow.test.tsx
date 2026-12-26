@@ -224,7 +224,7 @@ test.each(['NOT_RECORDED', 'RESTRICTED'])(
     expect(
       await screen.findByText(
         result === "RESTRICTED"
-          ? 'Your account cannot open the saved fee rule.'
+          ? "Your role cannot see the saved fee."
           : "We could not find what was saved for this request.",
       ),
     ).toBeTruthy();
@@ -256,7 +256,7 @@ test('P15 a failed saved-rule read retries in place and then shows the verified 
     .mockResolvedValueOnce({ ...row, names: { product: 'Wallet Transfer' } });
   render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
   expect(
-    await screen.findByText(/This fee reference could not be loaded in your current session/),
+    await screen.findByText(/This information could not be loaded/i),
   ).toBeTruthy();
   expect(screen.queryByText('Wallet Transfer')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Reload saved record' }));
@@ -283,7 +283,7 @@ test('P15 a saved rule missing its recorded terms is unverified, never rendered'
   (ApiClient.get as jest.Mock).mockResolvedValue({ id: ruleId, version: 3 });
   render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
   expect(
-    await screen.findByText(/This fee reference could not be loaded in your current session/),
+    await screen.findByText(/This information could not be loaded/i),
   ).toBeTruthy();
   expect(screen.queryByText('Rule version 3')).toBeNull();
 });

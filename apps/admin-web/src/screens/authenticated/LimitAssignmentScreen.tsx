@@ -52,10 +52,13 @@ interface AgentClassSummaryOption {
 function limitHolder(row: {
   subjectType?: string;
   subjectId?: string | null;
+  subjectName?: string | null;
   segmentCode?: string | null;
 }): string {
   if (row.subjectType === 'GLOBAL') return 'Every customer';
   if (row.segmentCode) return `${plainWords(row.segmentCode)} customers`;
+  if (row.subjectName)
+    return `${row.subjectName} (${(plainWords(row.subjectType) ?? '').toLowerCase()})`;
   return `${plainWords(row.subjectType)} ${shortReference(row.subjectId) || 'not recorded'}`;
 }
 const PAGE_SIZE = 20;

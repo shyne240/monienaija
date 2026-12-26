@@ -605,7 +605,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     fireEvent.click(view.getByRole('button', { name: /Account activity/i }));
     const summary = await view.findByTestId('finance-verification-summary');
     expect(summary.textContent).toContain('42');
-    expect(summary.textContent).toContain("Match");
+    expect(summary.textContent).toContain('BALANCED');
 
     fireEvent.change(view.getByLabelText("ledgerAccount"), {
       target: { value: 'acc-uuid-1' },

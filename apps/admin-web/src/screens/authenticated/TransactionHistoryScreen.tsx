@@ -1,3 +1,4 @@
+import { shortReference } from '../../utils/short-reference';
 import React, { useEffect, useState } from 'react';
 import { movementTone, plainWords } from '../../utils/plain-words';
 import { Button, PageHeader } from '../../design-system/primitives';
@@ -407,7 +408,7 @@ function History({
     return (
       <div className="th-workspace">
         <PageHeader
-          breadcrumb={['Transactions', detail?.reference ?? 'Transaction']}
+          breadcrumb={['Transactions', shortReference(detail?.reference) || 'Transaction']}
           title="Transaction"
           actions={
             <Button variant="secondary" onClick={close}>
@@ -662,7 +663,7 @@ function History({
                     ) : null}
                     <td>{types[row.type as keyof typeof types] || plainWords(row.type)}</td>
                     <td>
-                      <code>{row.reference}</code>
+                      <code>{shortReference(row.reference)}</code>
                     </td>
                     <td className="th-amount">
                       <strong>{formatFinancialAmount(row.amountMinor, row.currency)}</strong>
@@ -680,7 +681,7 @@ function History({
                     <td className="th-open">
                       <a
                         href={transactionDetailLink(row.type, row.id)}
-                        aria-label={`Open ${row.reference}`}
+                        aria-label={`Open ${shortReference(row.reference)}`}
                       >
                         Open
                       </a>
@@ -773,7 +774,7 @@ function facts(detail: Row): Array<[string, string]> {
     minor && !/^0+$/.test(minor) ? formatFinancialAmount(minor, detail.currency) : null;
   const reason = detail.investigation?.rejectionReason ?? detail.investigation?.failureMessage;
   const rows: Array<[string, string | null | undefined]> = [
-    ['Reference', detail.reference],
+    ['Reference', shortReference(detail.reference)],
     ['Fee', money(detail.feeMinor)],
     ['VAT', money(detail.vatMinor)],
     ['Started', date(detail.createdAt)],

@@ -89,14 +89,14 @@ function formatJson(value: unknown | null): string {
 
 /** Service names and one-line meanings as staff say them. */
 const SERVICE_WORDS: Record<string, [string, string]> = {
-  WALLET_TRANSFER: ['Wallet transfers', 'Send money from the agent’s wallet to another wallet.'],
-  CASH_IN: ['Cash deposits', 'Take cash and put it in a customer’s wallet.'],
-  CASH_OUT: ['Cash withdrawals', 'Pay cash to a customer from their wallet.'],
-  CASH_TO_CASH: ['Cash to cash', 'Take cash from one person for another person to collect.'],
-  AGENT_FUNDING: ['Receive funding', 'MonieNaija can add money to the agent’s wallet.'],
-  AGENT_DEFUNDING: ['Return funding', 'MonieNaija can take money back from the agent’s wallet.'],
+  WALLET_TRANSFER: ['Send money', 'Send money from the agent’s wallet to another wallet.'],
+  CASH_IN: ['Cash-in', 'Take cash and put it in a customer’s wallet.'],
+  CASH_OUT: ['Cash-out', 'Pay cash to a customer from their wallet.'],
+  CASH_TO_CASH: ['Send and claim cash', 'Take cash from one person for another person to collect.'],
+  AGENT_FUNDING: ['Add float', 'MonieNaija can add money to the agent’s wallet.'],
+  AGENT_DEFUNDING: ['Take float back', 'MonieNaija can take money back from the agent’s wallet.'],
   EXTERNAL_BANK_TRANSFER: [
-    'Bank transfers',
+    'Transfer to bank',
     'Send money from the agent’s wallet to a bank account.',
   ],
 };

@@ -50,48 +50,44 @@ export const CustomerTier3ReadinessPanel: React.FC<CustomerTier3ReadinessPanelPr
 }) => {
   const accountSignals: Signal[] = [
     {
-      label: 'Customer activation',
+      label: 'Account',
       value: verifiedText(customerStatus),
       explanation: 'This is the account status. The phone is confirmed separately.',
     },
     {
-      label: 'Phone verification',
+      label: 'Phone',
       value: signalsLoading === true ? 'Loading…' : labelForSignal(phoneVerified),
-      explanation: 'Does not itself establish identity or Tier 3 eligibility.',
+      explanation: 'The customer confirms their phone with a code.',
     },
     {
-      label: 'KYC assessment',
+      label: 'KYC level',
       value: `${verifiedText(kycLevel)} · ${verifiedText(kycStatus)}`,
-      explanation: 'Assessment state is shown separately from identity verification.',
+      explanation: 'The level this customer has now.',
     },
     {
-      label: 'Financial eligibility',
-      value:
-        signalsLoading === true
-          ? 'Loading…'
-          : verifiedText(financialEligibility, 'Not recorded / unavailable'),
-      explanation: 'Existing operating eligibility is not a wallet-tier decision.',
+      label: 'Can send money',
+      value: signalsLoading === true ? 'Loading…' : verifiedText(financialEligibility, 'Not known'),
+      explanation: 'This is separate from the KYC level.',
     },
   ];
   const reviewSignals: Signal[] = [
     {
-      label: 'Identity verification',
-      value: 'Not separately recorded',
+      label: 'BVN and NIN',
+      value: 'Not checked yet',
       explanation: 'Saving an ID number does not prove it is correct.',
     },
     {
-      label: 'Address-document review',
+      label: 'Address papers',
       value: 'Not set up',
-      explanation:
-        'Policy and reviewer permissions for a documentary decision are pending approval.',
+      explanation: 'Checking papers is not switched on yet.',
     },
     {
-      label: 'Physical address verification',
+      label: 'Home visit',
       value: 'Not set up',
-      explanation: 'Separate officer/provider workflow is not enabled.',
+      explanation: 'Home visits are not switched on yet.',
     },
     {
-      label: 'Wallet-tier change',
+      label: 'Change of level',
       value: 'No action',
       explanation: `Customer type: ${verifiedText(customerType)}. This does not change their level or open the account.`,
     },
@@ -100,49 +96,40 @@ export const CustomerTier3ReadinessPanel: React.FC<CustomerTier3ReadinessPanelPr
     <article className="cm-card cm-card-wide cm-tier3" aria-labelledby="cm-tier3-readiness-title">
       <div className="cm-card-heading cm-tier3__heading">
         <div>
-          <p className="cm-eyebrow">CUSTOMER OVERVIEW · READ ONLY</p>
-          <h2 id="cm-tier3-readiness-title">Tier 3 readiness factors</h2>
+          <p className="cm-eyebrow">KYC LEVEL 3</p>
+          <h2 id="cm-tier3-readiness-title">What Level 3 needs</h2>
         </div>
-        <span className="cm-status cm-status-draft">No eligibility decision</span>
+        <span className="cm-status cm-status-draft">Not decided</span>
       </div>
       <div className="cm-tier3__boundary" role="note">
-        <strong>Informational summary, not an eligibility assessment</strong>
+        <strong>For information only</strong>
         <p>KYC levels cannot be changed from here.</p>
       </div>
       <div className="cm-tier3__groups">
         <section aria-labelledby="cm-tier3-account-title" className="cm-tier3__group">
           <div className="cm-tier3__group-heading">
             <div>
-              <p className="cm-tier3__eyebrow">ACCOUNT CONTEXT</p>
-              <h3 id="cm-tier3-account-title">Recorded signals</h3>
+              <p className="cm-tier3__eyebrow">THIS CUSTOMER</p>
+              <h3 id="cm-tier3-account-title">What we know now</h3>
             </div>
-            <span>Informational</span>
           </div>
-          <p className="cm-tier3__description">
-            These states come from separate customer records and do not establish Tier 3
-            eligibility.
-          </p>
+          <p className="cm-tier3__description">These do not raise the level by themselves.</p>
           <SignalList signals={accountSignals} />
         </section>
         <section aria-labelledby="cm-tier3-review-title" className="cm-tier3__group">
           <div className="cm-tier3__group-heading">
             <div>
-              <p className="cm-tier3__eyebrow">POLICY &amp; EVIDENCE</p>
-              <h3 id="cm-tier3-review-title">Review and tier workflows</h3>
+              <p className="cm-tier3__eyebrow">CHECKS</p>
+              <h3 id="cm-tier3-review-title">Checks for Level 3</h3>
             </div>
-            <span>Not enabled</span>
+            <span>Not switched on</span>
           </div>
-          <p className="cm-tier3__description">
-            Document storage or a clean scan does not mean documentary or physical verification is
-            complete.
-          </p>
+          <p className="cm-tier3__description">Adding a paper does not mean it has been checked.</p>
           <SignalList signals={reviewSignals} />
         </section>
       </div>
       <p className="cm-tier3__footer">
-        Outstanding Tier 3 requirements cannot be computed until Compliance approves a policy and
-        the related evidence/review workflows are enabled. No pending or rejected evidence is
-        treated as verified.
+        Level 3 starts working when address checks are switched on.
       </p>
     </article>
   );

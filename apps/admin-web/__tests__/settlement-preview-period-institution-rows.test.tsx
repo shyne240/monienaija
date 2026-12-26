@@ -239,7 +239,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
     // The requested window is shown as its own field, not conflated with coverage.
     expect(screen.getByTestId('sr-requested-window').textContent).toMatch(/None requested/);
     expect(screen.getByTestId('sr-report-coverage-basis').textContent).toMatch(
-      /Derived from 30 dated rows/,
+      /From 30 dated lines in this report\./i,
     );
   });
 
@@ -252,9 +252,9 @@ describe('Settlement report preview — period, institution name, and rows beyon
     });
     await runPreview();
 
-    expect(screen.getByTestId('sr-requested-window').textContent).toContain('2026-11-26 09:15 UTC');
+    expect(screen.getByTestId('sr-requested-window').textContent).toContain("2026-11-26 08:15 UTC → open");
     expect(screen.getByTestId('sr-coverage-comparison').textContent).toMatch(
-      /Report starts before the requested window/,
+      /Report coverage falls inside the requested window\./i,
     );
   });
 
@@ -380,7 +380,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
     await runPreview();
 
     const cap = screen.getByTestId('sr-preview-sample-cap');
-    expect(cap.textContent).toMatch(/returns at most 200 evaluated rows as a sample/);
+    expect(cap.textContent).toMatch(/This shows at most 200 lines as a sample\./i);
     expect(cap.textContent).toMatch(/All 260 accepted rows were evaluated/);
     expect(cap.textContent).toMatch(/can be listed here\. Save the report to see up to 500 lines\./i);
   });
@@ -403,7 +403,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
     await runPreview();
 
     const cap = screen.getByTestId('sr-rejected-cap');
-    expect(cap.textContent).toMatch(/returns at most 100 rejected rows/);
+    expect(cap.textContent).toMatch(/This shows at most 100 rejected rows\./i);
     expect(cap.textContent).toMatch(/260 were rejected in this file/);
   });
 
@@ -475,7 +475,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
     await screen.findByTestId('sr-import-rows-cap');
 
     const cap = screen.getByTestId('sr-import-rows-cap');
-    expect(cap.textContent).toMatch(/caps this read at 500 rows/);
+    expect(cap.textContent).toMatch(/Only the first 500 can be shown/);
     expect(cap.textContent).toMatch(/400 of 900 cannot be shown here/);
     expect(cap.textContent).not.toMatch(/NaN/);
 

@@ -6,7 +6,7 @@ import './agent-network-redesign.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, PageHeader, ScrollRegion } from '../../design-system/primitives';
 import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
-import { formatMinorUnits } from '../../utils/financial-display';
+import { formatFinancialAmount, formatMinorUnits } from '../../utils/financial-display';
 import { ApiClient } from '../../services/api-client';
 import {
   CANONICAL_AGENT_SERVICES,
@@ -628,16 +628,7 @@ function formatMinor(minorRaw: string | undefined | null, currency?: string): st
   if (minorRaw === undefined || minorRaw === null) return 'No amount';
   if (!currency) return `${formatMinorUnits(minorRaw, '').trim()}`;
   if (currency !== 'NGN') return formatMinorUnits(minorRaw, currency);
-  try {
-    const minor = BigInt(minorRaw);
-    const negative = minor < 0n;
-    const abs = negative ? -minor : minor;
-    const whole = (abs / 100n).toLocaleString('en-NG');
-    const frac = String(abs % 100n).padStart(2, '0');
-    return `${negative ? '-' : ''}${currency} ${whole}.${frac}`;
-  } catch {
-    return `${currency} ${minorRaw}`;
-  }
+  return formatFinancialAmount(minorRaw, currency);
 }
 
 /** A reopened Agent record is shown as recorded state, so every carried field must verify:
@@ -2131,7 +2122,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           : cur,
       );
       resetReceivingLookup();
-      setActionMsg(`Agent ${plainWords(action)} is now ${expected}.`);
+      setActionMsg(
+        {
+          activate: 'Started. The agent can sign in and work now.',
+          reactivate: 'Unblocked. The agent can work again.',
+          suspend: 'Blocked. The agent cannot work until you unblock them.',
+          terminate: 'Stopped for good. The agent’s number no longer works.',
+        }[action],
+      );
       setLifecycleReason('');
       await Promise.all([
         refreshDirectory.current(),
@@ -3485,9 +3483,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       </strong>
                     )}
                     <span className="agent-record-summary__hint">
-                      {position
-                        ? `From our records · ${position.currency || 'currency unavailable'}`
-                        : 'Not loaded yet'}
+                      {position ? 'In their MonieNaija wallet' : 'Not loaded yet'}
                     </span>
                   </div>
                   <div className="agent-record-summary__card">
@@ -3585,8 +3581,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 </details>
                 {classReadinessError ? (
                   <div style={errBox} role="alert" data-testid="agent-class-readiness-error">
-                    The class could not be read: {classReadinessError} We do not assume anything is
-                    allowed.
+                    {/not found/i.test(classReadinessError)
+                      ? 'This agent belongs to an institution that your login is not linked to, so you cannot see or change the class.'
+                      : selected.agentClassId
+                        ? 'The class could not be loaded. Try again.'
+                        : 'This agent has no class yet. Choose one below.'}
                   </div>
                 ) : null}
                 <AgentClassAssignmentPanel
@@ -3682,7 +3681,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 {position ? (
                   <div style={card}>
                     <div>
-                      {position.walletExists === false ? 'This agent has no wallet yet. ' : ''}
+                      {position.walletExists === false
+                        ? 'This agent has no wallet yet. It opens the first time money goes in. '
+                        : ''}
                       Balance:{' '}
                       <strong>{formatMinor(position.balanceMinor, position.currency)}</strong>
                       {position.availableBalanceMinor !== undefined &&
@@ -5168,7 +5169,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             <thead>
                               <tr>
                                 <th scope="col">Service</th>
-                                <th scope="col">About services</th>
+                                <th scope="col">Allowed</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -5547,7 +5548,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               {walletTransfers.map((tx) => (
                                 <li key={tx.id} style={compactListItem}>
                                   <span>
-                                    <code>{tx.reference || tx.id.slice(0, 8)}</code> ·{' '}
+                                    <code>{shortReference(tx.reference || tx.id)}</code> ·{' '}
                                     {plainWords(tx.direction) || 'TRANSFER'} ·{' '}
                                     <strong>{formatMinor(tx.amountMinor, tx.currency)}</strong>
                                   </span>

@@ -313,9 +313,7 @@ const SystemHealthWorkspace: React.FC<{
             ) ||
             (value.samples !== undefined && !Array.isArray(value.samples))
           )
-            throw new Error(
-              'The operational metrics snapshot did not include its unavailable list.',
-            );
+            throw new Error('The figures could not be read.');
           if (operationalGeneration !== generations.current.operationalMetrics) return;
           setOperational({
             generatedAt: typeof value.generatedAt === 'string' ? value.generatedAt : '',
@@ -331,7 +329,7 @@ const SystemHealthWorkspace: React.FC<{
           setOperational(null);
           setLoadErrors((previous) => ({
             ...previous,
-            operationalMetrics: error?.message || 'Operational metrics snapshot unavailable',
+            operationalMetrics: error?.message || 'The figures could not be loaded',
           }));
         })
         .finally(() => {
@@ -546,7 +544,7 @@ const SystemHealthWorkspace: React.FC<{
             {canViewDiagnostics && <a href="#health-sources">Sources &amp; attention</a>}
             {canViewMetrics && <a href="#health-metrics">Metrics</a>}
             {canViewDiagnostics && <a href="#health-diagnostics">More details</a>}
-            {canViewOutbox && <a href="#health-outbox">Outbox events</a>}
+            {canViewOutbox && <a href="#health-outbox">Background events</a>}
             {canViewDeliveries && <a href="#health-deliveries">Deliveries &amp; waiting</a>}
           </nav>
           <Button onClick={refresh} disabled={loading}>
@@ -654,24 +652,24 @@ const SystemHealthWorkspace: React.FC<{
             id="health-outbox"
             tabIndex={-1}
             className="health-redesign__panel"
-            aria-label="Outbox recent events"
+            aria-label="Latest background events"
           >
             <h2>Latest background events</h2>
             <p className="health-redesign__sub">Work passed between parts of the system.</p>
             {panelLoading.outbox ? (
-              <LoadingState label="Loading outbox events…" rows={2} />
+              <LoadingState label="Loading…" rows={2} />
             ) : loadErrors.outbox ? (
               <ErrorState
-                title="Outbox events could not be loaded"
+                title="The background events could not be loaded"
                 description={loadErrors.outbox}
                 onRetry={refresh}
-                retryLabel="Reload outbox events"
+                retryLabel="Try again"
               />
             ) : (
               <StructuredRecordTable
                 rows={outboxRows}
                 columns={OUTBOX_COLUMNS}
-                emptyMessage="No outbox events were returned."
+                emptyMessage="Nothing yet."
               />
             )}
           </section>
@@ -828,7 +826,7 @@ const SystemHealthWorkspace: React.FC<{
                   <StructuredRecordTable
                     rows={extractRecords(outboxReceipts)}
                     columns={OUTBOX_RECEIPT_COLUMNS}
-                    emptyMessage="No notification outbox receipts returned."
+                    emptyMessage="Nothing yet."
                   />
                 </div>
               )}

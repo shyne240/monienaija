@@ -650,7 +650,9 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                 title={classes.length === 0 ? 'No classes yet' : 'No class matches'}
                 description="Clear the search to see every class."
                 appliedFilters={[
-                  ...(classStatusFilter !== 'ALL' ? [`Status: ${classStatusFilter}`] : []),
+                  ...(classStatusFilter !== 'ALL'
+                    ? [classStatusFilter === 'ACTIVE' ? 'Status: In use' : 'Status: Retired']
+                    : []),
                   ...(classSearch.trim() ? [`Search: ${classSearch.trim()}`] : []),
                 ]}
               />

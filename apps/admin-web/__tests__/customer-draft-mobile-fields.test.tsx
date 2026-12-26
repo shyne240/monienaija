@@ -58,9 +58,9 @@ test('C22 malformed saved-draft rows are unverified, never saved or empty', asyn
     throw new Error(`unexpected ${url}`);
   });
   render(<CustomerDraftOverviewCards {...draftProps} />);
-  expect(await screen.findByRole('button', { name: 'Reload saved draft' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: "Try again" })).toBeTruthy();
   expect(screen.queryByText('Saved as data only')).toBeNull();
-  expect(screen.getAllByText('Could not be verified').length).toBeGreaterThanOrEqual(2);
+  expect(screen.getAllByText('Could not be loaded').length).toBeGreaterThanOrEqual(2);
   // An email contact is not a phone contact, and a malformed wallet/eligibility read is
   // unavailable rather than a negative wallet count or a guessed decision.
   expect(screen.getByText('Not recorded')).toBeTruthy();

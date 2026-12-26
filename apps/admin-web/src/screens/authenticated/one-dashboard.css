@@ -524,3 +524,7 @@
     right: 0;
   }
 }
+/* Cards that sit outside the grid keep the same space between them. */
+.mn-dashboard .one-dashboard-widget:not(.one-dashboard-widgets > *) {
+  margin-top: 16px;
+}
