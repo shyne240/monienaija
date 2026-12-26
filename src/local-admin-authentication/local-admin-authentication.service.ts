@@ -1,6 +1,10 @@
 import { pbkdf2Sync, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 
 import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
   Inject,
   Injectable,
   NotFoundException,
@@ -24,6 +28,9 @@ import type {
 import { LocalAdminCredential } from './local-admin-credential.entity';
 
 const PBKDF2_ITERATIONS = 10_000;
+const MINIMUM_PASSWORD_LENGTH = 8;
+/** 428: the password was right, but it is a temporary one and has to be replaced first. */
+const PASSWORD_CHANGE_NEEDED = 428;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // V1-ADMIN-UAT-IDENTITY-01 — this service used to authenticate by calling
@@ -215,7 +222,98 @@ export class LocalAdminAuthenticationService {
     };
   }
 
-  async login(email: string, password: string): Promise<A2WorkforceSessionTokenV1> {
+  /**
+   * Adds a login for a member of staff on a test copy (same environment gate as everything here).
+   *
+   * The new login has NO role, so it can do nothing until someone gives it one through the usual
+   * role routes with their usual approvals. The caller sees the temporary password once; it is never
+   * stored or logged in the clear, and the person has to replace it before their first session.
+   * Until then, only whoever added the login can ask for another temporary password.
+   */
+  async addStaffLogin(
+    input: { email: string },
+    actor: string,
+  ): Promise<{ principalId: string; email: string; temporaryPassword: string }> {
+    if (!isLocalDevelopmentEnvironment()) throw new NotFoundException('Not found');
+    let email: string;
+    try {
+      email = this.normalizeEmail(input.email);
+    } catch {
+      throw new BadRequestException('Enter a full email address, like ada@monienaija.com');
+    }
+    const principalId = this.localAdminPrincipalId(email);
+    const temporaryPassword = randomBytes(9).toString('base64url');
+    const taken = () => new ConflictException('This email already has a login');
+    try {
+      await this.credentials.manager.transaction(async (manager) => {
+        const repository = manager.getRepository(LocalAdminCredential);
+        const existing = await repository.findOne({
+          where: { email },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (existing && !(existing.mustChangePassword && existing.createdBy === actor))
+          throw taken();
+        const saved = await repository.save(
+          repository.create({
+            ...(existing ?? { id: randomUUID(), email, principalId, createdBy: actor }),
+            passwordHash: this.hashPassword(temporaryPassword),
+            hashAlgorithm: 'PBKDF2',
+            mustChangePassword: true,
+          }),
+        );
+        await this.auditService.record(manager, {
+          entityType: 'LOCAL_ADMIN_CREDENTIAL',
+          entityId: saved.id,
+          action: existing ? 'STAFF_TEMPORARY_PASSWORD_REPLACED' : 'STAFF_LOGIN_ADDED',
+          actor,
+          newValues: { email, principalId },
+        });
+      });
+    } catch (error) {
+      if (this.isUniqueViolation(error)) throw taken();
+      throw error;
+    }
+    return { principalId, email, temporaryPassword };
+  }
+
+  /** Replaces a temporary password with the person's own, once. */
+  private async chooseOwnPassword(
+    row: LocalAdminCredential,
+    temporary: string,
+    chosen: string,
+  ): Promise<void> {
+    if (typeof chosen !== 'string' || chosen.length < MINIMUM_PASSWORD_LENGTH)
+      throw new BadRequestException(
+        `Your new password needs at least ${MINIMUM_PASSWORD_LENGTH} characters`,
+      );
+    if (chosen.length > 200) throw new BadRequestException('Your new password is too long');
+    if (chosen === temporary)
+      throw new BadRequestException('Choose a password different from the temporary one');
+    await this.credentials.manager.transaction(async (manager) => {
+      // Tied to the hash that was checked, so a temporary password works for one change only.
+      const changed = await manager
+        .getRepository(LocalAdminCredential)
+        .update(
+          { id: row.id, passwordHash: row.passwordHash, mustChangePassword: true },
+          { passwordHash: this.hashPassword(chosen), mustChangePassword: false },
+        );
+      if (changed.affected !== 1)
+        throw new UnauthorizedException('Invalid local administrator credentials');
+      await this.auditService.record(manager, {
+        entityType: 'LOCAL_ADMIN_CREDENTIAL',
+        entityId: row.id,
+        action: 'STAFF_PASSWORD_CHOSEN',
+        actor: row.principalId ?? row.email,
+        newValues: { email: row.email },
+      });
+    });
+  }
+
+  async login(
+    email: string,
+    password: string,
+    newPassword?: string,
+  ): Promise<A2WorkforceSessionTokenV1> {
     if (!isLocalDevelopmentEnvironment()) {
       // Hide this endpoint's existence entirely outside development/test — a production or
       // staging deployment returns the same 404 it would for any undefined route.
@@ -268,6 +366,11 @@ export class LocalAdminAuthenticationService {
     if (!this.workforceConfig.enabled) {
       throw new UnauthorizedException('Workforce authentication disabled');
     }
+    if (row.mustChangePassword) {
+      if (newPassword === undefined)
+        throw new HttpException('Choose your own password to continue', PASSWORD_CHANGE_NEEDED);
+      await this.chooseOwnPassword(row, password, newPassword);
+    }
     const now = new Date();
     const evidence: A2WorkforceAssertionEvidenceV1 = {
       issuer: this.workforceConfig.oidcIssuer || 'https://identity.issuer.invalid',
@@ -282,14 +385,26 @@ export class LocalAdminAuthenticationService {
       acr: 'password',
       signingKeyId: 'local-admin-credential',
     };
-    return this.sessions.establish(evidence);
+    try {
+      return await this.sessions.establish(evidence);
+    } catch (error) {
+      // The password was right. A login added in Admin Web that has no role now is told so, since
+      // "wrong password" would send them round in circles.
+      if (row.principalId && error instanceof UnauthorizedException)
+        throw new ForbiddenException(
+          'Your password is right, but you have no role now. Ask whoever added you to give you one',
+        );
+      throw error;
+    }
   }
 
-  rateLimitRule() {
-    const rule = this.workforceConfig.rateLimits.find(
-      (item) => item.category === 'workforce-authentication',
-    );
-    if (!rule) throw new Error('Rate-limit policy missing: workforce-authentication');
+  rateLimitRule(
+    category:
+      | 'workforce-authentication'
+      | 'finance-role-administration' = 'workforce-authentication',
+  ) {
+    const rule = this.workforceConfig.rateLimits.find((item) => item.category === category);
+    if (!rule) throw new Error(`Rate-limit policy missing: ${category}`);
     return rule;
   }
 

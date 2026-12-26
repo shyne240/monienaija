@@ -23,8 +23,8 @@ import {
  * `LocalAdminAuthenticationService` for the full chain of guards.
  *
  * Rows in this table are schema-only outside local development: nothing in this
- * codebase ever creates a row here except `LocalAdminAuthenticationService
- * .seedDefaultAdmin`, which itself refuses to run outside
+ * codebase ever creates a row here except `LocalAdminAuthenticationService`
+ * (`seedDefaultAdmin` and `addStaffLogin`), which itself refuses to run outside
  * `NODE_ENV=development`/`NODE_ENV=test`. A production database migrated with
  * this table applied will simply have it permanently empty.
  */
@@ -42,6 +42,18 @@ export class LocalAdminCredential {
 
   @Column({ name: 'hash_algorithm', type: 'varchar', length: 20 })
   hashAlgorithm!: string;
+
+  /** The identity roles are given to. Only on logins added in Admin Web. */
+  @Column({ name: 'principal_id', type: 'varchar', length: 160, nullable: true })
+  principalId!: string | null;
+
+  /** Who added the login in Admin Web. */
+  @Column({ name: 'created_by', type: 'varchar', length: 160, nullable: true })
+  createdBy!: string | null;
+
+  /** True until the person replaces the temporary password they were given. */
+  @Column({ name: 'must_change_password', type: 'boolean', default: false })
+  mustChangePassword!: boolean;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

@@ -204,6 +204,20 @@ export class WorkforceDirectoryService {
     return rows.map((row) => row.institution_id);
   }
 
+  /**
+   * Logins the caller added in Admin Web. Whoever adds someone has to be able to find them again to
+   * give them a role, even before that person belongs to any institution.
+   */
+  private async loginsAddedBy(caller?: Pick<AuthorizationPrincipal, 'principalId'>) {
+    if (!caller) return [];
+    const rows = await this.dataSource.query<Array<{ principal_id: string }>>(
+      `SELECT principal_id FROM local_admin_credentials
+        WHERE created_by = $1 AND principal_id IS NOT NULL`,
+      [caller.principalId],
+    );
+    return rows.map((row) => row.principal_id);
+  }
+
   async list(
     query: WorkforceDirectoryQuery,
     caller?: Pick<AuthorizationPrincipal, 'principalId' | 'scopes'>,
@@ -225,6 +239,7 @@ export class WorkforceDirectoryService {
     const page = Math.max(Math.trunc(query.page) || 1, 1);
 
     const allowedInstitutionIds = await this.resolveCallerInstitutionScope(caller);
+    const ownLogins = allowedInstitutionIds === null ? [] : await this.loginsAddedBy(caller);
     if (allowedInstitutionIds !== null) {
       if (
         query.institutionId &&
@@ -234,7 +249,7 @@ export class WorkforceDirectoryService {
       ) {
         throw new NotFoundException('Institution not found');
       }
-      if (allowedInstitutionIds.length === 0) {
+      if (allowedInstitutionIds.length === 0 && ownLogins.length === 0) {
         return {
           data: [],
           total: 0,
@@ -255,13 +270,13 @@ export class WorkforceDirectoryService {
     const conditions: string[] = [];
     const params: unknown[] = [sessionPrincipalIds];
     if (allowedInstitutionIds !== null) {
-      params.push(allowedInstitutionIds);
-      conditions.push(`EXISTS (
+      params.push(allowedInstitutionIds, ownLogins);
+      conditions.push(`(p.principal_id = ANY($${params.length}::text[]) OR EXISTS (
         SELECT 1 FROM workforce_institution_assignments scope_w
          WHERE scope_w.principal_id = p.principal_id
            AND scope_w.status = 'ACTIVE'
-           AND scope_w.institution_id = ANY($${params.length}::uuid[])
-      )`);
+           AND scope_w.institution_id = ANY($${params.length - 1}::uuid[])
+      ))`);
     }
     const search = query.search?.trim();
     if (search) {
@@ -321,6 +336,8 @@ export class WorkforceDirectoryService {
          SELECT principal_id FROM workforce_institution_assignments
          UNION
          SELECT id::text AS principal_id FROM support_workforce_users WHERE deleted_at IS NULL
+         UNION
+         SELECT principal_id FROM local_admin_credentials WHERE principal_id IS NOT NULL
        ) p
        ${where}
        ORDER BY p.principal_id
@@ -359,7 +376,10 @@ export class WorkforceDirectoryService {
       throw new BadRequestException('principalId is invalid');
     }
     const allowedInstitutionIds = await this.resolveCallerInstitutionScope(caller);
-    if (allowedInstitutionIds !== null) {
+    if (
+      allowedInstitutionIds !== null &&
+      !(await this.loginsAddedBy(caller)).includes(principalId)
+    ) {
       if (allowedInstitutionIds.length === 0) {
         throw new NotFoundException('Workforce principal not found');
       }
@@ -541,8 +561,10 @@ export class WorkforceDirectoryService {
       id.includes(':local-admin-credential:'),
     );
     const localAdminRows = hasLocalAdminCandidates
-      ? await this.dataSource.query<Array<{ email: string; subject_key: string }>>(
-          `SELECT email,
+      ? await this.dataSource.query<
+          Array<{ email: string; subject_key: string; principal_id: string | null }>
+        >(
+          `SELECT email, principal_id,
                   'local-admin-credential:' || substr(encode(sha256(convert_to(email, 'UTF8')), 'hex'), 1, 32) AS subject_key
              FROM local_admin_credentials`,
         )
@@ -668,7 +690,9 @@ export class WorkforceDirectoryService {
         entry.roles.length > 0 ||
         entry.activeSessionCount > 0 ||
         entry.institutionScope.active.length > 0 ||
-        entry.principalType === 'SUPPORT',
+        entry.principalType === 'SUPPORT' ||
+        // A login added in Admin Web is listed from the start, so it can be given a role.
+        localAdminRows.some((row) => row.principal_id === entry.principalId),
     );
   }
 }

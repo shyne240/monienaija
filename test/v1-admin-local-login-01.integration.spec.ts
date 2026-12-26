@@ -337,4 +337,121 @@ describe('V1-ADMIN-LOCAL-LOGIN-01 (real PostgreSQL + real HTTP)', () => {
       expect(reAuthorized.status).toBe(200);
     });
   });
+
+  describe('staff logins added in Admin Web', () => {
+    const ADD = '/api/v1/internal/a2/workforce/staff-logins';
+    const signIn = (email: string, password: string, newPassword?: string) =>
+      request(app.getHttpServer())
+        .post(LOGIN_PATH)
+        .send({ email, password, ...(newPassword ? { newPassword } : {}) });
+    const owner = async (email = 'admin@monienaija.local') => {
+      await seed(email);
+      return (await signIn(email, 'MonieNaijaAdmin123!')).body.accessToken as string;
+    };
+    const add = (token: string, email: string) =>
+      request(app.getHttpServer())
+        .post(ADD)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ email });
+
+    it('starts with no role, needs its own password, and the temporary one works once', async () => {
+      const token = await owner();
+      const made = await add(token, 'Ada@MonieNaija.com');
+      expect(made.status).toBe(201);
+      expect(made.body.email).toBe('ada@monienaija.com');
+      expect(made.headers['cache-control']).toBe('no-store');
+      const temporary = made.body.temporaryPassword as string;
+
+      expect((await signIn('ada@monienaija.com', 'wrong-password')).status).toBe(401);
+      expect((await signIn('ada@monienaija.com', temporary)).status).toBe(428);
+      expect((await signIn('ada@monienaija.com', temporary, 'short')).status).toBe(400);
+      expect((await signIn('ada@monienaija.com', temporary, temporary)).status).toBe(400);
+      expect((await signIn('ada@monienaija.com', 'wrong', 'Own-password-1')).status).toBe(401);
+      expect(
+        await dataSource.query(`SELECT 1 FROM a2_workforce_sessions WHERE principal_id=$1`, [
+          made.body.principalId,
+        ]),
+      ).toHaveLength(0);
+
+      // The password is saved, but a login with no role gets no session at all.
+      expect((await signIn('ada@monienaija.com', temporary, 'Own-password-1')).status).toBe(403);
+      expect((await signIn('ada@monienaija.com', temporary)).status).toBe(401);
+      expect((await signIn('ada@monienaija.com', 'Own-password-1')).status).toBe(403);
+
+      const role = await request(app.getHttpServer())
+        .post('/api/v1/internal/a2/workforce/roles')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          targetPrincipalId: made.body.principalId,
+          roleKey: 'CUSTOMER_SERVICE',
+          effectiveFrom: new Date(Date.now() - 60_000).toISOString(),
+          effectiveTo: new Date(Date.now() + 86_400_000).toISOString(),
+        });
+      expect(role.status).toBe(201);
+      const first = await signIn('ada@monienaija.com', 'Own-password-1');
+      expect(first.status).toBe(201);
+      expect(first.body.principal).toMatchObject({
+        principalId: made.body.principalId,
+        roles: ['CUSTOMER_SERVICE'],
+      });
+      // This role may not give roles, so it cannot add anyone either.
+      expect((await add(first.body.accessToken, 'x@monienaija.com')).status).toBe(403);
+
+      const events = await dataSource.query(
+        `SELECT action, new_values::text AS v FROM audit_events WHERE entity_type='LOCAL_ADMIN_CREDENTIAL'`,
+      );
+      expect(events.map((event: { action: string }) => event.action)).toEqual(
+        expect.arrayContaining(['STAFF_LOGIN_ADDED', 'STAFF_PASSWORD_CHOSEN']),
+      );
+      expect(JSON.stringify(events)).not.toContain(temporary);
+      expect(JSON.stringify(events)).not.toContain('Own-password-1');
+    });
+
+    it('is listed straight away so a role can be given', async () => {
+      const token = await owner();
+      const made = await add(token, 'tunde@monienaija.com');
+      const list = await request(app.getHttpServer())
+        .get('/api/v1/internal/workforce/directory?search=tunde')
+        .set('Authorization', `Bearer ${token}`);
+      expect(list.body.data).toEqual([
+        expect.objectContaining({
+          principalId: made.body.principalId,
+          displayName: 'tunde@monienaija.com',
+          accountStatus: 'NO_CATALOGUE_GRANT',
+          roles: [],
+        }),
+      ]);
+    });
+
+    it('never touches an existing login, and only its maker can renew an unused one', async () => {
+      const token = await owner();
+      const other = await owner('second@monienaija.local');
+      expect((await add(token, 'second@monienaija.local')).status).toBe(409);
+      const made = await add(token, 'bola@monienaija.com');
+      expect((await add(other, 'bola@monienaija.com')).status).toBe(409);
+      const again = await add(token, 'bola@monienaija.com');
+      expect(again.status).toBe(201);
+      expect(again.body.principalId).toBe(made.body.principalId);
+      expect((await signIn('bola@monienaija.com', made.body.temporaryPassword)).status).toBe(401);
+      await signIn('bola@monienaija.com', again.body.temporaryPassword, 'Own-password-1');
+      expect((await add(token, 'bola@monienaija.com')).status).toBe(409);
+      expect((await signIn('second@monienaija.local', 'MonieNaijaAdmin123!')).status).toBe(201);
+    });
+
+    it('needs a signed-in person and a real email, and does not exist in production', async () => {
+      const token = await owner();
+      expect((await request(app.getHttpServer()).post(ADD).send({ email: 'a@b.co' })).status).toBe(
+        401,
+      );
+      expect((await add(token, 'not an email')).status).toBe(400);
+      process.env.NODE_ENV = 'production';
+      try {
+        await expect(
+          localAdminService.addStaffLogin({ email: 'a@b.co' }, 'someone'),
+        ).rejects.toThrow('Not found');
+      } finally {
+        process.env.NODE_ENV = 'test';
+      }
+    });
+  });
 });
