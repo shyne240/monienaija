@@ -1,0 +1,185 @@
+.customer-messages__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+.customer-messages__tabs button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--mn-border-subtle, #dde7e2);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--mn-text-primary, #132b25);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.customer-messages__tabs button[aria-selected='true'] {
+  background: var(--mn-action-primary, #0b624a);
+  border-color: var(--mn-action-primary, #0b624a);
+  color: #fff;
+}
+.customer-messages__write {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  align-items: start;
+}
+.customer-messages__card {
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid var(--mn-border-subtle, #dde7e2);
+  border-radius: 14px;
+  background: #fff;
+}
+.customer-messages__card h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.customer-messages__card input,
+.customer-messages__card select,
+.customer-messages__card textarea,
+.customer-messages__why input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--mn-border-subtle, #c8d5cf);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+}
+.customer-messages__card textarea {
+  resize: vertical;
+}
+.customer-messages__card dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+.customer-messages__card dt {
+  color: var(--mn-text-secondary, #52655f);
+  font-size: 13px;
+}
+.customer-messages__card dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+.customer-messages__card p {
+  margin: 0;
+}
+.customer-messages__times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 18px;
+}
+.customer-messages__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.customer-messages__actions + .customer-messages__list,
+.customer-messages__actions + .customer-messages__none,
+.customer-messages__list + .customer-messages__actions {
+  margin-top: 16px;
+}
+.customer-messages__phone {
+  padding: 18px 16px 28px;
+  border-radius: 26px;
+  background: #12322a;
+}
+.customer-messages__phone > p {
+  margin: 0 0 14px;
+  color: #cfe3da;
+  font-size: 13px;
+  text-align: center;
+}
+.customer-messages__phone > div {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fff;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.customer-messages__phone small,
+.customer-messages__list small,
+.customer-messages__intro {
+  color: var(--mn-text-secondary, #52655f);
+  font-size: 13px;
+}
+.customer-messages__intro {
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+.customer-messages__list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.customer-messages__list > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px;
+  border: 1px solid var(--mn-border-subtle, #dde7e2);
+  border-radius: 14px;
+  background: #fff;
+}
+.customer-messages__list > li > div:first-child {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 320px;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+.customer-messages__list h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.customer-messages__list p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.customer-messages__why {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+.customer-messages__none,
+.customer-messages__done,
+.customer-messages__problem {
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  border-radius: 12px;
+}
+.customer-messages__none {
+  border: 1px solid var(--mn-border-subtle, #dde7e2);
+  background: #fff;
+  color: var(--mn-text-secondary, #52655f);
+}
+.customer-messages__done {
+  background: #e4f4ec;
+  color: #146348;
+  font-weight: 600;
+}
+.customer-messages__problem {
+  background: #fdebe9;
+  color: #b3261e;
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  .customer-messages__write {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

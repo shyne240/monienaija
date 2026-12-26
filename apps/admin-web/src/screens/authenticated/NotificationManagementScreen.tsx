@@ -1564,7 +1564,7 @@ const NotificationManagementWorkspace: React.FC<{
             <span className="mn-cfg__crumb-sep" aria-hidden="true">
               /
             </span>
-            <span>Messages</span>
+            <span>SMS and email</span>
             {activeTab !== 'overview' && (
               <>
                 <span className="mn-cfg__crumb-sep" aria-hidden="true">
@@ -1579,12 +1579,13 @@ const NotificationManagementWorkspace: React.FC<{
           </nav>
           <h1 className="mn-cfg__title" data-testid="notif-page-title">
             {activeTab === 'overview'
-              ? 'Messages'
+              ? 'SMS and email'
               : (TABS.find((tab) => tab.key === activeTab)?.label.replace(/^\d+\.\s*/, '') ??
-                'Messages')}
+                'SMS and email')}
           </h1>
           <p className="mn-cfg__lede">
-            The SMS, email and app messages customers get, and what they say.
+            The SMS and email the system sends by itself, and what they say. To write your own
+            message, open Message customers.
           </p>
         </div>
         <Button
@@ -5195,8 +5196,7 @@ const NotificationManagementWorkspace: React.FC<{
                     role="status"
                     data-testid="test-send-scope-restricted-banner"
                   >
-                    <strong>Your role needs:</strong> Sending a test needs{' '}
-                    <code>Send a test message</code> is needed for this. Your role does not have it.
+                    Your role cannot send a test message.
                   </div>
                 )}
 
@@ -5207,10 +5207,9 @@ const NotificationManagementWorkspace: React.FC<{
                 >
                   <h3 style={styles.cardTitle}>Send a test message</h3>
                   <p style={styles.cardDesc} data-testid="test-send-contract-notice">
-                    Sends a fixed test text. You choose{' '}
-                    <code>POST /internal/notifications/test-send</code> only{' '}
-                    <code>{'SMS or email, and who gets it.'}</code> To see how a message reads, use
-                    the sample under SMS or Email. Tests go only to staff phones or emails.
+                    Sends a fixed test text. You choose SMS or email, and who gets it. To see how a
+                    message reads, use the sample under SMS or Email. Tests go only to staff phones
+                    or emails.
                   </p>
 
                   <div className="notification-redesign__probe-guide" aria-label="Before you send">

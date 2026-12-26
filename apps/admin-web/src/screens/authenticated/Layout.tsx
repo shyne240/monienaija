@@ -29,6 +29,7 @@ import { KycTierPolicyManagementScreen } from './KycTierPolicyManagementScreen';
 import { RiskFraudScreen } from './RiskFraudScreen';
 import { WorkforceAdminScreen } from './WorkforceAdminScreen';
 import { SystemHealthScreen } from './SystemHealthScreen';
+import { CustomerMessagesScreen } from './CustomerMessagesScreen';
 import { NotificationManagementScreen } from './NotificationManagementScreen';
 import { CommercialRulesScreen } from './CommercialRulesScreen';
 import { SuperAdminRecoveryScreen } from './SuperAdminRecoveryScreen';
@@ -584,8 +585,13 @@ export const Layout: React.FC = () => {
           visible: isVisible('bankingCredentials'),
         },
         {
+          key: 'customerMessages' as View,
+          label: 'Message customers',
+          visible: isVisible('customerMessages'),
+        },
+        {
           key: 'notifications' as View,
-          label: 'Messages',
+          label: 'SMS and email',
           visible: isVisible('notifications'),
         },
         { key: 'systemHealth' as View, label: 'System health', visible: isVisible('systemHealth') },
@@ -1146,6 +1152,8 @@ export const Layout: React.FC = () => {
         );
       case 'superAdminRecovery':
         return <SuperAdminRecoveryScreen onRecoveryGuardChange={reportRecoveryGuard} />;
+      case 'customerMessages':
+        return <CustomerMessagesScreen />;
       case 'notifications':
         return <NotificationManagementScreen onNotificationGuardChange={reportNotificationGuard} />;
       case 'systemHealth':
@@ -1483,37 +1491,7 @@ export const Layout: React.FC = () => {
             aria-modal="true"
             aria-labelledby="mn-customer-leave-title"
           >
-            <h2 id="mn-customer-leave-title">
-              {canonicalAdminView(currentView) === 'agents'
-                ? 'Leave Agent review?'
-                : canonicalAdminView(currentView) === 'approvalsInbox'
-                  ? 'Leave approval review?'
-                  : canonicalAdminView(currentView) === 'limitAssignments'
-                    ? 'Leave limit assignment review?'
-                    : canonicalAdminView(currentView) === 'agentClasses'
-                      ? 'Leave Agent class review?'
-                      : canonicalAdminView(currentView) === 'dashboardSettings'
-                        ? 'Leave dashboard settings?'
-                        : canonicalAdminView(currentView) === 'support'
-                          ? 'Leave support ticket review?'
-                          : canonicalAdminView(currentView) === 'roleGovernance'
-                            ? 'Leave role change review?'
-                            : canonicalAdminView(currentView) === 'workforceAccess'
-                              ? 'Leave this page?'
-                              : canonicalAdminView(currentView) === 'kycQueue'
-                                ? 'Leave KYC decision review?'
-                                : canonicalAdminView(currentView) === 'kycProviders'
-                                  ? 'Leave KYC provider governance?'
-                                  : canonicalAdminView(currentView) === 'kycTierPolicies'
-                                    ? 'Leave KYC tier-policy governance?'
-                                    : canonicalAdminView(currentView) === 'superAdminRecovery'
-                                      ? 'Leave recovery review?'
-                                      : canonicalAdminView(currentView) === 'ledgerExplorer'
-                                        ? 'Leave this page?'
-                                        : canonicalAdminView(currentView) === 'notifications'
-                                          ? 'Leave notification review?'
-                                          : 'Leave customer information?'}
-            </h2>
+            <h2 id="mn-customer-leave-title">Leave this page?</h2>
             <p>
               {canonicalAdminView(currentView) === 'agents'
                 ? 'What you typed will be cleared, and a password shown once cannot be shown again. A request may already have gone through, so check first.'

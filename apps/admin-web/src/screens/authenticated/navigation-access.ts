@@ -34,6 +34,7 @@ export type AdminView =
   | 'approvalsInbox'
   | 'superAdminRecovery'
   | 'notifications'
+  | 'customerMessages'
   | 'systemHealth'
   | 'auditEvents'
   // ARENA 4 — administrative governance and operations (read-only).
@@ -224,6 +225,8 @@ export function canAccessAdminView(
       return roles.includes('FINANCE_CONTROLLER') && has('privileged:approve');
     case 'superAdminRecovery':
       return has('workforce.super_admin.recover');
+    case 'customerMessages':
+      return hasAny('notification.message_customers', 'notification.approve_messages');
     case 'notifications':
       // INTEGRATION (Phase 5): server read contract (Arena 1 registry requireRead) accepts
       // notification.view_deliveries OR a FINANCE_CONTROLLER checker (MFA verified per
