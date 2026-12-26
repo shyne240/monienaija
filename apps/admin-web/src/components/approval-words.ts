@@ -79,9 +79,13 @@ export function approvalWords(
   now = Date.now(),
 ): ApprovalWords {
   const details = (item.policy?.requestDetails ?? {}) as Details;
-  const service = words(details.productCode ?? details.product);
+  /** The rule as it is now. A change request holds only the new values. */
+  const current = (item.changing ?? {}) as Details;
+  const service = words(
+    details.productCode ?? details.product ?? current.productCode ?? current.product,
+  );
   const forService = service ? ` for ${serviceName(service)}` : '';
-  const customerClass = words(details.customerClassCode);
+  const customerClass = words(details.customerClassCode ?? current.customerClassCode);
   const status: Array<[string, string]> =
     details.isActive === false ? [['Effect', 'Switches it off']] : [];
 
@@ -93,26 +97,31 @@ export function approvalWords(
     return {
       title: `${create ? 'New' : 'Change'} ${part.toLowerCase()}${forService}`,
       facts: [
-        ...(amount ? [[part, amount] as [string, string]] : []),
+        ...(amount ? [[create ? part : 'New amount', amount] as [string, string]] : []),
+        ...(!create && amounts(current, part)
+          ? [['Now', amounts(current, part)] as [string, string]]
+          : []),
         ...(has(details.vatBps)
           ? [['VAT', `${Number(details.vatBps) / 100}% on the fee`] as [string, string]]
           : []),
         ...(details.recipientType
           ? [['Earned by', plainWords(words(details.recipientType))] as [string, string]]
           : []),
-        ...(create
+        ...(create || item.changing
           ? ([
               [
                 'Applies to',
                 customerClass
                   ? `${plainWords(customerClass)} customers`
-                  : has(details.agentClassId)
-                    ? 'One agent class'
+                  : has(details.agentClassId ?? current.agentClassId)
+                    ? words(current.agentClassName)
+                      ? `Agents: ${words(current.agentClassName)}`
+                      : 'One agent class'
                     : part === 'Commission'
                       ? 'Every agent'
                       : 'Every customer',
               ],
-              ['Starts', starts(details, now)],
+              ...(create ? [['Starts', starts(details, now)]] : []),
             ] as Array<[string, string]>)
           : []),
         ...status,
@@ -120,17 +129,23 @@ export function approvalWords(
     };
   }
   if (/^LIMIT_RULE_(CREATE|UPDATE)$/.test(item.actionType)) {
-    const name = LIMIT_WORDS[words(details.dimension)] ?? 'Limit';
+    const name = LIMIT_WORDS[words(details.dimension ?? current.dimension)] ?? 'Limit';
     const value = has(details.limitValueMinor)
       ? money(details.limitValueMinor)
       : has(details.limitValueCount)
         ? String(details.limitValueCount as number)
         : '';
-    const profile = words(details.limitProfileCode);
+    const profile = words(details.limitProfileCode ?? current.limitProfileCode);
+    const before = has(current.limitValueMinor)
+      ? money(current.limitValueMinor)
+      : has(current.limitValueCount)
+        ? String(current.limitValueCount as number)
+        : '';
     return {
       title: `${item.actionType.endsWith('CREATE') ? 'New' : 'Change'} limit${forService}`,
       facts: [
         ...(value ? [[name, value] as [string, string]] : []),
+        ...(before && before !== value ? [['Now', before] as [string, string]] : []),
         ...(profile
           ? [
               [

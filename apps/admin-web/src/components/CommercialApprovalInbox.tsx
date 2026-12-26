@@ -40,6 +40,8 @@ export interface PrivilegedApprovalItem {
     requestDetails?: Record<string, unknown>;
     [key: string]: unknown;
   };
+  /** For a change: the rule as it is now, so the approver sees what is being changed. */
+  changing?: Record<string, unknown> | null;
   status: string;
   requestedAt: string;
   expiresAt: string;
