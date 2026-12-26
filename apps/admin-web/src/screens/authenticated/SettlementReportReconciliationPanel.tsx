@@ -89,6 +89,13 @@ function fmtMoney(minor: string | null | undefined, currency = 'NGN'): string {
   return neg ? `-${formatted}` : formatted;
 }
 
+/** Lines pasted from a spreadsheet are not JSON, whatever the name in the box ends with. */
+function nameForPaste(name: string, content: string): string {
+  return /\.json$/i.test(name) && !/^\s*[[{]/.test(content)
+    ? name.replace(/\.json$/i, '.csv')
+    : name;
+}
+
 function fmtUtc(iso: string | null | undefined): string {
   if (!iso) return '—';
   return lagosDateTime(iso);
@@ -293,7 +300,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
     institutionId: institutionId || undefined,
     providerKey,
     reportType,
-    fileName: fileName.trim() || 'report.json',
+    fileName: nameForPaste(fileName.trim() || 'report.json', reportContent),
     content: reportContent,
     periodStart: periodStart ? new Date(periodStart).toISOString() : undefined,
     periodEnd: periodEnd ? new Date(periodEnd).toISOString() : undefined,
@@ -1081,7 +1088,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
           </div>
 
           <div className="mn-sr__card">
-            <h3>Imported Batches ({importsList.length})</h3>
+            <h3>Reports added ({importsList.length})</h3>
             {importsList.length === 0 ? (
               <p style={{ fontSize: 13, color: '#64748b' }}>No reports have been added yet.</p>
             ) : (
