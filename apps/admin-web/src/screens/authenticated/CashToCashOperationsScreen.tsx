@@ -62,6 +62,17 @@ interface Filters {
 }
 
 const PAGE_SIZE = 20;
+const filterWords = (key: string, value: string): string =>
+  key === 'status'
+    ? value === 'UNCLAIMED'
+      ? 'Waiting'
+      : value === 'CLAIMED'
+        ? 'Collected'
+        : plainWords(value)
+    : key === 'agentId'
+      ? 'One agent only'
+      : `Reference ${value}`;
+
 const EMPTY_FILTERS: Filters = { status: '', agentId: '', transferId: '', reference: '' };
 
 function formatMinor(value: string, currency: string): string {
@@ -587,7 +598,7 @@ const CashToCashWorkspace: React.FC = () => {
           Showing:{' '}
           {Object.entries(appliedFilters)
             .filter(([, value]) => value.trim())
-            .map(([key, value]) => `${key}: ${value.trim()}`)
+            .map(([key, value]) => filterWords(key, value.trim()))
             .join(' · ') || 'All transfers'}
         </p>
         {error && (
@@ -663,7 +674,7 @@ const CashToCashWorkspace: React.FC = () => {
               description="No transfers match what you chose."
               appliedFilters={Object.entries(appliedFilters)
                 .filter(([, value]) => value.trim())
-                .map(([key, value]) => `${key}: ${value.trim()}`)}
+                .map(([key, value]) => filterWords(key, value.trim()))}
             />
           )}
 

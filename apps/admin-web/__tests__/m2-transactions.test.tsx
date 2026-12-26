@@ -98,7 +98,7 @@ test('late trace is ignored when the principal changes', async () => {
     });
     await pending;
   });
-  expect(screen.queryByText('TRANSFER Detail View')).toBeNull();
+  expect(screen.queryByText('Transfer details')).toBeNull();
 });
 
 test('a mathematically inconsistent but self-adding fee response cannot confirm the scenario', async () => {
@@ -152,7 +152,7 @@ test('switching sessions with the same principal invalidates an in-flight trace'
     });
     await pending;
   });
-  expect(screen.queryByText('TRANSFER Detail View')).toBeNull();
+  expect(screen.queryByText('Transfer details')).toBeNull();
   expect(
     (screen.getByLabelText("The long system number") as HTMLInputElement).value,
   ).toBe('');
@@ -210,12 +210,12 @@ test('category controls route trace to the selected existing endpoint', async ()
     createdAt: '2026-01-01',
   });
   render(<TransactionObservabilityScreen />);
-  fireEvent.change(screen.getByLabelText("From"), { target: { value: 'WITHDRAWAL' } });
+  fireEvent.change(screen.getByLabelText('Transaction type'), { target: { value: 'WITHDRAWAL' } });
   fireEvent.change(screen.getByLabelText("The long system number"), {
     target: { value: 'requested' },
   });
   fireEvent.click(screen.getByRole('button', { name: "Open a transaction by its number" }));
-  expect(await screen.findByText('WITHDRAWAL Detail View')).toBeTruthy();
+  expect(await screen.findByText('Cash out details')).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith('/withdrawals/requested');
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -283,7 +283,7 @@ test('F03/F04 deposit and withdrawal traces lead with recorded status and never 
       onOpenSupport={onOpenSupport}
     />,
   );
-  expect(await screen.findByText('Deposit trace · DEP-REF-1')).toBeTruthy();
+  expect(await screen.findByText('Deposit · DEP-REF-1')).toBeTruthy();
   expect(screen.getByText('Not yet confirmed')).toBeTruthy();
   expect(screen.getByText('Do not mark success from elapsed time')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Support case' }));

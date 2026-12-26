@@ -72,7 +72,7 @@ beforeEach(() => {
 it.each([
   ['FEE_RULE_CREATE', /Approved, but not in use yet\. Press Put into use/i],
   ['COMMISSION_RULE_CREATE', /Approved, but not in use yet\. Press Put into use/i],
-  ['REWARD_RULE_CREATE', /Approved, not in use yet\. Choose Execute approved change/i],
+  ['REWARD_RULE_CREATE', /Approved, but not in use yet\. Press Put into use/i],
 ])(
   'a confirmed approval of %s tells the evaluation inbox to re-read',
   async (actionType, notice) => {

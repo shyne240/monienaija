@@ -661,7 +661,7 @@ describe('CustomerPersonalInformationPanel', () => {
     const contactCard = view.getByRole('heading', { name: 'Phones and email' }).closest('article')!;
     fireEvent.click(within(contactCard).getByRole('button', { name: 'Edit' }));
     fireEvent.click(view.getByLabelText(/Main one/));
-    fireEvent.click(view.getByRole('button', { name: "Add contact" }));
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
     expect(
       await view.findByText(/We could not confirm it\. Refresh and check before you try again\./i),
     ).toBeTruthy();

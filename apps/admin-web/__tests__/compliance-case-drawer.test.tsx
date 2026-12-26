@@ -45,11 +45,11 @@ test('K05 a failed comments read is not an empty comment history and retry recov
   });
   render(<ComplianceCaseDrawer record={record} onClose={jest.fn()} />);
   expect(await screen.findByText(/The notes could not be loaded/i)).toBeTruthy();
-  expect(screen.queryByText(/No documents yet/i)).toBeNull();
+  expect(screen.queryByText(/No notes yet/i)).toBeNull();
   // The other sections still show their own truthful empty states.
-  expect(await screen.findByText('No documents yet.')).toBeTruthy();
+  expect(await screen.findByText('No documents yet')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText(/No documents yet/i)).toBeTruthy();
+  expect(await screen.findByText(/No notes yet/i)).toBeTruthy();
 });
 
 test('K05 subresource rows for another case are unverified, never shown', async () => {

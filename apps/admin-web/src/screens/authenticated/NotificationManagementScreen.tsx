@@ -4198,7 +4198,7 @@ const NotificationManagementWorkspace: React.FC<{
                     <div style={styles.kvList} data-testid="worker-runtime-status-details">
                       <div>
                         <strong>Shown:</strong>{' '}
-                        <code>{plainWords(providerStatus?.projectionScope) ?? 'UNLOADED'}</code>
+                        <code>{plainWords(providerStatus?.projectionScope) ?? 'Not loaded'}</code>
                       </div>
                       <div>
                         <strong>Running as:</strong>{' '}
@@ -4234,7 +4234,7 @@ const NotificationManagementWorkspace: React.FC<{
                             'Off'
                           )
                         ) : (
-                          'Unloaded'
+                          'Not loaded'
                         )}
                       </div>
                       <div>

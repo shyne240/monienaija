@@ -141,8 +141,8 @@ describe('Arena 16 — agent-funding journal handoff', () => {
 
     expect(view.queryByTestId('open-funding-journal')).toBeNull();
     const receipt = view.getByTestId('funding-journal-receipt');
-    expect(receipt.textContent).toContain('needs the ledger.view function');
-    expect(receipt.textContent).toContain('does not hold');
+    expect(receipt.textContent).toContain('Your role cannot see accounting records.');
+    expect(receipt.textContent).toContain('Ask someone in finance to open this one for you.');
     expect(openJournal).not.toHaveBeenCalled();
   });
 });

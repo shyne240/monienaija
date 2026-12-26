@@ -185,6 +185,6 @@ describe('batch15 verified state', () => {
     ).toBeGreaterThan(0);
     expect(
       validateProviderConfigProposalDraft({ ...draft, fromName: 'Ops\nBcc: x@y.z' }, false),
-    ).toContain('Sender name must be a single line of at most 100 characters.');
+    ).toContain('The name customers see can have at most 100 letters.');
   });
 });

@@ -32,6 +32,7 @@ const SAID_AS: Record<string, string> = {
   AGGREGATOR: 'Group head',
   DEFUND: 'Take money back',
   FUND: 'Add money',
+  WITHDRAWAL: 'Cash out',
   DEBIT: 'Money out',
   CREDIT: 'Money in',
 };

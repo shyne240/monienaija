@@ -1,3 +1,4 @@
+import { lagosDateTime } from '../../utils/display-time';
 import { shortReference } from '../../utils/short-reference';
 import { PersonName } from '../../components/PersonName';
 import { plainWords } from '../../utils/plain-words';
@@ -46,37 +47,37 @@ interface Props {
 type SubWorkflow = 'imports' | 'matches' | 'settlements' | 'returns' | 'formats';
 
 const REPORT_TYPES: Array<{ value: SettlementReportType; label: string }> = [
-  { value: 'COLLECTIONS', label: 'Collections (Inbound Bank → Wallet)' },
-  { value: 'PAYOUTS', label: 'Payouts / Transfers (Outbound Wallet → Bank)' },
-  { value: 'SETTLEMENTS', label: 'Settlements (Batch Settlement Reports)' },
-  { value: 'WALLET_STATEMENT', label: 'Monnify Wallet Statement' },
+  { value: 'COLLECTIONS', label: 'Money in (bank to wallet)' },
+  { value: 'PAYOUTS', label: 'Money out (wallet to bank)' },
+  { value: 'SETTLEMENTS', label: 'Settlements (money the provider paid to us)' },
+  { value: 'WALLET_STATEMENT', label: 'Monnify wallet statement' },
   { value: 'BANK_STATEMENT', label: 'Bank statement' },
-  { value: 'REFUNDS_DISPUTES', label: 'Refunds, Reversals & Chargebacks' },
+  { value: 'REFUNDS_DISPUTES', label: 'Money returned or disputed' },
 ];
 
 const TX_DECISIONS = [
-  { value: 'SELECT_CANDIDATE', label: 'Select Unique Candidate (Ambiguous Match)' },
-  { value: 'CONFIRM_TIMING_DIFFERENCE', label: 'Confirm Cutoff / Value-Date Timing Difference' },
-  { value: 'CONFIRM_FEE_VARIANCE', label: 'Confirm Verified Provider Fee Variance' },
+  { value: 'SELECT_CANDIDATE', label: 'Pick the right record from the ones found' },
+  { value: 'CONFIRM_TIMING_DIFFERENCE', label: 'It is only a difference in dates' },
+  { value: 'CONFIRM_FEE_VARIANCE', label: 'The provider’s fee is different, and it is correct' },
   { value: 'LINK_EXISTING_JOURNAL', label: 'Attach a payment record' },
-  { value: 'ESCALATE_MISSING_INTERNAL', label: 'Escalate Missing Internal Record' },
-  { value: 'ESCALATE_MISSING_IN_PROVIDER', label: 'Escalate Missing Provider Report Entry' },
-  { value: 'ESCALATE_STATUS_CONFLICT', label: 'Escalate Provider vs Internal Status Conflict' },
+  { value: 'ESCALATE_MISSING_INTERNAL', label: 'Report it: missing from our records' },
+  { value: 'ESCALATE_MISSING_IN_PROVIDER', label: 'Report it: missing from the provider’s report' },
+  { value: 'ESCALATE_STATUS_CONFLICT', label: 'Report it: the two sides show different results' },
 ];
 
 const SETTLEMENT_DECISIONS = [
   { value: 'CONFIRM_RECONCILED', label: 'Confirm this settlement matches' },
   { value: 'LINK_STATEMENT_ENTRY', label: 'Attach a line from the bank statement' },
-  { value: 'CONFIRM_TIMING_IN_TRANSIT', label: 'Confirm Settlement In-Transit Timing Difference' },
-  { value: 'ESCALATE_VARIANCE', label: 'Escalate Net / Fee Variance to Provider' },
+  { value: 'CONFIRM_TIMING_IN_TRANSIT', label: 'The money is still on its way' },
+  { value: 'ESCALATE_VARIANCE', label: 'Report the difference to the provider' },
 ];
 
 const RETURN_DECISIONS = [
   { value: 'CONFIRM_RECONCILED', label: 'Confirm this returned payment' },
-  { value: 'AWAIT_PROVIDER_COMPLETION', label: 'Record Pending Provider Return Completion' },
+  { value: 'AWAIT_PROVIDER_COMPLETION', label: 'Waiting for the provider to finish the return' },
   { value: 'LINK_REVERSAL_JOURNAL', label: 'Attach a reversed payment record' },
-  { value: 'LINK_INTERNAL_DISPUTE', label: 'Link Internal Customer Dispute Record' },
-  { value: 'ESCALATE_UNMATCHED_CHARGEBACK', label: 'Escalate Unmatched Chargeback / Lien' },
+  { value: 'LINK_INTERNAL_DISPUTE', label: 'Attach the customer’s complaint' },
+  { value: 'ESCALATE_UNMATCHED_CHARGEBACK', label: 'Report a chargeback we cannot match' },
 ];
 
 function fmtMoney(minor: string | null | undefined, currency = 'NGN'): string {
@@ -90,8 +91,7 @@ function fmtMoney(minor: string | null | undefined, currency = 'NGN'): string {
 
 function fmtUtc(iso: string | null | undefined): string {
   if (!iso) return '—';
-  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(iso);
-  return m ? `${m[1]} ${m[2]} UTC` : iso;
+  return lagosDateTime(iso);
 }
 
 function statusBadgeClass(status: string | null | undefined): string {
@@ -470,9 +470,8 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
         <strong>Check settlement reports</strong>
         <span>
           Add the bank’s or Monnify’s report here. It is compared with our own records so you can
-          see what does not match. A person with <code>A finance preparer</code> → an independent{' '}
-          <code>“Check settlement reports”</code> then agrees or refuses each answer. Nothing here
-          moves money.
+          see what does not match. A finance preparer explains each difference, then a second person
+          agrees or refuses. Nothing here moves money.
         </span>
         {overview ? (
           <span>
@@ -482,9 +481,9 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               : overview.capabilities.canReview
                 ? 'Approve'
                 : 'Look only'}{' '}
-            · Signed in with:{' '}
+            · Signed in with a code:{' '}
             <strong>
-              {overview.capabilities.mfaVerified ? 'VERIFIED' : 'REQUIRED FOR WRITES'}
+              {overview.capabilities.mfaVerified ? 'yes' : 'not yet. You need it to make changes'}
             </strong>
           </span>
         ) : null}
@@ -512,7 +511,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
             {overview?.capabilities.hasPlatformAuthority ? (
               <option value="">Everything</option>
             ) : (
-              <option value="">Select Assigned Institution</option>
+              <option value="">Choose your institution</option>
             )}
             {(overview?.selectableInstitutions ?? []).map((inst) => (
               <option
@@ -561,11 +560,11 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
           label="Settlement checks"
           value={subTab}
           options={[
-            { value: 'imports', label: '1. Import & Validate' },
-            { value: 'matches', label: '2. Transaction Matching' },
-            { value: 'settlements', label: '3. Settlement & Statement' },
-            { value: 'returns', label: '4. Returns & Disputes' },
-            { value: 'formats', label: 'Format Verification Matrix' },
+            { value: 'imports', label: '1. Add a report' },
+            { value: 'matches', label: '2. Match transactions' },
+            { value: 'settlements', label: '3. Settlements' },
+            { value: 'returns', label: '4. Returns and disputes' },
+            { value: 'formats', label: 'Report layouts' },
           ]}
           onChange={(val) => setSubTab(val as SubWorkflow)}
         />
@@ -575,10 +574,10 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
       {overview ? (
         <div className="mn-sr__kpis" data-testid="sr-summary-kpis">
           <div className="mn-sr__kpi">
-            <div className="mn-sr__kpi-label">Imported Reports</div>
+            <div className="mn-sr__kpi-label">Reports added</div>
             <div className="mn-sr__kpi-value">{overview.summary.importsCount}</div>
             <div className="mn-sr__kpi-sub">
-              {overview.summary.unverifiedFormatImportsCount} unverified CSV layout(s)
+              {overview.summary.unverifiedFormatImportsCount} with a layout we have not checked
             </div>
           </div>
           <div
@@ -586,10 +585,10 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               overview.summary.exceptionTransactionsCount > 0 ? ' mn-sr__kpi--alert' : ''
             }`}
           >
-            <div className="mn-sr__kpi-label">Transaction Exceptions</div>
+            <div className="mn-sr__kpi-label">Transactions that do not match</div>
             <div className="mn-sr__kpi-value">{overview.summary.exceptionTransactionsCount}</div>
             <div className="mn-sr__kpi-sub">
-              {overview.summary.matchedTransactionsCount} clean ·{' '}
+              {overview.summary.matchedTransactionsCount} match ·{' '}
               {overview.summary.pendingTransactionReviewsCount} waiting for approval
             </div>
           </div>
@@ -598,7 +597,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               overview.summary.openSettlementBreaksCount > 0 ? ' mn-sr__kpi--alert' : ''
             }`}
           >
-            <div className="mn-sr__kpi-label">Settlement Batch Breaks</div>
+            <div className="mn-sr__kpi-label">Settlements that do not match</div>
             <div className="mn-sr__kpi-value">{overview.summary.openSettlementBreaksCount}</div>
             <div className="mn-sr__kpi-sub">
               {overview.summary.reconciledSettlementsCount} matched ·{' '}
@@ -610,7 +609,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               overview.summary.openReturnDisputeCasesCount > 0 ? ' mn-sr__kpi--alert' : ''
             }`}
           >
-            <div className="mn-sr__kpi-label">Open Return / Dispute Cases</div>
+            <div className="mn-sr__kpi-label">Open returns and disputes</div>
             <div className="mn-sr__kpi-value">{overview.summary.openReturnDisputeCasesCount}</div>
             <div className="mn-sr__kpi-sub">
               {overview.summary.reconciledReturnDisputeCasesCount} matched ·{' '}
@@ -635,7 +634,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
       {subTab === 'imports' ? (
         <div className="mn-sr__split">
           <div className="mn-sr__card">
-            <h3>Import Provider Settlement Report or Statement</h3>
+            <h3>Add a report from the bank or provider</h3>
             <p style={{ fontSize: 12.5, color: '#475569', marginTop: 0 }}>
               Choose a CSV or JSON file, or paste it below. Press Check first to see what is wrong
               before you save it.
@@ -656,14 +655,14 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                     setPreviewResult(null);
                   }}
                 >
-                  <option value="MONNIFY">MONNIFY — Monnify Gateway</option>
+                  <option value="MONNIFY">Monnify</option>
                   <option value="COMMERCIAL_BANK_STATEMENT">A bank statement</option>
                   <option value="NIBSS_NIP">NIBSS (not available yet)</option>
                 </select>
               </div>
 
               <div className="mn-sr__field">
-                <label htmlFor="sr-report-type">Report Type</label>
+                <label htmlFor="sr-report-type">Type of report</label>
                 <select
                   id="sr-report-type"
                   data-testid="sr-report-type-select"
@@ -683,21 +682,21 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               </div>
 
               <div className="mn-sr__field">
-                <label htmlFor="sr-destination">Settlement Destination Policy</label>
+                <label htmlFor="sr-destination">Where the money should land</label>
                 <select
                   id="sr-destination"
                   className="mn-sr__select"
                   value={statementDestination}
                   onChange={(e) => setStatementDestination(e.target.value as StatementDestination)}
                 >
-                  <option value="UNSPECIFIED">Unspecified / Auto-detect</option>
-                  <option value="MONNIFY_WALLET">Monnify Disbursement Wallet</option>
+                  <option value="UNSPECIFIED">Find it from the report</option>
+                  <option value="MONNIFY_WALLET">Monnify wallet</option>
                   <option value="BANK_ACCOUNT">Settlement bank account</option>
                 </select>
               </div>
 
               <div className="mn-sr__field">
-                <label htmlFor="sr-file-name">Source Filename</label>
+                <label htmlFor="sr-file-name">File name</label>
                 <input
                   id="sr-file-name"
                   data-testid="sr-file-name-input"
@@ -708,9 +707,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               </div>
 
               <div className="mn-sr__field">
-                <label htmlFor="sr-period-start">
-                  Window Start (optional, detects missing in provider)
-                </label>
+                <label htmlFor="sr-period-start">From (optional)</label>
                 <input
                   id="sr-period-start"
                   type="datetime-local"
@@ -721,7 +718,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               </div>
 
               <div className="mn-sr__field">
-                <label htmlFor="sr-period-end">Window End (optional)</label>
+                <label htmlFor="sr-period-end">To (optional)</label>
                 <input
                   id="sr-period-end"
                   type="datetime-local"
@@ -733,7 +730,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
             </div>
 
             <div className="mn-sr__field" style={{ marginBottom: 10 }}>
-              <label htmlFor="sr-file-upload">Load CSV or JSON File</label>
+              <label htmlFor="sr-file-upload">Choose the file (CSV or JSON)</label>
               <input
                 id="sr-file-upload"
                 type="file"
@@ -748,7 +745,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 id="sr-content"
                 data-testid="sr-report-content-textarea"
                 className="mn-sr__textarea"
-                placeholder="Paste official Monnify JSON responseBody/content[] or CSV export rows here..."
+                placeholder="Paste the lines of the report here"
                 value={reportContent}
                 onChange={(e) => {
                   setReportContent(e.target.value);
@@ -758,11 +755,11 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
             </div>
 
             <div className="mn-sr__field">
-              <label htmlFor="sr-import-note">Importer Evidence Note (optional)</label>
+              <label htmlFor="sr-import-note">Note (optional)</label>
               <input
                 id="sr-import-note"
                 className="mn-sr__input"
-                placeholder="e.g. Monnify daily settlement export for 2026-11-26"
+                placeholder="For example: Monnify report for 26 November"
                 value={importNote}
                 onChange={(e) => setImportNote(e.target.value)}
               />
@@ -776,7 +773,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 disabled={busyImport || !reportContent.trim()}
                 onClick={() => void handlePreviewImport()}
               >
-                {busyImport ? 'Validating…' : 'Preview & Validate (Dry Run)'}
+                {busyImport ? 'Checking…' : 'Check first'}
               </button>
               <button
                 type="button"
@@ -788,11 +785,11 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 }
                 onClick={() => void handleConfirmImport()}
               >
-                {busyImport ? 'Importing…' : 'Confirm & Import Evidence'}
+                {busyImport ? 'Saving…' : 'Save the report'}
               </button>
               {!canImportOrPropose ? (
                 <span style={{ fontSize: 12, color: '#64748b' }}>
-                  Saving a report needs <code>A finance preparer</code> .
+                  Only a finance preparer can save a report.
                 </span>
               ) : null}
             </div>
@@ -802,14 +799,14 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 style={{ marginTop: 16, borderTop: '1px solid #e2e8f0', paddingTop: 12 }}
                 data-testid="sr-preview-summary"
               >
-                <h4>Dry-Run Validation Result</h4>
+                <h4>What the check found</h4>
                 {previewResult.verificationStatus === 'UNVERIFIED_MISSING_REDACTED_EXPORT' ? (
                   <div className="mn-sr__banner mn-sr__banner--warn" style={{ marginBottom: 10 }}>
-                    <strong>UNVERIFIED EXPORT FORMAT</strong>
+                    <strong>THIS LAYOUT HAS NOT BEEN CHECKED</strong>
                     <span>{previewResult.verificationNote}</span>
                     {previewResult.missingSampleNeeded ? (
                       <span>
-                        <strong>Missing sample needed:</strong> {previewResult.missingSampleNeeded}
+                        <strong>We still need a sample:</strong> {previewResult.missingSampleNeeded}
                       </span>
                     ) : null}
                   </div>
@@ -822,8 +819,8 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
 
                 {previewResult.alreadyImportedFileId ? (
                   <div className="mn-sr__banner mn-sr__banner--warn" style={{ marginBottom: 10 }}>
-                    <strong>Duplicate File Detected (SHA-256 Match):</strong> This exact file was
-                    already added (number{' '}
+                    <strong>You have added this file before:</strong> This exact file was already
+                    added (number{' '}
                     <code>{<RecordNumber value={previewResult.alreadyImportedFileId} />}</code>).
                     Sending it again adds nothing twice.
                   </div>
@@ -843,12 +840,12 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   };
                   const requestedLabel =
                     periodStart || periodEnd
-                      ? `${periodStart ? formatPeriodInstant(new Date(periodStart).toISOString()) : 'open'} → ${
+                      ? `${periodStart ? formatPeriodInstant(new Date(periodStart).toISOString()) : 'any date'} to ${
                           periodEnd
                             ? formatPeriodInstant(new Date(periodEnd).toISOString())
-                            : 'open'
+                            : 'any date'
                         }`
-                      : 'None requested';
+                      : 'No dates chosen';
                   return (
                     <div className="mn-sr__coverage" data-testid="sr-report-coverage">
                       <table className="mn-sr__table">
@@ -858,19 +855,19 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                             <td data-testid="sr-report-coverage-value">
                               {coverage.status === 'UNAVAILABLE' ? (
                                 <span className="mn-sr__badge mn-sr__badge--warn">
-                                  No period stated by the report
+                                  The report does not say
                                 </span>
                               ) : (
                                 <strong>{formatCoveragePeriod(coverage)}</strong>
                               )}
                             </td>
-                            <th>Requested window</th>
+                            <th>Dates you chose</th>
                             <td>
                               <span data-testid="sr-requested-window">{requestedLabel}</span>
                             </td>
                           </tr>
                           <tr>
-                            <th>Coverage source</th>
+                            <th>Where the dates come from</th>
                             <td colSpan={3} data-testid="sr-report-coverage-basis">
                               {coverage.status === 'UNAVAILABLE'
                                 ? coverage.reason
@@ -897,43 +894,43 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   <table className="mn-sr__table">
                     <tbody>
                       <tr>
-                        <th>Total Rows</th>
+                        <th>All lines</th>
                         <td>{previewResult.totalRows}</td>
-                        <th>Valid Fresh Rows</th>
+                        <th>Good new lines</th>
                         <td>{previewResult.validRowsCount}</td>
-                        <th>Rejected / Skipped Rows</th>
+                        <th>Refused or skipped lines</th>
                         <td>
-                          {previewResult.rejectedRowsCount} (intra-file dupes:{' '}
-                          {previewResult.intraFileDuplicateRowsCount}, prior-batch dupes:{' '}
+                          {previewResult.rejectedRowsCount} (twice in this file:{' '}
+                          {previewResult.intraFileDuplicateRowsCount}, added before:{' '}
                           {previewResult.priorImportDuplicateRowsCount})
                         </td>
                       </tr>
                       <tr>
-                        <th>Gross Total</th>
+                        <th>Total amount</th>
                         <td>{fmtMoney(previewResult.grossTotalMinor, previewResult.currency)}</td>
-                        <th>Provider Fee Total</th>
+                        <th>Provider’s fees</th>
                         <td>
                           {fmtMoney(previewResult.providerFeeTotalMinor, previewResult.currency)}
                         </td>
-                        <th>Merchant Settlement Total</th>
+                        <th>Paid to us</th>
                         <td>{fmtMoney(previewResult.netTotalMinor, previewResult.currency)}</td>
                       </tr>
                       <tr>
-                        <th>MonieNaija Fee Total</th>
+                        <th>MonieNaija fees</th>
                         <td>
                           {fmtMoney(
                             previewResult.internalPlatformFeeTotalMinor ?? '0',
                             previewResult.currency,
                           )}
                         </td>
-                        <th>Customer Wallet Credit Total</th>
+                        <th>Added to customers’ wallets</th>
                         <td>
                           {fmtMoney(
                             previewResult.internalCustomerCreditTotalMinor ?? '0',
                             previewResult.currency,
                           )}
                         </td>
-                        <th>Flagged for Finance Review</th>
+                        <th>For finance to check</th>
                         <td data-testid="sr-preview-review-count">
                           {previewResult.financeReviewRowsCount ?? 0} line(s)
                         </td>
@@ -956,7 +953,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                         data-testid="sr-preview-sample-cap"
                         style={{ marginBottom: 8 }}
                       >
-                        <strong>Preview sample limit</strong>
+                        <strong>Lines shown</strong>
                         <span>
                           This shows at most {previewResult.previewLimits.sampleValidRowsCap} lines
                           as a sample. All {previewResult.previewLimits.sampleValidRowsEvaluated}{' '}
@@ -976,11 +973,11 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                         <thead>
                           <tr>
                             <th>Line</th>
-                            <th>Provider / Platform Ref</th>
-                            <th className="num">Merchant Settlement</th>
+                            <th>Provider’s reference</th>
+                            <th className="num">Paid to us</th>
                             <th className="num">MonieNaija Fee</th>
-                            <th className="num">Customer Wallet Credit</th>
-                            <th>Preview Match &amp; Review Flag</th>
+                            <th className="num">Added to customer</th>
+                            <th>Match</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1031,7 +1028,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
 
                 {previewResult.rejectedRows.length > 0 ? (
                   <div style={{ marginTop: 10 }} data-testid="sr-preview-rejected-section">
-                    <strong>Rejected / Duplicate Rows ({previewResult.rejectedRows.length})</strong>
+                    <strong>Refused or repeated lines ({previewResult.rejectedRows.length})</strong>
                     {previewResult.previewLimits &&
                     previewResult.previewLimits.rejectedRowsTotal >
                       previewResult.previewLimits.rejectedRowsReturned ? (
@@ -1060,7 +1057,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                         <thead>
                           <tr>
                             <th>Line</th>
-                            <th>Reason Code</th>
+                            <th>Reason</th>
                             <th>Explanation</th>
                           </tr>
                         </thead>
@@ -1092,10 +1089,10 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 <table className="mn-sr__table" data-testid="sr-imports-table">
                   <thead>
                     <tr>
-                      <th>File & Type</th>
-                      <th>Format Status</th>
-                      <th className="num">Rows (Valid/Rej)</th>
-                      <th className="num">Net Total</th>
+                      <th>File</th>
+                      <th>Layout</th>
+                      <th className="num">Lines (good / refused)</th>
+                      <th className="num">Total after fees</th>
                       <th>Action</th>
                     </tr>
                   </thead>
@@ -1156,7 +1153,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   {selectedImport.maskedStatementAccount ? (
                     <>
                       {' '}
-                      · Masked Account: <code>{selectedImport.maskedStatementAccount}</code>
+                      · Account: <code>{selectedImport.maskedStatementAccount}</code>
                     </>
                   ) : null}
                 </div>
@@ -1167,7 +1164,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   style={{ fontSize: 12, color: '#475569', marginBottom: 8 }}
                   data-testid="sr-import-requested-window"
                 >
-                  <strong>Recorded window:</strong>{' '}
+                  <strong>Dates recorded:</strong>{' '}
                   {selectedImport.periodStart || selectedImport.periodEnd ? (
                     <>
                       {selectedImport.periodStart
@@ -1179,7 +1176,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                         : 'open'}
                     </>
                   ) : (
-                    <em>No window was recorded for this import.</em>
+                    <em>No dates were recorded for this report.</em>
                   )}
                   <span style={{ marginLeft: 8, color: '#94a3b8' }}>
                     (the window requested at import — not the report’s own coverage)
@@ -1212,7 +1209,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                         <th className="num">Gross</th>
                         <th className="num">Fee</th>
                         <th className="num">Net</th>
-                        <th>Masked Acct</th>
+                        <th>Account</th>
                         <th>Status</th>
                       </tr>
                     </thead>
@@ -1256,23 +1253,23 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   value={txStatusFilter}
                   onChange={(e) => setTxStatusFilter(e.target.value)}
                 >
-                  <option value="">All Rows</option>
-                  <option value="EXCEPTIONS_ONLY">All Unmatched / Exceptions</option>
-                  <option value="PENDING_REVIEW">Pending Controller Review</option>
+                  <option value="">All lines</option>
+                  <option value="EXCEPTIONS_ONLY">All that do not match</option>
+                  <option value="PENDING_REVIEW">Waiting for approval</option>
                   <option value="MATCHED">Matched</option>
-                  <option value="MISSING_INTERNAL">Missing internal</option>
-                  <option value="MISSING_IN_PROVIDER">Missing in provider</option>
+                  <option value="MISSING_INTERNAL">Missing from our records</option>
+                  <option value="MISSING_IN_PROVIDER">Missing from the report</option>
                   <option value="AMOUNT_MISMATCH">Amount does not match</option>
                   <option value="FEE_MISMATCH">Fee does not match</option>
                   <option value="STATUS_MISMATCH">Status does not match</option>
                   <option value="DATE_WINDOW_MISMATCH">Date does not match</option>
                   <option value="DUPLICATE_PROVIDER_ROW">Same line twice</option>
-                  <option value="AMBIGUOUS_CANDIDATES">Ambiguous candidates</option>
+                  <option value="AMBIGUOUS_CANDIDATES">More than one possible match</option>
                 </select>
                 <input
                   aria-label="Search transaction matches"
                   className="mn-sr__input"
-                  placeholder="Search business/provider/NIP ref…"
+                  placeholder="Search by reference"
                   value={txSearch}
                   onChange={(e) => setTxSearch(e.target.value)}
                 />
@@ -1285,7 +1282,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 data-testid="sr-tx-read-cap"
                 style={{ marginBottom: 8 }}
               >
-                <strong>Match read limit</strong>
+                <strong>Lines shown</strong>
                 <span>
                   This read returns at most {txReadCap.limit} matches. {txReadCap.total} match this
                   filter, so {txItems.length} are listed here and {txReadCap.total - txItems.length}{' '}
@@ -1295,18 +1292,16 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
             ) : null}
             {renderRowWindowControl(matchRowsPage, setTxRowOffset, 'sr-tx-row-window')}
             {txItems.length === 0 ? (
-              <p style={{ fontSize: 13, color: '#64748b' }}>
-                No transaction match records match the current filter.
-              </p>
+              <p style={{ fontSize: 13, color: '#64748b' }}>Nothing matches what you chose.</p>
             ) : (
               <div className="mn-sr__table-wrap">
                 <table className="mn-sr__table" data-testid="sr-tx-matches-table">
                   <thead>
                     <tr>
-                      <th>Provider / NIP Ref</th>
-                      <th>Internal Ref</th>
-                      <th className="num">Provider Gross / Fee / Net</th>
-                      <th className="num">Internal Gross / Fee / Net</th>
+                      <th>Provider’s reference</th>
+                      <th>Our reference</th>
+                      <th className="num">Report: amount, fee, after fee</th>
+                      <th className="num">Ours: amount, fee, after fee</th>
                       <th>Status</th>
                       <th>Review</th>
                       <th>Open</th>
@@ -1395,31 +1390,31 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               </p>
             ) : (
               <>
-                <h3>Transaction Match Evidence</h3>
+                <h3>Compare the two sides</h3>
                 <p style={{ fontSize: 13 }}>{selectedTx.explanation}</p>
                 <div style={{ fontSize: 12.5, display: 'grid', gap: 6, marginBottom: 12 }}>
                   <div>
-                    <strong>Match Status:</strong>{' '}
+                    <strong>Result:</strong>{' '}
                     <span className={statusBadgeClass(selectedTx.matchStatus)}>
                       {plainWords(selectedTx.matchStatus)}
                     </span>{' '}
-                    · <strong>Matched Keys:</strong>{' '}
+                    · <strong>Matched by:</strong>{' '}
                     {selectedTx.matchedKeys.length ? selectedTx.matchedKeys.join(', ') : 'None'}
                   </div>
                   <div>
-                    <strong>Variance:</strong>{' '}
+                    <strong>Difference:</strong>{' '}
                     {fmtMoney(selectedTx.varianceMinor, selectedTx.currency)} ·{' '}
-                    <strong>Provider Fee Variance:</strong>{' '}
+                    <strong>Difference in the provider’s fee:</strong>{' '}
                     {fmtMoney(selectedTx.feeVarianceMinor, selectedTx.currency)}
                   </div>
                   <div>
-                    <strong>Provider Timestamp:</strong> {fmtUtc(selectedTx.providerOccurredAt)} (
+                    <strong>Time in the report:</strong> {fmtUtc(selectedTx.providerOccurredAt)} (
                     {plainWords(selectedTx.providerStatus) ?? '—'}) ·{' '}
-                    <strong>Internal Timestamp:</strong> {fmtUtc(selectedTx.internalOccurredAt)} (
+                    <strong>Time in our records:</strong> {fmtUtc(selectedTx.internalOccurredAt)} (
                     {plainWords(selectedTx.internalStatus) ?? '—'})
                   </div>
                   <div>
-                    <strong>Masked Account:</strong>{' '}
+                    <strong>Account:</strong>{' '}
                     <code className="mn-sr__mono">{selectedTx.maskedAccount ?? '—'}</code>
                   </div>
                   <div>
@@ -1433,20 +1428,18 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                     )}
                   </div>
                   <div>
-                    <strong>Unified Transaction History:</strong>{' '}
+                    <strong>Transaction:</strong>{' '}
                     {selectedTx.internalTransactionHistoryPath ? (
                       canViewTransactionHistory ? (
-                        <a href={selectedTx.internalTransactionHistoryPath}>
-                          Open {selectedTx.internalTransactionHistoryPath}
-                        </a>
+                        <a href={selectedTx.internalTransactionHistoryPath}>Open it</a>
                       ) : (
                         <span style={{ color: '#64748b' }}>
-                          Available ({selectedTx.internalTransactionHistoryPath}), requires{' '}
-                          <code>“See transactions”</code>; use the payment record above.
+                          Your role cannot open it. It needs “See transactions”. Use the payment
+                          record above.
                         </span>
                       )
                     ) : (
-                      <span>No internal history record linked</span>
+                      <span>Not linked to one of our transactions</span>
                     )}
                   </div>
                 </div>
@@ -1454,7 +1447,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 {selectedTx.ambiguousCandidates.length > 0 ? (
                   <div style={{ marginBottom: 12 }}>
                     <strong>
-                      Ambiguous Internal Candidates ({selectedTx.ambiguousCandidates.length})
+                      Our records that could match ({selectedTx.ambiguousCandidates.length})
                     </strong>
                     <div className="mn-sr__table-wrap">
                       <table className="mn-sr__table">
@@ -1462,7 +1455,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                           <tr>
                             <th>Pick</th>
                             <th>Reference</th>
-                            <th className="num">Gross / Net</th>
+                            <th className="num">Amount / after fee</th>
                             <th>Status</th>
                           </tr>
                         </thead>
@@ -1593,7 +1586,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                       <div>
                         <h4>Approve or refuse</h4>
                         <div className="mn-sr__field">
-                          <label htmlFor="tx-review-note">Controller Decision Note</label>
+                          <label htmlFor="tx-review-note">Reason</label>
                           <input
                             id="tx-review-note"
                             data-testid="sr-tx-review-note"
@@ -1618,7 +1611,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                                     { decision: 'APPROVE', note: txReviewNote.trim() },
                                   );
                                 setSelectedTx(updated);
-                                setBannerMsg('Transaction match resolution approved.');
+                                setBannerMsg('Approved.');
                                 await loadOverviewAndActiveTab();
                               } catch (err) {
                                 setError(err instanceof Error ? err.message : String(err));
@@ -1627,7 +1620,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                               }
                             }}
                           >
-                            Approve Resolution
+                            Approve
                           </button>
                           <button
                             type="button"
@@ -1678,21 +1671,23 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   value={batchStatusFilter}
                   onChange={(e) => setBatchStatusFilter(e.target.value)}
                 >
-                  <option value="">All Settlement Batches</option>
-                  <option value="OPEN_BREAKS">Open Settlement Breaks</option>
-                  <option value="PENDING_REVIEW">Pending Controller Review</option>
+                  <option value="">All settlements</option>
+                  <option value="OPEN_BREAKS">Settlements that do not match</option>
+                  <option value="PENDING_REVIEW">Waiting for approval</option>
                   <option value="RECONCILED">Matched</option>
-                  <option value="STATEMENT_UNMATCHED">Statement unmatched</option>
-                  <option value="MISSING_COLLECTION_DETAIL">Missing collection detail</option>
+                  <option value="STATEMENT_UNMATCHED">Not found on the bank statement</option>
+                  <option value="MISSING_COLLECTION_DETAIL">
+                    No details of the payments in it
+                  </option>
                   <option value="NET_AMOUNT_MISMATCH">Net amount does not match</option>
                   <option value="FEE_MISMATCH">Fee does not match</option>
-                  <option value="PAYOUT_FAILED_OR_PENDING">Payout failed or pending</option>
-                  <option value="AMBIGUOUS">Ambiguous</option>
+                  <option value="PAYOUT_FAILED_OR_PENDING">Payout failed or not finished</option>
+                  <option value="AMBIGUOUS">More than one possible match</option>
                 </select>
                 <input
                   aria-label="Search settlement reference"
                   className="mn-sr__input"
-                  placeholder="Search settlementReference…"
+                  placeholder="Search by reference"
                   value={batchSearch}
                   onChange={(e) => setBatchSearch(e.target.value)}
                 />
@@ -1709,11 +1704,11 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 <table className="mn-sr__table" data-testid="sr-settlement-batches-table">
                   <thead>
                     <tr>
-                      <th>Settlement Ref & Dest</th>
-                      <th className="num">Gross / Monnify Fee</th>
-                      <th className="num">Expected Merchant Net</th>
-                      <th className="num">Platform Fee / Wallet Credit</th>
-                      <th className="num">Reported / Statement Credit</th>
+                      <th>Settlement</th>
+                      <th className="num">Amount / Monnify fee</th>
+                      <th className="num">Should be paid to us</th>
+                      <th className="num">Our fee / added to wallets</th>
+                      <th className="num">Report / bank statement</th>
                       <th>Status</th>
                       <th>Open</th>
                     </tr>
@@ -1792,31 +1787,31 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 <p style={{ fontSize: 13 }}>{selectedBatch.explanation}</p>
                 <div style={{ fontSize: 12.5, display: 'grid', gap: 6, marginBottom: 12 }}>
                   <div>
-                    <strong>Gross Payer Collections:</strong>{' '}
+                    <strong>Customers paid:</strong>{' '}
                     {fmtMoney(selectedBatch.grossCollectionsMinor, selectedBatch.currency)}
                   </div>
                   <div>
-                    <strong>Monnify Deduction:</strong>{' '}
+                    <strong>Monnify kept:</strong>{' '}
                     {fmtMoney(selectedBatch.providerFeeTotalMinor, selectedBatch.currency)}
                   </div>
                   <div>
-                    <strong>Expected Merchant Settlement (Gross − Monnify Fee):</strong>{' '}
+                    <strong>Should be paid to us:</strong>{' '}
                     <strong>
                       {fmtMoney(selectedBatch.expectedNetSettlementMinor, selectedBatch.currency)}
                     </strong>
                   </div>
                   <div>
-                    <strong>MonieNaija Platform Charge (separate):</strong>{' '}
+                    <strong>MonieNaija fee (separate):</strong>{' '}
                     {fmtMoney(selectedBatch.platformFeeTotalMinor, selectedBatch.currency)} ·{' '}
-                    <strong>Customer Wallet Credits:</strong>{' '}
+                    <strong>Added to customers’ wallets:</strong>{' '}
                     {fmtMoney(selectedBatch.customerWalletCreditTotalMinor, selectedBatch.currency)}
                   </div>
                   <div>
-                    <strong>Reported Settlement Net:</strong>{' '}
+                    <strong>The report says:</strong>{' '}
                     {fmtMoney(selectedBatch.reportedNetSettlementMinor, selectedBatch.currency)} ·{' '}
-                    <strong>Statement Credit Arrived:</strong>{' '}
+                    <strong>Arrived on the bank statement:</strong>{' '}
                     {fmtMoney(selectedBatch.statementCreditMinor, selectedBatch.currency)} ·{' '}
-                    <strong>Variance:</strong>{' '}
+                    <strong>Difference:</strong>{' '}
                     {fmtMoney(selectedBatch.varianceMinor, selectedBatch.currency)}
                   </div>
                   {selectedBatch.linkedJournalId ? (
@@ -1958,7 +1953,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                       <div>
                         <h4>Approve or refuse</h4>
                         <div className="mn-sr__field">
-                          <label htmlFor="batch-rev-note">Controller Note</label>
+                          <label htmlFor="batch-rev-note">Reason</label>
                           <input
                             id="batch-rev-note"
                             data-testid="sr-batch-review-note"
@@ -1992,7 +1987,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                               }
                             }}
                           >
-                            Approve Settlement Batch
+                            Approve
                           </button>
                           <button
                             type="button"
@@ -2042,23 +2037,23 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   value={caseStatusFilter}
                   onChange={(e) => setCaseStatusFilter(e.target.value)}
                 >
-                  <option value="">All Return / Dispute Cases</option>
+                  <option value="">All returns and disputes</option>
                   <option value="OPEN_CASES">Cases still open</option>
-                  <option value="PENDING_REVIEW">Pending Controller Review</option>
+                  <option value="PENDING_REVIEW">Waiting for approval</option>
                   <option value="AWAITING_PROVIDER_CONFIRMATION">
                     Waiting for the bank to confirm
                   </option>
                   <option value="PROVIDER_CONFIRMED_UNMATCHED_INTERNAL">
                     The bank confirmed it, but we have no match
                   </option>
-                  <option value="AMOUNT_OR_FEE_VARIANCE">Amount or fee variance</option>
-                  <option value="AMBIGUOUS">Ambiguous</option>
+                  <option value="AMOUNT_OR_FEE_VARIANCE">Amount or fee does not match</option>
+                  <option value="AMBIGUOUS">More than one possible match</option>
                   <option value="RECONCILED">Matched</option>
                 </select>
                 <input
                   aria-label="Search return and dispute cases"
                   className="mn-sr__input"
-                  placeholder="Search case, original ref, refund ref…"
+                  placeholder="Search by reference"
                   value={caseSearch}
                   onChange={(e) => setCaseSearch(e.target.value)}
                 />
@@ -2074,9 +2069,9 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 <table className="mn-sr__table" data-testid="sr-return-cases-table">
                   <thead>
                     <tr>
-                      <th>Case & Kind</th>
-                      <th className="num">Original Frozen Gross</th>
-                      <th className="num">Return / Event Amount</th>
+                      <th>Case</th>
+                      <th className="num">First payment</th>
+                      <th className="num">Returned</th>
                       <th>Status</th>
                       <th>Review</th>
                       <th>Open</th>
@@ -2155,7 +2150,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                     {fmtMoney(selectedCase.originalNetMinor, selectedCase.originalCurrency)}
                   </div>
                   <div>
-                    <strong>Return / Dispute Event:</strong> Ref{' '}
+                    <strong>The return or dispute:</strong> Ref{' '}
                     <code>{selectedCase.returnOrDisputeReference ?? '—'}</code> · Amount:{' '}
                     {fmtMoney(selectedCase.eventAmountMinor, selectedCase.originalCurrency)} ·
                     Provider Status:{' '}
@@ -2276,7 +2271,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                       <div>
                         <h4>Approve or refuse</h4>
                         <div className="mn-sr__field">
-                          <label htmlFor="case-review-note">Controller Note</label>
+                          <label htmlFor="case-review-note">Reason</label>
                           <input
                             id="case-review-note"
                             data-testid="sr-case-review-note"
@@ -2310,7 +2305,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                               }
                             }}
                           >
-                            Approve Case Resolution
+                            Approve
                           </button>
                           <button
                             type="button"
@@ -2351,7 +2346,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
       {/* FORMAT VERIFICATION MATRIX */}
       {subTab === 'formats' ? (
         <div className="mn-sr__card" data-testid="sr-format-matrix">
-          <h3>Provider Report & Statement Format Verification Matrix</h3>
+          <h3>Report layouts we can read</h3>
           <p style={{ fontSize: 13, color: '#475569' }}>
             Each bank sends its report in its own layout. Some layouts have been checked against the
             bank’s own guide. Others are still waiting for a real sample.
@@ -2361,11 +2356,11 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               <thead>
                 <tr>
                   <th>Provider</th>
-                  <th>Report Type</th>
+                  <th>Type of report</th>
                   <th>Format</th>
-                  <th>Verification Status</th>
-                  <th>Documented Source</th>
-                  <th>Missing Redacted Sample Needed</th>
+                  <th>Checked?</th>
+                  <th>Where we got it</th>
+                  <th>Sample we still need</th>
                 </tr>
               </thead>
               <tbody>

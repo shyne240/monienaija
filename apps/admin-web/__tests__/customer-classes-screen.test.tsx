@@ -4,6 +4,8 @@ import { CustomerClassesScreen } from '../src/screens/authenticated/CustomerClas
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
 
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
+
 jest.mock('../src/services/api-client', () => ({
   ApiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
 }));
@@ -103,10 +105,10 @@ test('inspects class limits and assigns a segment limit profile to a customer cl
   expect(await screen.findByText('Customer standard')).toBeTruthy();
   expect(await screen.findByText("Wallet transfer")).toBeTruthy();
 
-  fireEvent.change(screen.getByLabelText("Hide fees and limits for Standard"), {
+  fireEvent.change(screen.getByLabelText('Give this class limits'), {
     target: { value: 'customer_vip' },
   });
-  fireEvent.change(screen.getByLabelText("Class policy for Standard"), {
+  fireEvent.change(screen.getByLabelText('Priority'), {
     target: { value: '15' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));

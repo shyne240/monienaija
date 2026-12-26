@@ -61,13 +61,13 @@ describe('reward operator units', () => {
     expect(rewardField(field('productCode'), {}).label).toBe('Service');
     expect(rewardField(field('percentageBps'), {}).label).toBe('Percentage (%)');
     expect(rewardField(field('flatRewardMinor'), { currency: 'NGN' }).label).toBe(
-      'Flat reward (NGN)',
+      'Fixed reward (₦)',
     );
     expect(rewardField(field('minimumRewardMinor'), { currency: 'NGN' }).label).toBe(
-      'Minimum per reward (NGN)',
+      'Smallest reward (₦)',
     );
     expect(rewardField(field('maximumRewardMinor'), { currency: 'NGN' }).label).toBe(
-      'Maximum per reward (NGN)',
+      'Biggest reward (₦)',
     );
     expect(rewardField(field('percentageBps'), {}).type).toBe('text');
   });

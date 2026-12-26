@@ -52,20 +52,25 @@ beforeEach(() => {
   });
 });
 
-test('Finance money workspace exposes History, Trace and Cash-to-Cash as one guarded destination', async () => {
-  render(<FinanceMoneyWorkspace />);
+test('Finance money workspace exposes History, a linked transaction and Cash-to-Cash as one guarded destination', async () => {
+  const opened = render(<FinanceMoneyWorkspace />);
   expect(screen.getByRole('tablist', { name: 'Transactions' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: "All transactions" }).getAttribute('aria-selected')).toBe(
     'true',
   );
 
-  fireEvent.click(screen.getByRole('tab', { name: "Cash to cash" }));
-  expect(await screen.findByRole('heading', { name: 'Transaction investigation' })).toBeTruthy();
-  expect(screen.getByText('No global listing promised')).toBeTruthy();
-
-  fireEvent.click(screen.getByRole('tab', { name: "Linked transaction" }));
-  expect(await screen.findByText('Cash-to-Cash Operations')).toBeTruthy();
+  // Nobody has to type a transaction number: this tab exists only when another page names one.
+  expect(screen.queryByRole('tab', { name: 'Linked transaction' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Cash to cash' }));
+  expect(await screen.findByRole('heading', { name: 'Cash to cash' })).toBeTruthy();
   expect(screen.getByText('Investigation only')).toBeTruthy();
+  opened.unmount();
+
+  render(<FinanceMoneyWorkspace initialTransactionId="22222222-2222-4222-8222-222222222222" />);
+  expect(
+    screen.getByRole('tab', { name: 'Linked transaction' }).getAttribute('aria-selected'),
+  ).toBe('true');
+  expect(await screen.findByRole('heading', { name: 'Transaction investigation' })).toBeTruthy();
 });
 
 test('workspace tabs are withheld without transaction.view', async () => {

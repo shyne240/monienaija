@@ -797,7 +797,7 @@ const TransactionWorkspace: React.FC<
                 >
                   <option value="TRANSFER">Wallet transfer</option>
                   <option value="DEPOSIT">Deposit</option>
-                  <option value="WITHDRAWAL">Withdrawal</option>
+                  <option value="WITHDRAWAL">Cash out</option>
                 </select>
               </div>
               <p className="mn-transactions__description">
@@ -891,12 +891,12 @@ const TransactionWorkspace: React.FC<
                       <span style={styles.failedPill}>Failed</span>
                     </div>
                   )}
-                  <p style={styles.txEyebrow}>{plainWords(txType)} Detail View</p>
+                  <p style={styles.txEyebrow}>{plainWords(txType)} details</p>
                   <h4 style={styles.txTitle}>
                     {txType === 'DEPOSIT'
-                      ? 'Deposit trace'
+                      ? 'Deposit'
                       : txType === 'WITHDRAWAL'
-                        ? 'Withdrawal trace'
+                        ? 'Cash out'
                         : 'Wallet transfer'}
                     {txDetail.paymentReference || txDetail.reference
                       ? ` · ${txDetail.paymentReference || txDetail.reference}`

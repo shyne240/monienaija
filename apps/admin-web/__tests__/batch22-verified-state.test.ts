@@ -105,7 +105,7 @@ describe('batch22 verified state', () => {
     expect(currentActiveTemplate(rec, [activeTemplate({})], true)?.version).toBe(4);
     expect(
       changeResultRows(rec, [activeTemplate({})], true).find(
-        (row) => row.label === 'Active version now',
+        (row) => row.label === 'In use now',
       )?.value,
     ).toBe('Version 4');
     for (const bad of [
@@ -119,7 +119,7 @@ describe('batch22 verified state', () => {
     }
     expect(
       changeResultRows(rec, [activeTemplate({ body: '' })], true).find(
-        (row) => row.label === 'Active version now',
+        (row) => row.label === 'In use now',
       )?.value,
     ).toBe('Not loaded');
   });

@@ -237,7 +237,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
     expect(coverage.textContent).toContain('2026-11-26 09:29 UTC');
 
     // The requested window is shown as its own field, not conflated with coverage.
-    expect(screen.getByTestId('sr-requested-window').textContent).toMatch(/None requested/);
+    expect(screen.getByTestId('sr-requested-window').textContent).toMatch(/No dates chosen/);
     expect(screen.getByTestId('sr-report-coverage-basis').textContent).toMatch(
       /From 30 dated lines in this report\./i,
     );
@@ -246,15 +246,15 @@ describe('Settlement report preview — period, institution name, and rows beyon
   it('compares coverage against a requested window and flags a mismatch', async () => {
     await openPanel();
 
-    // Request a window that starts after the report's coverage begins.
-    fireEvent.change(screen.getByLabelText(/Window Start/i), {
-      target: { value: '2026-11-26T09:15' },
+    // Choose dates that start after the report begins, in any time zone the staff member is in.
+    fireEvent.change(screen.getByLabelText(/^From \(optional\)/), {
+      target: { value: '2026-11-27T09:15' },
     });
     await runPreview();
 
-    expect(screen.getByTestId('sr-requested-window').textContent).toContain("2026-11-26 08:15 UTC → open");
+    expect(screen.getByTestId('sr-requested-window').textContent).toMatch(/^2026-11-27 .* to any date$/);
     expect(screen.getByTestId('sr-coverage-comparison').textContent).toMatch(
-      /Report coverage falls inside the requested window\./i,
+      /Report starts before the requested window/,
     );
   });
 
@@ -271,13 +271,13 @@ describe('Settlement report preview — period, institution name, and rows beyon
     });
 
     await openPanel();
-    fireEvent.change(screen.getByLabelText(/Window Start/i), {
+    fireEvent.change(screen.getByLabelText(/^From \(optional\)/), {
       target: { value: '2026-11-26T09:15' },
     });
     await runPreview();
 
     expect(screen.getByTestId('sr-report-coverage-value').textContent).toMatch(
-      /No period stated by the report/,
+      /The report does not say/,
     );
     expect(screen.getByTestId('sr-coverage-comparison').textContent).toMatch(
       /report states no period to compare it against/i,
@@ -381,7 +381,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
 
     const cap = screen.getByTestId('sr-preview-sample-cap');
     expect(cap.textContent).toMatch(/This shows at most 200 lines as a sample\./i);
-    expect(cap.textContent).toMatch(/All 260 accepted rows were evaluated/);
+    expect(cap.textContent).toMatch(/All 260 good lines are in the totals above/);
     expect(cap.textContent).toMatch(/can be listed here\. Save the report to see up to 500 lines\./i);
   });
 
@@ -506,7 +506,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
 
     render(<SettlementReportReconciliationPanel initialInstitutionId={INSTITUTION_ID} />);
     await screen.findByTestId('settlement-report-reconciliation-panel');
-    fireEvent.click(await screen.findByRole('button', { name: '2. Transaction Matching' }));
+    fireEvent.click(await screen.findByRole('button', { name: '2. Match transactions' }));
 
     const table = await screen.findByTestId('sr-tx-matches-table');
     expect(screen.getByTestId('sr-tx-row-window-count').textContent).toBe(
@@ -549,7 +549,7 @@ describe('Settlement report preview — period, institution name, and rows beyon
 
     render(<SettlementReportReconciliationPanel initialInstitutionId={INSTITUTION_ID} />);
     await screen.findByTestId('settlement-report-reconciliation-panel');
-    fireEvent.click(await screen.findByRole('button', { name: '2. Transaction Matching' }));
+    fireEvent.click(await screen.findByRole('button', { name: '2. Match transactions' }));
 
     const cap = await screen.findByTestId('sr-tx-read-cap');
     expect(cap.textContent).toMatch(/returns at most 300 matches/);

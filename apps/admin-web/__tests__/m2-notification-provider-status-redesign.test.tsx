@@ -64,7 +64,7 @@ test('unavailable provider and diagnostics reads do not invent runtime defaults'
   const worker = screen.getByRole('region', { name: "Sending and trying again" });
   expect(within(worker).getByText("NOT KNOWN")).toBeTruthy();
   expect(worker.textContent).toContain('Wait before trying again: Unavailable');
-  expect(worker.textContent).toContain('Live Pending Outbox: Unavailable');
+  expect(worker.textContent).toContain('Waiting now: Unavailable');
   expect(worker.textContent).not.toContain('0.1.0');
   expect(worker.textContent).not.toContain('60s');
 });

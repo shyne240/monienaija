@@ -76,7 +76,7 @@ test('renders actual wallet transferId contract and labels first-page scope', as
             : Promise.resolve([]),
   );
   const section = await open();
-  await screen.findByText(/100\.00/);
+  await screen.findAllByText('₦1.00');
   fireEvent.click(within(section).getByRole('button', { name: 'Show transactions' }));
   expect(await within(section).findByText(/NGN 123\.45|₦123\.45/)).toBeTruthy();
   expect(within(section).getByText('C2C-ONE')).toBeTruthy();

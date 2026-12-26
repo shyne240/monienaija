@@ -202,8 +202,8 @@ const DashboardWorkspace: React.FC<DashboardScreenProps> = ({
           )}
           {has('transaction-summary') && (
             <OneSummaryCards
-              canAgents={principal.scopes.includes('agent.view')}
-              agentNotConfigured={false}
+              canAgents={has('agent-lifecycle-summary') && principal.scopes.includes('agent.view')}
+              agentNotConfigured={!isPlaced('agent-lifecycle-summary')}
               canCustomers={principal.scopes.includes('customer.view')}
             />
           )}

@@ -82,9 +82,9 @@ test('configured services mirror the assigned class capability, with each servic
   const rows = within(table).getAllByRole('row').slice(1);
   const byService = (label: string) =>
     rows.find((r) => r.querySelector('td')?.textContent === label)!;
-  expect(within(byService('Cash-In (Cash → Customer Wallet)')).getByText("Enabled")).toBeTruthy();
-  expect(within(byService('Wallet Transfer (Wallet → Wallet)')).getByText("Enabled")).toBeTruthy();
-  expect(within(byService('Agent Float Funding')).getByText('Not set up')).toBeTruthy();
+  expect(within(byService('Cash-in')).getByText("Enabled")).toBeTruthy();
+  expect(within(byService('Send money')).getByText("Enabled")).toBeTruthy();
+  expect(within(byService('Add float')).getByText('Not set up')).toBeTruthy();
 });
 
 test('an Agent with no class in force shows no configured services and never Enabled', async () => {

@@ -392,7 +392,7 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
     });
     fireEvent.click(screen.getByTestId('sr-preview-btn'));
 
-    expect(await screen.findByText('UNVERIFIED EXPORT FORMAT')).toBeTruthy();
+    expect(await screen.findByText('THIS LAYOUT HAS NOT BEEN CHECKED')).toBeTruthy();
     expect(screen.getByText(/Redacted Monnify Dashboard Collections CSV export/i)).toBeTruthy();
     expect(screen.getByTestId('sr-preview-rows-table')).toBeTruthy();
     expect(screen.getAllByText('₦9,850.00').length).toBeGreaterThanOrEqual(1);
@@ -401,7 +401,7 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
     expect(screen.getByTestId('sr-preview-review-flag-2')).toBeTruthy();
 
     // Workflow 2: Transaction Matching — FINANCE_PREPARER lacks transaction.view so history link is explained, while Journal link works
-    fireEvent.click(screen.getByRole('button', { name: /2\. Transaction Matching/i }));
+    fireEvent.click(screen.getByRole('button', { name: /2\. Match transactions/i }));
     expect(await screen.findByText('MNJ-B2W-999')).toBeTruthy();
     expect(screen.getAllByText("Fee does not match").length).toBeGreaterThanOrEqual(2);
     fireEvent.click(screen.getByRole('button', { name: "Open" }));
@@ -411,17 +411,17 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
     expect(onOpenJournal).toHaveBeenCalledWith('33333333-3333-4333-8333-333333333333');
 
     // Workflow 3: Settlement & Statement
-    fireEvent.click(screen.getByRole('button', { name: /3\. Settlement & Statement/i }));
+    fireEvent.click(screen.getByRole('button', { name: /3\. Settlements/i }));
     expect(await screen.findByText('SET-20261126-A')).toBeTruthy();
     expect(screen.getAllByText("Statement unmatched").length).toBeGreaterThanOrEqual(2);
 
     // Workflow 4: Returns & Disputes
-    fireEvent.click(screen.getByRole('button', { name: /4\. Returns & Disputes/i }));
+    fireEvent.click(screen.getByRole('button', { name: /4\. Returns and disputes/i }));
     expect(await screen.findByText('MNFY-REF-001')).toBeTruthy();
     expect(screen.getAllByText("Waiting for the bank to confirm").length).toBeGreaterThanOrEqual(2);
 
     // Format Verification Matrix tab
-    fireEvent.click(screen.getByRole('button', { name: /Format Verification Matrix/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Report layouts/i }));
     expect(await screen.findByTestId('sr-format-matrix')).toBeTruthy();
     expect(screen.getByText('VERIFIED_OFFICIAL_API_JSON')).toBeTruthy();
   });
@@ -444,12 +444,12 @@ describe('Settlement Report & Statement Reconciliation Admin Web UI', () => {
     });
 
     render(<SettlementReportReconciliationPanel />);
-    fireEvent.click(await screen.findByRole('button', { name: /2\. Transaction Matching/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /2\. Match transactions/i }));
     await waitFor(() => expect(screen.getByText("Fee does not match")).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: "Open" }));
 
     const link = await screen.findByRole('link', {
-      name: /#transaction-history\/BANK_TO_WALLET\/22222222-2222-4222-8222-222222222222/,
+      name: 'Open it',
     });
     expect(link.getAttribute('href')).toBe(
       '#transaction-history/BANK_TO_WALLET/22222222-2222-4222-8222-222222222222',

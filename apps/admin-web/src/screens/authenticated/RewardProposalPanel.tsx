@@ -1,3 +1,4 @@
+import { lagosDateTime } from '../../utils/display-time';
 import { shortReference } from '../../utils/short-reference';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -61,7 +62,7 @@ const CopyReference: React.FC<{ value: string; label: string }> = ({ value, labe
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   return (
     <span className="reward-proposal__reference">
-      <code>{value}</code>
+      <code>{shortReference(value)}</code>
       <Button
         size="sm"
         onClick={() => {
@@ -140,7 +141,7 @@ const ProposalCard: React.FC<{
         )}
         <div>
           <dt>Requested</dt>
-          <dd>{new Date(proposal.requestedAt).toISOString().replace('T', ' ').slice(0, 19)} UTC</dd>
+          <dd>{lagosDateTime(proposal.requestedAt)}</dd>
         </div>
       </dl>
 

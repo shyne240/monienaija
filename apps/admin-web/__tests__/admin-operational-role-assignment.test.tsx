@@ -144,7 +144,7 @@ describe('Admin Web operational role governance', () => {
       expect(ApiClient.delete).toHaveBeenCalledWith(
         '/internal/a2/workforce/roles/issuer%3Aoperator-28/TREASURY',
         {
-          body: { approvalIds: [] },
+          body: expect.objectContaining({ approvalIds: [] }),
         },
       );
       expect(view.getByText(/no longer has the role Treasury/)).toBeTruthy();

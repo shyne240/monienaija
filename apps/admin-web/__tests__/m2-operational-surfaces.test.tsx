@@ -122,7 +122,7 @@ test('fraud search distinguishes an empty response from an error', async () => {
   expect(await screen.findByText('Fraud service unavailable')).toBeTruthy();
   expect(screen.queryByText(/No fraud cases for this customer\./i)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Show cases' }));
-  await waitFor(() => expect(screen.getByText(/Fraud cases/i)).toBeTruthy());
+  expect(await screen.findByText(/No fraud cases for this customer\./i)).toBeTruthy();
 });
 
 test('financial displays preserve large NGN amounts and non-NGN minor units', () => {

@@ -58,7 +58,8 @@ it('preserves a contextual UUID and distinguishes unavailable results from a val
   const { rerender } = render(
     <ServicingTargetPicker {...props} value={contextualTarget(customer.id)} />,
   );
-  expect(screen.getByText(customer.id)).toBeTruthy();
+  expect(screen.getByText('the one you were viewing')).toBeTruthy();
+  expect(screen.queryByText(customer.id)).toBeNull();
   expect(ApiClient.get).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Change agent'));
   expect(onChange).toHaveBeenCalledWith(null);
@@ -70,10 +71,10 @@ it('preserves a contextual UUID and distinguishes unavailable results from a val
   await act(async () => {
     jest.advanceTimersByTime(250);
   });
-  expect(screen.getByRole('alert').textContent).toContain('Could not load');
+  expect(screen.getByRole('alert').textContent).toContain('The agent search did not work');
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } });
   await act(async () => {
     jest.advanceTimersByTime(250);
   });
-  expect(screen.getByRole('status').textContent).toContain('No matching agent in your scope');
+  expect(screen.getByRole('status').textContent).toContain('No agent found');
 });

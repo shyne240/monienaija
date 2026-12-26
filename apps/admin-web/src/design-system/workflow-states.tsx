@@ -107,6 +107,9 @@ export interface EmptyStateProps {
  * `ErrorState` instead — a failure is not an empty result, and showing one hides an outage or a
  * permission problem behind a reassuring zero.
  */
+const sameWords = (a: string, b: string) =>
+  a.trim().replace(/\.$/, '') === b.trim().replace(/\.$/, '');
+
 export const EmptyState: React.FC<EmptyStateProps> = ({
   title,
   description,
@@ -116,7 +119,8 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => (
   <div className={['mn-state', 'mn-state--empty', className].filter(Boolean).join(' ')}>
     <p className="mn-state__title">{title}</p>
-    <p className="mn-state__description">{description}</p>
+    {/* Nobody needs to read the same sentence twice. */}
+    {sameWords(title, description) ? null : <p className="mn-state__description">{description}</p>}
     {appliedFilters && appliedFilters.length > 0 ? (
       <div className="mn-state__filters">
         <span className="mn-state__filters-label">Filters applied</span>

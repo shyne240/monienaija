@@ -1,3 +1,4 @@
+import { shortReference } from '../src/utils/short-reference';
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
@@ -99,7 +100,7 @@ it('keeps the maker receipt with a copyable reference and lists only their own p
     "A finance controller has your request",
   );
   expect(receipt).toBeTruthy();
-  expect(screen.getAllByText(id).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(shortReference(id)).length).toBeGreaterThan(0);
   expect(screen.getAllByRole('button', { name: "Copy request number" }).length).toBeGreaterThan(
     0,
   );
@@ -202,8 +203,9 @@ it('gives a controller one queue, one apply action, and reopens the exact saved 
   // The registry below the panel is told to reload, so "rule saved" and the registry agree.
   expect(onApplied).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByText(/Recently completed/));
-  const card = await screen.findByLabelText(`Reward proposal ${appliedId}`);
-  expect(within(card).getByText(ruleId)).toBeTruthy();
+  const card = await screen.findByLabelText(`Reward request ${shortReference(appliedId)}`);
+  expect(within(card).getByText(shortReference(ruleId))).toBeTruthy();
+  expect(within(card).queryByText(ruleId)).toBeNull();
   expect(within(card).getByText(/v2/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Put into use' })).toBeNull();
 });

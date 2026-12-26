@@ -690,7 +690,7 @@ test('S06/S07: resolution review can be cancelled, confirm posts no reason and s
   });
 
   // Closure from RESOLVED is likewise reviewed first and can be cancelled without posting.
-  fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[1]);
+  fireEvent.click(screen.getByRole('button', { name: 'Close case' }));
   expect(screen.getByRole('button', { name: 'Yes, close it' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
   expect(ApiClient.post).toHaveBeenCalledTimes(1);

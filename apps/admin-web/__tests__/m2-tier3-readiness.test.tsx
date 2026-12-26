@@ -20,7 +20,7 @@ test('separates recorded account context from policy-dependent review and expose
   expect(within(signals).getByText('LEVEL_1 · PENDING')).toBeTruthy();
   expect(within(signals).getByText('ELIGIBLE')).toBeTruthy();
   expect(within(workflows).getByText('Not checked yet')).toBeTruthy();
-  expect(within(workflows).getAllByText("None")).toHaveLength(2);
+  expect(within(workflows).getAllByText('Not set up')).toHaveLength(2);
   expect(screen.getByText('Not decided')).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
 });

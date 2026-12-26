@@ -66,7 +66,7 @@ describe('capabilitiesFromScopes', () => {
 
   it('never claims anyone can approve their own proposals', () => {
     const caps = capabilitiesFromScopes([...PREPARER_SCOPES, 'privileged:approve', 'agent.fund']);
-    expect(caps.find((c) => c.label.includes('own proposals'))?.held).toBe(false);
+    expect(caps.find((c) => c.label.includes('your own requests'))?.held).toBe(false);
   });
 
   it('reports no capability at all for an empty scope set', () => {

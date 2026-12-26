@@ -87,7 +87,7 @@ test('editing any criterion invalidates an outstanding search', async () => {
   });
   expect(screen.queryByText('OLD ACTOR')).toBeNull();
   expect(
-    screen.getByText(/Enter an entity ID or search all events\.|Run a search to load records\./),
+    screen.getByText('Type something, or show everything.'),
   ).toBeTruthy();
 });
 

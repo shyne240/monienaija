@@ -138,11 +138,11 @@ test('response that does not match applied filters is unavailable rather than a 
   });
   render(<CashToCashOperationsScreen />);
   await screen.findByRole('button', { name: "See details" });
-  fireEvent.click(screen.getByRole('button', { name: 'Claimed' }));
-  expect(screen.getByText('Applied: All transfers')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Collected' }));
+  expect(screen.getByText('Showing: All transfers')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText(/The transfers could not be read\./i)).toBeTruthy();
-  expect(screen.getByText('Applied: status: CLAIMED')).toBeTruthy();
+  expect(screen.getByText('Showing: Collected')).toBeTruthy();
   expect(screen.queryByRole('button', { name: "See details" })).toBeNull();
 });
 test('journal inspection is invalidated if a refresh changes its journal reference', async () => {

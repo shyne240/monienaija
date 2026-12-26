@@ -92,9 +92,9 @@ describe('Admin Web Portal W5 Reconciliation & Breaks Desk Tests', () => {
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/reconciliation/report');
 
     expect(await findByText("Every balance matches its records, and none is below zero.")).toBeTruthy();
-    expect(await findByText('Every wallet has a calculable ledger-derived balance')).toBeTruthy();
-    expect(await findByText('Financial wallet has no customer binding')).toBeTruthy();
-    expect(getAllByText('WARNING').length).toBeGreaterThan(0);
+    expect(await findByText('Wallets to look at')).toBeTruthy();
+    expect(await findByText('A wallet is not linked to a customer account record')).toBeTruthy();
+    expect(getAllByText('Look').length).toBeGreaterThan(1);
   });
 
   test('should load Trial Balance and display balanced dimensions', async () => {
