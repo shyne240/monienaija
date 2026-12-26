@@ -4,6 +4,8 @@ import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
 import { LimitAssignmentScreen } from '../src/screens/authenticated/LimitAssignmentScreen';
 
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
+
 jest.mock('../src/services/api-client', () => ({
   ApiClient: {
     get: jest.fn(),
@@ -116,17 +118,17 @@ describe('Admin Web batch 03: limit read-only diagnostics', () => {
       expect.stringContaining('/internal/limit-reservations'),
     );
 
-    fireEvent.change(view.getAllByPlaceholderText('Profile code')[0], {
+    fireEvent.change(view.getAllByLabelText('limitProfile').slice(-2)[0], {
       target: { value: 'AGENT_STANDARD' },
     });
-    fireEvent.change(view.getAllByPlaceholderText("Service")[0], { target: { value: 'CASH_IN' } });
-    fireEvent.click(view.getByRole('button', { name: 'Search usage' }));
-    expect((await view.findAllByText('250000')).length).toBeGreaterThan(0);
+    fireEvent.change(view.getAllByPlaceholderText('Product')[0], { target: { value: 'CASH_IN' } });
+    fireEvent.click(view.getByRole('button', { name: 'Search limits used' }));
+    expect((await view.findAllByText('₦2,500.00')).length).toBeGreaterThan(0);
     expect(view.getByText('Total 21 · Page 1 of 2')).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith(
       '/internal/limit-usages?page=1&limit=20&limitProfileCode=AGENT_STANDARD&product=CASH_IN',
     );
-    fireEvent.click(view.getByRole('button', { name: 'Next usage page' }));
+    fireEvent.click(view.getByRole('button', { name: 'Next page of limits used' }));
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
         '/internal/limit-usages?page=2&limit=20&limitProfileCode=AGENT_STANDARD&product=CASH_IN',
@@ -134,9 +136,9 @@ describe('Admin Web batch 03: limit read-only diagnostics', () => {
     );
 
     fireEvent.change(view.getByLabelText("Only old ones"), { target: { value: 'true' } });
-    fireEvent.click(view.getByRole('button', { name: 'Search reservations' }));
-    expect(await view.findByText(/Stale threshold 30 min/)).toBeTruthy();
-    expect((await view.findAllByText('3,600')).length).toBeGreaterThan(0);
+    fireEvent.click(view.getByRole('button', { name: 'Search money on hold' }));
+    expect(await view.findByText(/Counted as old after 30 min/)).toBeTruthy();
+    expect((await view.findAllByText('1 hour')).length).toBeGreaterThan(0);
     expect(view.getByText(/Total 1 · Page 1 of 1/)).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith(
       '/internal/limit-reservations?page=1&limit=20&stale=true',
@@ -149,7 +151,7 @@ describe('Admin Web batch 03: limit read-only diagnostics', () => {
     setPrincipal(['AGENT_NETWORK_MANAGER'], ['agent.assign_limit']);
     const view = render(<LimitAssignmentScreen />);
     expect(view.getByTestId('limit-view-required-notice')).toBeTruthy();
-    expect(view.getByText(/shown only to principals with/)).toBeTruthy();
+    expect(view.getByText(/Your role cannot see the limits already given/)).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalled();
     expect(ApiClient.get).not.toHaveBeenCalledWith(
       expect.stringContaining('/internal/limit-usages'),
@@ -176,17 +178,13 @@ test('customer-context diagnostics remain scoped to that customer', async () => 
         }),
   );
   const view = render(<LimitAssignmentScreen initialCustomerId={customer} />);
-  expect(view.getByText(/Diagnostics are scoped to customer/)).toBeTruthy();
-  for (const input of view.getAllByPlaceholderText("Staff number") as HTMLInputElement[]) {
-    expect(input.value).toBe(customer);
+  expect(view.getByText(/Showing limits for the customer you opened/i)).toBeTruthy();
+  for (const input of view.getAllByLabelText('Who') as HTMLSelectElement[]) {
+    expect(input.value).toBe('CUSTOMER');
     expect(input.disabled).toBe(true);
   }
-  for (const input of view.getAllByPlaceholderText("Who is paying") as HTMLInputElement[]) {
-    expect(input.value).toBe("One customer");
-    expect(input.disabled).toBe(true);
-  }
-  fireEvent.click(view.getByRole('button', { name: 'Search usage' }));
-  fireEvent.click(view.getByRole('button', { name: 'Search reservations' }));
+  fireEvent.click(view.getByRole('button', { name: 'Search limits used' }));
+  fireEvent.click(view.getByRole('button', { name: 'Search money on hold' }));
   await waitFor(() =>
     expect(ApiClient.get).toHaveBeenCalledWith(
       `/internal/limit-usages?page=1&limit=20&principalType=CUSTOMER&principalId=${customer}`,
@@ -225,8 +223,8 @@ test('mismatched diagnostic rows produce an error rather than a false empty or u
       : Promise.resolve({ page: 1, limit: 20, total: 1, totalPages: 1, data: [row] }),
   );
   const view = render(<LimitAssignmentScreen initialCustomerId={customer} />);
-  fireEvent.click(view.getByRole('button', { name: 'Search usage' }));
+  fireEvent.click(view.getByRole('button', { name: 'Search limits used' }));
   expect(await view.findByText("The limits could not be read.")).toBeTruthy();
-  expect(view.queryByText('300')).toBeNull();
-  expect(view.queryByText('No usage rows match these filters.')).toBeNull();
+  expect(view.queryByText('₦3.00')).toBeNull();
+  expect(view.queryByText('Nothing matches your search.')).toBeNull();
 });

@@ -243,7 +243,7 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
   fireEvent.click(screen.getByTestId('rd-approve-p-1'));
   expect(ApiClient.post).not.toHaveBeenCalled();
   const decisionReview = screen.getByTestId('rd-decision-review-dialog');
-  expect(decisionReview.textContent).toContain("Approve “");
+  expect(decisionReview.textContent).toContain('Approve');
   expect(decisionReview.textContent).toContain("Soc analyst");
   expect(decisionReview.textContent).toContain('fee_rule.view (VIEW)');
   expect(decisionReview.textContent).toContain("The owner can then put it into use and give it to staff.");

@@ -546,7 +546,7 @@ const RegistrySection: React.FC<{
       return 'Next: someone puts the approved change into use. Nothing has changed yet.';
     if (status === 'CONSUMED') return 'This change is in use.';
     if (status === 'REJECTED') return 'This request was refused. Nothing changed.';
-    return 'Next: check the approvals workflow for current status.';
+    return 'Next: look under Approvals to see where it is.';
   };
   const copySubpageReference = async (value: string) => {
     try {
@@ -823,7 +823,7 @@ const RegistrySection: React.FC<{
               <strong>No estimated policy.</strong> These are the saved amounts.
             </aside>
             <a href={commissionRef('rule', String(selected.id))} target="_blank" rel="noreferrer">
-              Open saved commission rule
+              Open the commission
             </a>
           </>
         ) : authoringDomain === 'rewards' ? (
@@ -913,7 +913,7 @@ const RegistrySection: React.FC<{
             <CommissionBoundary />
             <p>
               <a href={commissionRef('rule', String(selected.id))} target="_blank" rel="noreferrer">
-                Open saved commission rule
+                Open the commission
               </a>
             </p>
             <StructuredKeyValueList data={selected} />
@@ -1097,7 +1097,7 @@ const RegistrySection: React.FC<{
               }
             }}
           >
-            Open saved profile
+            Open the set of limits
           </Button>{' '}
           <Button size="sm" onClick={() => setProfileResult(null)}>
             Dismiss
@@ -1142,7 +1142,7 @@ const RegistrySection: React.FC<{
               : lastSubpageProposal.verifyError
                 ? `${lastSubpageProposal.verifyError} ${subpageNextStep(lastSubpageProposal.verifiedStatus ?? lastSubpageProposal.status)}`
                 : lastSubpageProposal.verifiedStatus
-                  ? `Confirmed in change history${lastSubpageProposal.requestedAt ? ` · requested ${lastSubpageProposal.requestedAt}` : ''}. ${subpageNextStep(lastSubpageProposal.verifiedStatus)}`
+                  ? `Saved in the change history${lastSubpageProposal.requestedAt ? ` · sent ${lagosDateTime(lastSubpageProposal.requestedAt)}` : ''}. ${subpageNextStep(lastSubpageProposal.verifiedStatus)}`
                   : `This cannot be confirmed yet. ${subpageNextStep(lastSubpageProposal.status)}`}
           </p>
           <p>
@@ -1502,7 +1502,7 @@ const FeeConversionNote: React.FC<{ terms: Record<string, unknown> }> = ({ terms
     <section aria-label="Exact amounts" className="fee-rule-detail__side-card">
       <h3>Exact amounts</h3>
       <div className="mn-cfg__note">
-        <strong>Boundary conversion only</strong>
+        <strong>In naira</strong>
         <span>{parts.join(' ')}</span>
       </div>
     </section>

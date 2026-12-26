@@ -261,7 +261,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                         <span className="commercial-apply__badge">Applied</span>
                       ) : (
                         <span className="commercial-apply__badge commercial-apply__badge--pending">
-                          Approved, not applied
+                          Approved, not in use yet
                         </span>
                       )}
                     </dd>
@@ -298,7 +298,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                       disabled={!canApply}
                       onClick={() => void apply()}
                     >
-                      {busy ? 'Applying…' : 'Apply approved change'}
+                      {busy ? 'Saving…' : 'Put into use'}
                     </button>
                   </div>
                 )}

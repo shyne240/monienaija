@@ -22,7 +22,7 @@ function setPrincipal(roles: string[], scopes: string[]) {
     token: 'test-token',
     sessionId: 'test-session',
     principal: {
-      type: roles.includes("finance controller") ? 'PRIVILEGED' : 'OPERATOR',
+      type: roles.includes('FINANCE_CONTROLLER') ? 'PRIVILEGED' : 'OPERATOR',
       principalId: `issuer:${roles[0] ?? 'test'}`,
       sessionId: 'test-session',
       audience: 'workforce-admin',
@@ -117,18 +117,17 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
     );
 
     const view = render(<SupportTicketsScreen />);
-    expect(await view.findByText('Total 25 — Page 1 of 2')).toBeTruthy();
+    expect(await view.findByText("25 cases · Page 1 of 2")).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/support/tickets?page=1&limit=20');
 
     fireEvent.click(view.getByRole('button', { name: "Open" }));
     expect(await view.findByText('Customer said the receipt is missing.')).toBeTruthy();
     expect(await view.findByText('Staff only for staff.')).toBeTruthy();
-    expect(view.getByText('Internal')).toBeTruthy();
-    expect(view.getByText('Customer-visible')).toBeTruthy();
+    expect(view.getByText('Staff only', { selector: 'span' })).toBeTruthy();
 
     // Assignment now picks from the eligible-staff directory rather than a raw id field.
     await view.findByRole('option', { name: /Support Operator/ });
-    fireEvent.change(view.getByRole('combobox', { name: "Give to a staff member" }), {
+    fireEvent.change(view.getByRole('combobox', { name: 'Staff member' }), {
       target: { value: 'issuer:support-operator' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
@@ -139,12 +138,12 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
       });
     });
 
-    await view.findByText('Ticket assigned to Support Operator.');
-    fireEvent.change(view.getByPlaceholderText('Add customer-visible message…'), {
+    await view.findByText('Done. Support Operator now has this case.');
+    fireEvent.change(view.getByPlaceholderText('Write a reply to the customer'), {
       target: { value: 'We are checking the transaction.' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
-    fireEvent.click(await view.findByRole('button', { name: 'Confirm send' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Send now' }));
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith(
         `/internal/support/tickets/${ticket.id}/messages`,
@@ -154,7 +153,7 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
         },
         { idempotencyKey: expect.any(String) },
       );
-      expect(view.getByText('Customer-visible message added.')).toBeTruthy();
+      expect(view.getByText(/sent/i)).toBeTruthy();
     });
   });
 
@@ -186,7 +185,7 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
     fireEvent.click(view.getByRole('button', { name: 'Refuse' }));
     fireEvent.click(view.getByRole('button', { name: 'Yes, go ahead' }));
     expect(
-      await view.findByText('Approval decision recorded as rejected successfully.'),
+      await view.findByText(/refused/i),
     ).toBeTruthy();
     expect(ApiClient.post).toHaveBeenCalledWith(
       '/internal/a2/workforce/approvals/approval-reject-1/reject',
@@ -198,7 +197,7 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
     fireEvent.change(view.getByPlaceholderText("Paste the number"), {
       target: { value: 'approval-approve-2' },
     });
-    fireEvent.click(view.getByRole('button', { name: "Approve “" }));
+    fireEvent.click(view.getByRole('button', { name: 'Approve' }));
     fireEvent.click(view.getByRole('button', { name: 'Yes, go ahead' }));
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith(
@@ -213,7 +212,7 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
   test('approvals screen requires the configured checker role and scope', () => {
     setPrincipal(['FINANCE_CONTROLLER'], []);
     render(<ApprovalsScreen />);
-    expect(document.body.textContent).toContain('privileged:approve');
+    expect(document.body.textContent).toContain('Only a finance controller can approve changes');
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
 });

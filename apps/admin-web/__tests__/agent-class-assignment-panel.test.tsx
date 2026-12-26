@@ -112,13 +112,13 @@ test('G27 a returned write is not saved until the reopened record confirms the c
   });
   fireEvent.click(screen.getByRole('button', { name: "Change class" }));
   expect(await screen.findByText("Sent")).toBeTruthy();
-  expect(screen.queryByText('Agent class updated.')).toBeNull();
+  expect(screen.queryByText("Class changed.")).toBeNull();
   expect(screen.getByText(/We could not confirm the new class yet\. Open the agent again to check\./i)).toBeTruthy();
 
   rerender(<AgentClassAssignmentPanel {...props} currentClassId="class-2" />);
-  expect(await screen.findByText('Agent class updated.')).toBeTruthy();
+  expect(await screen.findByText("Class changed.")).toBeTruthy();
   expect(screen.getByText(/Saved\./i)).toBeTruthy();
-  expect(screen.getByText('Premium (PREMIUM)')).toBeTruthy();
+  expect(screen.getByText('Premium (Premium)')).toBeTruthy();
 });
 
 test('G27 malformed missing-configuration readiness is unverified, never rendered as fact', () => {

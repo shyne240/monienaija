@@ -35,7 +35,7 @@ it('distinguishes similar proposals by their terms without reading saved rules o
     return { items: [namedFee, globalFee], total: 2 };
   });
   render(<CommercialApprovalInbox canApprove canWrite={false} currentPrincipalId="checker" />);
-  fireEvent.click(screen.getByRole('button', { name: 'Applied fee rules' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Fees put into use' }));
   const cards = await screen.findAllByRole('article', { name: "Fee now in use" });
   expect(cards).toHaveLength(2);
   for (const row of [globalFee, namedFee]) {
@@ -48,7 +48,7 @@ it('distinguishes similar proposals by their terms without reading saved rules o
       'Customer class',
       'Standard',
       'Institution',
-      'Effective from · inclusive',
+      'Starts',
       '2026-12-15 12:00 WAT (Lagos)',
       '2026-12-15 11:00 UTC',
     ])
@@ -58,7 +58,7 @@ it('distinguishes similar proposals by their terms without reading saved rules o
     );
     expect(card.queryByText(row.id)).toBeNull();
   }
-  expect(screen.queryByRole('link', { name: 'Open saved fee rule' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Open the fee' })).toBeNull();
   expect(get.mock.calls.map(([url]) => url)).toEqual([
     '/internal/a2/workforce/approvals?status=REQUESTED',
     history,

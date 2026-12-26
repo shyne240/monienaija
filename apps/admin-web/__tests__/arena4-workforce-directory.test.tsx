@@ -135,7 +135,7 @@ test('requires workforce.role.view and never issues a write request', () => {
 test('lists workforce users with roles, institution scope and account status', async () => {
   render(<WorkforceDirectoryScreen />);
   expect(await screen.findByText('workforce-principal-a')).toBeTruthy();
-  expect(screen.getByText("the owner")).toBeTruthy();
+  expect(screen.getByText("Super admin")).toBeTruthy();
   expect(screen.getByText('1 institution')).toBeTruthy();
   expect(screen.getByTestId('a4-workforce-readonly-notice').textContent).toContain("(can look, cannot change)");
 });
@@ -160,7 +160,7 @@ test('detail shows effective permissions and the no-elevation boundary', async (
   await screen.findByText('workforce-principal-a');
   fireEvent.click(screen.getByRole('button', { name: "View details" }));
 
-  expect(await screen.findByText('Effective permissions (2)')).toBeTruthy();
+  expect(await screen.findByText(/Everything this person can do \(2\)/i)).toBeTruthy();
   expect(screen.getAllByText(/Only the owner can change roles\./i).length).toBeGreaterThan(0);
   expect(screen.getByText('Sensitive permissions')).toBeTruthy();
   expect(document.body.textContent).toContain('MFA');
@@ -188,7 +188,7 @@ test('a view-only operator sees the identity but is told governing needs a role 
   render(<WorkforceDirectoryScreen onGovernAccess={jest.fn()} />);
   await screen.findByText('workforce-principal-a');
   fireEvent.click(screen.getByRole('button', { name: "View details" }));
-  await screen.findByText('Effective permissions (2)');
+  await screen.findByText(/Everything this person can do \(2\)/i);
   expect(screen.queryByTestId('a4-govern-access')).toBeNull();
   expect(document.body.textContent).toContain(
     'changing access requires a role-assignment function',
@@ -352,6 +352,6 @@ test('clears open detail and explains next steps when scope is revoked (404)', a
   fireEvent.click(screen.getByTestId('a4-workforce-refresh'));
   const detailErr = await screen.findByTestId('a4-workforce-detail-error');
   expect(detailErr.textContent).toContain('no longer visible in your directory scope');
-  expect(screen.queryByText('Effective permissions (2)')).toBeNull();
+  expect(screen.queryByText(/Everything this person can do \(2\)/i)).toBeNull();
   expect(screen.getByTestId('a4-workforce-empty-directory')).toBeTruthy();
 });

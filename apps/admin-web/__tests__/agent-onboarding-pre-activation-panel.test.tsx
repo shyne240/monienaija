@@ -41,7 +41,7 @@ test('G07 a malformed limits read is an error, never no-limit-profile, and reloa
       "This class has no limits yet. That does not mean unlimited: services that need a limit will not work.",
     ),
   ).toBeTruthy();
-  expect(screen.getByText(/This class has no limits yet\./i)).toBeTruthy();
+  expect(screen.getAllByText(/This class has no limits yet\./i).length).toBeGreaterThan(0);
   expect(screen.getByTestId('pre-activation-gaps').textContent).toContain("No effective limits");
 });
 
@@ -64,7 +64,7 @@ test('G07 an unverified fee preview errors instead of reading forever', async ()
     'reading…',
   );
   expect(screen.getByTestId('pre-activation-commission-CASH_TO_WALLET').textContent).toContain(
-    'Preview response could not be verified.',
+    'could not be loaded',
   );
 });
 

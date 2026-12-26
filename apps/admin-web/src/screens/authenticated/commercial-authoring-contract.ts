@@ -589,13 +589,13 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     {
       key: 'code',
       uppercase: true,
-      label: 'Service',
+      label: 'Service code',
       type: 'text',
       required: true,
       pattern: '[A-Za-z0-9_]{3,80}',
       hint: 'This cannot be changed later. Use capital letters, numbers and underscores.',
     },
-    { key: 'name', label: 'Product name', type: 'text', required: true },
+    { key: 'name', label: 'Service name', type: 'text', required: true },
     { key: 'description', label: 'Description', type: 'textarea' },
     {
       key: 'domain',
@@ -710,7 +710,7 @@ export function authoringActions(input: {
     return [
       {
         id: 'blocked',
-        label: 'Authoring unavailable',
+        label: 'Cannot be changed here',
         phase: 'request',
         entitled: false,
         unavailableReason: contract.reason,
@@ -721,7 +721,7 @@ export function authoringActions(input: {
     return [
       {
         id: 'read-only',
-        label: 'Authoring unavailable',
+        label: 'Cannot be changed here',
         phase: 'request',
         entitled: false,
         unavailableReason: 'Your role can only look here.',
@@ -763,14 +763,14 @@ const integer = (value: unknown, label: string, max = 10000): number | undefined
   if (value === undefined || value === null || value === '') return undefined;
   const parsed = typeof value === 'number' ? value : Number.parseInt(String(value), 10);
   if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > max)
-    throw new Error(`${label} must be an integer between 0 and ${max}.`);
+    throw new Error(`${label} must be a whole number from 0 to ${max.toLocaleString('en-NG')}.`);
   return parsed;
 };
 const isoInstant = (value: unknown, label: string): string | undefined => {
   const text = trimmed(value);
   if (text === undefined) return undefined;
   const date = new Date(text);
-  if (Number.isNaN(date.getTime())) throw new Error(`${label} must be a valid date/time.`);
+  if (Number.isNaN(date.getTime())) throw new Error(`${label} is not a correct date and time.`);
   return date.toISOString();
 };
 const booleanValue = (value: unknown): boolean | undefined => {
@@ -823,20 +823,19 @@ export function validateLimitAuthoringValues(
   if (mode === 'create' || values.product !== undefined) {
     const product = trimmed(values.product)?.toUpperCase();
     if (!product) {
-      errors.product =
-        'Product is required (2–80 characters: A–Z, 0–9, underscore, dot, or hyphen).';
+      errors.product = 'Service is required.';
     } else if (!LIMIT_PRODUCT_PATTERN.test(product)) {
       errors.product =
-        'Product must be 2–80 characters starting with A–Z, 0–9, or underscore (then A–Z, 0–9, underscore, dot, or hyphen).';
+        'Service can only have capital letters, numbers, underscores, dots and hyphens.';
     }
   }
 
   if (mode === 'create' || values.currency !== undefined) {
     const currency = trimmed(values.currency)?.toUpperCase();
     if (!currency) {
-      errors.currency = 'Currency is required (3-letter ISO code).';
+      errors.currency = 'Currency is required. For example NGN.';
     } else if (!CURRENCY_CODE_PATTERN.test(currency)) {
-      errors.currency = 'Currency must be a 3-letter ISO code.';
+      errors.currency = 'Currency must be three letters. For example NGN.';
     }
   }
 
@@ -857,12 +856,12 @@ export function validateLimitAuthoringValues(
 
   const rawDirection = trimmed(values.direction)?.toUpperCase();
   if (rawDirection && !(LIMIT_DIRECTIONS as readonly string[]).includes(rawDirection)) {
-    errors.direction = `Direction must be one of: ${LIMIT_DIRECTIONS.join(', ')}.`;
+    errors.direction = 'Choose if it is for money in or money out.';
   }
 
   const rawChannel = trimmed(values.channel);
   if (rawChannel && rawChannel.length > 30) {
-    errors.channel = 'Channel must be 30 characters or fewer.';
+    errors.channel = 'Choose the app or agent.';
   }
 
   const hasMinor = hasRawValue(values.limitValueMinor);
@@ -889,7 +888,7 @@ export function validateLimitAuthoringValues(
           : '';
     const parsed = WHOLE_INT_PATTERN.test(countText) ? Number(countText) : NaN;
     if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 1_000_000_000) {
-      errors.limitValueCount = 'Count limit must be an integer between 0 and 1000000000.';
+      errors.limitValueCount = 'How many times must be a whole number.';
     }
   }
 
@@ -952,13 +951,13 @@ export function validateLimitAuthoringValues(
           : '';
     const parsed = WHOLE_INT_PATTERN.test(priorityText) ? Number(priorityText) : NaN;
     if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 100000) {
-      errors.priority = 'Priority must be an integer between 0 and 100000.';
+      errors.priority = 'Priority must be a whole number from 0 to 100,000.';
     }
   }
 
   const reason = trimmed(values.reason);
   if (!reason || reason.length > 500) {
-    errors.reason = 'Say why, in up to 500 letters.';
+    errors.reason = 'Write the reason. Up to 500 letters.';
   }
 
   return errors;
@@ -985,46 +984,47 @@ export function validateProductAuthoringValues(
   ) => {
     const text = trimmed(raw)?.toUpperCase();
     if (!text) {
-      if (required) errors[key] = `${label} is required.`;
+      if (required) errors[key] = `Fill in “${label}”.`;
       return;
     }
     if (!allowed.includes(text)) {
-      errors[key] = `${label} must be one of: ${allowed.join(', ')}.`;
+      errors[key] = `Choose “${label}” from the list.`;
     }
   };
 
   if (mode === 'create') {
     const code = trimmed(values.code)?.toUpperCase();
     if (!code) {
-      errors.code = 'Product code is required (3–80 characters: A–Z, 0–9, underscore).';
+      errors.code = 'Service code is required.';
     } else if (!PRODUCT_CODE_PATTERN.test(code)) {
-      errors.code = 'Product code must be 3–80 characters using A–Z, 0–9, or underscore.';
+      errors.code =
+        'Service code must have at least 3 letters. Use capital letters, numbers and underscores.';
     }
   }
 
   const name = trimmed(values.name);
   if (mode === 'create' || values.name !== undefined) {
     if (!name) {
-      errors.name = 'Product name is required (1–160 characters).';
+      errors.name = 'Service name is required.';
     } else if (name.length > 160) {
-      errors.name = 'Product name must be 160 characters or fewer.';
+      errors.name = 'Service name must be 160 letters or fewer.';
     }
   }
 
-  checkEnum('domain', values.domain, PRODUCT_DOMAINS, 'Domain', mode === 'create');
+  checkEnum('domain', values.domain, PRODUCT_DOMAINS, 'Who uses it', mode === 'create');
 
   if (mode === 'create') {
     const currency = trimmed(values.currency)?.toUpperCase();
     if (!currency) {
-      errors.currency = 'Currency is required (3-letter ISO code).';
+      errors.currency = 'Currency is required. For example NGN.';
     } else if (!CURRENCY_CODE_PATTERN.test(currency)) {
-      errors.currency = 'Currency must be a 3-letter ISO code.';
+      errors.currency = 'Currency must be three letters. For example NGN.';
     }
 
-    checkEnum('productScope', values.productScope, PRODUCT_SCOPES, 'Service', true);
+    checkEnum('productScope', values.productScope, PRODUCT_SCOPES, 'Version of the app', true);
   }
 
-  checkEnum('status', values.status, PRODUCT_STATUSES, 'Account status', mode === 'create');
+  checkEnum('status', values.status, PRODUCT_STATUSES, 'Status', mode === 'create');
   checkEnum(
     'configurationStatus',
     values.configurationStatus,
@@ -1035,7 +1035,7 @@ export function validateProductAuthoringValues(
 
   const reason = trimmed(values.reason);
   if (!reason || reason.length > 500) {
-    errors.reason = 'Say why, in up to 500 letters.';
+    errors.reason = 'Write the reason. Up to 500 letters.';
   }
 
   return errors;
@@ -1063,7 +1063,7 @@ function buildAuthoringPayloadForMode(
   }
 
   const reason = trimmed(values.reason);
-  if (!reason || reason.length > 500) throw new Error('Say why, in up to 500 letters.');
+  if (!reason || reason.length > 500) throw new Error('Write the reason. Up to 500 letters.');
 
   const base: Record<string, unknown> = { reason };
   const put = (key: string, value: unknown) => {

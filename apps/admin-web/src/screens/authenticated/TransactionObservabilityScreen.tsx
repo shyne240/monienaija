@@ -8,7 +8,7 @@ import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import './transaction-workspace.css';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
-import { formatFinancialAmount, formatMinorUnits } from '../../utils/financial-display';
+import { formatFinancialAmount } from '../../utils/financial-display';
 import {
   FinanceOperationsApi,
   type TransactionJournalLink,
@@ -658,7 +658,7 @@ const TransactionWorkspace: React.FC<
                       <td>{plainWords(item.type)}</td>
                       <td>{plainWords(item.status)}</td>
                       <td>{plainWords(item.direction)}</td>
-                      <td>{formatMinorUnits(item.amountMinor, item.currency)}</td>
+                      <td>{formatFinancialAmount(item.amountMinor, item.currency)}</td>
                       <td>{item.reference || '—'}</td>
                       <td>{lagosDateTime(item.createdAt)}</td>
                       <td>
@@ -1415,7 +1415,9 @@ const TransactionWorkspace: React.FC<
               <dt>Direction</dt>
               <dd>{plainWords(selectedHistory.direction)}</dd>
               <dt>Amount</dt>
-              <dd>{formatMinorUnits(selectedHistory.amountMinor, selectedHistory.currency)}</dd>
+              <dd>
+                {formatFinancialAmount(selectedHistory.amountMinor, selectedHistory.currency)}
+              </dd>
               <dt>Reference</dt>
               <dd>{selectedHistory.reference || '—'}</dd>
               <dt>Created</dt>

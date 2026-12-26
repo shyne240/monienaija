@@ -154,7 +154,7 @@ const ProposalCard: React.FC<{
         <div className="reward-proposal__actions">
           {proposal.canApply ? (
             <Button size="sm" onClick={() => onApply(proposal)} disabled={busy}>
-              {busy ? 'Applying…' : 'Apply approved reward rule'}
+              {busy ? 'Saving…' : 'Put into use'}
             </Button>
           ) : (
             <p className="reward-proposal__hint">

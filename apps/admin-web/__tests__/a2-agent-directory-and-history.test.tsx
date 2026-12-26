@@ -5,6 +5,8 @@ import { AgentUnifiedHistoryPanel } from '../src/components/AgentUnifiedHistoryP
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
 
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
+
 jest.mock('../src/services/api-client', () => ({
   ApiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
 }));
@@ -99,7 +101,7 @@ test('search composes encoded server filters, resets the page, and ignores a sta
     target: { value: ' an & _agent ' },
   });
   fireEvent.change(screen.getByLabelText('agentClass'), { target: { value: classId } });
-  fireEvent.change(screen.getByLabelText('Aggregator ID (active assignments)'), {
+  fireEvent.change(screen.getByLabelText('aggregator'), {
     target: { value: aggregatorId },
   });
   fireEvent.change(screen.getByLabelText('Sort agents'), { target: { value: 'oldest' } });
@@ -146,7 +148,7 @@ test('business-name search sends the term the staff typed, unmodified, as the di
   render(<AgentNetworkScreen />);
   // Copy changed when the shared empty state was adopted: the state now says the read succeeded
   // and names the applied filters, rather than a bare "no agents" that reads like a failure.
-  await screen.findByText('No agents match the current filters');
+  await screen.findByText("No agents yet");
   fireEvent.change(screen.getByLabelText('Find an agent'), {
     target: { value: '  Zuru Kad' },
   });
@@ -171,11 +173,11 @@ test('review queue opens an off-page Agent and only offers activation for a conf
   });
   render(<AgentNetworkScreen initialOpenApplications />);
   fireEvent.click(await screen.findByRole('button', { name: "Start" }));
-  await screen.findByText(/activated as Agent/);
+  await screen.findByText(/can now work\./);
   await waitFor(() => expect(screen.queryByRole('button', { name: "Activate" })).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Open agent' }));
   expect(
-    await within(await screen.findByRole('region', { name: "An agent" })).findByText(
+    await within(await screen.findByRole('region', { name: "Agent" })).findByText(
       offPage.reference,
     ),
   ).toBeTruthy();
@@ -183,7 +185,7 @@ test('review queue opens an off-page Agent and only offers activation for a conf
 });
 
 test.each([
-  [403, 'You are not entitled to view this Agent.'],
+  [403, 'Your role cannot see this agent.'],
   [404, 'Agent not found.'],
 ])('direct navigation surfaces %s without opening another Agent', async (status, text) => {
   get.mockImplementation(async (path: string) => {
@@ -208,7 +210,7 @@ test('a later selection supersedes an in-flight direct lookup', async () => {
   render(<AgentNetworkScreen initialAgentId={offPage.id} />);
   fireEvent.click(await screen.findByRole('button', { name: "Open agent" }));
   await act(async () => older.resolve(offPage));
-  const dialog = within(screen.getByRole('region', { name: "An agent" }));
+  const dialog = within(screen.getByRole('region', { name: "Agent" }));
   expect(dialog.getByText(onPage.reference)).toBeTruthy();
   expect(dialog.queryByText(offPage.reference)).toBeNull();
   expect(get).not.toHaveBeenCalledWith(`/internal/agents/${offPage.id}/financial-position`);
@@ -243,19 +245,19 @@ test('outlet drill-down reads assigned terminals and rejects a mismatched parent
   });
   render(<AgentNetworkScreen />);
   fireEvent.click(await screen.findByRole('button', { name: "Open agent" }));
-  fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show outlets and POS" }));
   fireEvent.click(
-    await screen.findByRole('button', { name: `Inspect outlet ${outlet.reference}` }),
+    await screen.findByRole('button', { name: `Open outlet ${outlet.reference}` }),
   );
   expect(
-    await within(screen.getByRole('region', { name: 'Outlet record details' })).findByText(
-      'TERMINAL-A2 · ACTIVE',
+    await within(screen.getByRole('region', { name: 'Outlet details' })).findByText(
+      'TERMINAL-A2 · Active',
     ),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: `Inspect terminal ${terminal.reference}` }));
-  const details = within(screen.getByRole('region', { name: 'Terminal record details' }));
+  fireEvent.click(screen.getByRole('button', { name: `Open POS ${terminal.reference}` }));
+  const details = within(screen.getByRole('region', { name: 'POS details' }));
   expect((await details.findByRole('alert')).textContent).toContain(
-    'Terminal details did not match',
+    'These details do not match',
   );
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -318,11 +320,11 @@ test('suspended outlets are not offered for creation or terminal reactivation', 
   });
   render(<AgentNetworkScreen />);
   fireEvent.click(await screen.findByRole('button', { name: "Open agent" }));
-  fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
-  const reactivate = await screen.findByRole('button', { name: 'Reactivate terminal' });
+  fireEvent.click(screen.getByRole('button', { name: "Show outlets and POS" }));
+  const reactivate = await screen.findByRole('button', { name: `Unblock POS ${terminal.reference}` });
   expect((reactivate as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.queryByRole('button', { name: 'Create terminal' })).toBeNull();
-  expect(screen.getByText('Create an active outlet before adding a terminal.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add POS' })).toBeNull();
+  expect(screen.getByText('Add an outlet before you add a POS.')).toBeTruthy();
   fireEvent.click(reactivate);
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -345,20 +347,20 @@ test('an explicit aggregator context selects the relationship-gated outlet creat
   });
   render(<AgentNetworkScreen />);
   fireEvent.click(await screen.findByRole('button', { name: "Open agent" }));
-  fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
-  const form = within(await screen.findByRole('form', { name: 'Create outlet form' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show outlets and POS" }));
+  const form = within(await screen.findByRole('form', { name: 'Add an outlet' }));
   fireEvent.change(form.getByLabelText('Outlet reference'), {
     target: { value: outlet.reference },
   });
   fireEvent.change(form.getByLabelText('Outlet name'), { target: { value: outlet.name } });
-  const context = form.getByLabelText(/Outlet aggregator ID/);
+  const context = form.getByLabelText(/Outlet group head/);
   fireEvent.change(context, { target: { value: 'bad-aggregator' } });
-  fireEvent.click(form.getByRole('button', { name: 'Create outlet' }));
+  fireEvent.click(form.getByRole('button', { name: 'Add outlet' }));
   expect(await screen.findByText("Choose the group head from the list.")).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
   fireEvent.change(context, { target: { value: aggregatorId } });
-  fireEvent.click(form.getByRole('button', { name: 'Create outlet' }));
-  expect(await screen.findByText(`Outlet ${outlet.reference} created.`)).toBeTruthy();
+  fireEvent.click(form.getByRole('button', { name: 'Add outlet' }));
+  expect(await screen.findByText(`Outlet ${outlet.reference} added.`)).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledWith(
     `/internal/aggregators/${aggregatorId}/agents/${onPage.id}/outlets`,
     {
@@ -384,10 +386,10 @@ test('late receiving-number data cannot appear in another Agent drawer', async (
     within(screen.getByText(reference).closest('tr')!).getByRole('button', { name: "Open agent" });
   await screen.findByText(onPage.reference);
   fireEvent.click(view(onPage.reference));
-  fireEvent.click(screen.getByRole('button', { name: 'Load receiving number' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show the number" }));
+  fireEvent.click(screen.getByRole('button', { name: 'All agents' }));
   fireEvent.click(view(offPage.reference));
-  fireEvent.click(screen.getByRole('button', { name: 'Load receiving number' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show the number" }));
   await screen.findByText('8222222222');
   await act(async () =>
     previous.resolve({ agentId: onPage.id, receivingNumber: '8111111111', status: 'ACTIVE' }),
@@ -406,9 +408,9 @@ test('an estate response with a terminal outside the Agent’s listed outlets fa
   });
   render(<AgentNetworkScreen />);
   fireEvent.click(await screen.findByRole('button', { name: "Open agent" }));
-  fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
+  fireEvent.click(screen.getByRole('button', { name: "Show outlets and POS" }));
   await screen.findByText(/The outlets or POS could not be read\. Refresh both lists\./i);
-  expect(screen.queryByRole('button', { name: 'Create terminal' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add POS' })).toBeNull();
   expect(screen.queryByText(terminal.reference)).toBeNull();
 });
 
@@ -425,17 +427,17 @@ test('refreshing an ineligible parent does not silently reassign a terminal draf
   });
   render(<AgentNetworkScreen />);
   fireEvent.click(await screen.findByRole('button', { name: "Open agent" }));
-  fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
-  fireEvent.change(await screen.findByLabelText('Terminal reference'), {
+  fireEvent.click(screen.getByRole('button', { name: "Show outlets and POS" }));
+  fireEvent.change(await screen.findByLabelText('POS reference'), {
     target: { value: 'DRAFT-TERMINAL' },
   });
   refreshed = true;
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh outlets & terminals' }));
-  expect(((await screen.findByLabelText('Terminal outlet')) as HTMLSelectElement).value).toBe('');
-  expect((screen.getByLabelText('Terminal reference') as HTMLInputElement).value).toBe(
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh outlets and POS' }));
+  expect(((await screen.findByLabelText('Outlet of the POS')) as HTMLSelectElement).value).toBe('');
+  expect((screen.getByLabelText('POS reference') as HTMLInputElement).value).toBe(
     'DRAFT-TERMINAL',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Create terminal' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add POS' }));
   expect(ApiClient.post).not.toHaveBeenCalled();
-  await screen.findByText(/an outlet selection are required/);
+  await screen.findByText(/Type a reference \(at least 3 letters\) and choose an outlet\./);
 });

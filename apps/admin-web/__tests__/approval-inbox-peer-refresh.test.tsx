@@ -51,7 +51,7 @@ function counts() {
   };
   return {
     pending: read(/Awaiting decision/),
-    approved: read(/Approved — not applied/),
+    approved: read(/Approved, not in use yet/),
     decided: read(/Decided or closed/),
   };
 }

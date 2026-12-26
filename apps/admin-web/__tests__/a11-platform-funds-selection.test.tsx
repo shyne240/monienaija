@@ -195,7 +195,7 @@ test('an open comparison A is never rendered as B after B access is revoked', as
   });
   render(<PlatformFundsScreen />);
   fireEvent.click(await screen.findByText('A11-STMT-A-1129'));
-  expect(await screen.findByText(/Statement\s*A11-STMT-A-1129/)).toBeTruthy();
+  expect(await screen.findByText(/A11-STMT-A-1129/i)).toBeTruthy();
   expect(
     document
       .querySelector('section[aria-label="Comparison detail"]')
@@ -241,7 +241,7 @@ test('a late A response cannot replace the newer B denial', async () => {
   });
   render(<PlatformFundsScreen />);
   fireEvent.click(await screen.findByText('A11-STMT-A-1129'));
-  expect(await screen.findByText(/Statement\s*A11-STMT-A-1129/)).toBeTruthy();
+  expect(await screen.findByText(/A11-STMT-A-1129/i)).toBeTruthy();
 
   fireEvent.click(screen.getByText('A11-STMT-B-1129'));
   await screen.findByTestId('platform-funds-detail-denial');
@@ -270,7 +270,7 @@ test('rapid alternating selections settle on the newest selection only', async (
   });
   render(<PlatformFundsScreen />);
   fireEvent.click(await screen.findByText('A11-STMT-A-1129'));
-  await screen.findByText(/Statement\s*A11-STMT-A-1129/);
+  await screen.findByText(/A11-STMT-A-1129/i);
 
   // B is in flight, then A is clicked again (denied here), then B again.
   fireEvent.click(screen.getByText('A11-STMT-B-1129'));

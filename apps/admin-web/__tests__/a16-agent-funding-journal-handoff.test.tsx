@@ -75,11 +75,11 @@ function mockFundingReads() {
 }
 
 async function loadExecutedRow(view: ReturnType<typeof render>) {
-  const agentInput = view.queryByLabelText("An agent");
+  const agentInput = view.queryByLabelText('Agent');
   if (agentInput) fireEvent.change(agentInput, { target: { value: AGENT_ID } });
   fireEvent.click(view.getByRole('button', { name: "Show requests" }));
   fireEvent.click(
-    await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXECUTED`) }),
+    await view.findByRole('button', { name: /· Done, the money has moved$/ }),
   );
   await view.findByTestId('funding-journal-receipt');
 }
@@ -104,11 +104,11 @@ describe('Arena 16 — agent-funding journal handoff', () => {
 
     expect(view.queryByTestId('open-funding-journal')).toBeNull();
     const receipt = view.getByTestId('funding-journal-receipt');
-    expect(receipt.textContent).toContain(`Journal reference: ${JOURNAL_ID}`);
+    expect(receipt.textContent).toContain(`Record number: ${JOURNAL_ID}`);
     expect(receipt.textContent).not.toContain('does not hold');
     const note = view.getByTestId('funding-journal-handoff-unwired');
-    expect(note.textContent).toContain('holds the ledger.view function');
-    expect(note.textContent).toContain('Ledger workspace');
+    expect(note.textContent).toContain('You can open this record under');
+    expect(note.textContent).toContain('Accounting records');
   });
 
   test('the funding-only workspace hands the posted journal to a checker holding ledger.view', async () => {

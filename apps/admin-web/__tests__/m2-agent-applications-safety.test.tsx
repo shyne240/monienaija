@@ -61,7 +61,7 @@ beforeEach(() => {
   });
 });
 async function loadQueue() {
-  fireEvent.click(screen.getByRole('button', { name: 'Load applications' }));
+  fireEvent.click(screen.getByRole('button', { name: "Search" }));
   await screen.findByText('APP-1');
 }
 
@@ -92,18 +92,18 @@ test('unmatched decision receipts remain unconfirmed and block writes until a fr
   fireEvent.click(screen.getByRole('button', { name: "Start review" }));
   expect(await screen.findByText(/outcome not confirmed/)).toBeTruthy();
   expect(screen.queryByText(/marked under review\./)).toBeNull();
-  expect((screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Refresh applications' }));
   await screen.findByRole('button', { name: 'I have checked it' });
-  expect((screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   fireEvent.click(
     screen.getByRole('button', { name: 'I have checked it' }),
   );
-  expect((screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
     false,
   );
 });
@@ -114,7 +114,7 @@ test('one in-flight action blocks competing actions and a session change suppres
   render(<AgentNetworkScreen />);
   await loadQueue();
   fireEvent.click(screen.getByRole('button', { name: "Start review" }));
-  fireEvent.click(screen.getByRole('button', { name: "Approve “" }));
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   session('session-2');
   await act(async () => {
@@ -131,7 +131,7 @@ test('read-only and missing activation grants cannot perform application mutatio
   });
   const view = render(<AgentNetworkScreen />);
   await loadQueue();
-  expect((screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   expect(
@@ -199,7 +199,7 @@ test('a queue read started before an uncertain decision cannot clear the retry l
     staleRead.resolve([app]);
     await staleRead.promise;
   });
-  expect((screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   expect(screen.getByText(/We could not confirm that the last step was saved\. Refresh the list and look at the application before trying again\./i)).toBeTruthy();
@@ -277,7 +277,7 @@ test('uncertain new application requires fresh queue and explicit review before 
   expect(classSelect.value).toBe('class-1');
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
   await screen.findByText(/We could not confirm it was saved\. Check the applications before you try again\./i);
-  fireEvent.click(screen.getByRole('button', { name: 'Load applications' }));
+  fireEvent.click(screen.getByRole('button', { name: "Search" }));
   await screen.findByRole('button', { name: 'I have checked it' });
   expect((screen.getByRole('button', { name: 'Save draft' }) as HTMLButtonElement).disabled).toBe(
     true,

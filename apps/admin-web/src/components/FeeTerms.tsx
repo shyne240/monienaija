@@ -9,13 +9,13 @@ export const feeRef = (kind: 'proposal' | 'rule', id: string) =>
     : '#fee/unavailable';
 export const feeState = (status: string) =>
   ({
-    REQUESTED: 'Awaiting review',
-    APPROVED: 'Approved — not applied',
-    CONSUMED: 'Applied',
-    REJECTED: 'Rejected',
+    REQUESTED: 'Waiting for approval',
+    APPROVED: 'Approved, not in use yet',
+    CONSUMED: 'In use',
+    REJECTED: 'Refused',
     EXPIRED: 'Expired',
     CANCELLED: 'Cancelled',
-  })[typeof status === 'string' ? status.trim() : ''] ?? 'State could not be verified';
+  })[typeof status === 'string' ? status.trim() : ''] ?? 'We could not read the status';
 export const isFeeAction = (action: string) =>
   action === 'FEE_RULE_CREATE' || action === 'FEE_RULE_MODIFY';
 export type FeeNames = Partial<
@@ -23,10 +23,10 @@ export type FeeNames = Partial<
 >;
 export const feeActionLabel = (action: string) =>
   action === 'FEE_RULE_CREATE'
-    ? 'Create fee rule'
+    ? 'New fee'
     : action === 'FEE_RULE_MODIFY'
-      ? 'Change fee rule'
-      : 'Fee rule action could not be verified';
+      ? 'Change a fee'
+      : 'Fee request';
 export function FeeClocks({ instant }: { instant: string }) {
   if (typeof instant !== 'string' || !instant.trim() || !Number.isFinite(Date.parse(instant)))
     return <>The dates are not correct</>;

@@ -9,6 +9,8 @@ import { SystemHealthScreen } from '../src/screens/authenticated/SystemHealthScr
 import { WorkforceAdminScreen } from '../src/screens/authenticated/WorkforceAdminScreen';
 import { canAccessAdminView } from '../src/screens/authenticated/navigation-access';
 
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
+
 jest.mock('../src/services/api-client', () => ({
   ApiClient: {
     get: jest.fn(),
@@ -26,7 +28,7 @@ function setPrincipal(roles: string[], scopes: string[]) {
     token: 'test-token',
     sessionId: 'test-session',
     principal: {
-      type: roles.includes("the owner") ? 'PRIVILEGED' : 'OPERATOR',
+      type: roles.includes('SUPER_ADMIN') ? 'PRIVILEGED' : 'OPERATOR',
       principalId: `issuer:${roles[0] ?? 'test'}`,
       sessionId: 'test-session',
       audience: 'workforce-admin',
@@ -159,7 +161,7 @@ describe('Admin Web shared-screen improvements', () => {
     );
     expect(view.container.querySelector('pre')).toBeNull();
 
-    fireEvent.change(view.getByLabelText("Press Refresh to try again."), { target: { value: 'FAILED' } });
+    fireEvent.change(view.getByLabelText("Status"), { target: { value: 'FAILED' } });
     fireEvent.change(view.getByLabelText('Event type'), { target: { value: 'KYC_APPROVED' } });
     fireEvent.click(view.getByRole('button', { name: 'Search' }));
     await waitFor(() => {
@@ -205,14 +207,14 @@ describe('Admin Web shared-screen improvements', () => {
     expect(view.getByText("Operations")).toBeTruthy();
     expect(view.container.querySelector('pre')).toBeNull();
 
-    fireEvent.change(view.getByPlaceholderText("Support person"), {
+    fireEvent.change(view.getByLabelText('staff'), {
       target: { value: 'support-user-42' },
     });
     fireEvent.change(view.getByPlaceholderText('For example, left the company'), {
       target: { value: 'Access no longer required' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Switch off a login User' }));
-    fireEvent.click(view.getByRole('button', { name: 'Yes, switch it off' }));
+    fireEvent.click(view.getByRole('button', { name: 'Switch off login' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Yes, switch it off' }));
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith(
         '/internal/admin/support/workforce-users/support-user-42/disable',
@@ -286,7 +288,7 @@ describe('Admin Web shared-screen improvements', () => {
 
     const view = render(<CustomerDirectoryScreen />);
     fireEvent.click(
-      await view.findByRole('button', { name: 'Open the customer for Synthetic Customer' }),
+      await view.findByRole('button', { name: "Open customer for Synthetic Customer" }),
     );
     expect((await view.findAllByText('Synthetic Customer')).length).toBeGreaterThan(0);
     expect(view.queryByText('Identity Documents')).toBeNull();
@@ -336,14 +338,14 @@ describe('Admin Web shared-screen improvements', () => {
 
     const view = render(<CustomerDirectoryScreen />);
     fireEvent.click(
-      await view.findByRole('button', { name: 'Open the customer for Restricted Customer' }),
+      await view.findByRole('button', { name: "Open customer for Restricted Customer" }),
     );
     fireEvent.click(await view.findByRole('tab', { name: "Details and contact" }));
     expect(
-      await view.findByText('Contact details are restricted to authorized contact-method viewers.'),
+      await view.findByText('Your role cannot see phones and email.'),
     ).toBeTruthy();
     expect(
-      view.getByText('Address details are restricted to authorized address viewers.'),
+      view.getByText('Your role cannot see addresses.'),
     ).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalledWith('/customers/cust-2/addresses');
     expect(ApiClient.get).not.toHaveBeenCalledWith('/customers/cust-2/contact-methods');

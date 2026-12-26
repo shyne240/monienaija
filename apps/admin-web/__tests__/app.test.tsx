@@ -292,7 +292,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     fireEvent.click(getByText('Approvals inbox'));
 
     // Fill verification form
-    fireEvent.change(getByPlaceholderText("Paste the number"), {
+    fireEvent.change(getByPlaceholderText('Paste the number'), {
       target: { value: 'approval-uuid-555' },
     });
     fireEvent.change(getByPlaceholderText('Why you decided this'), {
@@ -310,7 +310,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
       );
       expect(
         getByText(
-          'Approval recorded. The underlying action may require a separate execution step.',
+          /^Approved\./,
         ),
       ).toBeTruthy();
     });

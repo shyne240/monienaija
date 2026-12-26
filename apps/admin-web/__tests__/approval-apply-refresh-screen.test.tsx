@@ -106,23 +106,23 @@ test('a successful Apply updates the evaluation counters and groups the proposal
   render(<ApprovalsScreen />);
 
   // Before: the proposal is approved and waiting to be applied.
-  fireEvent.click(await screen.findByRole('button', { name: /Approved — not applied/i }));
-  const apply = await screen.findByRole('button', { name: 'Apply approved fee' });
+  fireEvent.click(await screen.findByRole('button', { name: /Approved, not in use yet/i }));
+  const apply = await screen.findByRole('button', { name: 'Put into use' });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   const listReadsBeforeApply = countRefreshes(calls);
 
   fireEvent.click(apply);
 
   // The receipt is on screen...
-  expect(await screen.findByText(/rule v1/)).toBeTruthy();
-  expect(screen.getByRole('link', { name: /Open saved fee rule/i }).getAttribute('href')).toContain(
+  expect(await screen.findByText(/In use · version 1/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: /Open the fee/i }).getAttribute('href')).toContain(
     RULE_ID,
   );
 
   // ...the counters have already moved, because the screen re-read the list itself.
   await waitFor(() => {
     expect(screen.getByRole('button', { name: /Awaiting decision \(0\)/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Approved — not applied \(0\)/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Approved, not in use yet \(0\)/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Decided or closed \(1\)/i })).toBeTruthy();
   });
 
@@ -135,7 +135,7 @@ test('a successful Apply updates the evaluation counters and groups the proposal
   expect(within(decided).getByTestId(`approval-row-${PROPOSAL_ID}`)).toBeTruthy();
   // The row itself now reflects application, which only holds once the server really consumed it.
   expect(
-    within(decided).getByRole('link', { name: /Review fee proposal and find saved rule/i }),
+    within(decided).getByRole('link', { name: /Check fee request and find saved rule/i }),
   ).toBeTruthy();
   expect(screen.queryByText(/No approvals in "Decided or closed"/)).toBeNull();
 });
@@ -151,13 +151,13 @@ test('a refused Apply leaves the proposal exactly where it was', async () => {
   });
   render(<ApprovalsScreen />);
 
-  fireEvent.click(await screen.findByRole('button', { name: /Approved — not applied/i }));
-  const apply = await screen.findByRole('button', { name: 'Apply approved fee' });
+  fireEvent.click(await screen.findByRole('button', { name: /Approved, not in use yet/i }));
+  const apply = await screen.findByRole('button', { name: 'Put into use' });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 
-  expect(await screen.findByText(/Apply response did not identify the saved rule/i)).toBeTruthy();
+  expect(await screen.findByText(/We could not confirm it was saved/i)).toBeTruthy();
   // Still approved-not-applied, because that is the truth: nothing was written.
-  expect(screen.getByRole('button', { name: /Approved — not applied \(1\)/i })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Approved, not in use yet \(1\)/i })).toBeTruthy();
   expect(screen.getByRole('button', { name: /Decided or closed \(0\)/i })).toBeTruthy();
 });

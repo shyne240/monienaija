@@ -137,11 +137,12 @@ export function rewardField(
     typeof values.currency === 'string' && values.currency.trim()
       ? values.currency.trim().toUpperCase()
       : 'NGN';
+  const unit = currency === 'NGN' ? '₦' : currency;
   switch (spec.key) {
     case 'productCode':
       return {
         ...spec,
-        label: 'Product',
+        label: 'Service',
         hint: 'Choose a service that is switched on.',
       };
     case REWARD_PERCENT_KEY:
@@ -153,18 +154,18 @@ export function rewardField(
         hint: 'For example 0.5.',
       };
     case 'flatRewardMinor':
-      return { ...spec, label: `Flat reward (${currency})`, pattern: DECIMAL_PATTERN };
+      return { ...spec, label: `Fixed reward (${unit})`, pattern: DECIMAL_PATTERN };
     case 'minimumRewardMinor':
-      return { ...spec, label: `Minimum per reward (${currency})`, pattern: DECIMAL_PATTERN };
+      return { ...spec, label: `Smallest reward (${unit})`, pattern: DECIMAL_PATTERN };
     case 'maximumRewardMinor':
-      return { ...spec, label: `Maximum per reward (${currency})`, pattern: DECIMAL_PATTERN };
+      return { ...spec, label: `Biggest reward (${unit})`, pattern: DECIMAL_PATTERN };
     default:
       return spec;
   }
 }
 
 /** Human-readable cap used where the rule is read back (receipt, queue, saved rule). */
-export const MAXIMUM_LABEL = 'Maximum per reward';
+export const MAXIMUM_LABEL = 'Biggest reward';
 
 /**
  * The reviewed reward proposal.
@@ -192,6 +193,6 @@ export function reviewReward(
     typeof maximum === 'string' &&
     BigInt(minimum) > BigInt(maximum)
   )
-    throw new Error('Minimum per reward must not exceed the maximum per reward.');
+    throw new Error('The smallest reward cannot be more than the biggest reward.');
   return body;
 }

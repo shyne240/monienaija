@@ -10,7 +10,7 @@ import { useAuthStore } from '../src/store/auth-store';
  * The commercial card and the evaluation inbox are siblings on the Approvals page. Approving in
  * the card changed the record's status on the server, but the card never told the page, so the
  * evaluation inbox kept counting the proposal under "Awaiting decision" while the card said
- * "Approved — not applied".
+ * "Approved, not in use yet".
  *
  * This drives the real screen against a service stub whose state changes when a decision is
  * recorded, and asserts the counters and the grouping settle without a manual refresh.
@@ -101,19 +101,25 @@ test('approving moves the proposal out of "Awaiting decision" with no manual ref
     expect(screen.getByRole('button', { name: /Awaiting decision \(1\)/i })).toBeTruthy();
   });
 
-  const approve = await screen.findByRole('button', { name: "Approve" });
+  const approve = await waitFor(() => {
+    const inCard = screen
+      .getAllByRole('button', { name: 'Approve' })
+      .find((button) => button.closest('[data-approval-id]'));
+    if (!inCard) throw new Error('The request is not listed yet');
+    return inCard;
+  });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
 
   // The card switches to approved-not-applied...
   expect(
-    await screen.findByText(/Approved — not applied\. Choose Apply approved fee/i),
+    await screen.findByText(/Approved, but not in use yet\. Press Put into use/i),
   ).toBeTruthy();
 
   // ...and the counters follow on their own, no refresh control touched.
   await waitFor(() => {
     expect(screen.getByRole('button', { name: /Awaiting decision \(0\)/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Approved — not applied \(1\)/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Approved, not in use yet \(1\)/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Decided or closed \(0\)/i })).toBeTruthy();
   });
 
@@ -126,19 +132,25 @@ test('the approved proposal stays available for Apply, and only application file
   mockService();
   render(<ApprovalsScreen />);
 
-  const approve = await screen.findByRole('button', { name: "Approve" });
+  const approve = await waitFor(() => {
+    const inCard = screen
+      .getAllByRole('button', { name: 'Approve' })
+      .find((button) => button.closest('[data-approval-id]'));
+    if (!inCard) throw new Error('The request is not listed yet');
+    return inCard;
+  });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
-  await screen.findByText(/Approved — not applied/i);
+  await screen.findByText(/Approved, but not in use yet/i);
 
-  const apply = await screen.findByRole('button', { name: 'Apply approved fee' });
+  const apply = await screen.findByRole('button', { name: 'Put into use' });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 
-  expect(await screen.findByText(/rule v1/)).toBeTruthy();
+  expect(await screen.findByText(/In use · version 1/)).toBeTruthy();
   await waitFor(() => {
     expect(screen.getByRole('button', { name: /Decided or closed \(1\)/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Approved — not applied \(0\)/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Approved, not in use yet \(0\)/i })).toBeTruthy();
   });
 
   fireEvent.click(screen.getByRole('button', { name: /Decided or closed \(1\)/i }));
@@ -157,13 +169,19 @@ test('a refused approval leaves the proposal and the counts unchanged', async ()
   });
   render(<ApprovalsScreen />);
 
-  const approve = await screen.findByRole('button', { name: "Approve" });
+  const approve = await waitFor(() => {
+    const inCard = screen
+      .getAllByRole('button', { name: 'Approve' })
+      .find((button) => button.closest('[data-approval-id]'));
+    if (!inCard) throw new Error('The request is not listed yet');
+    return inCard;
+  });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
 
   expect(await screen.findByText(/Decision not confirmed: SELF_APPROVAL_FORBIDDEN/i)).toBeTruthy();
   // Counts stay exactly where they were: the proposal is still awaiting a decision.
   expect(screen.getByRole('button', { name: /Awaiting decision \(1\)/i })).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Approved — not applied \(0\)/i })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Approved, not in use yet \(0\)/i })).toBeTruthy();
   expect(screen.getByRole('button', { name: /Decided or closed \(0\)/i })).toBeTruthy();
 });

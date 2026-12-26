@@ -133,7 +133,7 @@ const impact = (agentId: string) => ({
   gains: [],
   losses: [
     {
-      service: 'AGENT_FUNDING',
+      service: 'Agent funding',
       currentReason: 'ALLOWED',
       targetReason: 'SERVICE_NOT_PERMITTED',
     },
@@ -196,31 +196,31 @@ test('drawer shows live readiness, previews withdrawn services, and submits the 
   expect(
     within(readinessPanel).getByTestId('agent-class-denied-AGENT_DEFUNDING').textContent,
   ).toContain('does not list this service');
-  expect(within(readinessPanel).getByText(/did not attempt any operation/)).toBeTruthy();
+  expect(within(readinessPanel).getByText(/Checking does not change anything/i)).toBeTruthy();
 
   // Selecting a target class asks the backend for the read-only impact preview.
-  fireEvent.change(await screen.findByLabelText('Target Agent class'), {
+  fireEvent.change(await screen.findByLabelText('New class'), {
     target: { value: NO_FUNDING_CLASS },
   });
   const preview = await screen.findByTestId('agent-class-impact-preview');
   expect(within(preview).getByTestId('agent-class-impact-losses').textContent).toContain(
-    "Agent money",
+    'Agent funding',
   );
   expect(within(preview).getByText(/This only shows what would change\. Nothing is saved yet\./i)).toBeTruthy();
 
-  fireEvent.change(screen.getByLabelText('Class change reason'), {
+  fireEvent.change(screen.getByLabelText('Reason for the change'), {
     target: { value: 'Outlet downgraded after review' },
   });
   // Submitting is gated on acknowledging the withdrawal. G26 reports that as a
   // ValidationState on submit instead of a silently disabled button, and no
   // switch is sent until the acknowledgement is given.
-  const submit = screen.getByRole('button', { name: 'Reclassify Agent' }) as HTMLButtonElement;
+  const submit = screen.getByRole('button', { name: 'Change class' }) as HTMLButtonElement;
   fireEvent.click(submit);
   expect(
-    await screen.findByText('Acknowledge the withdrawn services before submitting.'),
+    await screen.findByText(/Tick the box about the services they will lose\./),
   ).toBeTruthy();
   expect(switched).toHaveLength(0);
-  fireEvent.click(screen.getByLabelText('Acknowledge withdrawn services'));
+  fireEvent.click(screen.getByLabelText('I understand what they will lose'));
   fireEvent.click(submit);
 
   await waitFor(() => expect(switched).toHaveLength(1));
@@ -230,7 +230,7 @@ test('drawer shows live readiness, previews withdrawn services, and submits the 
     reason: 'Outlet downgraded after review',
     expectedVersion: 4,
   });
-  expect(await screen.findByText('Agent class updated.')).toBeTruthy();
+  expect(await screen.findByText('Class changed.')).toBeTruthy();
 });
 
 test('an unreadable readiness projection says so instead of implying full permission', async () => {
@@ -251,7 +251,7 @@ test('an unreadable readiness projection says so instead of implying full permis
 
   const alert = await screen.findByTestId('agent-class-readiness-error');
   expect(alert.textContent).toContain('Capability gate unavailable');
-  expect(alert.textContent).toContain('Nothing is assumed to be permitted');
+  expect(alert.textContent).toContain('We do not assume anything is allowed');
   expect(screen.queryByTestId('agent-class-readiness')).toBeNull();
 });
 
@@ -277,18 +277,18 @@ test('a blocked target class disables the switch and names every blocking reason
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-300');
   fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
-  fireEvent.change(await screen.findByLabelText("Class"), {
+  fireEvent.change(await screen.findByLabelText("New class"), {
     target: { value: NO_FUNDING_CLASS },
   });
   expect(await screen.findByTestId('agent-class-blocked-TARGET_CLASS_INACTIVE')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Class change reason'), {
+  fireEvent.change(screen.getByLabelText('Reason for the change'), {
     target: { value: 'Attempt a blocked switch' },
   });
   // G26: a blocking preview is a ValidationState on submit, not a silently
   // disabled button — and the switch is still never sent.
-  fireEvent.click(screen.getByRole('button', { name: 'Reclassify Agent' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Change class' }));
   expect(
-    await screen.findByText('The selected class switch is blocked by the impact preview.'),
+    await screen.findByText(/This change cannot be made\. See why above\./),
   ).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -362,6 +362,6 @@ test('without agent.manage_classes the console never offers the switch form', as
   expect(await screen.findByTestId('agent-class-readiness')).toBeTruthy();
   // …but no write surface is rendered.
   expect(screen.queryByLabelText("Class")).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Reclassify Agent' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Change class' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

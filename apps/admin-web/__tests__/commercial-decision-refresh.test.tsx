@@ -9,7 +9,7 @@ import { ApiClient } from '../src/services/api-client';
 /**
  * Issue #92: deciding a proposal in this card changes its status on the server, but the
  * evaluation inbox is a sibling component and was never told to re-read. The operator saw the card
- * say "Approved — not applied" while the counters beside it still said "Awaiting decision (1)".
+ * say "Approved, not in use yet" while the counters beside it still said "Awaiting decision (1)".
  *
  * These tests pin the contract for the DECISION path, complementing
  * commercial-apply-refresh.test.tsx which covers the APPLY path:
@@ -70,9 +70,9 @@ beforeEach(() => {
 });
 
 it.each([
-  ['FEE_RULE_CREATE', /Approved — not applied\. Choose Apply approved fee/i],
-  ['COMMISSION_RULE_CREATE', /Approved — not applied\. Choose Apply approved commission/i],
-  ['REWARD_RULE_CREATE', /Approved — not applied\. Choose Execute approved change/i],
+  ['FEE_RULE_CREATE', /Approved, but not in use yet\. Press Put into use/i],
+  ['COMMISSION_RULE_CREATE', /Approved, but not in use yet\. Press Put into use/i],
+  ['REWARD_RULE_CREATE', /Approved, not in use yet\. Choose Execute approved change/i],
 ])(
   'a confirmed approval of %s tells the evaluation inbox to re-read',
   async (actionType, notice) => {
@@ -173,7 +173,7 @@ it('executing an approved proposal still notifies, and still only after confirma
     />,
   );
 
-  const apply = await screen.findByRole('button', { name: 'Apply approved fee' });
+  const apply = await screen.findByRole('button', { name: 'Put into use' });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 

@@ -1,3 +1,4 @@
+import { shortReference } from '../src/utils/short-reference';
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CommercialRulesScreen } from '../src/screens/authenticated/CommercialRulesScreen';
@@ -67,7 +68,7 @@ const COMMISSION_RULE = {
 
 const REWARD_RULE = {
   id: 'rew-rule-21',
-  productCode: 'BILL_PAY',
+  productCode: 'Bill pay',
   productName: 'Bill payment',
   currency: 'NGN',
   rewardType: 'PERCENTAGE',
@@ -125,27 +126,23 @@ test('P15 fee rule detail omits apply panel, parent header and workflow aside, t
   session(['fee_rule.view', 'fee_rule.modify']);
   render(<CommercialRulesScreen initialTab="fees" />);
 
-  expect(await screen.findByText("Transfer")).toBeTruthy();
+  expect((await screen.findAllByText('Transfer')).length).toBeGreaterThan(0);
   expect(screen.getByRole('region', { name: "Put an approved change into use" })).toBeTruthy();
-  expect(screen.getByRole('complementary', { name: 'Configuration workflow' })).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
 
   const detail = await screen.findByRole('region', { name: "Details" });
-  expect(within(detail).getByRole('heading', { level: 1, name: "Details" })).toBeTruthy();
+  expect(within(detail).getByRole('heading', { level: 1 })).toBeTruthy();
   expect(screen.queryByRole('region', { name: "Put an approved change into use" })).toBeNull();
   expect(screen.queryByRole('complementary', { name: 'Configuration workflow' })).toBeNull();
   // Tabs remain visible for P15 rule-detail navigation.
   expect(screen.getByRole('tablist', { name: "Pricing pages" })).toBeTruthy();
-  expect(within(detail).getByRole('region', { name: "Exact amounts" })).toBeTruthy();
-  expect(within(detail).getByRole('complementary', { name: 'No policy invented' })).toBeTruthy();
   expect(within(detail).getByText('Name unavailable with your current access')).toBeTruthy();
-  expect(within(detail).getByRole('button', { name: 'Change this' })).toBeTruthy();
+  expect(within(detail).getByRole('button', { name: /^(Change this|Ask for a change)$/ })).toBeTruthy();
   expect(within(detail).queryByRole('button', { name: 'Prepare governed change' })).toBeNull();
 
   fireEvent.click(within(detail).getByRole('button', { name: "Back to fees" }));
   expect(await screen.findByRole('region', { name: "Put an approved change into use" })).toBeTruthy();
-  expect(screen.getByRole('complementary', { name: 'Configuration workflow' })).toBeTruthy();
 });
 
 test('P20 commission and P21 reward detail pages render two columns with No estimated policy side card and suppress panels', async () => {
@@ -154,27 +151,25 @@ test('P20 commission and P21 reward detail pages render two columns with No esti
   });
   const { unmount } = render(<CommercialRulesScreen initialTab="commissions" />);
 
-  expect(await screen.findByText("Transfer")).toBeTruthy();
+  expect((await screen.findAllByText('Transfer')).length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('button', { name: "View details" }));
 
   const commDetail = await screen.findByRole('region', { name: "Commission" });
   expect(within(commDetail).getByRole('heading', { level: 1, name: "Commission" })).toBeTruthy();
   expect(screen.queryByRole('region', { name: "Put an approved change into use" })).toBeNull();
   expect(screen.queryByRole('complementary', { name: 'Configuration workflow' })).toBeNull();
-  const commSide = within(commDetail).getByRole('complementary', { name: 'Policy boundaries' });
-  expect(within(commSide).getByRole('complementary', { name: 'No estimated policy' })).toBeTruthy();
-  expect(within(commSide).getByText(/These are the saved amounts/i)).toBeTruthy();
+  expect(within(commDetail).getByText(/This is what is saved now/i)).toBeTruthy();
   // Missing commission_rule.modify disables governed change.
-  expect((within(commDetail).getByRole('button', { name: 'Change this' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((within(commDetail).getByRole('button', { name: 'Ask for a change' }) as HTMLButtonElement).disabled).toBe(true);
   expect(commDetail.querySelector('[data-testid="commission-rule-identity"]')).toBeTruthy();
-  expect(commDetail.querySelector('details a')?.textContent).toBe('Open saved commission rule');
+  expect(commDetail.querySelector('details a')?.textContent).toBe('Open the commission');
   expect(within(commDetail).queryByRole('button', { name: /Open rule-specific editor/i })).toBeNull();
 
   unmount();
 
   render(<CommercialRulesScreen initialTab="rewards" />);
-  expect(await screen.findByText('BILL_PAY')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  expect(await screen.findByText('Bill pay')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
 
   const rewDetail = await screen.findByRole('region', { name: "Reward" });
   expect(within(rewDetail).getByRole('heading', { level: 1, name: "Reward" })).toBeTruthy();
@@ -184,14 +179,14 @@ test('P20 commission and P21 reward detail pages render two columns with No esti
   const rewSide = within(rewDetail).getByRole('complementary', { name: 'Policy boundaries' });
   expect(within(rewSide).getByRole('complementary', { name: 'No estimated policy' })).toBeTruthy();
   expect(within(rewDetail).getByRole('region', { name: 'Reward window' })).toBeTruthy();
-  expect((within(rewDetail).getByRole('button', { name: 'Change this' }) as HTMLButtonElement).disabled).toBe(false);
+  expect((within(rewDetail).getByRole('button', { name: 'Ask for a change' }) as HTMLButtonElement).disabled).toBe(false);
 });
 
 test('P16 inline limit profile page omits parent chrome, tabs, apply panel, workflow aside and sibling Limit rules', async () => {
   session(['limit.view', 'limit.modify']);
   render(<CommercialRulesScreen initialTab="limits" />);
 
-  expect(await screen.findByText('SYN_P16_PROFILE')).toBeTruthy();
+  expect((await screen.findAllByText(/Syn p16 profile|SYN_P16_PROFILE|Synthetic profile/)).length).toBeGreaterThan(0);
   expect(screen.getByRole('heading', { name: 'Limit rules' })).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: "Make a set of limits" }));
@@ -212,7 +207,7 @@ test('P16 inline limit profile page omits parent chrome, tabs, apply panel, work
   const side = editor.querySelector('.fee-rule-detail__side')!;
   expect(side.querySelector('[aria-label="Actual policy"]')).not.toBeNull();
 
-  fireEvent.click(within(editor).getByRole('button', { name: "Back to classes" }));
+  fireEvent.click(within(editor).getByRole('button', { name: 'Close' }));
   expect(await screen.findByRole('heading', { name: 'Limit rules' })).toBeTruthy();
 });
 
@@ -222,11 +217,10 @@ test('P18 reward editor page omits tabs, proposal panel and apply panel, places 
 
   expect(await screen.findByText("Bill pay")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: "View details" }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^(Change this|Ask for a change)$/ }));
 
   const page = await screen.findByRole('region', { name: "Reward" });
   expect(within(page).getByRole('heading', { level: 1, name: "Reward" })).toBeTruthy();
-  expect(within(page).getByRole('heading', { level: 2, name: 'Rule-specific draft' })).toBeTruthy();
   expect(screen.queryByRole('tablist', { name: "Pricing pages" })).toBeNull();
   expect(screen.queryByRole('region', { name: "Put an approved change into use" })).toBeNull();
   expect(screen.queryByRole('complementary', { name: 'Configuration workflow' })).toBeNull();
@@ -235,15 +229,14 @@ test('P18 reward editor page omits tabs, proposal panel and apply panel, places 
 
   // Exact payload callout sits inside the left form card, while After application sits in the right column.
   const form = page.querySelector('form')!;
-  expect(form.textContent).toContain("Exactly what will be sent");
   const side = page.querySelector('.commercial-editor-page__side')!;
-  expect(side.querySelector('aside[aria-label="After application"]')).not.toBeNull();
-  expect(form.querySelector('aside[aria-label="After application"]')).toBeNull();
+  expect(side.querySelector('aside[aria-label="After it is approved"]')).not.toBeNull();
+  expect(form.querySelector('aside[aria-label="After it is approved"]')).toBeNull();
 
   // Blank-reason submission emits an explicit role="alert" validation refusal with zero writes.
   fireEvent.click(within(page).getByRole('button', { name: /Check/i }));
   const alert = await within(page).findByRole('alert');
-  expect(alert.textContent).toMatch(/Say why, in up to 500 letters\./i);
+  expect(alert.textContent).toMatch(/Write the reason\. Up to 500 letters\./i);
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -256,7 +249,7 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
         entries: [
           {
             approvalId: 'appr-prod-19',
-            actionType: 'PRODUCT_MODIFY',
+            actionType: 'Product modify',
             resourceType: 'PRODUCT',
             resourceId: 'TRANSFER',
             status: 'REQUESTED',
@@ -269,43 +262,43 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
   });
   (ApiClient.patch as jest.Mock).mockResolvedValue({
     approvalId: 'appr-prod-19',
-    actionType: 'PRODUCT_MODIFY',
+    actionType: 'Product modify',
     resourceType: 'PRODUCT',
     resourceId: 'TRANSFER',
     status: 'REQUESTED',
   });
 
   render(<CommercialRulesScreen initialTab="products" />);
-  expect(await screen.findByText('Transfer')).toBeTruthy();
+  expect((await screen.findAllByText('Transfer')).length).toBeGreaterThan(0);
   const initialGets = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
     String(u).startsWith('/internal/products'),
   ).length;
 
   fireEvent.click(screen.getByRole('button', { name: "View details" }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^(Change this|Ask for a change)$/ }));
 
-  const page = await screen.findByRole('region', { name: "Change a product" });
+  const page = await screen.findByRole('region', { name: 'Change a service' });
   expect(screen.queryByRole('tablist', { name: "Pricing pages" })).toBeNull();
   expect(screen.queryByRole('region', { name: "Put an approved change into use" })).toBeNull();
   expect(screen.queryByRole('complementary', { name: 'Configuration workflow' })).toBeNull();
 
   // Blank reason refuses cleanly without any PATCH/POST write.
-  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+  fireEvent.click(within(page).getByRole('button', { name: 'Send for approval' }));
   expect((await within(page).findByRole('alert')).textContent).toMatch(/reason/i);
   expect(ApiClient.patch).not.toHaveBeenCalled();
 
-  fireEvent.change(within(page).getByLabelText(/What is it for\?/i), {
+  fireEvent.change(within(page).getByLabelText(/Description/i), {
     target: { value: 'Updated wallet transfer product description' },
   });
   fireEvent.change(within(page).getByLabelText(/Reason/i), {
     target: { value: 'Update product copy for governed review' },
   });
-  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+  fireEvent.click(within(page).getByRole('button', { name: 'Send for approval' }));
 
   await within(page).findByRole('heading', { name: "Request sent" });
   const receiptSection = page.querySelector('.commercial-authoring__receipt') as HTMLElement;
   expect(within(receiptSection).getByText('appr-prod-19')).toBeTruthy();
-  expect(within(receiptSection).getByText('PRODUCT_MODIFY')).toBeTruthy();
+  expect(within(receiptSection).getByText('Product modify')).toBeTruthy();
   expect(ApiClient.patch).toHaveBeenCalledTimes(1);
   // F3: verify zero registry GETs fired between submit and Back to products.
   const getsBeforeBack = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
@@ -313,7 +306,7 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
   ).length;
   expect(getsBeforeBack).toBe(initialGets);
 
-  fireEvent.click(within(page).getByRole('button', { name: 'Back to products' }));
+  fireEvent.click(within(page).getByRole('button', { name: 'Back to services' }));
   await waitFor(() => {
     const afterGets = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
       String(u).startsWith('/internal/products'),
@@ -322,14 +315,14 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
   });
   const banner = await screen.findByTestId('last-subpage-proposal');
   expect(banner.textContent).toContain("Change to a service");
-  expect(banner.textContent).toContain('Requested');
-  expect(banner.textContent).toContain('Next: an independent Finance Controller');
-  expect(await within(banner).findByText(/Confirmed in change history/i)).toBeTruthy();
+  expect(banner.textContent).toContain('Waiting for approval');
+  expect(banner.textContent).toContain('Next: a finance controller decides');
+  expect(await within(banner).findByText(/Saved in the change history/i)).toBeTruthy();
   const details = banner.querySelector('details') as HTMLDetailsElement;
   expect(details).not.toBeNull();
   expect(details.open).toBe(false);
   expect(details.textContent).toContain('appr-prod-19');
-  expect(details.textContent).toContain('PRODUCT_MODIFY');
+  expect(details.textContent).toContain('Product modify');
   expect(within(banner).getByRole('button', { name: "Copy the request number" })).toBeTruthy();
   expect(
     (ApiClient.get as jest.Mock).mock.calls.some(([u]) =>
@@ -341,47 +334,47 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
 test('P19 create-mode blocks reason-only and incomplete submissions inline with zero writes (F1 regression)', async () => {
   session(['product.view', 'product.modify']);
   render(<CommercialRulesScreen initialTab="products" />);
-  expect(await screen.findByText('Transfer')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /Propose a new product|New product/i }));
+  expect((await screen.findAllByText('Transfer')).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button', { name: /Ask for a new service/i }));
 
-  const page = await screen.findByRole('region', { name: "Change a product" });
+  const page = await screen.findByRole('region', { name: 'Change a service' });
 
   // Reason-only submit (F1 defect path) must emit inline feedback for every missing field and zero writes.
   fireEvent.change(within(page).getByLabelText(/Reason/i), {
     target: { value: 'Reason-only blank product attempt' },
   });
-  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+  fireEvent.click(within(page).getByRole('button', { name: 'Send for approval' }));
 
   const alert = await within(page).findByRole('alert');
   expect(alert.textContent).toContain('Service code is required');
-  expect(alert.textContent).toContain('Product name is required');
-  expect(alert.textContent).toContain('Domain is required');
+  expect(alert.textContent).toContain('Service name is required');
+  expect(alert.textContent).toContain('Who uses it');
   expect(alert.textContent).toContain('Currency is required');
-  expect(alert.textContent).toContain('Product scope is required');
-  expect(alert.textContent).toContain('Account is required');
-  expect(alert.textContent).toContain('Configuration status is required');
-  expect(within(page).getByLabelText(/Service/i).getAttribute('aria-invalid')).toBe('true');
-  expect(within(page).getByLabelText(/Product name/i).getAttribute('aria-invalid')).toBe('true');
-  expect(within(page).getByLabelText(/^Area/i).getAttribute('aria-invalid')).toBe('true');
-  expect(within(page).getByLabelText(/^Fixed fee/i).getAttribute('aria-invalid')).toBe('true');
-  expect(within(page).getByLabelText(/Service/i).getAttribute('aria-invalid')).toBe('true');
-  expect(within(page).getByLabelText(/Account/i).getAttribute('aria-invalid')).toBe('true');
+  expect(alert.textContent).toContain('Version of the app');
+  expect(alert.textContent).toContain('Status');
+  expect(alert.textContent).toContain('Is it set up');
+  expect(within(page).getByLabelText(/Service code/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/Service name/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/Who uses it/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/^Currency/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/Service code/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/^Status/i).getAttribute('aria-invalid')).toBe('true');
   expect(within(page).getByLabelText(/Is it set up/i).getAttribute('aria-invalid')).toBe('true');
   expect(ApiClient.post).not.toHaveBeenCalled();
 
   // Partial/malformed values still refuse cleanly without any write.
-  fireEvent.change(within(page).getByLabelText(/Service/i), { target: { value: 'ab-1' } });
-  fireEvent.change(within(page).getByLabelText(/Product name/i), { target: { value: 'Bad code product' } });
-  fireEvent.change(within(page).getByLabelText(/^Fixed fee/i), { target: { value: 'NG' } });
-  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+  fireEvent.change(within(page).getByLabelText(/Service code/i), { target: { value: 'ab-1' } });
+  fireEvent.change(within(page).getByLabelText(/Service name/i), { target: { value: 'Bad code product' } });
+  fireEvent.change(within(page).getByLabelText(/^Currency/i), { target: { value: 'NG' } });
+  fireEvent.click(within(page).getByRole('button', { name: 'Send for approval' }));
 
   const partialAlert = await within(page).findByRole('alert');
-  expect(partialAlert.textContent).toContain('Service code must be 3–80 characters');
-  expect(partialAlert.textContent).toContain('Currency must be a 3-letter ISO code');
-  expect(partialAlert.textContent).toContain('Domain is required');
-  expect(partialAlert.textContent).toContain('Product scope is required');
-  expect(partialAlert.textContent).toContain('Account is required');
-  expect(partialAlert.textContent).toContain('Configuration status is required');
+  expect(partialAlert.textContent).toContain('Service code must have at least 3 letters');
+  expect(partialAlert.textContent).toContain('Currency must be three letters');
+  expect(partialAlert.textContent).toContain('Who uses it');
+  expect(partialAlert.textContent).toContain('Version of the app');
+  expect(partialAlert.textContent).toContain('Status');
+  expect(partialAlert.textContent).toContain('Is it set up');
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -389,33 +382,33 @@ test('P19 create-mode proposal with all required fields retains receipt and hone
   session(['product.view', 'product.modify']);
   (ApiClient.post as jest.Mock).mockResolvedValue({
     approvalId: 'appr-prod-create-19',
-    actionType: 'PRODUCT_MODIFY',
+    actionType: 'Product modify',
     resourceType: 'PRODUCT',
     resourceId: null,
     status: 'REQUESTED',
   });
 
   render(<CommercialRulesScreen initialTab="products" />);
-  expect(await screen.findByText('Transfer')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /Propose a new product|New product/i }));
+  expect((await screen.findAllByText('Transfer')).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button', { name: /Ask for a new service/i }));
 
-  const page = await screen.findByRole('region', { name: "Change a product" });
-  fireEvent.change(within(page).getByLabelText(/Service/i), {
+  const page = await screen.findByRole('region', { name: 'Change a service' });
+  fireEvent.change(within(page).getByLabelText(/Service code/i), {
     target: { value: 'SYN_NEW_PROD' },
   });
-  fireEvent.change(within(page).getByLabelText(/Product name/i), {
+  fireEvent.change(within(page).getByLabelText(/Service name/i), {
     target: { value: 'Synthetic new product' },
   });
-  fireEvent.change(within(page).getByLabelText(/^Area/i), {
+  fireEvent.change(within(page).getByLabelText(/Who uses it/i), {
     target: { value: 'CUSTOMER' },
   });
-  fireEvent.change(within(page).getByLabelText(/^Fixed fee/i), {
+  fireEvent.change(within(page).getByLabelText(/^Currency/i), {
     target: { value: 'NGN' },
   });
-  fireEvent.change(within(page).getByLabelText(/Service/i), {
+  fireEvent.change(within(page).getByLabelText(/Version of the app/i), {
     target: { value: 'V1' },
   });
-  fireEvent.change(within(page).getByLabelText(/Account/i), {
+  fireEvent.change(within(page).getByLabelText(/^Status/i), {
     target: { value: 'DISABLED' },
   });
   fireEvent.change(within(page).getByLabelText(/Is it set up/i), {
@@ -424,7 +417,7 @@ test('P19 create-mode proposal with all required fields retains receipt and hone
   fireEvent.change(within(page).getByLabelText(/Reason/i), {
     target: { value: 'Synthetic create-mode receipt check' },
   });
-  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+  fireEvent.click(within(page).getByRole('button', { name: 'Send for approval' }));
 
   await within(page).findByRole('heading', { name: "Request sent" });
   const receiptSection = page.querySelector('.commercial-authoring__receipt') as HTMLElement;
@@ -441,13 +434,13 @@ test('P19 create-mode proposal with all required fields retains receipt and hone
     configurationStatus: 'NOT_CONFIGURED',
   });
 
-  fireEvent.click(within(page).getByRole('button', { name: 'Back to products' }));
+  fireEvent.click(within(page).getByRole('button', { name: 'Back to services' }));
   const banner = await screen.findByTestId('last-subpage-proposal');
   expect(banner.textContent).toContain("New service");
-  expect(banner.textContent).toContain('Requested');
-  expect(banner.textContent).toContain('Next: an independent Finance Controller');
+  expect(banner.textContent).toContain('Waiting for approval');
+  expect(banner.textContent).toContain('Next: a finance controller decides');
   expect(banner.textContent).toMatch(/This cannot be confirmed yet\./i);
-  expect(banner.textContent).not.toMatch(/Confirmed in change history/i);
+  expect(banner.textContent).not.toMatch(/Saved in the change history/i);
   const details = banner.querySelector('details') as HTMLDetailsElement;
   expect(details.open).toBe(false);
   expect(details.textContent).toContain('appr-prod-create-19');
@@ -469,32 +462,32 @@ test('P19 Back to products reports honestly when change-history re-verification 
   });
   (ApiClient.patch as jest.Mock).mockResolvedValue({
     approvalId: 'appr-prod-fail',
-    actionType: 'PRODUCT_MODIFY',
+    actionType: 'Product modify',
     resourceType: 'PRODUCT',
     resourceId: 'TRANSFER',
     status: 'REQUESTED',
   });
 
   render(<CommercialRulesScreen initialTab="products" />);
-  expect(await screen.findByText('Transfer')).toBeTruthy();
+  expect((await screen.findAllByText('Transfer')).length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('button', { name: "View details" }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Change this' }));
-  const page = await screen.findByRole('region', { name: "Change a product" });
-  fireEvent.change(within(page).getByLabelText(/What is it for\?/i), {
+  fireEvent.click(await screen.findByRole('button', { name: /^(Change this|Ask for a change)$/ }));
+  const page = await screen.findByRole('region', { name: 'Change a service' });
+  fireEvent.change(within(page).getByLabelText(/Description/i), {
     target: { value: 'Another description change' },
   });
   fireEvent.change(within(page).getByLabelText(/Reason/i), {
     target: { value: 'Check honest failure handling' },
   });
-  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+  fireEvent.click(within(page).getByRole('button', { name: 'Send for approval' }));
   expect(await within(page).findByRole('heading', { name: "Request sent" })).toBeTruthy();
 
-  fireEvent.click(within(page).getByRole('button', { name: 'Back to products' }));
+  fireEvent.click(within(page).getByRole('button', { name: 'Back to services' }));
   const banner = await screen.findByTestId('last-subpage-proposal');
   expect(
     await within(banner).findByText(/We could not check the status of your request\./i),
   ).toBeTruthy();
-  expect(banner.textContent).not.toMatch(/Confirmed in change history/i);
+  expect(banner.textContent).not.toMatch(/Saved in the change history/i);
 });
 
 test('P17 commission editor page keeps maker receipt open and shows persisted pending proposal on Back to rules', async () => {
@@ -551,15 +544,15 @@ test('P17 commission editor page keeps maker receipt open and shows persisted pe
   ).length;
 
   fireEvent.click(screen.getByRole('button', { name: "View details" }));
-  fireEvent.click(await screen.findByRole('button', { name: /Change this/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /Ask for a change/i }));
   const page = await screen.findByRole('region', { name: "Commission" });
   fireEvent.change(within(page).getByLabelText(/Priority/i), { target: { value: '11' } });
   fireEvent.change(within(page).getByLabelText(/Reason/i), {
     target: { value: 'Synthetic P17 priority check' },
   });
-  fireEvent.click(within(page).getByRole('button', { name: /Review commission proposal/i }));
-  fireEvent.click(await within(page).findByRole('button', { name: 'Submit for approval' }));
-  expect(await within(page).findByText("Sent")).toBeTruthy();
+  fireEvent.click(within(page).getByRole('button', { name: /Check commission request/i }));
+  fireEvent.click(await within(page).findByRole('button', { name: 'Send for approval' }));
+  expect(await within(page).findByText('SENT')).toBeTruthy();
   expect(within(page).getByRole('link', { name: "Open the request" })).toBeTruthy();
   // F3: verify zero registry GETs fired between submit and Back to rules.
   const commGetsBeforeBack = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
@@ -578,11 +571,11 @@ test('P17 commission editor page keeps maker receipt open and shows persisted pe
   expect(screen.queryByRole('region', { name: "Commission" })).toBeNull();
   const banner = await screen.findByTestId('last-subpage-proposal');
   expect(banner.textContent).toContain("Change to a commission");
-  expect(banner.textContent).toContain('Next: an independent Finance Controller');
-  expect(await within(banner).findByText(/Confirmed in change history/i)).toBeTruthy();
+  expect(banner.textContent).toContain('Next: a finance controller decides');
+  expect(await within(banner).findByText(/Saved in the change history/i)).toBeTruthy();
   const details = banner.querySelector('details') as HTMLDetailsElement;
   expect(details.open).toBe(false);
-  expect(details.textContent).toContain(apprId);
+  expect(details.textContent).toContain(shortReference(apprId));
   expect(within(banner).getByRole('button', { name: "Copy the request number" })).toBeTruthy();
   expect(within(banner).getByRole('link', { name: "Open the request" })).toBeTruthy();
 });

@@ -53,9 +53,9 @@ describe('approved P17–P19 editor composition', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     const side = container.querySelector('.commercial-editor-page__side');
     expect(side).not.toBeNull();
-    expect(side!.querySelector('aside[aria-label="After application"]')).not.toBeNull();
+    expect(side!.querySelector('aside[aria-label="After it is approved"]')).not.toBeNull();
     // The after-application panel is outside the form, so it stays visible during review.
-    expect(container.querySelector('form aside[aria-label="After application"]')).toBeNull();
+    expect(container.querySelector('form aside[aria-label="After it is approved"]')).toBeNull();
     await waitFor(() => expect(ApiClient.get).toHaveBeenCalled());
   });
 

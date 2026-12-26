@@ -16,6 +16,7 @@ import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { parseDiagnostics, type DiagnosticsResult } from './limit-diagnostics-contract';
 import { lagosDateTime } from '../../utils/display-time';
+import { formatFinancialAmount } from '../../utils/financial-display';
 import { RecordPicker } from '../../components/RecordPicker';
 
 interface UsageFilters {
@@ -64,7 +65,6 @@ const USAGE_COLUMNS: StructuredColumn[] = [
   { key: 'limitProfileCode', label: 'Set of limits' },
   { key: 'product', label: 'Service' },
   { key: 'dimension', label: 'Kind of limit' },
-  { key: 'currency', label: 'Currency' },
   { key: 'usedAmountMinor', label: 'Used' },
   { key: 'reservedAmountMinor', label: 'On hold' },
   { key: 'usedCount', label: 'Times used' },
@@ -77,11 +77,49 @@ const RESERVATION_COLUMNS: StructuredColumn[] = [
   { key: 'limitProfileCode', label: 'Set of limits' },
   { key: 'product', label: 'Service' },
   { key: 'amountMinor', label: 'Amount' },
-  { key: 'currency', label: 'Currency' },
   { key: 'reservedAt', label: 'On hold since' },
-  { key: 'ageSeconds', label: 'Age (seconds)' },
+  { key: 'age', label: 'How long' },
   { key: 'stale', label: 'Old' },
 ];
+/** The same figures in the words and money people read; nothing is worked out again. */
+const readableLimitRow = (row: DataRecord): DataRecord => {
+  const money = (value: unknown) =>
+    typeof value === 'string' && /^\d+$/.test(value)
+      ? formatFinancialAmount(value, String(row.currency ?? 'NGN'))
+      : 'Not recorded';
+  const seconds = Number(row.ageSeconds);
+  return {
+    ...row,
+    principalType: plainWords(String(row.principalType ?? '')),
+    principalId: shortReference(String(row.principalId ?? '')),
+    limitProfileCode: plainWords(String(row.limitProfileCode ?? '')),
+    product: plainWords(String(row.product ?? '')),
+    dimension: plainWords(String(row.dimension ?? '')),
+    status: plainWords(String(row.status ?? '')),
+    usedAmountMinor: money(row.usedAmountMinor),
+    reservedAmountMinor: money(row.reservedAmountMinor),
+    amountMinor: money(row.amountMinor),
+    reservedAt: typeof row.reservedAt === 'string' ? lagosDateTime(row.reservedAt) : 'Not recorded',
+    age: Number.isFinite(seconds)
+      ? seconds < 3600
+        ? `${Math.max(0, Math.round(seconds / 60))} minutes`
+        : `${Math.round(seconds / 360) / 10} ${seconds < 5400 && Math.round(seconds / 360) === 10 ? 'hour' : 'hours'}`
+      : 'Not recorded',
+    stale: row.stale ? 'Yes' : 'No',
+  };
+};
+const WHO_OPTIONS = [
+  ['CUSTOMER', 'A customer'],
+  ['AGENT', 'An agent'],
+  ['AGENT_CLASS', 'An agent class'],
+  ['SEGMENT', 'A customer class'],
+  ['GLOBAL', 'Everyone together'],
+];
+const LIMIT_WHO_KIND: Record<string, 'customer' | 'agent' | 'agentClass' | undefined> = {
+  CUSTOMER: 'customer',
+  AGENT: 'agent',
+  AGENT_CLASS: 'agentClass',
+};
 const INITIAL_USAGE_FILTERS: UsageFilters = {
   limitProfileCode: '',
   principalType: '',
@@ -1105,7 +1143,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                             <button
                               type="button"
                               className="limit-redesign__detail-button"
-                              aria-label={`View ${assignment.limitProfileCode} assignment details`}
+                              aria-label={`View details of ${plainWords(assignment.limitProfileCode)}`}
                               onClick={() => setSelectedAssignmentId(assignment.id)}
                             >
                               View details
@@ -1114,7 +1152,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                               <button
                                 type="button"
                                 style={smallLink}
-                                aria-label={`${assignment.isActive ? 'Deactivate' : 'Activate'} ${assignment.limitProfileCode} for ${assignment.subjectType} ${assignment.subjectId || assignment.segmentCode || 'GLOBAL'}`}
+                                aria-label={`${assignment.isActive ? 'Switch off' : 'Switch on'} ${plainWords(assignment.limitProfileCode)} for ${limitHolder(assignment)}`}
                                 disabled={
                                   !canWrite ||
                                   mutationBusy ||
@@ -1408,44 +1446,44 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                 }}
                 style={filterGrid}
               >
-                {textFilter('Set of limits', usageFilters.limitProfileCode, (value) =>
-                  setUsageFilters((current) => ({ ...current, limitProfileCode: value })),
-                )}
-                {textFilter(
-                  'For',
+                <RecordPicker
+                  kind="limitProfile"
+                  value={usageFilters.limitProfileCode}
+                  onChange={(code) =>
+                    setUsageFilters((current) => ({ ...current, limitProfileCode: code }))
+                  }
+                />
+                {whoFilter(
                   usageFilters.principalType,
-                  (value) => setUsageFilters((current) => ({ ...current, principalType: value })),
+                  (value) =>
+                    setUsageFilters((current) => ({
+                      ...current,
+                      principalType: value,
+                      principalId: '',
+                    })),
                   Boolean(initialCustomerId),
                 )}
-                {textFilter(
-                  'Staff number',
-                  usageFilters.principalId,
-                  (value) => setUsageFilters((current) => ({ ...current, principalId: value })),
-                  Boolean(initialCustomerId),
-                )}
+                {!initialCustomerId && LIMIT_WHO_KIND[usageFilters.principalType] ? (
+                  <RecordPicker
+                    key={usageFilters.principalType}
+                    kind={LIMIT_WHO_KIND[usageFilters.principalType]!}
+                    value={usageFilters.principalId}
+                    onChange={(id) =>
+                      setUsageFilters((current) => ({ ...current, principalId: id }))
+                    }
+                  />
+                ) : null}
                 {textFilter('Product', usageFilters.product, (value) =>
                   setUsageFilters((current) => ({ ...current, product: value })),
                 )}
-                {textFilter('Dimension', usageFilters.dimension, (value) =>
-                  setUsageFilters((current) => ({ ...current, dimension: value })),
-                )}
-                {textFilter('Currency', usageFilters.currency, (value) =>
-                  setUsageFilters((current) => ({ ...current, currency: value })),
-                )}
-                {textFilter('Window key', usageFilters.windowKey, (value) =>
-                  setUsageFilters((current) => ({ ...current, windowKey: value })),
-                )}
-                {textFilter('Window type', usageFilters.windowType, (value) =>
-                  setUsageFilters((current) => ({ ...current, windowType: value })),
-                )}
-                {textFilter('Window from (ISO-8601)', usageFilters.windowFrom, (value) =>
+                {dateFilter('Used from', usageFilters.windowFrom, (value) =>
                   setUsageFilters((current) => ({ ...current, windowFrom: value })),
                 )}
-                {textFilter('Window to (ISO-8601)', usageFilters.windowTo, (value) =>
+                {dateFilter('Used up to', usageFilters.windowTo, (value) =>
                   setUsageFilters((current) => ({ ...current, windowTo: value })),
                 )}
                 <button type="submit" style={btn} disabled={usageLoading}>
-                  {usageLoading ? 'Loading…' : 'Search usage'}
+                  {usageLoading ? 'Loading…' : 'Search limits used'}
                 </button>
               </form>
               {usageError && (
@@ -1469,15 +1507,16 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                         : ' (no results)'}
                     </div>
                     <StructuredRecordTable
-                      rows={usageResult.data}
+                      rows={usageResult.data.map(readableLimitRow)}
+                      showDetails={false}
                       columns={USAGE_COLUMNS}
-                      emptyMessage="No usage rows match these filters."
+                      emptyMessage="Nothing matches your search."
                     />
                     <div style={pager}>
                       <button
                         type="button"
                         style={smallLink}
-                        aria-label="Previous usage page"
+                        aria-label="Previous page of limits used"
                         disabled={usageResult.page <= 1 || usageLoading}
                         onClick={() => void loadUsages(usageResult.page - 1)}
                       >
@@ -1486,7 +1525,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                       <button
                         type="button"
                         style={smallLink}
-                        aria-label="Next usage page"
+                        aria-label="Next page of limits used"
                         disabled={usageResult.page >= usageResult.totalPages || usageLoading}
                         onClick={() => void loadUsages(usageResult.page + 1)}
                       >
@@ -1549,38 +1588,39 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                     }
                     style={input}
                   >
-                    <option value="">All reservations</option>
+                    <option value="">All</option>
                     <option value="true">Only old ones</option>
                   </select>
                 </label>
-                {textFilter('Set of limits', reservationFilters.limitProfileCode, (value) =>
-                  setReservationFilters((current) => ({ ...current, limitProfileCode: value })),
-                )}
-                {textFilter(
-                  'For',
+                <RecordPicker
+                  kind="limitProfile"
+                  value={reservationFilters.limitProfileCode}
+                  onChange={(code) =>
+                    setReservationFilters((current) => ({ ...current, limitProfileCode: code }))
+                  }
+                />
+                {whoFilter(
                   reservationFilters.principalType,
                   (value) =>
-                    setReservationFilters((current) => ({ ...current, principalType: value })),
+                    setReservationFilters((current) => ({
+                      ...current,
+                      principalType: value,
+                      principalId: '',
+                    })),
                   Boolean(initialCustomerId),
                 )}
-                {textFilter(
-                  'Staff number',
-                  reservationFilters.principalId,
-                  (value) =>
-                    setReservationFilters((current) => ({ ...current, principalId: value })),
-                  Boolean(initialCustomerId),
-                )}
+                {!initialCustomerId && LIMIT_WHO_KIND[reservationFilters.principalType] ? (
+                  <RecordPicker
+                    key={reservationFilters.principalType}
+                    kind={LIMIT_WHO_KIND[reservationFilters.principalType]!}
+                    value={reservationFilters.principalId}
+                    onChange={(id) =>
+                      setReservationFilters((current) => ({ ...current, principalId: id }))
+                    }
+                  />
+                ) : null}
                 {textFilter('Product', reservationFilters.product, (value) =>
                   setReservationFilters((current) => ({ ...current, product: value })),
-                )}
-                {textFilter('Dimension', reservationFilters.dimension, (value) =>
-                  setReservationFilters((current) => ({ ...current, dimension: value })),
-                )}
-                {textFilter('Currency', reservationFilters.currency, (value) =>
-                  setReservationFilters((current) => ({ ...current, currency: value })),
-                )}
-                {textFilter('Window key', reservationFilters.windowKey, (value) =>
-                  setReservationFilters((current) => ({ ...current, windowKey: value })),
                 )}
                 {textFilter('Request key', reservationFilters.idempotencyKey, (value) =>
                   setReservationFilters((current) => ({ ...current, idempotencyKey: value })),
@@ -1588,14 +1628,14 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                 {textFilter('Reference', reservationFilters.correlationId, (value) =>
                   setReservationFilters((current) => ({ ...current, correlationId: value })),
                 )}
-                {textFilter('Reserved from (ISO-8601)', reservationFilters.reservedFrom, (value) =>
+                {dateFilter('On hold from', reservationFilters.reservedFrom, (value) =>
                   setReservationFilters((current) => ({ ...current, reservedFrom: value })),
                 )}
-                {textFilter('Reserved to (ISO-8601)', reservationFilters.reservedTo, (value) =>
+                {dateFilter('On hold up to', reservationFilters.reservedTo, (value) =>
                   setReservationFilters((current) => ({ ...current, reservedTo: value })),
                 )}
                 <button type="submit" style={btn} disabled={reservationLoading}>
-                  {reservationLoading ? 'Loading…' : 'Search reservations'}
+                  {reservationLoading ? 'Loading…' : 'Search money on hold'}
                 </button>
               </form>
               {reservationError && (
@@ -1622,15 +1662,16 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                       )}
                     </div>
                     <StructuredRecordTable
-                      rows={reservationResult.data}
+                      rows={reservationResult.data.map(readableLimitRow)}
+                      showDetails={false}
                       columns={RESERVATION_COLUMNS}
-                      emptyMessage="No reservations match these filters."
+                      emptyMessage="Nothing matches your search."
                     />
                     <div style={pager}>
                       <button
                         type="button"
                         style={smallLink}
-                        aria-label="Previous reservations page"
+                        aria-label="Previous page of money on hold"
                         disabled={reservationResult.page <= 1 || reservationLoading}
                         onClick={() => void loadReservations(reservationResult.page - 1)}
                       >
@@ -1639,7 +1680,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
                       <button
                         type="button"
                         style={smallLink}
-                        aria-label="Next reservations page"
+                        aria-label="Next page of money on hold"
                         disabled={
                           reservationResult.page >= reservationResult.totalPages ||
                           reservationLoading
@@ -1697,6 +1738,49 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
     </div>
   );
 };
+
+function whoFilter(value: string, onChange: (next: string) => void, disabled = false) {
+  return (
+    <label style={fieldLabel}>
+      Who
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        style={input}
+        disabled={disabled}
+      >
+        <option value="">Anyone</option>
+        {WHO_OPTIONS.map(([code, words]) => (
+          <option key={code} value={code}>
+            {words}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** The person picks a Lagos day and time; the server is sent the exact moment. */
+function dateFilter(label: string, value: string, onChange: (next: string) => void) {
+  const local = value
+    ? new Date(Date.parse(value) + 60 * 60 * 1000).toISOString().slice(0, 16)
+    : '';
+  return (
+    <label key={label} style={fieldLabel}>
+      {label}
+      <input
+        type="datetime-local"
+        value={local}
+        onChange={(event) =>
+          onChange(
+            event.target.value ? new Date(`${event.target.value}:00+01:00`).toISOString() : '',
+          )
+        }
+        style={input}
+      />
+    </label>
+  );
+}
 
 function textFilter(
   label: string,

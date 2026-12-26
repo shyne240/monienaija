@@ -199,8 +199,8 @@ test('a 2xx declined decision on the referenced fee cannot become approved or ap
   await screen.findByText('Wallet Transfer');
   fireEvent.click(await screen.findByRole('button', { name: "Approve" }));
   expect((await screen.findByRole('alert')).textContent).toContain('Decision not confirmed');
-  expect(screen.queryByText(/Approved — not applied/)).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Apply approved fee' })).toBeNull();
+  expect(screen.queryByText(/Approved, not in use yet/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Put into use' })).toBeNull();
 });
 
 test.each(['NOT_RECORDED', 'RESTRICTED'])(
@@ -223,13 +223,13 @@ test.each(['NOT_RECORDED', 'RESTRICTED'])(
     render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
     expect(
       await screen.findByText(
-        result === "AMBIGUOUS"
+        result === "RESTRICTED"
           ? 'Your account cannot open the saved fee rule.'
           : "We could not find what was saved for this request.",
       ),
     ).toBeTruthy();
     expect(screen.getByText('Name unavailable with your current access')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Open saved fee rule' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open the fee' })).toBeNull();
     expect(screen.getByText('WALLET_TRANSFER').closest('details')?.open).toBe(false);
   },
 );

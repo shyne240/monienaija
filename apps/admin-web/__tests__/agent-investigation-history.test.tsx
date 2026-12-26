@@ -60,7 +60,7 @@ async function open() {
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
   fireEvent.click(screen.getAllByRole('button', { name: "Open agent" })[0]);
-  return screen.getByLabelText('Agent transaction and Cash-to-Cash visibility');
+  return screen.getByLabelText("Transactions and Cash to Cash");
 }
 
 test('renders actual wallet transferId contract and labels first-page scope', async () => {
@@ -76,12 +76,12 @@ test('renders actual wallet transferId contract and labels first-page scope', as
             : Promise.resolve([]),
   );
   const section = await open();
-  await screen.findByText('wallet-one');
-  fireEvent.click(within(section).getByRole('button', { name: 'Load Agent transactions' }));
-  expect(await within(section).findByText(/actual-t/)).toBeTruthy();
+  await screen.findByText(/100\.00/);
+  fireEvent.click(within(section).getByRole('button', { name: 'Show transactions' }));
+  expect(await within(section).findByText(/NGN 123\.45|₦123\.45/)).toBeTruthy();
   expect(within(section).getByText('C2C-ONE')).toBeTruthy();
-  expect(within(section).getByText('Wallet transfers · first page (up to 10)')).toBeTruthy();
-  expect(within(section).getByText('Cash-to-Cash transfers · first page (up to 10)')).toBeTruthy();
+  expect(within(section).getByText('Latest wallet transfers (up to 10)')).toBeTruthy();
+  expect(within(section).getByText('Latest Cash to Cash transfers (up to 10)')).toBeTruthy();
 });
 
 test('position failure and independent failed history do not become empty records or a missing wallet', async () => {
@@ -96,13 +96,13 @@ test('position failure and independent failed history do not become empty record
   );
   const section = await open();
   await screen.findByText('Position unavailable');
-  fireEvent.click(within(section).getByRole('button', { name: 'Load Agent transactions' }));
+  fireEvent.click(within(section).getByRole('button', { name: 'Show transactions' }));
   expect(
     await within(section).findByText(
-      'Wallet position is unavailable; wallet transfers could not be queried.',
+      'The wallet could not be read, so transfers cannot be shown.',
     ),
   ).toBeTruthy();
-  expect(within(section).getByText('Cash-to-Cash transfers are unavailable.')).toBeTruthy();
+  expect(within(section).getByText('Cash to Cash transfers could not be loaded.')).toBeTruthy();
   expect(within(section).queryByText(/No Cash-to-Cash transfers/)).toBeNull();
   expect(
     (ApiClient.get as jest.Mock).mock.calls.some(([path]) => path.startsWith('/wallets/')),
@@ -122,10 +122,9 @@ test('malformed and wrong-Agent responses are unavailable rather than empty', as
             : Promise.resolve([]),
   );
   const section = await open();
-  await screen.findByText('wallet-one');
-  fireEvent.click(within(section).getByRole('button', { name: 'Load Agent transactions' }));
-  expect(await within(section).findByText('Wallet transfers are unavailable.')).toBeTruthy();
-  expect(within(section).getByText('Cash-to-Cash transfers are unavailable.')).toBeTruthy();
+  fireEvent.click(within(section).getByRole('button', { name: 'Show transactions' }));
+  expect(await within(section).findByText('The wallet could not be read, so transfers cannot be shown.')).toBeTruthy();
+  expect(within(section).getByText('Cash to Cash transfers could not be loaded.')).toBeTruthy();
   expect(within(section).queryByText(/No Cash-to-Cash transfers/)).toBeNull();
 });
 
@@ -150,17 +149,16 @@ test('late reads for one Agent cannot populate or lock another Agent workspace',
                 : Promise.resolve([]),
   );
   const section = await open();
-  await screen.findByText('wallet-one');
-  fireEvent.click(within(section).getByRole('button', { name: 'Load Agent transactions' }));
-  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
-  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
-  await screen.findByText('wallet-two');
-  fireEvent.click(screen.getByRole('button', { name: 'Load Agent transactions' }));
+  fireEvent.click(within(section).getByRole('button', { name: 'Show transactions' }));
+  if (screen.queryByRole('button', { name: 'All agents' })) fireEvent.click(screen.getByRole('button', { name: 'All agents' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open agent' })[1]);
+  await screen.findByText('AG-two');
+  fireEvent.click(screen.getAllByRole('button', { name: 'Show transactions' })[0]);
   await screen.findByText('C2C-ONE');
   await act(async () => {
     resolve({ data: [{ ...c2cRow('one'), reference: 'OLD-AGENT' }] });
     await delayed;
   });
   expect(screen.queryByText('OLD-AGENT')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Refresh Agent transactions' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Refresh transactions' })).toBeTruthy();
 });

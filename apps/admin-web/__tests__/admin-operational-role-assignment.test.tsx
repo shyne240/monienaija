@@ -5,6 +5,8 @@ import { useAuthStore } from '../src/store/auth-store';
 import { RoleAssignmentScreen } from '../src/screens/authenticated/RoleAssignmentScreen';
 import { canAccessAdminView } from '../src/screens/authenticated/navigation-access';
 
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
+
 jest.mock('../src/services/api-client', () => ({
   ApiClient: {
     get: jest.fn(),
@@ -22,7 +24,7 @@ function setPrincipal(roles: string[], scopes: string[]) {
     token: 'test-token',
     sessionId: 'test-session',
     principal: {
-      type: roles.includes("the owner") ? 'PRIVILEGED' : 'OPERATOR',
+      type: roles.includes('SUPER_ADMIN') ? 'PRIVILEGED' : 'OPERATOR',
       principalId: `issuer:${roles[0] ?? 'test'}`,
       sessionId: 'test-session',
       audience: 'workforce-admin',
@@ -90,22 +92,22 @@ describe('Admin Web operational role governance', () => {
 
     const view = render(<RoleAssignmentScreen />);
     expect(view.getByText("Who has an everyday role")).toBeTruthy();
-    expect(view.queryByRole('button', { name: 'Give a role' })).toBeNull();
-    expect(view.getByRole('option', { name: 'OPERATIONS' })).toBeTruthy();
-    expect(view.getByRole('option', { name: 'AGENT_NETWORK_MANAGER' })).toBeTruthy();
-    expect(view.getByRole('option', { name: 'COMPLIANCE' })).toBeTruthy();
-    expect(view.getByRole('option', { name: 'RISK_FRAUD' })).toBeTruthy();
-    expect(view.getByRole('option', { name: 'CUSTOMER_SERVICE' })).toBeTruthy();
-    expect(view.getByRole('option', { name: 'TREASURY' })).toBeTruthy();
-    expect(view.queryByRole('option', { name: /FINANCE_|SUPER_ADMIN/ })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Finance roles' })).toBeNull();
+    expect(view.getByRole('option', { name: 'Operations' })).toBeTruthy();
+    expect(view.getByRole('option', { name: 'Agent network manager' })).toBeTruthy();
+    expect(view.getByRole('option', { name: 'Compliance' })).toBeTruthy();
+    expect(view.getByRole('option', { name: 'Risk fraud' })).toBeTruthy();
+    expect(view.getByRole('option', { name: 'Customer service' })).toBeTruthy();
+    expect(view.getByRole('option', { name: 'Treasury' })).toBeTruthy();
+    expect(view.queryByRole('option', { name: /finance|super admin/i })).toBeNull();
 
-    fireEvent.change(view.getByLabelText('Target Principal ID (e.g. issuer:subject)'), {
+    fireEvent.change(view.getByLabelText('staff'), {
       target: { value: 'issuer:operator-27' },
     });
     fireEvent.change(view.getByLabelText('Role'), {
       target: { value: 'COMPLIANCE' },
     });
-    fireEvent.change(view.getByLabelText("Who pays it"), {
+    fireEvent.change(view.getByLabelText('Starts'), {
       target: { value: '2026-10-23T10:00' },
     });
     fireEvent.change(view.getByLabelText('Ends'), {
@@ -121,7 +123,7 @@ describe('Admin Web operational role governance', () => {
         effectiveFrom: new Date('2026-10-23T10:00').toISOString(),
         effectiveTo: new Date('2027-10-23T10:00').toISOString(),
       });
-      expect(view.getByText('Operational role assigned successfully.')).toBeTruthy();
+      expect(view.getByText(/now has the role Compliance/)).toBeTruthy();
     });
   });
 
@@ -129,17 +131,11 @@ describe('Admin Web operational role governance', () => {
     setPrincipal(['ADMINISTRATOR'], ['workforce.role.revoke_operational']);
     const view = render(<RoleAssignmentScreen />);
     expect(view.getByRole('button', { name: "Take a role away" })).toBeTruthy();
-    fireEvent.change(view.getByLabelText('Target Principal ID (e.g. issuer:subject)'), {
+    fireEvent.change(view.getByLabelText('staff'), {
       target: { value: 'issuer:operator-28' },
     });
     fireEvent.change(view.getByLabelText('Role'), {
       target: { value: 'TREASURY' },
-    });
-    fireEvent.change(view.getByLabelText("Who pays it"), {
-      target: { value: '2026-10-23T10:00' },
-    });
-    fireEvent.change(view.getByLabelText('Ends'), {
-      target: { value: '2027-10-23T10:00' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Take this role away' }));
     fireEvent.click(view.getByRole('button', { name: 'Yes, do it' }));
@@ -148,14 +144,10 @@ describe('Admin Web operational role governance', () => {
       expect(ApiClient.delete).toHaveBeenCalledWith(
         '/internal/a2/workforce/roles/issuer%3Aoperator-28/TREASURY',
         {
-          body: {
-            effectiveFrom: new Date('2026-10-23T10:00').toISOString(),
-            effectiveTo: new Date('2027-10-23T10:00').toISOString(),
-            approvalIds: [],
-          },
+          body: { approvalIds: [] },
         },
       );
-      expect(view.getByText('Operational role revoked successfully.')).toBeTruthy();
+      expect(view.getByText(/no longer has the role Treasury/)).toBeTruthy();
     });
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
@@ -165,8 +157,8 @@ describe('Admin Web operational role governance', () => {
     const view = render(<RoleAssignmentScreen />);
     expect(view.getByText("Who has a finance role")).toBeTruthy();
     expect(
-      view.getByLabelText('Related Maker-Checker Approval (comma separated, when required)'),
+      view.getByLabelText('Approved request'),
     ).toBeTruthy();
-    expect(view.queryByRole('option', { name: "FINANCE" })).toBeNull();
+    expect(view.queryByRole('option', { name: 'Finance' })).toBeNull();
   });
 });

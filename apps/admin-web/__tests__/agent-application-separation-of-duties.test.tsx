@@ -98,29 +98,28 @@ describe('Agent application separation of duties (Admin Web)', () => {
 
   it('explains why the submitter cannot approve, and does not offer the button', async () => {
     const view = render(<AgentNetworkScreen />);
-    // The queue is behind an explicit load, exactly as an operator experiences it.
-    fireEvent.click(await view.findByRole('button', { name: 'Load applications' }));
+    fireEvent.click((await view.findAllByText('Applications', { selector: 'button, button *' }))[0]);
 
     const myRow = await view.findByTestId(`application-row-${MINE}`);
     const notice = await view.findByTestId('application-sod-blocked');
-    expect(notice.textContent).toMatch(/you submitted this application/i);
-    expect(notice.textContent).toMatch(/separation of duties/i);
+    expect(notice.textContent).toMatch(/You submitted this one/i);
+    expect(notice.textContent).toMatch(/another person must approve it/i);
     // The decision buttons must be absent on this row, not merely disabled.
-    expect(myRow.querySelector('button')?.textContent).not.toBe("Approve “");
+    expect(myRow.querySelector('button')?.textContent).not.toBe('Approve');
     expect(Array.from(myRow.querySelectorAll('button')).map((b) => b.textContent)).not.toContain(
-      "Approve “",
+      'Approve',
     );
   });
 
   it('still offers Approve to the same operator on somebody else’s application', async () => {
     const view = render(<AgentNetworkScreen />);
-    fireEvent.click(await view.findByRole('button', { name: 'Load applications' }));
+    fireEvent.click((await view.findAllByText('Applications', { selector: 'button, button *' }))[0]);
     const theirRow = await view.findByTestId(`application-row-${THEIRS}`);
 
     await waitFor(() =>
       expect(
         Array.from(theirRow.querySelectorAll('button')).map((b) => b.textContent),
-      ).toContain("Approve “"),
+      ).toContain('Approve'),
     );
     // No explanation on a row the operator did not submit.
     expect(view.queryAllByTestId('application-sod-blocked')).toHaveLength(1);

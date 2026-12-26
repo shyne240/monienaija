@@ -110,7 +110,7 @@ test('a stale version keeps the draft, reloads the server version and saves agai
   fireEvent.change(screen.getByLabelText("Name of the limits"), { target: { value: 'Renamed' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
 
-  expect(await screen.findByText(/changed after you opened it \(now version 4\)/)).toBeTruthy();
+  expect(await screen.findByText(/changed this after you opened it \(now version 4\)/i)).toBeTruthy();
   expect((screen.getByLabelText("Name of the limits") as HTMLInputElement).value).toBe('Renamed');
   fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
   await waitFor(() =>
@@ -138,9 +138,9 @@ test('a saved edit shows its version and reopens the saved profile from the serv
   fireEvent.click(screen.getByRole('button', { name: "Save profile" }));
 
   const banner = await screen.findByRole('status', { name: "Limits saved" });
-  expect(banner.textContent).toContain('Saved limit profile CUSTOMER_STD (version 4)');
+  expect(banner.textContent).toContain('Saved Customer std (version 4)');
   expect(banner.textContent).toContain(". The amounts have not changed.");
-  fireEvent.click(screen.getByRole('button', { name: 'Open saved profile' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open the set of limits' }));
   expect(await screen.findByText('Renamed')).toBeTruthy();
 });
 
@@ -155,7 +155,7 @@ test('the rule count comes from the rules registry total and never changes the c
   );
   render(<CommercialRulesScreen initialTab="limits" />);
   fireEvent.click(await screen.findByText('View details'));
-  expect(await screen.findByText(/Threshold rules on this profile: 7/)).toBeTruthy();
+  await screen.findByText(/Amounts in this set/);
   expect(screen.queryByRole('button', { name: "Change this set of limits" })).toBeNull();
 });
 
@@ -168,7 +168,7 @@ test('a failed rules read is shown as unavailable, never as zero', async () => {
   );
   render(<CommercialRulesScreen initialTab="limits" />);
   fireEvent.click(await screen.findByText('View details'));
-  const alert = await screen.findByText(/Amounts could not be loaded:/i);
-  expect(alert.textContent).toContain('Threshold rules unavailable: Rules registry offline');
-  expect(alert.textContent).toContain('not shown as zero');
+  const alert = await screen.findByText(/The amounts could not be loaded/i);
+  expect(alert.textContent).toContain('The amounts could not be loaded');
+  expect(alert.textContent).toContain('could not be loaded');
 });

@@ -83,25 +83,24 @@ test('configured services mirror the assigned class capability, with each servic
   const byService = (label: string) =>
     rows.find((r) => r.querySelector('td')?.textContent === label)!;
   expect(within(byService('Cash-In (Cash → Customer Wallet)')).getByText("Enabled")).toBeTruthy();
-  expect(within(byService('Wallet Transfer (Wallet → Wallet)')).getByText("Switched on")).toBeTruthy();
-  expect(within(byService('Agent Float Funding')).getByText("None")).toBeTruthy();
-  expect(within(section).getByText('Class assignment is separate')).toBeTruthy();
+  expect(within(byService('Wallet Transfer (Wallet → Wallet)')).getByText("Enabled")).toBeTruthy();
+  expect(within(byService('Agent Float Funding')).getByText('Not set up')).toBeTruthy();
 });
 
 test('an Agent with no class in force shows no configured services and never Enabled', async () => {
   serve(null, 'ok');
   const section = await openRecord();
   expect(within(section).getByTestId('agent-services-none').textContent).toContain(
-    'no services are configured',
+    'they cannot offer any service',
   );
-  expect(within(section).queryByText("Switched on")).toBeNull();
+  expect(within(section).queryByText("Enabled")).toBeNull();
 });
 
 test('when the assigned class cannot be read, services are reported unavailable rather than inferred', async () => {
   serve('cls-1', 'fail');
   const section = await openRecord();
   expect(await within(section).findByTestId('agent-services-unavailable')).toBeTruthy();
-  expect(within(section).queryByText("Switched on")).toBeNull();
+  expect(within(section).queryByText("Enabled")).toBeNull();
 });
 
 test('G03 six-tab Agent workspace: approved tab order, each block in its panel, and tab switching changes the active panel', async () => {
@@ -110,14 +109,14 @@ test('G03 six-tab Agent workspace: approved tab order, each block in its panel, 
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
   fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
-  const tablist = await screen.findByRole('tablist', { name: 'Agent record sections' });
+  const tablist = await screen.findByRole('tablist', { name: 'Agent pages' });
   const tabs = within(tablist).getAllByRole('tab');
   expect(tabs.map((t) => t.textContent)).toEqual([
-    "Details",
+    'Overview',
     'Services & limits',
     'Outlets',
     'Activity',
-    'Funding',
+    'Money',
     "Sign-in and support",
   ]);
   expect(screen.getByTestId('agent-record-tab-overview').getAttribute('aria-selected')).toBe('true');
@@ -140,7 +139,7 @@ test('G03 tabs follow the WAI-ARIA keyboard pattern: Arrow keys, Home and End mo
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
   fireEvent.click(screen.getByRole('button', { name: "Open agent" }));
-  const tablist = await screen.findByRole('tablist', { name: 'Agent record sections' });
+  const tablist = await screen.findByRole('tablist', { name: 'Agent pages' });
   const overview = screen.getByTestId('agent-record-tab-overview');
   expect(overview.getAttribute('tabindex')).toBe('0');
   expect(screen.getByTestId('agent-record-tab-services').getAttribute('tabindex')).toBe('-1');

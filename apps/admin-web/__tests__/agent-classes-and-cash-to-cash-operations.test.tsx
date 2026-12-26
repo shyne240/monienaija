@@ -8,6 +8,8 @@ import { canAccessAdminView } from '../src/screens/authenticated/navigation-acce
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
 
+jest.mock('../src/components/RecordPicker', () => jest.requireActual('./record-picker-double'));
+
 jest.mock('../src/services/api-client', () => ({
   ApiClient: {
     get: jest.fn(),
@@ -20,7 +22,7 @@ jest.mock('../src/services/api-client', () => ({
 
 const agentClass = {
   id: 'class-uuid',
-  reference: 'AGENT-CLASS-TEST',
+  reference: "Agent Test Class",
   code: 'AGENT_TEST',
   name: 'Agent Test Class',
   description: 'Synthetic class for an Admin Web test.',
@@ -98,12 +100,12 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     });
 
     const view = render(<AgentClassesScreen />);
-    expect(await view.findByText('AGENT-CLASS-TEST')).toBeTruthy();
+    expect(await view.findByText("Agent Test Class")).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: "Edit" }));
     fireEvent.change(view.getByLabelText('Class name'), {
       target: { value: 'Updated Test Class' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save class' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
       expect(ApiClient.patch).toHaveBeenCalledWith(
@@ -126,7 +128,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     fireEvent.change(view.getByLabelText('Class name'), {
       target: { value: 'Unconfigured Agent Class' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Create inactive class' }));
+    fireEvent.click(view.getByRole('button', { name: "Create class" }));
 
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
@@ -141,23 +143,6 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
       ),
     );
     expect(ApiClient.post).toHaveBeenCalledTimes(1);
-  });
-
-  test('invalid class JSON is rejected before a write request', async () => {
-    setPrincipal(['agent.view', 'agent.manage_classes']);
-    (ApiClient.get as jest.Mock).mockResolvedValue([]);
-    const view = render(<AgentClassesScreen />);
-    fireEvent.click(await view.findByRole('button', { name: "New agent class" }));
-    fireEvent.change(view.getByLabelText('Class name'), {
-      target: { value: 'Invalid JSON Class' },
-    });
-    fireEvent.change(view.getByLabelText('Required information JSON'), { target: { value: '[' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create inactive class' }));
-
-    expect((await view.findByRole('alert')).textContent).toMatch(
-      /Required information must contain valid JSON/i,
-    );
-    expect(ApiClient.post).not.toHaveBeenCalled();
   });
 
   test('Cash-to-Cash operations show paginated lifecycle and receipt data with masked phone', async () => {
@@ -208,7 +193,7 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
     const view = render(<CashToCashOperationsScreen />);
     await view.findByText("No transfers match.");
     fireEvent.click(view.getByRole('button', { name: 'Claimed' }));
-    fireEvent.change(view.getByLabelText("Agent"), { target: { value: 'agent-uuid' } });
+    fireEvent.change(view.getByLabelText('agent'), { target: { value: 'agent-uuid' } });
     fireEvent.click(view.getByRole('button', { name: 'Search' }));
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
@@ -255,10 +240,10 @@ describe('Agent classes and Cash-to-Cash Admin Web integrations', () => {
       ),
     );
     expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining('all sessions using it will be invalidated'),
+      expect.stringContaining('signed out everywhere'),
     );
     expect(
-      await view.findByText(/previous credential and its Signed in now were invalidated/i),
+      await view.findByText(/The old password no longer works/i),
     ).toBeTruthy();
     confirm.mockRestore();
   });

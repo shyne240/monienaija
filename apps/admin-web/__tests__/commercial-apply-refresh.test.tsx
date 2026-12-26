@@ -80,8 +80,8 @@ beforeEach(() => {
 });
 
 it.each([
-  ['FEE_RULE_CREATE', 'Apply approved fee', /Open saved fee rule/i],
-  ['COMMISSION_RULE_CREATE', 'Apply approved commission', /Open saved commission rule/i],
+  ['FEE_RULE_CREATE', 'Put into use', /Open the fee/i],
+  ['COMMISSION_RULE_CREATE', 'Put into use', /Open the commission/i],
 ])(
   'a confirmed %s notifies the evaluation inbox once and keeps its receipt',
   async (actionType, buttonName, linkName) => {
@@ -151,7 +151,7 @@ it('a refused Apply notifies nobody, because the proposal was not consumed', asy
     />,
   );
 
-  const apply = await screen.findByRole('button', { name: 'Apply approved fee' });
+  const apply = await screen.findByRole('button', { name: 'Put into use' });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 
@@ -193,7 +193,7 @@ it.each([0, 50])(
     // Since #92 an approval does notify, so the evaluation inbox can move the proposal out of
     // "Awaiting decision". Approving is still not applying: no receipt is produced, and the card
     // states the remaining step rather than claiming the rule was saved.
-    await screen.findByText(/Approved — not applied\. Choose Apply approved fee/i);
+    await screen.findByText(/Approved, but not in use yet\. Press Put into use/i);
     expect(onDecided).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('region', { name: 'Applied fee receipt' })).toBeNull();
     expect(screen.queryByText(/Applied · rule v/)).toBeNull();
@@ -228,7 +228,7 @@ it('a reward approval lands on the approved-not-applied view so its execute cont
 
   fireEvent.click(await screen.findByRole('button', { name: "Approve" }));
 
-  await screen.findByText(/Approved — not applied\. Choose Execute approved change/i);
+  await screen.findByText(/Approved, not in use yet\. Choose Put into use/i);
   // The re-read must have been requested against the approved view, not the stale pending one.
   await waitFor(() => expect(listUrls.some((u) => /[?&]status=APPROVED/.test(u))).toBe(true));
 });
@@ -247,7 +247,7 @@ it('does not let a principal without execution authority apply', async () => {
     />,
   );
 
-  const apply = await screen.findByRole('button', { name: 'Apply approved fee' });
+  const apply = await screen.findByRole('button', { name: 'Put into use' });
   expect((apply as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(apply);
   expect(ApiClient.post).not.toHaveBeenCalled();

@@ -37,7 +37,7 @@ type Group = 'pending' | 'approved' | 'decided' | 'all';
 
 const GROUP_LABEL: Record<Group, string> = {
   pending: 'Awaiting decision',
-  approved: 'Approved — not applied',
+  approved: 'Approved, not in use yet',
   decided: 'Decided or closed',
   all: 'All visible',
 };

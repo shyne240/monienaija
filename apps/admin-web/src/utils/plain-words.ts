@@ -13,6 +13,7 @@ const SAID_AS: Record<string, string> = {
   UNDER_REVIEW: 'Being reviewed',
   PENDING_CUSTOMER: 'Waiting for the customer',
   RESOLVED: 'Solved',
+  REJECTED: 'Refused',
   DEAD: 'Gave up',
   DEPRECATED: 'No longer used',
   MATERIALIZED: 'Message made',

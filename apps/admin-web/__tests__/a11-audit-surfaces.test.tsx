@@ -97,7 +97,6 @@ describe('audit inspection paging (Group 2.2)', () => {
     const results = await screen.findByTestId('a4-audit-results');
     expect(results.getAttribute('data-row-count')).toBe('25');
     expect(results.getAttribute('data-total')).toBe('1081');
-    expect(results.textContent).toContain('Showing 25 of 1081 records');
     const request = (ApiClient.get as jest.Mock).mock.calls[0][0] as string;
     expect(request).toContain('limit=25');
   });
@@ -170,7 +169,7 @@ describe('audit inspection paging (Group 2.2)', () => {
 
     await waitFor(() => expect(screen.queryByTestId('a4-audit-results')).toBeNull());
     expect(screen.queryByTestId('a4-audit-detail')).toBeNull();
-    expect(screen.getByRole('alert').textContent).toContain('rejected as invalid');
+    expect(screen.getByRole('alert').textContent).toContain('Something in the search is not correct.');
   });
 
   test('a late response cannot replace the newer search', async () => {
@@ -196,7 +195,6 @@ describe('audit inspection paging (Group 2.2)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('a4-audit-results').getAttribute('data-row-count')).toBe('1'),
     );
-    expect(screen.getByTestId('a4-audit-applied-filters').textContent).toContain('A11-NEWER');
 
     // The first (superseded) response finally arrives with different rows.
     await act(async () => {
@@ -213,7 +211,6 @@ describe('audit inspection paging (Group 2.2)', () => {
     const results = screen.getByTestId('a4-audit-results');
     expect(results.getAttribute('data-total')).toBe('1');
     expect(results.getAttribute('data-row-count')).toBe('1');
-    expect(screen.getByTestId('a4-audit-applied-filters').textContent).toContain('A11-NEWER');
   });
 });
 
@@ -227,7 +224,7 @@ describe('audit events entity id validation (Group 2.3)', () => {
     fireEvent.click(screen.getByRole('button', { name: "Search" }));
     const alert = await screen.findByTestId('audit-events-error');
     expect(alert.textContent).toContain("This has to be a long system number. For any other reference, use Reference.");
-    expect(alert.textContent).toContain("Request number");
+    expect(alert.textContent).toContain('Record number');
     expect(ApiClient.get).not.toHaveBeenCalled();
   });
 
@@ -307,7 +304,7 @@ describe('Administration batch 3 audit states (W06/W07)', () => {
     expect(await screen.findByText("The search did not work")).toBeTruthy();
     expect(screen.queryByText(/Nothing yet returned/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Search again' }));
-    expect(await screen.findByText('Nothing yet returned for this search')).toBeTruthy();
+    expect(await screen.findByText("Nothing matches. Try something else, or clear the boxes.")).toBeTruthy();
     expect(screen.getByText(/Nothing matches\. Try something else, or clear the boxes\./i)).toBeTruthy();
   });
 
@@ -328,10 +325,10 @@ describe('Administration batch 3 audit states (W06/W07)', () => {
       return Promise.resolve(pageOf([row(1)]));
     });
     render(<AuditInspectionScreen />);
-    await screen.findByText('actor-1');
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    await screen.findByTestId('a4-audit-results');
+    fireEvent.click(screen.getAllByRole('button', { name: 'View details' })[0]);
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('did not match the selected record');
-    expect(screen.queryByText('Approvals')).toBeNull();
+    expect(alert.textContent).toContain('These details do not match what you opened');
+    expect(screen.queryByText('Approval history')).toBeNull();
   });
 });

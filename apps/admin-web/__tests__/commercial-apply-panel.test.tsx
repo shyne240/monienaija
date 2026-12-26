@@ -67,7 +67,7 @@ test('the requester never sees Apply, even holding the function', async () => {
       currentPrincipalId="p-requester"
     />,
   );
-  const btn = await screen.findByRole('button', { name: 'Apply approved change' });
+  const btn = await screen.findByRole('button', { name: 'Put into use' });
   expect((btn as HTMLButtonElement).disabled).toBe(true);
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
@@ -81,7 +81,7 @@ test('Apply is withheld without the required function and never calls the server
       currentPrincipalId="p-checker"
     />,
   );
-  const btn = await screen.findByRole('button', { name: 'Apply approved change' });
+  const btn = await screen.findByRole('button', { name: 'Put into use' });
   expect((btn as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText('Requires fee_rule.modify.')).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -104,7 +104,7 @@ test('applies through the execute route and shows applied only after the approva
       onApplied={onApplied}
     />,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Apply approved change' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Put into use' }));
   expect(await screen.findByText("Now in use")).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledWith(
     '/internal/fee-rules/changes/a1b2c3d4-0000-4000-8000-000000000001/execute-modify',
@@ -129,14 +129,14 @@ test('a refused application is not reported as applied and the approval stays op
       onApplied={onApplied}
     />,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Apply approved change' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Put into use' }));
   const refusal = await screen.findByTestId('commercial-apply-refusal');
   expect(refusal.textContent).toMatch(/refused/);
   expect(screen.queryByText("Now in use")).toBeNull();
   expect(onApplied).not.toHaveBeenCalled();
   await waitFor(() =>
     expect(
-      (screen.getByRole('button', { name: 'Apply approved change' }) as HTMLButtonElement).disabled,
+      (screen.getByRole('button', { name: 'Put into use' }) as HTMLButtonElement).disabled,
     ).toBe(false),
   );
 });

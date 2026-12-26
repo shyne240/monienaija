@@ -101,14 +101,14 @@ test('the directory offers a new onboarding entry only where applications can ch
   session(['AGENT_NETWORK_MANAGER'], ['agent.view', 'agent.review_application']);
   const { unmount } = render(<AgentNetworkScreen />);
   await screen.findByText(agentRow.reference);
-  const entry = screen.getByRole('button', { name: 'New onboarding application' });
+  const entry = screen.getByRole('button', { name: "Register an agent" });
   expect((entry as HTMLButtonElement).disabled).toBe(false);
   unmount();
 
   session(['AGENT_NETWORK_MANAGER'], ['agent.view']);
   render(<AgentNetworkScreen />);
   await screen.findByText(agentRow.reference);
-  expect(screen.queryByRole('button', { name: 'New onboarding application' })).toBeNull();
+  expect(screen.queryByRole('button', { name: "Register an agent" })).toBeNull();
 });
 
 test('an unresolved class shows "Class details unavailable" and keeps the technical id in diagnostics only', async () => {
@@ -134,7 +134,7 @@ test('an empty directory read states that no agents match, not a load failure', 
   session(['AGENT_NETWORK_MANAGER'], ['agent.view']);
   get.mockImplementation(() => Promise.resolve(emptyPage()));
   render(<AgentNetworkScreen />);
-  expect(await screen.findByText('No agents match the current filters')).toBeTruthy();
+  expect(await screen.findByText("No agents yet")).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
 });
 

@@ -702,7 +702,7 @@ function AgentFundingWorkspace({
       ) {
         throw new Error(
           result?.reason && result.reason !== 'APPROVED'
-            ? result.reason
+            ? `It was not approved: ${plainWords(result.reason).toLowerCase()}`
             : 'We could not confirm it',
         );
       }
@@ -717,7 +717,7 @@ function AgentFundingWorkspace({
     }
     if (!mounted.current) return;
     setMessage(
-      `Done: ${plainWords(decision)}${refreshFailed ? '. Refresh failed; reload the instruction before another action' : ''}`,
+      `Done: ${plainWords(decision)}${refreshFailed ? '. The page could not be refreshed. Refresh before you do anything else.' : ''}`,
     );
     onCheckerOutcome?.({
       action: decision,
@@ -792,7 +792,7 @@ function AgentFundingWorkspace({
     }
     if (!mounted.current) return;
     setMessage(
-      `Done. The money has moved. Record ${shortReference(result.journalId)}.${refreshFailed ? 'The page could not be refreshed. Refresh before you do anything else.' : ''}`,
+      `Done. The money has moved. Record ${shortReference(result.journalId)}.${refreshFailed ? ' The page could not be refreshed. Refresh before you do anything else.' : ''}`,
     );
     onCheckerOutcome?.({
       action: 'EXECUTED',
@@ -1268,15 +1268,14 @@ function AgentFundingWorkspace({
                    workspace; only this surface does not link it. Never tell a session that its
                    access is missing when the missing piece is the handoff, not the function. */
                 <p role="note" data-testid="funding-journal-handoff-unwired">
-                  Your role can <code>see accounting records</code> , so you can open this record
-                  under Accounting records.
+                  You can open this record under Accounting records.
                 </p>
               ) : (
                 /* No journal details beyond the reference already shown, and no claim about what
                    the ledger contains: only the capability that is missing and the safe next step. */
                 <p role="note">
-                  To open the record, your role needs <code>see accounting records</code> , so ask
-                  someone in finance to open this record for you.
+                  Your role cannot see accounting records. Ask someone in finance to open this one
+                  for you.
                 </p>
               )}
             </div>
@@ -1289,7 +1288,7 @@ function AgentFundingWorkspace({
             selected.approvalStatus === 'CONSUMED' && (
               <p role="note" data-testid="funding-journal-not-returned">
                 This is done. Only the person who completed it can see the record number. Ask them,
-                or someone who can see <code>see accounting records</code> for the request above.
+                or someone in finance who can see accounting records.
               </p>
             )
           )}

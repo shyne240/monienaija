@@ -281,7 +281,7 @@ test('an unconfirmed funding decision blocks generic checker decisions in the sa
     target: { value: 'approval-one' },
   });
   expect(
-    (screen.getByRole('button', { name: "Approve “" }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   confirmation.mockRestore();
@@ -338,10 +338,10 @@ test('CommercialApprovalInbox displays proposed parameters and executes an APPRO
   });
 
   render(<ApprovalsScreen />);
-  expect(await screen.findByText(/Approved — not applied/)).toBeTruthy();
+  expect(await screen.findByText(/Approved, not in use yet/)).toBeTruthy();
   expect(await screen.findByText('₦1.00')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Apply approved fee' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Put into use' }));
   expect(await screen.findByText(/Fee saved\. You can also find it under Fees in use\./i)).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledWith(
     '/internal/fee-rules/changes/approval-fee-1/execute-create',

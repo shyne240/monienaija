@@ -170,7 +170,7 @@ test('provider workspace uses the backend governance endpoints and presents read
     'Address verification (candidate; review workflow disabled): not ready · unconfirmed',
   );
   expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveProperty('disabled', true);
-  expect(screen.queryByRole('button', { name: "Approve “" })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
 
   await waitFor(() => {
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/kyc/providers');

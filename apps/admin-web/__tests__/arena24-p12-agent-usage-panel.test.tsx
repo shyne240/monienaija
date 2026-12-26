@@ -63,7 +63,7 @@ describe('P12 Agent usage and reservations panel (read-only)', () => {
     await waitFor(() => expect(screen.getByTestId('agent-usage-error')).toBeTruthy());
     expect(screen.queryByTestId('agent-usage-empty')).toBeNull();
     expect(screen.getByTestId('agent-usage-error').textContent).toContain(
-      'Missing values are not shown as zero',
+      'A missing figure is not zero',
     );
   });
 

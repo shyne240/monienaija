@@ -147,7 +147,7 @@ describe('Arena 9: Monnify Banking credential settings', () => {
     await waitFor(() => expect(screen.getByTestId('banking-credential-settings')).toBeTruthy());
 
     expect(screen.getByText('Real money off')).toBeTruthy();
-    expect(screen.getByText(/this deployment will not place Live calls/i)).toBeTruthy();
+    expect(screen.getByText(/this test copy never moves real money/i)).toBeTruthy();
     // Live is still editable, and the screen says so rather than hiding the card.
     expect(screen.getByTestId('banking-credential-card-production')).toBeTruthy();
   });

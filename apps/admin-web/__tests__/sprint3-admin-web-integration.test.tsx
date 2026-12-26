@@ -30,7 +30,7 @@ function setWorkforceSession(
     sessionId: 'sprint3-session',
     error: null,
     principal: {
-      type: roles.includes("finance controller") ? 'PRIVILEGED' : 'OPERATOR',
+      type: roles.includes('FINANCE_CONTROLLER') ? 'PRIVILEGED' : 'OPERATOR',
       principalId: overrides.principalId ?? `issuer:${roles[0] ?? 'operator'}`,
       sessionId: 'sprint3-session',
       audience: 'workforce-admin',

@@ -27,7 +27,7 @@ export const RewardBoundary = () => (
 );
 
 const LABELS: Record<string, string> = {
-  flatRewardMinor: 'Flat reward',
+  flatRewardMinor: 'Fixed reward',
   minimumRewardMinor: 'Minimum per reward',
   maximumRewardMinor: MAXIMUM_LABEL,
 };

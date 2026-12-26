@@ -113,7 +113,7 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     const view = render(<AgentNetworkScreen />);
     await view.findByText('AG-ORD-001');
 
-    fireEvent.click(view.getByRole('button', { name: 'Load applications' }));
+    fireEvent.click(view.getAllByText('Applications', { selector: 'button, button *' })[0]);
     expect(await view.findByText('Wuse Market Kiosk')).toBeTruthy();
 
     // Mark under review & Approve
@@ -123,24 +123,24 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     );
     await waitFor(() =>
       expect(
-        (view.getAllByRole('button', { name: "Approve “" })[0] as HTMLButtonElement).disabled,
+        (view.getAllByRole('button', { name: 'Approve' })[0] as HTMLButtonElement).disabled,
       ).toBe(false),
     );
-    fireEvent.click(view.getAllByRole('button', { name: "Approve “" })[0]);
+    fireEvent.click(view.getAllByRole('button', { name: 'Approve' })[0]);
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith('/internal/agents/applications/app-1/approve'),
     );
 
     // Reject button is disabled until reason is entered
-    await waitFor(() => expect(view.getByText('Application APP-001 approved.')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Approved.')).toBeTruthy());
     const rejectBtn = view.getByRole('button', { name: "Refuse" }) as HTMLButtonElement;
     expect(rejectBtn.disabled).toBe(true);
     await waitFor(() =>
       expect(
-        (view.getByLabelText('Reason, if rejecting for APP-003') as HTMLInputElement).disabled,
+        (view.getByLabelText('Why you refuse APP-003') as HTMLInputElement).disabled,
       ).toBe(false),
     );
-    fireEvent.change(view.getByLabelText('Reason, if rejecting for APP-003'), {
+    fireEvent.change(view.getByLabelText('Why you refuse APP-003'), {
       target: { value: 'Incomplete CAC registration' },
     });
     expect(rejectBtn.disabled).toBe(false);
@@ -152,7 +152,7 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     );
 
     // Activate the previously approved application after rejection refresh completes.
-    await waitFor(() => expect(view.getByText('Application APP-003 rejected.')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Refused.')).toBeTruthy());
     await waitFor(() =>
       expect(
         (view.getAllByRole('button', { name: "Activate" })[1] as HTMLButtonElement).disabled,
@@ -306,17 +306,17 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     expect((await view.findAllByText('NGN 1,234,567.89')).length).toBeGreaterThan(0);
 
     // Receiving number lookup
-    fireEvent.click(view.getByRole('button', { name: 'Load receiving number' }));
+    fireEvent.click(view.getByRole('button', { name: "Show the number" }));
     expect(await view.findByText('8091234567')).toBeTruthy();
 
     // Outlets & terminals inspection + creation
-    fireEvent.click(view.getByRole('button', { name: 'Load outlets & terminals' }));
+    fireEvent.click(view.getByRole('button', { name: 'Show outlets and POS' }));
     expect(await view.findByText(/Garki Main Outlet/)).toBeTruthy();
     expect(view.getByText(/TRM-ABJ-01/)).toBeTruthy();
 
     fireEvent.change(view.getByLabelText('Outlet reference'), { target: { value: 'OUT-ABJ-02' } });
     fireEvent.change(view.getByLabelText('Outlet name'), { target: { value: 'Maitama Desk' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create outlet' }));
+    fireEvent.click(view.getByRole('button', { name: 'Add outlet' }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(`/internal/agents/${AGENT_ID}/outlets`, {
         reference: 'OUT-ABJ-02',
@@ -324,12 +324,12 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
       }),
     );
 
-    await view.findByText('Outlet OUT-ABJ-02 created.');
-    fireEvent.change(view.getByLabelText('Terminal reference'), {
+    await view.findByText('Outlet OUT-ABJ-02 added.');
+    fireEvent.change(view.getByLabelText('POS reference'), {
       target: { value: 'TRM-ABJ-02' },
     });
-    fireEvent.change(view.getByLabelText('Terminal label'), { target: { value: 'Counter POS 2' } });
-    fireEvent.click(view.getByRole('button', { name: 'Create terminal' }));
+    fireEvent.change(view.getByLabelText('POS name'), { target: { value: 'Counter POS 2' } });
+    fireEvent.click(view.getByRole('button', { name: 'Add POS' }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(`/internal/agents/${AGENT_ID}/terminals`, {
         reference: 'TRM-ABJ-02',
@@ -338,11 +338,11 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
       }),
     );
 
-    await view.findByText('Terminal TRM-ABJ-02 created.');
+    await view.findByText('POS TRM-ABJ-02 added.');
     // Agent limit assignment & toggle
-    fireEvent.click(view.getByRole('button', { name: 'Load agent limits' }));
+    fireEvent.click(view.getByRole('button', { name: 'Show limits' }));
     expect(await view.findByText("Agent standard")).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Deactivate limit' }));
+    fireEvent.click(view.getByRole('button', { name: /^Switch off / }));
     await waitFor(() =>
       expect(ApiClient.patch).toHaveBeenCalledWith(
         `/internal/limit-assignments/${LIMIT_ASSIGNMENT_ID}`,
@@ -350,11 +350,11 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
       ),
     );
 
-    await view.findByText('Limit profile AGENT_STANDARD deactivated.');
+    await view.findByText('Agent standard: switched off.');
     // Lifecycle state-machine: on ACTIVE agent, Suspend & Terminate are enabled while Reactivate & Activate are disabled
     const lifecycleBar = view.getByLabelText("What you can do");
     expect(
-      (within(lifecycleBar).getByRole('button', { name: 'Suspend' }) as HTMLButtonElement).disabled,
+      (within(lifecycleBar).getByRole('button', { name: 'Block' }) as HTMLButtonElement).disabled,
     ).toBe(false);
     expect(
       (within(lifecycleBar).getByRole('button', { name: 'Reactivate' }) as HTMLButtonElement)
@@ -368,7 +368,7 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     fireEvent.change(view.getByLabelText("Reason"), {
       target: { value: 'Compliance audit hold' },
     });
-    fireEvent.click(within(lifecycleBar).getByRole('button', { name: 'Suspend' }));
+    fireEvent.click(within(lifecycleBar).getByRole('button', { name: 'Block' }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(`/internal/admin/agents/${AGENT_ID}/suspend`, {
         reason: 'Compliance audit hold',
@@ -381,7 +381,7 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
       ).toBe(false),
     );
     expect(
-      (within(lifecycleBar).getByRole('button', { name: 'Suspend' }) as HTMLButtonElement).disabled,
+      (within(lifecycleBar).getByRole('button', { name: 'Block' }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
 
@@ -403,7 +403,7 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     (ApiClient.patch as jest.Mock).mockResolvedValue({});
 
     const view = render(<LimitAssignmentScreen />);
-    expect(await view.findByText(`AGENT: ${AGENT_ID}`)).toBeTruthy();
+    expect((await view.findAllByText('Agent 527075')).length).toBeGreaterThan(0);
 
     fireEvent.change(view.getByLabelText('Applies to'), {
       target: { value: 'AGENT' },
@@ -414,7 +414,7 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     );
 
     fireEvent.click(
-      view.getByRole('button', { name: `Deactivate AGENT_STANDARD for AGENT ${AGENT_ID}` }),
+      view.getByRole('button', { name: 'Switch off Agent standard for Agent 527075' }),
     );
     await waitFor(() =>
       expect(ApiClient.patch).toHaveBeenCalledWith(

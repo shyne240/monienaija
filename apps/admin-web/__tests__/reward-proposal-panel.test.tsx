@@ -175,8 +175,8 @@ it('gives a controller one queue, one apply action, and reopens the exact saved 
   // One statement that applying configures the rule and pays nothing, on the queue itself.
   expect(screen.getByText(/Requests waiting for a decision, and approved ones waiting to be put into use\. Neither step pays anyone\./i)).toBeTruthy();
 
-  const apply = await screen.findByRole('button', { name: 'Apply approved reward rule' });
-  expect(screen.getAllByRole('button', { name: /Apply approved reward rule/ })).toHaveLength(1);
+  const apply = await screen.findByRole('button', { name: 'Put into use' });
+  expect(screen.getAllByRole('button', { name: /Put into use/ })).toHaveLength(1);
 
   // After the POST, the list is refreshed and shows the applied proposal with the exact rule.
   get.mockImplementation(async (url: string) => {
@@ -205,7 +205,7 @@ it('gives a controller one queue, one apply action, and reopens the exact saved 
   const card = await screen.findByLabelText(`Reward proposal ${appliedId}`);
   expect(within(card).getByText(ruleId)).toBeTruthy();
   expect(within(card).getByText(/v2/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Apply approved reward rule' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Put into use' })).toBeNull();
 });
 
 it('says so when the API refuses proposal access instead of showing an empty success state', async () => {

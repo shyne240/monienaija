@@ -598,6 +598,18 @@ export function validAgentLifecycleReceipt(
   );
 }
 
+type EstateAction = 'suspend' | 'reactivate' | 'terminate';
+const ESTATE_RESULT: Record<EstateAction, string> = {
+  suspend: 'blocked',
+  reactivate: 'working again',
+  terminate: 'stopped for good',
+};
+const ESTATE_DOING: Record<EstateAction, string> = {
+  suspend: 'Blocking',
+  reactivate: 'Unblocking',
+  terminate: 'Stopping',
+};
+
 function operationUncertain(error: any): boolean {
   return ![400, 401, 403, 404, 422].includes(error?.status);
 }
@@ -876,6 +888,13 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   const [directoryFilters, setDirectoryFilters] = useState(EMPTY_DIRECTORY_FILTERS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  /** True when the list shows only some agents, so an empty one does not mean there are none. */
+  const directoryNarrowed = Boolean(
+    statusFilter ||
+    directoryFilters.search ||
+    directoryFilters.agentClassId ||
+    directoryFilters.aggregatorId,
+  );
   const [fundingTargetAgentId, setFundingTargetAgentId] = useState('');
   /**
    * Read-back identity for the funding target. Staff pick the Agent by its recorded business name,
@@ -2547,11 +2566,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.version !== current.version + 1
       )
         throw new Error('We could not confirm the outlet change. Refresh and check.');
-      setOutletsMsg(`Outlet ${plainWords(action)} done.`);
+      setOutletsMsg(`Outlet ${current.reference} is now ${ESTATE_RESULT[action]}.`);
       await loadOutletsAndTerminals(selected.id);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
-        outletFailure(e, `Outlet ${action}`);
+        outletFailure(e, `${ESTATE_DOING[action]} the outlet`);
     } finally {
       outletWriteInFlight.current = false;
       if (mountedRef.current) setOutletBusy(false);
@@ -2784,11 +2803,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         receipt.outletId !== current.outletId
       )
         throw new Error('We could not confirm the POS change. Refresh and check.');
-      setOutletsMsg(`POS ${plainWords(action)} done.`);
+      setOutletsMsg(`POS ${current.reference} is now ${ESTATE_RESULT[action]}.`);
       await loadOutletsAndTerminals(selected.id);
     } catch (e: any) {
       if (mountedRef.current && selectedAgentId.current === selected.id)
-        outletFailure(e, `Terminal ${action}`);
+        outletFailure(e, `${ESTATE_DOING[action]} the POS`);
     } finally {
       outletWriteInFlight.current = false;
       if (mountedRef.current) setOutletBusy(false);
@@ -2945,7 +2964,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       )
         throw new Error('We could not confirm the limit. Refresh and check.');
       setLimitsMsg(
-        `${plainWords(item.limitProfileCode)}: ${item.isActive ? 'deactivated' : 'activated'}.`,
+        `${plainWords(item.limitProfileCode)}: ${item.isActive ? 'switched off' : 'switched on'}.`,
       );
       await loadAgentLimits(selected.id, limitPage);
     } catch (e: any) {
@@ -4149,7 +4168,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     {outlet.code ? (
                                       <>
                                         {' '}
-                                        (<code>{plainWords(outlet.code)}</code>)
+                                        (<code>{outlet.code}</code>)
                                       </>
                                     ) : null}{' '}
                                     — {outlet.name}
@@ -4186,6 +4205,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                             lifecycleUnconfirmed
                                           }
                                           onClick={() => startEditOutlet(outlet)}
+                                          aria-label={`Change outlet ${outlet.reference}`}
                                         >
                                           Change
                                         </button>
@@ -4204,6 +4224,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                           outlet.status !== 'ACTIVE'
                                         }
                                         onClick={() => void doOutletLifecycle(outlet.id, 'suspend')}
+                                        aria-label={`Block outlet ${outlet.reference}`}
                                       >
                                         Block
                                       </button>
@@ -4224,6 +4245,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         onClick={() =>
                                           void doOutletLifecycle(outlet.id, 'reactivate')
                                         }
+                                        aria-label={`Unblock outlet ${outlet.reference}`}
                                       >
                                         Unblock
                                       </button>
@@ -4243,6 +4265,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         onClick={() =>
                                           void doOutletLifecycle(outlet.id, 'terminate')
                                         }
+                                        aria-label={`Stop for good: outlet ${outlet.reference}`}
                                       >
                                         Stop for good
                                       </button>
@@ -4465,7 +4488,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                     {terminal.code ? (
                                       <>
                                         {' '}
-                                        (<code>{plainWords(terminal.code)}</code>)
+                                        (<code>{terminal.code}</code>)
                                       </>
                                     ) : null}
                                     {terminal.label ? ` — ${terminal.label}` : ''}
@@ -4505,6 +4528,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                             lifecycleUnconfirmed
                                           }
                                           onClick={() => startEditTerminal(terminal)}
+                                          aria-label={`Change POS ${terminal.reference}`}
                                         >
                                           Change
                                         </button>
@@ -4525,6 +4549,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         onClick={() =>
                                           void doTerminalLifecycle(terminal.id, 'suspend')
                                         }
+                                        aria-label={`Block POS ${terminal.reference}`}
                                       >
                                         Block
                                       </button>
@@ -4548,6 +4573,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         onClick={() =>
                                           void doTerminalLifecycle(terminal.id, 'reactivate')
                                         }
+                                        aria-label={`Unblock POS ${terminal.reference}`}
                                       >
                                         Unblock
                                       </button>
@@ -4567,6 +4593,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                         onClick={() =>
                                           void doTerminalLifecycle(terminal.id, 'terminate')
                                         }
+                                        aria-label={`Stop for good: POS ${terminal.reference}`}
                                       >
                                         Stop for good
                                       </button>
@@ -5207,9 +5234,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     </div>
                     {!canViewLimitCatalog && canAssignLimit && (
                       <div style={boundaryBox} role="note" data-testid="agent-limits-view-required">
-                        Your role can <code>give limits</code> without <code>see limits</code>. To
-                        see limits already given, your role needs <code>see limits</code>; you can
-                        still give limits below.
+                        Your role can give limits, but it cannot see the limits already given.
                       </div>
                     )}
                     {limitUnconfirmed && (
@@ -5256,7 +5281,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     {canViewLimitCatalog && limitsLoaded && (
                       <section
                         className="agent-sites__group agent-limits__records"
-                        aria-label="This agent’s limits"
+                        aria-label="Limits already given"
                       >
                         <div className="agent-sites__group-heading">
                           <div>
@@ -5276,7 +5301,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                 <span>
                                   <code>{plainWords(item.limitProfileCode)}</code> ·{' '}
                                   <span style={badge(item.isActive ? 'ACTIVE' : 'INACTIVE')}>
-                                    {item.isActive ? 'ACTIVE' : 'INACTIVE'}
+                                    {item.isActive ? 'On' : 'Off'}
                                   </span>{' '}
                                   · v{item.version}
                                 </span>
@@ -5294,6 +5319,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                                       Boolean(newLimitProfileCode.trim())
                                     }
                                     onClick={() => void toggleAgentLimit(item)}
+                                    aria-label={`${item.isActive ? 'Switch off' : 'Switch on'} ${plainWords(item.limitProfileCode)}`}
                                   >
                                     {item.isActive ? 'Switch off' : 'Switch on'}
                                   </button>
@@ -5308,6 +5334,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             style={smallBtn}
                             disabled={limitsBusy || limitsLoading || limitPage <= 1}
                             onClick={() => void loadAgentLimits(selected.id, limitPage - 1)}
+                            aria-label="Previous page of this agent’s limits"
                           >
                             Previous page
                           </button>
@@ -5316,6 +5343,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                             style={smallBtn}
                             disabled={limitsBusy || limitsLoading || !limitHasNext}
                             onClick={() => void loadAgentLimits(selected.id, limitPage + 1)}
+                            aria-label="Next page of this agent’s limits"
                           >
                             Next page
                           </button>
@@ -5543,10 +5571,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                               {agentC2CRows.map((row) => (
                                 <li key={row.id} style={compactListItem}>
                                   <span>
-                                    <code>{row.reference || row.id.slice(0, 8)}</code> ·{' '}
+                                    <code>{row.reference || shortReference(row.id)}</code> ·{' '}
                                     {row.beneficiaryPhoneMasked} ·{' '}
                                     <strong>{formatMinor(row.principalMinor, row.currency)}</strong>
-                                    {row.redemptionMethod ? ` (${row.redemptionMethod})` : ''}
+                                    {row.redemptionMethod
+                                      ? ` (${plainWords(row.redemptionMethod)})`
+                                      : ''}
                                   </span>
                                   <span style={badge(row.status)}>{plainWords(row.status)}</span>
                                 </li>
@@ -5710,10 +5740,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           ) : null}
           {!loading && !error && agents.length === 0 ? (
             <EmptyState
-              title={statusFilter || directoryFilters.search ? 'No agent found' : 'No agents yet'}
+              title={directoryNarrowed ? 'No agent found' : 'No agents yet'}
               description={
-                statusFilter || directoryFilters.search
-                  ? 'Check the name, phone number or agent code.'
+                directoryNarrowed
+                  ? 'Check the name, phone number or agent code, or clear the search.'
                   : 'Register the first agent with the button above.'
               }
             />

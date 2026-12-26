@@ -278,8 +278,8 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
             ) : (
               <strong>
                 {readiness.deniedServices.length} service
-                {readiness.deniedServices.length === 1 ? '' : 's'} denied
-                {readiness.blockedBy ? ` — ${readiness.blockedBy}` : ''}
+                {readiness.deniedServices.length === 1 ? '' : 's'} not allowed
+                {readiness.blockedBy ? ` — ${describeCapabilityReason(readiness.blockedBy)}` : ''}
               </strong>
             )}
             <ul className="agent-governance__list">
@@ -402,7 +402,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
                 <ul className="agent-governance__list">
                   {matchedPreview.blockingReasons.map((block) => (
                     <li key={block} data-testid={`agent-class-blocked-${block}`}>
-                      {describeCapabilityReason(block)} (<code>{block}</code>)
+                      {describeCapabilityReason(block)}
                     </li>
                   ))}
                 </ul>
@@ -410,23 +410,25 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               {matchedPreview.gains.length > 0 ? (
                 <div>
                   <strong>They will get:</strong>{' '}
-                  {matchedPreview.gains.map((gain) => gain.service).join(', ')}
+                  {matchedPreview.gains.map((gain) => plainWords(gain.service)).join(', ')}
                 </div>
               ) : null}
               {matchedPreview.losses.length > 0 ? (
                 <div data-testid="agent-class-impact-losses">
-                  <strong>They will LOSE:</strong>{' '}
-                  {matchedPreview.losses.map((loss) => loss.service).join(', ')}
+                  <strong>They will lose:</strong>{' '}
+                  {matchedPreview.losses.map((loss) => plainWords(loss.service)).join(', ')}
                 </div>
               ) : null}
               {matchedPreview.gains.length === 0 && matchedPreview.losses.length === 0 ? (
                 <div>The services stay the same. Only the class changes.</div>
               ) : null}
-              {matchedPreview.warnings.map((warning) => (
-                <p key={warning} className="mn-agent-workspace__description">
-                  {warning}
-                </p>
-              ))}
+              {matchedPreview.warnings
+                .filter((warning) => !/withdrawn from this Agent/i.test(warning))
+                .map((warning) => (
+                  <p key={warning} className="mn-agent-workspace__description">
+                    {warning}
+                  </p>
+                ))}
               <p className="mn-agent-workspace__description">
                 This only shows what would change. Nothing is saved yet.
               </p>
@@ -489,7 +491,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
                 facts={[
                   {
                     label: 'Class saved',
-                    value: `${receipt.targetClassName} (${receipt.targetClassCode})`,
+                    value: `${receipt.targetClassName} (${plainWords(receipt.targetClassCode)})`,
                   },
                   { label: 'Reason', value: receipt.reason },
                 ]}
@@ -502,7 +504,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
                 facts={[
                   {
                     label: 'Class',
-                    value: `${receipt.targetClassName} (${receipt.targetClassCode})`,
+                    value: `${receipt.targetClassName} (${plainWords(receipt.targetClassCode)})`,
                   },
                   { label: 'Reason', value: receipt.reason },
                 ]}
